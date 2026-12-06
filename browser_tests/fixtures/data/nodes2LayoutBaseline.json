@@ -1,0 +1,1004 @@
+{
+  "entries": [
+    {
+      "pack": "CRT-Nodes",
+      "type": "Magic LoRA Loader",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "The click lands on a differently placed control; no visible breakage.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Easy-Use",
+      "type": "easy promptAwait",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "The click lands on a differently placed control; no visible breakage.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Easy-Use",
+      "type": "easy imageChooser",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The hidden widget is an empty spacer.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Easy-Use",
+      "type": "easy humanSegmentation",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "The click lands on a differently placed control; no visible breakage.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Easy-Use",
+      "type": "easy poseEditor",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Taller so its notice text fits.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Easy-Use",
+      "type": "easy stableDiffusion3API",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "The click lands on a differently placed control; no visible breakage.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Impact-Pack",
+      "type": "PreviewBridge",
+      "kind": "tooSmall",
+      "status": "by-design",
+      "summary": "Litegraph reserves an empty image preview area; Nodes 2.0 does not.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Impact-Pack",
+      "type": "PreviewBridgeLatent",
+      "kind": "tooSmall",
+      "status": "by-design",
+      "summary": "Litegraph reserves an empty image preview area; Nodes 2.0 does not.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Impact-Pack",
+      "type": "ImageReceiver",
+      "kind": "tooSmall",
+      "status": "by-design",
+      "summary": "Litegraph reserves an empty image preview area; Nodes 2.0 does not.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-KJNodes",
+      "type": "LoadAndResizeImage",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button moved into the image combo.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-KJNodes",
+      "type": "SplineEditor",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Internal data widgets (points_store, bbox_store) are not shown.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-KJNodes",
+      "type": "PointsEditor",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Internal data widgets (points_store, bbox_store) are not shown.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-KJNodes",
+      "type": "ContextWindowsVisualizerKJ",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Advanced widgets are behind \"Show advanced inputs\".",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_ImageCompareView",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Only faint placeholder text differs.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_LoadImage",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button moved into the image combo; advanced widgets are behind Advanced.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_LoadImageSimple",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button moved into the image combo; advanced widgets are behind Advanced.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_LoadImageAdvanced",
+      "kind": "tooSmall",
+      "status": "by-design",
+      "summary": "The upload button moved into the image combo; advanced widgets are behind Advanced.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_LoadImageAdvanced",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button moved into the image combo; advanced widgets are behind Advanced.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_Yolo",
+      "kind": "tooSmall",
+      "status": "by-design",
+      "summary": "Advanced widgets are behind Advanced.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-RMBG",
+      "type": "AILab_Yolo",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Advanced widgets are behind Advanced.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VideoCombine",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VideoCombine",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideo",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideo",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideoPath",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideoPath",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideoFFmpeg",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideoFFmpeg",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideoFFmpegPath",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadImagePath",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadImagePath",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadImages",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadImagesPath",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadImagesPath",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadAudio",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadAudioUpload",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_AudioToVHSAudio",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VHSAudioToAudio",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_PruneOutputs",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_BatchManager",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VideoInfo",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VideoInfoSource",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VideoInfoLoaded",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectFilename",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VAEEncodeBatched",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_VAEDecodeBatched",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SplitLatents",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SplitImages",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SplitMasks",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_MergeLatents",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_MergeImages",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_MergeMasks",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_GetLatentCount",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_GetImageCount",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_GetMaskCount",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_DuplicateLatents",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_DuplicateImages",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_DuplicateMasks",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectEveryNthLatent",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectEveryNthImage",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectEveryNthMask",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectLatents",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectImages",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectMasks",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_SelectLatest",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
+      "type": "mxStop",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The pause button in the title bar is not drawn.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
+      "type": "mxSlider",
+      "kind": "differentResponse",
+      "status": "broken",
+      "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
+      "type": "mxSlider2D",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
+      "type": "mxSlider2D",
+      "kind": "differentResponse",
+      "status": "broken",
+      "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
+      "type": "mxReroute",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "Drawn as an empty card with two dots instead of a compact reroute line.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Custom_Nodes_AlekPet",
+      "type": "IDENode",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The UPDATE toggle in the title bar is not drawn.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Custom_Nodes_AlekPet",
+      "type": "IDENode",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "The UPDATE toggle in the title bar is not drawn.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Fill-Nodes",
+      "type": "FL_GradGenerator",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The gradient editor and colour picker are not drawn; clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Fill-Nodes",
+      "type": "FL_GradGenerator",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "The gradient editor and colour picker are not drawn; clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Fill-Nodes",
+      "type": "FL_BulletHellGame",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The game board is not drawn; clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Fill-Nodes",
+      "type": "FL_BulletHellGame",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "The game board is not drawn; clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_Fill-Nodes",
+      "type": "FL_TetrisGame",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The game board is not drawn; clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Curve (mtb)",
+      "kind": "clipped",
+      "status": "broken",
+      "summary": "The curve end handles are clipped at the corners.",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Note Plus (mtb)",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The edit icon in the title bar is not drawn.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoResolutionSetup",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The size preview (box with dimensions and megapixels) is not drawn.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXModelDownloader",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Taller with the same content.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoMultiLoraLoader",
+      "kind": "tooBig",
+      "status": "broken",
+      "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoMultiLoraLoader",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXMultiLoraLoader",
+      "kind": "tooBig",
+      "status": "broken",
+      "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXMultiLoraLoader",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoAIReviewGate",
+      "kind": "clipped",
+      "status": "by-design",
+      "summary": "Looks the same; the flag comes from hover repaint or border spill.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoImageCompare",
+      "kind": "clipped",
+      "status": "by-design",
+      "summary": "Looks the same; the flag comes from hover repaint or border spill.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoFilmGrain",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Looks the same; the flag comes from hover repaint or border spill.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-WanVideoWrapper",
+      "type": "WanVideoDecode",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "normalization is an advanced input; Nodes 2.0 lists it under \"Show advanced inputs\".",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Impact-Subpack",
+      "type": "UltralyticsDetectorProvider",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The red cross Impact Pack draws on the SEGM_DETECTOR output when the selected model has no segmentation (a bbox model) is not drawn, so users are not warned that the output is unusable. Nodes 2.0 does not call the node's onDrawForeground.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-KJNodes",
+      "type": "ImageTransformKJ",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the crop preview still responds in the middle of its row; the misses were clicks at its edges and on empty node body.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-iTools",
+      "type": "iToolsLoadImagePlus",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button is part of the image combo on Nodes 2.0.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceCinematicPromptEncoder",
+      "kind": "differentResponse",
+      "status": "broken",
+      "summary": "On Nodes 2.0 the node adds and removes input and output sockets each time its prompt text boxes are clicked (16 of 25 clicks), so its sockets and layout jump; on classic the sockets change only when a prompt tab is clicked.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceResolution",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack hides its frame and aspect widgets when video is off, and Nodes 2.0 honours that; nothing is missing.",
+      "ticket": null
+    },
+    {
+      "pack": "was-node-suite-comfyui",
+      "type": "Image Style Filter",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "The click lands on a differently placed control; no visible breakage.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Image-Saver",
+      "type": "Load Image with Metadata (Image Saver)",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button is part of the image combo on Nodes 2.0.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Inspire-Pack",
+      "type": "LoadImage //Inspire",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button is part of the image combo on Nodes 2.0.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-JakeUpgrade",
+      "type": "Adv3DViewer_JK",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: clicking the empty 3D viewport does nothing on either renderer.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Lora-Manager",
+      "type": "Debug Metadata (LoraManager)",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Nodes 2.0 honours the pack's 300 px minimum width, which classic ignores; same content, full title.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-Lora-Manager",
+      "type": "Lora Info (LoraManager)",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Nodes 2.0 honours the pack's 300 px minimum width, which classic ignores; same content, full title.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-iTools",
+      "type": "iToolsCropImage",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button is part of the image combo on Nodes 2.0.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-iTools",
+      "type": "iToolsPromptBuilder",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the prompt box works the same; only the repeat clicks repaint less.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-ppm",
+      "type": "CreateBoundingBoxesPPM",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "On Nodes 2.0 the pack replaces its canvas editor with the core bounding-box editor.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI_tinyterraNodes",
+      "type": "ttN advanced xyPlot",
+      "kind": "differentResponse",
+      "status": "broken",
+      "summary": "Clicking or typing in x_plot, y_plot or z_plot never opens the pack's node and widget autocomplete menu, and the \"Example:\" placeholder is gone. The pack listens on the widget's inputEl, which Nodes 2.0 does not render.",
+      "ticket": null
+    },
+    {
+      "pack": "Comfyui_TTP_Toolset",
+      "type": "TTP_Smart_Tile_Interactive_Crop_Experimental",
+      "kind": "covered",
+      "status": "broken",
+      "summary": "The Smart Tile editor panel is drawn too high and covers auto_detect_mode through auto_max_tiles, so those widgets cannot be seen or clicked; its bottom button rows run past the node.",
+      "ticket": null
+    },
+    {
+      "pack": "Comfyui_TTP_Toolset",
+      "type": "TTP_Smart_Tile_Interactive_Crop_Experimental",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button is part of the image combo on Nodes 2.0.",
+      "ticket": null
+    },
+    {
+      "pack": "Comfyui_TTP_Toolset",
+      "type": "TTP_Smart_Tile_Interactive_Crop_Experimental",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a separate problem: the clicks miss because the editor is shifted, which the covered entry records.",
+      "ticket": null
+    },
+    {
+      "pack": "LanPaint",
+      "type": "LanPaint_VideoMaskEditor",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The upload button is part of the video combo on Nodes 2.0.",
+      "ticket": null
+    },
+    {
+      "pack": "TTS-Audio-Suite",
+      "type": "OmniVoiceInstructionBuilderNode",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "The Visual Tag Builder panel is drawn about 60 px too high and covers the node title bar and the string output label; its buttons still work.",
+      "ticket": null
+    },
+    {
+      "pack": "TTS-Audio-Suite",
+      "type": "SRTAdvancedOptionsNode",
+      "kind": "noResponse",
+      "status": "broken",
+      "summary": "The SRT options panel is drawn far above its row, over and outside the node, so its presets and sections are off the node and cannot be clicked where they appear to be; the node below is empty.",
+      "ticket": null
+    },
+    {
+      "pack": "TTS-Audio-Suite",
+      "type": "UnifiedModelTrainingNode",
+      "kind": "clipped",
+      "status": "by-design",
+      "summary": "Not a problem: the training dashboard looks the same and fits the node.",
+      "ticket": null
+    },
+    {
+      "pack": "cg-image-filter",
+      "type": "Image Filter",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Advanced inputs; Nodes 2.0 lists them under \"Show advanced inputs\".",
+      "ticket": null
+    },
+    {
+      "pack": "cg-image-filter",
+      "type": "Mask Image Filter",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Advanced inputs; Nodes 2.0 lists them under \"Show advanced inputs\".",
+      "ticket": null
+    },
+    {
+      "pack": "cg-image-filter",
+      "type": "Text Image Filter",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Advanced inputs; Nodes 2.0 lists them under \"Show advanced inputs\".",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-art-venture",
+      "type": "LoadImageAsMaskFromUrl",
+      "kind": "hidden",
+      "status": "broken",
+      "summary": "The \"choose file to upload\" button is missing and nothing replaces it, so a file cannot be uploaded from the node. Nodes 2.0 hides the upload widget expecting an image combo, and this node has a URL text box instead.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-art-venture",
+      "type": "LoadImageFromUrl",
+      "kind": "hidden",
+      "status": "broken",
+      "summary": "The \"choose file to upload\" button is missing and nothing replaces it, so a file cannot be uploaded from the node. Nodes 2.0 hides the upload widget expecting an image combo, and this node has a URL text box instead.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLocalLLMRefiner",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the prompt box behaves the same; the extra change is a property the pack rewrites when the graph is serialized.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXModelDownloader",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "The click lands on a differently placed control; no visible breakage.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXSequencer",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the clicks hit empty node body; classic only repainted the selection outline.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-ollama",
+      "type": "OllamaConnectivityV2",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Not a problem: the Reconnect button renames itself while models load.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-tooling-nodes",
+      "type": "ETN_KritaCanvas",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Only the decorative Krita icon the node draws in its body is missing.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceProjectManager",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Only the decorative footer (\"STUDIO LINK: ACTIVE\", divider, border glow) is missing; all controls render.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceRead",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Not a problem: the pack hides these widgets on classic too.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceWorkspace",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Only the decorative footer (\"STUDIO LINK: ACTIVE\", divider, border glow) is missing; all controls render.",
+      "ticket": null
+    },
+    {
+      "pack": "rgthree-comfy",
+      "type": "Label (rgthree)",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "The label is laid out at the minimum node width; its text looks the same.",
+      "ticket": null
+    }
+  ]
+}
