@@ -11,6 +11,10 @@ import type {
 } from '@comfyorg/account-core/session'
 import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
 import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
+import {
+  awaitWithAbort,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 import { watch } from 'vue'
 
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
@@ -92,11 +96,23 @@ export function createWebSessionBillingSession(
       _user: unknown,
       options?: SessionRequestOptions
     ): Promise<SessionResult | undefined> => {
-      const scope = await requests.scope()
-      if (!scope) return undefined
-      return sessionResult(
-        await mint({ ...scope, workspaceId: options?.workspaceId })
-      )
+      const signal = options?.signal
+      try {
+        throwIfAborted(signal)
+        const scope = await awaitWithAbort(requests.scope(), signal)
+        if (!scope) return undefined
+        throwIfAborted(signal)
+        return sessionResult(
+          await awaitWithAbort(
+            mint({ ...scope, workspaceId: options?.workspaceId }),
+            signal
+          )
+        )
+      } catch (error) {
+        if (signal?.aborted)
+          return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
+        throw error
+      }
     }
 
   return {
