@@ -1,11 +1,14 @@
 import type { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  safeLocalStorage,
+  safeSessionStorage
+} from '@/base/storage/safeStorage'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
 type BuildStarted = Extract<FrameMessage, { type: 'build-started' }>
-type BuildProgress = Extract<FrameMessage, { type: 'build-progress' }>
 
 export type BuildStage = 'building' | 'deploying' | 'finishing' | 'failed'
 
@@ -26,20 +29,38 @@ export interface FollowedBuild extends BuildOwner {
   previousReleaseId: string | null
   previousVersion: number | null
   stage: BuildStage
-  progress: { step: number; of: number; at?: number } | null
+  progress: { step: number; of: number } | null
   startedAt: number
+  adopted?: true
 }
 
-type RunningRelease = Pick<
-  z.infer<typeof zWorkspaceDeployment>,
-  'release_id' | 'release_version'
->
+type ListedDeployment = z.infer<typeof zWorkspaceDeployment>
+
+type RunningRelease = Pick<ListedDeployment, 'release_id' | 'release_version'>
+
+const LISTED_BUILD_STAGES: Partial<
+  Record<ListedDeployment['status'], BuildStage>
+> = {
+  queued: 'building',
+  provisioning: 'deploying',
+  starting: 'deploying'
+}
 
 export const KEPT_BUILD_KEY = 'Comfy.Deployment.FollowedBuild'
 
 export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
 const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
+
+const KEPT_TOLD_KEY = 'Comfy.Deployment.ToldReleases'
+
+const KEPT_STARTED_KEY = 'Comfy.Deployment.StartedHere'
+
+const KEPT_IDS_LIMIT = 50
+
+const BROWSER_BUILDS_KEY = 'Comfy.Deployment.BrowserBuilds'
+
+const BROWSER_BUILDS_LIMIT = 10
 
 export function startFollowing(
   message: BuildStarted,
@@ -62,6 +83,77 @@ export function startFollowing(
     progress: null,
     startedAt: Date.now()
   }
+}
+
+/** A repeated start for the release already followed keeps when it started and whether it was adopted. */
+export function keepStartOf(
+  current: FollowedBuild | null,
+  started: FollowedBuild
+): FollowedBuild {
+  if (current?.releaseId !== started.releaseId) return started
+  return {
+    ...started,
+    startedAt: current.startedAt,
+    ...(current.adopted ? { adopted: true } : {})
+  }
+}
+
+export function listedBuildStage(
+  deployment: ListedDeployment
+): BuildStage | null {
+  return pendingServerFact(
+    'BE-28271',
+    LISTED_BUILD_STAGES[deployment.status] ?? null
+  )
+}
+
+export function listedCreatedAt(deployment: ListedDeployment): number {
+  const createdAt = Date.parse(deployment.created_at)
+  return Number.isFinite(createdAt) ? createdAt : Number.NEGATIVE_INFINITY
+}
+
+export function followingListed(
+  deployment: ListedDeployment,
+  owner: BuildOwner,
+  now = Date.now()
+): FollowedBuild | null {
+  const { build_id: buildId, release_version: version } = deployment
+  if (!buildId || !version || !isListedNewBuild(deployment, now)) return null
+  return {
+    ...owner,
+    kind: 'new',
+    buildId,
+    deploymentId: deployment.deployment_id,
+    deploymentName:
+      deployment.deployment_name ||
+      deployment.build_name ||
+      deployment.deployment_id.slice(0, 12),
+    ...(deployment.build_name ? { buildName: deployment.build_name } : {}),
+    releaseId: deployment.release_id,
+    version,
+    previousReleaseId: null,
+    previousVersion: null,
+    stage: 'building',
+    progress: null,
+    startedAt: now,
+    adopted: true
+  }
+}
+
+function isListedNewBuild(deployment: ListedDeployment, now: number): boolean {
+  return pendingServerFact(
+    'BE-28271',
+    deployment.status === 'queued' &&
+      !isStale({ startedAt: listedCreatedAt(deployment) }, now)
+  )
+}
+
+export function isListedInFlight(deployment: ListedDeployment): boolean {
+  return listedBuildStage(deployment) !== null
+}
+
+export function listedReleaseKey(deployment: ListedDeployment): string {
+  return `${deployment.deployment_id}:${deployment.release_id}`
 }
 
 export function buildingName(build: FollowedBuild): string {
@@ -95,7 +187,6 @@ const MS_PER_MINUTE = 60_000
 interface StepCount {
   finished: number
   of: number
-  at: number | null
 }
 
 function stepCount(build: FollowedBuild): StepCount | null {
@@ -103,16 +194,14 @@ function stepCount(build: FollowedBuild): StepCount | null {
   if (!progress || !(progress.of >= 1)) return null
   const of = Math.floor(progress.of)
   const finished = Math.min(Math.max(Math.floor(progress.step) - 1, 0), of)
-  return { finished, of, at: progress.at ?? null }
+  return { finished, of }
 }
 
+const TYPICAL_BUILD_MS = 12 * MS_PER_MINUTE
+
 function minutesLeft(build: FollowedBuild, now: number): number | null {
-  const steps = stepCount(build)
-  if (build.stage !== 'building' || !steps?.at || steps.finished < 1)
-    return null
-  const perStep = Math.max(0, steps.at - build.startedAt) / steps.finished
-  const intoStep = Math.max(0, now - steps.at)
-  const left = perStep * (steps.of - steps.finished) - intoStep
+  if (build.stage !== 'building' || build.adopted) return null
+  const left = TYPICAL_BUILD_MS - Math.max(0, now - build.startedAt)
   if (left <= 0) return null
   return Math.max(1, Math.round(left / MS_PER_MINUTE))
 }
@@ -154,16 +243,6 @@ function withDeploymentId(
   return deploymentId ? { ...build, deploymentId } : build
 }
 
-function stepProgress(
-  build: FollowedBuild,
-  message: BuildProgress
-): NonNullable<FollowedBuild['progress']> {
-  const kept = build.progress
-  const sameStep = kept?.step === message.step && kept.of === message.of
-  const keptAt = sameStep ? kept.at : undefined
-  return { step: message.step, of: message.of, at: keptAt ?? Date.now() }
-}
-
 export function advanceBuild(
   build: FollowedBuild,
   message: FrameMessage
@@ -172,7 +251,10 @@ export function advanceBuild(
   if (build.stage === 'finishing' && !isFailure(message)) return build
   switch (message.type) {
     case 'build-progress':
-      return { ...build, progress: stepProgress(build, message) }
+      return {
+        ...build,
+        progress: { step: message.step, of: message.of }
+      }
     case 'deploy-sent':
       return {
         ...withDeploymentId(build, message.deploymentId),
@@ -203,7 +285,8 @@ const zKeptBuild = z.object({
   previousVersion: z.number().nullable(),
   stage: z.enum(['building', 'deploying']),
   progress: z.null(),
-  startedAt: z.number()
+  startedAt: z.number(),
+  adopted: z.literal(true).optional()
 })
 
 export function keepBuild(build: FollowedBuild): void {
@@ -239,7 +322,83 @@ export function readKeptBuild(): FollowedBuild | null {
   return parsed.data
 }
 
-export function isStale(build: FollowedBuild, now = Date.now()): boolean {
+function readStored(storage: typeof safeSessionStorage, key: string): unknown {
+  const outcome = storage.read(key)
+  if (!outcome.ok || outcome.value === null) return null
+  try {
+    return JSON.parse(outcome.value)
+  } catch {
+    return null
+  }
+}
+
+function readFreshBuilds(
+  storage: typeof safeSessionStorage,
+  key: string
+): FollowedBuild[] {
+  const kept = readStored(storage, key)
+  if (!Array.isArray(kept)) return []
+  return kept.flatMap((entry: unknown) => {
+    const parsed = zKeptBuild.safeParse(entry)
+    return parsed.success && !isStale(parsed.data) ? [parsed.data] : []
+  })
+}
+
+export function readBrowserBuilds(): FollowedBuild[] {
+  const kept = readStored(safeLocalStorage, BROWSER_BUILDS_KEY)
+  const fresh = readFreshBuilds(safeLocalStorage, BROWSER_BUILDS_KEY)
+  if (Array.isArray(kept) && kept.length !== fresh.length)
+    keepBrowserBuilds(fresh)
+  return fresh
+}
+
+function keepBrowserBuilds(builds: FollowedBuild[]): void {
+  if (builds.length === 0) {
+    safeLocalStorage.removeItem(BROWSER_BUILDS_KEY)
+    return
+  }
+  safeLocalStorage.setItem(
+    BROWSER_BUILDS_KEY,
+    JSON.stringify(
+      builds
+        .slice(-BROWSER_BUILDS_LIMIT)
+        .map((build) => ({ ...build, progress: null }))
+    )
+  )
+}
+
+export function keepForBrowser(build: FollowedBuild): void {
+  const kept = readBrowserBuilds()
+  const deploymentId =
+    build.deploymentId ||
+    kept.find((entry) => entry.releaseId === build.releaseId)?.deploymentId ||
+    ''
+  keepBrowserBuilds([
+    ...kept.filter((entry) => entry.releaseId !== build.releaseId),
+    { ...build, deploymentId }
+  ])
+}
+
+export function keepResolvedForBrowser(build: FollowedBuild): void {
+  const kept = readBrowserBuilds()
+  const index = kept.findIndex(
+    (entry) => entry.releaseId === build.releaseId && !entry.deploymentId
+  )
+  if (index === -1 || !build.deploymentId) return
+  kept[index] = { ...kept[index], deploymentId: build.deploymentId }
+  keepBrowserBuilds(kept)
+}
+
+export function forgetForBrowser(releaseId: string): void {
+  const kept = readBrowserBuilds()
+  const left = kept.filter((build) => build.releaseId !== releaseId)
+  if (left.length !== kept.length) keepBrowserBuilds(left)
+}
+
+export function isStale(
+  build: Pick<FollowedBuild, 'startedAt'>,
+  now = Date.now()
+): boolean {
   return now - build.startedAt > KEPT_BUILD_MAX_AGE_MS
 }
 
@@ -259,15 +418,39 @@ export function keepParked(builds: FollowedBuild[]): void {
 }
 
 export function readParked(): FollowedBuild[] {
-  const outcome = safeSessionStorage.read(KEPT_PARKED_KEY)
-  if (!outcome.ok || outcome.value === null) return []
-  let kept: unknown
+  return readFreshBuilds(safeSessionStorage, KEPT_PARKED_KEY)
+}
+
+function keepIds(key: string, ids: Iterable<string>): void {
   try {
-    kept = JSON.parse(outcome.value)
+    safeSessionStorage.setItem(
+      key,
+      JSON.stringify([...ids].slice(-KEPT_IDS_LIMIT))
+    )
   } catch {
-    return []
+    return
   }
-  const parsed = z.array(zKeptBuild).safeParse(kept)
-  if (!parsed.success) return []
-  return parsed.data.filter((build) => !isStale(build))
+}
+
+function readIds(key: string): string[] {
+  const parsed = z
+    .array(z.string())
+    .safeParse(readStored(safeSessionStorage, key))
+  return parsed.success ? parsed.data : []
+}
+
+export function keepTold(releaseIds: Iterable<string>): void {
+  keepIds(KEPT_TOLD_KEY, releaseIds)
+}
+
+export function readTold(): string[] {
+  return readIds(KEPT_TOLD_KEY)
+}
+
+export function keepStartedHere(deploymentIds: Iterable<string>): void {
+  keepIds(KEPT_STARTED_KEY, deploymentIds)
+}
+
+export function readStartedHere(): string[] {
+  return readIds(KEPT_STARTED_KEY)
 }

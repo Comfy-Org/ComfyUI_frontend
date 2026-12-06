@@ -35,7 +35,7 @@
       >
         <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
-          <div role="status" class="flex items-center gap-2 p-2">
+          <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
               {{
                 t('rightSidePanel.severityCountsStatus', {
@@ -44,49 +44,73 @@
                 })
               }}
             </span>
-            <span
-              :class="
-                cn(
-                  'flex h-12 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
-                  hero.countClass
-                )
-              "
-            >
-              {{ hero.count }}
-            </span>
-            <span aria-hidden="true" class="h-9 w-px shrink-0 bg-border" />
-            <div class="flex min-w-0 flex-1 flex-col gap-1 px-2 text-xs/tight">
-              <span class="font-semibold">
+            <div class="flex items-center gap-2">
+              <span
+                :class="
+                  cn(
+                    'flex h-9 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
+                    hero.countClass
+                  )
+                "
+              >
+                {{ hero.count }}
+              </span>
+              <span aria-hidden="true" class="h-6 w-px shrink-0 bg-border" />
+              <span
+                data-testid="errors-summary-title"
+                class="min-w-0 flex-1 px-1 text-xs/tight font-semibold"
+              >
                 {{ hero.title }}
               </span>
-              <span class="text-muted-foreground">
-                {{ hero.description }}
-              </span>
+              <Button
+                v-if="canAskAgent && !showsCustomDeploymentActions"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                data-testid="error-card-ask-agent"
+                :aria-label="askAgentLabel"
+                @click="handleAskAgent"
+              >
+                {{ t('rightSidePanel.askAgent') }}
+              </Button>
             </div>
+            <p
+              data-testid="errors-summary-description"
+              class="m-0 text-xs/tight text-pretty text-muted-foreground"
+            >
+              {{ hero.description }}
+            </p>
+          </div>
+          <div
+            v-if="showsCustomDeploymentActions"
+            data-testid="errors-summary-custom-deployment"
+            class="flex flex-wrap items-center gap-2 px-2 pb-2"
+          >
+            <RunningBuildLink
+              v-if="firstBuild"
+              :build="firstBuild"
+              surface="errors-summary"
+              class="w-auto min-w-0 flex-1"
+            />
+            <Button
+              v-else
+              variant="inverted"
+              size="md"
+              class="flex-1"
+              @click="customDeploymentSetup?.setUp()"
+            >
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
+            </Button>
             <Button
               v-if="canAskAgent"
               variant="outline"
-              size="sm"
+              size="md"
               class="shrink-0"
               data-testid="error-card-ask-agent"
               :aria-label="askAgentLabel"
               @click="handleAskAgent"
             >
               {{ t('rightSidePanel.askAgent') }}
-            </Button>
-          </div>
-          <div
-            v-if="offersCustomDeployment"
-            data-testid="errors-summary-custom-deployment"
-            class="px-2 pb-2"
-          >
-            <Button
-              variant="inverted"
-              size="md"
-              class="w-full"
-              @click="customDeploymentSetup?.setUp()"
-            >
-              {{ t('rightSidePanel.setUpCustomDeployment') }}
             </Button>
           </div>
           <DeploymentBuildActions
@@ -468,6 +492,8 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
+import RunningBuildLink from './RunningBuildLink.vue'
+import { useRunningBuild } from './useRunningBuild'
 import {
   useBootBuildName,
   useBootDeploymentLabel
@@ -480,6 +506,8 @@ import {
 } from './buildAgentErrorContext'
 import { useErrorGroups } from './useErrorGroups'
 import type { SwapNodeGroup } from './useErrorGroups'
+import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+
 import type { ErrorGroup, ErrorGroupSeverity } from './types'
 import { isExecutionItemListGroup } from './executionItemList'
 import { selectionEmphasisClass } from './selectionEmphasis'
@@ -683,6 +711,22 @@ const offersCustomDeployment = computed(
   () =>
     (customDeploymentSetup?.offered.value ?? false) &&
     filteredGroups.value.some((group) => group.type === 'missing_node')
+)
+const runningFirstBuild = useRunningBuild(
+  (build, followed) =>
+    isCloud &&
+    bootDeployment.value === null &&
+    build.kind === 'new' &&
+    !build.adopted &&
+    (followed || build.deploymentId !== '')
+)
+const firstBuild = computed(() =>
+  filteredGroups.value.some((group) => group.type === 'missing_node')
+    ? runningFirstBuild.value
+    : null
+)
+const showsCustomDeploymentActions = computed(
+  () => offersCustomDeployment.value || firstBuild.value !== null
 )
 const customDeploymentFixesAllSetup = computed(
   () =>
@@ -1088,12 +1132,23 @@ watch(
   { immediate: true }
 )
 
+function cardsOf(groups: readonly ErrorGroup[]) {
+  return groups.flatMap((group) =>
+    group.type === 'execution' ? group.cards : []
+  )
+}
+
+function reportFor(groups: readonly ErrorGroup[]) {
+  return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
+}
+
 function handleAskAgent() {
   const groups = filteredGroups.value
   if (groups.length === 0) return
   if (groups.length === 1) {
     askAgentAboutIssues(
-      buildGroupErrorContext(groups[0], missingGroupContext.value)
+      buildGroupErrorContext(groups[0], missingGroupContext.value),
+      reportFor(groups)
     )
     return
   }
@@ -1101,13 +1156,14 @@ function handleAskAgent() {
     buildAllErrorContext(groups, missingGroupContext.value, {
       label: hero.value.title,
       scope: 'card'
-    })
+    }),
+    reportFor(groups)
   )
 }
 
 function askAboutAllIssues() {
   if (allIssuesContext.value.count === 0) return
-  askAgentAboutIssues(allIssuesContext.value)
+  askAgentAboutIssues(allIssuesContext.value, reportFor(allErrorGroups.value))
 }
 
 defineExpose({ askAboutAllIssues })

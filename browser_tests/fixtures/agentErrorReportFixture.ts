@@ -1,0 +1,114 @@
+import type { Request, WebSocketRoute } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
+
+import type { UploadImageResponse } from '@comfyorg/ingest-types'
+
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+
+export const UPLOADED_REPORT = 'ksampler-report.md'
+export const SYNTHETIC_SECRET = 'e2e-synthetic-secret-24768'
+export const SYNTHETIC_LOG_LINE = 'synthetic-server-log-24768'
+export const REPORT_UNAVAILABLE =
+  'The full error report could not be attached. The agent will get the error summary only.'
+const SYNTHETIC_MESSAGE = `Synthetic sampler failure token=${SYNTHETIC_SECRET}`
+export const OVERSIZED_MESSAGE = `Synthetic sampler failure ${'x'.repeat(2_200_000)}`
+
+type ErrorReportFixtures = {
+  uploads: Request[]
+  failKSampler: (message?: string) => Promise<void>
+  askAgentFromErrorsTab: () => Promise<void>
+}
+
+export const agentErrorReportTest = mergeTests(
+  agentTest,
+  webSocketFixture
+).extend<ErrorReportFixtures>({
+  uploads: async ({ page }, use) => {
+    const uploads: Request[] = []
+    await page.route('**/api/upload/image', async (route) => {
+      uploads.push(route.request())
+      const response: UploadImageResponse = {
+        name: UPLOADED_REPORT,
+        subfolder: '',
+        type: 'input'
+      }
+      return route.fulfill(jsonRoute(response))
+    })
+    await page.route('**/api/logs', (route) =>
+      route.fulfill({ contentType: 'text/plain', body: SYNTHETIC_LOG_LINE })
+    )
+    await use(uploads)
+  },
+  failKSampler: async ({ comfyPage, getWebSocket }, use) => {
+    await use(async (message = SYNTHETIC_MESSAGE) => {
+      const ws: WebSocketRoute = await getWebSocket()
+      const jobId = await new ExecutionHelper(comfyPage, ws).run()
+      ws.send(
+        JSON.stringify({
+          type: 'execution_error',
+          data: {
+            prompt_id: jobId,
+            timestamp: Date.now(),
+            node_id: '3',
+            node_type: 'KSampler',
+            executed: [],
+            exception_type: 'RuntimeError',
+            exception_message: message,
+            traceback: [`RuntimeError: ${message}`],
+            current_inputs: {},
+            current_outputs: {}
+          }
+        })
+      )
+      await expect(
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+      ).toBeVisible()
+      await openErrorsTab(comfyPage)
+    })
+  },
+  askAgentFromErrorsTab: async ({ page, agentPanel }, use) => {
+    await use(async () => {
+      await page.getByTestId('errors-footer-ask-agent').click()
+      await expect(agentPanel.root).toBeVisible()
+      await expect(page.getByTestId('error-reference-chip')).toBeVisible()
+    })
+  }
+})
+
+export const delayedStatsTest = agentErrorReportTest.extend<{
+  delayedStats: { requested: Promise<void>; release: () => void }
+}>({
+  delayedStats: [
+    async ({ page }, use) => {
+      let markRequested = () => {}
+      const requested = new Promise<void>((resolve) => {
+        markRequested = resolve
+      })
+      let release = () => {}
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let bootRequest = true
+      await page.route('**/api/system_stats', async (route) => {
+        if (bootRequest) {
+          bootRequest = false
+          return route.fulfill({ status: 503, body: '' })
+        }
+        markRequested()
+        await released
+        return route.fallback()
+      })
+      try {
+        await use({ requested, release })
+      } finally {
+        release()
+      }
+    },
+    { auto: true }
+  ]
+})

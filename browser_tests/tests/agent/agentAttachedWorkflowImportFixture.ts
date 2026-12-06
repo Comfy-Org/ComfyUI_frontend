@@ -148,6 +148,7 @@ class AgentAttachedWorkflowImportFixture {
 
   private readonly hostSocket: AgentFollowerHostSocket
   private postedTurnValue: AgentPostMessageRequest | Error | undefined
+  private turnAcceptance: Promise<void> | undefined
 
   constructor(private readonly page: Page) {
     const host = new HostDoc(IMPORTED_WORKFLOW_ID, IMPORTED_RESULT, {
@@ -208,7 +209,7 @@ class AgentAttachedWorkflowImportFixture {
       }
       return route.fulfill(jsonRoute(upload))
     })
-    await this.page.route('**/api/agent/threads/*/messages', (route) => {
+    await this.page.route('**/api/agent/threads/*/messages', async (route) => {
       if (route.request().method() !== 'POST')
         return route.fulfill(jsonRoute([]))
       const parsed = zAgentPostMessageRequest.safeParse(
@@ -217,6 +218,7 @@ class AgentAttachedWorkflowImportFixture {
       this.postedTurnValue = parsed.success
         ? parsed.data
         : new Error(parsed.error.message)
+      await this.turnAcceptance
       return route.fulfill({ ...jsonRoute(accepted), status: 202 })
     })
 
@@ -238,6 +240,14 @@ class AgentAttachedWorkflowImportFixture {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(ATTACHED_WORKFLOW))
     })
+  }
+
+  holdTurnAcceptance(): () => void {
+    let accept = () => {}
+    this.turnAcceptance = new Promise<void>((resolve) => {
+      accept = resolve
+    })
+    return accept
   }
 
   async sendTurn(): Promise<void> {

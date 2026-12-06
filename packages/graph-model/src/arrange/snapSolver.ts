@@ -286,7 +286,7 @@ function addSpacingLines(
   targets: VisualBox[],
   axis: Axis
 ) {
-  const sorted = targets.toSorted((a, b) => a[axis] - b[axis])
+  const sorted = [...targets].sort((a, b) => a[axis] - b[axis])
   for (const [i, first] of sorted.entries()) {
     const next = nextAlong(sorted, i, axis)
     if (next) addSpacingLinesFor(add, first, next, axis)
