@@ -59,6 +59,7 @@ describe('initDatadogRum', () => {
         beforeSend: rumBeforeSend,
         sessionSampleRate: 100,
         sessionReplaySampleRate: 0,
+        sessionPersistence: ['cookie', 'local-storage', 'memory'],
         trackFeatureFlagsForEvents: [
           'action',
           'vital',

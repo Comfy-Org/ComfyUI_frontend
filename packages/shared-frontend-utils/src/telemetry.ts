@@ -8,6 +8,18 @@ export const COMFY_RUM_APPLICATION = {
   site: 'us5.datadoghq.com'
 } as const
 
+/**
+ * Where RUM keeps its session, tried in order. Cookies stay the default; the
+ * in-memory last resort keeps sessions with site data blocked reporting
+ * instead of the SDK dropping every event ("No storage available for session").
+ * A memory session lasts one page load, so each reload there starts a new one.
+ */
+export const COMFY_RUM_SESSION_PERSISTENCE: (
+  | 'cookie'
+  | 'local-storage'
+  | 'memory'
+)[] = ['cookie', 'local-storage', 'memory']
+
 export const DEFAULT_POSTHOG_API_HOST = 'https://t.comfy.org'
 
 /** PostHog settings every Comfy web surface shares; each adds its own token, host and before_send. */
