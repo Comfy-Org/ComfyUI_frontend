@@ -103,14 +103,12 @@ export function projectWorkflow(workflow: ComfyWorkflowJSON) {
           }
         )
       ),
-      outputs: node.outputs?.map(
-        ({ name, type, links, slot_index }) => ({
-          name,
-          type,
-          links,
-          slot_index
-        })
-      )
+      outputs: node.outputs?.map(({ name, type, links, slot_index }) => ({
+        name,
+        type,
+        links,
+        slot_index
+      }))
     })),
     links: (workflow.links ?? [])
       .map(normaliseLink)
