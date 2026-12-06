@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { MediaSelectionLimits } from '@comfyorg/object-info-parser'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
@@ -23,7 +24,9 @@ import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
   isExtensionlessVideo,
-  isUntypedOrVideoWithoutExtension
+  isUntypedOrVideoWithoutExtension,
+  appendToMediaSelection,
+  toMediaSelection
 } from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 
@@ -60,13 +63,14 @@ function addMissingOptionValues(id: WidgetId, paths: (string | undefined)[]) {
 }
 
 interface UseWidgetSelectActionsOptions {
-  modelValue: Ref<string | undefined>
+  modelValue: Ref<string | string[] | undefined>
   dropdownItems: MaybeRefOrGetter<readonly FormDropdownItem[]>
   widgetId: MaybeRefOrGetter<WidgetId>
   uploadFolder: MaybeRefOrGetter<ResultItemType | undefined>
   uploadSubfolder: MaybeRefOrGetter<string | undefined>
   locatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>
   videoOnly?: MaybeRefOrGetter<boolean>
+  selectionLimits?: MaybeRefOrGetter<MediaSelectionLimits | undefined>
 }
 
 export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
@@ -81,8 +85,8 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
   }
 
   const showHdrPreviewIfApplicable = wrapWithErrorHandlingAsync(
-    async (widgetValue: string | undefined) => {
-      if (!widgetValue) return
+    async (widgetValue: string | string[] | undefined) => {
+      if (typeof widgetValue !== 'string' || !widgetValue) return
       const { filename, subfolder, type } = parseImageWidgetValue(widgetValue)
       if (!isHdrImageFilename(filename)) return
 
@@ -100,16 +104,25 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
   void showHdrPreviewIfApplicable(modelValue.value)
 
-  function updateSelectedItems(selectedItems: Set<string>) {
-    const id =
-      selectedItems.size > 0 ? selectedItems.values().next().value : undefined
-    const name =
-      id == null
-        ? undefined
-        : toValue(dropdownItems).find((item) => item.id === id)?.name
+  function itemName(id: string) {
+    return toValue(dropdownItems).find((item) => item.id === id)?.name
+  }
 
-    modelValue.value = name
-    void showHdrPreviewIfApplicable(name)
+  function updateSelectedItems(selectedItems: Set<string>) {
+    const limits = toValue(options.selectionLimits)
+    const listedNames = new Set(toValue(dropdownItems).map(({ name }) => name))
+    const names = [
+      ...toMediaSelection(modelValue.value).filter(
+        (name) => !listedNames.has(name)
+      ),
+      ...[...selectedItems].flatMap((id) => itemName(id) ?? [])
+    ].slice(-(limits?.max ?? 1))
+    if (limits) {
+      modelValue.value = names
+    } else {
+      modelValue.value = names[0]
+      void showHdrPreviewIfApplicable(names[0])
+    }
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
@@ -188,10 +201,19 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
       const id = toValue(options.widgetId)
       addMissingOptionValues(id, uploadedPaths)
-      const [uploadedPath] = uploadedPaths
-      if (modelValue.value === uploadedPath) setWidgetValue(id, uploadedPath)
-      else modelValue.value = uploadedPath
-      showUploadPreview(uploadedResponses[0])
+      const limits = toValue(options.selectionLimits)
+      if (limits) {
+        modelValue.value = appendToMediaSelection(
+          modelValue.value,
+          toMediaSelection(uploadedPaths),
+          limits.max
+        )
+      } else {
+        const [uploadedPath] = uploadedPaths
+        if (modelValue.value === uploadedPath) setWidgetValue(id, uploadedPath)
+        else modelValue.value = uploadedPath
+        showUploadPreview(uploadedResponses[0])
+      }
 
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     }
