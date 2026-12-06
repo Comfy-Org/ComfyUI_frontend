@@ -67,7 +67,7 @@ let reportedEstimate = false
 watch(
   shownEstimate,
   (estimate) => {
-    if (!estimate || reportedEstimate) return
+    if (!estimate || reportedEstimate || part.dismissed) return
     reportedEstimate = true
     useTelemetry()?.trackAgentRunCostEstimateShown({
       ask_id: part.askId,

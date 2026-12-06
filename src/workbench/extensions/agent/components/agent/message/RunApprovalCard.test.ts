@@ -46,14 +46,15 @@ function costEstimate(
   }
 }
 
-function renderCard(next: RunCostEstimateState) {
+function renderCard(next: RunCostEstimateState, dismissed?: boolean) {
   estimateState = ref(next)
   return render(RunApprovalCard, {
     props: {
       part: {
         type: 'runApproval' as const,
         askId: 'ask-1',
-        workflowId: BOUND_WORKFLOW_ID
+        workflowId: BOUND_WORKFLOW_ID,
+        dismissed
       }
     },
     global: {
@@ -243,6 +244,20 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     expect(
       useTelemetry()!.trackAgentRunCostEstimateShown
     ).toHaveBeenCalledOnce()
+  })
+
+  it('reports nothing for a dismissed card', () => {
+    renderCard(
+      {
+        status: 'available',
+        estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+      },
+      true
+    )
+
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).not.toHaveBeenCalled()
   })
 
   it.for([

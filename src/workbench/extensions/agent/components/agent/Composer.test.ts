@@ -885,6 +885,7 @@ describe('Composer', () => {
       uploading: true
     })
     const { emitted } = mount({ streaming: true })
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
     expect(emitted().stop).toEqual([['button']])
     expect(emitted().send).toBeUndefined()

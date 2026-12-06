@@ -13491,16 +13491,8 @@ describe('AgentPanelRoot sending while a run card waits', () => {
     )
     showRunCard()
     await typeInComposer('make it red instead')
-    const listingsBefore = fetchRequests({
-      method: 'GET',
-      url: /\/workflows/
-    }).length
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await vi.waitFor(() =>
-      expect(
-        fetchRequests({ method: 'GET', url: /\/workflows/ }).length
-      ).toBeGreaterThan(listingsBefore)
-    )
+    await vi.waitFor(() => expect(useAgentSendGateStore().isSending).toBe(true))
 
     await typeInComposer('make it blue instead')
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))

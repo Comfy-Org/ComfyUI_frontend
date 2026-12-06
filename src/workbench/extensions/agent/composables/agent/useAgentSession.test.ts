@@ -4129,6 +4129,7 @@ describe('useAgentSession (v1 composition root)', () => {
       const postMessage = firstAccepted()
       const { session, emit } = await parkedOnApproval({ postMessage })
       postMessage.mockImplementationOnce(async () => {
+        expect(runCard()).toMatchObject({ dismissed: true })
         emit(askResolved('msg-1', 'turn-1:call-1', null, 'cancelled'))
         return { thread_id: 'th-1', message_id: 'msg-2' }
       })
@@ -18803,6 +18804,81 @@ describe('useAgentSession send across a local agent restart', () => {
       surface: 'agent',
       errorType: 'failure_sending_agent_turn_reconnect_timeout'
     })
+    session.stop()
+  })
+
+  async function parkedOnLocalApproval(workspaceId?: () => string) {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+      .mockResolvedValue({ thread_id: 'th-1', message_id: 'msg-2' })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source,
+      workspaceId
+    })
+    session.start()
+    status(true)
+    expect(await session.sendMessage('build it and run it')).toBe(true)
+    emit(runApproval('msg-1'))
+    expect(session.sendDismissesAsk.value).toBe(true)
+    status(false)
+    const sending = sendOverCard(session, 'actually, do this instead')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(heldRunCard()).not.toMatchObject({ dismissed: true })
+    return { session, status, postMessage, sending }
+  }
+
+  const heldRunCard = () =>
+    useAgentConversationStore()
+      .messages.flatMap((message) => message.parts)
+      .find((part) => part.type === 'runApproval')
+
+  it('leaves the card open when a held send over it times out', async () => {
+    const { session, postMessage, sending } = await parkedOnLocalApproval()
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(heldRunCard()).toBeDefined()
+    expect(heldRunCard()).not.toMatchObject({ dismissed: true })
+    expect(session.sendDismissesAsk.value).toBe(true)
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: { kind: 'network', retryable: true }
+      }
+    })
+    session.stop()
+  })
+
+  it('leaves the card open when Stop ends a held send over it', async () => {
+    const { session, postMessage, sending } = await parkedOnLocalApproval()
+
+    await session.stopTurn()
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(heldRunCard()).toBeDefined()
+    expect(heldRunCard()).not.toMatchObject({ dismissed: true })
+    session.stop()
+  })
+
+  it('leaves the card open when a workspace change ends a held send over it', async () => {
+    const workspace = ref('original')
+    const { session, status, postMessage, sending } =
+      await parkedOnLocalApproval(() => workspace.value)
+
+    workspace.value = 'other'
+    workspace.value = 'original'
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(heldRunCard()).toBeDefined()
+    expect(heldRunCard()).not.toMatchObject({ dismissed: true })
     session.stop()
   })
 

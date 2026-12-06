@@ -3275,6 +3275,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     postedWorkflowId: string | undefined
     workspaceIdAtSend: string | null
     modelSelectionAtSend: AgentModelSelection | undefined
+    beforeDispatch: () => void
   }
   type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
 
@@ -3287,6 +3288,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function dispatchPreparedTurn(
     params: PreparedSend
   ): Promise<PostedTurn | null> {
+    params.beforeDispatch()
     conversationStore.capturePendingSendCanvasBaseline(params.sendId)
     onTurnDispatched?.(
       params.input.clientMessageId,
@@ -3466,7 +3468,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
         return false
       }
       sentContext = wfContext
-      dismissedAskIds = dismissIfSentOverCard(dismissAsk, origin)
       const input = buildPostInput(
         threadAtSend,
         text,
@@ -3489,7 +3490,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         input,
         postedWorkflowId: wfContext?.id,
         workspaceIdAtSend,
-        modelSelectionAtSend
+        modelSelectionAtSend,
+        beforeDispatch: () => {
+          dismissedAskIds = dismissIfSentOverCard(dismissAsk, origin)
+        }
       })
       if (!posted) return false
       accepted = true
