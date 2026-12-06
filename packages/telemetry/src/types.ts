@@ -1385,7 +1385,7 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_id: AgentStarterPromptId | null
   /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
-  /** Canvas stale cause at dispatch. Null for a current canvas or a send targeting another workflow. */
+  /** Canvas stale cause at dispatch. Null for a current canvas, another workflow, or a send without a workflow ID. */
   canvas_stale_cause: AgentSendCanvasStaleCause | null
 }
 /** Stale causes reported by the Agent follower. */
