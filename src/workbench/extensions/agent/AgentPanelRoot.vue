@@ -10,6 +10,7 @@ import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
+import { resolveProactiveGreetingCopyLocale } from './utils/proactiveGreetingCopy'
 
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { until, useClipboard, useEventListener } from '@vueuse/core'
@@ -100,6 +101,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  requiresHostProactiveGreetingAdmission,
+  supportsHostProactiveGreeting
+} from '@/platform/telemetry/hostProactiveGreeting'
+import {
+  enrollHostProactiveGreeting,
+  trackHostProactiveGreetingMessage
+} from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
@@ -261,7 +270,7 @@ const { proactiveAssignment } = defineProps<{
   proactiveAssignment?: AgentGreetingAssignment
 }>()
 
-const { t } = useI18n()
+const { t, locale, te } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
 const errorReportToAttach = shallowRef<{
@@ -1258,10 +1267,12 @@ function reportDispatchedSend(
   const metadata = pendingTelemetry.get(clientMessageId)
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
-  useTelemetry()?.trackAgentMessageSent({
+  const dispatchedMetadata = {
     ...metadata,
     workflow_id: workflowId
-  })
+  }
+  if (!trackHostProactiveGreetingMessage(dispatchedMetadata))
+    useTelemetry()?.trackAgentMessageSent(dispatchedMetadata)
 }
 
 function registerAgentRunJobOwner(event: AgentWsEvent): void {
@@ -1714,15 +1725,26 @@ useEventListener(
   }
 )
 const proactive = useProactiveGreeting({
-  assignment: () => (isCloud ? proactiveAssignment : undefined),
+  assignment: () =>
+    !requiresHostProactiveGreetingAdmission() || supportsHostProactiveGreeting()
+      ? proactiveAssignment
+      : undefined,
   identity: () => ({
-    userId: authStore.userId ?? null,
+    userId: resolvedUserInfo.value?.id ?? null,
     workspaceId: teamWorkspaceStore.activeWorkspaceId ?? null
   }),
+  requireLocalInstallation: !isCloud,
   active: () =>
     agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat',
   canvas: () => (greetingCanvasHasNodes.value ? 'workflow' : 'empty'),
-  getUsageStatus: (options) => rest.getUsageStatus(options)
+  copyLocale: (greeting) =>
+    resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),
+  getUsageStatus: (options) => rest.getUsageStatus(options),
+  onEnrolled: (metadata, signal) =>
+    requiresHostProactiveGreetingAdmission()
+      ? enrollHostProactiveGreeting(metadata, signal)
+      : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata, signal) ??
+        false)
 })
 
 const completedTurnClaimedCanvasContent = ref(false)
@@ -2858,7 +2880,10 @@ function recordSendTelemetry(
     client_message_id: meta.clientMessageId,
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
-    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   })
 }
 
@@ -3131,7 +3156,10 @@ function buildRetryMetadata(
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
-    starter_prompt_click_id: starter ? starter.clickId : null
+    starter_prompt_click_id: starter ? starter.clickId : null,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   }
 }
 
