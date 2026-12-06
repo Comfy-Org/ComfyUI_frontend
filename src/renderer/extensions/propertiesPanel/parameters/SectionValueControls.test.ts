@@ -151,19 +151,22 @@ describe('SectionValueControls', () => {
     ])
   })
 
-  it('finds a row that shares its title by its node id', () => {
-    const graph = new LGraph()
-    addSeedNode(graph, 'KSampler', 'randomize')
-    const second = addSeedNode(graph, 'KSampler', 'randomize')
+  it.for(['KSampler', 'Advanced Sampler With A Very Long Shared Title'])(
+    'finds a row that shares the title "%s" by its node id',
+    (title) => {
+      const graph = new LGraph()
+      addSeedNode(graph, title, 'randomize')
+      const second = addSeedNode(graph, title, 'randomize')
 
-    renderSection(graph, `#${second.node.id}`)
+      renderSection(graph, `#${second.node.id}`)
 
-    expect(
-      screen
-        .getAllByRole('combobox')
-        .map((select) => select.getAttribute('aria-label'))
-    ).toEqual([`Control mode for seed (KSampler #${second.node.id})`])
-  })
+      expect(
+        screen
+          .queryAllByRole('combobox')
+          .map((select) => select.getAttribute('aria-label'))
+      ).toEqual([`Control mode for seed (${title} #${second.node.id})`])
+    }
+  )
 
   it('renders nothing when the graph has no controls', () => {
     renderSection(new LGraph())

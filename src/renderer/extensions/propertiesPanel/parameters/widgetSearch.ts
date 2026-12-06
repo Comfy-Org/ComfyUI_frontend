@@ -31,7 +31,8 @@ const WIDGET_SEARCH_OPTIONS: IFuseOptions<WidgetSearchText> = {
     { name: 'labelWithNodeTitle', weight: 0.3, getFn: labelWithNodeTitle },
     { name: 'type', weight: 0.2 }
   ],
-  threshold: 0.3
+  threshold: 0.3,
+  ignoreLocation: true
 }
 
 /** Returns the entries whose search text fuzzily matches the query, in input order. */
