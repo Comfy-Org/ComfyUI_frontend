@@ -30,6 +30,7 @@ import {
   tailwindScriptIgnores,
   templateFiles
 } from './scripts/eslintScope.ts'
+import posthogCapture from './tools/eslint-plugins/posthogCapture.ts'
 import productLinks from './tools/eslint-plugins/productLinks.ts'
 import templateClasses from './tools/eslint-plugins/templateClasses.ts'
 
@@ -605,6 +606,18 @@ export default defineConfig([
     ],
     plugins: { 'product-links': productLinks },
     rules: { 'product-links/require-utm': 'error' }
+  },
+  {
+    name: 'comfy/posthog-capture',
+    files: ['{src,apps,packages}/**/*.{ts,vue}'],
+    ignores: [
+      ...tailwindScriptIgnores,
+      '**/*.stories.ts',
+      'src/platform/telemetry/providers/cloud/PostHogTelemetryProvider.ts',
+      'apps/billing-web/src/telemetry/billingWebTelemetry.ts'
+    ],
+    plugins: { 'posthog-capture': posthogCapture },
+    rules: { 'posthog-capture/no-raw-capture': 'error' }
   },
   {
     name: 'comfy/agent-platform-channels',
