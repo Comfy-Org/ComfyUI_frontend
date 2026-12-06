@@ -54,6 +54,7 @@ const deployment: WorkspaceDeployment = {
 
 describe('model widgets on a deployment', () => {
   beforeEach(() => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = false
     useNodeDefStore().nodeDefsByName = {
       CheckpointLoaderSimple: fromPartial({ name: 'CheckpointLoaderSimple' }),
       LoraLoader: fromPartial({ name: 'LoraLoader' })
@@ -89,7 +90,8 @@ describe('model widgets on a deployment', () => {
     }
   )
 
-  it('keeps the Cloud asset picker when the page booted without a deployment', () => {
+  it('keeps the Cloud asset picker when assets are enabled and the page booted without a deployment', () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     useDeploymentPickStore().bootDeployment = null
     const node = new LGraphNode('CheckpointLoaderSimple')
     node.comfyClass = 'CheckpointLoaderSimple'
