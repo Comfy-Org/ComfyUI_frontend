@@ -11,8 +11,10 @@ appeared, the tab was marked, or the node landed.
 Read a nearby spec first — there are roughly 300 of them, so the pattern you
 need usually exists already. `pnpm comfy-test plan --description "<what to
 test>"` prints a scaffold. Set its `test-file` under
-`browser_tests/tests/agent/`, select a nearby Agent spec as the seed, and use
-the `@cloud` tag before handing the plan to `playwright-test-generator`.
+`browser_tests/tests/agent/` and choose a nearby Agent spec as the seed before
+handing the plan to `playwright-test-generator`. Use that same test path in
+the printed `comfy-test pr` command. Use `@cloud` for cloud scenarios and
+`@oss` for local Chromium scenarios. Keep those tags on separate tests.
 
 **Recorded conversation replay** is only for behaviour that needs a real model
 turn, where recorded `agent_*` frames and tool results have to land on the
