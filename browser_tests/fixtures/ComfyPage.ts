@@ -629,9 +629,7 @@ export const comfyPageFixture = base.extend<{
         })
       }
 
-      if (isVueNodes) {
-        await comfyPage.vueNodes.waitForNodes()
-      }
+      if (isVueNodes && !isCustomNodes) await comfyPage.vueNodes.waitForNodes()
 
       if (needsPerf) {
         await comfyPage.perf.init()

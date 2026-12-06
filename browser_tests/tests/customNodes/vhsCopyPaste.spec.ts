@@ -2,8 +2,10 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { loadManifest } from '@e2e/fixtures/customNode/manifest'
-import { customNodeSuiteSettings } from '@e2e/fixtures/utils/customNodeSuite'
+import {
+  customNodeSuiteSettings,
+  hasInstalledPack
+} from '@e2e/fixtures/utils/customNodeSuite'
 
 test.use({
   initialSettings: {
@@ -13,16 +15,11 @@ test.use({
 })
 
 test.describe('VHS copy and paste', { tag: '@custom-nodes' }, () => {
+  if (!hasInstalledPack('ComfyUI-VideoHelperSuite')) return
+
   test('pasting a connected Load Video (Upload) restores its widgets and links', async ({
     comfyPage
   }) => {
-    // oxlint-disable-next-line playwright/no-skipped-test -- pack availability differs by manifest shard
-    test.skip(
-      !loadManifest().some(({ pack }) =>
-        ['ComfyUI-VideoHelperSuite', 'comfyui-videohelpersuite'].includes(pack)
-      ),
-      'Video Helper Suite is not installed in this manifest shard'
-    )
     test.setTimeout(60_000)
     await comfyPage.nodeOps.clearGraph()
 
