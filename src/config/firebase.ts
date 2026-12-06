@@ -28,12 +28,32 @@ const BUILD_TIME_CONFIG = __USE_PROD_CONFIG__ ? PROD_CONFIG : DEV_CONFIG
 
 export type FirebaseConfigSource = 'server' | 'build-time'
 
+const REQUIRED_FIREBASE_FIELDS = [
+  'apiKey',
+  'authDomain',
+  'projectId',
+  'storageBucket',
+  'messagingSenderId',
+  'appId'
+] as const
+
+function isCompleteFirebaseConfig(
+  runtimeConfig: unknown
+): runtimeConfig is FirebaseOptions {
+  if (typeof runtimeConfig !== 'object' || runtimeConfig === null) return false
+  const fields = runtimeConfig as Record<string, unknown>
+  return REQUIRED_FIREBASE_FIELDS.every(
+    (field) => typeof fields[field] === 'string' && fields[field] !== ''
+  )
+}
+
 function resolveFirebaseConfig(): {
   source: FirebaseConfigSource
   config: FirebaseOptions
 } {
   const { firebase_config, firebase_env } = useRemoteConfigStore().config
-  if (firebase_config) return { source: 'server', config: firebase_config }
+  if (isCompleteFirebaseConfig(firebase_config))
+    return { source: 'server', config: firebase_config }
   if (firebase_env === 'dev') return { source: 'server', config: DEV_CONFIG }
   return { source: 'build-time', config: BUILD_TIME_CONFIG }
 }
@@ -44,8 +64,9 @@ export function getFirebaseConfigSource(): FirebaseConfigSource {
 }
 
 /**
- * Firebase config for the current backend: the server's firebase_config (cloud builds),
- * else the bundled DEV_CONFIG when the server reports a dev-tier backend, else the build-time default.
+ * Firebase config for the current backend: the server's firebase_config (cloud builds)
+ * when it is complete, else the bundled DEV_CONFIG when the server reports a dev-tier
+ * backend, else the build-time default.
  */
 export function getFirebaseConfig(): FirebaseOptions {
   return resolveFirebaseConfig().config

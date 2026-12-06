@@ -43,6 +43,38 @@ describe('getFirebaseConfig', () => {
   })
 
   it.for([
+    ['an empty object', {}],
+    ['a config without appId', { ...cloudConfig, appId: undefined }],
+    ['a config with an empty projectId', { ...cloudConfig, projectId: '' }]
+  ] as const)(
+    'ignores %s and falls through to firebase_env',
+    async ([, incomplete]) => {
+      const {
+        getFirebaseConfig,
+        getFirebaseConfigSource,
+        useRemoteConfigStore
+      } = await loadFirebase(true)
+      useRemoteConfigStore().acceptConfig(
+        { firebase_config: incomplete as never, firebase_env: 'dev' },
+        false
+      )
+      expect(getFirebaseConfig().projectId).toBe('dreamboothy-dev')
+      expect(getFirebaseConfigSource()).toBe('server')
+    }
+  )
+
+  it('does not count an incomplete firebase_config as naming the project', async () => {
+    const { getFirebaseConfig, getFirebaseConfigSource, useRemoteConfigStore } =
+      await loadFirebase(true)
+    useRemoteConfigStore().acceptConfig(
+      { firebase_config: { projectId: 'some-cloud-project' } as never },
+      false
+    )
+    expect(getFirebaseConfig().projectId).toBe('dreamboothy')
+    expect(getFirebaseConfigSource()).toBe('build-time')
+  })
+
+  it.for([
     { serverConfig: { firebase_config: cloudConfig }, source: 'server' },
     { serverConfig: { firebase_env: 'dev' as const }, source: 'server' },
     { serverConfig: {}, source: 'build-time' }
