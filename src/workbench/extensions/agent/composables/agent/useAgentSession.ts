@@ -269,6 +269,18 @@ const MAX_HYDRATION_MAILBOXES = 32
 const TURN_RECOVERY_DEADLINE_MS = 60_000
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
+/**
+ * A local send can hit the window where the agent restarts ComfyUI (custom
+ * node installs end a turn this way): the POST fails to connect and the event
+ * socket drops. That failure is pre-acceptance by construction - nothing was
+ * listening - so the send is held until the socket is live again and posted
+ * once more instead of surfacing an error. The grace bounds how long a plain
+ * network failure waits for the drop that marks a restart; the deadline bounds
+ * the whole hold (observed restarts take 11-35s).
+ */
+const LOCAL_RESTART_DROP_GRACE_MS = 5000
+const LOCAL_RESTART_RESEND_DEADLINE_MS = 60_000
+
 type RecoveryCause = 'reconnect' | 'hydrate'
 
 type PendingAsk = NonNullable<AgentMessages[number]['pending_ask']>
@@ -795,6 +807,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let stopDeferredApprovalWatch: (() => void) | null = null
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
+  const reconnectWaiters = new Set<(back: boolean) => void>()
   let receivedStatusSnapshot = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
@@ -1892,6 +1905,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function stop(): void {
     stopped = true
+    settleReconnectWaiters(false)
     if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
@@ -3100,6 +3114,75 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return currentWorkspaceId() !== workspaceIdAtSend
   }
 
+  function settleReconnectWaiters(back: boolean): void {
+    for (const settle of reconnectWaiters) settle(back)
+  }
+
+  /**
+   * Resolves true once the event socket comes back from a drop, false when no
+   * drop follows within the grace, the deadline passes, or the session stops.
+   */
+  function waitForLocalAgentReturn(): Promise<boolean> {
+    if (stopped) return Promise.resolve(false)
+    return new Promise((resolve) => {
+      const settle = (back: boolean) => {
+        reconnectWaiters.delete(settle)
+        clearTimeout(graceTimer)
+        clearTimeout(deadlineTimer)
+        resolve(back)
+      }
+      const graceTimer = setTimeout(() => {
+        if (connection !== 'dropped') settle(false)
+      }, LOCAL_RESTART_DROP_GRACE_MS)
+      const deadlineTimer = setTimeout(
+        () => settle(false),
+        LOCAL_RESTART_RESEND_DEADLINE_MS
+      )
+      reconnectWaiters.add(settle)
+    })
+  }
+
+  function isLocalConnectFailure(error: unknown): boolean {
+    return !isCloud && error instanceof TypeError
+  }
+
+  async function shouldResendAfterLocalRestart(
+    error: unknown,
+    origin: PendingSendOrigin,
+    workspaceIdAtSend: string | null
+  ): Promise<boolean> {
+    if (!isLocalConnectFailure(error)) return false
+    if (!(await waitForLocalAgentReturn())) return false
+    return (
+      !isDeletedThreadOrigin(origin) &&
+      currentWorkspaceId() === workspaceIdAtSend
+    )
+  }
+
+  /**
+   * Re-propagates the original failure unchanged when the send is not held,
+   * so the caller's recovery sees exactly what it would have without the hold.
+   */
+  function postTurnAcrossLocalRestart(params: {
+    origin: PendingSendOrigin
+    threadAtSend: string
+    input: PostMessageInput
+    postedWorkflowId: string | undefined
+    workspaceIdAtSend: string | null
+  }): Promise<AgentTurnReceipt> {
+    const post = () =>
+      postTurn(params.threadAtSend, params.input, params.postedWorkflowId)
+    return post().catch(async (error: unknown) =>
+      (await shouldResendAfterLocalRestart(
+        error,
+        params.origin,
+        params.workspaceIdAtSend
+      ))
+        ? post()
+        : Promise.reject(error)
+    )
+  }
+
   async function postTurnWithModelFallback(params: {
     sendId: string
     origin: PendingSendOrigin
@@ -3110,11 +3193,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     modelSelectionAtSend: AgentModelSelection | undefined
   }): Promise<{ ack: AgentTurnReceipt; postedInput: PostMessageInput } | null> {
     try {
-      const ack = await postTurn(
-        params.threadAtSend,
-        params.input,
-        params.postedWorkflowId
-      )
+      const ack = await postTurnAcrossLocalRestart(params)
       return { ack, postedInput: params.input }
     } catch (postError) {
       if (!isModelUnavailableRefusal(postError)) throw postError
@@ -4872,6 +4951,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.markActiveTurnMissedFrames()
       invalidateAllChats()
       reconcileLiveTurns('reconnect')
+      settleReconnectWaiters(true)
     } else if (firstLive) {
       reconcileLiveTurns('hydrate')
     }

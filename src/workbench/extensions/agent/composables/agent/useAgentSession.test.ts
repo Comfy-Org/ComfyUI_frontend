@@ -7,7 +7,7 @@ import type {
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -17899,6 +17899,114 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
 
     expect(rest.answerAsk).toHaveBeenCalledOnce()
     expect(rest.postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+})
+
+describe('useAgentSession send across a local agent restart', () => {
+  beforeEach(() => {
+    distribution.isCloud = false
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    distribution.isCloud = true
+  })
+
+  function failOnceThenAccept() {
+    return vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+  }
+
+  it('holds a send that failed to connect and posts it again once the socket is back', async () => {
+    const postMessage = failOnceThenAccept()
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(true)
+
+    const sending = session.sendMessage(
+      'install the node',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-restart'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+    status(false)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(postMessage).toHaveBeenCalledOnce()
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+      clientMessageId: 'cm-restart'
+    })
+    expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('fails a plain network error with no socket drop after the grace', async () => {
+    const postMessage = failOnceThenAccept()
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(true)
+
+    const sending = session.sendMessage('hello')
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    session.stop()
+  })
+
+  it('gives up when the agent is not back by the deadline', async () => {
+    const postMessage = failOnceThenAccept()
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(true)
+
+    const sending = session.sendMessage('hello')
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+    status(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    session.stop()
+  })
+
+  it('does not hold cloud sends', async () => {
+    distribution.isCloud = true
+    const postMessage = failOnceThenAccept()
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(true)
+
+    const sending = session.sendMessage('hello')
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+    status(false)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
     session.stop()
   })
 })
