@@ -89,7 +89,7 @@
   },
   "Comfy_DisableFloatRounding": {
     "name": "Disable default float widget rounding (deprecated)",
-    "tooltip": "Deprecated: float widgets now round only as their node declares. Leave this on. Turning it off rounds edited values to the decimal places of the widget step. Requires a page reload."
+    "tooltip": "Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node."
   },
   "Comfy_DisableSliders": {
     "name": "Disable node widget sliders"
@@ -131,7 +131,7 @@
   },
   "Comfy_FloatRoundingPrecision": {
     "name": "Float widget decimal places override (deprecated)",
-    "tooltip": "Deprecated: float widgets now take their decimal places from the node's round or step. Leave at 0. Any other value forces that many decimal places on every float widget. Requires a page reload."
+    "tooltip": "Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Auto-pan speed",

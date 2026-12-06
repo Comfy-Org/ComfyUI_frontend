@@ -590,7 +590,8 @@ export const CORE_SETTINGS: SettingParams[] = [
     category: ['LiteGraph', 'Node Widget', 'DisableFloatRounding'],
     name: 'Disable default float widget rounding (deprecated)',
     tooltip:
-      'Deprecated: float widgets now round only as their node declares. Leave this on. Turning it off rounds edited values to the decimal places of the widget step. Requires a page reload.',
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'boolean',
     defaultValue: true,
     versionModified: '1.61.5'
@@ -608,7 +609,8 @@ export const CORE_SETTINGS: SettingParams[] = [
     category: ['LiteGraph', 'Node Widget', 'FloatRoundingPrecision'],
     name: 'Float widget decimal places override (deprecated)',
     tooltip:
-      "Deprecated: float widgets now take their decimal places from the node's round or step. Leave at 0. Any other value forces that many decimal places on every float widget. Requires a page reload.",
+      'Deprecated: no longer has any effect. Float widgets take their decimal places and rounding from the node.',
+    deprecated: true,
     type: 'slider',
     attrs: {
       min: 0,

@@ -1,11 +1,10 @@
-import { assert, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getActivePinia } from 'pinia'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
-import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { Settings } from '@comfyorg/settings-core/types'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
@@ -123,11 +122,6 @@ describe('Primitive numeric widget options', () => {
   })
 
   beforeEach(() => {
-    const floatRounding = CORE_SETTINGS.find(
-      (setting) => setting.id === 'Comfy.DisableFloatRounding'
-    )
-    assert.exists(floatRounding)
-    useSettingStore(getActivePinia()).addSetting(floatRounding)
     for (const { type, nodeClass } of floatNodeClasses)
       LiteGraph.registerNodeType(type, nodeClass)
     LiteGraph.registerNodeType(TEST_PRIMITIVE_INT_TYPE, TestPrimitiveIntNode)
@@ -152,27 +146,18 @@ describe('Primitive numeric widget options', () => {
       }
     )
 
-    it('rounds to the step granularity when float rounding is re-enabled', () => {
-      stubSettings({ 'Comfy.DisableFloatRounding': false })
-      const { widget } = createFloatNode()
-
-      onFloatValueChange.call(widget, 0.25)
-
-      expect(widget.options.round).toBe(0.1)
-      expect(widget.value).toBe(0.3)
-    })
-
-    it('keeps the declared step when the float rounding setting adds decimal places', () => {
+    it('ignores the deprecated float rounding settings', () => {
       stubSettings({
         'Comfy.DisableFloatRounding': false,
         'Comfy.FloatRoundingPrecision': 3
       })
       const { widget } = createFloatNode()
 
-      expect(widget.options.step2).toBe(0.1)
-      expect(getWidgetStep(widget.options)).toBe(0.1)
-      expect(widget.options.round).toBe(0.001)
-      expect(widget.options.precision).toBe(3)
+      onFloatValueChange.call(widget, 0.25)
+
+      expect(widget.options.round).toBeUndefined()
+      expect(widget.options.precision).toBe(1)
+      expect(widget.value).toBe(0.25)
     })
 
     it('keeps rounding off when precision is set on a node that does not round', () => {
@@ -253,14 +238,6 @@ describe('Primitive numeric widget options', () => {
         expect(widget.options.step2).toBe(0.1)
       }
     )
-
-    it('normalises an out-of-range global rounding precision', () => {
-      stubSettings({ 'Comfy.FloatRoundingPrecision': 101 })
-      const { widget } = createFloatNode()
-
-      expect(widget.options.precision).toBe(100)
-      expect(() => onFloatValueChange.call(widget, 0.123456)).not.toThrow()
-    })
 
     it.for([0, -1, false, '', Number.NaN])(
       'ignores an unusable round property rather than disabling rounding (%s)',
