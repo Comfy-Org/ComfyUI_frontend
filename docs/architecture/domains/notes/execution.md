@@ -6,7 +6,7 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 
 - Cloud queues prompts asynchronously, so validation errors arrive through `execution_error` rather than the HTTP response, either as relayed `node_errors` or as JSON embedded in `exception_message`; error handling must cover both paths.
 - Account precondition errors open their own modal and stay out of the error panel.
-- A value change or connection clears a slot's errors only when every one is in `SIMPLE_ERROR_TYPES`. A widget change (`clearSlotErrorsWithRangeCheck`) keeps a range error while a numeric value is still out of range; a connection (`clearSimpleNodeErrors`) skips that check.
+- A value change or connection clears a slot's errors only when every one is in `SIMPLE_ERROR_TYPES`. A widget change (`clearSlotErrorsWithRangeCheck`) keeps a range error while the value still breaks the bound that error recorded; a connection (`clearSimpleNodeErrors`) skips that check.
 
 ## Job tracking
 
