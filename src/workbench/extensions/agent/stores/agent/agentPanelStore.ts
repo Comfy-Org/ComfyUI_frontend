@@ -12,6 +12,7 @@ import {
   SIDE_TOOLBAR_WIDTH
 } from '@/constants/splitterConstants'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentPanelCloseSource,
   AgentPanelOpenedMetadata,
@@ -39,11 +40,23 @@ const ACCEPTANCE_BILLING_REFRESH_WINDOW_MS = 5_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
 const OPEN_SOURCE_STORAGE_KEY = 'Comfy.AgentPanel.openSource'
-const AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES = new Set<string>([
-  '',
+const AUTOMATIC_OPEN_SOURCES = new Set<string>([
   'activation',
   'automatic_consent'
-] satisfies (AgentPanelOpenedMetadata['source'] | '')[])
+] satisfies AgentPanelOpenedMetadata['source'][])
+
+function probeLocalDesktopHost(): boolean {
+  try {
+    return isLocalDesktopHost()
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'desktop_host_probe_failure',
+      sentryMode: 'once_per_page'
+    })
+    return false
+  }
+}
 
 type TargetTracking =
   | { mode: 'uninitialized' }
@@ -98,8 +111,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   if (
     isOpen.value &&
     !isCloud &&
-    isLocalDesktopHost() &&
-    AUTOMATIC_OR_UNRECORDED_OPEN_SOURCES.has(openSource.value)
+    (openSource.value === '' || AUTOMATIC_OPEN_SOURCES.has(openSource.value)) &&
+    probeLocalDesktopHost()
   )
     isOpen.value = false
   /** Whether the panel has ever been shown to this user, on any visit. */
