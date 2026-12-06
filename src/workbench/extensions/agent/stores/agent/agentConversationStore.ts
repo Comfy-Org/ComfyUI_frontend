@@ -1702,6 +1702,14 @@ export const useAgentConversationStore = defineStore(
       return updated
     }
 
+    const reportedCostEstimates = new Set<string>()
+
+    function markCostEstimateReported(askId: string): boolean {
+      if (reportedCostEstimates.has(askId)) return false
+      reportedCostEstimates.add(askId)
+      return true
+    }
+
     function markPendingSendStopped(
       origin: PendingSendOrigin,
       method?: PendingSendStop['method']
@@ -4034,6 +4042,7 @@ export const useAgentConversationStore = defineStore(
       failPendingSend,
       retryPendingSend,
       markPendingSendStopped,
+      markCostEstimateReported,
       takePendingSend,
       bindCertainBlankChatFailures,
       getPendingSend,

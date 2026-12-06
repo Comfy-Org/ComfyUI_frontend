@@ -18940,6 +18940,25 @@ describe('useAgentSession send across a local agent restart', () => {
     session.stop()
   })
 
+  it('leaves the card alone when its turn ended before a held send over it posts', async () => {
+    let cardAtPost: unknown
+    const { session, status, sending } = await parkedOnLocalApproval(
+      undefined,
+      async () => {
+        cardAtPost = heldRunCard()
+        return { thread_id: 'th-1', message_id: 'msg-2' }
+      }
+    )
+
+    useAgentConversationStore().abortActiveTurn()
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(cardAtPost).toBeDefined()
+    expect(cardAtPost).not.toMatchObject({ dismissed: true })
+    session.stop()
+  })
+
   it('dismisses the card right before a held send posts once the agent is back', async () => {
     let cardAtPost: unknown
     const { session, status, sending } = await parkedOnLocalApproval(

@@ -260,6 +260,32 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     ).not.toHaveBeenCalled()
   })
 
+  it('reports once per ask when the card is redrawn while dismissed and then restored', async () => {
+    const shown: RunCostEstimateState = {
+      status: 'available',
+      estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+    }
+    const open = renderCard(shown)
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+    open.unmount()
+
+    const { rerender } = renderCard(shown, true)
+    await rerender({
+      part: {
+        type: 'runApproval' as const,
+        askId: 'ask-1',
+        workflowId: BOUND_WORKFLOW_ID,
+        dismissed: false
+      }
+    })
+
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+  })
+
   it('reports once when a dismissed card is restored with the same estimate', async () => {
     const { rerender } = renderCard(
       {

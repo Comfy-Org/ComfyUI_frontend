@@ -15,6 +15,7 @@ import {
   agentBoundWorkflowIdKey
 } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 import { useRunCostEstimate } from '@/workbench/extensions/agent/composables/useRunCostEstimate'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 const { part, answering = false } = defineProps<{
   part: RunApprovalPart
@@ -63,12 +64,16 @@ const costLine = computed(() => {
   })
 })
 
-let reportedEstimate = false
+const conversationStore = useAgentConversationStore()
 watch(
   [shownEstimate, () => part.dismissed],
   ([estimate, dismissed]) => {
-    if (!estimate || reportedEstimate || dismissed) return
-    reportedEstimate = true
+    if (
+      !estimate ||
+      dismissed ||
+      !conversationStore.markCostEstimateReported(part.askId)
+    )
+      return
     useTelemetry()?.trackAgentRunCostEstimateShown({
       ask_id: part.askId,
       workflow_id: part.workflowId ?? null,
