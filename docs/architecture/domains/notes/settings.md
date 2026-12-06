@@ -15,7 +15,7 @@ Constraints that code in the `settings` domain must keep. Edit this file with th
 
 ## Migrations and defaults
 
-- `persistMigration` swallows a failed migration write, because migrations run inside the boot-critical loader where a rejection becomes `settingStore.error` and stops the app; the migrated value is already in memory and the next load retries. New migrations must be idempotent and must not throw out of `load()`.
+- `persistMigration` swallows a failed migration write, because migrations run inside the boot-critical loader where a rejection becomes `settingStore.error` and stops the app; the migrated value is already in memory and the next load retries while the migration's guard still holds. A partial write is not retried: when the zoom migration stores the new key but fails to clear the old one, the next load skips it and the stale old key stays on the server. New migrations must be idempotent and must not throw out of `load()`.
 - `getVersionedDefaultValue` excludes `Comfy.InstalledVersion` from install-version defaults to avoid an infinite loop.
 
 ## Navigation mode presets

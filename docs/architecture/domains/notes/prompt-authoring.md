@@ -4,5 +4,5 @@ Constraints that code in the `prompt-authoring` domain must keep. Edit this file
 
 ## Attention editing
 
-- `editAttention` treats `HH:MM` preceded by whitespace as a time and any other `:number` suffix as a weight.
+- `editAttention` treats `HH:MM` at the start of the text or preceded by whitespace as a time and any other `:number` suffix as a weight.
 - `editAttention` uses the deprecated `execCommand('insertText')` on purpose, because it is the only way to keep the textarea's native undo stack.

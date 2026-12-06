@@ -82,7 +82,8 @@ recovered from the code.
   run `pnpm adr:check`. Never edit an accepted ADR to add to it. Every other
   decision record is a constraint: add it as a bullet to
   `docs/architecture/domains/notes/<domain-id>.md` for the domain whose
-  catalog record claims the code (`pnpm architecture:catalog`).
+  catalog record claims the code (`pnpm architecture:catalog`), or to
+  `repository-tooling.md` when no domain claims it.
 - **Attribution.** A comment that credits copied third-party code moves to
   `THIRD_PARTY_NOTICES.md`. A licence text that must ship with the code
   stays as a `/*!` comment.

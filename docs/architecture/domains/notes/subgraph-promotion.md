@@ -4,7 +4,7 @@ Constraints that code in the `subgraph-promotion` domain must keep. Edit this fi
 
 ## Rewire and reconfigure
 
-- When the interior widget behind a promotion disconnects and another interior link remains, the input re-resolves to the remaining widget, emits a repromotion event, and keeps the store-backed value (`widgetValueStore.registerWidget`) so the user's edit is not overwritten.
+- When the interior widget behind a promotion disconnects and another interior widget link remains connected, the input re-resolves to that remaining widget, emits a repromotion event, and keeps the store-backed value (`widgetValueStore.registerWidget`) so the user's edit is not overwritten.
 - `linkIds` resolve in connection order, so the first connected interior widget seeds the store.
 - Nested promotion resolves the deepest interior widget, so an input fed by another promoted input still receives widget state and a `widgetId`.
 - A nested definition's `configure` recreates `SubgraphInput` objects and dispatches `input-added` with new references; the `SubgraphNode` listener matches existing inputs by id and adds no duplicates.
@@ -32,6 +32,6 @@ Constraints that code in the `subgraph-promotion` domain must keep. Edit this fi
 
 ## Demotion timing
 
-- Disconnecting the interior link behind a promoted widget makes `SubgraphNode` schedule the demotion in a microtask, and a reconnect in the same tick (a rewire) cancels it, so the host widget, its `widgetId` and its store-backed value survive. A genuine disconnect fully demotes once the microtask runs; a dynamic input that another remaining link binds (`_bindsRemainingLink`) demotes at once.
+- When the last connected interior widget link behind a promoted widget disconnects, `SubgraphNode` schedules the demotion in a microtask, and a reconnect in the same tick (a rewire) cancels it, so the host widget, its `widgetId` and its store-backed value survive. A genuine disconnect fully demotes once the microtask runs. If no connected interior widget remains but another link still binds a dynamic input (`_bindsRemainingLink`), the input demotes at once.
 - Rewiring a promoted input must never drop or duplicate sibling promoted widgets or lose the user's value, extending the host-owned value model of ADR-SUBGRAPH-PROMOTION-0009. Demoting synchronously and deferring only the `widgetValueStore` cleanup let `hostNode.widgets` and the store disagree for one tick, which `useProcessedWidgets` read as a missing or duplicated widget, and demoting and rebuilding on every rewire tears down and recreates the widget and its value.
 - Code that reads promotion state must allow one microtask of delay after a disconnect.

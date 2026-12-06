@@ -14,10 +14,11 @@ Impact, Customer.io, ClickHouse, Datadog RUM, Sentry). A runtime flag would
 still ship the vendor SDKs and tracking calls to every local user.
 
 `initTelemetry` and the cloud providers are imported only from cloud builds,
-so with `DISTRIBUTION` unset the provider SDKs tree-shake out of OSS and
-Desktop bundles. The check is `DISTRIBUTION= pnpm build` followed by a grep
-of `dist/` for `trackWorkflow`, `trackEvent` and `mixpanel`; nothing may
-match.
+so the provider SDKs tree-shake out of OSS and Desktop bundles. The check is
+`DISTRIBUTION=localhost pnpm build` and `DISTRIBUTION=desktop pnpm build`, each
+followed by a grep of `dist/` for `trackWorkflow`, `trackEvent` and
+`mixpanel`; nothing may match. An unset `DISTRIBUTION` never selects
+`desktop` and selects `cloud` when `DEV_SERVER_COMFYUI_URL` is a Cloud host.
 
 ## Considered Options
 

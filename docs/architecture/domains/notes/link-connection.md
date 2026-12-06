@@ -12,4 +12,4 @@ Constraints that code in the `link-connection` domain must keep. Edit this file 
 
 ## Link-release suggestions
 
-- `slotDefaultTypes` registers link-release suggestions only for required, socket-backed input types, descending into dynamic controls.
+- `slotDefaultTypes` registers a node's input types for link-release suggestions only when they are required and socket-backed, descending into dynamic controls; its output types are registered as node search reports them, without that restriction.

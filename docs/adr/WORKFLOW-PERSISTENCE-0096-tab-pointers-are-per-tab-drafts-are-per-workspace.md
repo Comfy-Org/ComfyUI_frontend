@@ -13,7 +13,12 @@ state into two layers. Per-tab pointers (the active path and the open paths)
 live in sessionStorage keyed by `api.clientId`, so two tabs on one workspace
 keep separate tab sets. Drafts live in localStorage keyed by workspace and by
 an 8-character FNV-1a hash of the path, chosen as a short, deterministic, fast
-hash with good distribution, so every tab on a workspace sees the same draft.
+hash with good distribution. The hash is not a unique identity: when another
+path already holds that slot, `resolveDraftKey` keys the draft by hash and path,
+plus a numeric suffix if needed. Every tab on a workspace reads the same stored
+drafts, but a tab's cached draft index does not refresh when another tab writes;
+only a fresh read (`getDraft(path, { fresh: true })`) sees a draft saved
+elsewhere after the cache loaded.
 
 Because sessionStorage is lost on browser restart, each tab pointer is also
 copied to localStorage per workspace. A pointer read tries the current client

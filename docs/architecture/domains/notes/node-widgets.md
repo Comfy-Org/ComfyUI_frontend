@@ -28,7 +28,7 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 
 ## Named widget values
 
-- `widgets_values` and `widgets_values_named` are produced from a single read, so each named value matches a positional one.
+- Core serialization produces `widgets_values` and `widgets_values_named` from a single read. An extension serialize hook, or `SubgraphNode.serializeFromStoreState` for `widgets_values`, can replace either afterwards, so a consumer of the final payload cannot assume they match (ADR-WIDGET-SERIALIZATION-0047).
 - A named map holds one value per name, so with repeated names it keeps only the last widget's value and is not a lossless replacement for `widgets_values`.
 - Diffing the two registers (`namedValuesShadowDiff`) compares each widget instance individually, because collapsing positional values into a name-keyed map hides the value of an earlier same-named widget.
 

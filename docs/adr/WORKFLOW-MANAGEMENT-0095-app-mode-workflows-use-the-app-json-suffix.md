@@ -26,5 +26,6 @@ compound suffix, so `file.app.json` splits into filename `file` and suffix
 ## Consequences
 
 The suffix is persisted in users' file names and must stay recognised.
-Code that derives names from `fullFilename` (for example template matching in
-telemetry) must strip the whole compound suffix.
+Filename parsing strips the whole compound suffix. Template matching in
+telemetry (`getExecutionContext`) strips only `.json` from `fullFilename`,
+because a template named `foo.app` is saved as `foo.app.json`.

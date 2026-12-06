@@ -8,7 +8,7 @@ Accepted
 
 ## Decision
 
-billing-web caches its minted workspace credential (keyed by uid) and the billing operation pointer (keyed by uid and workspace, `operationPointerKey`) in tab-scoped `sessionStorage`, so a reload or a return from a payment provider resumes without a new sign-in round trip and reattaches to the pending operation. This storage is readable by any script on the page, and that is accepted on purpose: an injected script could mint a fresh credential from the signed-in identity anyway, so keeping the credential out of storage would not stop it. What limits the damage is the credential's short, tab-scoped lifetime, which matches how the Cloud app caches it.
+billing-web caches its minted workspace credential (keyed by uid) and the billing operation pointer (keyed by uid and workspace, `operationPointerKey`) in tab-scoped `sessionStorage`, so a reload or a return from a payment provider resumes without a new sign-in round trip and reattaches to the pending operation. This storage is readable by any script on the page, and that is accepted on purpose: an injected script could mint a fresh credential from the signed-in identity anyway, so keeping the credential out of storage would not stop it. What limits the damage is the credential's server-set expiry (`expires_at` from the token exchange). Tab scope bounds only where the stored copy lives, not a copy a script has already read. The Cloud app caches it the same way.
 
 ## Considered Options
 

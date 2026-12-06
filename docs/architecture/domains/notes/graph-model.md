@@ -79,7 +79,7 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 - `asSerialisable` returns a shallow copy for immediate serialisation or `structuredClone`; callers discard it.
 - `LGraphNode.clone` deep-clones `serialize()` output because it returns shared containers.
 - `LGraph.config` holds only serialisable values.
-- `_configureBase` deletes `extra.linkExtensions` on load, and a `reroutes` key that survived the load keeps its earlier position, so a save after a load can differ from the input only in `extra` key order. Snapshots and round-trip tests compare structurally, not as bytes; the save reaches a fixed point at the second save.
+- `_configureBase` deletes `extra.linkExtensions` on load, and a `reroutes` key that survived the load keeps its earlier position, so for a workflow that load normalisation leaves unchanged, a save after a load can differ from the input only in `extra` key order. Snapshots and round-trip tests compare structurally, not as bytes; the save reaches a fixed point at the second save.
 - In schema 0.4 the reroute a link passes through is not stored on the link; `serialize()` rebuilds it into `extra.linkExtensions`, which needs its own preservation checks.
 
 ## Load normalisation

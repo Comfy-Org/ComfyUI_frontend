@@ -15,8 +15,10 @@ Store deltas show what changed but not who caused it or why.
 The graph API funnel (`LGraph.add`, `remove`, `_addLink`, `_removeLink`,
 `clear`, and widget value writes) announces each mutation as a command with the
 caller's provenance (`graphIntents.ts`), and the minter listens there.
-Provenance is a synchronous, innermost-wins scope: `configure` is `load`, the
-CRDT applier is `agent-remote`, and everything else is `local`. A field write on
+Provenance is a synchronous, innermost-wins scope: `configure`, the clear of a
+released workflow graph (`clearReleasedGraph`) and the other load paths that
+open a `withGraphIntentSource('load', …)` scope are `load`, the CRDT applier is
+`agent-remote`, and everything else is `local`. A field write on
 a node its graph does not hold yet announces nothing; the following `add_node`
 carries the field.
 

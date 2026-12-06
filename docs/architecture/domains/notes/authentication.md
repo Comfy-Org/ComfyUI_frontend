@@ -46,7 +46,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 
 ## Session client (`@comfyorg/account-core`)
 
-- The exchange contract, response schema and error taxonomy match the cloud app's `requestToken`; the client is valid-on-read (`ensureFresh` never resolves with less than `freshMarginMs` left) because background tabs throttle timers. Hosts that read tokens synchronously must opt into the refresh scheduler.
+- The exchange contract, response schema and error taxonomy match the cloud app's `requestToken`; the client is valid-on-read (`ensureFresh` never resolves a cached credential with less than `freshMarginMs` left; a token it just minted is returned with any positive lifetime) because background tabs throttle timers. Hosts that read tokens synchronously must opt into the refresh scheduler.
 - Concurrent callers share one mint; a later caller's signal releases only that caller.
 - An explicit-user call before the identity port first fires (the popup path) commits the credential but keeps the snapshot signed-out until the port delivers that user.
 - The exchange echoes the requested workspace (non-members get 404), so a mismatched workspace is a backend regression and fails closed.

@@ -8,7 +8,7 @@ Constraints that code in the `error-reporting` domain must keep. Edit this file 
 - Assertion reports use coarse recurrence thresholds and a per-session cap because invariants can fire from render loops; RUM drops the console echo of a reported assertion.
 - `vite:preloadError` (usually stale chunks after a deploy) is reported without a toast, because third-party custom node extensions trigger it often (bare `vue` imports, wrong relative paths to scripts/app.js, missing core dependencies) and a generic toast alarms users without telling them what to do. Preload errors the extension loader catches are left to it.
 - `isFirstPartyResource`: resource load errors are reported only for same-origin URLs, because ad-blocked third-party tags were the largest Sentry group and merged with real failures. Unparseable URLs are still reported; losing `t.comfy.org` (PostHog proxy) failures is accepted.
-- Resource errors reach a sink only on cloud, where `reportError` also logs; elsewhere they only log.
+- Resource errors reach a sink only on cloud, where `reportError` also logs; on desktop they only log, and the `localhost` distribution installs no resource-error listener.
 - Reporters prefix their console line with `REPORTED_ERROR_PREFIX` so `isRumErrorNoise` drops the console copy of a failure RUM already received through `reportError`.
 - `redactSensitiveText` anchors its email regex on the character before the address so a long run of address characters is scanned once, not from every offset.
 

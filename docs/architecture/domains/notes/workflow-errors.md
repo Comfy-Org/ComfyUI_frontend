@@ -12,7 +12,7 @@ Constraints that code in the `workflow-errors` domain must keep. Edit this file 
 
 ## Selection emphasis
 
-- The errors tab always shows every error group: selecting nodes expands the groups holding those nodes' errors, collapses the others and highlights the matching rows, and ending the selection expands every group again, because selection as a filter would hide errors that still block the run.
-- The severity filter is the only real filter in the errors tab and never selects a severity on its own. It releases when a hidden severity gains a member, when the active severity has no members left, or when a changed selection emphasises groups of the hidden severity.
+- Selection never hides an error group (only search and the severity filter do): selecting nodes expands the groups holding those nodes' errors, collapses the others and highlights the matching rows, and ending the selection expands every group again, because selection as a filter would hide errors that still block the run.
+- Apart from search, which drops execution groups with no matching card, the severity filter is the only filter in the errors tab, and it never selects a severity on its own. It releases when a hidden severity gains a member, when the active severity has no members left, or when a changed selection emphasises groups of the hidden severity.
 - Severity totals are counted across the whole workflow, not within the search, because search-scoped totals would let a query that empties one severity silently disengage the filter.
 - Groups scoped to a selection report `blockedLastRun` as `false`, because absorption is a fact about the whole graph and cannot be computed for one selection.

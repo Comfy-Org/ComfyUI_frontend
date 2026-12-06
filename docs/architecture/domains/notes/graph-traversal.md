@@ -4,4 +4,4 @@ Constraints that code in the `graph-traversal` domain must keep. Edit this file 
 
 ## Detached nodes
 
-- LiteGraph clears `node.graph` before `onNodeRemoved` fires, so `getExecutionIdForNodeInGraph` takes the graph explicitly and id helpers never assume `node.graph` is set during removal.
+- `LGraph.remove` clears `node.graph` before `onNodeRemoved` fires; graph teardown and subgraph release fire it before clearing. `getExecutionIdByNode` returns `null` for a detached node, so removal hooks use `getExecutionIdForNodeInGraph`, which takes the graph explicitly, and never assume `node.graph` is set.

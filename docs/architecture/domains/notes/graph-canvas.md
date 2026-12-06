@@ -4,7 +4,7 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 
 ## Text selection
 
-- `collapseTextSelectionOutside` (`eventHelpers.ts`) collapses a text selection on canvas mousedown, unless every range is inside the container, because the canvas calls `preventDefault()` on mousedown, which stops the browser from collapsing it; without this a copy or paste after a graph click would not reach the graph.
+- `collapseTextSelectionOutside` (`eventHelpers.ts`) collapses a text selection on a primary-button canvas pointerdown on an element (other buttons leave it), unless every range is inside the container, because the canvas calls `preventDefault()` on pointerdown, which stops the browser from collapsing it; without this a copy or paste after a graph click would not reach the graph.
 
 ## Badges and emphasis
 

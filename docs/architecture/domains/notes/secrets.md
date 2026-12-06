@@ -5,7 +5,7 @@ Constraints that code in the `secrets` domain must keep. Edit this file with the
 ## Provider presentation
 
 - In the provider selector (`useSecretForm`) a label from the server takes precedence over the local one; the secret list (`SecretListItem`) uses only the local label.
-- The default providers are a placeholder while the list loads and seed the disabled selector in edit mode, together with the stored provider; they never include BYOK providers.
+- In create mode the default providers are offered until `GET /secrets/providers` succeeds; a failed request leaves the list `null`, so they stay offered without backend confirmation. They also seed the disabled selector in edit mode, together with the stored provider; they never include BYOK providers.
 
 ## Secret form
 

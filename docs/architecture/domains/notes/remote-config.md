@@ -4,7 +4,7 @@ Constraints that code in the `remote-config` domain must keep. Edit this file wi
 
 ## Flag resolution policies (`useFeatureFlags`)
 
-- Every flag uses exactly one resolution policy (strict Boolean, per-user Cloud-only, or allowlist), chosen explicitly when the flag is added.
+- Every flag chooses its resolution explicitly when it is added: plain `resolveFlag` with a default (overrides, then remote config, then server feature), strict Boolean, per-user Cloud-only, or allowlist; `featureFlag` reads a server feature directly.
 - Strict Boolean flags (`resolveStrictBooleanFlag`), such as payment flow flags, count only a literal `true`; malformed values or failed lookups resolve false. They need no auth gate because the server returns a concrete `false` to anonymous callers.
 - `v1PaymentRecovery` is not a strict Boolean flag: it selects backend behaviour and follows the per-user Cloud-only policy.
 - Per-user Cloud-only backend flags are false off Cloud and fall back to the cached session value during the auth window, so anonymous bootstrap config cannot route a user to the wrong backend.
@@ -22,7 +22,7 @@ Constraints that code in the `remote-config` domain must keep. Edit this file wi
 - `loadRemoteConfigUntilReady` blocks until the server names the Firebase project; a loopback harness, which never sends one, stops after one more read.
 - The standalone agent harness ignores ComfyUI's `agent` feature because it runs its own agent.
 - The onboarding survey and its translations are served by the backend so they change without a frontend release.
-- Wire values such as `hosted_billing_destination`, `signup_turnstile`, `stripe_publishable_key` and `billing_web_url` are raw and unvalidated and are read only through their normalising reader; a new non-boolean field needs one.
+- Wire values such as `hosted_billing_destination`, `signup_turnstile`, `stripe_publishable_key` and `billing_web_url` are raw and unvalidated and must be normalised before use; a new non-boolean field needs a normalising reader. `flags.signupTurnstileMode` returns the raw `signup_turnstile` value: `useTurnstile` normalises it, but other readers such as the flag telemetry sweep see it unvalidated.
 
 ## Allowlist flag grants
 

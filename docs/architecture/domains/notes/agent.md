@@ -55,7 +55,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 
 ## Sending and run mode
 
-- Steps before the first response timer, `getAuthHeader()` among them, have no deadline of their own and are covered by a budget inside `MAX_HOLD_MS`, not a bound. `MAX_HOLD_MS` is derived from the `api.ts` timeouts and no test compares the two values; the derivation is the guard.
+- Steps before the first response timer, `getAuthHeader()` among them, have no deadline of their own and are covered by a budget inside `MAX_HOLD_MS`, not a bound. `MAX_HOLD_MS` is derived from the request timeouts it imports from `packages/api-client/src/apiTimeouts.ts` and no test compares the two values; the derivation is the guard.
 - After waking, a parked run-mode save checks the revision so two parked saves do not race. A parked save does not bump `saveRevision` again, so a run-mode load applies only if both the save revision and the applied revision are unchanged.
 - Gateway 502/504 on the turn POST are uncertain (the turn may be persisted); 500 is not, because both handlers return 500 only before `StartTurn` persists.
 - Local agent turns refresh the credential on an interval; cloud turns do not need to.
@@ -123,7 +123,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 
 ## Consent and startup offer
 
-- Closing the Agent panel or choosing Skip on the consent card answers the startup offer for the account/workspace scope it happened in, so a held or late offer for that scope stays closed while another scope still gets its own; closing the panel before a late startup offer arrives counts as the answer for that launch.
+- Closing the Agent panel or choosing Skip on the consent card answers the startup offer for the account/workspace scope it happened in, so a held or late offer for that scope stays closed. On the same page, another scope that resolves later still gets its own offer. A launch that starts after the answer prepares no startup offer for any scope, because the answer also ends automatic opens (see Automatic panel opens); closing the panel before a late startup offer arrives counts as the answer for that launch.
 - A startup-offer answer given while the scope is resolving belongs to the next scope that resolves, not every later one.
 - Dismissing the consent card without a decision is not an answer: the card is not shown again in that scope on the same page, but no introduction response is saved, so a later eligible launch can offer it again.
 - The consent dialog closes through `closeDialog`, which fires `onClose` once; `closeWith` settles the accepted outcome before closing, so its own close does not also record a dismissal.
@@ -356,5 +356,5 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - The server pins a turn's run mode when the turn POST arrives, not when the user pressed Send, and the POST first waits on the cloud-workflow refresh, so a run-mode save in `agentRunModeStore` waits for the send gate while `isSending`, because applying the new mode optimistically and sending at once would re-authorize a turn already sent under the old mode.
 - `useAgentSendGateStore` counts messages on their way to the server, from before `prepareWorkflow()` is awaited in `sendMessage` until the POST settles, however it settles, keyed on the send rather than the draft, because New Chat and thread switches stash a turn whose POST keeps running.
 - Only the latest run-mode pick parked on one hold is sent, and the pick is shown with its own spinner, not applied optimistically. A parked save has no timeout of its own, because one would reject the user's change.
-- The gate's `begin()` returns a release that also fires after `MAX_HOLD_MS`, derived from the `api.ts` request timeouts, because once response headers arrive the mode is already pinned and a stalled body must not lock the control forever. Changing the `api.ts` timeouts moves `MAX_HOLD_MS`.
+- The gate's `begin()` returns a release that also fires after `MAX_HOLD_MS`, derived from the request timeouts in `packages/api-client/src/apiTimeouts.ts`, because once response headers arrive the mode is already pinned and a stalled body must not lock the control forever. Changing those timeouts moves `MAX_HOLD_MS`.
 - The send-gate ordering does not cover the first-send consent wait, pre-timer steps still pending at the backstop, client-side header timeouts or network errors, or writes from another tab. Anything that must not overtake a sent message has to use the send gate.

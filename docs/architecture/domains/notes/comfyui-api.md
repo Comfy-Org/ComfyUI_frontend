@@ -10,6 +10,6 @@ Constraints that code in the `comfyui-api` domain must keep. Edit this file with
 
 ## Wire types
 
-- Core's OpenAPI has no websocket frame schemas; `workflow_id` on frames (`executionTypes.ts`) is the `workflow_metadata` request map read back, only the map's value type transfers, and the generated type is inlined into published declarations so external consumers need no private package.
+- Core's OpenAPI has no websocket frame schemas; `workflow_id` on frames (`executionTypes.ts`) is one entry of the `workflow_metadata` request map, which core merges into the frame (Cloud ignores the map and stamps routing ids itself, see ADR-EXECUTION-ROUTING-0049); only the map's value type transfers, and the generated type is inlined into published declarations so external consumers need no private package.
 - Cloud may send a `null` traceback; billing status pushes are hints, and clients reconcile by reading billing status.
 - `ModelFolderInfo.extensions` (`types.ts`) is absent on older backends.

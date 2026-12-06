@@ -4,7 +4,7 @@ Constraints that code in the `account` domain must keep. Edit this file with the
 
 ## Workspace auth gate
 
-- `WorkspaceAuthGate` waits for Firebase, loads authenticated remote config, then initializes the workspace token and store before rendering its slot, so no API call goes out on a Firebase token instead of a workspace token.
+- `WorkspaceAuthGate` waits for Firebase, loads authenticated remote config, then initializes the workspace token and store before rendering its slot, so nothing the slot renders calls the API on a Firebase token instead of a workspace token. The gate's own authenticated `/features` read runs before `mintAtLogin` and goes out on the Firebase token when the unified mint failed; the later token check fails the gate but cannot recall that request.
 - The gate sits on the authenticated layout so it mounts fresh after login and unmounts on logout; it shows no loader because the `index.html` splash covers this phase.
 - A tab signed in on the web session takes its workspace from the session.
 

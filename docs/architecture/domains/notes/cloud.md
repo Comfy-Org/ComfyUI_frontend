@@ -5,7 +5,7 @@ Constraints that code in the `cloud` domain must keep. Edit this file with the c
 ## OAuth consent
 
 - All OAuth calls use same-origin relative URLs, because the session cookie is set on the frontend origin and a cross-origin call would not carry it, so consent would bounce to login and fail as an apparent CORS error.
-- The post-consent redirect must match the challenge's registered `redirect_uri` in scheme, authority and path, because the server only appends `code` and `state`; this stops a custom scheme from routing the code to another app. Origin-executing schemes (`javascript:` and similar) are never navigable, no per-client scheme list lives in the frontend, and the parsed URL is navigated, not the raw string.
+- The post-consent redirect must match the challenge's registered `redirect_uri` in scheme, authority and path, because the server only appends `code` and `state`; this stops a custom scheme from routing the code to another app. A challenge without `redirect_uri` (older backends) cannot be bound, so its redirect is only held to `http:` or `https:`. Origin-executing schemes (`javascript:` and similar) are never navigable, no per-client scheme list lives in the frontend, and the parsed URL is navigated, not the raw string.
 - `oauth_request_id` is captured in the global router guard; absence does not clear it because the social-login return trip arrives without it, but a present malformed value clears it.
 - An already-signed-in user bounced to login mid-OAuth goes straight to consent after minting the session cookie; if minting fails the user still lands on consent so it can report the failure. After SSO, a pending consent outranks `previousFullPath`.
 
@@ -45,4 +45,4 @@ Constraints that code in the `cloud` domain must keep. Edit this file with the c
 
 ## Previews
 
-- On Cloud, image previews request `res=512` (`cloudPreviewUtil.ts`) so the server resizes and the client never loads large originals for a preview.
+- On Cloud, image previews other than SVG request `res=512` (`cloudPreviewUtil.ts`) so the server resizes and the client never loads large originals for a preview.

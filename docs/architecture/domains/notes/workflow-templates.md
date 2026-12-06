@@ -17,7 +17,7 @@ Constraints that code in the `workflow-templates` domain must keep. Edit this fi
 
 ## Ranking and curation
 
-- `templateRanking.ts` lets usage reorder hits only within 5% of the top score (tuned empirically), dampened with `log1p` because usage is heavy-tailed.
+- `rankByRelevanceThenUsage` in `templateSearch.ts` lets usage reorder hits only within one score bucket, each 5% of the top score wide (tuned empirically), dampened with `log1p` because usage is heavy-tailed.
 - Curation weight is 0.3, about six tiebreak bands: enough to lift a near-equal match, never a weak one.
 - Scores are bucketed so ordering is a stable total order, because a pairwise relative-band compare is intransitive.
 - `searchRankBoost` saturates at 1000, the authored range in the workflow_templates SPEC.
@@ -27,9 +27,9 @@ Constraints that code in the `workflow-templates` domain must keep. Edit this fi
 ## Model row downloads
 
 - `useTemplateModelRowDownloads` resolves folder paths before the owner mounts, so a dispatch never waits on a lookup that could finish after the owner is gone.
-- Byte counters are preferred; a host progress figure is accepted only as a 0..1 fraction fallback, because `ComfyDownloadProgress.progress` has no documented scale.
+- Desktop 2 prefers a fraction from byte counters and falls back to the host progress figure; the legacy path takes its fraction only from the host figure. Either way the figure is accepted only as a 0..1 fraction, because `ComfyDownloadProgress.progress` has no documented scale.
 - A host result for a row whose URL has since changed is ignored, so it cannot fail the replacement row.
-- A retry ends only on a stream seen running; attempt 1 is exempt because a transfer can finish without reporting progress.
+- A host stream's terminal event ends a retry only when that stream was seen running; attempt 1 is exempt because a transfer can finish without reporting progress. A dispatch that throws or a host refusal fails the attempt directly, without that guard, so it never stays pending.
 - A joined retry reuses a running job's id, so only an ended job id is rejected.
 - The legacy (Electron) progress store is created only when a dispatch lands there; Desktop 2 never reaches it.
 - A resolved `false` from the desktop bridge is a refusal, the same convention as `openModelAccessPage`.

@@ -20,9 +20,11 @@ clear and bit 41 set (`AGENT_RESERVED_BIT`, `CRDT_DISJOINT_FLOOR`). The two
 ranges cannot overlap by construction, not merely by low collision odds. Only a
 mint that lands directly on a doc-bound root uses this mode; subgraph-owned
 nodes and plain local graphs keep `'sequential'`, and a disjoint mint never
-advances the sequential counter. This makes ADR-CRDT-MINT-0018's clause 4
-(replacements from a globally collision-free space) hold for doc-bound graphs
-without the actor-scoped id refactor.
+advances the sequential counter. This separates frontend ids from agent ids
+only. Two frontend replicas both mint random ids in the same range and check
+only their own reserved ids, so they can still collide with low odds;
+ADR-CRDT-MINT-0018's clause 4 (replacements from a globally collision-free
+space) still needs the actor-scoped id refactor.
 
 ## Considered Options
 

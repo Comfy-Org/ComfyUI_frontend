@@ -4,7 +4,7 @@ Constraints that code in the `app-host` domain must keep. Edit this file with th
 
 ## URL action loaders (`useUrlActionLoaders`)
 
-- A loader strips its params before any switch or pick reloads the page, or the reload would replay the link.
+- A loader strips its params before any switch or pick reloads the page, or the reload would replay the link. The one exception is the deployment link's own workspace switch, below.
 - A loader that triggers a reload returns `true` and the caller stops running loaders, because `location.reload()` does not halt the script and later URL cleanup would land on the live page; one loader's failure never blocks the rest.
 - The deployment link is read before the workspace link and owns `?workspace` too; it keeps both params across its own switch reload so the next boot can pick, and nothing, including the sweep, may strip them first.
 - Pending checkout recovery runs from `onMounted` after overlays settle, is not awaited (it can take hours), and is skipped when a switch reload is in flight because the active workspace context is already stale.

@@ -21,4 +21,4 @@ Constraints that code in the `missing-models` domain must keep. Edit this file w
 - `missingModelDownload` tries the access page through the desktop bridge first whenever a bridge exists. `isRemote()` describes the backend, not the user, and the Electron anchor fallback opens the system browser, which does not have the provider's cookies. `openModelAccessPage` still falls back to that anchor when the bridge returns false or throws.
 - Only the Electron path resolves a `savePath`. Desktop 2 takes the logical directory, and the browser opens the URL.
 - Metadata HEAD requests are sent without credentials, so a re-check cannot clear gating.
-- `useMissingModelDownload` gives a caller that passes an abort signal its own request, instead of joining a shared request it could not cancel.
+- `fetchModelMetadataWithStatus` (`missingModelDownload.ts`) returns a cached result without a request; on a cache miss, a caller that passes an abort signal gets its own request instead of joining a shared request it could not cancel.

@@ -7,7 +7,7 @@ Constraints that code in the `workspace` domain must keep. Edit this file with t
 - The create-invite response omits the token, so shareable links come from re-fetching the pending list; if that fails the rows render without Copy, since the invites were sent.
 - The backend returns a token only for non-expired invites, so a missing token marks the invite expired.
 - Invite links use the same `?invite=TOKEN` shape as the emails and are bound to the invited email, so sharing them is safe.
-- On accept, 404 covers expired, revoked and rotated invites alike and 403 is an email mismatch; responses without a parsed `code` come from infrastructure and get the generic toast.
+- On accept, 404 covers expired, revoked and rotated invites alike and 403 is an email mismatch, except that with SSO enabled a 403 with code `MEMBERSHIP_MANAGED_BY_DIRECTORY` gets the directory-managed message; responses without a parsed `code` come from infrastructure and get the generic toast.
 - After accept the invite is consumed, so a failed list refresh is not reported as an accept failure.
 - Creating a workspace clears any preserved invite query so an owner cannot accept a stale invite into their own workspace after the reload.
 

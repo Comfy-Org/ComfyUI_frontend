@@ -16,7 +16,7 @@ Constraints that code in the `workflow-management` domain must keep. Edit this f
 
 - `workflowService` keys `closingWorkflowCounts` by the workflow object, not its path, and `closeWorkflow` captures the path once at the start, because a rename during a close mutates `workflow.path` in place and a path key would leave the old path marked closing forever.
 - `closeWorkflow` aborts only on an explicit `false` from the replacement or default load, because `app.loadGraphData` reports a configure failure by showing its own dialog and resolving `false`; a rejection still propagates.
-- `closeWorkflow` removes the draft only after the store close has happened, so a tab that failed to close keeps its draft.
+- `closeWorkflow` removes the draft only after the store close, so a close that fails or aborts before it keeps its draft; `workflowStore.closeWorkflow` drops the tab and its draft before releasing or unloading the graph, so a failure there has already lost both.
 - `discardSupersededLoad` leaves a superseded open as it found it: a saved file drops what it fetched, including a draft's modified mark, so a later save cannot write an empty graph; a temporary workflow keeps its content because it has no remote copy to refetch.
 - `requireActiveStateForSave` refuses to save a workflow with no active state, because `JSON.stringify(null)` would overwrite the stored file with `null`.
 - Code that treats a workflow with no open tab as closed must wait for `tabsRestored`, because until startup has restored the previous session's tabs (including drafts recreated from local storage) the workflow may simply not be restored yet.

@@ -228,7 +228,7 @@ See `docs/guidance/design-standards.md` for Figma file keys, section node IDs, a
 
 All architectural decisions are documented in `docs/adr/`. Code changes must be consistent with accepted ADRs. Proposed ADRs indicate design direction and should be treated as guidance. See `.agents/checks/adr-compliance.md` for automated validation rules.
 
-When working from a TDD or design doc, record its tradeoffs, alternatives considered, and rejected options as a new ADR, keeping only the context a future maintainer cannot read off the code, and model its structure on an existing ADR in `docs/adr/`.
+When working from a TDD or design doc, record each decision that passes the test below as a new ADR with its tradeoffs, alternatives considered, and rejected options, keeping only the context a future maintainer cannot read off the code, and model its structure on an existing ADR in `docs/adr/`. Its other constraints go in the domain notes described below.
 
 Write an ADR only when the decision is hard to reverse, would surprise a reader of the code, and came from a real trade-off between alternatives. Each ADR records one decision in a page or less. Once accepted, an ADR is not extended; a changed decision gets a new ADR, and the old one gains an `Amended by` or `Superseded` link. Constraints that fail that test (invariants, external limits, ordering rules) go in the owning domain's `docs/architecture/domains/notes/<domain-id>.md`, which is edited along with the code.
 

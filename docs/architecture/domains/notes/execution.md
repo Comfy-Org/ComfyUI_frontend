@@ -29,7 +29,7 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 - `nodeOutputStore` stashes the previews of open but inactive workflows by path, and the stash owns the object URL's retain. A `b_preview` frame cannot be fetched again, so switching tabs must never revoke a preview that is still needed.
 - When a workflow comes back, `nodeOutputStore` releases a stashed preview if its locator no longer resolves in the graph, or if a live preview already holds that locator.
 - `replaceNodeOutputImages` drops `animated`, `video` and similar metadata, which describes the images it arrived with.
-- `getPreviewFormatParam` is used only for image outputs, because it forces the server to load the file as an image.
+- `getPreviewFormatParam` belongs only on image URLs, because it forces the server to load the file as an image. `nodeOutputStore` checks for image outputs; `useVideoSourceUrl` appends it to file-widget video URLs without that check.
 
 ## Run error ownership
 
@@ -37,5 +37,5 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 - `setActiveGraph(null)` detaches run errors, and every move dismisses the overlay.
 - `clearRunErrors` leaves missing-model and missing-media state alone, because that state describes the loaded graph, not a run, and clearing it with run errors would hide missing models that still block the next run. Missing-resource stores clear through their own path, triggered by graph load and scans.
 - `executionStore` files a job's run error under the workflow that ran it through `runErrorKeyForJob`, resolved before `resetExecutionState` drops the job entry; a job from a previous page load falls back to the polled workflow id.
-- When the polled workflow id matches two open tabs (two copies of one graph share an id) or the job is unknown, no run error is recorded at all: it is never filed against the visible workflow, because errors would land on whichever tab is in front, and never against the first matching tab, because copy-paste tabs make the match arbitrary.
+- When the polled workflow id matches two open tabs (two copies of one graph share an id) or the job has no known workflow id, no run error is recorded at all: it is never filed against the visible workflow, because errors would land on whichever tab is in front, and never against the first matching tab, because copy-paste tabs make the match arbitrary.
 - Run-error attribution is deliberately stricter than frame delivery in ADR-EXECUTION-ROUTING-0049, whose `activeJobId` fallback may send an unresolvable frame to the tab in front, because a misplaced progress frame is transient while a misplaced error marks the wrong workflow's nodes and persists in the error panel. A user can therefore miss an error for an ambiguous job; revisit if an unattributed-error surface is built.

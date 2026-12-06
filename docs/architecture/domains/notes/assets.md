@@ -33,7 +33,7 @@ Constraints that code in the `assets` domain must keep. Edit this file with the 
 ## File and media URLs
 
 - With the assets API, `getAssetFileUrl` serves the file by asset id, so a thumbnail preview is never mistaken for the file. History items use their `preview_url`, which already is the file. Media elements request `disposition: 'inline'`, because the default `attachment` makes browsers download instead of play.
-- `getAssetInlineMediaUrl` loads hashed assets through `/view?filename=<hash>`. A media `src` sends cookies but no headers. A cookie-authenticated `/assets/:id/content` request looks only in the session's default workspace and returns 404 for other workspaces, while `/view` searches all of the user's workspaces.
+- On Cloud, `getAssetInlineMediaUrl` loads hashed assets through `/view?filename=<hash>`; elsewhere, or without a hash, it uses `getAssetFileUrl`. A media `src` sends cookies but no headers. A cookie-authenticated `/assets/:id/content` request looks only in the session's default workspace and returns 404 for other workspaces, while `/view` searches all of the user's workspaces.
 - `resolveMediaSrc` routes root-relative media URLs through `api.apiURL`. When there is a web-session workspace, it adds `workspace_id` from `scopeMediaRoute` to absolute same-origin URLs, including signed ones, unless the URL already has a `workspace_id`. URLs on another origin (including externally signed ones), `blob:`, `data:` and protocol-relative URLs pass through unchanged.
 
 ## Download and export tasks

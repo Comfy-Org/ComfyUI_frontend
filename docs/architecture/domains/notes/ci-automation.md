@@ -19,7 +19,7 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 - `CloudExtensionSentinels` holds one boot-registered extension per pack, read from the JS Cloud serves at `/extensions/`. One sentinel proves the pack loaded; asserting the full set would fail on conditionally registered extras.
 - `CloudCannotRunAlone` is calibrated from gate-run failures and kept as a sidecar so regeneration preserves it.
 - The default two node sentinels are alphabetical; a curated overlay may name the workflow's own nodes instead, but they must still be registered in that environment.
-- A YAML pack with no snapshot nodes is recorded in the manifest for review rather than thrown on, so it does not block every other pack's row.
+- A YAML pack with no snapshot nodes is recorded in the manifest for review rather than thrown on, so it does not block every other pack's row. When such packs outnumber the joined ones, the generator throws instead, because the dirname mapping rule has broken.
 
 ## Custom-node shards and quarantine (`customNodeShard.ts`, `customNodeQuarantine.ts`)
 
