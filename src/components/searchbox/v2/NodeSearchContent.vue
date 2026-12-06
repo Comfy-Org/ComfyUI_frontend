@@ -296,10 +296,26 @@ const searchResults = computed(() => {
   if (!searchQuery.value && filters.length === 0) {
     return nodeDefStore.topNodeDefs
   }
-  return nodeDefStore.nodeSearchService.searchNode(searchQuery.value, filters, {
-    limit: 64
-  })
+  return nodeDefStore.nodeSearchService.searchNode(
+    searchQuery.value,
+    filters,
+    { limit: 64 },
+    { include: isInSelectedView }
+  )
 })
+
+function isInSelectedView(node: ComfyNodeDefImpl): boolean {
+  if (rootFilter.value && !rootNodeNames.value.has(node.name)) return false
+  const category = selectedCategory.value
+  if (category === DEFAULT_CATEGORY) return true
+  const sourceFilter = sourceCategoryFilters[category]
+  if (sourceFilter) return sourceFilter(node)
+  return getCategoryResults([node], category).length > 0
+}
+
+const rootNodeNames = computed(
+  () => new Set(rootFilteredNodeDefs.value.map((n) => n.name))
+)
 
 const sidebarCategory = computed({
   get: () => selectedCategory.value,

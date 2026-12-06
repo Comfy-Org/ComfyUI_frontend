@@ -116,11 +116,13 @@ export class NodeSearchService {
     options?: FuseSearchOptions,
     extraOptions: {
       matchWildcards?: boolean
+      include?: (node: ComfyNodeDefImpl) => boolean
     } = {}
   ): ComfyNodeDefImpl[] {
-    const { matchWildcards = true } = extraOptions
+    const { matchWildcards = true, include } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const searched = this.nodeFuseSearch.search(query)
+    const matchedNodes = include ? searched.filter(include) : searched
 
     const exactMatches = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {

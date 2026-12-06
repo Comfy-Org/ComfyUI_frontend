@@ -435,4 +435,43 @@ describe('placeSupersededBelowReplacements', () => {
       )
     ).toEqual(['LegacyNode', 'LegacyNodeHelper'])
   })
+
+  it('does not demote a superseded node when the include predicate removes its replacement', () => {
+    const defs = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        category: 'keep',
+        superseded_by: 'CurrentNode'
+      },
+      {
+        name: 'LegacyNodeHelper',
+        display_name: 'Legacy Node Helper',
+        category: 'keep'
+      },
+      {
+        name: 'CurrentNode',
+        display_name: 'Legacy Node Current',
+        category: 'drop'
+      }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'nodes',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+
+    expect(
+      names(
+        service.searchNode('legacy node', [], undefined, {
+          include: (node) => node.category === 'keep'
+        })
+      )
+    ).toEqual(['LegacyNode', 'LegacyNodeHelper'])
+  })
 })
