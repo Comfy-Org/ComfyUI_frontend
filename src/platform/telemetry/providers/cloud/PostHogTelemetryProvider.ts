@@ -189,6 +189,8 @@ function stampPlatformAxes(event: CaptureResult | null): CaptureResult | null {
   if (!event) return null
   event.properties.client = window.__comfyDesktop2 ? 'desktop' : 'web'
   event.properties.deployment = 'cloud'
+  event.properties.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  event.properties.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return event
 }
 
