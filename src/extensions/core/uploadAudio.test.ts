@@ -18,6 +18,7 @@ import { app } from '@/scripts/app'
 import '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { ComfyExtension } from '@/types/comfy'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -200,6 +201,82 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     expect(api.apiURL).toHaveBeenCalledWith(
       '/view?filename=none&subfolder=&type=input'
     )
+  })
+
+  function registerAudioListNode() {
+    useNodeDefStore().addNodeDef({
+      name: 'LoadAudioList',
+      display_name: 'Load Audio List',
+      category: 'audio',
+      python_module: 'custom_nodes.audio_list',
+      description: '',
+      input: {
+        required: {
+          audio: [['a.mp3', 'b.mp3'], { audio_upload: true, min: 0, max: 2 }]
+        }
+      },
+      output: [],
+      output_is_list: [],
+      output_name: [],
+      output_node: false,
+      deprecated: false,
+      experimental: false
+    })
+  }
+
+  function createAudioListNode() {
+    registerAudioListNode()
+    const nodeParts = createAudioNode()
+    Object.assign(nodeParts.audioWidget, { value: ['a.mp3', 'b.mp3'] })
+    Object.assign(nodeParts.node, { type: 'LoadAudioList' })
+    return nodeParts
+  }
+
+  it('previews the newest file of a list-valued audio picker', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { node } = createAudioListNode()
+
+    AUDIOUPLOAD(node, 'upload')
+
+    expect(api.apiURL).toHaveBeenCalledWith(
+      '/view?filename=b.mp3&subfolder=&type=input'
+    )
+  })
+
+  it('appends an upload to a list-valued audio picker within its max', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { audioWidget, node } = createAudioListNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(successResponse('c.mp3'))
+
+    await capturedDragDrop!([createFile('c.mp3')])
+
+    expect(audioWidget.value).toEqual(['b.mp3', 'c.mp3'])
+    expect(node.onWidgetChanged).toHaveBeenCalledWith(
+      'audio',
+      ['b.mp3', 'c.mp3'],
+      ['a.mp3', 'b.mp3'],
+      audioWidget
+    )
+  })
+
+  it('uploads every dropped clip into a list-valued audio picker and skips a failed one', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { audioWidget, node } = createAudioListNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi)
+      .mockResolvedValueOnce(successResponse('c.mp3'))
+      .mockResolvedValueOnce(failResponse())
+      .mockResolvedValueOnce(successResponse('e.mp3'))
+
+    await capturedDragDrop!([
+      createFile('c.mp3'),
+      createFile('d.mp3'),
+      createFile('e.mp3')
+    ])
+
+    expect(audioWidget.value).toEqual(['c.mp3', 'e.mp3'])
+    expect(node.isUploading).toBe(false)
   })
 
   it('sets isUploading while upload is in progress and clears it after success', async () => {
