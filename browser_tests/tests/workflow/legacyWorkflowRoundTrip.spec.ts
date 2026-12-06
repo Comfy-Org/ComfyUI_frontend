@@ -37,7 +37,6 @@ for (const vueNodesEnabled of [false, true]) {
       test('preserves exact nodes, links, groups, reroutes, and widget values', async ({
         comfyPage
       }) => {
-        test.slow()
         test.info().annotations.push({
           type: 'fixture-provenance',
           description:
