@@ -269,17 +269,8 @@ const MAX_HYDRATION_MAILBOXES = 32
 const TURN_RECOVERY_DEADLINE_MS = 60_000
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
-/**
- * A local send can hit the window where the agent restarts ComfyUI (custom
- * node installs end a turn this way): the POST fails to connect and the event
- * socket drops. That failure is pre-acceptance by construction - nothing was
- * listening - so the send is held until the socket is live again and posted
- * once more instead of surfacing an error. The grace bounds how long a plain
- * network failure waits for the drop that marks a restart; the deadline bounds
- * the whole hold (observed restarts take 11-35s).
- */
-const LOCAL_RESTART_DROP_GRACE_MS = 5000
-const LOCAL_RESTART_RESEND_DEADLINE_MS = 60_000
+// Local ComfyUI restarts normally take 11–35 seconds.
+const LOCAL_SEND_RECONNECT_DEADLINE_MS = 60_000
 
 type RecoveryCause = 'reconnect' | 'hydrate'
 
@@ -808,7 +799,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
   const reconnectWaiters = new Set<(back: boolean) => void>()
-  const heldHistoryReads = new Set<AbortController>()
+  const restartSendControllers = new Set<AbortController>()
   let receivedStatusSnapshot = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
@@ -1907,7 +1898,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function stop(): void {
     stopped = true
     settleReconnectWaiters(false)
-    for (const read of heldHistoryReads) read.abort()
+    for (const controller of restartSendControllers) controller.abort()
     if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
@@ -3120,123 +3111,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const settle of reconnectWaiters) settle(back)
   }
 
-  /**
-   * Resolves true once the event socket comes back from a drop, false when no
-   * drop follows within the grace, the deadline passes, or the session stops.
-   */
-  function waitForLocalAgentReturn(deadlineAt: number): Promise<boolean> {
-    if (stopped) return Promise.resolve(false)
+  function waitForLocalAgentReturn(signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted) return Promise.resolve(false)
     return new Promise((resolve) => {
+      const cancel = () => settle(false)
       const settle = (back: boolean) => {
         reconnectWaiters.delete(settle)
-        clearTimeout(graceTimer)
-        clearTimeout(deadlineTimer)
+        signal.removeEventListener('abort', cancel)
+        clearTimeout(timer)
         resolve(back)
       }
-      const graceTimer = setTimeout(() => {
-        if (connection !== 'dropped') settle(false)
-      }, LOCAL_RESTART_DROP_GRACE_MS)
-      const deadlineTimer = setTimeout(
-        () => settle(false),
-        Math.max(0, deadlineAt - Date.now())
-      )
+      const timer = setTimeout(cancel, LOCAL_SEND_RECONNECT_DEADLINE_MS)
+      signal.addEventListener('abort', cancel, { once: true })
       reconnectWaiters.add(settle)
     })
   }
 
-  function isLocalConnectFailure(error: unknown): boolean {
-    return !isCloud && error instanceof TypeError
-  }
-
-  type HeldSend = {
-    sendId: string
-    origin: PendingSendOrigin
-    threadAtSend: string
-    input: PostMessageInput
-    postedWorkflowId: string | undefined
-    workspaceIdAtSend: string | null
-  }
-
-  function heldSendCancelled(held: HeldSend): boolean {
-    return (
-      stopped ||
-      conversationStore.getPendingSend(held.sendId)?.stopRequested !==
-        undefined ||
-      isDeletedThreadOrigin(held.origin) ||
-      currentWorkspaceId() !== held.workspaceIdAtSend
-    )
-  }
-
-  /**
-   * A fetch `TypeError` cannot tell a refused connection from one reset after
-   * the agent accepted the POST, and the agent does not dedupe
-   * `client_message_id`. So the resend only goes out once the thread's history
-   * shows no row carrying this send's id. A new-thread send has no history to
-   * check and is never held.
-   */
-  async function heldSendDidNotLand(
-    held: HeldSend,
-    deadlineAt: number
-  ): Promise<boolean> {
-    const clientMessageId = held.input.clientMessageId
-    if (clientMessageId === undefined) return false
-    const read = new AbortController()
-    const deadlineTimer = setTimeout(
-      () => read.abort(),
-      Math.max(0, deadlineAt - Date.now())
-    )
-    heldHistoryReads.add(read)
-    try {
-      const history = await rest.getMessages(held.threadAtSend, {
-        signal: read.signal
-      })
-      return (
-        !read.signal.aborted &&
-        Date.now() < deadlineAt &&
-        !history.some(
-          (row) => row.content?.client_message_id === clientMessageId
-        )
-      )
-    } catch {
-      return false
-    } finally {
-      clearTimeout(deadlineTimer)
-      heldHistoryReads.delete(read)
-    }
-  }
-
-  async function shouldResendAfterLocalRestart(
-    error: unknown,
-    held: HeldSend
-  ): Promise<boolean> {
-    if (!isLocalConnectFailure(error) || held.threadAtSend === 'new')
-      return false
-    const deadlineAt = Date.now() + LOCAL_RESTART_RESEND_DEADLINE_MS
-    if (!(await waitForLocalAgentReturn(deadlineAt)) || heldSendCancelled(held))
-      return false
-    return (
-      (await heldSendDidNotLand(held, deadlineAt)) && !heldSendCancelled(held)
-    )
-  }
-
-  /**
-   * Re-propagates the original failure unchanged when the send is not held,
-   * so the caller's recovery sees exactly what it would have without the hold.
-   * The last cancellation check and the resend run in one synchronous step.
-   */
-  function postTurnAcrossLocalRestart(
-    held: HeldSend
-  ): Promise<AgentTurnReceipt> {
-    const post = () =>
-      postTurn(held.threadAtSend, held.input, held.postedWorkflowId)
-    return post().catch(async (error: unknown) =>
-      (await shouldResendAfterLocalRestart(error, held))
-        ? post()
-        : Promise.reject(error)
-    )
-  }
-
-  async function postTurnWithModelFallback(params: {
+  type PreparedSend = {
     sendId: string
     origin: PendingSendOrigin
     threadAtSend: string
@@ -3244,9 +3135,78 @@ export function useAgentSession(deps: AgentSessionDeps) {
     postedWorkflowId: string | undefined
     workspaceIdAtSend: string | null
     modelSelectionAtSend: AgentModelSelection | undefined
-  }): Promise<{ ack: AgentTurnReceipt; postedInput: PostMessageInput } | null> {
+  }
+  type PostedTurn = { ack: AgentTurnReceipt; postedInput: PostMessageInput }
+
+  function postPreparedTurn(params: PreparedSend): Promise<PostedTurn | null> {
+    // A failed POST is ambiguous. Only hold a send before dispatch.
+    return !isCloud && params.threadAtSend !== 'new' && connection === 'dropped'
+      ? postLocalTurnAfterReconnect(params)
+      : dispatchPreparedTurn(params)
+  }
+
+  function dispatchPreparedTurn(
+    params: PreparedSend
+  ): Promise<PostedTurn | null> {
+    conversationStore.capturePendingSendCanvasBaseline(params.sendId)
+    onTurnDispatched?.(
+      params.input.clientMessageId,
+      params.postedWorkflowId ?? null
+    )
+    return postTurnWithModelFallback(params)
+  }
+
+  async function postLocalTurnAfterReconnect(
+    params: PreparedSend
+  ): Promise<PostedTurn | null> {
+    const { sendId, origin, workspaceIdAtSend } = params
+    const controller = new AbortController()
+    const cancelled = () =>
+      stopped ||
+      conversationStore.getPendingSend(sendId)?.stopRequested !== undefined ||
+      isDeletedThreadOrigin(origin) ||
+      currentWorkspaceId() !== workspaceIdAtSend
+    const stopWatching = watch(
+      cancelled,
+      (ended) => {
+        if (ended) controller.abort()
+      },
+      { flush: 'sync', immediate: true }
+    )
+    restartSendControllers.add(controller)
+    const deadlineAt = Date.now() + LOCAL_SEND_RECONNECT_DEADLINE_MS
     try {
-      const ack = await postTurnAcrossLocalRestart(params)
+      const reconnected = await waitForLocalAgentReturn(controller.signal)
+      if (controller.signal.aborted || cancelled()) {
+        conversationStore.takePendingSend(sendId)
+        return null
+      }
+      if (!reconnected || connection !== 'live' || Date.now() >= deadlineAt) {
+        recordFailedPendingSend(sendId, origin, {
+          kind: 'network',
+          message: i18n.global.t('agent.sendFailedNetwork'),
+          retryable: true
+        })
+        return null
+      }
+      const inFlight = inFlightSends.get(sendId)
+      if (inFlight) inFlight.missedCause = null
+      return dispatchPreparedTurn(params)
+    } finally {
+      stopWatching()
+      restartSendControllers.delete(controller)
+    }
+  }
+
+  async function postTurnWithModelFallback(
+    params: PreparedSend
+  ): Promise<PostedTurn | null> {
+    try {
+      const ack = await postTurn(
+        params.threadAtSend,
+        params.input,
+        params.postedWorkflowId
+      )
       return { ack, postedInput: params.input }
     } catch (postError) {
       if (!isModelUnavailableRefusal(postError)) throw postError
@@ -3375,15 +3335,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend,
         modelSelectionAtSend
       )
-      conversationStore.capturePendingSendCanvasBaseline(sendId)
-      const postedWorkflowId = wfContext?.id
-      onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
-      const posted = await postTurnWithModelFallback({
+      const posted = await postPreparedTurn({
         sendId,
         origin,
         threadAtSend,
         input,
-        postedWorkflowId,
+        postedWorkflowId: wfContext?.id,
         workspaceIdAtSend,
         modelSelectionAtSend
       })

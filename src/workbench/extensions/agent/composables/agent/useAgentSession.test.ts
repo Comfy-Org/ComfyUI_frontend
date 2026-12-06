@@ -8,7 +8,7 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { effectScope, nextTick, ref } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -17912,16 +17912,16 @@ describe('useAgentSession send across a local agent restart', () => {
     distribution.isCloud = true
   })
 
-  function connectFailureOnSecondPost() {
+  function acceptTwoPosts() {
     return vi
       .fn<AgentRestClient['postMessage']>()
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
   }
 
   async function sessionInThread(
-    overrides: Partial<AgentRestClient> = {}
+    overrides: Partial<AgentRestClient> = {},
+    workspaceId?: () => string
   ): Promise<{
     session: ReturnType<typeof useAgentSession>
     status: (live: boolean) => void
@@ -17929,7 +17929,8 @@ describe('useAgentSession send across a local agent restart', () => {
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest(overrides),
-      events: source
+      events: source,
+      workspaceId
     })
     session.start()
     status(true)
@@ -17948,133 +17949,100 @@ describe('useAgentSession send across a local agent restart', () => {
       'cm-restart'
     )
 
-  it('holds a send that failed to connect and posts it again once the socket is back', async () => {
-    const postMessage = connectFailureOnSecondPost()
-    const getMessages = vi.fn(async (): Promise<AgentMessages> => [])
-    const { session, status } = await sessionInThread({
-      postMessage,
-      getMessages
-    })
+  it('waits to post until the socket reconnects', async () => {
+    const postMessage = acceptTwoPosts()
+    const { session, status } = await sessionInThread({ postMessage })
 
-    const sending = sendHeld(session)
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     status(false)
+    const sending = sendHeld(session)
     await vi.advanceTimersByTimeAsync(20_000)
-    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage).toHaveBeenCalledOnce()
     status(true)
 
     expect(await sending).toBe(true)
-    expect(postMessage).toHaveBeenCalledTimes(3)
-    expect(postMessage.mock.calls[2]?.[0]).toBe('th-1')
-    expect(postMessage.mock.calls[2]?.[1]).toMatchObject({
-      clientMessageId: 'cm-restart'
-    })
-    expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage).toHaveBeenLastCalledWith(
+      'th-1',
+      expect.objectContaining({ clientMessageId: 'cm-restart' })
+    )
     expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
     session.stop()
   })
 
-  it('does not resend when the history shows the first post landed', async () => {
-    const postMessage = connectFailureOnSecondPost()
-    const getMessages = vi.fn(async (): Promise<AgentMessages> => [
-      fromPartial({
-        id: 'u-1',
-        thread_id: 'th-1',
-        seq: 3,
-        role: 'user',
-        status: 'complete',
-        turn_id: 'msg-1',
-        content: { text: 'install the node', client_message_id: 'cm-restart' }
-      })
-    ])
-    const { session, status } = await sessionInThread({
-      postMessage,
-      getMessages
-    })
-
-    const sending = sendHeld(session)
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
-    status(false)
-    status(true)
-
-    expect(await sending).toBe(false)
-    expect(postMessage).toHaveBeenCalledTimes(2)
-    session.stop()
-  })
-
-  it('does not resend when the history read outlasts the hold deadline', async () => {
-    const postMessage = connectFailureOnSecondPost()
-    const getMessages = vi.fn(
-      (_threadId: string, options?: { signal?: AbortSignal }) =>
-        new Promise<AgentMessages>((_resolve, reject) => {
-          options?.signal?.addEventListener('abort', () =>
-            reject(new DOMException('aborted', 'AbortError'))
-          )
-        })
-    )
-    const { session, status } = await sessionInThread({
-      postMessage,
-      getMessages
-    })
-
-    const sending = sendHeld(session)
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
-    status(false)
-    await vi.advanceTimersByTimeAsync(55_000)
-    status(true)
-    await vi.advanceTimersByTimeAsync(5_000)
-
-    expect(await sending).toBe(false)
-    expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
-    expect(postMessage).toHaveBeenCalledTimes(2)
-    session.stop()
-  })
-
-  it('does not resend after Stop was pressed during the hold', async () => {
-    const postMessage = connectFailureOnSecondPost()
+  it('does not repost a request that failed after dispatch', async () => {
+    let rejectPost!: (error: unknown) => void
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectPost = reject
+          })
+      )
     const { session, status } = await sessionInThread({ postMessage })
 
     const sending = sendHeld(session)
     await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     status(false)
-    void session.stopTurn()
+    rejectPost(new TypeError('Failed to fetch'))
     status(true)
 
-    await sending
+    expect(await sending).toBe(false)
     expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
 
-  it('fails a plain network error with no socket drop after the grace', async () => {
-    const postMessage = connectFailureOnSecondPost()
-    const { session } = await sessionInThread({ postMessage })
+  it('ends the hold immediately when Stop is pressed during the drop', async () => {
+    const postMessage = acceptTwoPosts()
+    const { session, status } = await sessionInThread({ postMessage })
 
+    status(false)
     const sending = sendHeld(session)
-    await vi.advanceTimersByTimeAsync(5_000)
+    await vi.advanceTimersByTimeAsync(0)
+    await session.stopTurn()
 
     expect(await sending).toBe(false)
-    expect(postMessage).toHaveBeenCalledTimes(2)
+    status(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    session.stop()
+  })
+
+  it('ends the hold when the workspace changes and stays cancelled on return', async () => {
+    const postMessage = acceptTwoPosts()
+    const workspace = ref('original')
+    const { session, status } = await sessionInThread(
+      { postMessage },
+      () => workspace.value
+    )
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(0)
+    workspace.value = 'other'
+    workspace.value = 'original'
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
     session.stop()
   })
 
   it('gives up when the agent is not back by the deadline', async () => {
-    const postMessage = connectFailureOnSecondPost()
+    const postMessage = acceptTwoPosts()
     const { session, status } = await sessionInThread({ postMessage })
 
-    const sending = sendHeld(session)
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     status(false)
+    const sending = sendHeld(session)
     await vi.advanceTimersByTimeAsync(60_000)
 
     expect(await sending).toBe(false)
-    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage).toHaveBeenCalledOnce()
     session.stop()
   })
 
-  it('does not hold a new-thread send it cannot check for a landed turn', async () => {
-    const postMessage = vi
-      .fn<AgentRestClient['postMessage']>()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  it('does not hold new-thread sends', async () => {
+    const postMessage = acceptTwoPosts()
     const { source, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -18082,26 +18050,20 @@ describe('useAgentSession send across a local agent restart', () => {
     })
     session.start()
     status(true)
-
-    const sending = session.sendMessage('hello')
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
     status(false)
 
-    expect(await sending).toBe(false)
+    expect(await session.sendMessage('hello')).toBe(true)
     expect(postMessage).toHaveBeenCalledOnce()
     session.stop()
   })
 
   it('does not hold cloud sends', async () => {
-    const postMessage = connectFailureOnSecondPost()
+    const postMessage = acceptTwoPosts()
     distribution.isCloud = true
     const { session, status } = await sessionInThread({ postMessage })
 
-    const sending = sendHeld(session)
-    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
     status(false)
-
-    expect(await sending).toBe(false)
+    expect(await sendHeld(session)).toBe(true)
     expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
