@@ -136,6 +136,7 @@ function createFallbackExecCtx(
     },
     setBadge() {},
     setPreview() {},
+    setProgress() {},
     notify() {}
   }
 }
@@ -330,7 +331,7 @@ async function runStageTransforms(
 
 /**
  * Runs the async staged ECS prompt pipeline (`prepare` → `expand` → `template`)
- * in deterministic `(stage, order ?? 0, packId, id)` order.
+ * in deterministic `(stage, nodeTargetedBeforeWildcard, order ?? 0, packId, id)` order.
  *
  * - Value-based `ctx.abortPrompt(reason)` (or returning `abortPrompt(reason)`)
  *   cleanly aborts submission without throwing uncaught exceptions.

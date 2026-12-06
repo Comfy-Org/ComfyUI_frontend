@@ -87,6 +87,7 @@
       <div
         data-testid="node-inner-wrapper"
         data-part="node-frame"
+        :data-ecs-tint="ecsNodePresentation.tint || undefined"
         :class="
           cn(
             'flex flex-1 flex-col bg-node-header',
@@ -104,7 +105,8 @@
         :style="{
           '--node': themeStore.toNodeColor(nodeData.bgcolor),
           '--component-node-background': 'var(--node)',
-          backgroundColor: themeStore.toNodeColor(nodeData?.color)
+          backgroundColor:
+            ecsNodePresentation.tint ?? themeStore.toNodeColor(nodeData?.color)
         }"
       >
         <div
@@ -167,6 +169,38 @@
               :node-data
               :processed-widget-model
             />
+
+            <template v-if="ecsAttachedWidgets.length > 0">
+              <WidgetExtEcsAttachedHost
+                v-for="attached in ecsAttachedWidgets"
+                :key="`${attached.packId}:${attached.contribution.id}`"
+                :attached="attached"
+                :node-id="ecsNodeId"
+                :node-type="nodeData.type"
+              />
+            </template>
+
+            <div
+              v-if="ecsPreviewText"
+              data-testid="ext-ecs-preview-text"
+              class="px-2 py-1 text-2xs whitespace-pre-wrap text-muted-foreground"
+            >
+              {{ ecsPreviewText }}
+            </div>
+
+            <div
+              v-if="ecsPreviewImages.length > 0"
+              data-testid="ext-ecs-preview-images"
+              class="flex flex-col gap-1 px-2"
+            >
+              <img
+                v-for="(url, idx) in ecsPreviewImages"
+                :key="`${url}:${idx}`"
+                :src="url"
+                alt=""
+                class="max-h-48 w-full rounded-sm object-contain"
+              />
+            </div>
 
             <div
               v-for="(region, index) in mediaRegions"
@@ -242,6 +276,7 @@
           !isCollapsed &&
           !isRerouteNode &&
           nodeData.resizable !== false &&
+          ecsNodePresentation.resizable !== false &&
           !isSelectMode
         "
       >
@@ -283,6 +318,13 @@ import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import {
+  canEcsDropOnNode,
+  getEcsAttachedWidgetsForNode,
+  getEcsNodePresentation,
+  getEcsNodePreview
+} from '@/platform/extApiEcs/registryAccess'
+import WidgetExtEcsAttachedHost from '@/renderer/extensions/vueNodes/widgets/components/WidgetExtEcsAttachedHost.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
@@ -521,14 +563,16 @@ const imagePreviewGrowth = computed(() => {
     : mediaUserHeight.value + NODE_CONTENT_GAP
 })
 
-const nodeSizeStyle = computed(() =>
-  isCollapsed.value
-    ? {}
-    : {
-        '--node-width': `${size.value.width}px`,
-        '--node-height': `${size.value.height + LiteGraph.NODE_TITLE_HEIGHT + imagePreviewGrowth.value}px`
-      }
-)
+const nodeSizeStyle = computed(() => {
+  if (isCollapsed.value) return {}
+  const ecsMinHeight = ecsNodePresentation.value.minSize?.[1]
+  const baseHeight =
+    size.value.height + LiteGraph.NODE_TITLE_HEIGHT + imagePreviewGrowth.value
+  return {
+    '--node-width': `${size.value.width}px`,
+    '--node-height': `${ecsMinHeight ? Math.max(baseHeight, ecsMinHeight) : baseHeight}px`
+  }
+})
 
 const { pointerHandlers, isDragging } = useNodePointerInteractions(
   () => nodeData
@@ -570,6 +614,7 @@ const canResizeNode = computed(
     !isCollapsed.value &&
     !isRerouteNode.value &&
     nodeData.resizable !== false &&
+    ecsNodePresentation.value.resizable !== false &&
     !nodeData.flags?.pinned &&
     !isSelectMode.value &&
     shouldHandleNodePointerEvents.value
@@ -804,6 +849,26 @@ function resolveLGraphNode() {
 
 const lgraphNode = computed(resolveLGraphNode)
 
+const ecsNodeId = computed(
+  () => lgraphNode.value?.id ?? stripGraphPrefix(nodeData.id) ?? nodeData.id
+)
+
+const ecsNodePresentation = computed(() =>
+  getEcsNodePresentation(ecsNodeId.value)
+)
+
+const ecsAttachedWidgets = computed(() =>
+  getEcsAttachedWidgetsForNode(nodeData.type)
+)
+
+const ecsNodePreview = computed(() => getEcsNodePreview(ecsNodeId.value))
+
+const ecsPreviewText = computed(
+  () => ecsNodePresentation.value.previewText ?? ecsNodePreview.value?.text
+)
+
+const ecsPreviewImages = computed(() => ecsNodePreview.value?.images ?? [])
+
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
 const { promotedPreviews } = usePromotedPreviews(lgraphNode)
@@ -852,10 +917,19 @@ const measuredLabelsKey = computed(() =>
 
 const minNodeWidth = ref(LiteGraph.NODE_WIDTH)
 watch(
-  [lgraphNode, measuredLabelsKey, isCollapsed],
-  ([node, , collapsed]) => {
-    if (node && !collapsed)
-      minNodeWidth.value = Math.ceil(node.computeSize()[0])
+  [
+    lgraphNode,
+    measuredLabelsKey,
+    isCollapsed,
+    () => ecsNodePresentation.value.minSize?.[0]
+  ],
+  ([node, , collapsed, ecsMinWidth]) => {
+    if (node && !collapsed) {
+      const baseMin = Math.ceil(node.computeSize()[0])
+      minNodeWidth.value = ecsMinWidth
+        ? Math.max(baseMin, ecsMinWidth)
+        : baseMin
+    }
   },
   { immediate: true }
 )
@@ -932,7 +1006,12 @@ const hasVideoPreviewWidget = computed(() =>
 
 const nodeMedia = computed(() => {
   const node = lgraphNode.value
-  if (!node || node.hideOutputImages !== false || hideExecutedOutput.value)
+  if (
+    !node ||
+    node.hideOutputImages !== false ||
+    ecsNodePresentation.value.hideOutputImages === true ||
+    hideExecutedOutput.value
+  )
     return undefined
   if (node instanceof SubgraphNode) return undefined
 
@@ -969,14 +1048,26 @@ const badgesStyle = computed(() => ({
 
 function handleDragOver(event: DragEvent) {
   const node = resolveLGraphNode()
-  if (!node || !node.onDragOver) {
+  if (!node) {
     isDraggingOver.value = false
     return
   }
 
-  // Call the litegraph node's onDragOver callback to check if files are valid
-  const canDrop = node.onDragOver(event)
-  isDraggingOver.value = canDrop
+  if (node.onDragOver?.(event)) {
+    isDraggingOver.value = true
+    return
+  }
+
+  const draggedFiles = Array.from(event.dataTransfer?.files ?? []).map(
+    (file) => ({ name: file.name, type: file.type })
+  )
+  const draggedItems = Array.from(event.dataTransfer?.items ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => ({ type: item.type }))
+  const candidates = draggedFiles.length > 0 ? draggedFiles : draggedItems
+  isDraggingOver.value = candidates.some((file) =>
+    canEcsDropOnNode({ nodeType: node.type, file })
+  )
 }
 
 function handleDragLeave() {

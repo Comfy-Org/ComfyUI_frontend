@@ -156,6 +156,8 @@ export interface NodeMetaValue {
   readonly color?: string
   readonly bgcolor?: string
   readonly selected: boolean
+  readonly pinned?: boolean
+  readonly collapsed?: boolean
   readonly hasImagePreview?: boolean
 }
 
@@ -242,6 +244,7 @@ export interface WidgetPresentationSpec {
 export interface SlotDecorationSpec {
   readonly direction: 'input' | 'output'
   readonly name: string
+  readonly label?: string
   readonly color?: string
   readonly badge?: string
   readonly tooltip?: string
@@ -284,6 +287,14 @@ export interface ExecStateValue {
   readonly output?: Readonly<Record<string, unknown>>
 }
 
+export interface NodeProgressValue {
+  readonly value: number
+  readonly max: number
+  readonly label?: string
+}
+
+export type NodeProgressInput = number | NodeProgressValue | null
+
 export interface ActionBarButtonSpec {
   readonly id: string
   readonly label?: string
@@ -304,12 +315,33 @@ export interface TopBarBadgeSpec {
   readonly icon?: string
 }
 
+export interface SidebarTabContext {
+  readonly docUid: DocumentUid
+  readonly theme: ThemeTokens
+  getWorld(): WorldReader
+  onWorldChange(listener: (world: WorldReader) => void): Unsubscribe
+  onThemeChange(listener: (theme: ThemeTokens) => void): Unsubscribe
+  dispatchAction<Payload>(
+    action: ActionToken<Payload> | string,
+    payload: Payload,
+    opts?: { readonly coalesceKey?: string }
+  ): Promise<boolean>
+  runCommand(
+    fn: (cmd: DeferredCommandBuffer) => void,
+    opts?: { readonly label?: string; readonly coalesceKey?: string }
+  ): void
+}
+
 export interface SidebarTabSpec {
   readonly id: string
   readonly title: string
   readonly icon?: string
   readonly tooltip?: string
-  render(container: HTMLElement, signal: AbortSignal): void
+  render(
+    container: HTMLElement,
+    signal: AbortSignal,
+    tabCtx?: SidebarTabContext
+  ): void
 }
 
 export interface AppChromePatch {
@@ -417,6 +449,19 @@ export interface RemoteConfigResource {
   getFlag(key: string): JsonValue | undefined
 }
 
+export interface NodeDefSummary {
+  readonly type: string
+  readonly isOutputNode: boolean
+  readonly displayName?: string
+  readonly category?: string
+  readonly description?: string
+}
+
+export interface DefsResource {
+  get(type: string): NodeDefSummary | undefined
+  list(): readonly NodeDefSummary[]
+}
+
 // ---------------------------------------------------------------------------
 // Query & World Reader
 // ---------------------------------------------------------------------------
@@ -464,6 +509,8 @@ export interface WorldReader {
   resource<T>(token: ResourceToken<T>): Readonly<T>
   setting<T>(token: SettingToken<T>): T
   settingChanged<T>(token: SettingToken<T>): boolean
+  getNodeDef(type: string): NodeDefSummary | undefined
+  changedWidgets(nodeId: NodeId): readonly string[]
 
   links(): readonly LinkRecord[]
   linksFrom(nodeId: NodeId): readonly LinkRecord[]
@@ -504,6 +551,15 @@ export interface DeferredCommandBuffer {
     }
   ): void
   removeInput(nodeId: NodeRef, slotName: string): void
+  addOutput(
+    nodeId: NodeRef,
+    slot: {
+      readonly name: string
+      readonly type: string
+      readonly label?: string
+    }
+  ): void
+  removeOutput(nodeId: NodeRef, slotName: string): void
   connect(
     from: { readonly nodeId: NodeRef; readonly slot: number | string },
     to: { readonly nodeId: NodeRef; readonly slot: number | string }
@@ -516,6 +572,16 @@ export interface DeferredCommandBuffer {
   setNodeColors(
     nodeId: NodeRef,
     colors: { readonly color?: string | null; readonly bgcolor?: string | null }
+  ): void
+  setNodeMeta(
+    nodeId: NodeRef,
+    patch: {
+      readonly title?: string
+      readonly color?: string | null
+      readonly bgcolor?: string | null
+      readonly pinned?: boolean
+      readonly collapsed?: boolean
+    }
   ): void
   setComponent<T, Target extends ComponentTarget>(
     entity: EntityRefForTarget<Target>,
@@ -533,6 +599,8 @@ export interface DeferredCommandBuffer {
   }): GroupId
   fitGroup(groupId: GroupId, padding?: number): void
   setGroupNodes(groupId: GroupId, nodeIds: readonly NodeId[]): void
+  centerOn(nodeId: NodeRef): void
+  selectNodes(nodeIds: readonly NodeRef[]): void
   notify(msg: ToastMessage): void
   openDialog(spec: DialogSpec): void
   queuePrompt(opts?: { readonly targetNodeIds?: readonly NodeId[] }): void
@@ -551,6 +619,10 @@ export interface LoadCtx extends WorldReader {
     | 'setWidgets'
     | 'addInput'
     | 'removeInput'
+    | 'addOutput'
+    | 'removeOutput'
+    | 'connect'
+    | 'disconnect'
     | 'setComponent'
   >
 }
@@ -584,6 +656,7 @@ export interface PresentCtx extends WorldReader {
   ): void
   setNodeUI(nodeId: NodeId, patch: NodePresentationSpec): void
   setSlotDecoration(nodeId: NodeId, decoration: SlotDecorationSpec): void
+  setProgress(nodeId: NodeId, progress: NodeProgressInput): void
   setAppChrome(patch: AppChromePatch): void
   /** Explicit audited escape hatch to schedule a persisted edit from presentation logic. */
   requestEdit(reason: string, fn: (cmd: DeferredCommandBuffer) => void): void
@@ -601,6 +674,7 @@ export interface ExecCtx extends WorldReader {
   ): void
   setBadge(nodeId: NodeId, badgeId: string, spec: NodeBadgeSpec | null): void
   setPreview(nodeId: NodeId, preview: NodePreviewValue | null): void
+  setProgress(nodeId: NodeId, progress: NodeProgressInput): void
   notify(msg: ToastMessage): void
 }
 
@@ -673,6 +747,7 @@ export interface CompletionItem {
   readonly detail?: string
   readonly previewUrl?: string
   readonly replaceRange?: readonly [start: number, end: number]
+  readonly priority?: number
 }
 
 export interface CompletionContribution {
@@ -818,6 +893,29 @@ export interface DoubleClickContribution {
   }): boolean | void | Promise<boolean | void>
 }
 
+export interface AssetRef {
+  readonly folder: string
+  readonly name: string
+}
+
+export interface AssetMetadata {
+  readonly previewUrl?: string
+  readonly description?: string
+  readonly triggerWords?: readonly string[]
+  readonly tags?: readonly string[]
+  readonly baseModel?: string
+  readonly extra?: Readonly<Record<string, JsonValue>>
+}
+
+export interface AssetMetadataProviderContribution {
+  readonly id: string
+  readonly folders: readonly string[]
+  getMetadata(
+    asset: AssetRef,
+    ctx: { readonly world: WorldReader; readonly signal: AbortSignal }
+  ): AssetMetadata | undefined | Promise<AssetMetadata | undefined>
+}
+
 export interface ThemeTokens {
   readonly surface: string
   readonly surfaceHover: string
@@ -941,7 +1039,21 @@ export interface ExecutionEventMap {
   }
 }
 
-export type ObserverEventKind = keyof ExecutionEventMap | 'action' | 'command'
+export interface BackendMessagePayload {
+  readonly event: string
+  readonly data: unknown
+  readonly docUid?: DocumentUid
+}
+
+export interface BackendMessageFilter {
+  readonly event?: string
+}
+
+export type ObserverEventKind =
+  | keyof ExecutionEventMap
+  | 'backend:message'
+  | 'action'
+  | 'command'
 
 export type ExecutionObserverEntry<
   K extends keyof ExecutionEventMap = keyof ExecutionEventMap
@@ -951,6 +1063,12 @@ export type ExecutionObserverEntry<
     readonly handler: (payload: ExecutionEventMap[E], ctx: ExecCtx) => void
   }
 }[K]
+
+export interface BackendMessageObserverEntry {
+  readonly event: 'backend:message'
+  readonly filter?: BackendMessageFilter
+  readonly handler: (payload: BackendMessagePayload, ctx: ExecCtx) => void
+}
 
 export interface ActionObserverEntry {
   readonly event: 'action'
@@ -966,6 +1084,7 @@ export interface CommandObserverEntry {
 
 export type ObserverEntry =
   | ExecutionObserverEntry
+  | BackendMessageObserverEntry
   | ActionObserverEntry
   | CommandObserverEntry
 
@@ -998,8 +1117,10 @@ export interface EcsExtensionDefinition {
   readonly dropHandlers?: readonly DropHandlerContribution[]
   readonly importHandlers?: readonly ImportHandlerContribution[]
   readonly doubleClickHandlers?: readonly DoubleClickContribution[]
+  readonly assetMetadataProviders?: readonly AssetMetadataProviderContribution[]
   readonly widgetRenderers?: readonly WidgetRendererContribution[]
   readonly attachedWidgets?: readonly AttachedWidgetContribution[]
+  readonly typeColors?: Readonly<Record<string, string>>
   readonly setup?: (ctx: {
     readonly signal: AbortSignal
     readonly resource: <T>(token: ResourceToken<T>) => Readonly<T>

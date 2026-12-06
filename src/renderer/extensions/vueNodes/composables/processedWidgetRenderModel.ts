@@ -3,6 +3,11 @@ import { computed } from 'vue'
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  getEcsWidgetPresentation,
+  normalizeEcsWidgetValue
+} from '@/platform/extApiEcs/registryAccess'
+import type { WidgetValue as EcsWidgetValue } from '@/platform/extApiEcs/types'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type {
@@ -145,6 +150,7 @@ function resolveWidgetIds(
 
 interface WidgetProcessingContext {
   nodeData: NodeState
+  ecsNodeId: string | number
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
@@ -187,6 +193,57 @@ function widgetContextMenu(
   }
 }
 
+function combineTooltipText(base: string, override?: string): string {
+  if (!override) return base
+  return base ? `${base} — ${override}` : override
+}
+
+function resolveBaseWidgetFlags(
+  widgetState: { disabled?: boolean; options: { disabled?: boolean } },
+  slotInfo: { linked?: boolean; promoted?: boolean } | undefined,
+  visibility: ReturnType<
+    WidgetProcessingContext['widgetValueStore']['getWidgetVisibility']
+  >,
+  showAdvanced: boolean
+) {
+  const linked = Boolean(slotInfo?.linked)
+  const promoted = Boolean(slotInfo?.promoted)
+  return {
+    disabled:
+      widgetState.disabled || linked || Boolean(widgetState.options.disabled),
+    visible: isWidgetVisible(visibility, showAdvanced, linked || promoted)
+  }
+}
+
+function resolveWidgetEcsOverrides(
+  ecsNodeId: WidgetProcessingContext['ecsNodeId'],
+  name: string,
+  widgetState: {
+    label?: string
+    disabled?: boolean
+    options: { disabled?: boolean }
+  },
+  slotInfo: { linked?: boolean; promoted?: boolean } | undefined,
+  visibility: ReturnType<
+    WidgetProcessingContext['widgetValueStore']['getWidgetVisibility']
+  >,
+  showAdvanced: boolean
+) {
+  const ecsPres = getEcsWidgetPresentation(ecsNodeId, name)
+  const base = resolveBaseWidgetFlags(
+    widgetState,
+    slotInfo,
+    visibility,
+    showAdvanced
+  )
+  return {
+    label: ecsPres?.label ?? widgetState.label,
+    disabled: ecsPres?.state === 'disabled' || base.disabled,
+    visible: ecsPres?.state === 'hidden' ? false : base.visible,
+    tooltip: ecsPres?.tooltip ?? ecsPres?.reason
+  }
+}
+
 function processWidget(
   id: WidgetId,
   ctx: WidgetProcessingContext
@@ -199,6 +256,14 @@ function processWidget(
     ctx.widgetValueStore.getWidgetRenderState(id) ?? {}
   const errorTarget = widgetErrorTarget(id, renderState)
   const visibility = ctx.widgetValueStore.getWidgetVisibility(id)
+  const ecs = resolveWidgetEcsOverrides(
+    ctx.ecsNodeId,
+    name,
+    widgetState,
+    slotInfo,
+    visibility,
+    ctx.showAdvanced
+  )
 
   const tooltipText = computed(() =>
     ctx.ui.getTooltipText(
@@ -239,21 +304,21 @@ function processWidget(
     get value() {
       return widgetState.value
     },
-    label: widgetState.label,
-    disabled:
-      widgetState.disabled || slotInfo?.linked
-        ? true
-        : widgetState.options.disabled,
+    label: ecs.label,
+    disabled: ecs.disabled,
     spec: widgetSpec(id, renderState, ctx.nodeData.type),
-    visible: isWidgetVisible(
-      visibility,
-      ctx.showAdvanced,
-      slotInfo?.linked || slotInfo?.promoted
-    ),
+    visible: ecs.visible,
     suppressedByConnection: visibility?.suppression.byConnection ?? false,
-    updateHandler: (next) => setWidgetValue(id, next),
+    updateHandler: (next) => {
+      const normalized = normalizeEcsWidgetValue(
+        ctx.ecsNodeId,
+        name,
+        next as EcsWidgetValue
+      ) as WidgetValue
+      setWidgetValue(id, normalized)
+    },
     get tooltipText() {
-      return tooltipText.value
+      return combineTooltipText(tooltipText.value, ecs.tooltip)
     },
     slotMetadata: slotInfo
   }
@@ -295,6 +360,7 @@ export function computeProcessedWidgets({
   )
   const ctx: WidgetProcessingContext = {
     nodeData,
+    ecsNodeId: hostNode?.id ?? stripGraphPrefix(nodeData.id) ?? nodeData.id,
     showAdvanced,
     slotMetadata,
     nodeExecId,

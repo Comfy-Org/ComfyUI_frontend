@@ -24,15 +24,26 @@ import type {
 import * as tokensModule from './tokens'
 import { ECS_API_STABLE, ECS_API_VERSION } from './types'
 import type {
+  AssetMetadata,
+  AssetMetadataProviderContribution,
+  AssetRef,
+  BackendMessageFilter,
+  BackendMessageObserverEntry,
+  BackendMessagePayload,
   BadgeTone,
   ConnectionValidationResult,
+  DefsResource,
   EcsExtensionDefinition,
   EditSystem,
   ExecSystem,
   JsonPrimitive,
   LoadSystem,
+  NodeDefSummary,
+  NodeProgressInput,
+  NodeProgressValue,
   ObserverEventKind,
   PresentSystem,
+  SidebarTabContext,
   SystemDescriptor,
   SystemFn,
   Unsubscribe,
@@ -73,6 +84,7 @@ export const extApiEcs = {
     getEcsAttachedWidgetsForNode:
       registryAccessModule.getEcsAttachedWidgetsForNode,
     queryEcsCompletions: registryAccessModule.queryEcsCompletions,
+    queryEcsAssetMetadata: registryAccessModule.queryEcsAssetMetadata,
     validateEcsConnection: registryAccessModule.validateEcsConnection,
     canEcsDropOnNode: registryAccessModule.canEcsDropOnNode,
     dispatchEcsNodeDrop: registryAccessModule.dispatchEcsNodeDrop,
@@ -80,6 +92,9 @@ export const extApiEcs = {
     dispatchEcsNodeDoubleClick: registryAccessModule.dispatchEcsNodeDoubleClick,
     runEcsPromptTransforms: registryAccessModule.runEcsPromptTransforms,
     notifyEcsGraphChanged: registryAccessModule.notifyEcsGraphChanged,
+    notifyEcsBackendMessage: registryAccessModule.notifyEcsBackendMessage,
+    getEcsNodeProgress: registryAccessModule.getEcsNodeProgress,
+    createEcsSidebarTabContext: registryAccessModule.createEcsSidebarTabContext,
     createEcsWidgetBinding: registryAccessModule.createEcsWidgetBinding,
     createEcsAttachedWidgetBinding:
       registryAccessModule.createEcsAttachedWidgetBinding
@@ -112,6 +127,17 @@ export interface ExtApiEcsPublicTypes {
   readonly widgetSizingSpec: WidgetSizingSpec
   readonly widgetInteractionSpec: WidgetInteractionSpec
   readonly observerEventKind: ObserverEventKind
+  readonly backendMessagePayload: BackendMessagePayload
+  readonly backendMessageFilter: BackendMessageFilter
+  readonly backendMessageObserverEntry: BackendMessageObserverEntry
+  readonly assetRef: AssetRef
+  readonly assetMetadata: AssetMetadata
+  readonly assetMetadataProviderContribution: AssetMetadataProviderContribution
+  readonly sidebarTabContext: SidebarTabContext
+  readonly nodeProgressValue: NodeProgressValue
+  readonly nodeProgressInput: NodeProgressInput
+  readonly nodeDefSummary: NodeDefSummary
+  readonly defsResource: DefsResource
 }
 
 /** Registers an ECS extension definition with the active ComfyUI ECS runtime singleton. */

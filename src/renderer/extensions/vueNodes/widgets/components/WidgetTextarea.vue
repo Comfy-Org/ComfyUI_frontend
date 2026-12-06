@@ -77,15 +77,55 @@
       @pointermove.capture.stop
       @pointerup.capture.stop
       @contextmenu.capture="handleContextMenu"
-      @update:model-value="(value) => (modelValue = String(value))"
+      @keydown="handleTextareaKeydown"
+      @blur="completion.close"
+      @update:model-value="handleTextUpdate"
     />
+    <div
+      v-if="completion.isOpen.value"
+      role="listbox"
+      data-part="widget-textarea-completions"
+      class="absolute inset-x-2 bottom-2 z-20 max-h-40 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md"
+      @pointerdown.stop
+    >
+      <div
+        v-for="(item, index) in completion.items.value"
+        :key="`${item.label}:${index}`"
+        role="option"
+        :aria-selected="index === completion.activeIndex.value"
+        :class="
+          cn(
+            'flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1 text-left text-xs',
+            index === completion.activeIndex.value
+              ? 'bg-secondary text-foreground'
+              : 'text-muted-foreground hover:bg-secondary/60'
+          )
+        "
+        @mousedown.prevent="completion.accept(index)"
+      >
+        <span class="truncate font-mono text-foreground">{{ item.label }}</span>
+        <span
+          v-if="item.detail"
+          class="shrink-0 truncate text-2xs text-muted-foreground"
+        >
+          {{ item.detail }}
+        </span>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { refAutoReset } from '@vueuse/core'
 import { omit } from 'es-toolkit'
-import { computed, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  useId,
+  useTemplateRef
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -96,6 +136,8 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
+import { executeEcsTextKeybinding } from '@/platform/extApiEcs/registryAccess'
+import { useExtEcsCompletionPopover } from '@/renderer/extensions/vueNodes/widgets/composables/useExtEcsCompletionPopover'
 import {
   useWidgetBorderStyle,
   widgetLabel,
@@ -122,11 +164,13 @@ const {
   widgetId,
   nodeId,
   nodeTitle,
+  nodeType,
   placeholder = ''
 } = defineProps<{
   widgetId: WidgetId
   nodeId?: NodeId
   nodeTitle?: string
+  nodeType?: string
   placeholder?: string
 }>()
 
@@ -137,6 +181,95 @@ const textAreaRef = useTemplateRef('textAreaRef')
 
 const modelValue = defineModel<string | number | null>({ default: '' })
 const text = computed(() => String(modelValue.value ?? ''))
+
+function resolveTextareaEl(): HTMLTextAreaElement | null {
+  const el = textAreaRef.value?.$el as HTMLElement | undefined
+  if (!el) return null
+  return el instanceof HTMLTextAreaElement ? el : el.querySelector('textarea')
+}
+
+function formatTextKeybindingCombo(event: KeyboardEvent): string {
+  const parts: string[] = []
+  if (event.ctrlKey) parts.push('Ctrl')
+  if (event.metaKey) parts.push('Meta')
+  if (event.altKey) parts.push('Alt')
+  if (event.shiftKey) parts.push('Shift')
+  parts.push(event.key)
+  return parts.join('+')
+}
+
+function resolveCurrentNodeType(): string {
+  return (
+    nodeType ??
+    (nodeId !== undefined
+      ? (useCanvasStore().currentGraph?.getNodeById(nodeId)?.type ?? '')
+      : '')
+  )
+}
+
+const completion = useExtEcsCompletionPopover({
+  getNodeId: () => nodeId,
+  getNodeType: resolveCurrentNodeType,
+  getWidgetName: () => widgetName(widgetId) ?? '',
+  getText: () => text.value,
+  isReadOnly: () => isReadOnly.value,
+  onApply(nextText, nextCursor) {
+    modelValue.value = nextText
+    void nextTick(() => {
+      const textarea = resolveTextareaEl()
+      if (!textarea) return
+      textarea.focus()
+      textarea.setSelectionRange(nextCursor, nextCursor)
+    })
+  }
+})
+
+function applyTextareaSelection(start: number, end: number): void {
+  void nextTick(() => {
+    const el = resolveTextareaEl()
+    if (!el) return
+    el.focus()
+    el.setSelectionRange(start, end)
+  })
+}
+
+function tryRunEcsTextareaShortcut(
+  event: KeyboardEvent,
+  textarea: HTMLTextAreaElement
+): void {
+  const edited = executeEcsTextKeybinding(
+    formatTextKeybindingCombo(event),
+    {
+      text: text.value,
+      selectionStart: textarea.selectionStart ?? 0,
+      selectionEnd: textarea.selectionEnd ?? 0,
+      nodeType: resolveCurrentNodeType(),
+      widgetName: widgetName(widgetId) ?? undefined
+    },
+    { inputType: 'STRING' }
+  )
+  if (!edited) return
+  event.preventDefault()
+  modelValue.value = edited.text
+  applyTextareaSelection(edited.selectionStart, edited.selectionEnd)
+}
+
+function handleTextareaKeydown(event: KeyboardEvent): void {
+  completion.onKeydown(event)
+  if (event.defaultPrevented || isReadOnly.value) return
+  if (!event.ctrlKey && !event.metaKey && !event.altKey) return
+  const textarea = resolveTextareaEl()
+  if (textarea) tryRunEcsTextareaShortcut(event, textarea)
+}
+
+function handleTextUpdate(value: string | number | undefined): void {
+  modelValue.value = String(value ?? '')
+  void nextTick(() => {
+    const textarea = resolveTextareaEl()
+    const cursor = textarea?.selectionStart ?? text.value.length
+    void completion.refresh(cursor)
+  })
+}
 
 const isFocused = ref(false)
 function trackFocus() {

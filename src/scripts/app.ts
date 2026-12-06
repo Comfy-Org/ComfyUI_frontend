@@ -53,6 +53,16 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { isCloud } from '@/platform/distribution/types'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import {
+  attachEcsRuntimeToGraph,
+  dispatchEcsCanvasDrop,
+  forwardEcsExecutionStart,
+  forwardEcsNodeExecuted,
+  forwardEcsNodeExecuting,
+  importEcsWorkflowFromFile,
+  initializeEcsHostBridge,
+  notifyEcsGraphLoaded
+} from '@/scripts/ecsHostBridge'
+import {
   graphsAwaitingNodeTypes,
   markOpenGraphsAwaitingNodeTypes
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
@@ -692,6 +702,12 @@ export class ComfyApp implements IComfyApp {
         if (await n?.onDragDrop?.(event)) return
 
         const files = await extractFilesFromDragEvent(event)
+        if (n && files.length > 0) {
+          const dropNode = this.canvas.graph?.getNodeById(n.id)
+          if (dropNode && (await dispatchEcsCanvasDrop(dropNode, files))) {
+            return
+          }
+        }
         if (files.length === 0) {
           if (event.dataTransfer?.types.includes(MIME_ASSET_INFO)) {
             reportError(new Error('Dropped asset card yielded no file'), {
@@ -839,8 +855,9 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(true, false)
     })
 
-    api.addEventListener('executing', () => {
+    api.addEventListener('executing', ({ detail }) => {
       this.canvas.setDirty(true, false)
+      forwardEcsNodeExecuting(this.rootGraphOrUndefined, detail)
     })
 
     api.addEventListener('executed', ({ detail }) => {
@@ -868,6 +885,12 @@ export class ComfyApp implements IComfyApp {
       if (node && node.onExecuted) {
         node.onExecuted(detail.output)
       }
+      forwardEcsNodeExecuted(
+        graph,
+        node?.id ?? executionId,
+        node?.type,
+        detail.output
+      )
     })
 
     api.addEventListener('execution_start', ({ detail }) => {
@@ -879,6 +902,7 @@ export class ComfyApp implements IComfyApp {
       const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
       const graph = workflow ? workflow.graph : isActive ? this.rootGraph : null
       if (graph) triggerCallbackOnAllNodes(graph, 'onExecutionStart')
+      forwardEcsExecutionStart(graph, detail.prompt_id, detail.timestamp)
     })
 
     api.addEventListener('execution_error', ({ detail }) => {
@@ -987,6 +1011,7 @@ export class ComfyApp implements IComfyApp {
     this.emptyWorkflowReturn?.dispose()
     this.rootGraphInternal = graph
     registerDomWidgets(graph)
+    attachEcsRuntimeToGraph(graph, this)
     this.canvas.setGraph(graph)
     this.scheduleCameraRestore(graph)
     if (previous && !isOwnedByWorkflow(previous)) previous.clear()
@@ -1131,6 +1156,7 @@ export class ComfyApp implements IComfyApp {
     this.rootGraphInternal = graph
     const interactionMode = createCanvasInteractionMode()
     this.canvas = new LGraphCanvas(canvasEl, graph, { interactionMode })
+    initializeEcsHostBridge(graph, this)
     useCommandStore().setInteractionMode(interactionMode)
     this.canvas.state = reactive(this.canvas.state)
 
@@ -1811,6 +1837,9 @@ export class ComfyApp implements IComfyApp {
         }
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         endGraphLoad(graph)
+        if (this.rootGraph === graph) {
+          notifyEcsGraphLoaded(graph, this)
+        }
         activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
 
         const activeMissingNodeTypes = missingNodeTypes.filter(
@@ -1988,7 +2017,16 @@ export class ComfyApp implements IComfyApp {
     fromGraphLoadHook: boolean
   ) {
     const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
-    const { workflow, prompt, parameters, templates } = workflowData ?? {}
+    let { workflow, prompt } = workflowData ?? {}
+    const { parameters, templates } = workflowData ?? {}
+
+    if (!(workflow || prompt || parameters || templates)) {
+      const imported = await importEcsWorkflowFromFile(file)
+      if (imported) {
+        if ('workflow' in imported) workflow = imported.workflow
+        else if ('prompt' in imported) prompt = imported.prompt
+      }
+    }
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false

@@ -10,6 +10,8 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { registerBadgeRowsProvider } from '@/lib/litegraph/src/nodeBadgeDraw'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import { getEcsNodeBadges } from '@/platform/extApiEcs/registryAccess'
+import type { BadgeTone } from '@/platform/extApiEcs/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -52,6 +54,24 @@ export interface BadgeSources {
   }
   colors: { fgColor: string; bgColor: string; creditsBgColor: string }
   pricing: PricingBadgeSources
+  trayBadges?: readonly {
+    readonly id: string
+    readonly text: string
+    readonly tone?: BadgeTone
+    readonly icon?: string
+  }[]
+}
+
+const TRAY_BADGE_COLORS: Record<
+  BadgeTone,
+  { readonly bgColor: string; readonly fgColor: string }
+> = {
+  neutral: { bgColor: '#3f3f46', fgColor: '#f4f4f5' },
+  info: { bgColor: '#2563eb', fgColor: '#ffffff' },
+  active: { bgColor: '#7c3aed', fgColor: '#ffffff' },
+  ok: { bgColor: '#059669', fgColor: '#ffffff' },
+  warn: { bgColor: '#d97706', fgColor: '#ffffff' },
+  error: { bgColor: '#dc2626', fgColor: '#ffffff' }
 }
 
 function badgeTextVisible(
@@ -97,6 +117,20 @@ export function computeBadges(sources: BadgeSources): BadgeData[] {
       text: creditsText,
       fgColor: colors.fgColor,
       bgColor: colors.creditsBgColor
+    })
+  }
+  for (const badge of sources.trayBadges ?? []) {
+    if (!badge.text) continue
+    const tone = badge.tone ?? 'neutral'
+    const style = TRAY_BADGE_COLORS[tone]
+    rows.push({
+      kind: 'tray',
+      id: badge.id,
+      tone,
+      text: badge.text,
+      fgColor: style.fgColor,
+      bgColor: style.bgColor,
+      ...(badge.icon ? { icon: badge.icon } : {})
     })
   }
   return rows
@@ -227,7 +261,13 @@ function gatherSources(node: LGraphNode): BadgeSources {
       bgColor: palette.canvas.badgeBackgroundColor,
       creditsBgColor: themeStore.toNodeColor(CREDITS_BASE_BG_COLOR)
     },
-    pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' }
+    pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' },
+    trayBadges: getEcsNodeBadges(node.id).map((badge) => ({
+      id: badge.key,
+      text: badge.spec.text,
+      tone: badge.spec.tone,
+      icon: badge.spec.icon
+    }))
   }
 }
 

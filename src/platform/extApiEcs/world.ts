@@ -3,10 +3,12 @@ import { isJsonValue } from './schema'
 import {
   ActionBar,
   AppChrome,
+  Defs,
   NodeBadge,
   NodeMeta,
   NodePresentation,
   NodePreview,
+  NodeProgress,
   Selection,
   Slots,
   TopBarBadges,
@@ -34,11 +36,14 @@ import type {
   LinkRecord,
   LoadCtx,
   NodeBadgeSpec,
+  NodeDefSummary,
   NodeExecutionMode,
   NodeId,
   NodeMetaValue,
   NodePresentationSpec,
   NodePreviewValue,
+  NodeProgressInput,
+  NodeProgressValue,
   NodeQueryFilter,
   NodeQueryFilterBase,
   NodeRef,
@@ -270,6 +275,20 @@ export type DeferredCommandOp =
       readonly slotName: string
     }
   | {
+      readonly type: 'addOutput'
+      readonly nodeId: NodeRef
+      readonly slot: {
+        readonly name: string
+        readonly type: string
+        readonly label?: string
+      }
+    }
+  | {
+      readonly type: 'removeOutput'
+      readonly nodeId: NodeRef
+      readonly slotName: string
+    }
+  | {
       readonly type: 'connect'
       readonly from: {
         readonly nodeId: NodeRef
@@ -312,6 +331,17 @@ export type DeferredCommandOp =
       }
     }
   | {
+      readonly type: 'setNodeMeta'
+      readonly nodeId: NodeRef
+      readonly patch: {
+        readonly title?: string
+        readonly color?: string | null
+        readonly bgcolor?: string | null
+        readonly pinned?: boolean
+        readonly collapsed?: boolean
+      }
+    }
+  | {
       readonly type: 'setComponent'
       readonly entity: EntityId | PendingNodeId
       readonly token: ComponentToken<unknown>
@@ -341,6 +371,14 @@ export type DeferredCommandOp =
       readonly type: 'setGroupNodes'
       readonly groupId: GroupId
       readonly nodeIds: readonly NodeId[]
+    }
+  | {
+      readonly type: 'centerOn'
+      readonly nodeId: NodeRef
+    }
+  | {
+      readonly type: 'selectNodes'
+      readonly nodeIds: readonly NodeRef[]
     }
   | {
       readonly type: 'notify'
@@ -434,6 +472,21 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
     this.opsList.push({ type: 'removeInput', nodeId, slotName })
   }
 
+  addOutput(
+    nodeId: NodeRef,
+    slot: {
+      readonly name: string
+      readonly type: string
+      readonly label?: string
+    }
+  ): void {
+    this.opsList.push({ type: 'addOutput', nodeId, slot: { ...slot } })
+  }
+
+  removeOutput(nodeId: NodeRef, slotName: string): void {
+    this.opsList.push({ type: 'removeOutput', nodeId, slotName })
+  }
+
   connect(
     from: { readonly nodeId: NodeRef; readonly slot: number | string },
     to: { readonly nodeId: NodeRef; readonly slot: number | string }
@@ -470,6 +523,19 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
     colors: { readonly color?: string | null; readonly bgcolor?: string | null }
   ): void {
     this.opsList.push({ type: 'setNodeColors', nodeId, colors: { ...colors } })
+  }
+
+  setNodeMeta(
+    nodeId: NodeRef,
+    patch: {
+      readonly title?: string
+      readonly color?: string | null
+      readonly bgcolor?: string | null
+      readonly pinned?: boolean
+      readonly collapsed?: boolean
+    }
+  ): void {
+    this.opsList.push({ type: 'setNodeMeta', nodeId, patch: { ...patch } })
   }
 
   setComponent<T, Target extends ComponentTarget>(
@@ -524,6 +590,14 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
     })
   }
 
+  centerOn(nodeId: NodeRef): void {
+    this.opsList.push({ type: 'centerOn', nodeId })
+  }
+
+  selectNodes(nodeIds: readonly NodeRef[]): void {
+    this.opsList.push({ type: 'selectNodes', nodeIds: [...nodeIds] })
+  }
+
   notify(msg: ToastMessage): void {
     this.opsList.push({ type: 'notify', message: msg })
   }
@@ -547,6 +621,10 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
       setWidgets: (nodeId, patch, opts) => this.setWidgets(nodeId, patch, opts),
       addInput: (nodeId, slot) => this.addInput(nodeId, slot),
       removeInput: (nodeId, slotName) => this.removeInput(nodeId, slotName),
+      addOutput: (nodeId, slot) => this.addOutput(nodeId, slot),
+      removeOutput: (nodeId, slotName) => this.removeOutput(nodeId, slotName),
+      connect: (from, to) => this.connect(from, to),
+      disconnect: (linkId) => this.disconnect(linkId),
       setComponent: (entity, token, value) =>
         this.setComponent(entity, token, value)
     }
@@ -560,6 +638,8 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
       setWidgets: (nodeId, patch, opts) => this.setWidgets(nodeId, patch, opts),
       addInput: (nodeId, slot) => this.addInput(nodeId, slot),
       removeInput: (nodeId, slotName) => this.removeInput(nodeId, slotName),
+      addOutput: (nodeId, slot) => this.addOutput(nodeId, slot),
+      removeOutput: (nodeId, slotName) => this.removeOutput(nodeId, slotName),
       connect: (from, to) => this.connect(from, to),
       disconnect: (linkId) => this.disconnect(linkId),
       setMode: (nodeId, mode) => this.setMode(nodeId, mode),
@@ -568,6 +648,7 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
       setNodeSize: (nodeId, width, height) =>
         this.setNodeSize(nodeId, width, height),
       setNodeColors: (nodeId, colors) => this.setNodeColors(nodeId, colors),
+      setNodeMeta: (nodeId, patch) => this.setNodeMeta(nodeId, patch),
       setComponent: (entity, token, value) =>
         this.setComponent(entity, token, value),
       deleteLegacyProperty: (nodeId, key) =>
@@ -575,6 +656,8 @@ export class EcsCommandBuffer implements DeferredCommandBuffer {
       spawnGroup: (opts) => this.spawnGroup(opts),
       fitGroup: (groupId, padding) => this.fitGroup(groupId, padding),
       setGroupNodes: (groupId, nodeIds) => this.setGroupNodes(groupId, nodeIds),
+      centerOn: (nodeId) => this.centerOn(nodeId),
+      selectNodes: (nodeIds) => this.selectNodes(nodeIds),
       notify: (msg) => this.notify(msg),
       openDialog: (spec) => this.openDialog(spec),
       queuePrompt: (opts) => this.queuePrompt(opts)
@@ -608,6 +691,7 @@ interface ValidationState {
   readonly liveGroups: Set<string>
   readonly liveLinks: Set<string>
   readonly liveInputSlots: Map<string, Set<string>>
+  readonly liveOutputSlots: Map<string, Set<string>>
 }
 
 type OpOf<K extends DeferredCommandOp['type']> = Extract<
@@ -623,18 +707,24 @@ type OpValidator<K extends DeferredCommandOp['type']> = (
 
 function createValidationState(world: EcsWorld): ValidationState {
   const liveInputSlots = new Map<string, Set<string>>()
+  const liveOutputSlots = new Map<string, Set<string>>()
   for (const nodeId of world.nodes) {
     const slots = world.get(nodeId, Slots)
     liveInputSlots.set(
       nodeId,
       new Set(slots ? slots.inputs.map((s) => s.name) : [])
     )
+    liveOutputSlots.set(
+      nodeId,
+      new Set(slots ? slots.outputs.map((s) => s.name) : [])
+    )
   }
   return {
     liveNodes: new Set<string>(world.nodes),
     liveGroups: new Set<string>(world.groups),
     liveLinks: new Set<string>(world.links.keys()),
-    liveInputSlots
+    liveInputSlots,
+    liveOutputSlots
   }
 }
 
@@ -674,7 +764,7 @@ function requireLiveGroup(
 
 function validateNodeListExists(
   state: ValidationState,
-  nodeIds: readonly NodeId[],
+  nodeIds: readonly NodeRef[],
   index: number,
   opName: string
 ): CommandValidationResult | undefined {
@@ -712,6 +802,7 @@ function validateSpawnNodeOp(
   }
   state.liveNodes.add(op.pendingId)
   state.liveInputSlots.set(op.pendingId, new Set())
+  state.liveOutputSlots.set(op.pendingId, new Set())
   return undefined
 }
 
@@ -724,6 +815,7 @@ function validateRemoveNodeOp(
   if (missing) return missing
   state.liveNodes.delete(op.nodeId)
   state.liveInputSlots.delete(op.nodeId)
+  state.liveOutputSlots.delete(op.nodeId)
   return undefined
 }
 
@@ -737,32 +829,77 @@ function validateSetWidgetsOp(
   return validateWidgetsPatch(op.patch)
 }
 
+function validateSlotAddition(
+  state: ValidationState,
+  slotMap: Map<string, Set<string>>,
+  nodeId: string,
+  slot: { readonly name: string; readonly type: string },
+  index: number,
+  opName: string
+): CommandValidationResult | undefined {
+  const missing = requireLiveNode(state, nodeId, index, `${opName} target`)
+  if (missing) return missing
+  if (!slot.name.trim() || !slot.type.trim()) {
+    return failValidation(
+      'INVALID_SLOT',
+      `Op[${index}] ${opName} requires non-empty slot name and type`
+    )
+  }
+  let slotSet = slotMap.get(nodeId)
+  if (!slotSet) {
+    slotSet = new Set()
+    slotMap.set(nodeId, slotSet)
+  }
+  if (slotSet.has(slot.name)) {
+    return failValidation(
+      'DUPLICATE_SLOT',
+      `Op[${index}] ${opName} slot "${slot.name}" already exists on "${nodeId}"`
+    )
+  }
+  slotSet.add(slot.name)
+  return undefined
+}
+
+function validateSlotRemoval(
+  state: ValidationState,
+  slotMap: Map<string, Set<string>>,
+  nodeId: string,
+  slotName: string,
+  index: number,
+  opName: string
+): CommandValidationResult | undefined {
+  const missing = requireLiveNode(state, nodeId, index, `${opName} target`)
+  if (missing) return missing
+  if (!slotName.trim()) {
+    return failValidation(
+      'INVALID_SLOT',
+      `Op[${index}] ${opName} requires a non-empty slotName`
+    )
+  }
+  const slotSet = slotMap.get(nodeId)
+  if (!slotSet || !slotSet.has(slotName)) {
+    return failValidation(
+      'SLOT_NOT_FOUND',
+      `Op[${index}] ${opName} slot "${slotName}" does not exist on "${nodeId}"`
+    )
+  }
+  slotSet.delete(slotName)
+  return undefined
+}
+
 function validateAddInputOp(
   state: ValidationState,
   op: OpOf<'addInput'>,
   index: number
 ): CommandValidationResult | undefined {
-  const missing = requireLiveNode(state, op.nodeId, index, 'addInput target')
-  if (missing) return missing
-  if (!op.slot.name.trim() || !op.slot.type.trim()) {
-    return failValidation(
-      'INVALID_SLOT',
-      `Op[${index}] addInput requires non-empty slot name and type`
-    )
-  }
-  let slotSet = state.liveInputSlots.get(op.nodeId)
-  if (!slotSet) {
-    slotSet = new Set()
-    state.liveInputSlots.set(op.nodeId, slotSet)
-  }
-  if (slotSet.has(op.slot.name)) {
-    return failValidation(
-      'DUPLICATE_SLOT',
-      `Op[${index}] addInput slot "${op.slot.name}" already exists on "${op.nodeId}"`
-    )
-  }
-  slotSet.add(op.slot.name)
-  return undefined
+  return validateSlotAddition(
+    state,
+    state.liveInputSlots,
+    op.nodeId,
+    op.slot,
+    index,
+    'addInput'
+  )
 }
 
 function validateRemoveInputOp(
@@ -770,23 +907,44 @@ function validateRemoveInputOp(
   op: OpOf<'removeInput'>,
   index: number
 ): CommandValidationResult | undefined {
-  const missing = requireLiveNode(state, op.nodeId, index, 'removeInput target')
-  if (missing) return missing
-  if (!op.slotName.trim()) {
-    return failValidation(
-      'INVALID_SLOT',
-      `Op[${index}] removeInput requires a non-empty slotName`
-    )
-  }
-  const slotSet = state.liveInputSlots.get(op.nodeId)
-  if (!slotSet || !slotSet.has(op.slotName)) {
-    return failValidation(
-      'SLOT_NOT_FOUND',
-      `Op[${index}] removeInput slot "${op.slotName}" does not exist on "${op.nodeId}"`
-    )
-  }
-  slotSet.delete(op.slotName)
-  return undefined
+  return validateSlotRemoval(
+    state,
+    state.liveInputSlots,
+    op.nodeId,
+    op.slotName,
+    index,
+    'removeInput'
+  )
+}
+
+function validateAddOutputOp(
+  state: ValidationState,
+  op: OpOf<'addOutput'>,
+  index: number
+): CommandValidationResult | undefined {
+  return validateSlotAddition(
+    state,
+    state.liveOutputSlots,
+    op.nodeId,
+    op.slot,
+    index,
+    'addOutput'
+  )
+}
+
+function validateRemoveOutputOp(
+  state: ValidationState,
+  op: OpOf<'removeOutput'>,
+  index: number
+): CommandValidationResult | undefined {
+  return validateSlotRemoval(
+    state,
+    state.liveOutputSlots,
+    op.nodeId,
+    op.slotName,
+    index,
+    'removeOutput'
+  )
 }
 
 function validateConnectOp(
@@ -1015,6 +1173,8 @@ const OP_VALIDATORS: { [K in DeferredCommandOp['type']]: OpValidator<K> } = {
   setWidgets: validateSetWidgetsOp,
   addInput: validateAddInputOp,
   removeInput: validateRemoveInputOp,
+  addOutput: validateAddOutputOp,
+  removeOutput: validateRemoveOutputOp,
   connect: validateConnectOp,
   disconnect: validateDisconnectOp,
   setMode: validateSetModeOp,
@@ -1024,11 +1184,17 @@ const OP_VALIDATORS: { [K in DeferredCommandOp['type']]: OpValidator<K> } = {
   setNodeSize: validateSetNodeSizeOp,
   setNodeColors: (state, op, i) =>
     requireLiveNode(state, op.nodeId, i, 'setNodeColors target'),
+  setNodeMeta: (state, op, i) =>
+    requireLiveNode(state, op.nodeId, i, 'setNodeMeta target'),
   setComponent: validateSetComponentOp,
   deleteLegacyProperty: validateDeleteLegacyPropertyOp,
   spawnGroup: validateSpawnGroupOp,
   fitGroup: validateFitGroupOp,
   setGroupNodes: validateSetGroupNodesOp,
+  centerOn: (state, op, i) =>
+    requireLiveNode(state, op.nodeId, i, 'centerOn target'),
+  selectNodes: (state, op, i) =>
+    validateNodeListExists(state, op.nodeIds, i, 'selectNodes'),
   queuePrompt: validateQueuePromptOp,
   notify: () => undefined,
   openDialog: () => undefined
@@ -1317,6 +1483,40 @@ function resolveAllowedTypes(
     : new Set(typeFilter)
 }
 
+function normalizeProgressInput(
+  progress: Exclude<NodeProgressInput, null>
+): NodeProgressValue {
+  if (typeof progress === 'number') {
+    const clamped = Number.isFinite(progress)
+      ? Math.max(0, Math.min(1, progress))
+      : 0
+    return { value: clamped, max: 1 }
+  }
+  const value = Number.isFinite(progress.value) ? progress.value : 0
+  const max =
+    Number.isFinite(progress.max) && progress.max > 0 ? progress.max : 1
+  return progress.label !== undefined
+    ? { value, max, label: progress.label }
+    : { value, max }
+}
+
+function diffChangedWidgetNames(
+  prev: Readonly<Record<string, WidgetValue>> | undefined,
+  next: Readonly<Record<string, WidgetValue>>
+): string[] {
+  const keys = new Set<string>(Object.keys(next))
+  if (prev) {
+    for (const key of Object.keys(prev)) keys.add(key)
+  }
+  const changed: string[] = []
+  for (const key of keys) {
+    if (!valuesEqual(prev?.[key], next[key])) {
+      changed.push(key)
+    }
+  }
+  return changed.sort(compareIds)
+}
+
 function deletePackFromNodeMap(
   map: Map<NodeId, Map<string, unknown>>,
   packId: string,
@@ -1353,6 +1553,7 @@ export class EcsWorld {
     NodeId,
     Readonly<Record<string, WidgetValue>>
   >()
+  private readonly changedWidgetsThisTick = new Map<NodeId, Set<string>>()
 
   private readonly resources = new Map<string, unknown>()
   private readonly settings = new Map<string, unknown>()
@@ -1395,6 +1596,13 @@ export class EcsWorld {
     Map<string, NodePreviewValue>
   >()
 
+  // Execution/presentation progress owned per pack
+  // NodeId -> packId -> NodeProgressValue
+  private readonly progressByPack = new Map<
+    NodeId,
+    Map<string, NodeProgressValue>
+  >()
+
   // Overlap Reducer 5: Bounded Re-entry Counter
   private localEditPassCount = 0
   readonly maxLocalEditPasses = MAX_LOCAL_EDIT_PASSES
@@ -1413,6 +1621,7 @@ export class EcsWorld {
     this.removedThisTick.clear()
     this.removedNodeMetaThisTick.clear()
     this.removedWidgetsThisTick.clear()
+    this.changedWidgetsThisTick.clear()
     this.changedSettings.clear()
     return this.tick
   }
@@ -1428,6 +1637,7 @@ export class EcsWorld {
     this.removedThisTick.clear()
     this.removedNodeMetaThisTick.clear()
     this.removedWidgetsThisTick.clear()
+    this.changedWidgetsThisTick.clear()
     this.changedSettings.clear()
     this.widgetPresentationByPack.clear()
     this.badgesByNode.clear()
@@ -1435,6 +1645,7 @@ export class EcsWorld {
     this.slotDecorationsByPack.clear()
     this.appChromeByPack.clear()
     this.previewsByPack.clear()
+    this.progressByPack.clear()
     this.localEditPassCount = 0
   }
 
@@ -1505,6 +1716,8 @@ export class EcsWorld {
     this.nodePresentationByPack.delete(nodeId)
     this.slotDecorationsByPack.delete(nodeId)
     this.previewsByPack.delete(nodeId)
+    this.progressByPack.delete(nodeId)
+    this.changedWidgetsThisTick.delete(nodeId)
   }
 
   addGroup(groupId: GroupId): void {
@@ -1706,6 +1919,40 @@ export class EcsWorld {
     }
   }
 
+  private recordChangedWidgetKeys(
+    nodeId: NodeId,
+    prev: Readonly<Record<string, WidgetValue>> | undefined,
+    next: Readonly<Record<string, WidgetValue>>
+  ): void {
+    const names = diffChangedWidgetNames(prev, next)
+    if (names.length === 0) return
+    let set = this.changedWidgetsThisTick.get(nodeId)
+    if (!set) {
+      set = new Set<string>()
+      this.changedWidgetsThisTick.set(nodeId, set)
+    }
+    for (const name of names) {
+      set.add(name)
+    }
+  }
+
+  private maybeRecordWidgetDiff(
+    storageId: string,
+    entity: EntityId,
+    prev: unknown,
+    next: unknown
+  ): void {
+    if (storageId !== Widgets.id || !isPlainObject(next)) return
+    const prevRecord = isPlainObject(prev)
+      ? (prev as Readonly<Record<string, WidgetValue>>)
+      : undefined
+    this.recordChangedWidgetKeys(
+      entity as NodeId,
+      prevRecord,
+      next as Readonly<Record<string, WidgetValue>>
+    )
+  }
+
   set<T, Target extends ComponentTarget>(
     entity: EntityForTarget<Target>,
     token: ComponentToken<T, boolean, Target>,
@@ -1739,6 +1986,7 @@ export class EcsWorld {
         changedTick: this.tick,
         persist: token.persist
       })
+      this.maybeRecordWidgetDiff(storageId, entity, undefined, validated.value)
       return true
     }
 
@@ -1746,9 +1994,11 @@ export class EcsWorld {
       return false
     }
 
+    const prevValue = existing.value
     existing.value = validated.value
     existing.changedTick = this.tick
     existing.persist = token.persist
+    this.maybeRecordWidgetDiff(storageId, entity, prevValue, validated.value)
     return true
   }
 
@@ -1854,6 +2104,18 @@ export class EcsWorld {
       }
     }
     return out
+  }
+
+  /** Returns widget names whose value changed on `nodeId` during the current tick. */
+  changedWidgets(nodeId: NodeId): readonly string[] {
+    const set = this.changedWidgetsThisTick.get(nodeId)
+    return set ? [...set].sort(compareIds) : []
+  }
+
+  /** Looks up read-only node definition metadata from the `Defs` resource, if registered. */
+  getNodeDef(type: string): NodeDefSummary | undefined {
+    if (!this.hasResource(Defs)) return undefined
+    return this.resource(Defs).get(type)
   }
 
   /** Returns all entity IDs removed from a given component ID on the current tick. */
@@ -2444,6 +2706,41 @@ export class EcsWorld {
     })
   }
 
+  setPackProgress(
+    packId: string,
+    nodeId: NodeId,
+    progress: NodeProgressInput
+  ): void {
+    let byPack = this.progressByPack.get(nodeId)
+    if (progress === null) {
+      if (!byPack || !byPack.delete(packId)) return
+      if (byPack.size === 0) this.progressByPack.delete(nodeId)
+      this.syncMergedProgress(nodeId)
+      return
+    }
+    if (!byPack) {
+      byPack = new Map<string, NodeProgressValue>()
+      this.progressByPack.set(nodeId, byPack)
+    }
+    byPack.set(packId, normalizeProgressInput(progress))
+    this.syncMergedProgress(nodeId)
+  }
+
+  getMergedNodeProgress(nodeId: NodeId): NodeProgressValue | undefined {
+    const byPack = this.progressByPack.get(nodeId)
+    if (!byPack || byPack.size === 0) return undefined
+    const packIds = [...byPack.keys()].sort(compareIds)
+    return byPack.get(packIds[packIds.length - 1])
+  }
+
+  private syncMergedProgress(nodeId: NodeId): void {
+    const merged = this.getMergedNodeProgress(nodeId)
+    this.set(nodeId, NodeProgress, merged, {
+      allowPersisted: false,
+      validateSchema: false
+    })
+  }
+
   // -------------------------------------------------------------------------
   // Zero-Leak Pack Teardown
   // -------------------------------------------------------------------------
@@ -2525,27 +2822,35 @@ export class EcsWorld {
     }
   }
 
+  private clearPackProgress(packId: string): void {
+    const affectedProgressNodes = new Set<NodeId>()
+    deletePackFromNodeMap(this.progressByPack, packId, affectedProgressNodes)
+    for (const nodeId of affectedProgressNodes) {
+      this.syncMergedProgress(nodeId)
+    }
+  }
+
   /**
    * Removes all presentation contributions (widgets, badges, node UI, chrome) owned by `packId`.
    * Invoked by `EcsRegistries.unregisterPack` via a type-only `EcsWorld` reference.
    */
-  // fallow-ignore-next-line unused-class-member
   clearPackPresentation(packId: string): void {
     this.clearPackWidgetPresentations(packId)
     this.clearPackBadges(packId)
     this.clearPackNodePresentations(packId)
+    this.clearPackProgress(packId)
     if (this.appChromeByPack.delete(packId)) {
       this.syncMergedAppChrome()
     }
   }
 
   /**
-   * Removes all execution-phase outputs (previews and exec badges) owned by `packId`.
+   * Removes all execution-phase outputs (previews, progress, and exec badges) owned by `packId`.
    * Invoked by `EcsRegistries.unregisterPack` via a type-only `EcsWorld` reference.
    */
-  // fallow-ignore-next-line unused-class-member
   clearPackExecutionOutputs(packId: string): void {
     this.clearPackPreviews(packId)
+    this.clearPackProgress(packId)
     this.clearPackBadges(packId, 'exec')
   }
 
@@ -2576,6 +2881,8 @@ export class EcsWorld {
       resource: (token) => this.resource(token),
       setting: (token) => this.setting(token),
       settingChanged: (token) => this.settingChanged(token),
+      getNodeDef: (type) => this.getNodeDef(type),
+      changedWidgets: (nodeId) => this.changedWidgets(nodeId),
       links: () => this.getLinks(),
       linksFrom: (nodeId) => this.getLinksFrom(nodeId),
       linksTo: (nodeId) => this.getLinksTo(nodeId)
@@ -2706,6 +3013,14 @@ export class EcsWorld {
       )
       return
     }
+    if (token.id === NodeProgress.id) {
+      this.setPackProgress(
+        packId,
+        entity as NodeId,
+        (value as NodeProgressValue | undefined) ?? null
+      )
+      return
+    }
     this.set(entity, token, value, { allowPersisted: false })
   }
 
@@ -2721,6 +3036,14 @@ export class EcsWorld {
         packId,
         entity as NodeId,
         (value as NodePreviewValue | undefined) ?? null
+      )
+      return
+    }
+    if (token.id === NodeProgress.id) {
+      this.setPackProgress(
+        packId,
+        entity as NodeId,
+        (value as NodeProgressValue | undefined) ?? null
       )
       return
     }
@@ -2767,6 +3090,9 @@ export class EcsWorld {
       setSlotDecoration: (nodeId, decoration) => {
         this.setPackSlotDecoration(packId, nodeId, decoration)
       },
+      setProgress: (nodeId, progress) => {
+        this.setPackProgress(packId, nodeId, progress)
+      },
       setAppChrome: (patch) => {
         this.setPackAppChrome(packId, patch)
       },
@@ -2797,6 +3123,9 @@ export class EcsWorld {
       },
       setPreview: (nodeId, preview) => {
         this.setPackPreview(packId, nodeId, preview)
+      },
+      setProgress: (nodeId, progress) => {
+        this.setPackProgress(packId, nodeId, progress)
       },
       notify: (msg) => {
         onNotify?.(msg)

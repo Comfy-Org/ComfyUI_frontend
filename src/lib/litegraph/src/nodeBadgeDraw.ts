@@ -53,7 +53,8 @@ function buildDrawObjects(rows: readonly BadgeData[]): LGraphBadge[] {
         text: row.text,
         fgColor: row.fgColor,
         bgColor: row.bgColor,
-        iconOptions: getCreditsIconOptions()
+        iconOptions:
+          row.kind === 'credits' ? getCreditsIconOptions() : undefined
       })
     )
   }

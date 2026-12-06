@@ -28,6 +28,7 @@
         :has-error="inputHasError(input)"
         :index="getActualInputIndex(input, index)"
         :connected="isInputConnected(getActualInputIndex(input, index))"
+        :decoration="resolveSlotDecoration('input', input.name)"
       />
     </div>
 
@@ -44,6 +45,7 @@
         :node-id="nodeData.id"
         :index="index"
         :connected="isOutputConnected(index)"
+        :decoration="resolveSlotDecoration('output', output.name)"
       />
     </div>
   </div>
@@ -57,6 +59,8 @@ import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import { st } from '@/i18n'
 import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { getEcsSlotDecorations } from '@/platform/extApiEcs/registryAccess'
+import type { SlotDecorationSpec } from '@/platform/extApiEcs/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -145,6 +149,34 @@ const filteredInputs = computed(() => {
       : nodeData.inputs.filter((input, i) => isListedInput(node, input, i))
   return [...nonWidgetedInputs(inputs), ...linkedWidgetInputs.value]
 })
+
+function mergeSlotDecorations(
+  decorations: readonly SlotDecorationSpec[]
+): SlotDecorationSpec | undefined {
+  if (decorations.length === 0) return undefined
+  if (decorations.length === 1) return decorations[0]
+  return decorations.reduce<SlotDecorationSpec>(
+    (acc, item) => ({
+      direction: item.direction,
+      name: item.name,
+      label: item.label ?? acc.label,
+      color: item.color ?? acc.color,
+      badge: item.badge ?? acc.badge,
+      tooltip: item.tooltip ?? acc.tooltip,
+      dashed: item.dashed ?? acc.dashed
+    }),
+    decorations[0]
+  )
+}
+
+function resolveSlotDecoration(
+  direction: 'input' | 'output',
+  slotName: string
+): SlotDecorationSpec | undefined {
+  return mergeSlotDecorations(
+    getEcsSlotDecorations(nodeData.id, direction, slotName)
+  )
+}
 
 const body =
   syncLayout && !unified ? inject(vueNodeBodyKey, undefined) : undefined

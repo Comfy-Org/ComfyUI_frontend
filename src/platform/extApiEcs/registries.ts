@@ -1,6 +1,11 @@
 import type {
   ActionObserverEntry,
   ActionToken,
+  AssetMetadata,
+  AssetMetadataProviderContribution,
+  AssetRef,
+  AttachedWidgetContribution,
+  BackendMessageObserverEntry,
   CommandObserverEntry,
   CommandRegistration,
   CommandRunCtx,
@@ -19,6 +24,7 @@ import type {
   ExecutionEventMap,
   ExecutionObserverEntry,
   ImportHandlerContribution,
+  JsonValue,
   KeybindingContribution,
   LoadCtx,
   MenuAction,
@@ -40,8 +46,7 @@ import type {
   WidgetRendererContribution,
   WorkflowImportPayload,
   WorkflowImportResult,
-  WorldReader,
-  AttachedWidgetContribution
+  WorldReader
 } from './types'
 import type { EcsWorld } from './world'
 
@@ -166,13 +171,65 @@ function bindSignalDispose(
   return dispose
 }
 
-function scopesOverlap(
-  a: KeybindingContribution['scope'],
-  b: KeybindingContribution['scope']
+function isFallbackGlobalKeybinding(
+  entry: OwnedKeybinding,
+  requestedScope: KeybindingContribution['scope']
 ): boolean {
-  const scopeA = a ?? 'global'
-  const scopeB = b ?? 'global'
-  return scopeA === scopeB || scopeA === 'global' || scopeB === 'global'
+  if (requestedScope === undefined || requestedScope === 'global') return false
+  const entryScope = entry.contribution.scope ?? 'global'
+  return entryScope !== requestedScope
+}
+
+function keybindingScopeKey(kb: OwnedKeybinding): string {
+  const scope = kb.contribution.scope ?? 'global'
+  return `${scope}::${kb.normalizedCombo}`
+}
+
+function promptTransformSpecificity(entry: OwnedPromptTransform): number {
+  const nodeTypes = entry.contribution.nodeTypes
+  return nodeTypes && nodeTypes.length > 0 ? 0 : 1
+}
+
+function dedupeStringUnion(
+  base: readonly string[] | undefined,
+  extra: readonly string[] | undefined
+): readonly string[] | undefined {
+  if (!base && !extra) return undefined
+  const seen = new Set<string>()
+  const merged: string[] = []
+  for (const list of [base, extra]) {
+    if (!list) continue
+    for (const item of list) {
+      if (seen.has(item)) continue
+      seen.add(item)
+      merged.push(item)
+    }
+  }
+  return merged
+}
+
+function mergeAssetMetadata(
+  acc: AssetMetadata | undefined,
+  next: AssetMetadata
+): AssetMetadata {
+  if (!acc) return { ...next }
+  const merged: {
+    previewUrl?: string
+    description?: string
+    baseModel?: string
+    triggerWords?: readonly string[]
+    tags?: readonly string[]
+    extra?: Readonly<Record<string, JsonValue>>
+  } = { ...acc }
+  if (next.previewUrl !== undefined) merged.previewUrl = next.previewUrl
+  if (next.description !== undefined) merged.description = next.description
+  if (next.baseModel !== undefined) merged.baseModel = next.baseModel
+  const triggerWords = dedupeStringUnion(acc.triggerWords, next.triggerWords)
+  if (triggerWords !== undefined) merged.triggerWords = triggerWords
+  const tags = dedupeStringUnion(acc.tags, next.tags)
+  if (tags !== undefined) merged.tags = tags
+  if (acc.extra || next.extra) merged.extra = { ...acc.extra, ...next.extra }
+  return merged
 }
 
 function sortOwnedByPackAndId<
@@ -240,20 +297,21 @@ function matchesCompletionRequest(
   return matchesInputTypes(contribution.inputTypes, inputType)
 }
 
-function groupKeybindingsByCombo(
+function groupKeybindingsByScopedCombo(
   keybindings: readonly OwnedKeybinding[]
 ): Map<string, OwnedKeybinding[]> {
-  const byCombo = new Map<string, OwnedKeybinding[]>()
+  const byScopedCombo = new Map<string, OwnedKeybinding[]>()
   for (const kb of keybindings) {
     if (!kb.normalizedCombo) continue
-    const list = byCombo.get(kb.normalizedCombo)
+    const key = keybindingScopeKey(kb)
+    const list = byScopedCombo.get(key)
     if (list) {
       list.push(kb)
     } else {
-      byCombo.set(kb.normalizedCombo, [kb])
+      byScopedCombo.set(key, [kb])
     }
   }
-  return byCombo
+  return byScopedCombo
 }
 
 function warnOnKeybindingConflict(
@@ -271,22 +329,17 @@ function warnOnKeybindingConflict(
 }
 
 function collectComboConflicts(
-  combo: string,
   list: readonly OwnedKeybinding[],
   warnOnNew: boolean,
   newlyAdded?: OwnedKeybinding
 ): KeybindingConflict[] {
   if (list.length < 2) return []
   const winner = list[0]
+  const combo = winner.normalizedCombo
   const conflicts: KeybindingConflict[] = []
 
   for (let i = 1; i < list.length; i++) {
     const candidate = list[i]
-    if (
-      !scopesOverlap(winner.contribution.scope, candidate.contribution.scope)
-    ) {
-      continue
-    }
     conflicts.push({
       combo,
       winnerPackId: winner.packId,
@@ -446,6 +499,11 @@ interface OwnedDoubleClickHandler {
   readonly contribution: DoubleClickContribution
 }
 
+interface OwnedAssetMetadataProvider {
+  readonly packId: string
+  readonly contribution: AssetMetadataProviderContribution
+}
+
 export interface OwnedWidgetRenderer {
   readonly packId: string
   readonly contribution: WidgetRendererContribution
@@ -499,6 +557,7 @@ export interface EcsRegistriesDiagnostics {
     readonly dropHandlers: number
     readonly importHandlers: number
     readonly doubleClickHandlers: number
+    readonly assetMetadataProviders: number
     readonly widgetRenderers: number
     readonly attachedWidgets: number
     readonly typeColors: number
@@ -564,6 +623,7 @@ export class EcsRegistries {
   private readonly dropHandlers: OwnedDropHandler[] = []
   private readonly importHandlers: OwnedImportHandler[] = []
   private readonly doubleClickHandlers: OwnedDoubleClickHandler[] = []
+  private readonly assetMetadataProviders: OwnedAssetMetadataProvider[] = []
   private readonly attachedWidgets: OwnedAttachedWidget[] = []
   private readonly observers: OwnedObserver[] = []
   private readonly systems: {
@@ -700,6 +760,9 @@ export class EcsRegistries {
     this.registerBatch(definition.doubleClickHandlers, (item) =>
       this.registerDoubleClickHandler(packId, item, signal)
     )
+    this.registerBatch(definition.assetMetadataProviders, (item) =>
+      this.registerAssetMetadataProvider(packId, item, signal)
+    )
     this.registerBatch(definition.observers, (item) =>
       this.registerObserver(packId, item, signal)
     )
@@ -716,6 +779,11 @@ export class EcsRegistries {
     this.registerBatch(definition.attachedWidgets, (item) =>
       this.registerAttachedWidget(packId, item, signal)
     )
+    if (definition.typeColors) {
+      for (const [slotType, color] of Object.entries(definition.typeColors)) {
+        this.registerTypeColor(packId, slotType, color, signal)
+      }
+    }
   }
 
   private registerDefinitionSystems(
@@ -794,6 +862,7 @@ export class EcsRegistries {
       this.dropHandlers,
       this.importHandlers,
       this.doubleClickHandlers,
+      this.assetMetadataProviders,
       this.attachedWidgets,
       this.observers,
       this.systems.load,
@@ -1261,8 +1330,6 @@ export class EcsRegistries {
       if (a.priority !== b.priority) return b.priority - a.priority
       const packDiff = compareIds(a.packId, b.packId)
       if (packDiff !== 0) return packDiff
-      const labelDiff = compareIds(a.item.label, b.item.label)
-      if (labelDiff !== 0) return labelDiff
       return a.index - b.index
     })
 
@@ -1324,10 +1391,10 @@ export class EcsRegistries {
     newlyAdded?: OwnedKeybinding
   ): void {
     const conflicts: KeybindingConflict[] = []
-    for (const [combo, list] of groupKeybindingsByCombo(this.keybindings)) {
-      conflicts.push(
-        ...collectComboConflicts(combo, list, warnOnNew, newlyAdded)
-      )
+    for (const list of groupKeybindingsByScopedCombo(
+      this.keybindings
+    ).values()) {
+      conflicts.push(...collectComboConflicts(list, warnOnNew, newlyAdded))
     }
     this.keybindingConflicts = conflicts
   }
@@ -1377,13 +1444,17 @@ export class EcsRegistries {
     const normalized = normalizeKeyCombo(shortcut)
     if (!normalized) return undefined
 
+    let fallbackGlobal: OwnedKeybinding | undefined
     for (const entry of this.keybindings) {
       if (entry.normalizedCombo !== normalized) continue
       if (!this.matchesKeybindingContext(entry, opts)) continue
+      if (isFallbackGlobalKeybinding(entry, opts?.scope)) {
+        fallbackGlobal ??= entry
+        continue
+      }
       return entry
     }
-
-    return undefined
+    return fallbackGlobal
   }
 
   executeTextKeybinding(
@@ -1457,6 +1528,9 @@ export class EcsRegistries {
       const stageDiff =
         STAGE_ORDER[a.contribution.stage] - STAGE_ORDER[b.contribution.stage]
       if (stageDiff !== 0) return stageDiff
+      const specificityDiff =
+        promptTransformSpecificity(a) - promptTransformSpecificity(b)
+      if (specificityDiff !== 0) return specificityDiff
       if (a.order !== b.order) return a.order - b.order
       const packDiff = compareIds(a.packId, b.packId)
       if (packDiff !== 0) return packDiff
@@ -1492,7 +1566,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   validateConnection(
     request: ConnectionValidationRequest
   ): ConnectionValidationOutcome {
@@ -1585,7 +1658,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   canDropOnNode(
     nodeType: string,
     file: { readonly name?: string; readonly type: string }
@@ -1596,7 +1668,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   async dispatchNodeDrop(payload: NodeDropPayload): Promise<boolean> {
     const sorted = sortOwnedByPackAndId(this.dropHandlers)
     const fileMeta = { name: payload.file.name, type: payload.file.type }
@@ -1652,7 +1723,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   async runImportHandlers(
     payload: WorkflowImportPayload
   ): Promise<WorkflowImportResult> {
@@ -1687,7 +1757,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   async dispatchNodeDoubleClick(
     ctx: Parameters<DoubleClickContribution['onDoubleClick']>[0]
   ): Promise<boolean> {
@@ -1709,6 +1778,78 @@ export class EcsRegistries {
       }
     }
     return false
+  }
+
+  // -------------------------------------------------------------------------
+  // Asset Metadata Providers
+  // -------------------------------------------------------------------------
+
+  private registerAssetMetadataProvider(
+    packId: string,
+    contribution: AssetMetadataProviderContribution,
+    signal?: AbortSignal
+  ): Unsubscribe {
+    const effectiveSignal = this.resolveSignal(packId, signal)
+    if (effectiveSignal.aborted) return () => {}
+
+    const entry: OwnedAssetMetadataProvider = { packId, contribution }
+    this.assetMetadataProviders.push(entry)
+
+    return bindSignalDispose(effectiveSignal, () => {
+      const idx = this.assetMetadataProviders.indexOf(entry)
+      if (idx !== -1) {
+        this.assetMetadataProviders.splice(idx, 1)
+      }
+    })
+  }
+
+  private async invokeAssetMetadataProvider(
+    owned: OwnedAssetMetadataProvider,
+    asset: AssetRef,
+    ctx: { readonly world: WorldReader; readonly signal: AbortSignal }
+  ): Promise<AssetMetadata | undefined> {
+    try {
+      return await owned.contribution.getMetadata(asset, ctx)
+    } catch (error) {
+      this.reportError(
+        owned.packId,
+        `assetMetadataProviders.getMetadata:${owned.contribution.id}`,
+        error
+      )
+      return undefined
+    }
+  }
+
+  async queryAssetMetadata(
+    asset: AssetRef,
+    world: WorldReader,
+    opts?: { readonly signal?: AbortSignal }
+  ): Promise<AssetMetadata | undefined> {
+    const signal = opts?.signal ?? new AbortController().signal
+    if (signal.aborted) return undefined
+
+    const matching = sortOwnedByPackAndId(
+      this.assetMetadataProviders.filter(
+        ({ contribution }) =>
+          contribution.folders.includes(asset.folder) ||
+          contribution.folders.includes('*')
+      )
+    )
+    if (matching.length === 0) return undefined
+
+    const results = await Promise.all(
+      matching.map((owned) =>
+        this.invokeAssetMetadataProvider(owned, asset, { world, signal })
+      )
+    )
+
+    let merged: AssetMetadata | undefined
+    for (const meta of results) {
+      if (meta) {
+        merged = mergeAssetMetadata(merged, meta)
+      }
+    }
+    return merged
   }
 
   // -------------------------------------------------------------------------
@@ -1734,7 +1875,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   getWidgetRenderer(widgetType: string): OwnedWidgetRenderer | undefined {
     return this.widgetRenderers.get(widgetType)
   }
@@ -1762,7 +1902,6 @@ export class EcsRegistries {
   }
 
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   listAttachedWidgets(nodeType?: string): readonly OwnedAttachedWidget[] {
     const matched =
       nodeType === undefined
@@ -1780,8 +1919,25 @@ export class EcsRegistries {
   // Custom Slot Type Colors
   // -------------------------------------------------------------------------
 
+  registerTypeColor(
+    packId: string,
+    slotType: string,
+    color: string,
+    signal?: AbortSignal
+  ): Unsubscribe {
+    const effectiveSignal = this.resolveSignal(packId, signal)
+    const normalized = slotType.trim()
+    if (!normalized) return () => {}
+    const entry: OwnedTypeColor = { color, packId }
+    this.typeColors.set(normalized, entry)
+    return bindSignalDispose(effectiveSignal, () => {
+      if (this.typeColors.get(normalized) === entry) {
+        this.typeColors.delete(normalized)
+      }
+    })
+  }
+
   // Called via runtime.registries in registryAccess.ts
-  // fallow-ignore-next-line unused-class-member
   getTypeColor(slotType: string): string | undefined {
     return this.typeColors.get(slotType.trim())?.color
   }
@@ -1830,48 +1986,69 @@ export class EcsRegistries {
     return out.sort((a, b) => compareIds(a.packId, b.packId))
   }
 
+  private collectObservers<E extends ObserverEntry>(
+    match: (entry: ObserverEntry) => entry is E
+  ): readonly { readonly packId: string; readonly entry: E }[] {
+    const out: { readonly packId: string; readonly entry: E }[] = []
+    for (const owned of this.observers) {
+      if (match(owned.entry)) {
+        out.push({ packId: owned.packId, entry: owned.entry })
+      }
+    }
+    return out.sort((a, b) => compareIds(a.packId, b.packId))
+  }
+
+  listBackendMessageObservers(messageEvent?: string): readonly {
+    readonly packId: string
+    readonly entry: BackendMessageObserverEntry
+  }[] {
+    return this.collectObservers(
+      (entry): entry is BackendMessageObserverEntry => {
+        if (entry.event !== 'backend:message') return false
+        const filterEvent = entry.filter?.event
+        return (
+          messageEvent === undefined ||
+          filterEvent === undefined ||
+          filterEvent === messageEvent
+        )
+      }
+    )
+  }
+
+  listObservedBackendMessageEvents(): readonly string[] {
+    const events = new Set<string>()
+    for (const owned of this.observers) {
+      if (owned.entry.event !== 'backend:message') continue
+      const filterEvent = owned.entry.filter?.event
+      if (filterEvent) events.add(filterEvent)
+    }
+    return [...events].sort(compareIds)
+  }
+
   listActionObservers(actionId?: string): readonly {
     readonly packId: string
     readonly entry: ActionObserverEntry
   }[] {
-    const out: {
-      readonly packId: string
-      readonly entry: ActionObserverEntry
-    }[] = []
-    for (const owned of this.observers) {
-      if (owned.entry.event !== 'action') continue
-      if (
-        actionId !== undefined &&
-        owned.entry.token !== undefined &&
-        owned.entry.token.id !== actionId
-      ) {
-        continue
-      }
-      out.push({ packId: owned.packId, entry: owned.entry })
-    }
-    return out.sort((a, b) => compareIds(a.packId, b.packId))
+    return this.collectObservers(
+      (entry): entry is ActionObserverEntry =>
+        entry.event === 'action' &&
+        (actionId === undefined ||
+          entry.token === undefined ||
+          entry.token.id === actionId)
+    )
   }
 
   listCommandObservers(commandId?: string): readonly {
     readonly packId: string
     readonly entry: CommandObserverEntry
   }[] {
-    const out: {
-      readonly packId: string
-      readonly entry: CommandObserverEntry
-    }[] = []
-    for (const owned of this.observers) {
-      if (owned.entry.event !== 'command') continue
-      if (
-        commandId !== undefined &&
-        owned.entry.token !== undefined &&
-        owned.entry.token.id !== commandId
-      ) {
-        continue
-      }
-      out.push({ packId: owned.packId, entry: owned.entry })
-    }
-    return out.sort((a, b) => compareIds(a.packId, b.packId))
+    return this.collectObservers(
+      (entry): entry is CommandObserverEntry =>
+        entry.event === 'command' &&
+        (commandId === undefined ||
+          entry.token === undefined ||
+          entry.token.id === commandId)
+    )
   }
 
   // -------------------------------------------------------------------------
@@ -1949,6 +2126,7 @@ export class EcsRegistries {
         dropHandlers: this.dropHandlers.length,
         importHandlers: this.importHandlers.length,
         doubleClickHandlers: this.doubleClickHandlers.length,
+        assetMetadataProviders: this.assetMetadataProviders.length,
         widgetRenderers: this.widgetRenderers.size,
         attachedWidgets: this.attachedWidgets.length,
         typeColors: this.typeColors.size,

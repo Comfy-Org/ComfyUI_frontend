@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
+import { getEcsTypeColor } from '@/platform/extApiEcs/registryAccess'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -14,6 +15,8 @@ const props = defineProps<{
   hasError?: boolean
   multi?: boolean
   slotKey?: SlotId
+  colorOverride?: string
+  dashed?: boolean
 }>()
 
 const clipPath = computed(() => {
@@ -29,12 +32,13 @@ const clipPath = computed(() => {
 
 const types = computed(() => {
   if (props.hasError) return ['var(--destructive)']
+  if (props.colorOverride) return [props.colorOverride]
   const fallback = 'var(--slot-fallback-color)'
   if (!props.slotData) return [getSlotColor(undefined, fallback)]
   if (props.slotData.type === '*') return ['']
   return `${props.slotData.type}`
     .split(',')
-    .map((type) => getSlotColor(type, fallback))
+    .map((type) => getEcsTypeColor(type.trim()) ?? getSlotColor(type, fallback))
     .slice(0, MAX_MULTITYPE_SLICES)
 })
 
@@ -45,7 +49,9 @@ const slotClass = computed(() =>
     'slot-dot bg-ink-100',
     isListShape.value ? 'rounded-[1px]' : 'rounded-full',
     'transition-all duration-150',
-    'border border-solid border-foreground/10',
+    props.dashed
+      ? 'border border-dashed border-foreground/60'
+      : 'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
       : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50'
