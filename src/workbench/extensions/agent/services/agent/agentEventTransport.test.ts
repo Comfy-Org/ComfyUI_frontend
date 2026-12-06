@@ -784,6 +784,74 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
   })
 
+  it('keeps a size-only frame until progress reports that the size is unknown', () => {
+    const frame = (data: Record<string, unknown>) =>
+      zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          status: 'running',
+          message_id: 'm',
+          thread_id: 't',
+          ...data
+        }
+      })
+    const message = createAssistantMessage(T)
+    const transport = createAgentEventTransport(message, vi.fn())
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadTotalBytes: 4096 })
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+
+    transport.ingest(
+      frame({ download_bytes: 1024, download_total_bytes: 4096 })
+    )
+    transport.ingest(frame({ download: 'a.safetensors' }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 1024,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ download_bytes: 2048 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 2048 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 2048,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ download: 'a.safetensors', download_bytes: 1 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 1 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 1,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ download: 'b.safetensors' }))
+    expect(toolParts(message)[0]).toMatchObject({ download: 'b.safetensors' })
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(
+      frame({
+        download: 'c.safetensors',
+        download_bytes: 512,
+        download_total_bytes: 2048
+      })
+    )
+    expect(toolParts(message)[0]).toMatchObject({
+      download: 'c.safetensors',
+      downloadBytes: 512,
+      downloadTotalBytes: 2048
+    })
+  })
+
   it('ignores a malformed download size instead of dropping the frame', () => {
     const event = zAgentWsEvent.parse({
       type: 'agent_tool_call',
