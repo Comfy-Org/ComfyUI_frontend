@@ -153,6 +153,11 @@ If you run into issues during development (e.g. `pnpm dev` hanging, TypeScript e
 
 ## Development Workflow
 
+### The agentic approval bar
+
+If an agent will approve your change, read the [agentic approval guidance](docs/guidance/agentic-approval.md)
+for the required evidence and cases that need human review. Read it when writing review prompts too.
+
 ### Architecture Decision Records
 
 We document significant architectural decisions using ADRs (Architecture Decision Records). See [docs/adr/](docs/adr/) for all ADRs and the template for creating new ones.
