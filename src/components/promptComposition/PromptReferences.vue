@@ -62,7 +62,11 @@ const references = computed(() =>
       >
         {{ reference.token }}
         <span class="text-xs text-muted-foreground">{{
-          t(`promptComposition.${reference.type}`)
+          t(
+            reference.type === 'STRING'
+              ? 'promptComposition.missingVariable'
+              : `promptComposition.${reference.type}`
+          )
         }}</span>
       </span>
     </template>

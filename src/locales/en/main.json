@@ -4698,6 +4698,7 @@
     "insertAgain": "Insert again",
     "references": "References in this prompt",
     "localText": "Local text",
+    "missingVariable": "Missing local variable",
     "mediaSyntax": "Recognize picture, video and audio tags",
     "IMAGE": "Image syntax",
     "VIDEO": "Video syntax",

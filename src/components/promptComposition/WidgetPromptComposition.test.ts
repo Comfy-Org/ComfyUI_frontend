@@ -1,0 +1,88 @@
+import { render, screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick, ref } from 'vue'
+
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { i18n } from '@/i18n'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+
+import WidgetPromptComposition from './WidgetPromptComposition.vue'
+
+vi.mock(import('@/composables/widgetHistoryScope'), () => ({
+  widgetHistoryScope: (widgetId) => ({ rootGraphId: 'root', widgetId })
+}))
+
+function renderWidget(initial = '{"text":"cup","variables":[]}') {
+  const value = ref(initial)
+  const widgetId = registerTestWidget({ name: 'document', value: initial })
+  render(
+    defineComponent({
+      components: { WidgetPromptComposition },
+      setup: () => ({ value, widgetId }),
+      template:
+        '<WidgetPromptComposition v-model="value" :widget-id="widgetId" />'
+    }),
+    { global: { plugins: [i18n] } }
+  )
+  return { value, widgetId }
+}
+
+describe('prompt composition widget recovery', () => {
+  it('keeps repair and redo available when modal undo restores invalid JSON', async () => {
+    renderWidget('broken')
+    const user = userEvent.setup()
+    await user.clear(
+      screen.getByRole('textbox', { name: 'Prompt document JSON' })
+    )
+    await user.paste('{"text":"cup","variables":[]}')
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'Undo' }))
+    expect(
+      dialog.getByRole('textbox', { name: 'Prompt document JSON' })
+    ).toBeVisible()
+    await user.click(
+      dialog.getByRole('textbox', { name: 'Prompt document JSON' })
+    )
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
+    expect(dialog.getByRole('textbox', { name: 'Prompt' })).toHaveValue('cup')
+  })
+
+  it.for(['read_only', 'disabled'] as const)(
+    'preserves history while %s blocks node undo and redo',
+    async (option) => {
+      const { value, widgetId } = renderWidget()
+      const user = userEvent.setup()
+      const prompt = screen.getByRole('textbox', {
+        name: 'Prompt'
+      })
+      await user.click(prompt)
+      await user.keyboard('{Control>}a{/Control}')
+      await user.paste('vase')
+      const history = useWidgetHistoryStore()
+      const node = {
+        rootGraphId: 'root',
+        graphId: '00000000-0000-4000-8000-0000000000aa',
+        nodeId: toNodeId(1)
+      }
+      useWidgetValueStore().updateOptions(widgetId, { [option]: true })
+      await nextTick()
+      expect(history.latestTraveler(node, 'undo')).toBeUndefined()
+      expect(value.value).toBe('{"text":"vase","variables":[]}')
+      useWidgetValueStore().updateOptions(widgetId, { [option]: false })
+      await nextTick()
+      await history.latestTraveler(node, 'undo')?.travel()
+      expect(prompt).toHaveValue('cup')
+      useWidgetValueStore().updateOptions(widgetId, { [option]: true })
+      await nextTick()
+      expect(history.latestTraveler(node, 'redo')).toBeUndefined()
+      useWidgetValueStore().updateOptions(widgetId, { [option]: false })
+      await nextTick()
+      await history.latestTraveler(node, 'redo')?.travel()
+      expect(prompt).toHaveValue('vase')
+    }
+  )
+})

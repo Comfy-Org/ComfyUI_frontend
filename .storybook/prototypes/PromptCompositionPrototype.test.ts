@@ -59,6 +59,7 @@ describe('progressive prompt editor', () => {
     expect(
       dialog.queryByRole('button', { name: /variable_1/ })
     ).not.toBeInTheDocument()
+    expect(dialog.getByText('Missing local variable')).toBeVisible()
     await user.click(dialog.getByRole('button', { name: 'Insert again' }))
     expect(editor).toHaveValue('[[variable_2]][[variable_2]] [[variable_1]]')
   })

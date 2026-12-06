@@ -5,6 +5,47 @@ import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
+  test('recovers an invalid document in Expand and dismisses with Escape', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
+      nodes: { 1: { widgets_values: ['broken'] } }
+    })
+    const node = comfyPage.vueNodes.getNodeLocator('1')
+    const dialog = comfyPage.page.getByRole('dialog')
+
+    await test.step('Repair the saved document and open Expand', async () => {
+      await node
+        .getByRole('textbox', { name: 'Prompt document JSON' })
+        .fill('{"text":"[[absent]]","variables":[]}')
+      await node.getByRole('button', { name: 'Expand', exact: true }).click()
+      await expect(dialog.getByText('Missing local variable')).toBeVisible()
+    })
+
+    await test.step('Undo the repair without losing the recovery editor', async () => {
+      await dialog.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect(
+        dialog.getByRole('textbox', { name: 'Prompt document JSON' })
+      ).toHaveValue('broken')
+      await dialog
+        .getByRole('textbox', { name: 'Prompt document JSON' })
+        .press('ControlOrMeta+Shift+z')
+      await expect(
+        dialog.getByRole('textbox', { name: 'Prompt', exact: true })
+      ).toHaveValue('[[absent]]')
+    })
+
+    await test.step('Press Escape to return to the node', async () => {
+      await dialog
+        .getByRole('textbox', { name: 'Prompt', exact: true })
+        .press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(
+        node.getByRole('textbox', { name: 'Prompt', exact: true })
+      ).toHaveValue('[[absent]]')
+    })
+  })
+
   test('edits local variables across the node and expanded editor', async ({
     comfyPage
   }) => {

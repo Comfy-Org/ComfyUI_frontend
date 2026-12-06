@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -27,6 +28,7 @@ const { widgetId, nodeId } = defineProps<{
   nodeId?: NodeId
 }>()
 const modelValue = defineModel<string>({ required: true })
+const [DefineRecovery, ReuseRecovery] = createReusableTemplate()
 const open = ref(false)
 const draft = computed(() => parsePromptComposition(modelValue.value))
 const readOnly = computed(
@@ -34,7 +36,7 @@ const readOnly = computed(
     !!(widgetOptions(widgetId).disabled || widgetOptions(widgetId).read_only)
 )
 const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
-  scope: () => widgetHistoryScope(widgetId, nodeId),
+  scope: () => (readOnly.value ? null : widgetHistoryScope(widgetId, nodeId)),
   read: () => modelValue.value,
   apply: (value) => {
     if (typeof value === 'string') modelValue.value = value
@@ -50,6 +52,20 @@ function updateRaw(value: string | number | undefined) {
 function updateDocument(value: PromptCompositionDocument) {
   updateRaw(JSON.stringify(value))
 }
+
+function onRecoveryHistoryKey(event: KeyboardEvent) {
+  if (
+    readOnly.value ||
+    event.isComposing ||
+    !(event.ctrlKey || event.metaKey) ||
+    event.key.toLowerCase() !== 'z'
+  )
+    return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.shiftKey) redo()
+  else undo()
+}
 </script>
 
 <template>
@@ -59,8 +75,38 @@ function updateDocument(value: PromptCompositionDocument) {
     @pointerdown.stop
     @pointermove.stop
     @pointerup.stop
-    @keydown.stop
+    @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
   >
+    <DefineRecovery>
+      <div class="space-y-3">
+        <p role="alert" class="text-destructive">
+          {{ $t('promptComposition.invalidDocument') }}
+        </p>
+        <Textarea
+          :model-value="modelValue"
+          :readonly="readOnly"
+          :aria-label="$t('promptComposition.document')"
+          @update:model-value="updateRaw"
+          @keydown="onRecoveryHistoryKey"
+        />
+        <div class="flex gap-2">
+          <Button
+            variant="textonly"
+            :disabled="readOnly || !canUndo"
+            @click="undo"
+          >
+            {{ $t('promptComposition.undo') }}
+          </Button>
+          <Button
+            variant="textonly"
+            :disabled="readOnly || !canRedo"
+            @click="redo"
+          >
+            {{ $t('promptComposition.redo') }}
+          </Button>
+        </div>
+      </div>
+    </DefineRecovery>
     <Button
       v-if="draft"
       variant="secondary"
@@ -79,24 +125,14 @@ function updateDocument(value: PromptCompositionDocument) {
       @undo="undo"
       @redo="redo"
     />
-    <template v-else>
-      <p role="alert" class="text-destructive">
-        {{ $t('promptComposition.invalidDocument') }}
-      </p>
-      <Textarea
-        :model-value="modelValue"
-        :readonly="readOnly"
-        :aria-label="$t('promptComposition.document')"
-        @update:model-value="updateRaw"
-      />
-    </template>
+    <ReuseRecovery v-else />
     <Dialog v-model:open="open">
       <DialogPortal>
         <DialogOverlay />
         <DialogContent
           size="lg"
           class="max-h-[90dvh] overflow-auto"
-          @keydown.stop
+          @keydown="$event.key !== 'Escape' && $event.stopPropagation()"
         >
           <DialogHeader
             ><DialogTitle>{{ $t('promptComposition.title') }}</DialogTitle
@@ -116,6 +152,7 @@ function updateDocument(value: PromptCompositionDocument) {
             @undo="undo"
             @redo="redo"
           />
+          <ReuseRecovery v-else class="p-5" />
         </DialogContent>
       </DialogPortal>
     </Dialog>
