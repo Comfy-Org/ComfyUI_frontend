@@ -138,11 +138,6 @@ function describeNodeStateMismatch(
   }
 }
 
-/**
- * The change tracker serialises the graph after every edit, so one broken
- * graph would otherwise report the same mismatch hundreds of times per
- * session. Each distinct mismatch is reported once per page.
- */
 const reportedMismatches = new Set<string>()
 const MAX_REPORTED_MISMATCHES = 200
 

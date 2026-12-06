@@ -144,8 +144,8 @@ describe('LGraph Serialisation', () => {
 
     graph._nodes.pop()
     detach(100)
-    const serialized = graph.serialize()
     graph.serialize()
+    const serialized = graph.serialize()
 
     expect(serialized.nodes.map(({ title }) => title)).toEqual([
       'Registered',
@@ -162,6 +162,48 @@ describe('LGraph Serialisation', () => {
         context: expect.objectContaining({ nodeId: toNodeId(100) })
       })
     )
+  })
+
+  test('reports the same node mismatch independently across roots and subgraphs', ({
+    expect
+  }) => {
+    const rootGraph = new LGraph()
+    const first = createTestSubgraph({ rootGraph })
+    const sibling = createTestSubgraph({ rootGraph })
+    const otherRoot = createTestSubgraph({
+      rootGraph: new LGraph(),
+      id: first.id
+    })
+    for (const graph of [first, sibling, otherRoot]) {
+      const detached = new LGraphNode('Detached')
+      detached.id = toNodeId(99)
+      graph._nodes.push(detached)
+      graph.asSerialisable()
+    }
+
+    expect(mockReportError).toHaveBeenCalledTimes(3)
+  })
+
+  test('reports a different mismatch kind for the same graph and node', ({
+    expect
+  }) => {
+    const graph = createTestSubgraph({ rootGraph: new LGraph() })
+    const node = new LGraphNode('Node')
+    node.id = toNodeId(99)
+    graph._nodes.push(node)
+    graph.asSerialisable()
+
+    graph._nodes.pop()
+    graph.add(node)
+    expect(node.id).toBe(toNodeId(99))
+    graph._nodes.pop()
+    graph.asSerialisable()
+
+    expect(
+      mockReportError.mock.calls.map(
+        ([, payload]) => payload.tags.mismatch_kind
+      )
+    ).toEqual(['live_without_stored_state', 'stored_without_live_adapter'])
   })
 
   test('reports absent graph provenance for a detached live node', ({
