@@ -377,9 +377,13 @@ describe('R-73 cross-workflow pending operations', () => {
     const { workflowId, enqueue, status } = mountFollower('wf-a')
 
     bridge().lastSequence = 41
-    await enqueue([deleteNode('a-inflight')])
-    expect(clientState.sent[0].ops[0]).toMatchObject({ base_version: 41 })
+    await enqueue([deleteNode('a-inflight'), deleteNode('a-inflight-2')])
+    expect(clientState.sent[0].ops).toMatchObject([
+      { base_version: 1, stamp: [1, expect.any(String)] },
+      { base_version: 2, stamp: [2, expect.any(String)] }
+    ])
     const operationAId = clientState.sent[0].ops[0].op_id
+    const secondOperationAId = clientState.sent[0].ops[1].op_id
     await switchWorkflow(workflowId, 'wf-b')
 
     expect(devLogState.recordDevEvent).not.toHaveBeenCalledWith(
@@ -389,13 +393,16 @@ describe('R-73 cross-workflow pending operations', () => {
     await enqueue([deleteNode('b-pending')])
     expect(clientState.sent).toHaveLength(2)
     expect(clientState.sent[1]).toMatchObject({ workflowId: 'wf-b' })
-    expect(clientState.sent[1].ops[0]).toMatchObject({ base_version: 0 })
+    expect(clientState.sent[1].ops[0]).toMatchObject({
+      base_version: 1,
+      stamp: [1, expect.any(String)]
+    })
     const operationBId = clientState.sent[1].ops[0].op_id
 
     dispatchOpsResult({
       workflowId: 'wf-a',
       ok: true,
-      applied: [operationAId],
+      applied: [operationAId, secondOperationAId],
       skipped: []
     })
 
@@ -405,15 +412,12 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(settlements).toHaveLength(1)
     expect(settlements[0][1]).toMatchObject({
       state: 'acknowledged',
-      ops: [expect.objectContaining({ op_id: operationAId })]
+      ops: [
+        expect.objectContaining({ op_id: operationAId }),
+        expect.objectContaining({ op_id: secondOperationAId })
+      ]
     })
 
-    // R-73 regression guard: result frames carry workflowId, and the guard
-    // added alongside this test (onOpsResult in useAgentCrdtFollower.ts)
-    // drops a result whose workflowId no longer matches the subscribed
-    // workflow, so workflow B's status is never updated from workflow A's
-    // late frame, and the composable never re-emits that frame as a
-    // 'doc_ops_result' dev event.
     expect(status()).toMatchObject({
       workflowId: 'wf-b',
       lastFrameType: null
@@ -423,7 +427,7 @@ describe('R-73 cross-workflow pending operations', () => {
       {
         workflowId: 'wf-a',
         ok: true,
-        applied: [operationAId],
+        applied: [operationAId, secondOperationAId],
         skipped: []
       }
     )
