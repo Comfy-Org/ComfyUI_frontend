@@ -68,7 +68,7 @@ function mountPreview(): void {
     options: {},
     theme: PREVIEW_THEME,
     getValue: () => currentValue,
-    setValue(next) {
+    setValue(next, _options) {
       if (controller.signal.aborted) return false
       currentValue = next
       liveJson.value = JSON.stringify(next, null, 2)

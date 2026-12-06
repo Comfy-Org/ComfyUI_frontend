@@ -172,6 +172,18 @@ export function createQueueService(
           }
         })
       ),
+    onExecutionStart: (listener) =>
+      host.queue.onExecutionStart
+        ? bindAutoDispose(signal, () =>
+            host.queue.onExecutionStart!((event) => {
+              try {
+                listener(event, makePresentWriter(event.docUid))
+              } catch (error) {
+                host.reportFailure(packId, 'queue.onExecutionStart', error)
+              }
+            })
+          )
+        : () => {},
     onNodeExecuting: (listener) =>
       host.queue.onNodeExecuting
         ? bindAutoDispose(signal, () =>
@@ -275,7 +287,7 @@ function isSettingToken(
   )
 }
 
-function isStorageToken(value: unknown): value is StorageToken<JsonValue> {
+function isStorageToken(value: unknown): value is StorageToken {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -391,7 +403,7 @@ export function createStorageService(
   host: ExtApiHost,
   packId: PackId
 ): StorageService {
-  const get = (async (pathOrToken: string | StorageToken<JsonValue>) => {
+  const get = (async (pathOrToken: string | StorageToken) => {
     if (!isStorageToken(pathOrToken)) {
       const scoped = resolveScopedStoragePath(packId, pathOrToken)
       if (!scoped) return undefined
@@ -409,10 +421,7 @@ export function createStorageService(
     }
   }) as StorageService['get']
 
-  const set = (async (
-    pathOrToken: string | StorageToken<JsonValue>,
-    value: string | JsonValue
-  ) => {
+  const set = (async (pathOrToken: string | StorageToken, value: unknown) => {
     if (!isStorageToken(pathOrToken)) {
       const scoped = resolveScopedStoragePath(packId, pathOrToken)
       if (!scoped) return false

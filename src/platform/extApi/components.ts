@@ -16,24 +16,24 @@ interface RegisteredComponentDef {
   readonly packId: PackId
   readonly key: string
   readonly target: ComponentTarget
-  readonly parse: (raw: unknown) => JsonValue | undefined
+  readonly parse: (raw: unknown) => unknown
   readonly migrateLegacy?: (
     legacy: Readonly<Record<string, unknown>>
-  ) => JsonValue | undefined
+  ) => unknown
   readonly persist: boolean
 }
 
 export interface ComponentsRegistry {
   createPackService(packId: PackId, signal: AbortSignal): ComponentsService
   getDefinition(key: string): RegisteredComponentDef | undefined
-  readComponent<T extends JsonValue>(
+  readComponent<T = JsonValue>(
     doc: HostDocumentBackend,
     ref: ComponentRef<T>,
     targetId: NodeId | WidgetId | DocumentUid
   ): T | undefined
   validateWrite(
     key: string,
-    value: JsonValue | undefined
+    value: unknown
   ):
     | {
         readonly ok: true
@@ -112,7 +112,7 @@ export function createComponentsRegistry(
     signal: AbortSignal
   ): ComponentsService {
     return {
-      define<T extends JsonValue>(def: {
+      define<T = JsonValue>(def: {
         readonly key: string
         readonly target: ComponentTarget
         readonly parse: (raw: unknown) => T | undefined
@@ -146,11 +146,7 @@ export function createComponentsRegistry(
           target: def.target
         }
       },
-      register<
-        T extends JsonValue,
-        Target extends ComponentTarget,
-        Persist extends boolean
-      >(
+      register<T, Target extends ComponentTarget, Persist extends boolean>(
         token: ComponentToken<T, Target, Persist>
       ): ComponentToken<T, Target, Persist> {
         const entry: RegisteredComponentDef = {
@@ -207,7 +203,7 @@ export function createComponentsRegistry(
     }
   }
 
-  function readComponent<T extends JsonValue>(
+  function readComponent<T = JsonValue>(
     doc: HostDocumentBackend,
     ref: ComponentRef<T>,
     targetId: NodeId | WidgetId | DocumentUid
@@ -239,7 +235,7 @@ export function createComponentsRegistry(
 
   function validateWrite(
     key: string,
-    value: JsonValue | undefined
+    value: unknown
   ):
     | {
         readonly ok: true

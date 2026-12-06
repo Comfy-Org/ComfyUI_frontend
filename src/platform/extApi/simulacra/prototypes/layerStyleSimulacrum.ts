@@ -449,12 +449,46 @@ function buildComfyPromptFromA1111(
   }
 }
 
-/** Simulacrum of LayerStyle color grading & A1111 import on `@comfyorg/ext`. */
+/** Simulacrum of LayerStyle color grading & A1111 import on Proposal H (`@comfyorg/ext`). */
 export const activateLayerStyleSimulacrum: ExtensionActivate = (ctx) => {
+  ctx.defs.setTypeColor('LAYER_STYLE', '#f43f5e')
+
   ctx.widgets.defineType('LAYERSTYLE_COLOR_GRADE', {
     sizing: { minHeight: 168, grow: true },
+    interaction: { captureDrag: true },
     defaultValue: serializeColorGrade(DEFAULT_COLOR_GRADE),
     render: renderColorGradeWidget
+  })
+
+  ctx.rules.registerWidgetNormalizer(({ value }) => {
+    if (!isJsonObject(value)) return undefined
+    if (
+      !('exposure' in value) &&
+      !('contrast' in value) &&
+      !('saturation' in value) &&
+      !('tint' in value)
+    ) {
+      return undefined
+    }
+    return serializeColorGrade(readColorGrade(value))
+  })
+
+  ctx.present.forAllNodes((node) => {
+    const gradeWidget = node.widgets.find(
+      (w) => w.type === 'LAYERSTYLE_COLOR_GRADE'
+    )
+    if (!gradeWidget) return undefined
+    const grade = readColorGrade(gradeWidget.value)
+    return {
+      badges: [
+        {
+          id: 'grade-summary',
+          text: `EV ${grade.exposure >= 0 ? '+' : ''}${grade.exposure.toFixed(1)}`,
+          tone: 'info',
+          slot: 'header'
+        }
+      ]
+    }
   })
 
   ctx.documents.registerImporter({

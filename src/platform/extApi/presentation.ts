@@ -7,6 +7,7 @@ import type {
   DocumentUid,
   EditBuilder,
   EphemeralPresentWriter,
+  EphemeralPreviewInput,
   EphemeralPreviewItem,
   JsonValue,
   MergedNodePresentation,
@@ -104,9 +105,9 @@ function buildTypedWidgets<S extends NodeSpec>(
     const parsed = fieldSchema.parse(raw)
     values[name] =
       parsed !== undefined
-        ? parsed
+        ? (parsed as JsonValue)
         : fieldSchema.defaultValue !== undefined
-          ? fieldSchema.defaultValue
+          ? (fieldSchema.defaultValue as JsonValue)
           : (raw ?? null)
   }
   return Object.freeze(values) as NodeSpecWidgets<S>
@@ -128,8 +129,53 @@ function bindDispose(signal: AbortSignal, cleanup: () => void): Unsubscribe {
   return dispose
 }
 
+function clonePreviewItem(item: EphemeralPreviewItem): EphemeralPreviewItem {
+  if (item.kind === 'text') {
+    return { kind: 'text', lines: [...item.lines] }
+  }
+  return { kind: item.kind, url: item.url }
+}
+
+function normalizePreviewInput(
+  preview: EphemeralPreviewInput
+): readonly EphemeralPreviewItem[] | null {
+  if (preview === null) return null
+  if ('kind' in preview) {
+    return [{ kind: 'text', lines: [...preview.lines] }]
+  }
+  if ('text' in preview) {
+    const lines =
+      typeof preview.text === 'string'
+        ? preview.text.split(/\r?\n/)
+        : [...preview.text]
+    return [{ kind: 'text', lines }]
+  }
+  return preview.map(clonePreviewItem)
+}
+
+function applyConnectedInputGuard(
+  node: NodeRecord,
+  widgets: Record<string, WidgetStateDirective>
+): void {
+  const connectedInputs = new Set(
+    node.inputs.filter((slot) => slot.isConnected).map((slot) => slot.name)
+  )
+  for (const [widgetName, directive] of Object.entries(widgets)) {
+    if (directive.state === 'hidden' && connectedInputs.has(widgetName)) {
+      widgets[widgetName] = {
+        state: 'disabled',
+        reason: directive.reason ?? 'Widget input is linked'
+      }
+    }
+  }
+}
+
 export interface PresentationRegistry {
-  createPresentService(packId: PackId, signal: AbortSignal): PresentService
+  createPresentService(
+    packId: PackId,
+    signal: AbortSignal,
+    getWriter?: (docUid: DocumentUid) => EphemeralPresentWriter | undefined
+  ): PresentService
   createEphemeralWriter(
     packId: PackId,
     docUid: DocumentUid,
@@ -138,8 +184,8 @@ export interface PresentationRegistry {
       setProgress: (nodeId: NodeId, fraction: number | null) => void
       setEphemeralComponent: (
         nodeId: NodeId,
-        token: ComponentToken<JsonValue, 'node', false>,
-        value: JsonValue | undefined
+        token: ComponentToken<unknown, 'node', false>,
+        value: unknown
       ) => boolean
       onAuditedEdit: (
         req: AuditedEditRequest,
@@ -227,7 +273,7 @@ function mergeMaxBound(cur: number | undefined, next: number): number {
   return cur === undefined ? next : Math.min(cur, next)
 }
 
-function applyNodeConstraints(
+function applySizeBounds(
   acc: MutableConstraints,
   next: NonNullable<NodePresentationResult['node']>
 ): void {
@@ -239,6 +285,13 @@ function applyNodeConstraints(
     acc.maxW = mergeMaxBound(acc.maxW, next.maxSize[0])
     acc.maxH = mergeMaxBound(acc.maxH, next.maxSize[1])
   }
+}
+
+function applyNodeConstraints(
+  acc: MutableConstraints,
+  next: NonNullable<NodePresentationResult['node']>
+): void {
+  applySizeBounds(acc, next)
   if (
     next.resizable === false ||
     (acc.resizable === undefined && next.resizable === true)
@@ -317,7 +370,8 @@ export function createPresentationRegistry(
 
   function createPresentService(
     packId: PackId,
-    signal: AbortSignal
+    signal: AbortSignal,
+    getWriter?: (docUid: DocumentUid) => EphemeralPresentWriter | undefined
   ): PresentService {
     bindDispose(signal, () => clearPackEphemeral(packId))
 
@@ -401,7 +455,11 @@ export function createPresentationRegistry(
     return {
       forNode,
       forAllNodes,
-      appChrome
+      appChrome,
+      getEphemeralWriter(docUid) {
+        if (signal.aborted) return undefined
+        return getWriter?.(docUid)
+      }
     }
   }
 
@@ -450,6 +508,8 @@ export function createPresentationRegistry(
         reportFailure(rule.packId, `present.forNode:${rule.targetType}`, error)
       }
     }
+
+    applyConnectedInputGuard(node, widgets)
 
     return {
       widgets,
@@ -509,8 +569,8 @@ export function createPresentationRegistry(
       setProgress: (nodeId: NodeId, fraction: number | null) => void
       setEphemeralComponent: (
         nodeId: NodeId,
-        token: ComponentToken<JsonValue, 'node', false>,
-        value: JsonValue | undefined
+        token: ComponentToken<unknown, 'node', false>,
+        value: unknown
       ) => boolean
       onAuditedEdit: (
         req: AuditedEditRequest,
@@ -549,9 +609,10 @@ export function createPresentationRegistry(
       setProgress(nodeId, fraction) {
         callbacks.setProgress(nodeId, fraction)
       },
-      setPreview(nodeId, items) {
+      setPreview(nodeId, preview) {
         const k = entityKey(docUid, nodeId)
-        if (items === null) {
+        const normalized = normalizePreviewInput(preview)
+        if (normalized === null) {
           const map = previews.get(k)
           if (map?.delete(packId)) {
             if (map.size === 0) previews.delete(k)
@@ -564,7 +625,7 @@ export function createPresentationRegistry(
           map = new Map()
           previews.set(k, map)
         }
-        map.set(packId, [...items])
+        map.set(packId, normalized)
         notify()
       },
       setNodeData(nodeId, key, value) {

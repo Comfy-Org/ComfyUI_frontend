@@ -41,6 +41,27 @@ interface OwnedTransform {
   readonly def: PromptTransformDefinition
 }
 
+function isNodeTargetedTransform(def: PromptTransformDefinition): boolean {
+  return Boolean(def.nodeTypes && def.nodeTypes.length > 0)
+}
+
+function matchesTransformNodeType(
+  def: PromptTransformDefinition,
+  nodeType: string
+): boolean {
+  return !isNodeTargetedTransform(def) || def.nodeTypes!.includes(nodeType)
+}
+
+function compareStageTransforms(a: OwnedTransform, b: OwnedTransform): number {
+  const aTier = isNodeTargetedTransform(a.def) ? 0 : 1
+  const bTier = isNodeTargetedTransform(b.def) ? 0 : 1
+  if (aTier !== bTier) return aTier - bTier
+  const packCmp = a.packId.localeCompare(b.packId)
+  if (packCmp !== 0) return packCmp
+  const idCmp = a.def.id.localeCompare(b.def.id)
+  return idCmp !== 0 ? idCmp : a.order - b.order
+}
+
 interface OwnedLegacyResolver {
   readonly packId: PackId
   readonly order: number
@@ -78,6 +99,8 @@ export interface PromptPipelineRegistry {
     readonly id: string
     readonly nodeTypes: readonly string[]
   }[]
+  hasTransforms(): boolean
+  hasLegacyVirtualResolvers(): boolean
 }
 
 function bindDispose(signal: AbortSignal, cleanup: () => void): Unsubscribe {
@@ -223,8 +246,12 @@ export function createPromptPipelineRegistry(
       let currentValue = input.value
       for (const stage of STAGE_ORDER) {
         const stageEntries = transforms
-          .filter((entry) => entry.def.stage === stage)
-          .sort((a, b) => a.order - b.order)
+          .filter(
+            (entry) =>
+              entry.def.stage === stage &&
+              matchesTransformNodeType(entry.def, input.node.type)
+          )
+          .sort(compareStageTransforms)
 
         for (const entry of stageEntries) {
           const outcome = await runSingleTransform(
@@ -270,6 +297,10 @@ export function createPromptPipelineRegistry(
         id: entry.def.id,
         nodeTypes: entry.def.nodeTypes
       }))
-    }
+    },
+
+    hasTransforms: () => transforms.length > 0,
+
+    hasLegacyVirtualResolvers: () => legacyResolvers.length > 0
   }
 }

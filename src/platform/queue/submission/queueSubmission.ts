@@ -28,6 +28,10 @@ import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDi
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  notifyExtQueueAfterRun,
+  notifyExtQueueRejected
+} from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
@@ -241,6 +245,7 @@ export class QueueSubmission {
         } = this.queueItems.pop()!
         let queuedCount = 0
         let acceptedCount = 0
+        const acceptedPromptIds: string[] = []
         const workflowExecutionIntent: WorkflowExecutionIntent = {
           trigger_source: normalizeExecutionTriggerSource(
             workflowQueueIntent?.trigger_source
@@ -360,7 +365,10 @@ export class QueueSubmission {
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
-            if (!res.prompt_id) {
+            if (res.prompt_id) {
+              acceptedPromptIds.push(res.prompt_id)
+            } else {
+              notifyExtQueueRejected(queueingGraph.id)
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: responseReceivedAt,
@@ -425,6 +433,7 @@ export class QueueSubmission {
             if (ownerRefusal) {
               showOwnerBudgetRefusalDialog(ownerRefusal)
               console.error(error)
+              notifyExtQueueRejected(queueingGraph.id)
               break
             }
             const hasPromptNodeErrors =
@@ -463,6 +472,7 @@ export class QueueSubmission {
               )
               if (opened) {
                 console.error(error)
+                notifyExtQueueRejected(queueingGraph.id)
                 break
               }
             }
@@ -503,6 +513,7 @@ export class QueueSubmission {
               })
             }
             console.error(error)
+            notifyExtQueueRejected(queueingGraph.id)
 
             if (error instanceof PromptExecutionError) {
               const nodeErrors = error.response.node_errors
@@ -550,6 +561,10 @@ export class QueueSubmission {
               requested: batchCount
             })
           )
+        }
+
+        if (acceptedPromptIds.length > 0) {
+          notifyExtQueueAfterRun(queueingGraph.id, acceptedPromptIds)
         }
 
         if (queuedCount > 0) {

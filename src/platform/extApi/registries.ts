@@ -11,6 +11,7 @@ import type {
   DocumentReader,
   DocumentUid,
   EditorsService,
+  EphemeralPresentWriter,
   InteractionRulesService,
   JsonValue,
   MenuActionDefinition,
@@ -181,6 +182,14 @@ export interface ExtensionRegistries {
     signal: AbortSignal
   ): Unsubscribe
   getCustomTypeColor(slotType: string): string | undefined
+  listCustomTypeColors(): Readonly<Record<string, string>>
+  hasConnectionRules(): boolean
+  hasWidgetNormalizers(): boolean
+  hasImporters(): boolean
+  canDropOnNode(
+    nodeType: string,
+    file: { readonly name?: string; readonly type: string }
+  ): boolean
 
   getWidgetType(type: string): RegisteredWidgetType | undefined
   listWidgetTypes(): readonly RegisteredWidgetType[]
@@ -205,7 +214,11 @@ export interface ExtensionRegistries {
   ): Promise<AssetMetadata | undefined>
   collectMenuActions(
     target: MenuTarget,
-    ctx: MenuContext
+    ctx: MenuContext,
+    getEphemeralWriter?: (
+      packId: PackId,
+      docUid: DocumentUid
+    ) => EphemeralPresentWriter | undefined
   ): readonly ResolvedMenuAction[]
   evaluateConnectionRules(candidate: ConnectionCandidate): boolean
   evaluateWidgetPresentation(
@@ -686,6 +699,15 @@ export function createExtensionRegistries(
     }
   }
 
+  function resolveMenuLabel(
+    value: MenuActionDefinition,
+    resolvedId: string,
+    ctx: MenuContext
+  ): string {
+    const source = value.label ?? value.command?.label ?? resolvedId
+    return typeof source === 'function' ? source(ctx) : source
+  }
+
   function resolveMenuAction(
     entry: OwnedEntry<MenuActionDefinition>,
     ctx: MenuContext
@@ -694,15 +716,12 @@ export function createExtensionRegistries(
     const resolvedId = value.id ?? value.command?.id ?? ''
     try {
       if (value.when && !value.when(ctx)) return undefined
-      const labelSource = value.label ?? value.command?.label ?? resolvedId
-      const label =
-        typeof labelSource === 'function' ? labelSource(ctx) : labelSource
       return {
         packId,
         id: resolvedId,
         group: value.group,
         order: value.order ?? 0,
-        label,
+        label: resolveMenuLabel(value, resolvedId, ctx),
         run: wrapMenuActionRun(packId, resolvedId, value.run, ctx),
         children: value.children?.(ctx)
       }
@@ -714,12 +733,23 @@ export function createExtensionRegistries(
 
   function collectMenuActions(
     target: MenuTarget,
-    ctx: MenuContext
+    ctx: MenuContext,
+    getEphemeralWriter?: (
+      packId: PackId,
+      docUid: DocumentUid
+    ) => EphemeralPresentWriter | undefined
   ): readonly ResolvedMenuAction[] {
     const resolved: ResolvedMenuAction[] = []
     for (const entry of menuActions) {
       if (entry.value.target !== target) continue
-      const action = resolveMenuAction(entry, ctx)
+      const actionCtx: MenuContext =
+        getEphemeralWriter && !ctx.ephemeral
+          ? {
+              ...ctx,
+              ephemeral: getEphemeralWriter(entry.packId, ctx.doc.info.uid)
+            }
+          : ctx
+      const action = resolveMenuAction(entry, actionCtx)
       if (action) resolved.push(action)
     }
     return [...resolved].sort((a, b) => {
@@ -738,6 +768,23 @@ export function createExtensionRegistries(
       }
     }
     return true
+  }
+
+  function canDropOnNode(
+    nodeType: string,
+    file: { readonly name?: string; readonly type: string }
+  ): boolean {
+    for (const { packId, value } of dropHandlers) {
+      if (value.nodeTypes.length > 0 && !value.nodeTypes.includes(nodeType)) {
+        continue
+      }
+      try {
+        if (value.canDrop(file)) return true
+      } catch (error) {
+        reportFailure(packId, 'rules.canDrop', error)
+      }
+    }
+    return false
   }
 
   async function dispatchNodeDrop(
@@ -916,6 +963,17 @@ export function createExtensionRegistries(
     setCustomTypeColor,
     getCustomTypeColor: (slotType) =>
       customTypeColors.get(slotType.trim())?.color,
+    listCustomTypeColors() {
+      const out: Record<string, string> = {}
+      for (const [slotType, entry] of customTypeColors) {
+        out[slotType] = entry.color
+      }
+      return out
+    },
+    hasConnectionRules: () => connectionRules.length > 0,
+    hasWidgetNormalizers: () => widgetNormalizers.length > 0,
+    hasImporters: () => importers.length > 0,
+    canDropOnNode,
     getWidgetType: (type) => widgetTypes.get(type),
     listWidgetTypes: () => [...widgetTypes.values()],
     listAttachedWidgets: (nodeType) =>

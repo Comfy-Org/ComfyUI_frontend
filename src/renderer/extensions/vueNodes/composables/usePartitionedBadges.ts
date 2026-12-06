@@ -48,6 +48,14 @@ function partitionBadgeRows(
       })
       continue
     }
+    if (row.kind === 'tray') {
+      extension.push({
+        text: row.text,
+        fgColor: row.fgColor,
+        bgColor: row.bgColor
+      })
+      continue
+    }
     if (isCoreNode && row.part === 'source') continue
     core.push({
       text: row.part === 'lifecycle' ? trim(row.text, ['[', ']']) : row.text

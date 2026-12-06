@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import { getSharedExtensionRuntime } from '@/platform/extApi/loader'
 import {
+  executeExtTextCommand,
   extRegistryVersion,
   queryExtCompletions,
   resolveExtAssetMetadata
@@ -28,7 +29,7 @@ import ExtApiDevWidgetPreview from './ExtApiDevWidgetPreview.vue'
 const S = {
   heading: 'Extension API Simulacra Lab',
   subheading:
-    'Toggle 14 ported example packs running strictly against @comfyorg/ext (STABLE = false).',
+    'Toggle 19 ported example packs (14 B + 5 Hybrid H) running strictly against @comfyorg/ext (STABLE = false).',
   enableAll: 'Enable all',
   disableAll: 'Disable all',
   enable: 'Enable',
@@ -39,6 +40,8 @@ const S = {
   probesHeading: 'Live Registry Probes',
   probeCompletions: 'Probe <lora: completions',
   probeMetadata: 'Probe LoRA metadata',
+  probeTextCmd: 'Probe Ctrl+ArrowUp',
+  probeBadgeTray: 'Pulse multi-badge tray',
   probeEdit: 'Run doc.edit() on selected',
   probeOverlay: 'Pulse overlay on selected node',
   clearOverlay: 'Clear selected overlay',
@@ -52,7 +55,8 @@ const CATEGORY_TABS: readonly {
   readonly id: CategoryFilter
   readonly label: string
 }[] = [
-  { id: 'all', label: 'All (14)' },
+  { id: 'all', label: 'All (19)' },
+  { id: 'hybrid', label: 'Hybrid H (5)' },
   { id: 'flagship', label: 'Flagship' },
   { id: 'prompt', label: 'Prompt' },
   { id: 'workspace', label: 'Workspace' },
@@ -182,16 +186,70 @@ function pulseSelectedOverlay(): void {
   probeSummary.value = `Applied status + 75% progress to node ${target.nodeId}`
 }
 
+function runTextCommandProbe(): void {
+  const result = executeExtTextCommand(
+    'Ctrl+ArrowUp',
+    {
+      text: 'a red cat',
+      selectionStart: 2,
+      selectionEnd: 9,
+      nodeType: 'CLIPTextEncode'
+    },
+    { inputType: 'STRING' }
+  )
+  probeSummary.value = result
+    ? JSON.stringify(result, null, 2)
+    : 'Activate "Core Extensions Bundle (Hybrid H)" to test Ctrl+ArrowUp.'
+}
+
+function pulseBadgeTrayProbe(): void {
+  const target = selectedNodeTarget()
+  if (!target) {
+    probeSummary.value = S.noSelection
+    return
+  }
+  const runtime = getSharedExtensionRuntime()
+  const makeWriter = (packId: string) =>
+    runtime.presentation.createEphemeralWriter(
+      packId as PackId,
+      target.docUid,
+      {
+        setStatus: () => {},
+        setProgress: () => {},
+        setEphemeralComponent: () => false,
+        onAuditedEdit: () => {}
+      }
+    )
+  makeWriter('simulacra/timing').setBadge(target.nodeId, 'timing', {
+    text: '142ms',
+    tone: 'ok',
+    slot: 'header'
+  })
+  makeWriter('simulacra/cache').setBadge(target.nodeId, 'cache', {
+    text: 'HIT',
+    tone: 'info',
+    slot: 'header'
+  })
+  const badges = runtime.presentation.getNodeBadges(
+    target.docUid,
+    target.nodeId
+  )
+  probeSummary.value = JSON.stringify(badges, null, 2)
+}
+
 function clearSelectedOverlay(): void {
   const target = selectedNodeTarget()
   if (!target) {
     probeSummary.value = S.noSelection
     return
   }
+  const runtime = getSharedExtensionRuntime()
+  runtime.presentation.clearPackEphemeral('simulacra/timing' as PackId)
+  runtime.presentation.clearPackEphemeral('simulacra/cache' as PackId)
   const overlays = getDevOverlayService()
   overlays.setStatus(target.docUid, target.nodeId, null)
   overlays.setProgress(target.docUid, target.nodeId, null)
-  probeSummary.value = `Cleared overlay on node ${target.nodeId}`
+  probeSummary.value = `Cleared overlay & badge tray on node ${target.nodeId}`
 }
 
 function categoryVariant(id: CategoryFilter): 'primary' | 'secondary' {
@@ -222,17 +280,36 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-3 overflow-auto p-3 text-xs">
+  <div
+    data-testid="ext-api-dev-panel"
+    class="flex h-full flex-col gap-3 overflow-auto p-3 text-xs"
+  >
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-sm font-semibold text-foreground">{{ S.heading }}</h3>
         <p class="text-muted-foreground">{{ S.subheading }}</p>
       </div>
       <div class="flex items-center gap-2">
-        <Button size="sm" variant="primary" @click="enableAll">
+        <span
+          data-testid="ext-api-active-count"
+          class="rounded-sm bg-muted px-2 py-0.5 font-mono text-2xs text-foreground"
+        >
+          {{ activePackIds.size }}
+        </span>
+        <Button
+          data-testid="ext-api-enable-all"
+          size="sm"
+          variant="primary"
+          @click="enableAll"
+        >
           {{ S.enableAll }}
         </Button>
-        <Button size="sm" variant="secondary" @click="disableAll">
+        <Button
+          data-testid="ext-api-disable-all"
+          size="sm"
+          variant="secondary"
+          @click="disableAll"
+        >
           {{ S.disableAll }}
         </Button>
       </div>
@@ -255,6 +332,7 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
         <div
           v-for="pack in filteredPacks"
           :key="pack.id"
+          :data-testid="`ext-api-pack-${pack.id}`"
           class="flex flex-col gap-1.5 rounded-md border border-border bg-secondary/20 p-2.5"
         >
           <div class="flex items-center justify-between gap-2">
@@ -326,6 +404,12 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
             </Button>
             <Button size="sm" variant="secondary" @click="runMetadataProbe">
               {{ S.probeMetadata }}
+            </Button>
+            <Button size="sm" variant="secondary" @click="runTextCommandProbe">
+              {{ S.probeTextCmd }}
+            </Button>
+            <Button size="sm" variant="secondary" @click="pulseBadgeTrayProbe">
+              {{ S.probeBadgeTray }}
             </Button>
             <Button size="sm" variant="secondary" @click="runFluentEditProbe">
               {{ S.probeEdit }}

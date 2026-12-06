@@ -26,9 +26,19 @@ interface StatusOverlayBadgeData {
   fgColor: string
 }
 
+interface TrayBadgeData {
+  kind: 'tray'
+  id: string
+  tone: 'neutral' | 'info' | 'active' | 'ok' | 'warn' | 'error'
+  text: string
+  bgColor: string
+  fgColor: string
+}
+
 /**
  * A badge row: plain presentation data projected from its sources
- * (settings, node definition, palette, pricing, connectivity, status overlays).
+ * (settings, node definition, palette, pricing, connectivity, status overlays,
+ * and pack-keyed Proposal H badge tray entries).
  * Core rows carry raw source text plus which projection part they are.
  * They are emitted in display order; renderers only join and trim them.
  * Extension badges are not rows — they live on `node.badges`.
@@ -38,3 +48,4 @@ export type BadgeData =
   | CoreBadgeData
   | CreditsBadgeData
   | StatusOverlayBadgeData
+  | TrayBadgeData

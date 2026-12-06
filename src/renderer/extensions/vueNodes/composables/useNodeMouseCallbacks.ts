@@ -10,6 +10,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { dispatchExtNodeDoubleClick } from '@/platform/extApi/registryAccess'
 import { cancelNodePress } from '@/renderer/extensions/vueNodes/composables/useNodePointerInteractions'
 
 interface DeliveredEvents {
@@ -156,7 +157,11 @@ export function useNodeMouseCallbacks(
       event.target.closest(OWN_DOUBLE_CLICK_TARGETS)
     )
       return
-    deliver(interactiveNode(canvas), 'onDblClick', event)
+    const node = interactiveNode(canvas)
+    deliver(node, 'onDblClick', event)
+    if (node && canvas.graph) {
+      dispatchExtNodeDoubleClick(canvas.graph, node)
+    }
   })
 
   useEventListener(target, 'pointerleave', (event: PointerEvent) => {

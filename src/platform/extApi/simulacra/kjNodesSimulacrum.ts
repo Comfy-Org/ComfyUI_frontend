@@ -1,3 +1,5 @@
+import { t } from '@/platform/extApi/schema'
+import { defineCommand, defineComponent } from '@/platform/extApi/tokens'
 import type {
   ExtensionActivate,
   JsonValue,
@@ -115,12 +117,67 @@ function renderSplineWidget(
   )
 }
 
-/** Simulacrum of ComfyUI-KJNodes built strictly on `@comfyorg/ext`. */
+const KJ_STYLE_TAG = defineComponent('kjnodes.style', {
+  target: 'node',
+  persist: true,
+  schema: t.object({
+    theme: t.string()
+  })
+})
+
+const KJ_ALIGN_ROW_CMD = defineCommand('kjnodes.alignRow', {
+  label: 'KJNodes: Align Selected Horizontally',
+  scope: 'canvas'
+})
+
+/** Simulacrum of ComfyUI-KJNodes built on Proposal H (`@comfyorg/ext`). */
 export const activateKjNodesSimulacrum: ExtensionActivate = (ctx) => {
+  ctx.components.register(KJ_STYLE_TAG)
+  ctx.defs.setTypeColor('SPLINE_COORDS', '#38bdf8')
+
   ctx.widgets.defineType('SPLINE_COORDS', {
     sizing: { minHeight: 118, grow: true },
+    interaction: { captureDrag: true },
     defaultValue: serializePoints(DEFAULT_POINTS),
     render: renderSplineWidget
+  })
+
+  ctx.present.forAllNodes((node) => {
+    const spline = node.widgets.find((w) => w.type === 'SPLINE_COORDS')
+    if (!spline) return undefined
+    const count = parsePoints(spline.value).length
+    return {
+      badges: [
+        {
+          id: 'spline-pts',
+          text: `${count} pts`,
+          tone: 'info',
+          slot: 'header'
+        }
+      ]
+    }
+  })
+
+  const alignSelected = (
+    doc: NonNullable<ReturnType<typeof ctx.documents.active>>,
+    selectedNodeIds: readonly (typeof doc extends never ? never : string)[]
+  ) => {
+    const nodes = selectedNodeIds
+      .map((id) => doc.getNode(id as never))
+      .filter((node): node is NonNullable<typeof node> => node !== undefined)
+    if (nodes.length < 2) return
+    const targetY = nodes[0].position.y
+    doc.edit((tx) => {
+      for (const node of nodes) {
+        tx.node(node.id).move({ x: node.position.x, y: targetY })
+      }
+    })
+  }
+
+  ctx.commands.register(KJ_ALIGN_ROW_CMD, () => {
+    const doc = ctx.documents.active()
+    if (!doc) return
+    alignSelected(doc, doc.getSelection())
   })
 
   ctx.menus.addAction({
@@ -131,16 +188,7 @@ export const activateKjNodesSimulacrum: ExtensionActivate = (ctx) => {
     label: 'Align Selected Horizontally',
     when: (menuCtx) => menuCtx.selectedNodeIds.length >= 2,
     run(menuCtx) {
-      const nodes = menuCtx.selectedNodeIds
-        .map((id) => menuCtx.doc.getNode(id))
-        .filter((node): node is NonNullable<typeof node> => node !== undefined)
-      if (nodes.length < 2) return
-      const targetY = nodes[0].position.y
-      menuCtx.doc.edit((tx) => {
-        for (const node of nodes) {
-          tx.node(node.id).move({ x: node.position.x, y: targetY })
-        }
-      })
+      alignSelected(menuCtx.doc, menuCtx.selectedNodeIds)
     }
   })
 
@@ -155,7 +203,10 @@ export const activateKjNodesSimulacrum: ExtensionActivate = (ctx) => {
       if (!menuCtx.nodeId) return
       const targetNodeId = menuCtx.nodeId
       menuCtx.doc.edit((tx) => {
-        tx.node(targetNodeId).color('#334155').bgColor('#1e293b')
+        tx.node(targetNodeId)
+          .color('#334155')
+          .bgColor('#1e293b')
+          .set(KJ_STYLE_TAG, { theme: 'slate' })
       })
       ctx.nodes.setStatus(menuCtx.doc.info.uid, targetNodeId, {
         level: 'info',

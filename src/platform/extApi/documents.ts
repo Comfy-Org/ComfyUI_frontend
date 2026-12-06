@@ -389,6 +389,27 @@ function validateSetComponent(
   return undefined
 }
 
+function validateDeleteLegacyProperty(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { readonly op: 'deleteLegacyProperty' }>
+): PreflightFailure | undefined {
+  if (ctx.shared) {
+    return {
+      reason: 'unsupported_in_shared_doc',
+      message: 'deleteLegacyProperty is not supported in a shared CRDT document'
+    }
+  }
+  const check = requireEditableNode(ctx, op.nodeId, 'deleteLegacyProperty')
+  if (!check.ok) return check.failure
+  if (!op.key.trim() || op.key === '__proto__') {
+    return {
+      reason: 'invalid_edit',
+      message: `Invalid legacy property key "${op.key}"`
+    }
+  }
+  return undefined
+}
+
 type OpValidatorMap = {
   [K in GraphOp['op']]: (
     ctx: PreflightContext,
@@ -467,7 +488,8 @@ const OP_VALIDATORS: OpValidatorMap = {
     return failure
   },
   setGroupBounds: (ctx, op) => validateExistingGroup(ctx, op.groupId),
-  setComponent: (ctx, op, index) => validateSetComponent(ctx, op, index)
+  setComponent: (ctx, op, index) => validateSetComponent(ctx, op, index),
+  deleteLegacyProperty: (ctx, op) => validateDeleteLegacyProperty(ctx, op)
 }
 
 function validateOp(
@@ -626,7 +648,7 @@ function createDocumentReader(
       const val = backend.getWidgetValue(nodeId, widgetName)
       return val === undefined ? undefined : (toFrozenSavable(val) ?? val)
     },
-    getComponent<T extends JsonValue>(
+    getComponent<T = JsonValue>(
       ref: ComponentRef<T>,
       targetId: NodeId | WidgetId | DocumentUid
     ): T | undefined {

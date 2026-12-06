@@ -184,6 +184,24 @@ export function connectFloatingReroute(
   return reroute
 }
 
+export type ConnectionValidator = (
+  graph: LGraph,
+  outputNode: LGraphNode,
+  outputIndex: number,
+  inputNode: LGraphNode,
+  inputIndex: number
+) => boolean
+
+const connectionValidators = new Set<ConnectionValidator>()
+
+/** Registers a host-level connection veto hook invoked before `connectSlots` creates a link. */
+export function registerConnectionValidator(
+  validator: ConnectionValidator
+): () => void {
+  connectionValidators.add(validator)
+  return () => connectionValidators.delete(validator)
+}
+
 export function connectSlots(
   graph: LGraph,
   outputNode: LGraphNode,
@@ -207,6 +225,13 @@ export function connectSlots(
   if (!LiteGraph.isValidConnection(output.type, input.type)) {
     outputNode.setDirtyCanvas(false, true)
     return null
+  }
+
+  for (const validator of connectionValidators) {
+    if (!validator(graph, outputNode, outputIndex, inputNode, inputIndex)) {
+      outputNode.setDirtyCanvas(false, true)
+      return null
+    }
   }
 
   if (

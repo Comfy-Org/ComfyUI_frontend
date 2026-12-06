@@ -1,3 +1,4 @@
+import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
   DocumentReader,
@@ -364,8 +365,15 @@ async function requestFreeVram(ctx: ComfyExtensionContext): Promise<void> {
   }
 }
 
-/** Simulacrum of ComfyUI-Easy-Use built strictly on `@comfyorg/ext`. */
+const FREE_VRAM_CMD = defineCommand('easyuse.freeVram', {
+  label: 'EasyUse: Free VRAM & Unload Models',
+  keybinding: 'Alt+Shift+F'
+})
+
+/** Simulacrum of ComfyUI-Easy-Use built on Proposal H (`@comfyorg/ext`). */
 export const activateEasyUseSimulacrum: ExtensionActivate = (ctx) => {
+  ctx.defs.setTypeColor('PIPE_LINE', '#ec4899')
+
   ctx.ui.addSidebarTab({
     id: 'easyuse-nodes-map-sim',
     title: 'Nodes Map (Sim)',
@@ -385,12 +393,7 @@ export const activateEasyUseSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
-  ctx.commands.register({
-    id: 'easyuse.freeVram',
-    label: 'EasyUse: Free VRAM & Unload Models',
-    keybinding: 'Alt+Shift+F',
-    run: () => requestFreeVram(ctx)
-  })
+  ctx.commands.register(FREE_VRAM_CMD, () => requestFreeVram(ctx))
 
   ctx.menus.addAction({
     id: 'easyuse-toggle-group-bypass',

@@ -470,10 +470,10 @@ describe('extApi devtools simulacra packs', () => {
 
     deactivateSimulacrumPack(runtime, 'simulacra/vhs')
     expect(runtime.activePacks()).toEqual([])
-    expect(SIMULACRUM_PACKS).toHaveLength(14)
+    expect(SIMULACRUM_PACKS).toHaveLength(19)
   })
 
-  it('activates, mounts every widget, and cleanly tears down all 14 simulacrum packs', async () => {
+  it('activates, mounts every widget, and cleanly tears down all 19 simulacrum packs', async () => {
     const sim = createSimHost()
     const runtime = createExtensionRuntime(sim.host)
 
@@ -581,5 +581,131 @@ describe('extApi devtools simulacra packs', () => {
         hidden: false
       })
     ).toEqual({})
+  })
+
+  it('exercises Proposal H upgrades across translated ecosystem simulacra', async () => {
+    const sim = createSimHost()
+    const runtime = createExtensionRuntime(sim.host)
+
+    // 1. LoRA Manager: custom type color + Ctrl+Shift+L text command
+    await activateSimulacrumPack(runtime, 'simulacra/lora-manager')
+    expect(runtime.registries.getCustomTypeColor('LORA_STACK')).toBe('#a855f7')
+    expect(
+      runtime.registries.executeTextCommand(
+        'Ctrl+Shift+L',
+        {
+          text: 'portrait ',
+          selectionStart: 9,
+          selectionEnd: 9,
+          nodeType: 'CLIPTextEncode'
+        },
+        { inputType: 'STRING' }
+      )?.text
+    ).toContain('<lora:flux_cinematic_v2:0.8>')
+
+    // 2. VHS: NodeSpec codec presentation rule + VHS_FILENAMES custom color
+    await activateSimulacrumPack(runtime, 'simulacra/vhs')
+    expect(runtime.registries.getCustomTypeColor('VHS_FILENAMES')).toBe(
+      '#22c55e'
+    )
+    const vhsNode: NodeRecord = {
+      ...makeNode('10', 0, 0),
+      type: 'VHS_VideoCombine',
+      widgets: [
+        {
+          id: 'w:fmt' as WidgetId,
+          name: 'format',
+          type: 'combo',
+          label: undefined,
+          value: 'image/gif',
+          disabled: false,
+          hidden: false
+        }
+      ]
+    }
+    expect(runtime.presentation.evaluateNode(vhsNode).widgets.crf.state).toBe(
+      'hidden'
+    )
+
+    // 3. Impact Pack: staged wildcard prompt transform + SEGS color
+    await activateSimulacrumPack(runtime, 'simulacra/impact-pack')
+    expect(runtime.registries.getCustomTypeColor('SEGS')).toBe('#f97316')
+    const doc = runtime.getActiveDocumentReader()!
+    const expanded = await runtime.promptPipeline.runWidgetTransforms(
+      {
+        doc,
+        node: makeNode('1', 0, 0),
+        widget: {
+          id: 'w:p' as WidgetId,
+          name: 'text',
+          type: 'STRING',
+          label: undefined,
+          value: 'portrait __hair_color__',
+          disabled: false,
+          hidden: false
+        },
+        widgetMeta: {},
+        value: 'portrait __hair_color__'
+      },
+      (packId) =>
+        runtime.createPromptTransformContext(
+          packId,
+          doc.info.uid,
+          new AbortController().signal
+        )
+    )
+    expect(expanded.ok).toBe(true)
+    if (expanded.ok) {
+      expect(expanded.value).toBe('portrait silver')
+    }
+
+    // 4. LayerStyle: pre-commit widget normalizer clamps color grade
+    await activateSimulacrumPack(runtime, 'simulacra/layer-style')
+    expect(
+      runtime.registries.normalizeWidgetValue({
+        doc,
+        nodeId: '1' as NodeId,
+        nodeType: 'LayerStyleGrade',
+        widgetName: 'grade',
+        value: { exposure: 9, contrast: 0, saturation: 5, tint: 'bad' }
+      })
+    ).toEqual({
+      exposure: 2,
+      contrast: 0.2,
+      saturation: 2,
+      tint: '#ff9e44'
+    })
+
+    // 5. Prompt Travel: template prompt transform serializes schedule object
+    await activateSimulacrumPack(runtime, 'simulacra/prompt-travel')
+    const scheduleOut = await runtime.promptPipeline.runWidgetTransforms(
+      {
+        doc,
+        node: makeNode('1', 0, 0),
+        widget: {
+          id: 'w:sched' as WidgetId,
+          name: 'schedule',
+          type: 'FIZZ_PROMPT_SCHEDULE',
+          label: undefined,
+          value: { '0': 'dawn', '24': 'dusk' },
+          disabled: false,
+          hidden: false
+        },
+        widgetMeta: {},
+        value: { '0': 'dawn', '24': 'dusk' }
+      },
+      (packId) =>
+        runtime.createPromptTransformContext(
+          packId,
+          doc.info.uid,
+          new AbortController().signal
+        )
+    )
+    expect(scheduleOut.ok).toBe(true)
+    if (scheduleOut.ok) {
+      expect(scheduleOut.value).toBe('"0": "dawn",\n"24": "dusk"')
+    }
+
+    runtime.dispose()
   })
 })

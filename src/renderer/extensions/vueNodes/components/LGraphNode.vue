@@ -167,6 +167,57 @@
               :processed-widget-model
             />
 
+            <template v-if="lgraphNode && extAttachedWidgets.length > 0">
+              <WidgetExtAttachedHost
+                v-for="attached in extAttachedWidgets"
+                :key="`${attached.packId}:${attached.definition.id}`"
+                :pack-id="attached.packId"
+                :definition="attached.definition"
+                :node="lgraphNode"
+              />
+            </template>
+
+            <div
+              v-if="extEphemeralPreviews.length > 0"
+              data-testid="ext-ephemeral-previews"
+              class="flex flex-col gap-1 px-2"
+            >
+              <template
+                v-for="(item, idx) in extEphemeralPreviews"
+                :key="
+                  item.kind === 'text'
+                    ? `text:${idx}`
+                    : `${item.kind}:${item.url}:${idx}`
+                "
+              >
+                <pre
+                  v-if="item.kind === 'text'"
+                  data-testid="ext-ephemeral-text-preview"
+                  class="max-h-48 w-full overflow-auto rounded-sm border border-border bg-secondary/40 p-1.5 font-mono text-2xs whitespace-pre-wrap text-foreground"
+                  >{{ item.lines.join('\n') }}</pre>
+                <video
+                  v-else-if="item.kind === 'video'"
+                  :src="item.url"
+                  controls
+                  muted
+                  loop
+                  class="max-h-48 w-full rounded-sm object-contain"
+                />
+                <audio
+                  v-else-if="item.kind === 'audio'"
+                  :src="item.url"
+                  controls
+                  class="w-full"
+                />
+                <img
+                  v-else
+                  :src="item.url"
+                  alt=""
+                  class="max-h-48 w-full rounded-sm object-contain"
+                />
+              </template>
+            </div>
+
             <div
               v-for="(region, index) in mediaRegions"
               :key="region.name"
@@ -241,6 +292,7 @@
           !isCollapsed &&
           !isRerouteNode &&
           nodeData.resizable !== false &&
+          extNodePresentation?.node.resizable !== false &&
           !isSelectMode
         "
       >
@@ -281,7 +333,14 @@ import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
-import { getExtNodeOverlayForNode } from '@/platform/extApi/registryAccess'
+import {
+  canExtDropOnNode,
+  evaluateExtNodePresentationForNode,
+  getExtNodeOverlayForNode,
+  getExtNodePreviewsForNode,
+  listExtAttachedWidgets
+} from '@/platform/extApi/registryAccess'
+import WidgetExtAttachedHost from '@/renderer/extensions/vueNodes/widgets/components/WidgetExtAttachedHost.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
@@ -578,6 +637,7 @@ const canResizeNode = computed(
     !isCollapsed.value &&
     !isRerouteNode.value &&
     nodeData.resizable !== false &&
+    extNodePresentation.value?.node.resizable !== false &&
     !nodeData.flags?.pinned &&
     !isSelectMode.value &&
     shouldHandleNodePointerEvents.value
@@ -812,6 +872,20 @@ function resolveLGraphNode() {
 
 const lgraphNode = computed(resolveLGraphNode)
 
+const extNodePresentation = computed(() => {
+  const node = lgraphNode.value
+  if (!node?.graph) return undefined
+  return evaluateExtNodePresentationForNode(node.graph, node)
+})
+
+const extAttachedWidgets = computed(() => listExtAttachedWidgets(nodeData.type))
+
+const extEphemeralPreviews = computed(() => {
+  const node = lgraphNode.value
+  if (!node?.graph) return []
+  return getExtNodePreviewsForNode(node.graph, node)
+})
+
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
 const { promotedPreviews } = usePromotedPreviews(lgraphNode)
@@ -940,7 +1014,12 @@ const hasVideoPreviewWidget = computed(() =>
 
 const nodeMedia = computed(() => {
   const node = lgraphNode.value
-  if (!node || node.hideOutputImages !== false || hideExecutedOutput.value)
+  if (
+    !node ||
+    node.hideOutputImages !== false ||
+    extNodePresentation.value?.node.hideOutputImages === true ||
+    hideExecutedOutput.value
+  )
     return undefined
   if (node instanceof SubgraphNode) return undefined
 
@@ -977,14 +1056,25 @@ const badgesStyle = computed(() => ({
 
 function handleDragOver(event: DragEvent) {
   const node = resolveLGraphNode()
-  if (!node || !node.onDragOver) {
+  if (!node) {
     isDraggingOver.value = false
     return
   }
 
-  // Call the litegraph node's onDragOver callback to check if files are valid
-  const canDrop = node.onDragOver(event)
-  isDraggingOver.value = canDrop
+  const legacyCanDrop = node.onDragOver ? node.onDragOver(event) : false
+  if (legacyCanDrop) {
+    isDraggingOver.value = true
+    return
+  }
+
+  const draggedItems = Array.from(event.dataTransfer?.items ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => ({ type: item.type }))
+  const draggedFiles = Array.from(event.dataTransfer?.files ?? []).map(
+    (file) => ({ name: file.name, type: file.type })
+  )
+  const candidates = draggedFiles.length > 0 ? draggedFiles : draggedItems
+  isDraggingOver.value = canExtDropOnNode(node, candidates)
 }
 
 function handleDragLeave() {

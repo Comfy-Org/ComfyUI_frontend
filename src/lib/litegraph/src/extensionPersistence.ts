@@ -378,3 +378,16 @@ export const getLegacyExtensionSnapshot = (
   if (!legacy || Object.keys(legacy).length === 0) return undefined
   return structuredClone(legacy)
 }
+
+/** Removes a migrated legacy top-level extension field from an entity. */
+export const deleteLegacyExtensionEntry = (
+  owner: object,
+  key: string
+): boolean => {
+  if (!isSafeExtensionKey(key)) return false
+  const state = payloads.get(owner)
+  if (!state || !(key in state.legacy)) return false
+  delete state.legacy[key]
+  Reflect.deleteProperty(owner, key)
+  return true
+}
