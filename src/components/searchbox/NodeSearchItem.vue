@@ -41,6 +41,7 @@
         data-testid="superseded-badge"
         severity="warning"
         :title="supersededLabel.title"
+        :aria-label="supersededLabel.ariaLabel"
       >
         {{ supersededLabel.text }}
       </Badge>

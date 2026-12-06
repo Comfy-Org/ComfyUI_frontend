@@ -250,6 +250,22 @@ describe('NodeSearchListItem', () => {
       const badge = screen.getByTestId('superseded-badge')
       expect(badge).toHaveTextContent('Sunsets Feb 10, 2027')
       expect(badge).toHaveAttribute('title', 'Use New Node instead')
+      expect(badge).toHaveAttribute(
+        'aria-label',
+        'Sunsets Feb 10, 2027. Use New Node instead'
+      )
+    })
+
+    it('uses past tense once the sunset date has passed', () => {
+      renderItem({
+        nodeDef: createMockNodeDef({
+          superseded_by: 'NewNode',
+          sunset_date: '2020-02-10'
+        })
+      })
+      expect(screen.getByTestId('superseded-badge')).toHaveTextContent(
+        'Sunset Feb 10, 2020'
+      )
     })
 
     it('shows a legacy label without a sunset date', () => {

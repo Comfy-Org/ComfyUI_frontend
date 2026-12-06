@@ -21,6 +21,7 @@
           variant="square"
           severity="warning"
           :title="supersededLabel.title"
+          :aria-label="supersededLabel.ariaLabel"
         >
           {{ supersededLabel.text }}
         </Badge>

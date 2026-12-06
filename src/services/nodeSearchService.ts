@@ -4,39 +4,51 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
 
-export function placeSupersededBelowReplacements<
-  T extends { name: string; superseded_by?: string }
->(nodes: T[]): T[] {
-  const present = new Set(nodes.map((node) => node.name))
-  const emitted = new Set<string>()
-  const waiting = new Map<string, T[]>()
-  const result: T[] = []
+type SupersedableNode = { name: string; superseded_by?: string }
 
-  const emit = (node: T) => {
-    result.push(node)
-    emitted.add(node.name)
-    const dependents = waiting.get(node.name)
-    if (!dependents) return
-    waiting.delete(node.name)
-    dependents.forEach(emit)
+function findReplacementRoot<T extends SupersedableNode>(
+  node: T,
+  byName: Map<string, T>
+): T | undefined {
+  const visited = new Set([node.name])
+  let current = node
+  for (;;) {
+    const replacementName = current.superseded_by
+    const replacement = replacementName
+      ? byName.get(replacementName)
+      : undefined
+    if (!replacement) return current === node ? undefined : current
+    if (visited.has(replacement.name)) return undefined
+    visited.add(replacement.name)
+    current = replacement
   }
+}
+
+export function placeSupersededBelowReplacements<T extends SupersedableNode>(
+  nodes: T[]
+): T[] {
+  const byName = new Map(nodes.map((node) => [node.name, node]))
+  const dependents = new Map<string, T[]>()
+  const attached = new Set<string>()
 
   for (const node of nodes) {
-    const replacement = node.superseded_by
-    if (
-      replacement &&
-      replacement !== node.name &&
-      present.has(replacement) &&
-      !emitted.has(replacement)
-    ) {
-      waiting.set(replacement, [...(waiting.get(replacement) ?? []), node])
-      continue
-    }
-    emit(node)
+    if (!node.superseded_by || !findReplacementRoot(node, byName)) continue
+    attached.add(node.name)
+    dependents.set(node.superseded_by, [
+      ...(dependents.get(node.superseded_by) ?? []),
+      node
+    ])
   }
 
-  if (result.length === nodes.length) return result
-  return [...result, ...nodes.filter((node) => !emitted.has(node.name))]
+  const result: T[] = []
+  const emit = (node: T) => {
+    result.push(node)
+    dependents.get(node.name)?.forEach(emit)
+  }
+  for (const node of nodes) {
+    if (!attached.has(node.name)) emit(node)
+  }
+  return result
 }
 
 export class NodeSearchService {
@@ -108,27 +120,29 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = placeSupersededBelowReplacements(
-      this.nodeFuseSearch.search(query)
-    )
+    const matchedNodes = this.nodeFuseSearch.search(query)
 
-    const results = matchedNodes.filter((node) => {
-      return filters.every((filterAndValue) => {
-        const { filterDef, value } = filterAndValue
-        return filterDef.matches(node, value)
+    const results = placeSupersededBelowReplacements(
+      matchedNodes.filter((node) => {
+        return filters.every((filterAndValue) => {
+          const { filterDef, value } = filterAndValue
+          return filterDef.matches(node, value)
+        })
       })
-    })
+    )
     if (matchWildcards) {
       const alreadyValid = new Set(results.map((result) => result.name))
       results.push(
-        ...matchedNodes
-          .filter((node) => !alreadyValid.has(node.name))
-          .filter((node) => {
-            return filters.every((filterAndValue) => {
-              const { filterDef, value } = filterAndValue
-              return filterDef.matches(node, value, { wildcard })
+        ...placeSupersededBelowReplacements(
+          matchedNodes
+            .filter((node) => !alreadyValid.has(node.name))
+            .filter((node) => {
+              return filters.every((filterAndValue) => {
+                const { filterDef, value } = filterAndValue
+                return filterDef.matches(node, value, { wildcard })
+              })
             })
-          })
+        )
       )
     }
 

@@ -281,7 +281,7 @@ describe('placeSupersededBelowReplacements', () => {
     ).toEqual(['Other', 'Current', 'Legacy', 'Last'])
   })
 
-  it('keeps order when the replacement already ranks higher', () => {
+  it('pulls a superseded node up to sit directly below its replacement', () => {
     expect(
       names(
         placeSupersededBelowReplacements([
@@ -290,7 +290,7 @@ describe('placeSupersededBelowReplacements', () => {
           node('Legacy', 'Current')
         ])
       )
-    ).toEqual(['Current', 'Other', 'Legacy'])
+    ).toEqual(['Current', 'Legacy', 'Other'])
   })
 
   it('keeps order when the replacement is not among the results', () => {
@@ -316,16 +316,18 @@ describe('placeSupersededBelowReplacements', () => {
     ).toEqual(['V3', 'V2', 'V1'])
   })
 
-  it('keeps every node when replacements form a cycle', () => {
+  it('leaves nodes in place when replacements form a cycle', () => {
     expect(
       names(
         placeSupersededBelowReplacements([
           node('A', 'B'),
           node('B', 'A'),
-          node('C')
+          node('X', 'A'),
+          node('C'),
+          node('Self', 'Self')
         ])
       )
-    ).toEqual(['C', 'A', 'B'])
+    ).toEqual(['A', 'B', 'X', 'C', 'Self'])
   })
 
   it('ranks the superseded GPT Image node below GPT Image 2.6 in search', () => {
@@ -356,5 +358,48 @@ describe('placeSupersededBelowReplacements', () => {
         'OpenAIGPTImageNodeV2'
       ])
     }
+  })
+
+  it('does not demote a superseded node when filters remove its replacement', () => {
+    const defs = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        category: 'keep',
+        superseded_by: 'CurrentNode'
+      },
+      {
+        name: 'LegacyNodeHelper',
+        display_name: 'Legacy Node Helper',
+        category: 'keep'
+      },
+      {
+        name: 'CurrentNode',
+        display_name: 'Legacy Node Current',
+        category: 'drop'
+      }
+    ].map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        description: '',
+        python_module: 'nodes',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+    const categoryFilter = {
+      filterDef: service.nodeCategoryFilter,
+      value: 'keep'
+    }
+
+    expect(
+      names(
+        service.searchNode('legacy node', [categoryFilter], undefined, {
+          matchWildcards: false
+        })
+      )
+    ).toEqual(['LegacyNode', 'LegacyNodeHelper'])
   })
 })

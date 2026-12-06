@@ -7409,6 +7409,7 @@
     "superseded": {
       "legacy": "Legacy",
       "sunsets": "Sunsets {date}",
+      "sunsetOn": "Sunset {date}",
       "useInstead": "Use {name} instead"
     },
     "askAgent": {
