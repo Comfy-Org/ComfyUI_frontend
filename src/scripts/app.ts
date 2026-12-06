@@ -90,6 +90,7 @@ import type {
   WorkflowJSON04
 } from '@comfyorg/graph-model/workflowSchema'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   zClipboardItems,
   zNodePackMetadata
@@ -2051,11 +2052,23 @@ export class ComfyApp implements IComfyApp {
           !Array.isArray(workflowObj)
         ) {
           const graphData = workflowObj as ComfyWorkflowJSON
-          const importedGraphData = uriOnlyDrop
-            ? { ...graphData, id: generateUUID() }
-            : graphData
+          if (uriOnlyDrop) {
+            const previousId = graphData.id
+            graphData.id = generateUUID()
+            const inputs = graphData.extra?.linearData?.inputs
+            if (previousId && Array.isArray(inputs)) {
+              const rootPrefix = `${previousId}:`
+              for (const input of inputs) {
+                if (!Array.isArray(input)) continue
+                const id = input[0]
+                if (isWidgetId(id) && id.startsWith(rootPrefix)) {
+                  input[0] = `${graphData.id}:${id.slice(rootPrefix.length)}`
+                }
+              }
+            }
+          }
           const outcome = await this.loadGraphData(
-            importedGraphData,
+            graphData,
             true,
             true,
             fileName,

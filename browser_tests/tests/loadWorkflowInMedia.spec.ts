@@ -10,7 +10,7 @@ import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const workflowMediaUrl =
   'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png?filename=url-drop-workflow.png'
-const workflowHostUrl = 'https://workflow-drop.example.com/'
+const workflowJsonUrl = 'https://workflow-drop.example.com/workflow.json'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -96,40 +96,50 @@ test.describe(
     test('keeps same-name URL imports in separate workflows', async ({
       comfyPage
     }) => {
-      await comfyPage.page.route(workflowHostUrl, (route) =>
+      const sourceGraphId = '2019a65c-908a-42ea-9d38-09799ee35f5a'
+      await comfyPage.page.route(workflowJsonUrl, (route) =>
         route.fulfill({
           json: {
-            id: '2019a65c-908a-42ea-9d38-09799ee35f5a',
+            id: sourceGraphId,
             version: 0.4,
             last_node_id: 0,
             last_link_id: 0,
             nodes: [],
-            links: []
+            links: [],
+            extra: {
+              linearData: { inputs: [[`${sourceGraphId}:3:seed`, 'seed']] }
+            }
           }
         })
       )
-      await comfyPage.dragDrop.dragAndDropURL(workflowHostUrl)
+      await comfyPage.dragDrop.dragAndDropURL(workflowJsonUrl)
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
-        .toMatch(/(^|\/)workflow-drop\.example\.com\.json$/)
+        .toMatch(/(^|\/)workflow\.json$/)
       const firstGraphId = await comfyPage.page.evaluate(
         () => window.app!.rootGraph.id
       )
       await comfyPage.nodeOps.addNode('Note')
 
-      await comfyPage.dragDrop.dragAndDropURL(workflowHostUrl)
+      await comfyPage.dragDrop.dragAndDropURL(workflowJsonUrl)
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
-        .toMatch(/(^|\/)workflow-drop\.example\.com \(2\)\.json$/)
+        .toMatch(/(^|\/)workflow \(2\)\.json$/)
       expect(await comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
       const secondGraphId = await comfyPage.page.evaluate(
         () => window.app!.rootGraph.id
       )
       expect(secondGraphId).not.toBe(firstGraphId)
+      const appConfig = await comfyPage.page.evaluate(
+        () => window.app!.rootGraph.extra.linearData
+      )
+      expect(appConfig).toMatchObject({
+        inputs: [[`${secondGraphId}:3:seed`, 'seed']]
+      })
       await comfyPage.command.executeCommand('Workspace.PreviousOpenedWorkflow')
       await expect
         .poll(() => comfyPage.workflow.getActiveWorkflowPath())
-        .toMatch(/(^|\/)workflow-drop\.example\.com\.json$/)
+        .toMatch(/(^|\/)workflow\.json$/)
       await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
     })
 
