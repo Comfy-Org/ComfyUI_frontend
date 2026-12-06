@@ -9,6 +9,7 @@ import Input from '@comfyorg/design-system/input/Input'
 
 import type { AskUserPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { choosableCount } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import AskDismissedNotice from './AskDismissedNotice.vue'
 import AskUserAnswer from './AskUserAnswer.vue'
 import AskUserCheckboxOptions from './AskUserCheckboxOptions.vue'
 import AskUserRadioOptions from './AskUserRadioOptions.vue'
@@ -166,13 +167,7 @@ function submit(): void {
       </p>
     </div>
 
-    <p
-      v-if="part.dismissed"
-      role="status"
-      class="m-0 text-sm/5 text-muted-foreground"
-    >
-      {{ t('agent.askDismissed') }}
-    </p>
+    <AskDismissedNotice v-if="part.dismissed" />
 
     <AskUserAnswer
       v-else-if="part.resolution"

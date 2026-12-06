@@ -10,6 +10,8 @@ import type {
   DeleteApprovalPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
+import AskDismissedNotice from './AskDismissedNotice.vue'
+
 const { part, answering = false } = defineProps<{
   part: DeleteApprovalPart
   answering?: boolean
@@ -28,7 +30,6 @@ const STATUS_TEXT: Record<AskUserResolution['status'], string> = {
 }
 
 const decision = computed(() => {
-  if (part.dismissed) return t('agent.askDismissed')
   const resolution = part.resolution
   if (!resolution) return undefined
   if (resolution.status === 'answered') {
@@ -80,8 +81,9 @@ const decision = computed(() => {
       </p>
     </div>
 
+    <AskDismissedNotice v-if="part.dismissed" />
     <p
-      v-if="decision"
+      v-else-if="decision"
       role="status"
       class="m-0 text-sm/5 text-muted-foreground"
     >

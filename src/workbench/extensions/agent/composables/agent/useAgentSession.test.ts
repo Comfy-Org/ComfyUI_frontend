@@ -4284,6 +4284,33 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     )
 
+    it('keeps offering Send over cards when the chat changes during a turn-in-progress reload', async () => {
+      let answerReload = (_history: AgentMessages) => {}
+      const { session, rest } = await parkedOnApproval({
+        postMessage: refusedSend(),
+        getMessages: waitingTurn('turn-1:call-1')
+      })
+      vi.mocked(rest.getMessages).mockImplementationOnce(
+        () =>
+          new Promise<AgentMessages>((resolve) => {
+            answerReload = resolve
+          })
+      )
+
+      const sent = sendOverCard(session, 'actually, do this instead')
+      await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalled())
+      session.newChat()
+      answerReload([
+        historyRow(1, 'user', 'turn-1', 'build it and run it'),
+        pendingApprovalRow(2, 'turn-1', 'msg-1', 'turn-1:call-1')
+      ])
+      expect(await sent).toBe(false)
+      await session.loadThread('th-1')
+
+      expectCardOpen()
+      expect(session.sendDismissesAsk.value).toBe(true)
+    })
+
     it('reopens the card before a slow refusal reload answers', async () => {
       const { session, rest } = await parkedOnApproval({
         postMessage: refusedSend()
@@ -4798,12 +4825,43 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(await sendOverCard(session, 'actually, do this instead')).toBe(
         false
       )
-      await vi.waitFor(() =>
-        expect(rest.cancelMessage).toHaveBeenCalledTimes(2)
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+      expect(vi.mocked(rest.cancelMessage).mock.calls).toEqual([
+        ['th-1', 'msg-1']
+      ])
+      expect(stopClickTurns()).toEqual(['msg-1'])
+    })
+
+    it('does not carry a Stop from a refused send to another turn the reload attaches', async () => {
+      const stopDuringPost = vi.fn<() => Promise<void>>()
+      const { session, rest } = await parkedOnApproval({
+        postMessage: replacementPostWithStop(
+          stopDuringPost,
+          new AgentApiError('a turn is already in progress', 409, {
+            error: 'a turn is already in progress for this thread',
+            type: 'TURN_IN_PROGRESS',
+            active_message_id: 'msg-3'
+          })
+        ),
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'turn-1', 'build it and run it'),
+          historyRow(2, 'assistant', 'turn-1', 'Stopped.', 'msg-1'),
+          historyRow(3, 'user', 'turn-3', 'from the other tab'),
+          pendingApprovalRow(4, 'turn-3', 'msg-3')
+        ])
+      })
+      stopDuringPost.mockImplementation(() => session.stopTurn('button'))
+
+      expect(await sendOverCard(session, 'actually, do this instead')).toBe(
+        false
       )
       await new Promise<void>((resolve) => setTimeout(resolve, 0))
 
-      expect(stopClickTurns()).toEqual(['msg-1'])
+      expect(useAgentConversationStore().activeTurnId).toBe('msg-3')
+      expect(vi.mocked(rest.cancelMessage).mock.calls).toEqual([
+        ['th-1', 'msg-1']
+      ])
     })
 
     // `asks.go` documents 5xx here as the retryable status and re-drives the

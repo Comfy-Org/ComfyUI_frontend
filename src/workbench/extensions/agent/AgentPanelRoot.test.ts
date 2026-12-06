@@ -13504,6 +13504,10 @@ describe('AgentPanelRoot sending while a run card waits', () => {
     )
     expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(0)
     for (const release of releaseListings) release()
+    await vi.waitFor(() =>
+      expect(useAgentSendGateStore().isSending).toBe(false)
+    )
+    expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(1)
   })
 
   it('queues a message sent while the reload after a refusal is still running', async () => {

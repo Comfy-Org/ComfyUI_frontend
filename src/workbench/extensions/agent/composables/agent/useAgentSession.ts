@@ -620,13 +620,6 @@ function disownsWorkflow(error: unknown): boolean {
   )
 }
 
-function turnAlreadyEnded(error: unknown): boolean {
-  return (
-    error instanceof AgentApiError &&
-    (error.status === 409 || error.status === 404)
-  )
-}
-
 function refusedBeforeAcceptance(error: unknown): boolean {
   if (!(error instanceof AgentApiError)) return false
   if (parseAdmissionError(error) !== undefined) return true
@@ -2735,10 +2728,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     error: unknown,
     threadAtSend: string,
     generation: number
-  ): Promise<{ reattached: boolean; loaded: boolean }> {
+  ): Promise<{ reattached: boolean; loaded: boolean; current: boolean }> {
     const conflict = parseTurnInProgress(error)
     if (conflict === undefined || threadAtSend === 'new')
-      return { reattached: false, loaded: false }
+      return { reattached: false, loaded: false, current: false }
     const { current, loaded } = await reloadRefusedThread(
       threadAtSend,
       generation
@@ -2749,7 +2742,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       activeTurnId !== null &&
       (conflict.active_message_id === undefined ||
         activeTurnId === conflict.active_message_id)
-    return { reattached, loaded }
+    return { reattached, loaded, current }
   }
 
   function isServer404DeletedSend(
@@ -2799,7 +2792,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
             : 'agent.sendFailedTurnInProgress'
       )
     })
-    if (pending?.stopRequested)
+    if (pending?.stopRequested?.method !== undefined)
       void stopActiveTurn(pending.stopRequested.method)
   }
 
@@ -2829,12 +2822,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return null
     const refusedBefore = askSendRefused.value
     if (dismissedAskIds.length > 0) askSendRefused.value = true
-    const onScreen = canReattachRefusal(origin)
-    const { reattached, loaded } = onScreen
+    const { reattached, loaded, current } = canReattachRefusal(origin)
       ? await reattachRefusedTurn(error, threadAtSend, generation)
-      : { reattached: false, loaded: false }
+      : { reattached: false, loaded: false, current: false }
     const refusedOverCard =
-      onScreen &&
+      current &&
       keepsSendOverCardsOff(
         dismissedAskIds,
         loaded,
@@ -3826,7 +3818,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       await handleStopFailure(
         error,
         turnId,
-        sendInFlight && turnAlreadyEnded(error)
+        sendInFlight && error instanceof AgentApiError && error.status === 404
       )
     }
   }
