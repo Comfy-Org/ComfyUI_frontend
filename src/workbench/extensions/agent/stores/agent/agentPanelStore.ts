@@ -29,6 +29,7 @@ import type {
 } from './creditTransitionNoticeState'
 import { reduceCreditTransitionNotice } from './creditTransitionNoticeState'
 import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 const PANEL_MIN_WIDTH = 420
 const PANEL_MAX_WIDTH = 960
@@ -129,6 +130,9 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (open && !wasOpen) panelOpenEpoch.value += 1
   })
   const pendingCloudHandoff = ref<string | null>(null)
+  const pendingSendPrompt = shallowRef<
+    (AgentPromptDraft & { tab: object | null }) | null
+  >(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
   const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
   const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
@@ -636,6 +640,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     pendingErrorReport,
     pendingNodeAsk,
     pendingCloudHandoff,
+    pendingSendPrompt,
     initializeTargetTracking,
     retainWorkflowTarget,
     startFollowingVisibleWorkflow,

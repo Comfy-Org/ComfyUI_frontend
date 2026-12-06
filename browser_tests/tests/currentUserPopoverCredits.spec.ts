@@ -7,6 +7,7 @@ import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspa
 import type { operations } from '@/types/comfyRegistryTypes'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { NewTabStartScreen } from '@e2e/fixtures/components/NewTabStartScreen'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
@@ -154,8 +155,7 @@ test.describe('Current user popover credits row', { tag: '@cloud' }, () => {
     await page.waitForFunction(() => !!window.app?.extensionManager, null, {
       timeout: 45_000
     })
-    await page.getByRole('button', { name: 'Close dialog' }).click()
-    await expect(page.getByTestId('dialog-overlay')).toBeHidden()
+    await new NewTabStartScreen(page).dismiss()
 
     await page.getByRole('button', { name: 'Current user' }).click()
 
@@ -228,8 +228,7 @@ test.describe(
         await page.waitForFunction(() => !!window.app?.extensionManager, null, {
           timeout: 45_000
         })
-        await page.getByRole('button', { name: 'Close dialog' }).click()
-        await expect(page.getByTestId('dialog-overlay')).toBeHidden()
+        await new NewTabStartScreen(page).dismiss()
 
         await page.getByRole('button', { name: 'Current user' }).click()
 

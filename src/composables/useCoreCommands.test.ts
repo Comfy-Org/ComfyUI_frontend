@@ -1,6 +1,7 @@
 import { useDialogService } from '@/services/dialogService'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { pick } from 'es-toolkit'
@@ -902,6 +903,20 @@ describe('useCoreCommands', () => {
       expect(useWorkflowService().loadBlankWorkflow).toHaveBeenCalledWith({
         initiator: 'user'
       })
+    })
+
+    it('Comfy.NewBlankWorkflow opens the new tab on the start screen', async () => {
+      Object.assign(app.rootGraph, { _nodes: [] })
+      const tab = fromPartial<LoadedComfyWorkflow>({
+        path: 'workflows/Unsaved Workflow.json'
+      })
+      vi.mocked(useWorkflowService().loadBlankWorkflow).mockResolvedValueOnce(
+        tab
+      )
+
+      await findCmd('Comfy.NewBlankWorkflow').function()
+
+      expect(useNewTabStartStore().offer).toHaveBeenCalledWith(tab)
     })
 
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {

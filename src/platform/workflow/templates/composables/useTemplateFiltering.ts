@@ -55,12 +55,36 @@ function compareAlphabetical(a: TemplateInfo, b: TemplateInfo): number {
  * Checks whether a template is visible for the given set of distributions.
  * Templates without `includeOnDistributions` are visible everywhere.
  */
-function isTemplateVisibleForDistributions(
+export function isTemplateVisibleForDistributions(
   template: TemplateInfo,
   distributions: TemplateIncludeOnDistributionEnum[]
 ): boolean {
   if (!template.includeOnDistributions?.length) return true
   return distributions.some((d) => template.includeOnDistributions!.includes(d))
+}
+
+/** The distributions whose templates this build can open. */
+export function templateDistributions(
+  readOs: () => string | undefined
+): TemplateIncludeOnDistributionEnum[] {
+  switch (__DISTRIBUTION__) {
+    case 'cloud':
+      return [TemplateIncludeOnDistributionEnum.Cloud]
+    case 'localhost':
+      return [TemplateIncludeOnDistributionEnum.Local]
+    case 'desktop':
+    default:
+      if (readOs() === 'darwin') {
+        return [
+          TemplateIncludeOnDistributionEnum.Desktop,
+          TemplateIncludeOnDistributionEnum.Mac
+        ]
+      }
+      return [
+        TemplateIncludeOnDistributionEnum.Desktop,
+        TemplateIncludeOnDistributionEnum.Windows
+      ]
+  }
 }
 
 export function useTemplateFiltering<T extends TemplateInfo>(
@@ -89,26 +113,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     return Array.isArray(templateData) ? templateData : []
   })
 
-  const distributions = computed<TemplateIncludeOnDistributionEnum[]>(() => {
-    switch (__DISTRIBUTION__) {
-      case 'cloud':
-        return [TemplateIncludeOnDistributionEnum.Cloud]
-      case 'localhost':
-        return [TemplateIncludeOnDistributionEnum.Local]
-      case 'desktop':
-      default:
-        if (systemStatsStore.systemStats?.system.os === 'darwin') {
-          return [
-            TemplateIncludeOnDistributionEnum.Desktop,
-            TemplateIncludeOnDistributionEnum.Mac
-          ]
-        }
-        return [
-          TemplateIncludeOnDistributionEnum.Desktop,
-          TemplateIncludeOnDistributionEnum.Windows
-        ]
-    }
-  })
+  const distributions = computed(() =>
+    templateDistributions(() => systemStatsStore.systemStats?.system.os)
+  )
 
   const visibleTemplates = computed(() => {
     return templatesArray.value.filter((t) =>

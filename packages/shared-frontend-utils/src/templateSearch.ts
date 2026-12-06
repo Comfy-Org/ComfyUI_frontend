@@ -203,14 +203,45 @@ export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
 }
 
 /** Ordered template names for a query: literal matches first, then dedup'd expansion matches. */
-export function searchTemplates(
+function wordMatches(
+  index: MiniSearch<SearchableTemplate>,
+  word: string
+): Set<string> {
+  const ids = new Set(
+    index.search(word, searchOptions('AND')).map((hit) => String(hit.id))
+  )
+  const parts = tokenize(word).filter((token) => token !== word.toLowerCase())
+  if (parts.length > 1) {
+    for (const hit of index.search(parts.join(' '), searchOptions('AND')))
+      ids.add(String(hit.id))
+  }
+  return ids
+}
+
+function everyWordHits(
   index: MiniSearch<SearchableTemplate>,
   query: string
+): SearchResult[] {
+  const perWord = query
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => wordMatches(index, word))
+  return index
+    .search(query, searchOptions('OR'))
+    .filter((hit) => perWord.every((ids) => ids.has(String(hit.id))))
+}
+
+/** With `everyTerm`, only templates that match every typed word are returned; a word like "wan2.2" also matches its parts, "wan" and "2.2". */
+export function searchTemplates(
+  index: MiniSearch<SearchableTemplate>,
+  query: string,
+  { everyTerm = false }: { everyTerm?: boolean } = {}
 ): string[] {
   const trimmed = query.trim()
   if (!trimmed) return []
 
   const andThenOr = (q: string): SearchResult[] => {
+    if (everyTerm) return rankByRelevanceThenUsage(everyWordHits(index, q))
     const and = index.search(q, searchOptions('AND'))
     const hits = and.length > 0 ? and : index.search(q, searchOptions('OR'))
     return rankByRelevanceThenUsage(hits)
