@@ -352,7 +352,30 @@ describe('SubgraphConversion', () => {
       }
     )
 
-    it('moves contents clear again once every node has mounted at its rendered size', () => {
+    it.for<{
+      name: string
+      beforeMount: (right: LGraphNode) => void
+      expected: number[][]
+    }>([
+      {
+        name: 'moves contents clear again once every node has mounted at its rendered size',
+        beforeMount: () => {},
+        expected: [
+          [0, -45],
+          [210, -45]
+        ]
+      },
+      {
+        name: 'leaves contents where they were moved to before they mounted',
+        beforeMount: (right) => {
+          right.pos = [600, 50]
+        },
+        expected: [
+          [0, 50],
+          [600, 50]
+        ]
+      }
+    ])('$name', ({ beforeMount, expected }) => {
       const vueNodesMode = LiteGraph.vueNodesMode
       LiteGraph.vueNodesMode = true
       onTestFinished(() => {
@@ -380,6 +403,7 @@ describe('SubgraphConversion', () => {
         assert(node)
         return node
       })
+      beforeMount(unpacked[1])
       bindMountedNodeSize(graph, unpacked[0].id, () => {}).report(
         { width: 190, height: 200 },
         false
@@ -389,10 +413,7 @@ describe('SubgraphConversion', () => {
         false
       )
 
-      expect(unpacked.map((node) => [...node.pos])).toEqual([
-        [0, -45],
-        [210, -45]
-      ])
+      expect(unpacked.map((node) => [...node.pos])).toEqual(expected)
     })
 
     it('keeps a shared definition link registered while copying it to the parent', () => {

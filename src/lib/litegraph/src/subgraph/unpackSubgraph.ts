@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit'
+
 import { nearestClearOffset } from '@comfyorg/graph-model/arrange/clearArea'
 import type {
   LGraph,
@@ -306,9 +308,13 @@ function moveClear(contents: UnpackedContents, moved: Point): Point {
   return clear
 }
 
+function positionsOf(items: readonly UnpackedItem[]): Point[] {
+  return items.map(({ pos }) => [pos[0], pos[1]])
+}
+
 /**
  * Moves unpacked contents, as one block, to the nearest area clear of the rest
- * of the graph, and again once their nodes mount at the size they render at.
+ * of the graph, and again once their nodes mount, unless they moved in between.
  */
 export function settleUnpackedContents(
   contents: UnpackedContents,
@@ -324,7 +330,10 @@ export function settleUnpackedContents(
     .filter((item) => item instanceof LGraphNode)
     .map((node) => node.id)
   if (nodeIds.length === 0) return
-  onceMounted(contents.graph, nodeIds, () => moveClear(contents, moved))
+  const placed = positionsOf(contents.items)
+  onceMounted(contents.graph, nodeIds, () => {
+    if (isEqual(positionsOf(contents.items), placed)) moveClear(contents, moved)
+  })
 }
 
 export function materializeSubgraphNodes({
