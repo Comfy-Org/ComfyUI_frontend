@@ -104,4 +104,85 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(getOutputLabels(graph, { node: loader, slot: 0 })).toEqual([])
     expect(events).toEqual([])
   })
+
+  it.for([
+    { order: 'upstream Set first', upstreamFirst: true },
+    { order: 'downstream Set first', upstreamFirst: false }
+  ])(
+    'connects a chained Set/Get consumer to the real source ($order)',
+    ({ upstreamFirst }) => {
+      const graph = new LGraph()
+      const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+      const [setA, setB] = upstreamFirst
+        ? [addSetGet(graph, 'SetNode', 'a'), addSetGet(graph, 'SetNode', 'b')]
+        : [
+            addSetGet(graph, 'SetNode', 'b'),
+            addSetGet(graph, 'SetNode', 'a')
+          ].reverse()
+      const getB = addSetGet(graph, 'GetNode', 'b')
+      const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+      loader.connect(0, setA, 0)
+      setA.connect(0, setB, 0)
+      getB.connect(0, encoder, 0)
+
+      expect(convertSetGetNodesToNamedLinks(createHost(), graph)).toBe(true)
+
+      expect([setA, setB, getB].map(({ id }) => graph.getNodeById(id))).toEqual(
+        [null, null, null]
+      )
+      expect(linkInto(graph, encoder)).toEqual({
+        origin: loader.id,
+        presentation: { hidden: true, label: 'b' }
+      })
+    }
+  )
+
+  it.for([
+    {
+      refusal: 'a source type the consumer refuses',
+      outputType: 'MODEL',
+      refuse: () => {}
+    },
+    {
+      refusal: 'a consumer callback that refuses the link',
+      outputType: 'CLIP',
+      refuse: (encoder: LGraphNode) => {
+        encoder.onConnectInput = () => false
+      }
+    }
+  ])(
+    'leaves the pair and its consumer link unchanged for $refusal',
+    ({ outputType, refuse }) => {
+      const graph = new LGraph()
+      const loader = createTestNode(graph, [], [outputType], 'Loader')
+      const setter = addSetGet(graph, 'SetNode', 'clip')
+      const getter = addSetGet(graph, 'GetNode', 'clip')
+      const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+      loader.connect(0, setter, 0)
+      getter.connect(0, encoder, 0)
+      refuse(encoder)
+
+      convertSetGetNodesToNamedLinks(createHost(), graph)
+
+      expect(
+        [setter, getter].every(({ id }) => graph.getNodeById(id) !== null)
+      ).toBe(true)
+      expect(linkInto(graph, encoder).origin).toBe(getter.id)
+    }
+  )
+
+  it('pairs names exactly, leaving a Get whose name differs by whitespace connected', () => {
+    const graph = new LGraph()
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    const setter = addSetGet(graph, 'SetNode', 'clip')
+    const getter = addSetGet(graph, 'GetNode', ' clip ')
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+    loader.connect(0, setter, 0)
+    getter.connect(0, encoder, 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(graph.getNodeById(getter.id)).not.toBeNull()
+    expect(linkInto(graph, encoder).origin).toBe(getter.id)
+  })
 })
