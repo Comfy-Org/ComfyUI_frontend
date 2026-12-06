@@ -18,7 +18,8 @@
       cn(
         'group/node lg-node absolute isolate touch-none text-xs text-node-foreground',
         'flex flex-col contain-layout contain-style',
-        'drop-shadow-lg outline-none',
+        isTransparentHeaderless ? 'drop-shadow-lg' : ['shadow-xl', shapeClass],
+        'outline-none',
         isRerouteNode
           ? 'h-(--node-height)'
           : compactHeader
@@ -38,7 +39,7 @@
       '--collapsed-node-max-width': `${MIN_NODE_WIDTH}px`,
       transform: nodeTransform,
       zIndex: zIndex,
-      opacity: nodeOpacity
+      opacity: Math.min(nodeOpacity, OPACITY_THAT_KEEPS_NODE_COMPOSITED)
     }"
     :inert="isGhostPlacing"
     v-bind="pointerHandlers"
@@ -442,6 +443,8 @@ const stateAttributes = computed(() => ({
   executing: executing.value ? '' : undefined,
   error: hasAnyError.value ? errorSeverity.value : undefined
 }))
+
+const OPACITY_THAT_KEEPS_NODE_COMPOSITED = 0.999
 
 const nodeOpacity = computed(() => {
   const globalOpacity = settingStore.get('Comfy.Node.Opacity') ?? 1

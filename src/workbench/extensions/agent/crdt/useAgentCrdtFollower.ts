@@ -75,6 +75,7 @@ import {
   recordUnsyncedHumanOps,
   releaseUnsyncedHumanOpsRecorder
 } from './unsyncedHumanOps'
+import { createWaitingEditTracker } from './waitingEditTracker'
 
 export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
 
@@ -347,6 +348,7 @@ interface AgentFollowerSessionOwner {
 
 const NOT_A_DOCUMENT_HOLDER = null
 const HELD_WORKFLOW_LIMIT_MS = 5 * 60_000
+const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
 const owners = new WeakMap<AgentDocFrameTransport, AgentFollowerSessionOwner>()
 const liveOwners = new Set<AgentFollowerSessionOwner>()
@@ -581,6 +583,9 @@ export function useAgentCrdtFollower(
     }
   }
   const status = computed(() => follower.value?.status.value ?? disabledStatus)
+  const waitingEditWorkflowIds = computed<ReadonlySet<string>>(
+    () => follower.value?.waitingEditWorkflowIds.value ?? NO_WAITING_EDITS
+  )
 
   watch(
     () => productGate.enabled,
@@ -618,6 +623,7 @@ export function useAgentCrdtFollower(
 
   return {
     status: readonly(status),
+    waitingEditWorkflowIds,
     debugSnapshot: (): CrdtDebugSnapshot =>
       follower.value?.debugSnapshot() ??
       readCrdtSnapshot(null, {
@@ -866,14 +872,13 @@ function startAgentCrdtFollower(
   }
 
   const workflowsWithUnsyncedOps = new Set<string>()
+  const waitingEdits = createWaitingEditTracker()
   const recordUnsynced = (): void => {
-    recordUnsyncedHumanOps(
-      tabId,
-      workflowsWithUnsyncedOps,
-      [...senders].flatMap(([workflowId, sender]) =>
-        workflowId !== null && sender.pending() > 0 ? [workflowId] : []
-      )
+    const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
+      workflowId !== null && sender.pending() > 0 ? [workflowId] : []
     )
+    waitingEdits.update(pendingWorkflowIds)
+    recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
@@ -881,6 +886,8 @@ function startAgentCrdtFollower(
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
+    if (workflowId !== null && outcome.state === 'acknowledged')
+      waitingEdits.acknowledged(workflowId)
     recordUnsynced()
   }
 
@@ -1654,6 +1661,7 @@ function startAgentCrdtFollower(
     // update twice after a remount.
     runFollowerTeardown([
       () => lifecycle.destroy(),
+      () => waitingEdits.destroy(),
       () => stopTransportStatus(),
       () => bridge.removeEventListener('doc_subscribed', onSubscribed),
       () => bridge.removeEventListener('doc_update', onUpdate),
@@ -1706,6 +1714,7 @@ function startAgentCrdtFollower(
 
   return {
     status: readonly(status),
+    waitingEditWorkflowIds: waitingEdits.waiting,
     debugSnapshot,
     retrySubscription: () => {
       if (!lifecycle.retry()) return
@@ -1713,7 +1722,10 @@ function startAgentCrdtFollower(
       connected.value = false
       terminal.value = null
     },
-    refreshSubscription: () => lifecycle.refresh(),
+    refreshSubscription: () => {
+      if (!isTargetActive.value) return
+      lifecycle.refresh()
+    },
     enqueueHumanOperations: (operations: GraphOperation[]) => {
       const sentAdds = sentAddsToCurrentDoc()
       for (const operation of operations)
