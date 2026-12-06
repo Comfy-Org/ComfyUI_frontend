@@ -212,20 +212,20 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     expect(
       useTelemetry()!.trackAgentRunCostEstimateShown
     ).toHaveBeenCalledOnce()
-    expect(
-      useTelemetry()!.trackAgentRunCostEstimateShown
-    ).toHaveBeenCalledWith({
-      ask_id: 'ask-1',
-      workflow_id: BOUND_WORKFLOW_ID,
-      min_credits: 18.99,
-      max_credits: 18.99,
-      priced_count: 2,
-      per_unit_count: 0,
-      unpriced_count: 1,
-      coverage: 'partial',
-      is_lower_bound: true,
-      approximate: false
-    })
+    expect(useTelemetry()!.trackAgentRunCostEstimateShown).toHaveBeenCalledWith(
+      {
+        ask_id: 'ask-1',
+        workflow_id: BOUND_WORKFLOW_ID,
+        min_credits: 18.99,
+        max_credits: 18.99,
+        priced_count: 2,
+        per_unit_count: 0,
+        unpriced_count: 1,
+        coverage: 'partial',
+        is_lower_bound: true,
+        approximate: false
+      }
+    )
   })
 
   it('reports once the estimate arrives after the card opens', async () => {
