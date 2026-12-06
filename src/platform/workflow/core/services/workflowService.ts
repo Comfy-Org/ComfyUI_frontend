@@ -750,6 +750,8 @@ export const useWorkflowService = () => {
         useExecutionErrorStore().setActiveGraph(graph.id, loaded.path)
         useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
         loaded.changeTracker.restore()
+        if (loaded.changeTracker.leftEmpty)
+          app.frameNodesArrivingInEmptyWorkflow(graph)
         useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
         await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
         requestAnimationFrame(() => {
@@ -1268,9 +1270,16 @@ export const useWorkflowService = () => {
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
-    shareId?: string
+    shareId?: string,
+    newWorkflow = false
   ) => {
-    await activateLoadedWorkflow(value, workflowData, graph, shareId)
+    await activateLoadedWorkflow(
+      value,
+      workflowData,
+      graph,
+      shareId,
+      newWorkflow
+    )
     useNodeOutputStore().restorePreviewsForWorkflow(
       useWorkspaceStore().workflow.activeWorkflow?.path
     )
@@ -1280,7 +1289,8 @@ export const useWorkflowService = () => {
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
-    shareId?: string
+    shareId?: string,
+    newWorkflow = false
   ) => {
     const workflowStore = useWorkspaceStore().workflow
     const { isAppMode } = useAppMode()
@@ -1320,7 +1330,7 @@ export const useWorkflowService = () => {
     }
 
     if (value === null || typeof value === 'string') {
-      if (value) {
+      if (value && !newWorkflow) {
         const fullPath = ComfyWorkflow.basePath + appendJsonExt(value)
         const existingWorkflow = workflowStore.getWorkflowByPath(fullPath)
 

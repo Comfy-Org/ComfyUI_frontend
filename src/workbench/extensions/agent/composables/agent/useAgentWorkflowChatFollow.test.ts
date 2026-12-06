@@ -9,7 +9,7 @@ import { useAgentWorkflowChatFollow } from './useAgentWorkflowChatFollow'
 
 function chat(
   id: string,
-  workflowId: string,
+  workflowId: string | undefined,
   lastActivityAt: number
 ): ChatSession {
   return {
@@ -50,7 +50,9 @@ function createHarness(
     for (const [wf, remembered] of openChats)
       if (remembered === id) openChats.delete(wf)
   })
-  const loadThread = vi.fn(async (id: string) => {
+  const loadThread = vi.fn<
+    Parameters<typeof useAgentWorkflowChatFollow>[0]['loadThread']
+  >(async (id) => {
     threadId = id
     return true
   })
@@ -667,5 +669,161 @@ describe('useAgentWorkflowChatFollow', () => {
     await uncovered.follow.followTab(uncovered.workflowB)
 
     expect(uncovered.follow.landing.value?.status).toBe('failed')
+  })
+
+  it('rejects a remembered chat whose loaded workflow differs from the followed workflow and falls through to blank', async () => {
+    const h = createHarness()
+    h.openChats.set('wf-b', 'th-from-a')
+    h.loadThread.mockImplementation(async (id: string, isCurrent) => {
+      h.setThreadId(id)
+      const restored = await h.follow.restoreChatWorkflow('wf-a', isCurrent)
+      if (!restored) {
+        h.setThreadId(null)
+        return false
+      }
+      return true
+    })
+    h.setActive(h.workflowB)
+
+    await h.follow.followTab(h.workflowB)
+
+    expect(h.adoptWorkflowTarget).not.toHaveBeenCalled()
+    expect(h.adoptRestoredWorkflowTab).not.toHaveBeenCalled()
+    expect(h.forgetOpenChat).toHaveBeenCalledWith('th-from-a')
+    expect(h.openChats.get('wf-b')).toBeUndefined()
+    expect(h.getThreadId()).toBeNull()
+    expect(h.follow.landing.value).toBeNull()
+    expect(h.trackThreadStarted).not.toHaveBeenCalled()
+  })
+
+  it('skips a remembered chat whose known workflow disagrees without loading it and opens a matching chat', async () => {
+    const knownWorkflows = new Map([
+      ['th-from-a', 'wf-a'],
+      ['th-for-b', 'wf-b']
+    ])
+    const h = createHarness({
+      workflowIdForChat: (id) => knownWorkflows.get(id)
+    })
+    h.openChats.set('wf-b', 'th-from-a')
+    h.chats.set('wf-b', [chat('th-for-b', 'wf-b', 200)])
+    h.loadThread.mockImplementation(async (id: string, isCurrent) => {
+      h.setThreadId(id)
+      return await h.follow.restoreChatWorkflow(
+        knownWorkflows.get(id),
+        isCurrent
+      )
+    })
+    h.setActive(h.workflowB)
+
+    await h.follow.followTab(h.workflowB)
+
+    expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual(['th-for-b'])
+    expect(h.forgetOpenChat).toHaveBeenCalledWith('th-from-a')
+    expect(h.adoptWorkflowTarget).toHaveBeenCalledWith(h.workflowB, 'wf-b')
+    expect(h.getThreadId()).toBe('th-for-b')
+  })
+
+  it('skips a candidate whose session workflow differs without loading it and opens the next matching chat', async () => {
+    const h = createHarness()
+    h.chats.set('wf-b', [
+      chat('th-wrong-session', 'wf-a', 300),
+      chat('th-valid', 'wf-b', 200)
+    ])
+    h.loadThread.mockImplementation(async (id: string, isCurrent) => {
+      h.setThreadId(id)
+      return await h.follow.restoreChatWorkflow('wf-b', isCurrent)
+    })
+    h.setActive(h.workflowB)
+
+    await h.follow.followTab(h.workflowB)
+
+    expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual(['th-valid'])
+    expect(h.adoptWorkflowTarget).toHaveBeenCalledExactlyOnceWith(
+      h.workflowB,
+      'wf-b'
+    )
+    expect(h.getThreadId()).toBe('th-valid')
+    expect(h.follow.landing.value).toBeNull()
+  })
+
+  it('skips an unconfirmed candidate whose loaded workflow disagrees and advances to the next matching chat without entering error state', async () => {
+    const loadedWorkflow = new Map([
+      ['th-moved', 'wf-a'],
+      ['th-valid', 'wf-b']
+    ])
+    const h = createHarness()
+    h.chats.set('wf-b', [
+      chat('th-moved', undefined, 300),
+      chat('th-valid', 'wf-b', 200)
+    ])
+    h.loadThread.mockImplementation(async (id: string, isCurrent) => {
+      h.setThreadId(id)
+      const restored = await h.follow.restoreChatWorkflow(
+        loadedWorkflow.get(id),
+        isCurrent
+      )
+      if (!restored) {
+        h.setThreadId(null)
+        return false
+      }
+      return true
+    })
+    h.setActive(h.workflowB)
+
+    await h.follow.followTab(h.workflowB)
+
+    expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual([
+      'th-moved',
+      'th-valid'
+    ])
+    expect(h.adoptWorkflowTarget).toHaveBeenCalledExactlyOnceWith(
+      h.workflowB,
+      'wf-b'
+    )
+    expect(h.getThreadId()).toBe('th-valid')
+    expect(h.follow.landing.value).toBeNull()
+  })
+
+  it('settles on blank when every refreshed unconfirmed candidate belongs to a different workflow', async () => {
+    const h = createHarness()
+    h.refreshHistory.mockImplementation(async () => {
+      h.chats.set('wf-b', [chat('th-wrong', undefined, 200)])
+      return 'complete'
+    })
+    h.loadThread.mockImplementation(async (id: string, isCurrent) => {
+      h.setThreadId(id)
+      const restored = await h.follow.restoreChatWorkflow('wf-a', isCurrent)
+      if (!restored) {
+        h.setThreadId(null)
+        return false
+      }
+      return true
+    })
+    h.setActive(h.workflowB)
+
+    await h.follow.followTab(h.workflowB)
+
+    expect(h.adoptWorkflowTarget).not.toHaveBeenCalled()
+    expect(h.getThreadId()).toBeNull()
+    expect(h.follow.landing.value).toBeNull()
+  })
+
+  it('allows a candidate confirmed for the followed workflow even when its latest turn ran on another workflow', async () => {
+    const h = createHarness()
+    h.chats.set('wf-b', [chat('th-multi-tab', 'wf-b', 200)])
+    h.loadThread.mockImplementation(async (id: string, isCurrent) => {
+      h.setThreadId(id)
+      return await h.follow.restoreChatWorkflow('wf-a', isCurrent)
+    })
+    h.setActive(h.workflowB)
+
+    await h.follow.followTab(h.workflowB)
+
+    expect(h.adoptWorkflowTarget).toHaveBeenCalledExactlyOnceWith(
+      h.workflowB,
+      'wf-b'
+    )
+    expect(h.getThreadId()).toBe('th-multi-tab')
+    expect(h.follow.landing.value).toBeNull()
   })
 })

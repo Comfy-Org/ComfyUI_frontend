@@ -155,6 +155,29 @@ describe('useNodeMouseCallbacks', () => {
     expect(canvas.pointer_is_down).toBe(false)
   })
 
+  it.for([
+    { nodeAllowsInteraction: false, calls: 0 },
+    { nodeAllowsInteraction: true, calls: 1 }
+  ])(
+    'calls onMouseDown $calls time(s) on a non-interactive canvas when the node allow_interaction is $nodeAllowsInteraction, as the canvas renderer does',
+    async ({ nodeAllowsInteraction, calls }) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('Comparer')
+      node.flags.allow_interaction = nodeAllowsInteraction
+      graph.add(node)
+      createCanvas(graph).allow_interaction = false
+      const onMouseDown = vi.fn(() => false)
+      node.onMouseDown = onMouseDown
+      await nextTick()
+
+      const pointer = await renderHoverHost(node.id)
+      pointer.down()
+      pointer.release()
+
+      expect(onMouseDown).toHaveBeenCalledTimes(calls)
+    }
+  )
+
   it('calls onDblClick with a node-relative position for a double click on the node, as the canvas renderer does', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('Opener')

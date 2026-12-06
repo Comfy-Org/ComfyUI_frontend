@@ -71,14 +71,28 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
   test.describe('for the pre-install screen', () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
-    test('keeps the smaller 720 by 520 dialog', async ({ platformFrame }) => {
+    test('opens 720 wide at its smallest until Platform asks for a height', async ({
+      platformFrame
+    }) => {
       await platformFrame.openPreinstall()
 
       await expect
         .poll(() => platformFrame.dialogBox())
         .toMatchObject({
           width: SIZE.preinstallWidth,
-          height: SIZE.preinstallHeight
+          height: SIZE.preinstallOpeningHeight
+        })
+    })
+
+    test('grows to the list, up to 520 tall', async ({ platformFrame }) => {
+      await platformFrame.openPreinstall()
+      await platformFrame.askForHeight(760)
+
+      await expect
+        .poll(() => platformFrame.dialogBox())
+        .toMatchObject({
+          width: SIZE.preinstallWidth,
+          height: SIZE.preinstallMaxHeight
         })
     })
   })
