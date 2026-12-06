@@ -115,7 +115,8 @@ export const useRemoteConfigStore = defineStore('remoteConfig', () => {
     const identityRejected = authenticated && (status === 401 || status === 403)
     errorStatus.value = identityRejected ? status : null
     if (identityRejected) {
-      publishConfig({})
+      const { assets } = config.value
+      publishConfig(assets === undefined ? {} : { assets })
       clearAgentGrant()
     }
     if (authenticated) authenticatedLoadState.value = 'error'
