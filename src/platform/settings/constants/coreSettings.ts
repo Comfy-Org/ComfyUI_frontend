@@ -569,9 +569,9 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.DisableFloatRounding',
     category: ['LiteGraph', 'Node Widget', 'DisableFloatRounding'],
-    name: 'Disable default float widget rounding (deprecated).',
+    name: 'Disable default float widget rounding (deprecated)',
     tooltip:
-      '(requires page reload) Deprecated and on by default. Turning it off rounds edited float values to the decimal places of the widget step. Rounding declared by the node always applies.',
+      'Deprecated: float widgets now round only as their node declares. Leave this on. Turning it off rounds edited values to the decimal places of the widget step. Requires a page reload.',
     type: 'boolean',
     defaultValue: true,
     versionModified: '1.61.5'
@@ -587,8 +587,9 @@ export const CORE_SETTINGS: SettingParams[] = [
   {
     id: 'Comfy.FloatRoundingPrecision',
     category: ['LiteGraph', 'Node Widget', 'FloatRoundingPrecision'],
-    name: 'Float widget rounding decimal places [0 = auto].',
-    tooltip: '(requires page reload)',
+    name: 'Float widget decimal places override (deprecated)',
+    tooltip:
+      "Deprecated: float widgets now take their decimal places from the node's round or step. Leave at 0. Any other value forces that many decimal places on every float widget. Requires a page reload.",
     type: 'slider',
     attrs: {
       min: 0,
