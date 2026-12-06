@@ -37,9 +37,7 @@ describe('PackStatusMessage', () => {
     await rerender({ statusType: 'NodeVersionStatusBanned' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('Banned')
-    expect(screen.getByRole('alert')).toHaveClass(
-      'bg-destructive/10'
-    )
+    expect(screen.getByRole('alert')).toHaveClass('bg-destructive/10')
   })
 
   it('shows the security status rather than "conflicting" when both apply', () => {
