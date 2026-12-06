@@ -64,24 +64,22 @@ describe('ActivityTrace', () => {
       ).toBeTruthy()
     })
 
-    it('does not lose a whole percent to floating-point rounding', () => {
-      renderTrace([downloading({ downloadBytes: 29, downloadTotalBytes: 100 })])
-      expect(
-        screen.getByText('Downloading flux1-dev.safetensors (29%)')
-      ).toBeTruthy()
-    })
-
-    it('does not round up when byte counts approach the safe integer limit', () => {
-      renderTrace([
-        downloading({
-          downloadBytes: 990_791_918_021_509,
-          downloadTotalBytes: Number.MAX_SAFE_INTEGER
-        })
-      ])
-      expect(
-        screen.getByText('Downloading flux1-dev.safetensors (10%)')
-      ).toBeTruthy()
-    })
+    it.for([
+      { downloadBytes: 29, downloadTotalBytes: 100, percent: 29 },
+      {
+        downloadBytes: 990_791_918_021_509,
+        downloadTotalBytes: Number.MAX_SAFE_INTEGER,
+        percent: 10
+      }
+    ])(
+      'shows exactly $percent% for $downloadBytes of $downloadTotalBytes bytes',
+      ({ downloadBytes, downloadTotalBytes, percent }) => {
+        renderTrace([downloading({ downloadBytes, downloadTotalBytes })])
+        expect(
+          screen.getByText(`Downloading flux1-dev.safetensors (${percent}%)`)
+        ).toBeTruthy()
+      }
+    )
 
     it('refreshes an existing streaming row as bytes arrive', async () => {
       const { rerender } = renderTrace([

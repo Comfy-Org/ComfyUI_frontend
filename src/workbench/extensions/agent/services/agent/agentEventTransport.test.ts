@@ -820,14 +820,38 @@ describe('agentEventTransport text and tool parts', () => {
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
 
     transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 2048,
+      downloadTotalBytes: 4096
+    })
+
     transport.ingest(frame({ download: 'a.safetensors', download_bytes: 1 }))
     expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 1 })
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(frame({ download_total_bytes: 4096 }))
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 1,
+      downloadTotalBytes: 4096
+    })
 
     transport.ingest(frame({ download: 'b.safetensors' }))
     expect(toolParts(message)[0]).toMatchObject({ download: 'b.safetensors' })
     expect(toolParts(message)[0].downloadBytes).toBeUndefined()
     expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(
+      frame({
+        download: 'c.safetensors',
+        download_bytes: 512,
+        download_total_bytes: 2048
+      })
+    )
+    expect(toolParts(message)[0]).toMatchObject({
+      download: 'c.safetensors',
+      downloadBytes: 512,
+      downloadTotalBytes: 2048
+    })
   })
 
   it('ignores a malformed download size instead of dropping the frame', () => {
