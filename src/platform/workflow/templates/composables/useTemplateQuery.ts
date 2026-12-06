@@ -1,0 +1,296 @@
+import { refDebounced } from '@vueuse/core'
+import { isEqual } from 'es-toolkit'
+import {
+  computed,
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef,
+  watch
+} from 'vue'
+import type { Ref } from 'vue'
+
+import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
+import { fetchCatalogTemplatePage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import type {
+  CatalogFetchFailure,
+  CatalogLocale,
+  CatalogTemplateQuery,
+  CatalogTemplatesPage
+} from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+
+const SEARCH_DEBOUNCE_MS = 250
+const PAGE_SIZE = 24
+const MAX_PAGES_WITHOUT_NEW_TEMPLATES = 5
+
+export interface TemplateQuery {
+  q: string
+  category: string
+  isApp?: boolean
+  models: string[]
+  tags: string[]
+  runsOn: string[]
+  sort: NonNullable<CatalogTemplateQuery['sort']>
+}
+
+export interface TemplatePage {
+  items: CatalogTemplatesPage['items']
+  total: number
+  scopeTotal?: number
+  nextCursor?: string
+  facets?: CatalogTemplatesPage['facets']
+  logoUrls?: CatalogTemplatesPage['logoUrls']
+}
+
+type FallbackReason =
+  | 'flag_off'
+  | Exclude<CatalogFetchFailure['reason'], 'aborted'>
+  | 'empty'
+
+export type TemplateQueryState =
+  | {
+      mode: 'server'
+      status: 'loading'
+      query: TemplateQuery
+      shown?: TemplatePage
+    }
+  | {
+      mode: 'server'
+      status: 'ready'
+      query: TemplateQuery
+      page: TemplatePage
+    }
+  | {
+      mode: 'server'
+      status: 'loading_more'
+      query: TemplateQuery
+      page: TemplatePage
+    }
+  | { mode: 'browser'; reason: FallbackReason; httpStatus?: number }
+
+export type TemplateQueryEvent =
+  | { type: 'query'; query: TemplateQuery }
+  | { type: 'answer'; query: TemplateQuery; page: CatalogTemplatesPage }
+  | { type: 'load_more' }
+  | { type: 'more_answer'; query: TemplateQuery; page: CatalogTemplatesPage }
+  | {
+      type: 'failed'
+      reason: Exclude<FallbackReason, 'flag_off'>
+      httpStatus?: number
+    }
+
+function isUnfiltered(query: TemplateQuery): boolean {
+  return (
+    !query.q.trim() &&
+    (query.category === 'all' || query.category === 'popular') &&
+    query.isApp === undefined &&
+    query.models.length === 0 &&
+    query.tags.length === 0 &&
+    query.runsOn.length === 0
+  )
+}
+
+function shownPage(state: TemplateQueryState): TemplatePage | undefined {
+  if (state.mode === 'browser') return undefined
+  return state.status === 'loading' ? state.shown : state.page
+}
+
+function toPage(answer: CatalogTemplatesPage): TemplatePage {
+  return {
+    items: answer.items,
+    total: answer.total,
+    scopeTotal: answer.scope_total,
+    nextCursor: answer.next_cursor,
+    facets: answer.facets,
+    logoUrls: answer.logoUrls
+  }
+}
+
+/** The next query state for one event. Browser mode is final for the page session. */
+export function nextTemplateQueryState(
+  state: TemplateQueryState,
+  event: TemplateQueryEvent
+): TemplateQueryState {
+  if (state.mode === 'browser') return state
+  switch (event.type) {
+    case 'query':
+      return {
+        mode: 'server',
+        status: 'loading',
+        query: event.query,
+        shown: shownPage(state)
+      }
+    case 'answer':
+      if (state.status !== 'loading' || event.query !== state.query)
+        return state
+      if (event.page.items.length === 0 && isUnfiltered(event.query))
+        return { mode: 'browser', reason: 'empty' }
+      return {
+        mode: 'server',
+        status: 'ready',
+        query: state.query,
+        page: toPage(event.page)
+      }
+    case 'load_more':
+      return state.status === 'ready' && state.page.nextCursor
+        ? { ...state, status: 'loading_more' }
+        : state
+    case 'more_answer': {
+      if (state.status !== 'loading_more' || event.query !== state.query)
+        return state
+      const shownNames = new Set(state.page.items.map(({ name }) => name))
+      return {
+        mode: 'server',
+        status: 'ready',
+        query: state.query,
+        page: {
+          ...state.page,
+          items: [
+            ...state.page.items,
+            ...event.page.items.filter(({ name }) => !shownNames.has(name))
+          ],
+          nextCursor: event.page.next_cursor
+        }
+      }
+    }
+    case 'failed':
+      return {
+        mode: 'browser',
+        reason: event.reason,
+        httpStatus: event.httpStatus
+      }
+  }
+}
+
+function endpointQuery(
+  query: TemplateQuery,
+  cursor?: string
+): CatalogTemplateQuery {
+  return {
+    q: query.q.trim() || undefined,
+    category: query.category,
+    is_app: query.isApp,
+    model: query.models,
+    tag: query.tags,
+    runs_on: query.runsOn,
+    sort: query.sort,
+    limit: PAGE_SIZE,
+    cursor
+  }
+}
+
+/** Server query state for the Templates dialog. Any failure moves the page session to the static list. */
+export function useTemplateQuery(
+  filters: Ref<Omit<TemplateQuery, 'q'>>,
+  searchText: Ref<string>,
+  locale: Ref<CatalogLocale>
+) {
+  const source = useCatalogTemplateSource()
+  const state = shallowRef<TemplateQueryState>(
+    source.source() === 'catalog'
+      ? {
+          mode: 'server',
+          status: 'loading',
+          query: { ...filters.value, q: '' }
+        }
+      : { mode: 'browser', reason: 'flag_off' }
+  )
+  const debouncedSearch = refDebounced(searchText, SEARCH_DEBOUNCE_MS)
+  const query = computed<TemplateQuery>(() => ({
+    ...filters.value,
+    q: debouncedSearch.value.trim()
+  }))
+  let controller: AbortController | undefined
+
+  function dispatch(event: TemplateQueryEvent) {
+    const before = state.value
+    state.value = nextTemplateQueryState(before, event)
+    if (before.mode === 'server' && state.value.mode === 'browser') {
+      controller?.abort()
+      source.fallBackToStatic(state.value.reason, state.value.httpStatus)
+    }
+  }
+
+  async function request(
+    target: TemplateQuery,
+    cursor: string | undefined,
+    toEvent: (page: CatalogTemplatesPage) => TemplateQueryEvent
+  ) {
+    controller?.abort()
+    const current = new AbortController()
+    controller = current
+    const result = await fetchCatalogTemplatePage(
+      endpointQuery(target, cursor),
+      locale.value,
+      current.signal
+    )
+    if (current.signal.aborted) return
+    if (result.ok) dispatch(toEvent(result.value))
+    else if (result.failure.reason !== 'aborted')
+      dispatch({
+        type: 'failed',
+        reason: result.failure.reason,
+        httpStatus:
+          result.failure.reason === 'http' ? result.failure.status : undefined
+      })
+  }
+
+  let lastRequest: { query: TemplateQuery; locale: CatalogLocale } | undefined
+
+  function runQuery(target: TemplateQuery) {
+    if (state.value.mode === 'browser') return
+    const next = { query: target, locale: locale.value }
+    if (isEqual(next, lastRequest)) return
+    lastRequest = next
+    pagesWithoutNewTemplates = 0
+    dispatch({ type: 'query', query: target })
+    void request(target, undefined, (page) => ({
+      type: 'answer',
+      query: target,
+      page
+    }))
+  }
+
+  let pagesWithoutNewTemplates = 0
+
+  function continuePastRepeats(
+    before: TemplatePage,
+    query: TemplateQuery,
+    sentCursor: string | undefined
+  ) {
+    const after = state.value
+    if (after.mode !== 'server' || after.status !== 'ready') return
+    if (after.query !== query) return
+    if (after.page.items.length > before.items.length) {
+      pagesWithoutNewTemplates = 0
+      return
+    }
+    if (!after.page.nextCursor) return
+    pagesWithoutNewTemplates += 1
+    if (
+      after.page.nextCursor === sentCursor ||
+      pagesWithoutNewTemplates >= MAX_PAGES_WITHOUT_NEW_TEMPLATES
+    ) {
+      pagesWithoutNewTemplates = 0
+      return
+    }
+    loadMore()
+  }
+
+  function loadMore() {
+    const before = state.value
+    if (before.mode !== 'server' || before.status !== 'ready') return
+    dispatch({ type: 'load_more' })
+    if (state.value === before) return
+    const sentCursor = before.page.nextCursor
+    void request(before.query, sentCursor, (page) => ({
+      type: 'more_answer',
+      query: before.query,
+      page
+    })).then(() => continuePastRepeats(before.page, before.query, sentCursor))
+  }
+
+  watch([query, locale], () => runQuery(query.value), { immediate: true })
+  onScopeDispose(() => controller?.abort())
+
+  return { state: shallowReadonly(state), loadMore }
+}
