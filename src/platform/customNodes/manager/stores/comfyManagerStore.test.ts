@@ -481,6 +481,92 @@ describe('useComfyManagerStore', () => {
     }
   )
 
+  it('finishes a task the Manager skipped without an error or restart action', async () => {
+    const store = useComfyManagerStore()
+    await store.updatePack.call({ id: 'up-to-date-pack', version: 'nightly' })
+    const taskId = vi.mocked(mockManagerService.updatePack).mock.calls[0][1]
+    assert.isDefined(taskId)
+    const skipped: ManagerComponents['schemas']['TaskHistoryItem'] = {
+      ui_id: taskId,
+      client_id: 'test-client',
+      kind: 'update',
+      result: 'skip',
+      timestamp: '2026-11-30T00:00:00Z',
+      status: { status_str: 'skip', completed: true, messages: [] }
+    }
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      }
+    })
+    api.dispatchCustomEvent('cm-task-completed', {
+      ui_id: taskId,
+      kind: skipped.kind,
+      result: skipped.result,
+      timestamp: skipped.timestamp,
+      status: skipped.status,
+      state: {
+        installed_packs: {},
+        running_queue: [],
+        pending_queue: [],
+        history: { [taskId]: skipped }
+      }
+    })
+    await nextTick()
+    expect(store.isTaskFailed(store.taskLogs[0].taskId)).toBe(false)
+    expect(screen.getByText(en.g.completed, { selector: 'span' })).toBeVisible()
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Apply Changes' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('counts a task the Manager skipped as done while another task waits', async () => {
+    const store = useComfyManagerStore()
+    await store.updatePack.call({ id: 'up-to-date-pack', version: 'nightly' })
+    await store.updatePack.call({ id: 'waiting-pack', version: 'nightly' })
+    const [skippedId, waitingId] = vi
+      .mocked(mockManagerService.updatePack)
+      .mock.calls.map(([, taskId]) => taskId)
+    assert.isDefined(skippedId)
+    assert.isDefined(waitingId)
+    const skipped: ManagerComponents['schemas']['TaskHistoryItem'] = {
+      ui_id: skippedId,
+      client_id: 'test-client',
+      kind: 'update',
+      result: 'skip',
+      timestamp: '2026-11-30T00:00:00Z',
+      status: { status_str: 'skip', completed: true, messages: [] }
+    }
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      }
+    })
+    api.dispatchCustomEvent('cm-task-completed', {
+      ui_id: skippedId,
+      kind: skipped.kind,
+      result: skipped.result,
+      timestamp: skipped.timestamp,
+      status: skipped.status,
+      state: {
+        installed_packs: {},
+        running_queue: [],
+        pending_queue: [
+          {
+            ui_id: waitingId,
+            client_id: 'test-client',
+            kind: 'update',
+            params: { node_name: 'waiting-pack', node_ver: 'nightly' }
+          }
+        ],
+        history: { [skippedId]: skipped }
+      }
+    })
+    await nextTick()
+    expect(screen.getByText('1 of 2')).toBeVisible()
+  })
+
   it('keeps Apply Changes hidden until Update All finishes preparing every pack', async () => {
     const installed: InstalledPacksResponse = {
       'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: true },
