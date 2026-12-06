@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import { useApp } from '@/scripts/appInstance'
 
 import type {
@@ -29,10 +32,50 @@ import {
   isStorageAvailable,
   measureLocalStorage,
   readIndex,
+  deleteIssuedIds,
+  getIssuedIdPaths,
+  readIssuedIds,
   readPayload,
   writeIndex,
+  writeIssuedIds,
   writePayload
 } from '@/platform/workflow/persistence/base/storageIO'
+
+const MAX_ISSUED_ID_PATHS = 200
+
+const ISSUED_ID_COUNTERS = [
+  'lastNodeId',
+  'lastLinkId',
+  'lastGroupId',
+  'lastRerouteId'
+] as const satisfies readonly (keyof LGraphState)[]
+
+type IssuedIds = Record<keyof LGraphState, number>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function issuedCounter(
+  ids: unknown,
+  counter: keyof LGraphState | 'updatedAt'
+): number {
+  const value = isRecord(ids) ? ids[counter] : 0
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+    ? value
+    : 0
+}
+
+function higherIssuedIds(a: unknown, b: unknown): IssuedIds {
+  const higher = (counter: keyof LGraphState) =>
+    Math.max(issuedCounter(a, counter), issuedCounter(b, counter))
+  return {
+    lastNodeId: higher('lastNodeId'),
+    lastLinkId: higher('lastLinkId'),
+    lastGroupId: higher('lastGroupId'),
+    lastRerouteId: higher('lastRerouteId')
+  }
+}
 
 interface DraftMeta {
   name: string
@@ -279,6 +322,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
    * Moves a draft from one path to another (rename).
    */
   function moveDraft(oldPath: string, newPath: string, name: string): void {
+    moveIssuedIds(oldPath, newPath)
     const workspaceId = currentWorkspaceId()
     const index = ownedIndex(workspaceId, oldPath)
     movePendingLineage(workspaceId, index, oldPath, newPath)
@@ -443,6 +487,56 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return false
   }
 
+  /** Records that `path` has issued ids up to `issued`, keeping the higher of each counter. */
+  function rememberIssuedIds(path: string, issued: unknown): void {
+    const workspaceId = currentWorkspaceId()
+    const recorded = readIssuedIds(workspaceId, path)
+    const merged = higherIssuedIds(recorded, issued)
+    if (
+      ISSUED_ID_COUNTERS.every(
+        (counter) => merged[counter] === issuedCounter(recorded, counter)
+      )
+    ) {
+      return
+    }
+    if (recorded === null) dropStalestIssuedIds(workspaceId)
+    writeIssuedIds(workspaceId, path, { ...merged, updatedAt: Date.now() })
+  }
+
+  function dropStalestIssuedIds(workspaceId: string): void {
+    const paths = getIssuedIdPaths(workspaceId)
+    const excess = paths.length - (MAX_ISSUED_ID_PATHS - 1)
+    if (excess <= 0) return
+    paths
+      .map((path) => ({
+        path,
+        updatedAt: issuedCounter(readIssuedIds(workspaceId, path), 'updatedAt')
+      }))
+      .sort((a, b) => a.updatedAt - b.updatedAt)
+      .slice(0, excess)
+      .forEach(({ path }) => deleteIssuedIds(workspaceId, path))
+  }
+
+  function moveIssuedIds(oldPath: string, newPath: string): void {
+    const workspaceId = currentWorkspaceId()
+    const recorded = readIssuedIds(workspaceId, oldPath)
+    if (recorded === null) return
+    deleteIssuedIds(workspaceId, oldPath)
+    rememberIssuedIds(newPath, recorded)
+  }
+
+  /** The highest ids `path` has issued, as recorded by `rememberIssuedIds`. */
+  function getIssuedIds(path: string): LGraphState | null {
+    const recorded = readIssuedIds(currentWorkspaceId(), path)
+    if (recorded === null) return null
+    const ids = higherIssuedIds(recorded, null)
+    return {
+      ...ids,
+      lastLinkId: toLinkId(ids.lastLinkId),
+      lastRerouteId: toRerouteId(ids.lastRerouteId)
+    }
+  }
+
   /**
    * Resets the store (clears in-memory cache for current workspace).
    */
@@ -471,6 +565,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     setLineage,
     getMostRecentPath,
     loadPersistedWorkflow,
+    rememberIssuedIds,
+    getIssuedIds,
     reset
   }
 })

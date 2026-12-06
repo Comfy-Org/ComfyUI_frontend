@@ -486,6 +486,10 @@ describe('storageIO', () => {
       localStorage.setItem('Comfy.Workflow.Draft.v2:ws-2:def', '{}')
       localStorage.setItem('Comfy.Workflow.LastActivePath:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.LastOpenPaths:ws-1', '{}')
+      localStorage.setItem(
+        'Comfy.Workflow.IssuedIds.v2:ws-1:workflows/a.json',
+        '{}'
+      )
       localStorage.setItem('Comfy.Workflow.Drafts:ws-1', '{}')
       localStorage.setItem('Comfy.Workflow.DraftOrder:ws-1', '[]')
       localStorage.setItem('Comfy.Workflow.Drafts', '{}')
