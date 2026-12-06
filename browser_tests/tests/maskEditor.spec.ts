@@ -9,6 +9,8 @@ import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const wstest = mergeTests(test, webSocketFixture)
 
+const ERASER_TOOL_INDEX = 2
+
 function getMinimumToolIconContrast(dialog: Locator): Promise<number> {
   return dialog
     .locator('.maskEditor_toolPanelContainer')
@@ -331,7 +333,10 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       const selectedTool = dialog.locator(
         '.maskEditor_toolPanelContainerSelected'
       )
-      await expect(selectedTool).toHaveCount(1)
+      await expect(
+        selectedTool,
+        'the first tool, MaskPen, is the only one selected by default'
+      ).toHaveCount(1)
     }
   )
 
@@ -374,14 +379,14 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     const toolEntries = dialog.locator('.maskEditor_toolPanelContainer')
     await expect(toolEntries).toHaveCount(5)
 
-    await toolEntries.nth(2).click()
+    await toolEntries.nth(ERASER_TOOL_INDEX).click()
 
     const selectedTool = dialog.locator(
       '.maskEditor_toolPanelContainerSelected'
     )
     await expect(selectedTool).toHaveCount(1)
 
-    await expect(toolEntries.nth(2)).toHaveClass(/Selected/)
+    await expect(toolEntries.nth(ERASER_TOOL_INDEX)).toHaveClass(/Selected/)
   })
 
   test('brush settings panel is visible with thickness controls', async ({
@@ -428,7 +433,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     expect(
       imageUploadCount,
-      'save should upload all four layers via /upload/image'
+      'save should upload the masked, paint, painted and paintedMasked layers via /upload/image'
     ).toBe(4)
   })
 
@@ -456,7 +461,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       const pixelsAfterDraw = await maskEditor.getCanvasPixelData(2)
 
       const toolEntries = dialog.locator('.maskEditor_toolPanelContainer')
-      await toolEntries.nth(2).click()
+      await toolEntries.nth(ERASER_TOOL_INDEX).click()
 
       await maskEditor.drawStrokeOnPointerZone(dialog)
 
@@ -502,6 +507,9 @@ wstest(
       .getByRole('button', { name: 'Edit or mask image' })
       .click()
 
-    await expect(maskEditor.dialog).toBeVisible()
+    await expect(
+      maskEditor.dialog,
+      'the editor must open on the resolvable output, not throw in setup on the stale test1.png preview'
+    ).toBeVisible()
   }
 )

@@ -229,9 +229,10 @@ test.describe('Bottom Panel Logs', { tag: '@ui' }, () => {
       await expect(comfyPage.bottomPanel.logs.terminalRoot).toContainText(
         postRebootLineB
       )
-      await expect(comfyPage.bottomPanel.logs.terminalRoot).not.toContainText(
-        initialLine
-      )
+      await expect(
+        comfyPage.bottomPanel.logs.terminalRoot,
+        'the terminal is reset before the post-reboot write, so the pre-reboot line is gone'
+      ).not.toContainText(initialLine)
     })
 
     test('resumes WebSocket log streaming after the reconnect', async ({

@@ -57,65 +57,69 @@ test(
       .click()
     await expect.poll(() => promptHistory.requests.length).toBe(1)
 
-    await page.route('**/api/agent/threads/*/messages', (route) => {
-      if (route.request().method() !== 'GET') return route.fallback()
-      const request = promptHistory.requests.at(0)
-      if (!request) return route.fallback()
-      const threadId = new URL(route.request().url()).pathname
-        .split('/')
-        .at(-2)!
-      promptHistory.historyRequestThreadIds.push(threadId)
-      const turnId = 'e2e-tool-call-turn'
-      const messages: AgentMessage[] = [
-        {
-          id: 'e2e-tool-call-user',
-          thread_id: threadId,
-          turn_id: turnId,
-          seq: 1,
-          role: 'user',
-          status: 'complete',
-          workflow_id: request.workflow_id,
-          content: { text: request.content }
-        },
-        {
-          id: turnId,
-          thread_id: threadId,
-          turn_id: turnId,
-          seq: 2,
-          role: 'assistant',
-          status: 'complete',
-          content: {
-            text: 'Found it.',
-            thinking: [
-              { text: THINKING_ROUND_1, tool_call_id: 'call-1' },
-              { text: THINKING_ROUND_2, tool_call_id: 'call-2' },
-              { text: THINKING_FINAL }
-            ],
-            tool_calls: [
-              {
-                id: 'call-1',
-                tool_call_id: 'call-1',
-                tool_name: 'search_nodes',
-                status: 'success',
-                duration_ms: 420
-              },
-              {
-                id: 'call-2',
-                tool_call_id: 'call-2',
-                tool_name: 'add_node',
-                status: 'success',
-                duration_ms: 180
-              }
-            ]
+    await test.step('serve history with content.tool_calls passed through verbatim, as the real backend does and the shared fixture does not', async () => {
+      await page.route('**/api/agent/threads/*/messages', (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const request = promptHistory.requests.at(0)
+        if (!request) return route.fallback()
+        const threadId = new URL(route.request().url()).pathname
+          .split('/')
+          .at(-2)!
+        promptHistory.historyRequestThreadIds.push(threadId)
+        const turnId = 'e2e-tool-call-turn'
+        const messages: AgentMessage[] = [
+          {
+            id: 'e2e-tool-call-user',
+            thread_id: threadId,
+            turn_id: turnId,
+            seq: 1,
+            role: 'user',
+            status: 'complete',
+            workflow_id: request.workflow_id,
+            content: { text: request.content }
+          },
+          {
+            id: turnId,
+            thread_id: threadId,
+            turn_id: turnId,
+            seq: 2,
+            role: 'assistant',
+            status: 'complete',
+            content: {
+              text: 'Found it.',
+              thinking: [
+                { text: THINKING_ROUND_1, tool_call_id: 'call-1' },
+                { text: THINKING_ROUND_2, tool_call_id: 'call-2' },
+                { text: THINKING_FINAL }
+              ],
+              tool_calls: [
+                {
+                  id: 'call-1',
+                  tool_call_id: 'call-1',
+                  tool_name: 'search_nodes',
+                  status: 'success',
+                  duration_ms: 420
+                },
+                {
+                  id: 'call-2',
+                  tool_call_id: 'call-2',
+                  tool_name: 'add_node',
+                  status: 'success',
+                  duration_ms: 180
+                }
+              ]
+            }
           }
-        }
-      ]
-      return route.fulfill(jsonRoute(messages))
+        ]
+        return route.fulfill(jsonRoute(messages))
+      })
     })
 
-    await panel
-      .getByRole('button', { name: enMessages.agent.stop, exact: true })
-      .click()
+    await test.step('stop the socket-less turn so the reload does not race a reply that streams forever', async () => {
+      await panel
+        .getByRole('button', { name: enMessages.agent.stop, exact: true })
+        .click()
+    })
 
     await page.reload()
     await expect(

@@ -135,12 +135,15 @@ test.describe(
       const rig = await AgentNonValueWidgetRig.boot(page, rigConfig)
       const { hostSocket } = rig
 
-      await test.step('stream a text output into the preview widget', async () => {
+      await test.step("stream a text output into the preview widget through an executed frame and the node's onExecuted hook", async () => {
         rig.startRun(JOB_ID)
         sendTextOutput(hostSocket, 'tensor([1, 2, 3])')
 
         await expect
-          .poll(() => rig.widgetValue(PREVIEW_NODE_ID, PREVIEW_WIDGET))
+          .poll(() => rig.widgetValue(PREVIEW_NODE_ID, PREVIEW_WIDGET), {
+            message:
+              'the widget really was written, so the test exercises the write path'
+          })
           .toBe('tensor([1, 2, 3])')
       })
 

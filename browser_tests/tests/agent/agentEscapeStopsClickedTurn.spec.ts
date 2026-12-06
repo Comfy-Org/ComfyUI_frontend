@@ -51,14 +51,17 @@ test.describe(
       })
 
       await test.step('focus is not inside the prompt editor', async () => {
-        await expect(agentPanel.composer).not.toBeFocused()
+        await expect(
+          agentPanel.composer,
+          'a clicked Send leaves focus outside the editor; otherwise this degrades into the Enter path'
+        ).not.toBeFocused()
       })
 
       await test.step('user presses Escape', async () => {
         await page.keyboard.press('Escape')
       })
 
-      await test.step('the turn is cancelled', async () => {
+      await test.step('the turn is cancelled, judged by the cancel request since Stop stays until the server confirms', async () => {
         await expect
           .poll(() => cancelled.length, {
             message:

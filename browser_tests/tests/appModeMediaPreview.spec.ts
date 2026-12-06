@@ -151,11 +151,13 @@ test.describe(
         undefined,
         NODE_POSITION
       )
-      await comfyPage.page.evaluate((id) => {
-        const node = window.app!.graph.getNodeById(id)
-        const fileWidget = node?.widgets?.find((w) => w.name === 'file')
-        if (fileWidget) fileWidget.value = ''
-      }, nodeRef.id)
+
+      await test.step("force an empty file selection whatever the server's file list defaults to", () =>
+        comfyPage.page.evaluate((id) => {
+          const node = window.app!.graph.getNodeById(id)
+          const fileWidget = node?.widgets?.find((w) => w.name === 'file')
+          if (fileWidget) fileWidget.value = ''
+        }, nodeRef.id))
 
       await comfyPage.appMode.enterAppModeWithInputs([
         [String(nodeRef.id), 'file']

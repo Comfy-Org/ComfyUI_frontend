@@ -354,7 +354,10 @@ describe('customNode manifest', () => {
           )
         )
       }
-      expect(Math.max(...loads) / Math.min(...loads)).toBe(1)
+      expect(
+        Math.max(...loads) / Math.min(...loads),
+        'striping this fixture by count would give 50x; balancing by weight divides it exactly'
+      ).toBe(1)
     } finally {
       if (original === undefined) delete process.env.CUSTOM_NODES_SHARD
       else process.env.CUSTOM_NODES_SHARD = original
@@ -371,7 +374,10 @@ describe('customNode manifest', () => {
           process.env.CUSTOM_NODES_SHARD = `${index}/${total}`
           seen.push(...shardOf(packs))
         }
-        expect(seen.slice().sort()).toEqual(packs.slice().sort())
+        expect(
+          seen.slice().sort(),
+          'a pack dropped from every shard reads as a smaller green run, not as missing coverage'
+        ).toEqual(packs.slice().sort())
       }
     } finally {
       if (original === undefined) delete process.env.CUSTOM_NODES_SHARD

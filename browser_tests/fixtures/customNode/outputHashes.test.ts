@@ -87,7 +87,10 @@ describe('S15 output hashes', () => {
       { '3': { gifs: [{ filename: 'out_00001.mp4', type: 'temp' }] } },
       never
     )
-    expect(video['3']).toMatch(/^sha256:/)
+    expect(
+      video['3'],
+      'a non-PNG ref canonicalizes to its extension alone, without fetching content'
+    ).toMatch(/^sha256:/)
   })
 
   it('compare fails closed on every drift class', () => {
@@ -173,12 +176,14 @@ describe('S15 output hashes', () => {
 
   it('a truncated PNG chunk throws instead of hashing', () => {
     const good = pngWith({ idat: Buffer.from([1, 2, 3]) })
-    expect(() => hashPngPixels(good.subarray(0, good.length - 12))).toThrow(
-      /no IEND/
+    const IEND_CHUNK_BYTES = 12
+    const withoutIend = good.subarray(0, good.length - IEND_CHUNK_BYTES)
+    const cutInsideIdatCrc = good.subarray(
+      0,
+      good.length - IEND_CHUNK_BYTES - 1
     )
-    expect(() => hashPngPixels(good.subarray(0, good.length - 13))).toThrow(
-      /overruns the buffer/
-    )
+    expect(() => hashPngPixels(withoutIend)).toThrow(/no IEND/)
+    expect(() => hashPngPixels(cutInsideIdatCrc)).toThrow(/overruns the buffer/)
   })
 
   it('value objects that merely contain a filename keep their sibling keys', async () => {

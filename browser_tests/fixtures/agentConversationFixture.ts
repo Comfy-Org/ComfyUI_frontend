@@ -71,7 +71,7 @@ import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 export const THREAD_ID = 'e9a2f3d1-7c44-4b2e-9a01-5f6d8c7b3a10'
-const turnId = (turn: number): string =>
+const syntheticMessageId = (turn: number): string =>
   `0c5b1e77-2d4a-4f9e-8b63-1a2c3d4e5${turn.toString(16).padStart(3, '0')}`
 const VUE_NODES_TAG = '@vue-nodes'
 const PANEL_MOUNT_TIMEOUT = 30_000
@@ -222,7 +222,7 @@ export class AgentConversationHarness {
   private readonly host: HostDoc
   private readonly hostSocket: AgentFollowerHostSocket
   private readonly streams: Locator
-  private readonly seenIds: Set<string>
+  private readonly everHeldNodeIds: Set<string>
   private readonly expectations: ExpectedTurn[]
   private postedTurns = 0
   private lastAddGhosted = false
@@ -249,7 +249,9 @@ export class AgentConversationHarness {
       this.host,
       humanOpsHost
     )
-    this.seenIds = new Set(workflow.seed.nodes.map((node) => String(node.id)))
+    this.everHeldNodeIds = new Set(
+      workflow.seed.nodes.map((node) => String(node.id))
+    )
     const expectations = RECORDED_EXPECTATIONS[caseId]
     const recorded = expectations?.length ?? 0
     if (recorded !== conversation.turns.length)
@@ -484,7 +486,7 @@ export class AgentConversationHarness {
             options.waitForGraphOpsDelivery?.(entry.ops) === true
           )
         for (const id of Object.keys(this.host.graph().nodes))
-          this.seenIds.add(id)
+          this.everHeldNodeIds.add(id)
       }
       if (index === this.conversation.turns[turn].cancel_after)
         await this.stopTurn(turn)
@@ -535,7 +537,7 @@ export class AgentConversationHarness {
 
   private async stopTurn(turn: number): Promise<void> {
     const accepted = new Promise<void>((resolve) =>
-      this.cancelWaiters.set(turnId(turn), resolve)
+      this.cancelWaiters.set(syntheticMessageId(turn), resolve)
     )
     await this.panel.getByRole('button', { name: STOP_LABEL }).click()
     await withTimeout(
@@ -681,7 +683,7 @@ export class AgentConversationHarness {
     const projected = this.host.projection()
     const nodes = projected.nodes.map((node) => zProjectedNode.parse(node))
     const present = new Set(nodes.map((node) => String(node.id)))
-    for (const id of this.seenIds)
+    for (const id of this.everHeldNodeIds)
       if (!present.has(id))
         await expect(this.vueNodes.getNodeLocator(id)).toHaveCount(0)
     for (const node of nodes) {
@@ -768,7 +770,7 @@ export class AgentConversationHarness {
           contentType: 'application/json',
           body: JSON.stringify({
             thread_id: THREAD_ID,
-            message_id: turnId(this.postedTurns - 1),
+            message_id: syntheticMessageId(this.postedTurns - 1),
             workflow_id: this.conversation.workflow.id
           })
         })
@@ -802,7 +804,11 @@ export class AgentConversationHarness {
   private stampTurn(event: RecordedWsEvent, turn: number): AgentWsEvent {
     const stamped = {
       type: event.type,
-      data: { ...event.data, message_id: turnId(turn), thread_id: THREAD_ID }
+      data: {
+        ...event.data,
+        message_id: syntheticMessageId(turn),
+        thread_id: THREAD_ID
+      }
     }
     const parsed = parseAgentWsEvent(stamped)
     if (!parsed.success)
@@ -934,7 +940,8 @@ export class AgentConversationHarness {
   pushHostOps(operations: RecordedGraphOperation[]): HostFrame {
     const frame = this.host.apply(operations)
     this.hostSocket.send(frame)
-    for (const id of Object.keys(this.host.graph().nodes)) this.seenIds.add(id)
+    for (const id of Object.keys(this.host.graph().nodes))
+      this.everHeldNodeIds.add(id)
     return frame
   }
 
@@ -954,7 +961,8 @@ export class AgentConversationHarness {
 
   applyOpsOnHostUnsent(operations: RecordedGraphOperation[]): void {
     this.host.apply(operations)
-    for (const id of Object.keys(this.host.graph().nodes)) this.seenIds.add(id)
+    for (const id of Object.keys(this.host.graph().nodes))
+      this.everHeldNodeIds.add(id)
   }
 
   async holdTranscript(
@@ -1031,7 +1039,8 @@ export class AgentConversationHarness {
     for (const entry of this.conversation.turns[turn].response) {
       if (entry.kind === 'graph_ops') this.host.apply(entry.ops)
     }
-    for (const id of Object.keys(this.host.graph().nodes)) this.seenIds.add(id)
+    for (const id of Object.keys(this.host.graph().nodes))
+      this.everHeldNodeIds.add(id)
   }
 
   private graphNodeIds(): Promise<string[]> {

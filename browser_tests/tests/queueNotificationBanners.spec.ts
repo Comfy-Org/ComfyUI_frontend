@@ -112,7 +112,10 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
         requestId: REQUEST_ID_MISMATCH
       })
 
-      await expect(banner).toContainText('queuing')
+      await expect(
+        banner,
+        'a queued event for another request id must not upgrade the pending banner'
+      ).toContainText('queuing')
 
       await expect(banner).toContainText('queued', {
         timeout: BANNER_ASSERT_TIMEOUT_MS

@@ -260,7 +260,10 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
       y: window.app!.canvas.ds.offset[1]
     }))
 
-    const TOLERANCE = 50
+    const overlayErrorPx = 3
+    const canvasPerMinimapScale = 15
+    const TOLERANCE =
+      Math.ceil((overlayErrorPx * canvasPerMinimapScale) / 10) * 10
     expect(
       Math.abs(after.x - before.x),
       `offset.x changed by more than ${TOLERANCE} after clicking minimap center post-FitView`
@@ -483,12 +486,16 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
       const subgraphNodeId = await comfyPage.subgraph.findSubgraphNodeId()
 
-      await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
-      await comfyPage.subgraph.exitViaBreadcrumb()
+      await test.step("round-trip the subgraph so Vue's onNodeAdded wrapper layers over the minimap's", async () => {
+        await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
+        await comfyPage.subgraph.exitViaBreadcrumb()
+      })
 
-      await comfyPage.page
-        .getByTestId(TestIds.canvas.closeMinimapButton)
-        .click()
+      await test.step('close the minimap; its unmount must not clobber the Vue wrapper above it', async () => {
+        await comfyPage.page
+          .getByTestId(TestIds.canvas.closeMinimapButton)
+          .click()
+      })
 
       const subgraphFixture =
         await comfyPage.vueNodes.getFixtureByTitle('New Subgraph')

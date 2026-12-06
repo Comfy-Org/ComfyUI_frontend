@@ -53,7 +53,10 @@ test.describe('Group node migration', { tag: '@node' }, () => {
       'converted subgraph should contain a SaveImage'
     ).toBeDefined()
 
-    expect(ksampler!.widgets).toMatchObject({
+    expect(
+      ksampler!.widgets,
+      'two CLIPTextEncode nodes both expose text, which used to shift a name-only widget lookup two slots back'
+    ).toMatchObject({
       seed: 156680208700286,
       steps: 20,
       cfg: 8,

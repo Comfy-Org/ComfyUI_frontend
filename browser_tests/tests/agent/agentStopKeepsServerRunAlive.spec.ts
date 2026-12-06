@@ -49,7 +49,10 @@ test.describe(
         const queuePanel = new QueuePanel(page)
         await queuePanel.open()
         await expect(queuePanel.jobRow(jobId)).toBeVisible()
-        expect(execution.jobCancelRequests()).toEqual([])
+        expect(
+          execution.jobCancelRequests(),
+          'nothing asked the server to interrupt or cancel the job'
+        ).toEqual([])
       })
     })
   }

@@ -17,7 +17,7 @@ test.describe(
   () => {
     const PROMPT = 'add an audio output node'
 
-    test('runs a turn to completion after a minimize and restore', async ({
+    test('positive control: runs a turn to completion after minimizing and restoring an idle panel', async ({
       turnLock,
       getAgentSocket
     }) => {

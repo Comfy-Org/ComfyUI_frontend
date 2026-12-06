@@ -26,7 +26,7 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
     workspaceAuth
   }) => {
     const page = comfyPage.page
-    const expiresInMs = 5 * 60 * 1000 - 500
+    const expiresJustInsideRefreshBufferMs = 5 * 60 * 1000 - 500
     let teamMints = 0
 
     await workspaceAuth.mockTokenRoute((route) => {
@@ -39,7 +39,7 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
             makeWorkspaceTokenResponse(
               mockTeamWorkspace,
               'original-token',
-              expiresInMs
+              expiresJustInsideRefreshBufferMs
             )
           )
         )
@@ -91,7 +91,7 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
   }) => {
     const page = comfyPage.page
 
-    const expiresInMs = 5 * 60 * 1000 - 500
+    const expiresJustInsideRefreshBufferMs = 5 * 60 * 1000 - 500
     let callCount = 0
 
     await workspaceAuth.mockTokenRoute((route) => {
@@ -104,7 +104,7 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
             makeWorkspaceTokenResponse(
               mockTeamWorkspace,
               'original-token',
-              expiresInMs
+              expiresJustInsideRefreshBufferMs
             )
           )
         })

@@ -173,7 +173,8 @@ async function mockSharedWorkflowImportFlow(
     })
   })
 
-  await page.route(/\/api\/assets(?=\?|$)/, async (route) => {
+  const assetListingExceptImport = /\/api\/assets(?=\?|$)/
+  await page.route(assetListingExceptImport, async (route) => {
     const url = new URL(route.request().url())
     const includeTags = getTagParam(url, 'include_tags')
     const isInputAssetRequest = assetRequestIncludesTag(url.href, 'input')

@@ -70,10 +70,12 @@ const SEED: WorkflowJSON = {
 }
 
 const SEND_LABEL = enMessages.agent.send
+const REPORTED_RUN_DURATION_MS = 15_386
 
 async function expectNodeSurvivedReset(page: Page): Promise<void> {
   await expect(
-    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]')
+    page.locator('[data-node-id="1"][data-identity-probe="before-reset"]'),
+    'the reset alone kept the stamped element; only a fresh element loses the unmanaged probe attribute'
   ).toBeVisible()
 }
 
@@ -269,7 +271,7 @@ async function driveThroughDocReset(
   return { vueNodes, send }
 }
 
-async function driveRunTurnThroughRun(page: Page): Promise<{
+async function driveRunTurnDroppingEveryCatchUpAfterReset(page: Page): Promise<{
   vueNodes: VueNodeHelpers
   setDropCatchUp: (value: boolean) => void
 }> {
@@ -289,14 +291,14 @@ async function driveRunTurnThroughRun(page: Page): Promise<{
   })
 
   await page.clock.install()
-  await page.clock.fastForward(15_386)
+  await page.clock.fastForward(REPORTED_RUN_DURATION_MS)
   send({
     type: 'agent_tool_call',
     data: {
       tool_call_id: 'call-wait',
       tool_name: 'wait_for_job',
       status: 'success',
-      duration_ms: 15_386,
+      duration_ms: REPORTED_RUN_DURATION_MS,
       thread_id: THREAD_ID,
       message_id: MESSAGE_ID
     }
@@ -351,7 +353,8 @@ test.describe(
     test('keeps the two-node canvas through a run whose post-reset catch-up never arrives', async ({
       page
     }) => {
-      const { vueNodes } = await driveRunTurnThroughRun(page)
+      const { vueNodes } =
+        await driveRunTurnDroppingEveryCatchUpAfterReset(page)
 
       await expect(vueNodes.getNodeLocator('1')).toBeVisible()
       await expect(vueNodes.getNodeLocator('2')).toBeVisible()
@@ -363,10 +366,13 @@ test.describe(
     test('recovers once the passive stale-probe forces a real resubscribe', async ({
       page
     }) => {
-      const { vueNodes, setDropCatchUp } = await driveRunTurnThroughRun(page)
+      const { vueNodes, setDropCatchUp } =
+        await driveRunTurnDroppingEveryCatchUpAfterReset(page)
 
       setDropCatchUp(false)
-      await page.clock.fastForward(STALE_AFTER_MS - 15_386 + 1_000)
+      await page.clock.fastForward(
+        STALE_AFTER_MS - REPORTED_RUN_DURATION_MS + 1_000
+      )
       await expect(
         vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))
       ).toBeVisible()
@@ -380,8 +386,10 @@ test.describe(
     }) => {
       const { vueNodes } = await driveRunTurnThroughTransientCatchUpDrop(page)
 
-      await page.clock.install()
-      await page.clock.fastForward(SUBSCRIBE_CATCHUP_GRACE_MS + 1_000)
+      await test.step('advance only past the catch-up grace window, far short of the stale-probe budget', async () => {
+        await page.clock.install()
+        await page.clock.fastForward(SUBSCRIBE_CATCHUP_GRACE_MS + 1_000)
+      })
 
       await expect(
         vueNodes.getNodeLocator(String(RESET_LINEAGE_NODE_ID))

@@ -129,7 +129,10 @@ describe('consoleErrorLedger', () => {
       'Failed to load resource: the server responded with a status of 404 () http://host/example.png',
       'boom'
     ]
-    expect(unallowlistedErrors('Some-Future-Pack', errors)).toEqual(errors)
+    expect(
+      unallowlistedErrors('Some-Future-Pack', errors),
+      'the 404 matches an Impact pattern, but a pack with no ledger filters nothing'
+    ).toEqual(errors)
   })
 
   it('matches only the observed bare-backend resource requests', () => {
@@ -177,10 +180,12 @@ describe('consoleErrorLedger', () => {
       unallowlistedErrorsForPacks(
         ['ComfyUI-Impact-Pack', 'ComfyUI-KJNodes'],
         [...kjErrors, 'boom']
-      )
+      ),
+      'owning pack in scope: its errors are ledgered'
     ).toEqual(['boom'])
     expect(
-      unallowlistedErrorsForPacks(['ComfyUI-Impact-Pack'], kjErrors)
+      unallowlistedErrorsForPacks(['ComfyUI-Impact-Pack'], kjErrors),
+      'owning pack absent: a pack outside the sweep corpus cannot vouch for the error'
     ).toEqual(kjErrors)
   })
 

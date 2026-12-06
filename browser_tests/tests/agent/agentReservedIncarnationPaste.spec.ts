@@ -11,7 +11,7 @@ test.describe(
       humanOpsHost: 'apply'
     })
 
-    test('adding the node creates a host-accepted visible node', async ({
+    test('adding a node whose snapshot carries the reserved __incarnation key creates a host-accepted visible node', async ({
       agentConversation,
       page
     }) => {

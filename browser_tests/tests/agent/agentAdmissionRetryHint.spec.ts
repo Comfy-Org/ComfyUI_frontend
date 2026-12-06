@@ -32,9 +32,10 @@ test.describe('In-App Agent admission denials', { tag: '@cloud' }, () => {
     })
 
     await test.step('surface the denial without a retry hint', async () => {
-      await expect(panel.getByRole('alert')).toHaveText(
-        MANUAL_BLOCK_ADMISSION_MESSAGE
-      )
+      await expect(
+        panel.getByRole('alert'),
+        'exactly the server message: no sendFailed prefix, no paywall framing, no Retry-After hint'
+      ).toHaveText(MANUAL_BLOCK_ADMISSION_MESSAGE)
     })
   })
 })

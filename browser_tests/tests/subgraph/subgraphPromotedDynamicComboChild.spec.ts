@@ -6,7 +6,7 @@ import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
 
 test.describe(
-  'Promoted dynamic combo child widget',
+  'Promoted dynamic combo child widget (FE-258)',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {

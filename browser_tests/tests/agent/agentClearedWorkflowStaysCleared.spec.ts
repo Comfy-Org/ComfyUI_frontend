@@ -186,7 +186,10 @@ test.describe(
       await topbar.getTab(0).click()
       await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
       await expect
-        .poll(() => agentConversation.subscribeCount())
+        .poll(() => agentConversation.subscribeCount(), {
+          message:
+            "returning re-subscribes the follower, replaying the bound document over the tab's snapshot; at least one more, since the blank tab may still subscribe late"
+        })
         .toBeGreaterThanOrEqual(subscribes + 1)
 
       await expect

@@ -4,6 +4,9 @@ import type { Page, Route } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
+const FOLDER_ICON_INDEX = 1
+const BLUE_COLOR_INDEX = 1
+
 const bookmarksSettingId = 'Comfy.NodeLibrary.Bookmarks.V2'
 const bookmarksCustomizationSettingId =
   'Comfy.NodeLibrary.BookmarksCustomization'
@@ -132,7 +135,10 @@ test.describe('Node library sidebar', () => {
       .click()
 
     await expectBookmarks(comfyPage, ['KSamplerAdvanced'])
-    await expect(tab.getNode('KSampler (Advanced)')).toHaveCount(2)
+    await expect(
+      tab.getNode('KSampler (Advanced)'),
+      'the bookmark adds a same-named node to the tree'
+    ).toHaveCount(2)
 
     await tab.getBookmarkedNode('KSampler (Advanced)').hover()
     await expect(tab.nodePreview).toBeVisible()
@@ -270,12 +276,12 @@ test.describe('Node library sidebar', () => {
       name: 'Customize Folder'
     })
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
-    await iconGroup.getByRole('button').nth(1).click()
+    await iconGroup.getByRole('button').nth(FOLDER_ICON_INDEX).click()
     const colorGroup = dialog
       .getByText('Color')
       .locator('..')
       .getByRole('group')
-    await colorGroup.getByRole('button').nth(1).click()
+    await colorGroup.getByRole('button').nth(BLUE_COLOR_INDEX).click()
     await dialog.getByRole('button', { name: 'Confirm' }).click()
     await comfyPage.nextFrame()
     await expectBookmarkCustomization(comfyPage, {
@@ -290,7 +296,9 @@ test.describe('Node library sidebar', () => {
     )
   })
 
-  test('Can customize icon (default field)', async ({ comfyPage }) => {
+  test('Can customize icon without saving the default color', async ({
+    comfyPage
+  }) => {
     await comfyPage.settings.setSetting(bookmarksSettingId, ['foo/'])
     const tab = comfyPage.menu.nodeLibraryTab
     await expect(tab.getFolder('foo')).toBeVisible()
@@ -300,7 +308,7 @@ test.describe('Node library sidebar', () => {
       name: 'Customize Folder'
     })
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
-    await iconGroup.getByRole('button').nth(1).click()
+    await iconGroup.getByRole('button').nth(FOLDER_ICON_INDEX).click()
     await dialog.getByRole('button', { name: 'Confirm' }).click()
     await comfyPage.nextFrame()
     await expectBookmarkCustomization(comfyPage, {
@@ -338,7 +346,7 @@ test.describe('Node library sidebar', () => {
       .click({ position: { x: 10, y: 10 } })
 
     const iconGroup = dialog.getByText('Icon').locator('..').getByRole('group')
-    await iconGroup.getByRole('button').nth(1).click()
+    await iconGroup.getByRole('button').nth(FOLDER_ICON_INDEX).click()
     await dialog.getByRole('button', { name: 'Confirm' }).click()
     await comfyPage.nextFrame()
 

@@ -26,7 +26,7 @@ interface AuditResult {
   >
   deltaRecalcsPct: number
   deltaLayoutsPct: number
-  visuallyBroken: boolean
+  screenshotBytesDiffer: boolean
 }
 
 function formatPctDelta(value: number): string {
@@ -215,7 +215,8 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
       )
 
       const containScreenshot = await comfyPage.page.screenshot()
-      const visuallyBroken = !baselineScreenshot.equals(containScreenshot)
+      const screenshotBytesDiffer =
+        !baselineScreenshot.equals(containScreenshot)
 
       await comfyPage.page.evaluate((sel: string) => {
         document.querySelectorAll(sel).forEach((el) => {
@@ -246,7 +247,7 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
           withContain.styleRecalcs
         ),
         deltaLayoutsPct: pctChange(baseline.layouts, withContain.layouts),
-        visuallyBroken
+        screenshotBytesDiffer
       })
     }
 
@@ -268,7 +269,7 @@ test.describe('CSS Containment Audit', { tag: ['@audit'] }, () => {
         const score = String(Math.round(r.candidate.score)).padStart(5)
         const dr = formatPctDelta(r.deltaRecalcsPct)
         const dl = formatPctDelta(r.deltaLayoutsPct)
-        const vis = r.visuallyBroken ? 'DIFF' : 'OK'
+        const vis = r.screenshotBytesDiffer ? 'DIFF' : 'OK'
         console.log(
           `  ${String(i + 1).padStart(2)}  | ${sel} | ${sub} | ${score} | ${dr.padStart(10)} | ${dl.padStart(10)} | ${vis}`
         )

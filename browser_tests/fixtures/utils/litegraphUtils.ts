@@ -570,15 +570,18 @@ export class NodeReference {
       }, graphIdBefore)
     }
 
+    const clearSelection = () =>
+      this.comfyPage.canvasOps.mouseClickAt({ x: 250, y: 250 })
+
     await expect(async () => {
-      await this.comfyPage.canvasOps.mouseClickAt({ x: 250, y: 250 })
+      await clearSelection()
 
       await this.comfyPage.canvasOps.mouseClickAt(subgraphButtonPos)
 
       if (await checkEnteredNewSubgraph()) return
 
       for (const position of clickPositions) {
-        await this.comfyPage.canvasOps.mouseClickAt({ x: 250, y: 250 })
+        await clearSelection()
 
         await this.comfyPage.canvasOps.mouseDblclickAt(position)
 

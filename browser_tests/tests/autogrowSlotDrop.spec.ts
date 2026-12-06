@@ -38,10 +38,13 @@ test.describe('Autogrow slot drop', () => {
     )
     await comfyPage.nextFrame()
 
-    expect(await maskIn.getLink()).toBeNull()
+    expect(await maskIn.getLink(), 'MASK cannot take an IMAGE link').toBeNull()
     const destinationLink = await (
       await target.getInput(destinationIndex)
     ).getLink()
-    expect(destinationLink?.origin_id).toBe(source.id)
+    expect(
+      destinationLink?.origin_id,
+      'the drop fell back to the free, compatible destination slot'
+    ).toBe(source.id)
   })
 })

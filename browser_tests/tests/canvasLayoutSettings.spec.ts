@@ -40,8 +40,8 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
       await note.dragBy(DRAG_DELTA, { modifiers: ['Shift'] })
 
       const after = await note.getProperty<[number, number]>('pos')
-      expect(after[0]).toBe(600)
-      expect(after[1]).toBe(300)
+      expect(after[0], 'raw x 550 rounded to the nearest 100').toBe(600)
+      expect(after[1], 'raw y 330 rounded to the nearest 100').toBe(300)
     })
 
     test('grid size determines the snap multiple', async ({ comfyPage }) => {
@@ -51,8 +51,8 @@ test.describe('Canvas layout settings', { tag: '@canvas' }, () => {
       await note.dragBy(DRAG_DELTA, { modifiers: ['Shift'] })
 
       const after = await note.getProperty<[number, number]>('pos')
-      expect(after[0]).toBe(550)
-      expect(after[1]).toBe(350)
+      expect(after[0], 'raw x 550 rounded to the nearest 50').toBe(550)
+      expect(after[1], 'raw y 330 rounded to the nearest 50').toBe(350)
     })
 
     test('drag without shift bypasses snap regardless of grid size', async ({

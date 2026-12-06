@@ -42,7 +42,10 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
     await agentPanel.scrollAssetsToEnd()
     await expect(agentPanel.attachmentChips.last()).toBeInViewport({ ratio: 1 })
     await expect(agentPanel.sendButton).toBeEnabled()
-    await expect(agentPanel.sendButton).toBeInViewport({ ratio: 1 })
+    await expect(
+      agentPanel.sendButton,
+      'Send is fully visible; a button clipped to a sliver still passes ratio 0'
+    ).toBeInViewport({ ratio: 1 })
 
     await agentPanel.composerAssetSection.hover()
     await page.mouse.wheel(-10000, 0)
@@ -58,8 +61,10 @@ test.describe('Agent composer bulk attachments', { tag: '@cloud' }, () => {
     ).toBeInViewport({ ratio: 1 })
     await expect(agentPanel.sendButton).toBeInViewport({ ratio: 1 })
 
-    await agentPanel.sendButton.click()
-    await expect.poll(() => postedMessages.length).toBe(1)
+    await test.step('send with a click, since Enter posts even when the button is out of reach', async () => {
+      await agentPanel.sendButton.click()
+      await expect.poll(() => postedMessages.length).toBe(1)
+    })
 
     expect(uploadedRefs).toHaveLength(ATTACHMENT_COUNT)
     const postedAttachments: string[] = JSON.parse(

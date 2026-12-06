@@ -499,7 +499,10 @@ export class AssetsSidebarTab extends SidebarTab {
     const before = await this.listViewItems.count()
     await this.stackToggles.nth(index).click()
     await expect
-      .poll(async () => this.listViewItems.count())
+      .poll(async () => this.listViewItems.count(), {
+        message:
+          "the stack's extra outputs load through the job's assets endpoint, which the spec must route"
+      })
       .toBeGreaterThan(before)
   }
 

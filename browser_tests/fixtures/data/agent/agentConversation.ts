@@ -88,14 +88,18 @@ export const zAgentConversationRequest = z.object({
   content: z.string().min(1)
 })
 
-const zAtMs = z.number().int().nonnegative().optional()
+const zMsSinceTurnFirstFrame = z.number().int().nonnegative().optional()
 
 const zResponseEntry = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('event'), event: zRecordedWsEvent, at_ms: zAtMs }),
+  z.object({
+    kind: z.literal('event'),
+    event: zRecordedWsEvent,
+    at_ms: zMsSinceTurnFirstFrame
+  }),
   z.object({
     kind: z.literal('graph_ops'),
     ops: z.array(zGraphOperation).min(1),
-    at_ms: zAtMs
+    at_ms: zMsSinceTurnFirstFrame
   })
 ])
 
