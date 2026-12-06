@@ -4,13 +4,16 @@
     enter-from-class="-translate-y-3 opacity-0"
     enter-to-class="translate-y-0 opacity-100"
   >
-    <div v-if="isVisible" class="pointer-events-none flex w-full justify-end">
+    <div
+      v-if="isVisible"
+      class="pointer-events-none flex w-full max-w-120 justify-end"
+    >
       <div
         role="status"
         data-testid="error-overlay"
         :class="
           cn(
-            'pointer-events-auto relative flex w-fit max-w-120 min-w-80 flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
+            'pointer-events-auto relative flex w-fit max-w-full min-w-[min(20rem,100%)] flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
             hasError ? 'border-l-destructive' : 'border-l-warning'
           )
         "
@@ -47,7 +50,7 @@
           </p>
         </div>
 
-        <div class="flex w-full items-center justify-end gap-2 pt-2">
+        <div class="flex w-full flex-wrap items-center justify-end gap-2 pt-2">
           <Button
             variant="textonly"
             size="sm"

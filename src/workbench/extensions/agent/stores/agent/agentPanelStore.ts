@@ -8,6 +8,7 @@ import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 import {
+  CENTER_PANEL_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH
 } from '@/constants/splitterConstants'
@@ -296,19 +297,28 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH)
   )
 
-  /**
-   * The rendered width. Narrowing the window clamps it; widening restores the
-   * width the user asked for, so a maximized panel never leaves the viewport.
-   */
-  const width = computed(() =>
-    Math.min(
-      maxWidth.value,
-      maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value
-    )
+  const hasReservedSidePanel = computed(
+    () => reservedWorkspaceWidth.value > SIDE_TOOLBAR_WIDTH
   )
+
+  const maxDockedWidth = computed(() =>
+    hasReservedSidePanel.value
+      ? clamp(
+          windowWidth.value -
+            reservedWorkspaceWidth.value -
+            CENTER_PANEL_MIN_WIDTH,
+          PANEL_MIN_WIDTH,
+          PANEL_MAX_WIDTH
+        )
+      : PANEL_MAX_WIDTH
+  )
+
   const requestedWidth = computed(() =>
-    maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value
+    maximized.value
+      ? maxDockedWidth.value
+      : Math.min(draggedWidth.value, maxDockedWidth.value)
   )
+  const width = computed(() => Math.min(maxWidth.value, requestedWidth.value))
   const isOverlay = computed(
     () =>
       windowWidth.value <= requestedWidth.value + reservedWorkspaceWidth.value
@@ -625,6 +635,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     cancelFundsRechecks,
     hasPendingFundsRecheck,
     width,
+    maxDockedWidth,
     requestedWidth,
     isOverlay,
     isMaximized,

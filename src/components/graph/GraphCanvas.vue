@@ -93,11 +93,12 @@
       <PromptPanel v-else-if="promptPanelStore.isPromptViewShown" />
       <PropertiesPanel v-else />
     </template>
-    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor }">
+    <template v-if="showUI" #agent-panel="{ hasOpaqueNeighbor, dockSide }">
       <component
         :is="DockedAgentPanel"
         v-if="agentDocked && !linearMode"
         :has-opaque-neighbor="hasOpaqueNeighbor"
+        :dock-side="dockSide"
       />
     </template>
     <template #graph-canvas-panel>

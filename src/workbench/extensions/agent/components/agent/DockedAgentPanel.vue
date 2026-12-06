@@ -3,14 +3,17 @@
     <div
       v-if="docked"
       data-testid="docked-agent-panel"
+      :data-dock-side="dockSide"
       role="complementary"
       aria-labelledby="agent-panel-title"
       :class="
         cn(
-          'docked-agent-panel pointer-events-auto shrink-0 overflow-hidden [anchor-name:--docked-agent-panel]',
+          'docked-agent-panel pointer-events-auto max-w-full shrink-0 overflow-hidden',
+          dockLayout.anchor,
           isOverlay
-            ? 'fixed inset-y-0 right-0 z-panel max-w-full bg-background shadow-lg'
-            : 'relative h-full'
+            ? 'fixed inset-y-0 z-panel bg-background shadow-lg'
+            : 'relative h-full',
+          isOverlay && dockLayout.overlayEdge
         )
       "
       :style="{ width: `${panelWidth}px` }"
@@ -18,7 +21,13 @@
       <div
         v-if="!isOverlay"
         data-testid="agent-panel-resize-handle"
-        class="absolute top-0 left-0 z-10 h-full w-[5px] cursor-col-resize transition-colors delay-300 duration-200 hover:bg-primary data-[resizing=true]:bg-primary"
+        :data-handle-side="dockLayout.handleSide"
+        :class="
+          cn(
+            'absolute top-0 z-10 h-full w-[5px] cursor-col-resize transition-colors delay-300 duration-200 hover:bg-primary data-[resizing=true]:bg-primary',
+            dockLayout.handleEdge
+          )
+        "
         :data-resizing="isResizing"
         @pointerdown="onResizeStart"
         @lostpointercapture="isResizing = false"
@@ -28,7 +37,8 @@
         :class="
           cn(
             'size-full p-2',
-            hasOpaqueNeighbor && 'border-l border-border bg-background'
+            hasOpaqueNeighbor && 'border-border bg-background',
+            hasOpaqueNeighbor && dockLayout.neighborBorder
           )
         "
       >
@@ -132,10 +142,29 @@ function retryMount(): void {
   mountAttempt.value++
 }
 
-/** Set by the parent that lays out both this panel and its left neighbour. */
-const { hasOpaqueNeighbor = false } = defineProps<{
+const DOCK_SIDE_LAYOUT = {
+  left: {
+    anchor: '',
+    overlayEdge: 'left-0',
+    handleEdge: 'right-0',
+    handleSide: 'right',
+    neighborBorder: 'border-r'
+  },
+  right: {
+    anchor: '[anchor-name:--docked-agent-panel]',
+    overlayEdge: 'right-0',
+    handleEdge: 'left-0',
+    handleSide: 'left',
+    neighborBorder: 'border-l'
+  }
+} as const
+
+const { hasOpaqueNeighbor = false, dockSide = 'right' } = defineProps<{
   hasOpaqueNeighbor?: boolean
+  dockSide?: 'left' | 'right'
 }>()
+
+const dockLayout = computed(() => DOCK_SIDE_LAYOUT[dockSide])
 
 const agentPanelStore = useAgentPanelStore()
 const {
@@ -152,7 +181,7 @@ const panelWidth = computed(() =>
   )
 )
 useWorkspaceInsetRight(() =>
-  docked.value && !isOverlay.value ? width.value : 0
+  docked.value && !isOverlay.value && dockSide === 'right' ? width.value : 0
 )
 const agentRunModeStore = useAgentRunModeStore()
 
@@ -177,7 +206,15 @@ function onResizeStart(e: PointerEvent): void {
 
 useEventListener(document, 'pointermove', (e: PointerEvent) => {
   if (!isResizing.value) return
-  agentPanelStore.setWidth(resizeStartWidth + (resizeStartX - e.clientX))
+  const delta =
+    dockSide === 'left' ? e.clientX - resizeStartX : resizeStartX - e.clientX
+  const nextWidth = Math.min(
+    resizeStartWidth + delta,
+    agentPanelStore.maxDockedWidth
+  )
+  if (nextWidth !== agentPanelStore.width) {
+    agentPanelStore.setWidth(nextWidth)
+  }
 })
 
 function stopResizing(): void {

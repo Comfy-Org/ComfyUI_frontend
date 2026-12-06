@@ -263,4 +263,74 @@ describe('pixel panel sizing', () => {
     expect(localStorage.getItem('left')).toBe('550')
     expect(localStorage.getItem('other')).toBe('300')
   })
+
+  it('resizes side panels when reserved center width grows and restores them when it shrinks', async () => {
+    const total = ref(1200)
+    const reservedWidth = ref(160)
+    render({
+      components: { SplitterGroup, SplitterPanel, SplitterResizeHandle },
+      setup() {
+        const sizing = usePanelSizing(
+          [
+            {
+              id: 'left',
+              storageKey: 'left',
+              visible: true,
+              minWidth: 312,
+              defaultWidth: () => 400
+            },
+            {
+              id: 'right',
+              storageKey: 'right',
+              visible: true,
+              minWidth: 240,
+              defaultWidth: () => 360
+            }
+          ],
+          total,
+          reservedWidth
+        )
+        const layout = ref<number[]>([])
+        return { ...sizing, total, layout }
+      },
+      template: `
+        <SplitterGroup @layout="layout = $event">
+          <SplitterPanel id="left" :order="1" :ref="panelRefs.first" :min-size="312 / total * 100" :default-size="panelPercentages[0]" />
+          <SplitterResizeHandle />
+          <SplitterPanel :order="2" :min-size="160 / total * 100" :default-size="panelPercentages[1]" />
+          <SplitterResizeHandle />
+          <SplitterPanel id="right" :order="3" :ref="panelRefs.last" :min-size="240 / total * 100" :default-size="panelPercentages[2]" />
+        </SplitterGroup>
+        <output data-testid="layout">{{ layout }}</output>
+      `
+    })
+
+    await expect
+      .poll(() => JSON.parse(screen.getByTestId('layout').textContent))
+      .toEqual([
+        expect.closeTo((400 / 1200) * 100, 1),
+        expect.closeTo((440 / 1200) * 100, 1),
+        expect.closeTo((360 / 1200) * 100, 1)
+      ])
+
+    reservedWidth.value = 580
+    await expect
+      .poll(() => JSON.parse(screen.getByTestId('layout').textContent))
+      .toEqual([
+        expect.closeTo(((312 + (88 * 68) / 208) / 1200) * 100, 1),
+        expect.closeTo((580 / 1200) * 100, 1),
+        expect.closeTo(((240 + (120 * 68) / 208) / 1200) * 100, 1)
+      ])
+    expect(localStorage.getItem('left')).toBe('400')
+    expect(localStorage.getItem('right')).toBe('360')
+
+    reservedWidth.value = 160
+    await expect
+      .poll(() => JSON.parse(screen.getByTestId('layout').textContent))
+      .toEqual([
+        expect.closeTo((400 / 1200) * 100, 1),
+        expect.closeTo((440 / 1200) * 100, 1),
+        expect.closeTo((360 / 1200) * 100, 1)
+      ])
+  })
 })
