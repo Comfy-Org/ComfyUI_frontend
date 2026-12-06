@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { uniqBy } from 'es-toolkit'
+import { sortBy, uniqBy } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -8,7 +8,7 @@ import Tag from '@comfyorg/design-system/chip/Tag'
 
 import type { PromptVariableSample } from './promptComposition'
 import { promptTokenColors } from './promptEditorUi'
-import type { PromptToken } from './promptReferenceFormats'
+import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
 const {
   tokens,
@@ -27,6 +27,15 @@ const emit = defineEmits<{
   add: []
 }>()
 const { t } = useI18n()
+const kindOrder: PromptTokenKind[] = [
+  'variable',
+  'image',
+  'video',
+  'audio',
+  'subject',
+  'object',
+  'control'
+]
 
 function describeIssue(token: PromptToken) {
   if (!token.issue) return undefined
@@ -51,24 +60,28 @@ function create(reference: { variableId?: string }) {
   if (reference.variableId) emit('create', reference.variableId)
 }
 
+function toReference(token: PromptToken) {
+  return {
+    ...token,
+    label:
+      variables.find((variable) => variable.id === token.variableId)?.label ??
+      token.text,
+    issue: describeIssue(token),
+    marker: token.issue
+      ? 'icon-[lucide--circle-alert] size-3.5 text-destructive'
+      : 'size-2 shrink-0 rounded-full',
+    markerStyle: token.issue
+      ? undefined
+      : { backgroundColor: promptTokenColors[token.kind] },
+    activatable: !!token.variableId && !token.issue,
+    creatable: token.issue === 'missingVariable'
+  }
+}
+
 const references = computed(() =>
-  uniqBy(tokens, (token) => token.text).map((token) => {
-    return {
-      ...token,
-      label:
-        variables.find((variable) => variable.id === token.variableId)?.label ??
-        token.text,
-      issue: describeIssue(token),
-      marker: token.issue
-        ? 'icon-[lucide--circle-alert] size-3.5 text-destructive'
-        : 'size-2 shrink-0 rounded-full',
-      markerStyle: token.issue
-        ? undefined
-        : { backgroundColor: promptTokenColors[token.kind] },
-      activatable: !!token.variableId && !token.issue,
-      creatable: token.issue === 'missingVariable'
-    }
-  })
+  sortBy(uniqBy(tokens, (token) => token.text).map(toReference), [
+    (reference) => kindOrder.indexOf(reference.kind)
+  ])
 )
 </script>
 
@@ -113,6 +126,7 @@ const references = computed(() =>
       label=""
       shape="rounded"
       interactive
+      class="size-6 gap-0 px-0"
       :aria-label="t('promptComposition.addVariable')"
       @click="emit('add')"
     >

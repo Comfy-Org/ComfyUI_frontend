@@ -37,6 +37,24 @@ function renderWidget(initial = '{"text":"cup","variables":[]}') {
   return { value, widgetId }
 }
 
+describe('prompt composition references', () => {
+  it('groups reference chips by type in prompt order', () => {
+    renderWidget(
+      JSON.stringify({
+        text: '<Video 3> <d>hi</d> <Picture 2> [[b]] <Video 2> [[a]] <Picture 1>',
+        referenceFormat: 'minimax-h3',
+        variables: [
+          { id: 'a', label: 'Alpha', value: '' },
+          { id: 'b', label: 'Beta', value: '' }
+        ]
+      })
+    )
+    expect(screen.getByLabelText('References in this prompt').textContent).toBe(
+      'BetaAlpha<Picture 2><Picture 1><Video 3><Video 2><d></d>'
+    )
+  })
+})
+
 describe('prompt composition widget recovery', () => {
   it.for([
     { browser: 'Chromium and Firefox', event: { isComposing: true } },
