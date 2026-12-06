@@ -8248,7 +8248,44 @@ describe('useAgentSession (v1 composition root)', () => {
     session.start()
     await session.sendMessage('explain', undefined, tags)
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
-    expect(body.selection).toEqual({ node_ids: ['5', '6'] })
+    // node_ids must carry the locator-qualified id, not the bare (subgraph-local)
+    // id: two nodes in different subgraphs can share the same bare `id`, so
+    // sending `tag.id` would make the outbound selection ambiguous. PM-680.
+    expect(body.selection).toEqual({
+      node_ids: ['5', '00000000-0000-0000-0000-000000000001:6']
+    })
+  })
+
+  it('(h2b) sends subgraph nodes qualified and root nodes by their raw id', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const remappedId = 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
+    const tags: SelectedNode[] = [
+      {
+        id: '3',
+        locatorId: createNodeLocatorId(null, toNodeId('3')),
+        title: 'Root node'
+      },
+      {
+        id: '3',
+        locatorId: createNodeLocatorId(
+          '00000000-0000-0000-0000-000000000002',
+          toNodeId('3')
+        ),
+        title: 'Subgraph node'
+      },
+      {
+        id: remappedId,
+        locatorId: createNodeLocatorId(null, toNodeId(remappedId)),
+        title: 'Inserted node'
+      }
+    ]
+    session.start()
+    await session.sendMessage('explain', undefined, tags)
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.selection).toEqual({
+      node_ids: ['3', '00000000-0000-0000-0000-000000000002:3', remappedId]
+    })
   })
 
   it('(h2b) identifies the workflow that owns the selected nodes', async () => {
