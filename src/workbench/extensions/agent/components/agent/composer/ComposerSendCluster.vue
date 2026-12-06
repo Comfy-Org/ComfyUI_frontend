@@ -8,6 +8,7 @@ import ComposerModelRunControl from './ComposerModelRunControl.vue'
 const {
   editing,
   showStop,
+  showSeparateStop = false,
   tooltip,
   label,
   shortcut,
@@ -18,6 +19,7 @@ const {
 } = defineProps<{
   editing: boolean
   showStop: boolean
+  showSeparateStop?: boolean
   tooltip: string
   label: string
   shortcut?: string
@@ -30,6 +32,7 @@ const {
 const emit = defineEmits<{
   cancelEdit: []
   primary: []
+  stop: []
 }>()
 
 const { t } = useI18n()
@@ -48,6 +51,21 @@ const { t } = useI18n()
       @click="emit('cancelEdit')"
     >
       {{ t('agent.queue.cancelEdit') }}
+    </Button>
+    <Button
+      v-if="showSeparateStop"
+      :tooltip="t('agent.stop')"
+      type="button"
+      variant="secondary"
+      size="icon"
+      :aria-label="t('agent.stop')"
+      @click="emit('stop')"
+    >
+      <i-lucide:square class="size-4" />
+      <template #tooltip>
+        {{ t('agent.stop') }}
+        <span class="ml-1 opacity-50">{{ t('agent.stopShortcut') }}</span>
+      </template>
     </Button>
     <Button
       :tooltip

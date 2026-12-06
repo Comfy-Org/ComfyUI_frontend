@@ -168,6 +168,13 @@ const showStop = computed(
       openingChat)
 )
 
+// The primary button turns into Send whenever the draft can be sent, so a
+// follow-up can be queued with Enter. Keep a separate Stop beside it so the
+// running turn can still be interrupted without clearing the draft.
+const showSeparateStop = computed(
+  () => running.value && !showStop.value && !openingChat
+)
+
 const editorRef =
   useTemplateRef<InstanceType<typeof InlinePromptEditor>>('editorRef')
 watch(
@@ -559,6 +566,11 @@ const primaryActionShortcut = computed(() =>
   showStop.value ? t('agent.stopShortcut') : undefined
 )
 
+function onSeparateStop(): void {
+  if (openingChat || !running.value) return
+  emit('stop', 'button')
+}
+
 function onPrimaryAction(): void {
   if (openingChat) return
   if (showStop.value) emit('stop', 'button')
@@ -898,6 +910,7 @@ defineExpose({
           <ComposerSendCluster
             :editing
             :show-stop="showStop"
+            :show-separate-stop="showSeparateStop"
             :tooltip="primaryActionTooltip"
             :label="primaryActionLabel"
             :shortcut="primaryActionShortcut"
@@ -907,6 +920,7 @@ defineExpose({
             :disabled="primaryActionDisabled"
             @cancel-edit="promptQueue.cancelEdit()"
             @primary="onPrimaryAction"
+            @stop="onSeparateStop"
           />
         </div>
       </div>

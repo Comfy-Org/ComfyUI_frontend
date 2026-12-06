@@ -877,6 +877,38 @@ describe('Composer', () => {
     expect(emitted().stop).toBeUndefined()
   })
 
+  it('keeps a separate Stop beside Send while running with a draft, so the turn can still be interrupted', async () => {
+    const { emitted } = mount({ streaming: true })
+    await userEvent.type(screen.getByRole('textbox'), 'stop')
+
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    const stop = screen.getByRole('button', { name: 'Stop' })
+    await userEvent.click(stop)
+
+    expect(emitted().stop).toEqual([['button']])
+    expect(emitted().send).toBeUndefined()
+    expect(screen.getByRole('textbox')).toHaveTextContent('stop')
+  })
+
+  it('still queues a typed draft on Enter while running, even when it reads "stop"', async () => {
+    const { emitted } = mount({ streaming: true })
+    await userEvent.type(screen.getByRole('textbox'), 'stop{Enter}')
+
+    expect(emitted().send).toEqual([['stop', []]])
+    expect(emitted().stop).toBeUndefined()
+  })
+
+  it('shows a single Stop while running with an empty draft and no Stop when idle', async () => {
+    const { rerender } = mount({ streaming: true })
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+
+    await rerender({ streaming: false })
+    await userEvent.type(screen.getByRole('textbox'), 'next')
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+  })
+
   it('keeps Stop available while a workflow reference is saving', async () => {
     const { emitted } = mount({ streaming: true, workflowSelecting: true })
     const stop = screen.getByRole('button', { name: 'Stop' })
