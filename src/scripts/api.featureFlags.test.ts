@@ -215,12 +215,14 @@ describe('API Feature Flags', () => {
     })
 
     it('still delivers mirrored Agent stream frames to a registered listener', () => {
-      void api.init()
+      const socketApi = new ComfyApi({
+        isCloud: false,
+        featureFlagOverride: () => undefined,
+        onFreeMemory: () => {}
+      })
+      void socketApi.init()
       const onDelta = vi.fn()
-      api.addEventListener('agent_message_delta' as never, onDelta)
-      onTestFinished(() =>
-        api.removeEventListener('agent_message_delta' as never, onDelta)
-      )
+      socketApi.addEventListener('agent_message_delta' as never, onDelta)
       const data = { text: 'hi' }
 
       wsEventHandlers['message']({
