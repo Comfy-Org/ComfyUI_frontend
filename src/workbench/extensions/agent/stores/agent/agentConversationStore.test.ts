@@ -3791,7 +3791,7 @@ describe('useAgentConversationStore', () => {
       store.ingest(runApproval('t1', 'turn-1:call-1'))
       expect(store.activeAskOpen).toBe(true)
 
-      store.dismissActiveAsks()
+      store.dismissAsks('th')
       expect(store.activeAskOpen).toBe(false)
       store.startTurn(T2)
       store.retireAsk('turn-1:call-1', { status: 'closed' })
@@ -3807,7 +3807,7 @@ describe('useAgentConversationStore', () => {
       store.startTurn(T1)
       store.ingest(runApproval('t1', 'turn-1:call-1'))
 
-      store.dismissActiveAsks()
+      store.dismissAsks('th')
       store.retireAsk('turn-1:call-1', {
         status: 'answered',
         selected: ['run']
@@ -3831,7 +3831,7 @@ describe('useAgentConversationStore', () => {
         })
       )
       store.ingest(runApproval('t1', 'turn-1:call-1'))
-      const askIds = store.dismissActiveAsks()
+      const askIds = store.dismissAsks('th')
       store.ingest(done('t1'))
 
       store.restoreAsks(askIds, 'th')
@@ -3859,7 +3859,7 @@ describe('useAgentConversationStore', () => {
         text: 'Run it'
       })
       store.ingest(runApproval('t1', 'turn-1:call-1'))
-      const askIds = store.dismissActiveAsks()
+      const askIds = store.dismissAsks('th')
       store.ingest(done('t1'))
       store.setThreadId('th-other')
       store.hydrate([])
@@ -3896,7 +3896,7 @@ describe('useAgentConversationStore', () => {
         expect.objectContaining({ type: 'paused' })
       )
       expect(store.activeAskOpen).toBe(false)
-      expect(store.dismissActiveAsks()).toEqual([])
+      expect(store.dismissAsks('th')).toEqual([])
     })
 
     it('reopens the cards a refused send dismissed, keeping answers another tab gave', () => {
@@ -3919,7 +3919,7 @@ describe('useAgentConversationStore', () => {
           }
         })
       )
-      const askIds = store.dismissActiveAsks()
+      const askIds = store.dismissAsks('th')
       const answered: AskUserResolution = {
         status: 'answered',
         selected: ['run']
@@ -3958,7 +3958,7 @@ describe('useAgentConversationStore', () => {
       })
 
       expect(store.activeAskOpen).toBe(false)
-      expect(store.dismissActiveAsks()).toEqual([])
+      expect(store.dismissAsks('th')).toEqual([])
     })
 
     it('leaves a card whose answer is in flight alone', () => {
@@ -3969,7 +3969,7 @@ describe('useAgentConversationStore', () => {
       store.setAskAnswering('turn-1:call-1', true)
 
       expect(store.activeAskOpen).toBe(false)
-      store.dismissActiveAsks()
+      store.dismissAsks('th')
 
       expect(
         store.messages[0].parts.find((part) => part.type === 'runApproval')
@@ -3985,7 +3985,7 @@ describe('useAgentConversationStore', () => {
       store.startTurn(T2)
 
       expect(store.activeAskOpen).toBe(false)
-      store.dismissActiveAsks()
+      store.dismissAsks('th')
 
       expect(
         store.messages[0].parts.find((part) => part.type === 'runApproval')
@@ -4005,7 +4005,7 @@ describe('useAgentConversationStore', () => {
         store.setThreadId('th')
         store.startTurn(T1)
         store.ingest(runApproval('t1', 'turn-1:call-1'))
-        store.dismissActiveAsks()
+        store.dismissAsks('th')
 
         store.settleTurn({ threadId: 'th', messageId: T1 }, persisted)
 
@@ -4787,7 +4787,7 @@ describe('useAgentConversationStore', () => {
       openTab('workflows/a.json')
       const store = storeWithTurnOn(knownTab('workflows/a.json'), false)
       store.ingest(runApproval('t1', 'ask-1'))
-      const askIds = store.dismissActiveAsks()
+      const askIds = store.dismissAsks('th')
       store.stashActiveTurn()
       store.setThreadId('th-other')
       store.hydrate([])
@@ -4807,7 +4807,7 @@ describe('useAgentConversationStore', () => {
       const store = storeWithTurnOn(knownTab('workflows/a.json'), false)
       store.ingest(runApproval('t1', 'ask-1'))
 
-      const askIds = store.dismissActiveAsks()
+      const askIds = store.dismissAsks('th')
       expect(store.turnTabs).toEqual([
         { path: 'workflows/a.json', awaitingApproval: false }
       ])

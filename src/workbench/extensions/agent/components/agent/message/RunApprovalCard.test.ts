@@ -260,6 +260,29 @@ describe('RunApprovalCard cost estimate telemetry', () => {
     ).not.toHaveBeenCalled()
   })
 
+  it('reports once when a dismissed card is restored with the same estimate', async () => {
+    const { rerender } = renderCard(
+      {
+        status: 'available',
+        estimate: costEstimate({ minCredits: 5, maxCredits: 5, pricedCount: 1 })
+      },
+      true
+    )
+
+    await rerender({
+      part: {
+        type: 'runApproval' as const,
+        askId: 'ask-1',
+        workflowId: BOUND_WORKFLOW_ID,
+        dismissed: false
+      }
+    })
+
+    expect(
+      useTelemetry()!.trackAgentRunCostEstimateShown
+    ).toHaveBeenCalledOnce()
+  })
+
   it.for([
     {
       label: 'nothing is priceable',

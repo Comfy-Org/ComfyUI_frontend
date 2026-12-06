@@ -3536,8 +3536,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     dismissAsk: boolean,
     origin: PendingSendOrigin
   ): string[] {
-    return dismissAsk && conversationStore.isOriginOnScreen(origin)
-      ? conversationStore.dismissActiveAsks()
+    return dismissAsk && origin.kind === 'thread'
+      ? conversationStore.dismissAsks(origin.threadId)
       : []
   }
 

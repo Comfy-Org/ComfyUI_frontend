@@ -18807,11 +18807,17 @@ describe('useAgentSession send across a local agent restart', () => {
     session.stop()
   })
 
-  async function parkedOnLocalApproval(workspaceId?: () => string) {
+  async function parkedOnLocalApproval(
+    workspaceId?: () => string,
+    heldPost: AgentRestClient['postMessage'] = async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-2'
+    })
+  ) {
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
       .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
-      .mockResolvedValue({ thread_id: 'th-1', message_id: 'msg-2' })
+      .mockImplementation(heldPost)
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({
       rest: fakeRest({ postMessage }),
@@ -18879,6 +18885,99 @@ describe('useAgentSession send across a local agent restart', () => {
     expect(postMessage).toHaveBeenCalledOnce()
     expect(heldRunCard()).toBeDefined()
     expect(heldRunCard()).not.toMatchObject({ dismissed: true })
+    session.stop()
+  })
+
+  const cardWaiting = () =>
+    useAgentConversationStore().pendingAskIds.includes('turn-1:call-1')
+
+  it('dismisses the card in the chat it came from when a held send posts after New Chat', async () => {
+    let waitingAtPost: boolean | undefined
+    const { session, status, sending } = await parkedOnLocalApproval(
+      undefined,
+      async () => {
+        waitingAtPost = cardWaiting()
+        return { thread_id: 'th-1', message_id: 'msg-2' }
+      }
+    )
+
+    session.newChat()
+    expect(cardWaiting()).toBe(true)
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(waitingAtPost).toBe(false)
+    session.stop()
+  })
+
+  it('reopens the card and stops offering Send over cards when a held send after New Chat is refused as a turn in progress', async () => {
+    const { session, status, sending } = await parkedOnLocalApproval(
+      undefined,
+      async () => {
+        expect(cardWaiting()).toBe(false)
+        throw new AgentApiError('a turn is already in progress', 409, {
+          error: 'a turn is already in progress for this thread',
+          type: 'TURN_IN_PROGRESS',
+          active_message_id: 'msg-1'
+        })
+      }
+    )
+
+    session.newChat()
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(cardWaiting()).toBe(true)
+    await session.loadThread('th-1')
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: { message: 'Answer the card or press Stop first.' }
+      }
+    })
+    expect(session.sendDismissesAsk.value).toBe(false)
+    session.stop()
+  })
+
+  it('dismisses the card right before a held send posts once the agent is back', async () => {
+    let cardAtPost: unknown
+    const { session, status, sending } = await parkedOnLocalApproval(
+      undefined,
+      async () => {
+        cardAtPost = heldRunCard()
+        return { thread_id: 'th-1', message_id: 'msg-2' }
+      }
+    )
+
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(cardAtPost).toMatchObject({ dismissed: true })
+    session.stop()
+  })
+
+  it('reopens the card when the agent rejects a held send over it', async () => {
+    const { session, status, sending } = await parkedOnLocalApproval(
+      undefined,
+      async () => {
+        expect(heldRunCard()).toMatchObject({ dismissed: true })
+        throw new AgentApiError(
+          'a.pdf is not a file type the agent accepts',
+          422,
+          {
+            type: 'ATTACHMENT_TYPE_NOT_ACCEPTED',
+            rejected: ['a.pdf'],
+            rejected_count: 1
+          }
+        )
+      }
+    )
+
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(heldRunCard()).not.toMatchObject({ dismissed: true })
+    expect(session.sendDismissesAsk.value).toBe(true)
     session.stop()
   })
 

@@ -65,9 +65,9 @@ const costLine = computed(() => {
 
 let reportedEstimate = false
 watch(
-  shownEstimate,
-  (estimate) => {
-    if (!estimate || reportedEstimate || part.dismissed) return
+  [shownEstimate, () => part.dismissed],
+  ([estimate, dismissed]) => {
+    if (!estimate || reportedEstimate || dismissed) return
     reportedEstimate = true
     useTelemetry()?.trackAgentRunCostEstimateShown({
       ask_id: part.askId,

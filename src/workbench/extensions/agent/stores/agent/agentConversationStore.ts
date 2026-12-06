@@ -260,6 +260,17 @@ function markTurnMessages(
   for (const turn of turns) turn.message = withAsksMarked(turn.message, mark)
 }
 
+function dismissibleAskIdsOf(
+  messages: readonly AssistantMessage[],
+  answering: ReadonlySet<string>
+): string[] {
+  return messages.flatMap((message) =>
+    message.parts.flatMap((part) =>
+      isDismissibleAskPart(part, answering) ? [part.askId] : []
+    )
+  )
+}
+
 function pendingAskIdsOf(message: AssistantMessage): string[] {
   return message.parts.flatMap((part) =>
     isPendingAskPart(part) ? [part.askId] : []
@@ -959,27 +970,35 @@ export const useAgentConversationStore = defineStore(
       setAskAnswering(askId, false)
     }
 
-    function markActiveAsks(mark: AskMark): void {
-      const slot = activeSlot.value
-      if (!slot) return
-      const current = messages.value[slot.index]
-      const marked = withAsksMarked(current, mark)
-      if (marked === current) return
-      messages.value = messages.value.map((message, index) =>
-        index === slot.index ? marked : message
-      )
-      slot.transport.markAsks(mark)
+    function liveThreadMessages(owner: string): AssistantMessage[] {
+      const background = [...backgroundTurns.values()]
+        .filter((entry) => entry.threadId === owner && !entry.settled)
+        .map((entry) => entry.message)
+      return owner === threadKey() && activeMessage.value
+        ? [activeMessage.value, ...background]
+        : background
     }
 
-    function dismissActiveAsks(): string[] {
-      const askIds = dismissibleAskIds.value
-      markActiveAsks({ askIds, dismissed: true })
+    function dismissAsks(owner: string): string[] {
+      const askIds = dismissibleAskIdsOf(
+        liveThreadMessages(owner),
+        answeringAskIds.value
+      )
+      if (askIds.length > 0) markThreadAsks(owner, { askIds, dismissed: true })
       return askIds
     }
 
     function restoreAsks(askIds: readonly string[], owner: string): void {
       if (askIds.length === 0) return
-      const mark = { askIds, dismissed: false }
+      markThreadAsks(owner, { askIds, dismissed: false })
+      const retired = retiredAsks.get(owner)
+      for (const askId of askIds) {
+        const resolution = retired?.get(askId)?.resolution
+        if (resolution) retireAsk(askId, resolution, owner)
+      }
+    }
+
+    function markThreadAsks(owner: string, mark: AskMark): void {
       if (owner === threadKey()) {
         messages.value = messages.value.map((message) =>
           withAsksMarked(message, mark)
@@ -996,11 +1015,6 @@ export const useAgentConversationStore = defineStore(
         mark
       )
       markTurnMessages(knownChats.get(owner)?.localTurns ?? [], mark)
-      const retired = retiredAsks.get(owner)
-      for (const askId of askIds) {
-        const resolution = retired?.get(askId)?.resolution
-        if (resolution) retireAsk(askId, resolution, owner)
-      }
     }
 
     type RetiredAsk = { turnId?: TurnId; resolution: AskUserResolution }
@@ -3228,13 +3242,13 @@ export const useAgentConversationStore = defineStore(
 
     const activeMessageId = computed(() => activeMessage.value?.id ?? null)
     const isStreaming = computed(() => activeMessage.value?.streaming ?? false)
-    const dismissibleAskIds = computed(
+    const activeAskOpen = computed(
       () =>
-        activeMessage.value?.parts.flatMap((part) =>
-          isDismissibleAskPart(part, answeringAskIds.value) ? [part.askId] : []
-        ) ?? []
+        dismissibleAskIdsOf(
+          activeMessage.value ? [activeMessage.value] : [],
+          answeringAskIds.value
+        ).length > 0
     )
-    const activeAskOpen = computed(() => dismissibleAskIds.value.length > 0)
 
     function awaitsAnswer(pendingAskIds: readonly string[]): boolean {
       return pendingAskIds.some((askId) => !answeringAskIds.value.has(askId))
@@ -4060,7 +4074,7 @@ export const useAgentConversationStore = defineStore(
       commitAsk,
       hasPendingAskCommit,
       retireAsk,
-      dismissActiveAsks,
+      dismissAsks,
       restoreAsks,
       activeTurnOwnsAsk,
       isAskRetired,
