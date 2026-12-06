@@ -4743,11 +4743,35 @@
     "uploadsInLibrary": "{name} はライブラリにあります | {count} 個のモデルがライブラリにあります"
   },
   "queue": {
+    "failedToClearJobs": "ジョブをクリアできませんでした。もう一度お試しください。",
     "completedIn": "{duration}で完了",
     "downloadedOfTotal": "{total}中{downloaded}",
     "downloadingModel": "{name}をダウンロード中",
     "downloadingModelOf": "{name}をダウンロード中（{index}/{count}）",
     "inQueue": "キューに追加中...",
+    "onHold": "保留中",
+    "heldBudgetUsedUp": "予算を使い切りました",
+    "heldBudgetCheckUnavailable": "予算を確認できなかったため保留中",
+    "held": {
+      "resume": "再開",
+      "select": "ジョブを選択",
+      "selectedCount": "{count} 件選択中",
+      "deselectAll": "すべて選択解除",
+      "resumeSelected": "選択したジョブを再開",
+      "stillOnHold": "ジョブはまだ保留中です",
+      "checkUnavailable": "予算を確認できませんでした。しばらくしてからもう一度お試しください。",
+      "spendDenied": "このワークスペースは現在クレジットを使用できません。クレジットと請求情報を確認してから、再開してください。",
+      "noFreeSlot": "同時に実行中のジョブが多すぎます。実行中のジョブが終了したら再開してください。",
+      "notMoved": "一部のジョブを再開できませんでした。しばらくしてからもう一度お試しください。",
+      "resumeFailed": "ジョブを再開できませんでした。しばらくしてからもう一度お試しください。",
+      "cardTitle": "{n} 件のジョブが保留中 | {n} 件のジョブが保留中",
+      "cardDescription": "保留中のジョブは、予算が引き上げられたり新しい月が始まったりしても、自動的には開始されません。準備ができたら再開してください。",
+      "cardDescriptionNoResume": "保留中のジョブは自動的には開始されません。再開するにはワークスペースの所有者に連絡してください。",
+      "dismiss": "閉じる",
+      "resumeAll": "すべて再開",
+      "resultResumed": "{n} 件のジョブを再開しました。 | {n} 件のジョブを再開しました。",
+      "resultStillHeld": "{n} 件はまだ保留中です。 | {n} 件はまだ保留中です。"
+    },
     "initializingAlmostReady": "初期化中 - まもなく準備完了",
     "jobAddedToQueue": "ジョブがキューに追加されました",
     "jobDetails": {
@@ -4769,6 +4793,7 @@
       "queuePositionValue": "あなたの前に約{count}件のジョブがあります | あなたの前に約{count}件のジョブがあります",
       "queuedAt": "キュー追加日時",
       "report": "報告",
+      "askAgent": "エージェントに質問",
       "timeElapsed": "経過時間",
       "totalGenerationTime": "生成時間合計",
       "workflow": "ワークフロー"
@@ -4792,7 +4817,9 @@
       "openAsWorkflowNewTab": "ワークフローとして新しいタブで開く",
       "openWorkflowNewTab": "ワークフローを新しいタブで開く",
       "removeJob": "ジョブを削除",
-      "reportError": "エラーを報告"
+      "reportError": "エラーを報告",
+      "askAgentAboutFailure": "この失敗についてエージェントに質問",
+      "noWorkflowData": "このジョブをワークフローとして開けませんでした。しばらくしてからもう一度お試しください。"
     },
     "jobQueueing": "ジョブをキューに追加中",
     "onBuild": "{detail} · {build}",
@@ -5831,6 +5858,45 @@
       "runRefusedProjectCap": "このプロジェクトは支出上限に達しています。",
       "runRefusedTitle": "ワークフローは実行されませんでした",
       "runRefusedUserCap": "このワークスペースでの支出上限に達しています。",
+      "budgetRefused": {
+        "workspace": "このワークスペースは今月の予算を使い切りました。{resetDate} から再び実行できます。または、ワークスペースの所有者に連絡して上限を引き上げてもらってください。",
+        "workspaceNoDate": "このワークスペースは今月の予算を使い切りました。ワークスペースの所有者に連絡して上限を引き上げてもらってください。",
+        "user": "このワークスペースでの今月の予算を使い切りました。{resetDate} から再び実行できます。または、ワークスペースの所有者に連絡して上限を引き上げてもらってください。",
+        "userNoDate": "このワークスペースでの今月の予算を使い切りました。ワークスペースの所有者に連絡して上限を引き上げてもらってください。",
+        "apiKey": "使用中の API キーは今月の予算を使い切りました。{resetDate} から再び実行できます。または、ワークスペースの所有者に連絡して上限を引き上げてもらってください。",
+        "apiKeyNoDate": "使用中の API キーは今月の予算を使い切りました。ワークスペースの所有者に連絡して上限を引き上げてもらってください。",
+        "deployment": "このデプロイメントは今月の予算を使い切ったため、一時停止しています。ワークスペースの所有者に連絡して予算を引き上げてもらい、再開してください。",
+        "runningJobsMayStop": "すでに実行中のジョブも、この予算がさらに必要になると停止する場合があります。",
+        "owner": {
+          "workspace": "このワークスペースは今月の予算を使い切りました：{limit} クレジット中 {spent} クレジット。今すぐ実行するには予算を引き上げるか、{resetDate} までお待ちください。",
+          "user": "今月の予算を使い切りました：{limit} クレジット中 {spent} クレジット。今すぐ実行するには上限を引き上げるか、{resetDate} までお待ちください。",
+          "apiKey": "使用中の API キーは今月の予算を使い切りました：{limit} クレジット中 {spent} クレジット。今すぐ実行するには上限を引き上げるか、{resetDate} までお待ちください。",
+          "deployment": "このデプロイメントは今月の予算を使い切りました（{limit} クレジット中 {spent} クレジット）。そのため一時停止しています。予算を引き上げてから、デプロイメントを再開してください。",
+          "creditsDontRaiseBudget": "クレジットを購入しても予算は増えません。",
+          "raiseBudget": "予算を引き上げる",
+          "moreBudgets": "上限に達した予算をあと {n} 件見る | 上限に達した予算をあと {n} 件見る",
+          "ofLimit": "/ {limit} クレジット",
+          "cannotRaise": {
+            "workspace": "このワークスペースは今月の予算を使い切りました：{limit} クレジット中 {spent} クレジット。{resetDate} から再び実行できます。",
+            "user": "今月の予算を使い切りました：{limit} クレジット中 {spent} クレジット。{resetDate} から再び実行できます。",
+            "apiKey": "使用中の API キーは今月の予算を使い切りました：{limit} クレジット中 {spent} クレジット。{resetDate} から再び実行できます。",
+            "deployment": "このデプロイメントは今月の予算を使い切りました（{limit} クレジット中 {spent} クレジット）。そのため一時停止しています。{resetDate} に再開してください。"
+          },
+          "scope": {
+            "workspace": "ワークスペース",
+            "member": "メンバー",
+            "api_key": "API キー",
+            "deployment": "デプロイメント"
+          }
+        },
+        "unavailable": {
+          "body": "現在、予算を確認できませんでした。これはあなたの予算ではなく、こちら側の問題です。",
+          "tryAgain": "再試行",
+          "tryAgainIn": "{seconds} 秒後に再試行"
+        }
+      },
+      "runRefusedGoogleSignInTitle": "無料実行には Google サインインが必要です",
+      "runRefusedGoogleSignIn": "無料の Cloud 実行は、Google でサインインしたアカウントでのみ利用できます。Google でサインインするか、プランを選んで Cloud でワークフローを実行してください。",
       "runRefusedWorkspaceCap": "このワークスペースは支出上限に達しています。"
     },
     "plansLoadFailed": "プランの読み込みに失敗しました",
