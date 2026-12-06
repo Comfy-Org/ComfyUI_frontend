@@ -337,6 +337,6 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 ## Planless checkout links
 
-- `apps/billing-web/src/router.ts` keeps a planless `/v1/checkout` link only for a tab already signed in when the link is routed whose customer has the full-page checkout flag, because the full-page checkout can explain and complete it; everyone else is sent synchronously to plan selection in the host app, as ADR-BILLING-WEB-0038 rule 3 requires.
+- `apps/billing-web/src/router.ts` keeps a planless `/v1/checkout` link only for a tab already signed in when the link is routed whose customer has the full-page checkout flag, because the full-page checkout can explain and complete it; everyone else is sent synchronously to plan selection in the host app, as ADR-BILLING-WEB-0038 rule 3 requires (exception: ADR-BILLING-WEB-0097).
 - While the full-page checkout flag is unanswered the tab stays unbound, and an answer that arrives after a newer navigation does nothing.
 - `/v1/pricing` always sends the customer to the host; plan selection still belongs to host apps, and removing the full-page checkout flag returns planless links to the original rule 3.

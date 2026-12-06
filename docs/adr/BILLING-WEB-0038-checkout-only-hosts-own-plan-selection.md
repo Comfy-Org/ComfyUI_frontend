@@ -6,7 +6,7 @@ Date: 2026-09-27
 
 Accepted
 
-Amended 2026-12-05: rule 3 no longer redirects a planless `/v1/checkout` for a tab already signed in whose customer has the full-page checkout flag. The current rule is in docs/architecture/domains/notes/billing.md.
+Amended by [ADR-BILLING-WEB-0097](BILLING-WEB-0097-full-page-checkout-keeps-planless-checkout-links.md) (rule 3).
 
 ## Context
 
