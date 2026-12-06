@@ -56,7 +56,8 @@ const mockData = vi.hoisted(() => ({
 const baseLgraphNodeMock = {
   hideOutputImages: false,
   isSubgraphNode: () => false,
-  computeSize: (): [number, number] => [140, 26]
+  computeSize: (): [number, number] => [140, 26],
+  title_buttons: []
 }
 const mockNodeEventHandlers = vi.hoisted(
   (): ReturnType<typeof useNodeEventHandlers> => ({
@@ -967,7 +968,7 @@ describe('LGraphNode', () => {
   })
 
   it('ignores widgets advanced only on another surface', () => {
-    mockData.mockLgraphNode = { isSubgraphNode: () => false }
+    mockData.mockLgraphNode = { ...baseLgraphNodeMock }
     const rootGraph: Record<string, unknown> = {
       id: 'graph-test',
       getNodeById: () => mockData.mockLgraphNode,
