@@ -122,6 +122,7 @@ describe('SectionValueControls', () => {
 
     renderSection(graph)
 
+    expect(screen.getByTitle('Up & down')).toHaveTextContent('Up & down')
     expect(
       screen.getByRole('combobox', {
         name: 'Control mode for seed (Up & down)'
