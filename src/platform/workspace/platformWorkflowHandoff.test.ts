@@ -254,7 +254,7 @@ describe('openPlatformWithWorkflow', () => {
     return { id, type: 'Note', widgets_values: [note] }
   }
 
-  it('hands over a long widget text once, by position, at every subgraph depth, and keeps the short named values the builder reads model inputs from', () => {
+  it('hands over a long widget text once, by position, at every subgraph depth, and keeps the named values of every other node', () => {
     const loader = {
       id: 2,
       type: 'LoraLoader',
@@ -299,38 +299,36 @@ describe('openPlatformWithWorkflow', () => {
     })
   })
 
-  it('hands a node holding a long text and a model input over by position only', () => {
-    const promptedLoader = {
-      id: 1,
-      type: 'PromptedLoader',
-      widgets_values: [note, 'model.safetensors'],
-      widgets_values_named: { prompt: note, ckpt_name: 'model.safetensors' }
-    }
-
-    expect(handOver({ nodes: [promptedLoader] })).toEqual({
-      nodes: [
-        {
-          id: 1,
-          type: 'PromptedLoader',
-          widgets_values: [note, 'model.safetensors']
-        }
-      ]
-    })
-  })
-
   it.for([
-    { when: 'the positions lost the text', positional: [] },
-    { when: 'the positions hold it at another slot', positional: [1, note] },
-    { when: 'the positions hold another text', positional: ['short'] }
-  ])('keeps the named copy of a long text when $when', ({ positional }) => {
-    const drifted = {
-      id: 1,
-      type: 'Note',
-      widgets_values: positional,
-      widgets_values_named: { text: note, seed: 1 }
+    {
+      when: 'it has more widgets than the long text',
+      node: {
+        id: 1,
+        type: 'PromptedLoader',
+        widgets_values: [note, 'model.safetensors'],
+        widgets_values_named: { prompt: note, ckpt_name: 'model.safetensors' }
+      }
+    },
+    {
+      when: 'the positions lost the text',
+      node: {
+        id: 1,
+        type: 'Note',
+        widgets_values: [],
+        widgets_values_named: { text: note }
+      }
+    },
+    {
+      when: 'the positions hold another text',
+      node: {
+        id: 1,
+        type: 'Note',
+        widgets_values: ['short'],
+        widgets_values_named: { text: note }
+      }
     }
-
-    expect(handOver({ nodes: [drifted] })).toEqual({ nodes: [drifted] })
+  ])('keeps the named copy of a long text when $when', ({ node }) => {
+    expect(handOver({ nodes: [node] })).toEqual({ nodes: [node] })
   })
 
   it('makes a new nonce for each click', () => {
