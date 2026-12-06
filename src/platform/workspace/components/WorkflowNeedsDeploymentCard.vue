@@ -54,6 +54,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import {
   answersForWorkflow,
   canSwitchTo,
+  inSwitchOrder,
   workflowDeploymentOffer
 } from '@/platform/workspace/workflowDeploymentOffer'
 import type {
@@ -150,13 +151,7 @@ function withCurrentDeployments(
     return listed ? [{ deployment: listed, mark }] : []
   })
   if (!choices.some(canSwitchTo)) return current
-  return {
-    kind: 'switch',
-    choices: [
-      ...choices.filter(canSwitchTo),
-      ...choices.filter((choice) => !canSwitchTo(choice))
-    ]
-  }
+  return { kind: 'switch', choices: inSwitchOrder(choices) }
 }
 
 function confirmedByCheck(saved: WorkflowDeploymentOffer): boolean {

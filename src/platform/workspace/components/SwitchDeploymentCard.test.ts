@@ -173,7 +173,7 @@ describe('SwitchDeploymentCard', () => {
     expect(pick).toHaveBeenCalledWith('dep-staging')
   })
 
-  it('lists the deployments that cannot run it muted, with what each lacks', async () => {
+  it('lists the deployments that cannot run it muted, with what each lacks, and keeps a stopped one that runs it selectable', async () => {
     const { user } = renderCard()
 
     await user.click(screen.getByRole('combobox', { name: 'Run on' }))
@@ -194,10 +194,9 @@ describe('SwitchDeploymentCard', () => {
     expect(screen.getByRole('option', { name: /Paused/ })).toHaveTextContent(
       'Stopped'
     )
-    expect(screen.getByRole('option', { name: /Paused/ })).toHaveAttribute(
-      'aria-disabled',
-      'true'
-    )
+    expect(
+      screen.getByRole('option', { name: /Paused/ })
+    ).not.toHaveAttribute('aria-disabled', 'true')
   })
 
   it('reloads onto the deployment when this browser has already picked it since the page loaded', async () => {
