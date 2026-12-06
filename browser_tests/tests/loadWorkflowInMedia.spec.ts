@@ -1,11 +1,15 @@
 import { expect } from '@playwright/test'
 
+import {
+  workflowJsonFixture,
+  workflowMediaUrl
+} from '@e2e/fixtures/data/workflowMediaDrop'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   routeObjectInfoFromSetupApi,
   setComboInputOptions
 } from '@e2e/fixtures/utils/objectInfo'
-import { assetPath } from '@e2e/fixtures/utils/paths'
+import { assetPath, metadataFixturePath } from '@e2e/fixtures/utils/paths'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
@@ -14,10 +18,8 @@ test.beforeEach(async ({ page }) => {
   await routeObjectInfoFromSetupApi(page, (objectInfo) => {
     setComboInputOptions(objectInfo, 'LoadImage', 'image', ['example.png'])
   })
-  await page.route(
-    'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png',
-    (route) =>
-      route.fulfill({ path: assetPath('workflowInMedia/workflow_itxt.png') })
+  await page.route(workflowMediaUrl, (route) =>
+    route.fulfill({ path: assetPath('workflowInMedia/workflow_itxt.png') })
   )
 })
 
@@ -79,24 +81,73 @@ test.describe(
       })
     })
 
-    const urls = [
-      'https://comfyanonymous.github.io/ComfyUI_examples/hidream/hidream_dev_example.png'
-    ]
-    urls.forEach(async (url) => {
-      test(`Load workflow from URL ${url} (drop from different browser tabs)`, async ({
-        comfyPage
-      }) => {
-        await comfyPage.nodeOps.clearGraph()
-        const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
-        expect(initialNodeCount).toBe(0)
+    test('names a URL-dropped workflow from the filename parameter', async ({
+      comfyPage
+    }) => {
+      await comfyPage.nodeOps.clearGraph()
+      await comfyPage.dragDrop.dragAndDropURL(workflowMediaUrl)
 
-        await comfyPage.dragDrop.dragAndDropURL(url)
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)url-drop-workflow\.json$/)
+      await comfyPage.expectNodeCount(1)
+    })
 
-        await comfyPage.expectNodeCountMinimum(initialNodeCount + 1, {
-          timeout: 15000
+    test('names a URL-dropped Opus workflow without the media extension', async ({
+      comfyPage
+    }) => {
+      const opusUrl = 'https://workflow-drop.example.com/with_metadata.opus'
+      await comfyPage.page.route(opusUrl, (route) =>
+        route.fulfill({
+          path: metadataFixturePath('with_metadata.opus'),
+          contentType: 'audio/ogg'
         })
-        expect(await comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+      )
+
+      await comfyPage.dragDrop.dragAndDropURL(opusUrl)
+
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)with_metadata\.json$/)
+      await comfyPage.expectNodeCount(1)
+    })
+
+    test('keeps same-name URL imports in separate workflows', async ({
+      comfyPage
+    }) => {
+      const workflowJsonUrl = 'https://workflow-drop.example.com/workflow.json'
+      await comfyPage.page.route(workflowJsonUrl, (route) =>
+        route.fulfill({ json: workflowJsonFixture })
+      )
+      await comfyPage.dragDrop.dragAndDropURL(workflowJsonUrl)
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)workflow\.json$/)
+      const firstGraphId = await comfyPage.page.evaluate(
+        () => window.app!.rootGraph.id
+      )
+      await comfyPage.nodeOps.addNode('Note')
+
+      await comfyPage.dragDrop.dragAndDropURL(workflowJsonUrl)
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)workflow \(2\)\.json$/)
+      await comfyPage.expectNodeCount(0)
+      const secondGraphId = await comfyPage.page.evaluate(
+        () => window.app!.rootGraph.id
+      )
+      expect(secondGraphId).not.toBe(firstGraphId)
+      const appConfig = await comfyPage.page.evaluate(
+        () => window.app!.rootGraph.extra.linearData
+      )
+      expect(appConfig).toMatchObject({
+        inputs: [[`${secondGraphId}:3:seed`, 'seed']]
       })
+      await comfyPage.command.executeCommand('Workspace.PreviousOpenedWorkflow')
+      await expect
+        .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+        .toMatch(/(^|\/)workflow\.json$/)
+      await comfyPage.expectNodeCount(1)
     })
 
     test.describe('Image without workflow', () => {

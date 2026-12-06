@@ -4466,6 +4466,31 @@ describe('useWorkflowService', () => {
 
       let current: LoadedComfyWorkflow
 
+      it('creates a separate workflow when a URL drop matches the active path', async () => {
+        current = createModeTestWorkflow({ path: 'workflows/repeat.json' })
+        const separate = createModeTestWorkflow({
+          path: 'workflows/repeat (2).json'
+        })
+        vi.mocked(workflowStore.createNewTemporary).mockReturnValue(separate)
+        vi.mocked(workflowStore.openWorkflow).mockResolvedValue(separate)
+        const data = makeWorkflowData()
+
+        await useWorkflowService().afterLoadNewGraph(
+          'repeat',
+          data,
+          app.rootGraph,
+          undefined,
+          true
+        )
+
+        expect(workflowStore.createNewTemporary).toHaveBeenCalledWith(
+          'repeat.json',
+          data
+        )
+        expect(workflowStore.openWorkflow).toHaveBeenCalledWith(separate)
+        expect(current.changeTracker.reset).not.toHaveBeenCalled()
+      })
+
       it('falls back to the fresh load mode when the initial state is missing', async () => {
         current = createModeTestWorkflow({ path: 'workflows/repeat.json' })
         current.changeTracker.initialState = fromAny<ComfyWorkflowJSON, null>(

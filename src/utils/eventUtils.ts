@@ -23,6 +23,19 @@ function decodedBasename(pathname: string): string {
   }
 }
 
+export function fileNameFromUri(uri: string): string {
+  try {
+    const url = new URL(uri, 'http://localhost')
+    const name =
+      url.searchParams.get('filename') ||
+      decodedBasename(url.pathname) ||
+      url.hostname
+    return name.replace(/[/\\]/g, '_') || 'download'
+  } catch {
+    return 'download'
+  }
+}
+
 function sourceFileName(
   { name, ref }: DroppedFile,
   uri: string,
@@ -41,11 +54,16 @@ function sourceFileName(
 interface FetchDroppedFileOptions {
   signal?: AbortSignal
   nameFromSource?: boolean
+  inferJsonType?: boolean
 }
 
 export async function fetchDroppedFile(
   asset: DroppedFile,
-  { signal, nameFromSource = false }: FetchDroppedFileOptions = {}
+  {
+    signal,
+    nameFromSource = false,
+    inferJsonType = false
+  }: FetchDroppedFileOptions = {}
 ): Promise<File | undefined> {
   const { name, uri } = asset
   if (!uri) return undefined
@@ -56,7 +74,17 @@ export async function fetchDroppedFile(
     const fileName = nameFromSource
       ? sourceFileName(asset, uri, response.url)
       : name
-    return new File([blob], fileName, { type: blob.type })
+    let type = blob.type
+    if (inferJsonType && (!type || type === 'application/octet-stream')) {
+      const source = new URL(response.url || uri, 'http://localhost')
+      if (
+        source.searchParams.get('source')?.endsWith('.json') ||
+        uri.endsWith('.json')
+      ) {
+        type = 'application/json'
+      }
+    }
+    return new File([blob], fileName, { type })
   } catch {
     return undefined
   }
