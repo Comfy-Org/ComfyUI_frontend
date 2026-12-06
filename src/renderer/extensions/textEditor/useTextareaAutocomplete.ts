@@ -3,7 +3,45 @@ import { useEventListener, useResizeObserver } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import type {
+  TextCompletionContext,
+  TextCompletionProvider
+} from '@/platform/extensions/widgetAugmentation'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
+
+function completionRange(
+  value: string,
+  caret: number,
+  trigger: TextCompletionProvider['trigger']
+) {
+  if (trigger) return referenceCompletionRange(value, caret, trigger)
+  const search = (
+    value.slice(0, caret).match(/[^,;\n]+$/)?.[0] ?? ''
+  ).trimStart()
+  return search.length < 2
+    ? undefined
+    : { search, from: caret - search.length, to: caret }
+}
+
+function referenceCompletionRange(
+  value: string,
+  caret: number,
+  trigger: NonNullable<TextCompletionProvider['trigger']>
+) {
+  const before = value.slice(0, caret)
+  const from = before.lastIndexOf(trigger.open)
+  if (from < 0) return
+  const search = before.slice(from + trigger.open.length)
+  if (search.includes(trigger.close) || search.includes('\n')) return
+  const after = value.slice(caret)
+  const end = after.indexOf(trigger.close)
+  const suffix = end < 0 ? '' : after.slice(0, end)
+  const to =
+    end < 0 || suffix.includes('\n') || suffix.includes(trigger.open)
+      ? caret
+      : caret + end + trigger.close.length
+  return { search, from, to }
+}
 
 function caretRectangle(element: HTMLTextAreaElement): DOMRect {
   const mirror = document.createElement('div')
@@ -64,19 +102,27 @@ export function useTextareaAutocomplete({
   element,
   floating,
   enabled,
-  suggest
+  providers,
+  widget
 }: {
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
   enabled: () => boolean
-  suggest: (query: string) => string[]
+  providers: () => readonly (TextCompletionProvider & { key: string })[]
+  widget: () => TextCompletionContext['widget']
 }) {
   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
   const query = shallowRef<{
     value: string
-    from: number
-    to: number
-    matches: string[]
+    caret: number
+    matches: {
+      key: string
+      label: string
+      insert: string
+      detail?: string
+      from: number
+      to: number
+    }[]
   }>()
   const active = ref(0)
   let composing = false
@@ -104,10 +150,29 @@ export function useTextareaAutocomplete({
       close()
       return
     }
-    const to = input.selectionStart
-    const token = input.value.slice(0, to).match(/[^,;\n]+$/)?.[0] ?? ''
-    const search = token.trimStart()
-    const found = search.length < 2 ? [] : suggest(search)
+    const caret = current.start
+    const context = { value: current.value, caret, widget: widget() }
+    const found = providers()
+      .flatMap((provider) => {
+        const range = completionRange(current.value, caret, provider.trigger)
+        if (!range) return []
+        const seen = new Set<string>()
+        return provider.suggest(range.search, context).flatMap((entry) => {
+          const item =
+            typeof entry === 'string' ? { label: entry, insert: entry } : entry
+          if (seen.has(item.insert)) return []
+          seen.add(item.insert)
+          return [
+            {
+              ...item,
+              from: range.from,
+              to: range.to,
+              key: `${provider.key}:${item.insert}`
+            }
+          ]
+        })
+      })
+      .slice(0, 8)
     if (!found.length) {
       close()
       return
@@ -116,8 +181,7 @@ export function useTextareaAutocomplete({
     anchor.value = { getBoundingClientRect: () => rectangle }
     query.value = {
       value: input.value,
-      from: to - search.length,
-      to,
+      caret,
       matches: found
     }
     active.value = 0
@@ -126,12 +190,12 @@ export function useTextareaAutocomplete({
 
   function accept(index: number) {
     const current = query.value
-    const text = current?.matches[index]
-    if (!current || !text) return
+    const match = current?.matches[index]
+    if (!current || !match) return
     edit.replace(
-      { value: current.value, start: current.to, end: current.to },
-      { from: current.from, to: current.to },
-      text
+      { value: current.value, start: current.caret, end: current.caret },
+      { from: match.from, to: match.to },
+      match.insert
     )
     close()
   }
@@ -161,8 +225,8 @@ export function useTextareaAutocomplete({
     const input = element()
     if (
       query.value &&
-      (input?.selectionStart !== query.value.to ||
-        input.selectionEnd !== query.value.to)
+      (input?.selectionStart !== query.value.caret ||
+        input.selectionEnd !== query.value.caret)
     )
       close()
   })
@@ -201,5 +265,5 @@ export function useTextareaAutocomplete({
   )
   watch(enabled, close)
 
-  return { matches, active, floatingStyles, accept, close }
+  return { matches, active, floatingStyles, accept, close, sync }
 }

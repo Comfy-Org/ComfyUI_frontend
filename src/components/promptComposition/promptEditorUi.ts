@@ -1,0 +1,32 @@
+import { getSlotColor } from '@/constants/slotColors'
+
+import type { PromptTokenKind } from './promptReferenceFormats'
+
+export const promptTextareaClass =
+  'resize-y rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input font-mono text-(length:--comfy-textarea-font-size) leading-normal focus-visible:ring'
+
+export function promptHistoryAction(
+  event: KeyboardEvent,
+  { readOnly }: { readOnly: boolean }
+) {
+  if (
+    readOnly ||
+    event.isComposing ||
+    !(event.ctrlKey || event.metaKey) ||
+    event.key.toLowerCase() !== 'z'
+  )
+    return
+  event.preventDefault()
+  event.stopPropagation()
+  return event.shiftKey ? 'redo' : 'undo'
+}
+
+export const promptTokenColors: Record<PromptTokenKind, string> = {
+  variable: getSlotColor('STRING', 'var(--color-gold-500)'),
+  image: getSlotColor('IMAGE', 'var(--color-azure-400)'),
+  video: getSlotColor('VIDEO', 'var(--color-plum-400)'),
+  audio: getSlotColor('AUDIO', 'var(--color-jade-400)'),
+  subject: 'var(--color-magenta-300)',
+  object: getSlotColor('MASK', 'var(--color-ocean-300)'),
+  control: 'var(--muted-foreground)'
+}

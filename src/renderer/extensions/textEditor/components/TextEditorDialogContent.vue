@@ -21,13 +21,15 @@
 
 <script setup lang="ts">
 import type { TextareaHTMLAttributes } from 'vue'
-import { nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { onMounted, useTemplateRef } from 'vue'
 
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
 import TextareaAugmentations from '@/renderer/extensions/textEditor/components/TextareaAugmentations.vue'
 
 defineOptions({ inheritAttrs: false })
+
+import { useTextareaView } from '@/composables/useTextareaView'
 
 const {
   readText,
@@ -46,36 +48,12 @@ const {
 }>()
 
 const textareaRef = useTemplateRef('textareaRef')
-const isComposing = ref(false)
+const { isComposing } = useTextareaView(textareaElement, () => readText())
 
 function textareaElement(): HTMLTextAreaElement | undefined {
   const element: unknown = textareaRef.value?.$el
   return element instanceof HTMLTextAreaElement ? element : undefined
 }
-
-watch(
-  () => readText(),
-  async (text) => {
-    const element = textareaElement()
-    if (!element || isComposing.value || text === element.value) return
-    const view = {
-      start: element.selectionStart,
-      end: element.selectionEnd,
-      direction: element.selectionDirection ?? undefined,
-      scrollTop: element.scrollTop,
-      selectedThrough: element.value.slice(0, element.selectionEnd)
-    }
-    await nextTick()
-    const start = Math.min(view.start, text.length)
-    const isSelectionIntact = text.startsWith(view.selectedThrough)
-    element.setSelectionRange(
-      start,
-      isSelectionIntact ? view.end : start,
-      view.direction
-    )
-    element.scrollTop = view.scrollTop
-  }
-)
 
 onMounted(() => {
   const element = textareaElement()

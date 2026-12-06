@@ -1,0 +1,63 @@
+<script setup lang="ts">
+import { computed, useTemplateRef, watch } from 'vue'
+
+import type { PromptToken } from './promptReferenceFormats'
+import { promptTokenColors } from './promptEditorUi'
+
+const { text, tokens, scrollTop } = defineProps<{
+  text: string
+  tokens: readonly PromptToken[]
+  scrollTop: number
+}>()
+const layer = useTemplateRef('layer')
+const segments = computed(() => {
+  const parts: { key: string; text: string; token?: PromptToken }[] = []
+  let at = 0
+  for (const token of tokens) {
+    parts.push({ key: `text-${at}`, text: text.slice(at, token.from) })
+    parts.push({ key: `token-${token.from}`, text: token.text, token })
+    at = token.to
+  }
+  parts.push({ key: `text-${at}`, text: `${text.slice(at)}\u200b` })
+  return parts
+})
+
+watch(
+  () => scrollTop,
+  (top) => {
+    if (layer.value) layer.value.scrollTop = top
+  },
+  { flush: 'post' }
+)
+
+function tokenStyle(token: PromptToken) {
+  const color = token.issue
+    ? 'var(--destructive)'
+    : promptTokenColors[token.kind]
+  return {
+    backgroundColor: `color-mix(in srgb, ${color} 24%, transparent)`,
+    boxShadow: `inset 0 -2px 0 ${color}`,
+    textDecoration: token.issue ? `underline wavy ${color}` : undefined
+  }
+}
+</script>
+
+<template>
+  <div
+    ref="layer"
+    aria-hidden="true"
+    class="pointer-events-none overflow-hidden wrap-break-word whitespace-pre-wrap text-transparent"
+  >
+    <template v-for="segment in segments" :key="segment.key">
+      <span
+        v-if="segment.token"
+        class="rounded-sm"
+        :data-token-kind="segment.token.kind"
+        :data-token-issue="segment.token.issue"
+        :style="tokenStyle(segment.token)"
+        >{{ segment.text }}</span
+      >
+      <template v-else>{{ segment.text }}</template>
+    </template>
+  </div>
+</template>

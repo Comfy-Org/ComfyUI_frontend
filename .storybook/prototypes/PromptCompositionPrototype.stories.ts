@@ -1,0 +1,45 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, within } from 'storybook/test'
+
+import PromptCompositionPrototype from './PromptCompositionPrototype.vue'
+
+const meta: Meta<typeof PromptCompositionPrototype> = {
+  title: 'Components/Input/PromptCompositionPrototype',
+  component: PromptCompositionPrototype,
+  tags: ['autodocs'],
+  parameters: { layout: 'padded' },
+  args: {
+    readOnly: false,
+    initialText:
+      'A studio photograph of a ceramic cup.\nSoft window light, with room for a headline.',
+    initialVariables: []
+  }
+}
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Default: Story = {}
+
+export const WithReferences: Story = {
+  args: {
+    initialText:
+      'Replace the subject in <Video 1> with [[subject]] from <Picture 1>.\nKeep the original camera movement and <Audio 1>.\n<d>[English] Hello there.</d> <Video 4>',
+    initialReferenceFormat: 'minimax-h3',
+    initialVariables: [
+      {
+        id: 'subject',
+        label: 'Subject',
+        value: 'a person wearing a blue jacket'
+      }
+    ]
+  },
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Expand' }))
+    const page = within(canvasElement.ownerDocument.body)
+    await expect(page.getByText('Video reference')).toBeVisible()
+    await expect(
+      page.getByText('MiniMax H3 takes up to 3 references')
+    ).toBeVisible()
+  }
+}
