@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   AGENT_RESERVED_BIT,
+  collectReservedGroupIds,
+  collectReservedLinkIds,
+  collectReservedNodeIds,
   createLGraphState,
   findNextAvailableId,
   isReservedBitRangeNodeId,
@@ -15,12 +18,21 @@ import {
   observeNodeId,
   observeRerouteId
 } from '@/lib/litegraph/src/idAllocation'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 describe('idAllocation', () => {
+  it('treats null serialized groups, floating links and nodes as empty', () => {
+    const emptyGraph = new LGraph()
+
+    expect(collectReservedNodeIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedGroupIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedLinkIds(emptyGraph, null)).toEqual(new Set())
+  })
+
   it('mints increasing ids for each entity kind', () => {
     const state = createLGraphState()
     const reservedIds = new Set<number>()
