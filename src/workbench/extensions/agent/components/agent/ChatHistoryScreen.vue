@@ -80,7 +80,8 @@ function cancelRename(): void {
 }
 
 function commitRename(session: ChatSession): void {
-  if (renamingId.value !== session.id) return
+  const alreadyCommittedByEnterOrBlur = renamingId.value !== session.id
+  if (alreadyCommittedByEnterOrBlur) return
   renamingId.value = null
   const title = renameDraft.value.trim()
   if (title !== '' && title !== session.title.trim())

@@ -52,7 +52,7 @@ interface ComposerDraft extends PromptSnapshot {
   attachments: ComposerAttachment[]
 }
 
-function resetTextWhenReferencesCleared(
+function dropReferencePaddingOnceReferencesCleared(
   text: string,
   references: ComposerReference[]
 ): string {
@@ -582,7 +582,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     if (promptOrigin.value === 'error_context') promptOrigin.value = 'typed'
     resetPromptHistory()
     updateDraft({
-      text: resetTextWhenReferencesCleared(draft.value, references),
+      text: dropReferencePaddingOnceReferencesCleared(draft.value, references),
       references
     })
   }
@@ -672,7 +672,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
     if (references.length !== prompt.value.references.length)
       updateDraft({
-        text: resetTextWhenReferencesCleared(draft.value, references),
+        text: dropReferencePaddingOnceReferencesCleared(
+          draft.value,
+          references
+        ),
         references
       })
   }
@@ -691,7 +694,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       (item) => item.kind !== 'node'
     )
     updateDraft({
-      text: resetTextWhenReferencesCleared(draft.value, references),
+      text: dropReferencePaddingOnceReferencesCleared(draft.value, references),
       references
     })
   }
@@ -746,7 +749,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     }
     updateDraft({
       ...result,
-      text: resetTextWhenReferencesCleared(result.text, result.references)
+      text: dropReferencePaddingOnceReferencesCleared(
+        result.text,
+        result.references
+      )
     })
   }
 
@@ -766,7 +772,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       (item) => item.kind !== 'skill'
     )
     updateDraft({
-      text: resetTextWhenReferencesCleared(draft.value, references),
+      text: dropReferencePaddingOnceReferencesCleared(draft.value, references),
       references
     })
   }
@@ -1028,7 +1034,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function toKeptPrompt(source: ComposerPrompt): ComposerPrompt {
     const references = source.references.filter((item) => item.kind !== 'node')
     return {
-      text: resetTextWhenReferencesCleared(source.text, references),
+      text: dropReferencePaddingOnceReferencesCleared(source.text, references),
       references
     }
   }

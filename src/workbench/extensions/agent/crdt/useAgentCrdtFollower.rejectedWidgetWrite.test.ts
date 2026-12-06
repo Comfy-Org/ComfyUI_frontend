@@ -16,7 +16,8 @@ import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const WORKFLOW_ID = 'wf-rejected-widget-write'
 
-const GENERIC_REJECTION_TEXT = 'Your edit was rejected and was not saved'
+const GENERIC_REJECTION_TEXT_PINNED_BY_E2E =
+  'Your edit was rejected and was not saved'
 const WIDGET_REJECTION_TEXT = 'Widget edit was rejected and was not saved'
 
 const WIDGET_EDIT: GraphOperation = {
@@ -130,7 +131,10 @@ function mountFollower() {
     const framesBefore = send.mock.calls.length
     follower.enqueueHumanOperations(operations)
     await vi.waitFor(() =>
-      expect(send.mock.calls.length).toBeGreaterThan(framesBefore)
+      expect(
+        send.mock.calls.length,
+        'the coalescer delivers at the end of the tick'
+      ).toBeGreaterThan(framesBefore)
     )
     const frames = docOpsFrames(
       send.mock.calls.slice(framesBefore).map(([frame]) => frame)
@@ -308,7 +312,7 @@ describe('a human edit the doc host rejects', () => {
     ])
   })
 
-  it('does not blame a widget when the rejected op added a node', async () => {
+  it('does not blame a widget when the applier raises uncatalogued_widget_write for an add_node', async () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(
@@ -316,7 +320,7 @@ describe('a human edit the doc host rejects', () => {
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT)
+      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
     ])
   })
 
@@ -386,7 +390,9 @@ describe('a human edit the doc host rejects', () => {
 
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
-        new RegExp(`${GENERIC_REJECTION_TEXT}.*Rejected: node 3 seed$`)
+        new RegExp(
+          `${GENERIC_REJECTION_TEXT_PINNED_BY_E2E}.*Rejected: node 3 seed$`
+        )
       )
     ])
   })
@@ -415,7 +421,7 @@ describe('a human edit the doc host rejects', () => {
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT)
+      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
     ])
   })
 
@@ -456,12 +462,12 @@ describe('a human edit the doc host rejects', () => {
     )
 
     expect(toastDescriptions()).toEqual([
-      expect.stringContaining(GENERIC_REJECTION_TEXT)
+      expect.stringContaining(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
     ])
     await nextTick()
     expect(screen.getAllByTestId('toast')).toHaveLength(1)
     const announcement = screen.getByRole('alert')
-    expect(announcement).toHaveTextContent(GENERIC_REJECTION_TEXT)
+    expect(announcement).toHaveTextContent(GENERIC_REJECTION_TEXT_PINNED_BY_E2E)
     expect(announcement).not.toHaveTextContent(WIDGET_REJECTION_TEXT)
   })
 
@@ -488,7 +494,9 @@ describe('a human edit the doc host rejects', () => {
 
     expect(toastDescriptions()).toEqual([
       expect.stringMatching(
-        new RegExp(`^${GENERIC_REJECTION_TEXT}.*Reason: catalog_mismatch$`)
+        new RegExp(
+          `^${GENERIC_REJECTION_TEXT_PINNED_BY_E2E}.*Reason: catalog_mismatch$`
+        )
       )
     ])
     expect(reportedCodes()).toEqual(['catalog_mismatch'])
@@ -532,7 +540,7 @@ describe('a human edit the doc host rejects', () => {
       branch: 'generic',
       ops: [WIDGET_EDIT, NODE_ADD],
       code: 'uncatalogued_widget_write',
-      expected: GENERIC_REJECTION_TEXT,
+      expected: GENERIC_REJECTION_TEXT_PINNED_BY_E2E,
       errorType: 'error_applying_agent_graph_edit'
     }
   ])(

@@ -393,7 +393,10 @@ describe('LiveGraphApplier malformed node report', () => {
     applyCollected()
     onlyReport()
 
-    function reslot(slot: Record<string, unknown>, title: string) {
+    function reslotWithTitleChangeSoTheFrameIsObserved(
+      slot: Record<string, unknown>,
+      title: string
+    ) {
       doc.transact(() => {
         const node = nodesMap(doc).get('149')
         node?.set('inputs', [slot])
@@ -402,8 +405,14 @@ describe('LiveGraphApplier malformed node report', () => {
       applier.applyChanges(doc, collector.take(), CONTEXT)
     }
 
-    reslot({ name: 'image', type: 'IMAGE', link: null }, 'repaired')
-    reslot({ name: 'image', type: {}, link: null }, 'broken again')
+    reslotWithTitleChangeSoTheFrameIsObserved(
+      { name: 'image', type: 'IMAGE', link: null },
+      'repaired'
+    )
+    reslotWithTitleChangeSoTheFrameIsObserved(
+      { name: 'image', type: {}, link: null },
+      'broken again'
+    )
 
     const calls = vi.mocked(reportError).mock.calls
     expect(calls).toHaveLength(2)

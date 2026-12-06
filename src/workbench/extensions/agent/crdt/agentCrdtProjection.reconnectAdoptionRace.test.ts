@@ -69,7 +69,7 @@ function readSinkSlots(graph: LGraph, sinkId: NodeId) {
   }))
 }
 
-function withConfiguringGraph<T>(fn: () => T): T {
+function withConfiguringGraphAsAppSetupConfigureWrapperDoes<T>(fn: () => T): T {
   Object.defineProperty(app, 'configuringGraph', {
     get: () => true,
     configurable: true
@@ -168,7 +168,10 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
     }
 
     deliver()
-    expect(readSinkSlots(graph, sink.id)).toEqual([
+    expect(
+      readSinkSlots(graph, sink.id),
+      "materializing the first agent turn's seeded connect grows the group's free spare slot"
+    ).toEqual([
       { name: GROUP, origin: null },
       { name: `${GROUP}.image_1`, origin: String(sourceAgent.id) },
       { name: `${GROUP}.image_2`, origin: null }
@@ -193,7 +196,10 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
     ])
 
     const afterHandWire = readSinkSlots(graph, sink.id)
-    expect(afterHandWire).toEqual([
+    expect(
+      afterHandWire,
+      "the echo displacing the slot's optimistic link with the doc-confirmed one keeps the slot connected"
+    ).toEqual([
       { name: GROUP, origin: null },
       { name: `${GROUP}.image_1`, origin: String(sourceAgent.id) },
       { name: `${GROUP}.image_2`, origin: String(sourceHand.id) },
@@ -201,8 +207,13 @@ describe('AgentCrdtProjection keeps a hand-wired autogrow link connected', () =>
     ])
 
     const serialized = structuredClone(graph.serialize())
-    withConfiguringGraph(() => graph.configure(serialized))
+    withConfiguringGraphAsAppSetupConfigureWrapperDoes(() =>
+      graph.configure(serialized)
+    )
 
-    expect(readSinkSlots(graph, sink.id)).toEqual(afterHandWire)
+    expect(
+      readSinkSlots(graph, sink.id),
+      'a same-session reload rebuilds from its own serialization with no follower pass afterwards'
+    ).toEqual(afterHandWire)
   })
 })

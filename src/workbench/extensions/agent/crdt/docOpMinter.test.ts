@@ -3396,7 +3396,10 @@ describe('attachDocOpMinter', () => {
     source.widgets![0].value = 42
     await afterFlush()
 
-    expect(minted).toEqual([
+    expect(
+      minted,
+      "the minter enqueues one tick's intents together, and opSender sends them as one batch"
+    ).toEqual([
       {
         op: 'set_widget',
         node_id: source.id,

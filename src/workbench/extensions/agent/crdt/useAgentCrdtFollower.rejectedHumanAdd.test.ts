@@ -78,7 +78,12 @@ it('surfaces a human add_node the doc host rejected instead of swallowing the re
       }
     }
   ])
-  await vi.waitFor(() => expect(send.mock.calls.length).toBeGreaterThan(1))
+  await vi.waitFor(() =>
+    expect(
+      send.mock.calls.length,
+      'opCoalescer flushes on a microtask, so the frame lands once the queue drains'
+    ).toBeGreaterThan(1)
+  )
   const { type, op_id } = sentOp(send.mock.calls[1][0])
   expect(type).toBe('doc_ops')
 

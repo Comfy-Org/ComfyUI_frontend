@@ -183,7 +183,7 @@ function toolCallOk(
 
 interface ParsedToolCall {
   part: ToolPart
-  status: unknown
+  unclampedStatus: unknown
 }
 
 function isLiveEntryMissingToolCallId(
@@ -243,7 +243,7 @@ function parseToolCallEntry(
   const ok = toolCallOk(status, state)
   const durationMs = parseDurationMs(rawDuration)
   return {
-    status,
+    unclampedStatus: status,
     part: {
       type: 'tool',
       callId: toolCallId || id,
@@ -330,7 +330,7 @@ function appendAssistantContent(
     }
     let parts = message.parts
     const appended: ToolPart[] = []
-    for (const { part, status } of toolCalls) {
+    for (const { part, unclampedStatus: status } of toolCalls) {
       const existingIndex = parts.findIndex(
         (existing) =>
           existing.type === 'tool' && existing.callId === part.callId

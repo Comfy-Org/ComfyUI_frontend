@@ -15,17 +15,23 @@ import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 type SerializedWidgetValues = Pick<ISerialisedNode, 'widgets_values_named'>
 
-type WidgetFormSuppression =
+type WidgetFormInvariantViolation =
   | 'order_names_unserialized_widget'
   | 'declared_keys_disagree'
   | 'hook_changed_serialized_widgets'
   | 'value_dependent_layout'
+
+type UndescribableWidgetForm =
   | 'shell_last_serialization'
   | 'serialization_failed'
   | 'value_has_no_live_widget'
   | 'no_value_widgets'
   | 'unnamed_value_widget'
   | 'duplicate_widget_name'
+
+type WidgetFormSuppression =
+  | WidgetFormInvariantViolation
+  | UndescribableWidgetForm
 
 const UNREPORTED: ReadonlySet<WidgetFormSuppression> = new Set([
   'no_value_widgets'

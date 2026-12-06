@@ -833,9 +833,10 @@ describe('Composer', () => {
     await openAddMenu()
     await screen.findByRole('menuitem', { name: 'Upload images or files' })
 
-    expect(vi.mocked(console.error).mock.calls.flat().join(' ')).not.toContain(
-      'Message compilation error'
-    )
+    expect(
+      vi.mocked(console.error).mock.calls.flat().join(' '),
+      'an unescaped @, | or { in a locale message compiles to an error and falls back to the raw string'
+    ).not.toContain('Message compilation error')
   })
 
   it('emits trimmed text and leaves the draft for the submission owner', async () => {

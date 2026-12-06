@@ -290,7 +290,7 @@ describe('agentEventTransport fixture replay', () => {
   })
 })
 
-describe('agentEventTransport reply draft replay', () => {
+describe('agentEventTransport reply draft replay, recorded for Comfy-Org/cloud#10351', () => {
   const events = chatEventsFor(
     'ws-turn-reply-drafts.jsonl',
     '3d3cdb02-8d48-4fdc-8ab1-d8c18b07772e'
@@ -311,7 +311,10 @@ describe('agentEventTransport reply draft replay', () => {
 
     expect(drafts.length).toBeGreaterThan(1)
     expect(textParts(message).map((p) => p.text)).toEqual([lastDraft.data.text])
-    expect(finals[0].data.delta.startsWith(lastDraft.data.text)).toBe(true)
+    expect(
+      finals[0].data.delta.startsWith(lastDraft.data.text),
+      'what streamed is the start of the answer the turn delivered'
+    ).toBe(true)
   })
 
   it('settles on the final answer alone', () => {
@@ -1147,11 +1150,10 @@ describe('agentEventTransport settle lifecycle', () => {
       delta('and here it is')
     ])
 
-    expect(parts(message).map((part) => part.type)).toEqual([
-      'text',
-      'tabLink',
-      'text'
-    ])
+    expect(
+      parts(message).map((part) => part.type),
+      'the link closes the open text part, so later prose starts a new part below the card'
+    ).toEqual(['text', 'tabLink', 'text'])
     expect(parts(message)[1]).toEqual({
       type: 'tabLink',
       workflowId: 'wf-1',
@@ -1925,7 +1927,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     ])
   })
 
-  it('does not settle early from an orphaned timer left by a redelivered terminal frame', () => {
+  it('PM-1575: does not settle early from an orphaned timer left by a redelivered terminal frame', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
     const transport = createAgentEventTransport(message, emit, () => 'awaiting')
@@ -2247,7 +2249,7 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     })
   })
 
-  it('dispose flushes held parts to done and cancels their timers', () => {
+  it('PM-1575: dispose flushes held parts to done and cancels their timers', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
     const transport = createAgentEventTransport(message, emit, () => 'awaiting')

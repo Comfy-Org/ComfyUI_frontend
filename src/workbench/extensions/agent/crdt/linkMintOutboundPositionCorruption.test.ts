@@ -19,8 +19,10 @@ import { mintWireOps } from './opEnvelope'
 
 const ROOT_GRAPH_ID = toRootGraphId('root-uuid')
 
-const liveNode2 = new LGraphNode('MultiAutogrowReferenceNode')
-liveNode2.id = toNodeId(2)
+const liveNode2WithRefVideo1Regrown = new LGraphNode(
+  'MultiAutogrowReferenceNode'
+)
+liveNode2WithRefVideo1Regrown.id = toNodeId(2)
 for (const [name, type] of [
   ['ref_images.ref_image_1', 'IMAGE'],
   ['ref_images.ref_image_2', 'IMAGE'],
@@ -31,12 +33,13 @@ for (const [name, type] of [
   ['ref_videos.ref_video_1', 'VIDEO'],
   ['ref_image_size', 'INT']
 ]) {
-  liveNode2.addInput(name, type)
+  liveNode2WithRefVideo1Regrown.addInput(name, type)
 }
 const rootGraph: LGraph = fromPartial<LGraph>({
   id: ROOT_GRAPH_ID,
   isRootGraph: true,
-  getNodeById: (id: unknown) => (String(id) === '2' ? liveNode2 : null)
+  getNodeById: (id: unknown) =>
+    String(id) === '2' ? liveNode2WithRefVideo1Regrown : null
 })
 Object.assign(rootGraph, { rootGraph })
 
@@ -47,7 +50,11 @@ const CATALOG: WidgetCatalog = {
   }
 }
 
-function buildDocOrderInputs(): { name: string; type: string; link: null }[] {
+function buildDocOrderInputsWithRefVideo1RegrownLastInGroup(): {
+  name: string
+  type: string
+  link: null
+}[] {
   return [
     { name: 'ref_images.ref_image_1', type: 'IMAGE', link: null },
     { name: 'ref_images.ref_image_2', type: 'IMAGE', link: null },
@@ -63,7 +70,7 @@ function buildDocOrderInputs(): { name: string; type: string; link: null }[] {
 const REF_VIDEO_1_DOC_INDEX = 5
 const PROMPT_DOC_INDEX = 6
 
-const REF_VIDEO_1_LIVE_INDEX = liveNode2.inputs.findIndex(
+const REF_VIDEO_1_LIVE_INDEX = liveNode2WithRefVideo1Regrown.inputs.findIndex(
   ({ name }) => name === 'ref_videos.ref_video_1'
 )
 
@@ -83,7 +90,7 @@ function buildSeedWorkflow(): WorkflowJSON {
         type: 'MultiAutogrowReferenceNode',
         pos: [400, 0],
         widgets_values: [],
-        inputs: buildDocOrderInputs(),
+        inputs: buildDocOrderInputsWithRefVideo1RegrownLastInGroup(),
         outputs: []
       }
     ],
@@ -125,9 +132,12 @@ function requireInput(
   return input
 }
 
-describe('agent CRDT outbound leg: link mint by live position vs. doc order', () => {
+describe('agent CRDT outbound leg (#18275): link mint by live position vs. doc order', () => {
   it('lands the link on the named VIDEO input it was drawn to, not on whatever input the doc happens to hold at that live index', async () => {
-    expect(REF_VIDEO_1_LIVE_INDEX).toBe(PROMPT_DOC_INDEX)
+    expect(
+      REF_VIDEO_1_LIVE_INDEX,
+      'the live slot index collides with the doc position of prompt; that collision is the bug'
+    ).toBe(PROMPT_DOC_INDEX)
 
     const doc = mint(buildSeedWorkflow(), CATALOG)
 
@@ -166,7 +176,10 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
     })
     await new Promise<void>((resolve) => queueMicrotask(resolve))
 
-    expect(minted).toEqual([
+    expect(
+      minted,
+      'the connect intent for the live slot mints the document position of the same named input'
+    ).toEqual([
       {
         op: 'connect',
         link_id: 204,
@@ -195,17 +208,27 @@ describe('agent CRDT outbound leg: link mint by live position vs. doc order', ()
     const targetInput = requireInput(node2, REF_VIDEO_1_DOC_INDEX, 2)
     expect(targetInput.name).toBe('ref_videos.ref_video_1')
     expect(targetInput.type).toBe('VIDEO')
-    expect(targetInput.link).toBe(204)
+    expect(
+      targetInput.link,
+      'the link lands on the named VIDEO input the canvas drew it to'
+    ).toBe(204)
 
     const promptInput = requireInput(node2, PROMPT_DOC_INDEX, 2)
     expect(promptInput.name).toBe('prompt')
     expect(promptInput.type).toBe('STRING')
-    expect(promptInput.link).toBeNull()
+    expect(
+      promptInput.link,
+      'the STRING input the live index collides with stays unlinked'
+    ).toBeNull()
 
-    expect(node1.outputs[0]?.links).toContain(204)
+    expect(
+      node1.outputs[0]?.links,
+      'the source end agrees the link exists, so the connect was not half-applied'
+    ).toContain(204)
     const { links } = project(doc, CATALOG)
-    expect(links.some((link) => Array.isArray(link) && link[0] === 204)).toBe(
-      true
-    )
+    expect(
+      links.some((link) => Array.isArray(link) && link[0] === 204),
+      'the top-level links agree the link exists, so the connect was not half-applied'
+    ).toBe(true)
   })
 })

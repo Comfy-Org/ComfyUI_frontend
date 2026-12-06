@@ -30,8 +30,14 @@ describe('DockedAgentPanel chunk-load failure', () => {
       locale: 'en',
       messages: { en: enMessages }
     })
+    const silenceRethrownLoaderErrorThatReachesAppHandlerByDesign = () => {}
     render(DockedAgentPanel, {
-      global: { plugins: [i18n], config: { errorHandler: () => {} } }
+      global: {
+        plugins: [i18n],
+        config: {
+          errorHandler: silenceRethrownLoaderErrorThatReachesAppHandlerByDesign
+        }
+      }
     })
 
     await screen.findByText('The agent panel failed to load.')

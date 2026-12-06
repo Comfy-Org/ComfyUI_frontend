@@ -16,8 +16,8 @@ import {
 const MINT = { actor: 'human:test-user:tab-1', baseVersion: 7 }
 
 // @ts-expect-error
-const REJECTED_RESET_DOC: GraphOperation = { op: 'reset_doc' }
-void REJECTED_RESET_DOC
+const DEFERRED_RESET_DOC_IS_NOT_MINTABLE: GraphOperation = { op: 'reset_doc' }
+void DEFERRED_RESET_DOC_IS_NOT_MINTABLE
 
 function sizedOf(op: Op): SizedOp {
   const measured = measureWireOp(op)

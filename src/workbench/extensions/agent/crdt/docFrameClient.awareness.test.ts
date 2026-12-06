@@ -15,6 +15,8 @@ function awarenessFrame(state: unknown, expiresAt: unknown = 123) {
   }
 }
 
+const JSON_SYNTAX_AROUND_VALUE_BYTES = '{"value":""}'.length
+
 describe('awareness frame validation', () => {
   it.for([
     {
@@ -41,13 +43,15 @@ describe('awareness frame validation', () => {
     },
     {
       name: 'accepts a state whose JSON is exactly 8 KiB',
-      state: { value: 'x'.repeat(8 * 1024 - 12) },
+      state: { value: 'x'.repeat(8 * 1024 - JSON_SYNTAX_AROUND_VALUE_BYTES) },
       expected: {
         type: 'awareness',
         data: {
           workflowId: 'wf-1',
           actor: 'human:user:tab-a',
-          state: { value: 'x'.repeat(8 * 1024 - 12) },
+          state: {
+            value: 'x'.repeat(8 * 1024 - JSON_SYNTAX_AROUND_VALUE_BYTES)
+          },
           expiresAt: 456
         }
       }

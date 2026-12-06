@@ -482,7 +482,10 @@ describe('agentRestClient route + method', () => {
       '/workflows?limit=100&after=next%20page'
     )
     expect(listing.entries.map((w) => w.id)).toEqual(['wf-1', 'wf-2'])
-    expect(listing.complete).toBe(true)
+    expect(
+      listing.complete,
+      'only a walk that reached the last page lets a caller read an absent id as evidence'
+    ).toBe(true)
   })
 
   describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
@@ -619,7 +622,7 @@ describe('agentRestClient route + method', () => {
         response: () => jsonResponse(200, { data: 'not a list' })
       }
     ])(
-      'fails the listing when a later page hits $name',
+      'fails the listing, as a first-page failure would, when a later page hits $name',
       async ({ response }) => {
         respond(offsetPage(0, ['wf-1', 'wf-2'], true))
         respond(response())
@@ -922,7 +925,10 @@ describe('getCloudWorkflow', () => {
     const { route, init } = lastCall()
     expect(route).toBe('/workflows/wf%2F1')
     expect(init.method).toBe('GET')
-    expect(row.latest_version).toBe(0)
+    expect(
+      row.latest_version,
+      'a draft no save or run has promoted is live at version 0'
+    ).toBe(0)
   })
 
   it.for([403, 404, 500])(
