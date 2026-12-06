@@ -2,33 +2,34 @@
   <Tooltip :disabled="canStep">
     <TooltipTrigger as-child>
       <div
-        ref="scrubElement"
         data-part="widget-number"
         v-bind="$attrs"
         :class="
           cn(
-            'relative isolate flex min-w-0 items-center overflow-visible rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input text-xs text-foreground focus-within:ring focus-within:ring-ring',
+            'relative isolate flex min-w-0 touch-pan-y items-center overflow-visible rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input text-xs text-foreground focus-within:ring focus-within:ring-ring',
             useWidgetHeight(),
             className
           )
         "
+        @pointerdown.passive="startScrub"
+        @click="clickScrub"
       >
         <slot name="background" />
-        <Button
+        <button
           v-if="!hideButtons"
+          type="button"
           :aria-label="t('g.decrement')"
           data-testid="decrement"
-          class="h-full w-6 shrink-0 rounded-(--node-widget-radius)"
+          :class="stepperClass"
           data-part="widget-stepper"
           data-direction="decrement"
-          variant="muted-textonly"
-          size="icon-sm"
+          data-variant="muted-textonly"
           :disabled="!canDecrement"
           tabindex="-1"
           @click="modelValue = clamp(modelValue - step)"
         >
           <i class="icon-[lucide--minus]" data-part="widget-stepper-icon" />
-        </Button>
+        </button>
         <slot name="label" />
         <slot name="between" />
         <div
@@ -59,21 +60,21 @@
           />
         </div>
         <slot />
-        <Button
+        <button
           v-if="!hideButtons"
+          type="button"
           :aria-label="t('g.increment')"
           data-testid="increment"
-          class="h-full w-6 shrink-0 rounded-(--node-widget-radius)"
+          :class="stepperClass"
           data-part="widget-stepper"
           data-direction="increment"
-          variant="muted-textonly"
-          size="icon-sm"
+          data-variant="muted-textonly"
           :disabled="!canIncrement"
           tabindex="-1"
           @click="modelValue = clamp(modelValue + step)"
         >
           <i class="icon-[lucide--plus]" data-part="widget-stepper-icon" />
-        </Button>
+        </button>
       </div>
     </TooltipTrigger>
     <TooltipContent v-if="!canStep">{{
@@ -88,7 +89,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
@@ -119,12 +120,16 @@ const {
 
 defineOptions({ inheritAttrs: false })
 
+const stepperClass = cn(
+  buttonVariants({ variant: 'muted-textonly', size: 'icon-sm' }),
+  'h-full w-6 shrink-0 rounded-(--node-widget-radius)'
+)
+
 const { t } = useI18n()
 const modelValue = defineModel<number>({ default: 0 })
 const draft = ref<string>()
 let valueBeforeEditing = modelValue.value
 
-const scrubElement = useTemplateRef<HTMLDivElement>('scrubElement')
 const inputField = useTemplateRef<HTMLInputElement>('inputField')
 const { focused } = useFocus(inputField)
 
@@ -176,7 +181,7 @@ function startTextEdit() {
   inputField.value?.select()
 }
 
-useNumberScrub(scrubElement, {
+const { start: startScrub, click: clickScrub } = useNumberScrub({
   value: modelValue,
   min: () => Math.max(min, -Number.MAX_SAFE_INTEGER),
   max: () => Math.min(max, Number.MAX_SAFE_INTEGER),
