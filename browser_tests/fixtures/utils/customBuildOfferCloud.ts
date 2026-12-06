@@ -31,6 +31,15 @@ const CLOUD_LACKS_THE_PACK: DeploymentCompatibility = {
 
 /** Boots the Cloud editor with no Custom Builds, where Cloud lacks the pack in {@link MISSING_PACK_WORKFLOW}. */
 export async function bootCloudWithoutBuilds(page: Page) {
+  await bootCloudWithBuilds(page, NO_BUILDS, CLOUD_LACKS_THE_PACK)
+}
+
+/** Boots the Cloud editor with these Custom Builds and this compatibility answer for {@link MISSING_PACK_WORKFLOW}. */
+export async function bootCloudWithBuilds(
+  page: Page,
+  listing: WorkspaceDeploymentList,
+  compatibility: DeploymentCompatibility
+) {
   await setupCloudApp(page, {
     workspace: workspace('personal', 'owner'),
     features: {
@@ -62,10 +71,10 @@ export async function bootCloudWithoutBuilds(page: Page) {
   )
   await page.route('https://api.comfy.org/**', (route) => route.abort())
   await page.route('**/api/workspaces/*/deployments', (route) =>
-    route.fulfill(jsonRoute(NO_BUILDS))
+    route.fulfill(jsonRoute(listing))
   )
   await page.route('**/api/workspaces/*/deployments/compatibility', (route) =>
-    route.fulfill(jsonRoute(CLOUD_LACKS_THE_PACK))
+    route.fulfill(jsonRoute(compatibility))
   )
   await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<html></html>' })

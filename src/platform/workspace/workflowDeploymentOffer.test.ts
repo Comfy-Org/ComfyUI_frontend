@@ -89,7 +89,7 @@ const CASES: OfferCase[] = [
   {
     when: 'only a stopped deployment runs it',
     marks: { stopped: RUNS, a: MISSING },
-    offer: { kind: 'unchecked' }
+    offer: { kind: 'switch', ids: ['stopped', 'a'] }
   },
   {
     when: 'another missing node sits in a muted subgraph the check skips',

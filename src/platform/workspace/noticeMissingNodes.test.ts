@@ -160,6 +160,10 @@ describe(noticeMissingNodes, () => {
         marks: { 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET }
       },
       {
+        finds: 'that only a stopped deployment runs this workflow',
+        marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS }
+      },
+      {
         finds: 'that every deployment lacks its nodes',
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET }
       },
@@ -182,22 +186,6 @@ describe(noticeMissingNodes, () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
-    })
-
-    it.for([
-      {
-        finds: 'that only a deployment that is not ready runs it',
-        marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS }
-      }
-    ] satisfies {
-      finds: string
-      marks: Record<string, DeploymentCompatibilityMark>
-    }[])('opens no dialog when the check finds $finds', async ({ marks }) => {
-      void noticeMissingNodes(UNSUPPORTED, check)
-      checkAnswers(marks)
-      await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS)
-
-      expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
     })
 
     it('waits out the wait for a retry of a failed check before it opens the Create dialog from the editor’s own missing list', async () => {
