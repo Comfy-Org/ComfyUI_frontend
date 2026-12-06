@@ -39,3 +39,5 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 ## Paint layers
 
 - `LGraphCanvas` paints two layers: `bgcanvas` holds the grid background, groups, and links unless `graph.config.links_ontop` is set; the front canvas holds nodes. A change to links or groups must set `dirty_bgcanvas`, for example with `setDirty(false, true)`.
+- Link culling tests the box around a link's endpoints and reroute positions against the visible area plus a 20 px margin; a long link's bezier can bulge outside that box, so a link whose box is off-screen is not drawn even when part of its curve would be visible.
+- `drawTextInArea` draws truncated text left-aligned whatever `align` is, with the ellipsis right-aligned, so the text does not jitter while the area is resized.

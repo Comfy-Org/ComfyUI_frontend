@@ -8,6 +8,7 @@ Constraints that code in the `workflow-management` domain must keep. Edit this f
 - `ChangeTracker.deactivate` must run while the workflow is still active and is a no-op afterwards, so callers switching workflows deactivate before moving the active pointer.
 - `deactivate` always stores outputs and stores the viewport unless the graph has a pending camera, but captures canvas state only outside undo/redo, to avoid corrupting history.
 - `ChangeTracker.prepareForSave` flushes the canvas into `activeState` only for the active tracker; saving an inactive workflow writes the snapshot `deactivate` captured unchanged.
+- `ChangeTracker` groups undo steps from the `litegraph:canvas` events with `subType` `before-change` and `after-change` that `LGraphCanvas.emitBeforeChange` and `emitAfterChange` dispatch: it counts nested changes and captures canvas state when the outermost change ends. `LGraph.beforeChange` and `afterChange` call only the deprecated graph hooks and the canvases' optional `onBeforeChange`/`onAfterChange` hooks, which the app does not assign, so code that needs one undo step calls the canvas emitters or the active workflow's `changeTracker.beforeChange`/`afterChange`.
 
 ## Tab activity
 

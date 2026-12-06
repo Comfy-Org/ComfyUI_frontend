@@ -11,6 +11,7 @@ Constraints that code in the `subgraphs` domain must keep. Edit this file with t
 
 ## Conversion and unpacking
 
+- Litegraph does not build node definitions for subgraphs. `LGraph` dispatches `subgraph-created` on the root graph's `events` when it creates a definition, and the listener that `createRootGraph` in `app.ts` installs calls `useSubgraphService().registerNewSubgraph`, which creates the node def and registers the node type. `loadSubgraphs` registers the definitions in a loaded workflow itself, so a root graph without that listener gets no node type for subgraphs created later, such as by conversion or paste.
 - `LGraph.convertToSubgraph` removes the original boundary links before the new subgraph configures, because its internal links reuse the boundary links' target slots and the link store registers ids first-wins; a change to that rule needs conversion and unpacking retested.
 - `LGraph.convertToSubgraph` reconnects each output link with its own `connectSlots` call, so `withComfyAutogrow`'s swap guard is per slot; a node-wide guard drops the other slots' connects (PM-1496).
 - `unpackSubgraph` computes bounds from serialised positions, because interior items are not displayed and have no initialised `boundingRect`.
