@@ -397,9 +397,8 @@ boundary; a timing assumption that only one spec needs stays in that spec.
 
 ## Agent surface coverage
 
-A change to what the agent panel, a workflow tab, or the canvas shows gets a
-browser test in the same PR. There are two routes, and the cheaper one is the
-default:
+A change to what the Agent shows or does in the panel, a workflow tab, or the
+canvas gets browser coverage in the same PR.
 
 - **A spec under `browser_tests/tests/agent/`** — the default. Drive the panel
   through its fixtures and assert the visible outcome. Use this whenever the
@@ -412,8 +411,8 @@ default:
   [`browser_tests/fixtures/data/agent/README.md`](../../browser_tests/fixtures/data/agent/README.md)
   has the procedure and the red/green proof it requires.
 
-Pick the route from the assertion, not from the diff: if you can describe the
-outcome as something a person sees, a spec can assert it.
+An added or updated case discovered by `agentConversationReplay.spec.ts`
+provides replay coverage without editing the spec.
 
 Vitest does not substitute for either. A store or composable test cannot show
 that the row appeared, the tab was marked, or the node landed, so a PR whose

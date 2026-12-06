@@ -45,15 +45,15 @@ reviews:
           Fail if all of the following are true:
           1. The diff fixes a bug or adds or changes a feature in the main frontend application under `src/` or `packages/`. A `fix`-style title or commit subject is only a hint: confirm it against the diff.
           2. A reasonable person could describe, in one or two plain-language sentences, the feature or a user-visible way to trigger the bug.
-          3. The PR does not add or update a spec under `browser_tests/` that exercises that feature or trigger.
+          3. The PR lacks the coverage specified for the applicable tier below.
 
           Pass when the change is exclusively in documentation, tests, tooling, or CI. Also pass when the bug can only be reached through contrived fixtures or internal state a user cannot produce.
 
-          Added or changed Vitest files do not satisfy item 3. A store, composable or component test cannot show that the panel, a workflow tab or the canvas changed, so do not pass a PR on the strength of its unit tests.
+          For changes meeting items 1 and 2, added or changed Vitest files do not satisfy item 3.
 
-          Two tiers, by changed path:
-          - **Agent surface** — the changed files include `src/workbench/extensions/agent/**`, `src/extensions/core/agentPanel.ts`, or a `src/components/topbar/` file whose diff carries agent or workflow-tab state. Coverage here is expected, per the "Agent surface coverage" section of `docs/guidance/playwright.md`. Name the two routes: a spec under `browser_tests/tests/agent/` is the default, and a recorded conversation replay is needed only when the assertion needs a real model turn. Do not describe the test as optional here.
-          - **Everywhere else** — phrase it as a suggestion, not a merge requirement.
+          Select the tier separately for each visible change:
+          - **Agent surface** — the behavior under review changes what the Agent shows or does in the panel, workflow tabs, or canvas. This includes Agent-driven activity shown on workflow tabs via `src/stores/workflowTabActivityStore.ts`. Coverage is expected per "Agent surface coverage" in `docs/guidance/playwright.md`. For behavior a fixture can stage, require an added or updated spec under `browser_tests/tests/agent/` that exercises it. When the assertion needs a real model turn, accept a recorded case that exercises it and is discovered by `agentConversationReplay.spec.ts`, including a fixture-only PR. Apply this criterion before passing item 3 for Agent behavior.
+          - **Everywhere else** — look for an added or updated spec under `browser_tests/` that exercises the change. Phrase missing coverage as a suggestion.
 
           In both tiers: describe the feature or trigger in one sentence, then outline the test as bullets with exactly one action or expectation per bullet. Suggest extending an existing spec under `browser_tests/` when the changed files point to one.
 
@@ -107,9 +107,11 @@ reviews:
         auth reduced to `isCloud` instead of `authStore.getAuthHeader()`.
         Also treat the "Agent surface coverage" section of
         `docs/guidance/playwright.md` as required review context: a change to
-        what the panel, a workflow tab or the canvas shows is expected to carry
-        a spec under `browser_tests/tests/agent/` in the same PR, and unit
-        tests do not substitute for one.
+        what the Agent shows or does in the panel, a workflow tab or the canvas
+        is expected to carry a spec under `browser_tests/tests/agent/`. For
+        behavior that needs a real model turn, accept a recorded case that
+        exercises it through `agentConversationReplay.spec.ts`, including
+        fixture-only changes. Unit tests do not satisfy this coverage.
     - path: '**/*.test.ts'
       instructions: |
         Treat `.agents/checks/test-quality.md`, `docs/testing/README.md`,

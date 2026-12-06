@@ -10,7 +10,9 @@ appeared, the tab was marked, or the node landed.
 **Default route:** add to or extend a spec under `browser_tests/tests/agent/`.
 Read a nearby spec first — there are roughly 300 of them, so the pattern you
 need usually exists already. `pnpm comfy-test plan --description "<what to
-test>"` prints a scaffold to hand to the `playwright-test-generator` agent.
+test>"` prints a scaffold. Set its `test-file` under
+`browser_tests/tests/agent/`, select a nearby Agent spec as the seed, and use
+the `@cloud` tag before handing the plan to `playwright-test-generator`.
 
 **Recorded conversation replay** is only for behaviour that needs a real model
 turn, where recorded `agent_*` frames and tool results have to land on the
