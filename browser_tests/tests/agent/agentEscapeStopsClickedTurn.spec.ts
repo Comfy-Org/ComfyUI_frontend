@@ -17,7 +17,6 @@ import {
 // "Escape does not stop the turn -- reproduces specifically for a turn
 // submitted by clicking Send rather than pressing Enter."
 // Sources: regr-26 (PM-1525, PM-1526, PRs 18296 ...), slack-51.
-// Send focus and Stop placement: https://github.com/Comfy-Org/ComfyUI_frontend/pull/25029
 //
 const test = mergeTests(agentTest, webSocketFixture)
 
