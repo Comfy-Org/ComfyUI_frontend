@@ -24,8 +24,10 @@ loaded.
 
 Because sessionStorage is lost on browser restart, each tab pointer is also
 copied to localStorage per workspace. A pointer read tries the current client
-id, then searches by workspace (the client id changes after a reload), then
-falls back to the localStorage copy when sessionStorage is empty.
+id, then the previous client id's key, then searches by workspace (the client
+id changes after a reload); with several valid pointers in one workspace, the
+previous client's key decides which tab is restored. Last, it falls back to
+the localStorage copy when sessionStorage is empty.
 
 ## Considered Options
 

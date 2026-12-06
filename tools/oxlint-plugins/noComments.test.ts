@@ -255,6 +255,32 @@ const a = ''
       errors: [{ messageId: 'jsdoc' }]
     },
     {
+      name: 'a directive name with a suffix is prose, not a directive',
+      code: `// eslint-disable-next-line-ish intended note
+const a = 1
+// @ts-expect-error-free zone
+const b = 2
+`,
+      errors: [{ messageId: 'line' }, { messageId: 'line' }]
+    },
+    {
+      name: 'prose beside JSDoc type annotations in a JavaScript file',
+      filename: 'script.mjs',
+      code: `/** @type {string} Value from server */
+const a = ''
+/**
+ * @param {string} value
+ * Explanation here.
+ * @returns {string}
+ */
+function b(value) {}
+`,
+      errors: [
+        { messageId: 'instructionWithProse' },
+        { messageId: 'instructionWithProse' }
+      ]
+    },
+    {
       name: 'eslint config words in a line comment are prose',
       code: `// global may arrive asynchronously
 const a = 1
