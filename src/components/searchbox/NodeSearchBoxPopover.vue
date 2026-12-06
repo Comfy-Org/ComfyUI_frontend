@@ -100,7 +100,7 @@ const searchBoxStore = useSearchBoxStore()
 const litegraphService = useLitegraphService()
 const { trackFeatureUsed } = useSurveyFeatureTracking('node-search')
 
-const { visible, newSearchBoxEnabled, useSearchBoxV2 } =
+const { visible, newSearchBoxEnabled, useSearchBoxV2, picking } =
   storeToRefs(searchBoxStore)
 const dismissable = ref(true)
 const filterVisible = ref(false)
@@ -151,6 +151,11 @@ function addNode(
       clientY: pointerY.value
     })
 ) {
+  if (picking.value) {
+    searchBoxStore.finishPick(nodeDef)
+    closeDialog()
+    return
+  }
   const followCursor = settingStore.get('Comfy.NodeSearchBoxImpl.FollowCursor')
   const node = withNodeAddSource('search_modal', () =>
     litegraphService.addNodeOnGraph(
@@ -389,8 +394,17 @@ function reset() {
 // Reset connecting links when the search box is closed
 watch(visible, () => {
   if (visible.value) return
+  searchBoxStore.finishPick()
   clearFilters()
   reset()
+})
+
+watch(picking, (isPicking) => {
+  if (!isPicking) return
+  addFilter({
+    filterDef: nodeDefStore.nodeSearchService.inputTypeFilter,
+    value: 'COMBO'
+  })
 })
 
 useEventListener(document, 'litegraph:canvas', canvasEventHandler)

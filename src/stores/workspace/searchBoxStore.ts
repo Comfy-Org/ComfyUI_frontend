@@ -2,6 +2,7 @@ import { useMouse } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -46,7 +47,31 @@ export const useSearchBoxStore = defineStore('searchBox', () => {
     popoverRef.value.showSearchBox(event)
   }
 
+  const picking = ref(false)
+  let resolvePick: ((nodeDef: ComfyNodeDefImpl | undefined) => void) | null =
+    null
+
+  function finishPick(nodeDef?: ComfyNodeDefImpl) {
+    const resolve = resolvePick
+    resolvePick = null
+    picking.value = false
+    resolve?.(nodeDef)
+  }
+
+  /** Opens node search to choose a node definition instead of adding a node; resolves undefined when dismissed. */
+  function pickNodeDef(): Promise<ComfyNodeDefImpl | undefined> {
+    finishPick()
+    picking.value = true
+    visible.value = true
+    return new Promise((resolve) => {
+      resolvePick = resolve
+    })
+  }
+
   return {
+    finishPick,
+    pickNodeDef,
+    picking,
     useSearchBoxV2,
     newSearchBoxEnabled,
     setPopoverRef,
