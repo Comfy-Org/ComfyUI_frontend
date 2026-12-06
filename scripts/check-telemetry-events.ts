@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { TelemetryEventName } from '@comfyorg/telemetry/types'
 
-const ADR = 'docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md'
+const ADR = 'docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md'
 const BASELINE = 'packages/telemetry/event-names.baseline.json'
 const LABEL = 'posthog-event-change'
 

@@ -1,12 +1,14 @@
-# ADR-ERROR-CATALOG-0078: One catalog id for every run-error surface
+# ADR-ERROR-CATALOG-one-catalog-id-for-every-run-error-surface: One catalog id for every run-error surface
 
 Date: 2026-11-19
 
 ## Status
 
-Accepted. Implementation is partial; see "Not built yet".
+Accepted
 
 ## Context
+
+Implementation is partial; see "Not built yet".
 
 At least six classifiers turn the same run error into advice: this repo's
 error catalog, the cloud agent's job-failure rules, the MCP server's error
@@ -52,7 +54,7 @@ backend policy (`retry`, charge), and approves changes to those values.
 These values are defaults per id. Whether one run was charged, refunded or is
 safe to retry comes from the server. Consumers never infer it from the default,
 and a missing fact stays unknown, consistent with
-`API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md`.
+`API-SERVER-FACTS-server-facts-are-rendered-not-derived.md`.
 
 **Ids are never reused.** A renamed id gets a new entry that names the old one
 in `supersedes`. A consumer that receives an id it does not know falls back as
@@ -101,7 +103,7 @@ Already shipped against this decision:
 - Cloud classifies a process crash or GPU error instead of reporting a lost
   server: https://github.com/Comfy-Org/cloud/pull/20618
 
-Related: `AGENT-ERRORS-0059-error-reports-travel-as-files.md` decides how the
+Related: `AGENT-ERRORS-error-reports-travel-as-files.md` decides how the
 report reaches the agent. This ADR decides what the error is.
 
 ## Not built yet

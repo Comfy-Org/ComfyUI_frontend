@@ -1,4 +1,4 @@
-# ADR-TELEMETRY-EVENTS-0079: Event Naming for New Telemetry Events
+# ADR-TELEMETRY-EVENTS-posthog-event-naming: Event Naming for New Telemetry Events
 
 Date: 2026-12-06
 
