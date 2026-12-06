@@ -171,4 +171,105 @@ test.describe('Node library sidebar V2', () => {
       .poll(() => comfyPage.nodeOps.getSelectedGraphNodesCount())
       .toBe(1)
   })
+
+  test.describe('Bookmark button scrollbar overlap', () => {
+    test.use({ initialSettings: { 'Comfy.NodeLibrary.Bookmarks.V2': [] } })
+
+    test('Bookmark button is not clipped by the scroll container', async ({
+      comfyPage
+    }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+
+      await tab.searchInput.fill('e')
+      await tab.searchInput.press('Enter')
+      const entry = tab.sidebarContent
+        .getByRole('treeitem')
+        .filter({
+          has: comfyPage.page.getByRole('button', { name: 'Bookmark' })
+        })
+        .first()
+      await expect(entry).toBeVisible()
+      await entry.hover()
+
+      const bookmarkButton = entry.getByRole('button', { name: 'Bookmark' })
+      await expect(bookmarkButton).toBeVisible()
+
+      const scrollContainer = entry.locator(
+        'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " scrollbar-gutter-stable ")]'
+      )
+      await expect
+        .poll(() =>
+          scrollContainer.evaluate(
+            (element) => element.scrollHeight > element.clientHeight
+          )
+        )
+        .toBe(true)
+
+      await expect
+        .poll(async () => {
+          const buttonBox = await bookmarkButton.boundingBox()
+          const containerRect = await scrollContainer.evaluate((element) => ({
+            left: element.getBoundingClientRect().left,
+            clientWidth: element.clientWidth
+          }))
+          if (!buttonBox) return false
+          const contentRight = containerRect.left + containerRect.clientWidth
+          return buttonBox.x + buttonBox.width <= contentRight
+        })
+        .toBe(true)
+    })
+
+    test('Bookmark button click toggles bookmark state', async ({
+      comfyPage
+    }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+
+      await tab.searchInput.fill('KSampler')
+      const node = tab.getNode('KSampler (Advanced)')
+      await expect(node).toBeVisible()
+
+      await node.hover()
+      const bookmarkButton = node.getByRole('button', { name: 'Bookmark' })
+      await bookmarkButton.click()
+
+      await expect
+        .poll(() =>
+          comfyPage.settings.getPersistedSetting<string[]>(
+            'Comfy.NodeLibrary.Bookmarks.V2'
+          )
+        )
+        .toContain('KSamplerAdvanced')
+    })
+
+    test('Bookmark button is clickable after search populates many results', async ({
+      comfyPage
+    }) => {
+      const tab = comfyPage.menu.nodeLibraryTabV2
+
+      await tab.searchInput.fill('e')
+      await tab.searchInput.press('Enter')
+
+      const firstResult = tab.sidebarContent
+        .getByRole('treeitem')
+        .filter({
+          has: comfyPage.page.getByRole('button', { name: 'Bookmark' })
+        })
+        .first()
+      await expect(firstResult).toBeVisible()
+
+      await firstResult.hover()
+      const bookmarkButton = firstResult.getByRole('button', {
+        name: 'Bookmark'
+      })
+      await bookmarkButton.click()
+
+      await expect
+        .poll(() =>
+          comfyPage.settings
+            .getPersistedSetting<string[]>('Comfy.NodeLibrary.Bookmarks.V2')
+            .then((bookmarks) => bookmarks?.length ?? 0)
+        )
+        .toBeGreaterThan(0)
+    })
+  })
 })
