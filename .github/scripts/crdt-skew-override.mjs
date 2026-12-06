@@ -31,7 +31,7 @@ if (!spec) fail('crdt-skew-override: --spec <tarball-url> is required')
 
 const lines = readFileSync(file, 'utf8').split('\n')
 
-function inject(block, entry) {
+function prependToTopLevelBlock(block, entry) {
   const at = lines.findIndex((line) => line.trimEnd() === `${block}:`)
   if (at === -1) {
     fail(
@@ -41,8 +41,8 @@ function inject(block, entry) {
   lines.splice(at + 1, 0, entry)
 }
 
-inject('overrides', `  '${PACKAGE}': '${spec}'`)
-inject('allowBuilds', `  '${PACKAGE}@${spec}': true`)
+prependToTopLevelBlock('overrides', `  '${PACKAGE}': '${spec}'`)
+prependToTopLevelBlock('allowBuilds', `  '${PACKAGE}@${spec}': true`)
 
 writeFileSync(file, lines.join('\n'))
 process.stdout.write(`${file}: ${PACKAGE} -> ${spec}\n`)

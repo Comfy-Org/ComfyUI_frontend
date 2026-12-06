@@ -111,10 +111,22 @@ function isKeyUsed(key: string, sourceFiles: string[]): boolean {
   const lastPart = key.split('.').pop()
   const escapedLastPart = lastPart ? escapeRegex(lastPart) : ''
 
+  const translateCallWithFullKey = new RegExp(
+    `[t$]\\s*\\(\\s*['"\`]${escapedKey}['"\`]`,
+    'g'
+  )
+  const translateCallWithAnyNamespaceAndLastPart = new RegExp(
+    `[t$]\\s*\\(\\s*['"\`][^'"]+\\.${escapedLastPart}['"\`]`,
+    'g'
+  )
+  const quotedFullKeyForDynamicLookup = new RegExp(
+    `['"\`]${escapedKey}['"\`]`,
+    'g'
+  )
   const patterns = [
-    new RegExp(`[t$]\\s*\\(\\s*['"\`]${escapedKey}['"\`]`, 'g'),
-    new RegExp(`[t$]\\s*\\(\\s*['"\`][^'"]+\\.${escapedLastPart}['"\`]`, 'g'),
-    new RegExp(`['"\`]${escapedKey}['"\`]`, 'g')
+    translateCallWithFullKey,
+    translateCallWithAnyNamespaceAndLastPart,
+    quotedFullKeyForDynamicLookup
   ]
 
   for (const file of sourceFiles) {

@@ -48,7 +48,7 @@ type ConversationTurn = ReturnType<
   typeof assembleConversation
 >['conversation']['turns'][number]
 
-const framesWithCall = (call: {
+const framesWithTerminalToolCallAs = (call: {
   tool_name?: string
   status?: string
 }): RecordedFrame[] =>
@@ -107,11 +107,11 @@ const addNodeOp = {
   pos: [0, 0],
   node: nodePayload(10, 'KSampler')
 }
-const { op_id: _addNodeOpId, ...addNodeOpSemantic } = addNodeOp
+const { op_id: _wireEnvelopeOpId, ...addNodeOpAsRecorded } = addNodeOp
 
 type DraftNodes = Array<{ id: number | string; type: string }>
 
-const projected = (...batches: GraphOperation[][]) => {
+const cachedDraftAfter = (...batches: GraphOperation[][]) => {
   const { workflow } = seed()
   const host = new HostDoc(workflow.id, workflow.seed, workflow.catalog)
   for (const batch of batches) host.apply(batch)
@@ -172,7 +172,7 @@ const rows = (overrides: Partial<RowsInput> = {}): NormalizedRows => {
   const { parents, draft } = zRowsDump.parse({
     source: 'postgres',
     parents: [parent()],
-    draft: projected([addNodeOpSemantic as GraphOperation]),
+    draft: cachedDraftAfter([addNodeOpAsRecorded as GraphOperation]),
     ...overrides
   })
   return {
@@ -319,7 +319,7 @@ describe('assembleConversation', () => {
     ])
     expect(
       conversation.turns[0].response.find((entry) => entry.kind === 'graph_ops')
-    ).toMatchObject({ ops: [addNodeOpSemantic] })
+    ).toMatchObject({ ops: [addNodeOpAsRecorded] })
     expect(receipt).toMatchObject({ added_nodes: 1, deleted_nodes: 0 })
     expect(receipt.turns).toEqual([
       {
@@ -480,7 +480,7 @@ describe('assembleConversation', () => {
   it('accepts a batch the document rejected as zero applied ops', () => {
     const { receipt } = assembleConversation(
       input({
-        raw: raw({ frames: framesWithCall({ status: 'error' }) }),
+        raw: raw({ frames: framesWithTerminalToolCallAs({ status: 'error' }) }),
         rows: rows({
           parents: [
             parent({
@@ -488,7 +488,7 @@ describe('assembleConversation', () => {
               children: [{ op_id: 'op-1', status: 'error' }]
             })
           ],
-          draft: projected()
+          draft: cachedDraftAfter()
         })
       })
     )
@@ -500,7 +500,9 @@ describe('assembleConversation', () => {
   it('accepts a read tool that echoes ops without writing child rows', () => {
     const { conversation, receipt } = assembleConversation(
       input({
-        raw: raw({ frames: framesWithCall({ tool_name: 'plan_path' }) }),
+        raw: raw({
+          frames: framesWithTerminalToolCallAs({ tool_name: 'plan_path' })
+        }),
         rows: rows({
           parents: [
             parent({
@@ -509,7 +511,7 @@ describe('assembleConversation', () => {
               result: { ok: true, data: { ops: [addNodeOp] } }
             })
           ],
-          draft: projected()
+          draft: cachedDraftAfter()
         })
       })
     )
@@ -787,7 +789,7 @@ describe('assembleConversation', () => {
             parents: [
               parent({ result: { ok: true, data: { ops: [setSteps(30)] } } })
             ],
-            draft: projected()
+            draft: cachedDraftAfter()
           })
         })
       )
@@ -802,7 +804,7 @@ describe('assembleConversation', () => {
       value: { x: 0, y: 0, width: 512, height: 512 }
     }
     const { op_id: _id, ...semantic } = write
-    const draft = projected([semantic as GraphOperation])
+    const draft = cachedDraftAfter([semantic as GraphOperation])
     const sampler = draft.nodes.find((node) => String(node.id) === '4')!
     sampler.widgets_values = [{ height: 512, width: 512, y: 0, x: 0 }]
     const { receipt } = assembleConversation(
@@ -830,7 +832,7 @@ describe('assembleConversation', () => {
                 ]
               })
             ],
-            draft: projected([addNodeOpSemantic as GraphOperation])
+            draft: cachedDraftAfter([addNodeOpAsRecorded as GraphOperation])
           })
         })
       )
@@ -838,7 +840,7 @@ describe('assembleConversation', () => {
   })
 
   it('refuses a draft that holds one node id twice', () => {
-    const twice = projected([addNodeOpSemantic as GraphOperation])
+    const twice = cachedDraftAfter([addNodeOpAsRecorded as GraphOperation])
     const [first] = twice.nodes
     expect(() =>
       assembleConversation(
@@ -988,11 +990,11 @@ describe('assembleConversation', () => {
           children: [{ op_id: 'op-a', status: 'ok' }]
         })
       ],
-      draft: projected(
+      draft: cachedDraftAfter(
         [{ op: 'delete_node', node_id: 4, removed_links: [] }],
         [
           {
-            ...addNodeOpSemantic,
+            ...addNodeOpAsRecorded,
             node_id: 4,
             node: nodePayload(4, 'KSampler')
           } as GraphOperation
@@ -1109,7 +1111,7 @@ describe('assembleConversation', () => {
     )
     expect(
       conversation.turns[0].response.find((entry) => entry.kind === 'graph_ops')
-    ).toEqual({ kind: 'graph_ops', ops: [addNodeOpSemantic], at_ms: 200 })
+    ).toEqual({ kind: 'graph_ops', ops: [addNodeOpAsRecorded], at_ms: 200 })
     expect(receipt).toMatchObject({ added_nodes: 1, deleted_nodes: 0 })
   })
 
@@ -1201,8 +1203,8 @@ const secondRows = (): NormalizedRows =>
         children: [{ op_id: 'op-2', status: 'ok' }]
       })
     ],
-    draft: projected(
-      [addNodeOpSemantic as GraphOperation],
+    draft: cachedDraftAfter(
+      [addNodeOpAsRecorded as GraphOperation],
       [connectOpSemantic as GraphOperation]
     )
   })
@@ -1288,7 +1290,7 @@ describe('assembleConversation across turns', () => {
                   children: [{ op_id: 'op-2', status: 'ok' }]
                 })
               ],
-              draft: projected([addNodeOpSemantic as GraphOperation])
+              draft: cachedDraftAfter([addNodeOpAsRecorded as GraphOperation])
             })
           ]
         })

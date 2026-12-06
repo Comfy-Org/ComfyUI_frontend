@@ -129,9 +129,10 @@ describe('select-pr-playwright-specs.sh', () => {
       writeFileSync(join(root, 'src/thing.ts'), 'export const thing = 1\n')
       const head = commitAll(root, 'source-only change')
 
-      expect(git(root, 'diff', '--name-only', `${base}...${head}`)).toBe(
-        'src/thing.ts'
-      )
+      expect(
+        git(root, 'diff', '--name-only', `${base}...${head}`),
+        'the range is non-empty, so an empty selection cannot mean an empty range'
+      ).toBe('src/thing.ts')
       expect(select(root, base, head)).toBe('')
     })
   })

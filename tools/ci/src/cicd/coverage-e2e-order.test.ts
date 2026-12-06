@@ -40,7 +40,7 @@ describe('orderE2eCoverage', () => {
     expect(order).toEqual({ usable: true, withheld: [] })
   })
 
-  it('reports coverage measured at this exact commit', async () => {
+  it('reports coverage measured at this exact commit without asking GitHub', async () => {
     const order = await orderE2eCoverage(
       { current: HEAD, baseline: null },
       HEAD,
@@ -53,22 +53,25 @@ describe('orderE2eCoverage', () => {
   it.for<[relation: CommitRelation, description: string]>([
     ['behind', 'measured on a descendant'],
     ['diverged', 'measured on a commit off this line']
-  ])('withholds coverage %s (%s)', async ([relation]) => {
-    const order = await orderE2eCoverage(
-      { current: 'elsewhere', baseline: 'older' },
-      HEAD,
-      always(relation)
-    )
+  ])(
+    'withholds coverage %s (%s), which this commit cannot be credited with',
+    async ([relation]) => {
+      const order = await orderE2eCoverage(
+        { current: 'elsewhere', baseline: 'older' },
+        HEAD,
+        always(relation)
+      )
 
-    expect(order.usable).toBe(false)
-    expect(order.withheld).toEqual([
-      {
-        target: 'current',
-        reason:
-          'E2E coverage was measured on elsewhere, which this commit does not contain'
-      }
-    ])
-  })
+      expect(order.usable).toBe(false)
+      expect(order.withheld).toEqual([
+        {
+          target: 'current',
+          reason:
+            'E2E coverage was measured on elsewhere, which this commit does not contain'
+        }
+      ])
+    }
+  )
 
   it('says a comparison failed rather than blaming the history', async () => {
     const order = await orderE2eCoverage(
@@ -148,7 +151,7 @@ describe('orderE2eCoverage', () => {
     ])
   })
 
-  it('replaces a baseline that names no commit', async () => {
+  it('replaces a baseline that names no commit, so a pre-sidecar baseline cannot block its own succession', async () => {
     const order = await orderE2eCoverage(
       { current: null, baseline: null },
       HEAD,
@@ -159,7 +162,7 @@ describe('orderE2eCoverage', () => {
   })
 })
 
-describe('coverage-e2e-order.ts', () => {
+describe('coverage-e2e-order.ts shim mapping a withheld target to its directory, offline because no token fails the comparison', () => {
   function orderingFixture() {
     const root = mkdtempSync(join(tmpdir(), 'e2e-order-'))
 
