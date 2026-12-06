@@ -42,7 +42,6 @@
       ]
     }
   ],
-  "adrs": [],
   "compatibilityPromises": [
     "Share URLs using the existing share query parameter keep opening the shared workflow.",
     "Unclassified callers may import sharing internals during inventory; imports from classified domains remain subject to cross-domain rules.",
