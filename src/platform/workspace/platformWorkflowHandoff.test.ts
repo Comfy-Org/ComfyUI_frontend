@@ -299,15 +299,38 @@ describe('openPlatformWithWorkflow', () => {
     })
   })
 
-  it('keeps the named copy of a long text the positional values do not hold', () => {
-    const rewritten = {
+  it('hands a node holding a long text and a model input over by position only', () => {
+    const promptedLoader = {
       id: 1,
-      type: 'Note',
-      widgets_values: [],
-      widgets_values_named: { text: note }
+      type: 'PromptedLoader',
+      widgets_values: [note, 'model.safetensors'],
+      widgets_values_named: { prompt: note, ckpt_name: 'model.safetensors' }
     }
 
-    expect(handOver({ nodes: [rewritten] })).toEqual({ nodes: [rewritten] })
+    expect(handOver({ nodes: [promptedLoader] })).toEqual({
+      nodes: [
+        {
+          id: 1,
+          type: 'PromptedLoader',
+          widgets_values: [note, 'model.safetensors']
+        }
+      ]
+    })
+  })
+
+  it.for([
+    { when: 'the positions lost the text', positional: [] },
+    { when: 'the positions hold it at another slot', positional: [1, note] },
+    { when: 'the positions hold another text', positional: ['short'] }
+  ])('keeps the named copy of a long text when $when', ({ positional }) => {
+    const drifted = {
+      id: 1,
+      type: 'Note',
+      widgets_values: positional,
+      widgets_values_named: { text: note, seed: 1 }
+    }
+
+    expect(handOver({ nodes: [drifted] })).toEqual({ nodes: [drifted] })
   })
 
   it('makes a new nonce for each click', () => {

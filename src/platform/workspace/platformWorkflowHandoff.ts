@@ -81,21 +81,22 @@ function holdsLongString(value: unknown): boolean {
   return false
 }
 
-function namedCopyRepeatsPositions(node: Record<string, unknown>): boolean {
+function namedCopyMirrorsPositions(node: Record<string, unknown>): boolean {
   const named = node.widgets_values_named
   const positional = node.widgets_values
   if (!isPlainObject(named) || !Array.isArray(positional)) return false
-  const longValues = Object.values(named).filter(holdsLongString)
+  const namedValues = Object.values(named)
   return (
-    longValues.length > 0 &&
-    longValues.every((value) => positional.some((held) => isEqual(held, value)))
+    namedValues.some(holdsLongString) &&
+    namedValues.length === positional.length &&
+    namedValues.every((value, index) => isEqual(value, positional[index]))
   )
 }
 
 function dropLongNamedCopies(nodes: unknown): void {
   if (!Array.isArray(nodes)) return
   for (const node of nodes)
-    if (isPlainObject(node) && namedCopyRepeatsPositions(node))
+    if (isPlainObject(node) && namedCopyMirrorsPositions(node))
       delete node.widgets_values_named
 }
 
