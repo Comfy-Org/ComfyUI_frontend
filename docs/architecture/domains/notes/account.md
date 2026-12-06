@@ -4,7 +4,7 @@ Constraints that code in the `account` domain must keep. Edit this file with the
 
 ## Workspace auth gate
 
-- On Cloud, `WorkspaceAuthGate` waits for Firebase, loads authenticated remote config, then initializes the workspace token (unless signed in on the web session) and store, and renders its slot only if every step succeeds. The token is guaranteed only at that point: the `/features` read may go out on the Firebase token, and the token may be cleared later. Outside Cloud the slot renders at once.
+- On Cloud, `WorkspaceAuthGate` waits for Firebase; for a signed-in user it then loads authenticated remote config and initializes the workspace token (unless on the web session) and store, rendering its slot only if all succeed. The token is guaranteed only then: `/features` may go out on the Firebase token, and the token may be cleared later. Otherwise the slot renders without them.
 - The gate sits on the authenticated layout so it mounts fresh after login and unmounts on logout; it shows no loader because the `index.html` splash covers this phase.
 - A tab signed in on the web session takes its workspace from the session.
 

@@ -45,4 +45,4 @@ Constraints that code in the `cloud` domain must keep. Edit this file with the c
 
 ## Previews
 
-- On Cloud, preview URLs built through `appendCloudResParam` (`cloudPreviewUtil.ts`) request `res=512` for images other than SVG so the server resizes them. A full-resolution URL (`resultItemPreviewUrl` with `fullRes`, used by the Vue node `ImagePreview`) omits `res`; HDR images always get their preview asset.
+- On Cloud, preview URLs built through `appendCloudResParam` (`cloudPreviewUtil.ts`) request `res=512` for images other than SVG so the server resizes them. A full-resolution URL (`resultItemPreviewUrl` with `fullRes`, used by the Vue node `ImagePreview`) adds no `res`; HDR uses its preview asset if any.
