@@ -10,7 +10,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AgentSkillSelectionSource,
@@ -54,6 +53,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import AssetTray from './composer/AssetTray.vue'
 import ComposerAddMenu from './composer/ComposerAddMenu.vue'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
+import ComposerSkillsMenu from './composer/ComposerSkillsMenu.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
@@ -496,17 +496,6 @@ function skillsEmptyLabel(): string {
   return t('agent.noSkillsFound')
 }
 
-function openReferenceMenu(): void {
-  const editor = editorRef.value
-  if (!editor) return
-  const { start } = editor.selection()
-  const needsSeparator =
-    start > 0 && !/\s/.test(composer.draft.value[start - 1] ?? '')
-  editor.insertText(needsSeparator ? ' @' : '@')
-  editor.focus()
-  syncMention()
-}
-
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
@@ -891,16 +880,21 @@ defineExpose({
               @manage-skills="emit('manageSkills')"
               @focus-prompt="focusEditor"
             />
-            <Button
-              :tooltip="t('agent.reference')"
-              type="button"
-              variant="muted-textonly"
-              size="icon"
-              :aria-label="t('agent.reference')"
-              @click="openReferenceMenu"
-            >
-              <span class="text-base/4 font-medium">@</span>
-            </Button>
+            <ComposerSkillsMenu
+              v-if="skills.enabled"
+              :skills="skills.packs"
+              :status="skillsMenuStatus"
+              :status-message="skillsMenuStatusMessage"
+              :comfy-skills="builtinSkills.visibleSkills"
+              :comfy-status="comfySkillsMenuStatus"
+              :comfy-status-message="comfySkillsMenuStatusMessage"
+              @opened="requestSkills"
+              @retry="skills.ensurePacks()"
+              @retry-comfy="builtinSkills.refreshSkills()"
+              @pick="pickSkill($event, 'skills_button')"
+              @manage="emit('manageSkills')"
+              @focus-prompt="focusEditor"
+            />
           </div>
 
           <ComposerSendCluster

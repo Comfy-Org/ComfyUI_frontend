@@ -1403,7 +1403,10 @@ export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
   /** Nodes this one action referenced: always 1 from the `@` picker, can be more from a box select. */
   node_count: number
 }
-export type AgentSkillSelectionSource = 'slash_picker' | 'add_menu'
+export type AgentSkillSelectionSource =
+  | 'slash_picker'
+  | 'add_menu'
+  | 'skills_button'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
 }
