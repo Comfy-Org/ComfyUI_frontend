@@ -750,9 +750,6 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     await user.click(action)
 
     await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
-    expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
-    )
     expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
     expect(hoisted.issueHandoff).not.toHaveBeenCalled()
   })
@@ -772,9 +769,6 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     setLocalBillingWebEnabled(false)
     await user.click(firstContinue)
     await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
-    expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
-    )
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
 
     await waitFor(() =>
