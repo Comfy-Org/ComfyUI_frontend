@@ -49,6 +49,9 @@ export function adoptContendedSlot(
     const index = replacement
       ? {
           ...cached,
+          order: cached.order.includes(cachedKey)
+            ? cached.order
+            : [...cached.order, cachedKey],
           entries: { ...cached.entries, [cachedKey]: replacement }
         }
       : cached.entries[cachedKey]?.path === path
