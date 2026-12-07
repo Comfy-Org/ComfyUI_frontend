@@ -828,11 +828,10 @@ const renderedWidgetIds = computed(() => {
   })
 })
 
-const { canSelectInputs, gridRows, nodeType, processedWidgets } =
-  useProcessedWidgets(
-    () => nodeData,
-    () => renderedWidgetIds.value
-  )
+const { canSelectInputs, nodeType, processedWidgets } = useProcessedWidgets(
+  () => nodeData,
+  () => renderedWidgetIds.value
+)
 const measuredLabelsKey = computed(() =>
   [
     nodeData.title,
@@ -858,9 +857,9 @@ watch(
   { immediate: true }
 )
 
-const hasRenderableWidgets = computed(() => gridRows.value.length > 0)
+const hasRenderableWidgets = computed(() => processedWidgets.value.length > 0)
 const processedWidgetModel = computed(() => ({
-  processedWidgets: gridRows.value,
+  processedWidgets: processedWidgets.value,
   nodeType: nodeType.value,
   canSelectInputs: canSelectInputs.value
 }))

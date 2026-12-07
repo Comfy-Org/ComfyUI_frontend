@@ -391,6 +391,44 @@ describe('Autogrow', () => {
     subgraph.inputs[0].disconnect()
     expect(node.inputs.map((input) => input.name)).toEqual(members)
   })
+  test('the group input takes a row and accepts hits only during a compatible subgraph input drag', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'images', type: 'COMFY_AUTOGROW_V3' }]
+    })
+    const node = testNode()
+    subgraph.add(node)
+    addAutogrow(node, { min: 1, input: inputsSpec, prefix: 'test' })
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, subgraph, {
+      skip_render: true,
+      skip_events: true
+    })
+    const hitAtSlot = (slot: number) =>
+      node.getInputOnPos(node.getInputPos(slot))?.name
+    const firstRow = node.getInputPos(1)
+
+    expect(hitAtSlot(0)).toBeUndefined()
+    expect(hitAtSlot(1)).toBe('0.test0')
+
+    canvas.linkConnector.dragNewFromSubgraphInput(
+      subgraph,
+      subgraph.inputNode,
+      subgraph.inputs[0]
+    )
+    canvas.processMouseMove(new PointerEvent('pointermove'))
+
+    expect(node.getInputPos(0)).toEqual(firstRow)
+    expect(hitAtSlot(0)).toBe('0')
+    expect(hitAtSlot(1)).toBe('0.test0')
+
+    canvas.linkConnector.reset(true)
+
+    expect(node.getInputPos(1)).toEqual(firstRow)
+    expect(hitAtSlot(0)).toBeUndefined()
+  })
   test(
     'Disconnecting a just-connected slot still compacts to one spare slot ' +
       '(PM-1496)',
