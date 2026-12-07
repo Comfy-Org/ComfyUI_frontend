@@ -3,17 +3,18 @@ import type { MaybeRefOrGetter } from 'vue'
 import { computed, shallowRef, toValue, watch } from 'vue'
 
 const LOAD_MORE_WITHIN = 10
+const MAX_PAGES_ADDING_NOTHING = 5
 
 interface MoreAssets {
   hasMore: MaybeRefOrGetter<boolean>
-  loadMore: () => unknown
+  loadMore: () => Promise<boolean>
 }
 
 /**
  * Previous and next follow the list as it is now, not as it was on open.
  * A reload that empties the list keeps the open asset until it is back.
  * `leave` moves off an asset that is going away, such as one just deleted.
- * With `more`, the next page is loaded as the open asset nears the end.
+ * With `more`, further pages are loaded as the open asset nears the end.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -60,13 +61,36 @@ export function useAssetDetails(
     }
   )
 
+  let loadingMore = false
+
+  function isNearEnd(hasMore: boolean) {
+    const afterOpen = toValue(assets).length - 1 - index.value
+    return hasMore && index.value !== -1 && afterOpen < LOAD_MORE_WITHIN
+  }
+
+  async function loadWhileNearEnd() {
+    if (!more || loadingMore) return
+    loadingMore = true
+    try {
+      let pagesAddingNothing = 0
+      while (
+        pagesAddingNothing < MAX_PAGES_ADDING_NOTHING &&
+        isNearEnd(toValue(more.hasMore))
+      ) {
+        const before = toValue(assets).length
+        if (!(await more.loadMore())) return
+        const grew = toValue(assets).length > before
+        pagesAddingNothing = grew ? 0 : pagesAddingNothing + 1
+      }
+    } finally {
+      loadingMore = false
+    }
+  }
+
   if (more) {
     watch(
       [index, () => toValue(assets).length, () => toValue(more.hasMore)],
-      ([current, length, hasMore]) => {
-        if (current === -1 || !hasMore) return
-        if (length - 1 - current < LOAD_MORE_WITHIN) void more.loadMore()
-      }
+      () => void loadWhileNearEnd()
     )
   }
 
@@ -109,6 +133,7 @@ export function useAssetDetails(
     }
     const next = index.value + direction
     if (next >= 0 && next < list.length) open(list[next])
+    else if (next === list.length) void loadWhileNearEnd()
   }
 
   return { asset, index, open, close, step, leave }

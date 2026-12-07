@@ -457,7 +457,7 @@ const detailsAssets = computed(() =>
   visibleAssets.value.filter(opensInDetailsModal)
 )
 const assetDetails = useAssetDetails(detailsAssets, loading, {
-  hasMore: () => canLoadMoreAssets.value,
+  hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
   loadMore: () => currentAssets.value.loadMore()
 })
 

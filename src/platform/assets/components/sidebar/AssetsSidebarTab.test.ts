@@ -148,7 +148,11 @@ const assetDetailsModalStub = {
     <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>`
 }
 
-function renderTab({ realTemplate = false, realList = false } = {}) {
+function renderTab({
+  realTemplate = false,
+  realList = false,
+  sortable = false
+} = {}) {
   return render(AssetsSidebarTab, {
     global: {
       plugins: [i18n],
@@ -162,7 +166,13 @@ function renderTab({ realTemplate = false, realList = false } = {}) {
               template:
                 "<button @click=\"$emit('update:viewMode', 'list')\">List view</button>"
             }
-          : true,
+          : sortable
+            ? {
+                emits: ['update:sortBy'],
+                template:
+                  "<button @click=\"$emit('update:sortBy', 'oldest')\">Oldest first</button>"
+              }
+            : true,
         VirtualGrid: {
           props: ['items', 'canLoadMore', 'onLoadMore'],
           template: `
@@ -455,6 +465,24 @@ describe('AssetsSidebarTab asset details modal', () => {
     await openFirstAsset('photo.png')
 
     expect(outputAssets.loadMore).toHaveBeenCalled()
+  })
+
+  it('loads no further page from the modal when the list is not sorted newest first', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+    renderTab({ sortable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
   })
 
   it('loads no further page while the modal is closed', () => {

@@ -16,6 +16,10 @@ function asset(id: string): AssetItem {
 
 const [a, b, c] = ['a', 'b', 'c'].map(asset)
 
+function flushPromises() {
+  return new Promise<void>((resolve) => setTimeout(resolve))
+}
+
 describe('useAssetDetails', () => {
   it('is closed until an asset is opened', () => {
     const details = useAssetDetails([a, b, c])
@@ -197,84 +201,126 @@ describe('useAssetDetails', () => {
   })
 
   describe('loading more as the open asset nears the end', () => {
-    function paged(count: number, hasMore = true) {
-      const list = shallowRef(
-        Array.from({ length: count }, (_, i) => asset(`n${i}`))
-      )
-      const more = { hasMore: ref(hasMore), loadMore: vi.fn() }
+    function assetsNamed(prefix: string, count: number) {
+      return Array.from({ length: count }, (_, i) => asset(`${prefix}${i}`))
+    }
+
+    function paged(
+      count: number,
+      shownPerLoadedPage: number[] = [],
+      hasMore = true
+    ) {
+      const list = shallowRef(assetsNamed('n', count))
+      const remaining = [...shownPerLoadedPage]
+      const loadMore = vi.fn(async () => {
+        const added = remaining.shift()
+        if (added === undefined) return false
+        list.value = [
+          ...list.value,
+          ...assetsNamed(`p${remaining.length}-`, added)
+        ]
+        return true
+      })
+      const more = { hasMore: ref(hasMore), loadMore }
       const details = useAssetDetails(list, false, more)
       return { list, more, details }
     }
 
     it('loads nothing while the modal is closed', async () => {
-      const { more } = paged(5)
+      const { more } = paged(5, [30])
 
-      await nextTick()
+      await flushPromises()
 
       expect(more.loadMore).not.toHaveBeenCalled()
     })
 
     it('leaves the list alone while the end is far away', async () => {
-      const { list, more, details } = paged(30)
+      const { list, more, details } = paged(30, [30])
 
       details.open(list.value[0])
-      await nextTick()
+      await flushPromises()
 
       expect(more.loadMore).not.toHaveBeenCalled()
     })
 
     it('loads the next page once the open asset is near the end', async () => {
-      const { list, more, details } = paged(30)
+      const { list, more, details } = paged(30, [30])
       details.open(list.value[0])
-      await nextTick()
+      await flushPromises()
 
       details.open(list.value[25])
-      await nextTick()
+      await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledOnce()
+      expect(list.value).toHaveLength(60)
     })
 
     it('keeps loading while a page leaves the open asset near the end', async () => {
-      const { list, more, details } = paged(30)
-      details.open(list.value[29])
-      await nextTick()
+      const { list, more, details } = paged(30, [1, 30, 30])
 
-      list.value = [...list.value, asset('n30')]
-      await nextTick()
+      details.open(list.value[29])
+      await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledTimes(2)
     })
 
-    it('stops once a page puts the end far away again', async () => {
-      const { list, more, details } = paged(30)
-      details.open(list.value[29])
-      await nextTick()
+    it('keeps loading past pages that add nothing to the list', async () => {
+      const { list, more, details } = paged(30, [0, 0, 30, 30])
 
-      list.value = [
-        ...list.value,
-        ...Array.from({ length: 30 }, (_, i) => asset(`m${i}`))
-      ]
-      await nextTick()
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(3)
+      expect(list.value).toHaveLength(60)
+    })
+
+    it('gives up after five pages in a row add nothing', async () => {
+      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(5)
+    })
+
+    it('looks further when stepping past the end after giving up', async () => {
+      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+      details.open(list.value[29])
+      await flushPromises()
+
+      details.step(1)
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(7)
+      expect(list.value).toHaveLength(60)
+    })
+
+    it('stops when a load fails', async () => {
+      const { list, more, details } = paged(30)
+
+      details.open(list.value[29])
+      await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledOnce()
     })
 
     it('loads nothing when there are no more pages', async () => {
-      const { list, more, details } = paged(5, false)
+      const { list, more, details } = paged(5, [30], false)
 
       details.open(list.value[4])
-      await nextTick()
+      details.step(1)
+      await flushPromises()
 
       expect(more.loadMore).not.toHaveBeenCalled()
     })
 
     it('tries again when more pages become available', async () => {
-      const { list, more, details } = paged(5, false)
+      const { list, more, details } = paged(5, [30], false)
       details.open(list.value[4])
-      await nextTick()
+      await flushPromises()
 
       more.hasMore.value = true
-      await nextTick()
+      await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledOnce()
     })
