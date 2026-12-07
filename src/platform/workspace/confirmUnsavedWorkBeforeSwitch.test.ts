@@ -90,6 +90,25 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     )
   })
 
+  it('says a project switch closes the tabs until the user comes back', async () => {
+    useSettingStore().$patch({
+      settingValues: { 'Comfy.Workflow.Persist': false }
+    })
+
+    await confirmUnsavedWorkBeforeSwitch('Studio', { project: true })
+
+    expect(showUnsavedWorkDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Save your workflows before switching?',
+        message:
+          'Switching to Studio closes these workflows. They have changes that are not saved yet.',
+        hint: 'Your tabs in this project come back when you switch back.',
+        denyLabel: 'Switch without saving',
+        confirmLabel: 'Save and switch'
+      })
+    )
+  })
+
   it.for([
     { choice: 'Cancel', answer: null, goesOn: false, saved: [] },
     {
