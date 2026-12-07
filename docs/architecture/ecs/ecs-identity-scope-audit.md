@@ -40,9 +40,11 @@ Runtime execution paths are a separate identity domain.
 | Slot geometry         | `${nodeId}-in-${index}` / `${nodeId}-out-${index}`       | Unscoped layout spatial index                                                | `slotId()`; safe only while node IDs remain root-unique.                                                                            |
 | Link segment geometry | `${linkId}:${rerouteId ?? 'final'}`                      | Unscoped layout spatial index                                                | `makeLinkSegmentKey()`; safe only while link and reroute IDs remain root-unique.                                                    |
 
-Stable definitions are in `src/types/graphScopeId.ts`,
-`src/lib/litegraph/src/idAllocation.ts`, `src/types/nodeIdentification.ts`,
-`src/types/widgetId.ts`, and `src/types/slotId.ts`.
+Stable definitions are in `packages/graph-model/src/graphScopeId.ts`,
+`src/lib/litegraph/src/idAllocation.ts`,
+`packages/graph-model/src/nodeIdentification.ts`,
+`packages/graph-model/src/widgetId.ts`, and
+`packages/graph-model/src/slotId.ts`.
 
 ## Allocation and recursive ownership
 
@@ -50,8 +52,7 @@ Stable definitions are in `src/types/graphScopeId.ts`,
 to the root state rather than maintaining independent ID spaces. During load,
 ID reservation happens per-node at add time: `LGraph.add` mints or observes the
 node ID, then `attachNodeToStores` retries registration with freshly minted IDs
-until the store accepts one (`LGraph.ts:1148-1169`,
-`nodeShellLifecycle.ts:19-24`).
+until the store accepts one (`LGraph.ts`, `nodeShellLifecycle.ts`).
 `linkStore` and `rerouteStore` then store entities under a root bucket and an
 owning-graph partition. Owner filtering prevents topology queries in one
 definition from seeing another definition's entities even though IDs share a

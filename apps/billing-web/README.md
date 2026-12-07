@@ -15,10 +15,8 @@ and emits host events for the Billing SDK adapter. It does not contain:
 - a server runtime or BFF
 - a cookie-backed session of its own: the shared web session is Cloud's, read
   through `@comfyorg/account-core`
-- Stripe Elements initialization
 
-The hosted views read the SDK client, but the checkout's confirm action stays
-disabled until the payment slice connects it. Billing data, quotes, commands,
+Billing data, quotes, commands,
 and operation state come from the shared `@comfyorg/account-core` Billing SDK;
 `src/session/billingWebClient.ts` is the single place the core is constructed.
 The billing backend remains owned by the Cloud repository. The existing
@@ -44,8 +42,7 @@ by the Cloud app's own page.
 **`unified_web_session` on.** The mode is decided once per page load in
 `src/session/billingWebAuth.ts`. It reads the `web_session_probe` from the
 `/api/features` document this app already fetches, then a credentialed read of
-`unified_web_session`. If neither answers within 800 ms the page stays on
-Firebase, and the mode never changes after that. On the session path:
+`unified_web_session`. The mode never changes after that. On the session path:
 
 - Identity comes from the shared session cookie, read at
   `${cloud}/api/auth/session`.

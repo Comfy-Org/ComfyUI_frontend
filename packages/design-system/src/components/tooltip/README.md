@@ -4,9 +4,10 @@ The design-system tooltip is the shadcn-vue/reka-ui compound in
 `@comfyorg/design-system/tooltip/*`. `App.vue` mounts the app's
 `TooltipProvider`, which sets the app-wide behaviour from
 `@comfyorg/design-system/lib/tooltip/tooltipConfig`: a deliberate hover delay, content that closes when the pointer
-leaves the trigger, and no opening on pointer-caused focus. Vitest
-(`vitest.setup.ts`) and Storybook (`.storybook/preview.ts`) supply the same
-provider, so tests and stories do not mount their own.
+leaves the trigger, and no opening on pointer-caused focus. The design-system
+Vitest setup (`packages/design-system/vitest.setup.ts`) and Storybook
+(`.storybook/preview.ts`) supply the same provider, so its tests and stories
+do not mount their own.
 
 Add a nested provider only for a surface with its own open delay, and add its
 file to the `comfy/single-tooltip-provider` ESLint block:
@@ -101,7 +102,3 @@ Compose the parts. The trigger child must render a single element:
   is disabled, wrap it in a focusable element and make that the trigger.
 - A tree mounted with `render()` outside `App.vue` needs its own
   `TooltipProvider`.
-- Known reka-ui bug before 2.10.4: a tooltip opened by keyboard focus stays
-  open when you hover another trigger, because reka dispatches its "tooltip
-  opened" event on `document` but listens for it on `window`. Upgrading
-  reka-ui to 2.10.4 or later fixes it.

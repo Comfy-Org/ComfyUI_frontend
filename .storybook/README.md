@@ -88,7 +88,7 @@ export const WithVariant: Story = {
 - **ComfyUI Theming**: Design-system tokens and dark/light themes applied
 - **Pinia Stores**: Access to application stores for components that need state
 - **TypeScript**: Full TypeScript support with proper type checking
-- **CSS/SCSS**: Component styling support
+- **CSS**: Component styling support
 - **Auto-documentation**: Automatic prop tables and component documentation
 - **Chromatic Integration**: Automated visual regression testing for component stories
 
@@ -98,7 +98,7 @@ export const WithVariant: Story = {
 
 ### Scope – When to Create Stories
 
-- **Design system components** (`src/components/ui`):  
+- **Design system components** (`packages/design-system`):  
   Always create stories. These components are built in collaboration with designers, and Storybook serves as both documentation and a communication tool.
 - **Container components (logic-heavy)**:  
   Do not create stories. Only the underlying pure UI components should be included in Storybook.
@@ -124,9 +124,6 @@ export const WithVariant: Story = {
   - Which props exist
   - What cases are covered
   - How variants (e.g. size, colors) look in isolation
-- **Example**:  
-  `PackActionButton.vue` wraps the design-system `Button` with additional logic.  
-  → Only create a story for the base UI button, not for the wrapper.
 
 ### Suggested Workflow
 
@@ -175,8 +172,6 @@ export const WithLongText: Story = {
 
 - **`main.ts`**: Core Storybook configuration and Vite integration
 - **`preview.ts`**: Global decorators, parameters, and Vue app setup
-- **`manager.ts`**: Storybook UI customization (if needed)
-- **`preview-head.html`**: Injects custom HTML into the `<head>` of every Storybook iframe (used for global styles, fonts, or fixes for iframe-specific issues)
 
 ## Chromatic Visual Testing
 

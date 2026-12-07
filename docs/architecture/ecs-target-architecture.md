@@ -66,7 +66,7 @@ graph LR
     subgraph "Per-store keys"
         WID["WidgetId
 graphId:nodeId:name
-(branded string, src/types/widgetId.ts)"]
+(branded string, packages/graph-model/src/widgetId.ts)"]
         NLID["nodeLocatorId
 subgraphUUID:nodeId"]
         NID["rootGraphId:localId
@@ -89,7 +89,7 @@ rootGraphId:rerouteId in layout"]
 ```
 
 `WidgetId = graphId:nodeId:name` is itself a branded string (see
-`src/types/widgetId.ts`). `nodeLocatorId = subgraphDefinitionUUID:nodeId`
+`packages/graph-model/src/widgetId.ts`). `nodeLocatorId = subgraphDefinitionUUID:nodeId`
 addresses node outputs, where the first segment is the subgraph definition's
 UUID and the second is the node's sequential integer ID (not a UUID).
 `layoutStore` keys persistent node, group, and reroute geometry with
@@ -206,7 +206,7 @@ target_id, target_slot, type"]
     subgraph After["link-id-keyed topology (linkStore) + unextracted state"]
         direction TB
         A1["LinkTopology — SHIPPED
-{ id, originNodeId, originSlot,
+{ id, graphId, originNodeId, originSlot,
 targetNodeId, targetSlot, type, parentId? }
 primary linkId; owner-qualified endpoint indexes"]
         A2["LinkVisual — not yet extracted
@@ -234,7 +234,7 @@ identity-checked delete/update. See
 
 ### Reroute: RerouteChain (shipped)
 
-Reroutes follow the same pattern. `RerouteChain { id, parentId?, floating? }`
+Reroutes follow the same pattern. `RerouteChain { id, graphId, parentId?, floating? }`
 lives in `src/stores/rerouteStore.ts`, keyed by `RerouteId` in
 root-graph-scoped buckets; `Reroute._chain` is the store entry. Link
 membership (`Reroute.linkIds` / `floatingLinkIds`) is **not stored** — it is
@@ -299,7 +299,6 @@ Writes: LinkTopology (shipped),
 SlotConnection (future), Connectivity"]
         VS["VersionSystem
 Centralizes change tracking.
-Replaces 15+ scattered _version++.
 Writes: version counter"]
         LS["LayoutSystem
 Computes positions and sizes.
@@ -413,14 +412,11 @@ metadata, order, and visual state remain class-side extraction work.
 graph TD
     Node["LGraphNode"] <-->|"circular"| Graph["LGraph"]
     Graph <-->|"circular"| Subgraph["Subgraph"]
-    Node -->|"this.graph._links"| Links["LLink Map"]
     Node -->|"this.graph.getNodeById"| Node
-    Canvas["LGraphCanvas"] -->|"node.graph._version++"| Graph
-    Canvas -->|"node.graph.remove(node)"| Graph
+    Canvas["LGraphCanvas"] -->|"node.graph.remove(node)"| Graph
     Widget["BaseWidget"] -->|"useWidgetValueStore()"| Store1["Pinia Store"]
-    Node -->|"useLayoutMutations()"| Store3["Layout Store"]
-    Graph -->|"useLayoutMutations()"| Store3
-    LLink["LLink"] -->|"useLayoutMutations()"| Store3
+    Graph -->|"layoutStore"| Store3["Layout Store"]
+    LLink["LLink"] -->|"layoutStore"| Store3
 
     style Node fill:#4a1a1a,stroke:#6a2a2a,color:#e0e0e0
     style Graph fill:#4a1a1a,stroke:#6a2a2a,color:#e0e0e0
@@ -470,18 +466,14 @@ How each problem from [entity-problems.md](entity-problems.md) is resolved:
 ```mermaid
 graph LR
     subgraph Problems["Current Problems"]
-        P1["God Objects
-(9k+ line classes)"]
+        P1["God Objects"]
         P2["Circular Deps
 (LGraph ↔ Subgraph)"]
         P3["Mixed Concerns
 (render + domain + state)"]
-        P4["Inconsistent IDs
-(number|string, no safety)"]
-        P5["Demeter Violations
-(graph._links, graph._version++)"]
-        P6["Scattered Side Effects
-(15+ _version++ sites)"]
+        P4["Inconsistent IDs"]
+        P5["Demeter Violations"]
+        P6["Scattered Side Effects"]
         P7["Render-Time Mutations
 (arrange() during draw)"]
     end

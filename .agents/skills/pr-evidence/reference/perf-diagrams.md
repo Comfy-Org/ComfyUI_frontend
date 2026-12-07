@@ -43,7 +43,7 @@ Give the reviewer the shape of the change:
    change speeds up or reroutes.
 
 Use real symbol names from the code at the stated SHAs. Render every block
-before posting with `npx -y @mermaid-js/mermaid-cli -q -i diagram.mmd -o diagram.svg`,
+before posting with `pnpm dlx @mermaid-js/mermaid-cli -q -i diagram.mmd -o diagram.svg`,
 which exits non-zero on a syntax error; a block that fails to render in
 GitHub shows as raw text.
 

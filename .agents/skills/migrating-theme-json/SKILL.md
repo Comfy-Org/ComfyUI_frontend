@@ -9,7 +9,7 @@ Produce a usable theme, not an exact reproduction of legacy colors.
 
 1. Keep the original JSON. Write the migrated palette to a separate file with
    a custom ID distinct from the built-in palettes.
-2. Read `paletteSchema`, `themeSchema`, and `resolvePaletteTheme`. Use the
+2. Read `themePresetSchema`, `themeSchema`, and `resolveTheme`. Use the
    current built-in Light or Dark palette matching `light_theme` and its
    resolved defaults as the baseline.
 3. Preserve metadata and the legacy color sections used by the canvas and
@@ -19,7 +19,7 @@ Produce a usable theme, not an exact reproduction of legacy colors.
    Preserve existing explicit theme choices. Resolve legacy `var()` expressions
    to concrete CSS colors; use the baseline when a value cannot be resolved.
    Explicit `colors.theme` values take precedence over legacy fields.
-5. Validate the result against `paletteSchema`. Import it into ComfyUI and
+5. Validate the result against `themePresetSchema`. Import it into ComfyUI and
    check panels, inputs, node labels, focus, hover, and selected states.
    Verify readable text and distinct interaction states; replace unusable
    colors with the baseline. Switch to another palette and back.

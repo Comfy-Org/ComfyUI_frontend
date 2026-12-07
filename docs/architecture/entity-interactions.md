@@ -51,7 +51,7 @@ graph TD
 
     %% Ownership (solid)
     Graph -->|"_nodes[]"| Node
-    Graph -->|"_links Map"| Link
+    Graph -->|"links Map"| Link
     Graph -->|"reroutes Map"| Reroute
     Graph -->|"_groups[]"| Group
     Graph -->|"_subgraphs Map"| SubgraphEntity
@@ -280,16 +280,14 @@ stateDiagram-v2
 
     note right of Created
         new LLink(id, type, origin, slot, target, slot)
-        _addLink sets graph._links entry and
-        registers topology in linkStore
+        _addLink registers topology in linkStore
         (keyed by root-wide LinkId).
         Target/origin indexes expose slot connectivity;
         deprecated slot accessors derive from the store.
     end note
 
     note right of Removed
-        Removed from graph._links and
-        unregistered from linkStore
+        Unregistered from linkStore
         (via _removeLink or link.disconnect).
         Link geometry dropped from layoutStore.
         Orphaned reroutes cleaned up.
@@ -437,7 +435,7 @@ sequenceDiagram
     participant C as LGraphCanvas
     participant R as Render Loop
 
-    E->>G: graph._version++
+    E->>G: graph.incrementVersion()
     E->>G: graph.beforeChange() (undo checkpoint)
 
     Note over E,G: ... mutation happens ...
@@ -469,5 +467,5 @@ sequenceDiagram
     W->>S: widget.value = newVal (setter)
     S-->>S: store.state.value = newVal
     W->>N: node.onWidgetChanged?.(name, val)
-    W->>G: graph._version++
+    W->>G: graph.incrementVersion()
 ```

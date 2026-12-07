@@ -13,8 +13,8 @@ sequenceDiagram
     participant Backend as Backend
     participant NewUserSvc as NewUserService
 
-    Note over Vue,Store: App startup (GraphCanvas.vue)
-    Vue->>Store: loadSettingValues()
+    Note over Vue,Store: App startup (bootstrapStore, then GraphCanvas.vue)
+    Vue->>Store: load()
     Store->>API: getSettings()
     API->>Backend: GET /settings
     Backend-->>API: settings map (per-user)
@@ -28,8 +28,8 @@ sequenceDiagram
     end
 
     Note over Vue,NewUserSvc: New user detection
-    Vue->>NewUserSvc: initializeIfNewUser(settingStore)
-    NewUserSvc->>NewUserSvc: checkIsNewUser(settingStore)
+    Vue->>NewUserSvc: initializeIfNewUser()
+    NewUserSvc->>NewUserSvc: checkIsNewUser()
     alt New user detected
       NewUserSvc->>Store: set("Comfy.InstalledVersion", __COMFYUI_FRONTEND_VERSION__)
       Store->>Store: tryMigrateDeprecatedValue(newValue)

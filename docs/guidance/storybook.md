@@ -14,8 +14,7 @@ value.
 
 Write stories for shared presentational components:
 `packages/design-system/src/components/**`, widgets, cards, banners. Skip containers that own data
-fetching or orchestration; story their presentational child instead. Skip
-PrimeVue wrappers that add no visual behavior.
+fetching or orchestration; story their presentational child instead.
 
 ## File Placement
 

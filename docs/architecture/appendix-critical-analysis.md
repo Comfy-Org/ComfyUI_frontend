@@ -108,7 +108,7 @@ The documents present branded IDs as an unqualified improvement. They are an imp
 
 > **Resolved (PR 12617).** The pivot honored this concern. `WidgetValueStore`
 > keeps the self-documenting composite as its key, branded as a string
-> (`WidgetId = graphId:nodeId:name`, `src/types/widgetId.ts`), gaining cross-kind
+> (`WidgetId = graphId:nodeId:name`, `packages/graph-model/src/widgetId.ts`), gaining cross-kind
 > safety while preserving the structural meaning the synthetic integer would have
 > shed.
 
@@ -116,7 +116,7 @@ The documents present branded IDs as an unqualified improvement. They are an imp
 
 The documents describe the `Subgraph extends LGraph` relationship as a circular dependency. This is technically accurate and architecturally concerning. But it is also, symbolically, the most interesting structure in the entire system.
 
-A Subgraph is a Graph that lives inside a Node that lives inside a Graph. It is the child that contains the parent's structure — the recursive self-reference that gives the system its power and its pathology simultaneously. The barrel export comment at `litegraph.ts:15` is a symptom, yes, but it is also an honest acknowledgment of a genuine structural paradox.
+A Subgraph is a Graph that lives inside a Node that lives inside a Graph. It is the child that contains the parent's structure — the recursive self-reference that gives the system its power and its pathology simultaneously. The barrel export comment in `litegraph.ts` is a symptom, yes, but it is also an honest acknowledgment of a genuine structural paradox.
 
 The ECS target resolves this by flattening: "Entities are just IDs. No inheritance hierarchy." This is a valid architectural choice. But it is worth noting that the current circular structure _accurately models the domain_. A subgraph _is_ a graph. The inheritance relationship is not arbitrary — it reflects a real isomorphism.
 
@@ -131,16 +131,6 @@ The three-phase sequence (bridge reads from class and writes to World; new featu
 This is sound. The documents would benefit from being equally realistic about the _duration_ of the bridge phase. In a system with this many extensions, this much surface area, and this much organic complexity, the bridge may persist for a very long time. This is not failure — it is the natural pace of genuine transformation.
 
 ## VII. Summary of Findings
-
-### Factual Corrections Required
-
-| Document              | Error                              | Correction                                            |
-| --------------------- | ---------------------------------- | ----------------------------------------------------- |
-| `entity-problems.md`  | `toJSON() (line 1033)`             | `toString() (line 1033)`                              |
-| `entity-problems.md`  | `execute() (line 1418)`            | `doExecute() (line 1411)`                             |
-| `entity-problems.md`  | `~539 method/property definitions` | ~848; methodology should be stated                    |
-| `entity-problems.md`  | `configure()` ~180 lines           | ~247 lines                                            |
-| `proto-ecs-stores.md` | `resolveDeepest()` in diagram      | moot — `PromotedWidgetViewManager` removed (PR 12617) |
 
 ### Analytical Gaps
 

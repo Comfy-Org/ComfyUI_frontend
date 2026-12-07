@@ -41,14 +41,13 @@ a node that contains a graph. The part is isomorphic to the whole.
 
 Three symptoms reveal the false distinction:
 
-1. **`Subgraph` lives inside `LGraph.ts`** (line 2761). It cannot be extracted
+1. **`Subgraph` lives inside `LGraph.ts`**. It cannot be extracted
    to its own file because the circular dependency between `Subgraph` and
    `LGraph` is unresolvable under the current inheritance model. The
    architecture is telling us, in the only language it has, that these two
    classes want to be one thing.
 
-2. **`Subgraph` overrides `state` to delegate to `rootGraph.state`** (line
-   2790). A subgraph does not own its own ID counters — it borrows them from the
+2. **`Subgraph` overrides `state` to delegate to `rootGraph.state`**. A subgraph does not own its own ID counters — it borrows them from the
    root. It is not independent. It never was.
 
 3. **Execution flattens the hierarchy anyway.** `SubgraphNode.getInnerNodes()`
@@ -310,7 +309,7 @@ must choose before Phase 3 of the migration.
 
 The legacy system had three layers:
 
-1. **PromotionStore** (removed; formerly `src/stores/promotionStore.ts`): A
+1. **PromotionStore** (removed): A
    ref-counted Pinia store mapping
    `graphId → subgraphNodeId → PromotedWidgetSource[]`. Tracked which interior
    widgets were promoted and provided O(1) `isPromotedByAny()` queries.
@@ -458,7 +457,7 @@ ISerialisedGraph {
   links: SerialisedLLinkArray[]     // [id, origin_id, origin_slot, target_id, target_slot, type]
   reroutes: SerialisableReroute[]
   groups: ISerialisedGroup[]
-  subgraphs: ExportedSubgraph[]     // recursive: each contains its own nodes, links, etc.
+  definitions: { subgraphs: ExportedSubgraph[] }  // recursive: each contains its own nodes, links, etc.
 }
 ```
 
@@ -547,10 +546,10 @@ This is a hard constraint with no expiration:
 
 ## 5. Impact on ADR-ECS-0008
 
-This document proposes or surfaces the following changes to
+This document drove the following changes to
 [ADR-ECS-0008](../adr/ECS-0008-entity-component-system.md):
 
-| Area                | Current ADR-ECS-0008                                                     | Proposed Change                                                                           |
+| Area                | Earlier ADR-ECS-0008                                                     | Proposed Change                                                                           |
 | ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | Entity taxonomy     | 7 kinds including `SubgraphEntityId`                                     | 6 kinds — subgraph is a node with `SubgraphStructure` component                           |
 | `SubgraphEntityId`  | `string & { __brand: 'SubgraphEntityId' }`                               | Eliminated; replaced by `GraphId` scope identifier                                        |
@@ -561,17 +560,3 @@ This document proposes or surfaces the following changes to
 | Widget promotion    | Treated as a given feature to migrate                                    | ADR-SUBGRAPH-PROMOTION-0009 chooses Candidate A: promoted value widgets are linked inputs |
 | Serialization       | Not explicitly separated from internal model                             | Internal model ≠ wire format; `SerializationSystem` is the membrane                       |
 | Backward compat     | Implicit                                                                 | Explicit contract: load any prior format, indefinitely                                    |
-
-These amendments should be applied to ADR-ECS-0008 and the related architecture
-documents in a follow-up pass after team review of this document:
-
-- [ECS Target Architecture](ecs-target-architecture.md) — World Overview
-  diagram, Entity IDs diagram, component tables
-- [ECS Migration Plan](ecs/ecs-migration-plan.md) — Phase 1c World type definition,
-  dependency graph
-- [ECS Lifecycle Scenarios](ecs-lifecycle-scenarios.md) — unpack flow uses
-  `subgraphEntityId`
-- [Proto-ECS Stores](proto-ecs-stores.md) — extraction map lists Subgraph as
-  distinct entity kind
-- [Entity Interactions](entity-interactions.md) — entity table and overview
-  diagram list Subgraph separately

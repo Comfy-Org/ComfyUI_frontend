@@ -61,12 +61,10 @@ node whose type is resolvable through a serialize/configure round-trip.
 
 - `assertSubgraphStructure(subgraph, expected)` - Validates subgraph has expected inputs/outputs/nodes
 - `verifyEventSequence(events, expectedSequence)` - Ensures events fired in correct order
-- `logSubgraphStructure(subgraph, label?)` - Debug helper to print subgraph structure
 
 **Test Data & Events:**
 
 - `createTestSubgraphData(overrides?)` - Creates raw ExportedSubgraph data for serialization tests
-- `createComplexSubgraphData(nodeCount?)` - Generates complex subgraph with internal connections
 - `createEventCapture(eventTarget, eventTypes)` - Sets up event monitoring with automatic cleanup
 
 ### `subgraphFixtures.ts` - Vitest Fixtures
@@ -81,12 +79,6 @@ Pre-configured test scenarios that automatically set up and tear down:
 - `nestedSubgraph` - 3-level deep hierarchy with 2 nodes per level
 - `subgraphWithNode` - Complete setup: subgraph definition + SubgraphNode instance + parent graph
 - `eventCapture` - Subgraph with event monitoring for all I/O events
-
-**Edge Case Fixtures (`edgeCaseTest`):**
-
-- `circularSubgraph` - Two subgraphs set up for circular reference testing
-- `deeplyNestedSubgraph` - 50 levels deep for performance/limit testing
-- `maxIOSubgraph` - 20 inputs and 20 outputs for stress testing
 
 ### `testSubgraphs.json` - Sample Test Data
 
@@ -103,7 +95,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createTestSubgraph,
   assertSubgraphStructure
-} from './fixtures/subgraphHelpers'
+} from './__fixtures__/subgraphHelpers'
 
 describe('My Subgraph Feature', () => {
   it('should work correctly', () => {
@@ -129,7 +121,7 @@ describe('My Subgraph Feature', () => {
 ### Using Fixtures
 
 ```typescript
-import { subgraphTest } from './fixtures/subgraphFixtures'
+import { subgraphTest } from './__fixtures__/subgraphFixtures'
 
 subgraphTest('should handle events', ({ eventCapture }) => {
   const { subgraph, capture } = eventCapture
@@ -146,7 +138,7 @@ subgraphTest('should handle events', ({ eventCapture }) => {
 import {
   createEventCapture,
   verifyEventSequence
-} from './fixtures/subgraphHelpers'
+} from './__fixtures__/subgraphHelpers'
 
 it('should fire events in correct order', () => {
   const subgraph = createTestSubgraph()
@@ -166,7 +158,7 @@ it('should fire events in correct order', () => {
 ### Nested Structure Testing
 
 ```typescript
-import { createNestedSubgraphs } from './fixtures/subgraphHelpers'
+import { createNestedSubgraphs } from './__fixtures__/subgraphHelpers'
 
 it('should handle deep nesting', () => {
   const nested = createNestedSubgraphs({
@@ -295,11 +287,11 @@ interface NestedSubgraphOptions {
    ```typescript
    // Input events
    "adding-input": { name: string, type: string }
-   "input-added": { input: SubgraphInput, index: number }
+   "input-added": { input: SubgraphInput }
 
    // Output events
    "adding-output": { name: string, type: string }
-   "output-added": { output: SubgraphOutput, index: number }
+   "output-added": { output: SubgraphOutput }
    ```
 
 4. **Links are stored in a Map**: Use `.size` not `.length`:
@@ -323,7 +315,6 @@ interface NestedSubgraphOptions {
 
 ## Debugging Tips
 
-- Use `logSubgraphStructure(subgraph)` to print subgraph details
 - Check `subgraph.rootGraph` to verify graph hierarchy
 - Event capture includes timestamps for debugging timing issues
 - All factory functions accept optional parameters for customization
@@ -342,5 +333,4 @@ When extending the test infrastructure:
 
 - Helper functions are optimized for test clarity, not performance
 - Use `structuredClone()` for deep copying test data
-- Event capture systems automatically clean up listeners
 - Fixtures are created fresh for each test to avoid state contamination
