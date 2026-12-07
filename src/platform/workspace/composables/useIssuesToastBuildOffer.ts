@@ -9,6 +9,8 @@ import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploym
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
 
@@ -17,7 +19,7 @@ export type IssuesToastBuildOffer =
   | { kind: 'create'; basis: CustomDeploymentOfferBasis }
   | { kind: 'checking' }
 
-/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open shows the workflow deployment dialog. */
+/** The Custom Build the issues toast offers for the open workflow's missing nodes, checking while the compatibility check has not settled what to offer, or null; open starts a Custom Build in the Platform frame when it offers Create and the frame is available, else shows the workflow deployment dialog. */
 export function useIssuesToastBuildOffer() {
   const needsDeployment = useWorkflowNeedsDeployment()
   const pickStore = useDeploymentPickStore()
@@ -74,6 +76,11 @@ export function useIssuesToastBuildOffer() {
   }
 
   function open() {
+    if (
+      offer.value?.kind === 'create' &&
+      usePlatformFrameStore().open(NEW_DEPLOYMENT_FOR_WORKFLOW, 'issues_toast')
+    )
+      return
     void openWorkflowNeedsDeploymentDialog('issues_toast')
   }
 
