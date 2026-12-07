@@ -343,14 +343,25 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
               'subgraphs/subgraph-with-promoted-text-widget'
             )
             const original = await comfyPage.nodeOps.getNodeRefById('11')
+            const originalValue = 'original host value'
+            const copyValue = 'copied host value'
+            await original.fillPromotedTextWidget('text', originalValue)
             const copy = await original.duplicate()
+            await copy.expectPromotedTextWidgetValue('text', originalValue)
+            await copy.fillPromotedTextWidget('text', copyValue)
+            await original.expectPromotedTextWidgetValue('text', originalValue)
             const survivor = scenario.survivorName === 'copy' ? copy : original
+            const survivorValue =
+              scenario.survivorName === 'copy' ? copyValue : originalValue
             const removed = scenario.removedName === 'copy' ? copy : original
 
             await test.step(`Delete the ${scenario.removedName}`, async () => {
               await removed.delete()
               await removed.expectExists(false)
-              await survivor.expectExists()
+              await survivor.expectPromotedTextWidgetValue(
+                'text',
+                survivorValue
+              )
             })
 
             const workflowName = `${renderer.name.toLowerCase()}-${scenario.survivorName}-survivor`
@@ -367,7 +378,14 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
               await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
                 workflowName
               )
-              await survivor.expectExists()
+              await survivor.expectPromotedTextWidgetValue(
+                'text',
+                survivorValue
+              )
+              await survivor.fillPromotedTextWidget(
+                'text',
+                `${survivorValue} edited after reopen`
+              )
             })
 
             await test.step('Open and edit the surviving host', async () => {
