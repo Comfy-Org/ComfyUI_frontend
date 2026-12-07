@@ -1317,8 +1317,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     // @deprecated Workaround: Keep until connecting_links is removed.
     this.linkConnector.events.addEventListener('reset', () => {
-      setSubgraphInputDragType(undefined)
-      // Only stop link-drag autoPan; ghost placement manages its own.
+      if (setSubgraphInputDragType(undefined)) this.setDirty(true, true)
       if (this.state.ghostNodeId == null) {
         this._autoPan?.stop()
         this._autoPan = null

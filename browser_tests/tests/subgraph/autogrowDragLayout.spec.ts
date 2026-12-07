@@ -23,6 +23,7 @@ test.describe('Autogrow drag layout', { tag: ['@subgraph', '@node'] }, () => {
       await comfyPage.page.mouse.move(input.x + 100, input.y + 80, {
         steps: 10
       })
+      await comfyPage.nextFrame()
 
       await expect
         .poll(() => target.getProperty<[number, number]>('renderingSize'))
@@ -32,6 +33,7 @@ test.describe('Autogrow drag layout', { tag: ['@subgraph', '@node'] }, () => {
 
     await test.step('Cancel the drag and restore the fitted body', async () => {
       await comfyPage.page.mouse.up()
+      await comfyPage.nextFrame()
 
       await expect
         .poll(() => target.getProperty<[number, number]>('renderingSize'))

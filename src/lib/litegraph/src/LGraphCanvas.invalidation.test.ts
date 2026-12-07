@@ -166,6 +166,7 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
     source.addOutput('image', 'IMAGE')
     subgraph.add(source)
     source.connect(0, target, 1)
+    target.setSize([180, 46])
     canvas.setGraph(subgraph)
     canvas.draw(true, true)
     canvas.linkConnector.dragNewFromSubgraphInput(
@@ -187,6 +188,10 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
     )
     canvas.draw()
     expect(probe.drawSequence).toEqual(['foreground'])
+
+    canvas.linkConnector.reset()
+    canvas.draw()
+    expect(target.boundingRect[3]).toBe(76)
   })
 
   it('amplifies a background request into background then foreground draws', () => {
