@@ -84,36 +84,42 @@
         </div>
 
         <footer class="flex items-center gap-3">
-          <AssetDetailsFilmstrip
-            class="flex-1"
-            :assets
-            :index
-            @select="emit('select', $event)"
-          />
-          <Menu
-            v-if="zoomable"
-            align="end"
-            :modal="false"
-            :label="$t('assetDetails.zoom')"
-          >
-            <template #trigger>
-              <Button
-                variant="secondary"
-                :disabled="!zoom.view.value"
-                class="min-w-20 justify-between tabular-nums"
-                :aria-label="$t('assetDetails.zoomLevel', { level: zoomLabel })"
-                data-testid="asset-details-zoom"
-              >
-                {{ zoomLabel }}
-                <i class="icon-[lucide--chevron-down]" />
-              </Button>
-            </template>
-            <MenuRadioGroup
-              :model-value="zoomChoice"
-              :options="zoomOptions"
-              @update:model-value="chooseZoom"
+          <div class="w-50 shrink-0" />
+          <div class="flex min-w-0 flex-1 justify-center">
+            <AssetDetailsFilmstrip
+              :assets
+              :index
+              @select="emit('select', $event)"
             />
-          </Menu>
+          </div>
+          <div class="flex w-50 shrink-0 justify-end">
+            <Menu
+              v-if="zoomable"
+              align="end"
+              :modal="false"
+              :label="$t('assetDetails.zoom')"
+            >
+              <template #trigger>
+                <Button
+                  variant="secondary"
+                  :disabled="!zoom.view.value"
+                  class="min-w-20 justify-between tabular-nums"
+                  :aria-label="
+                    $t('assetDetails.zoomLevel', { level: zoomLabel })
+                  "
+                  data-testid="asset-details-zoom"
+                >
+                  {{ zoomLabel }}
+                  <i class="icon-[lucide--chevron-down]" />
+                </Button>
+              </template>
+              <MenuRadioGroup
+                :model-value="zoomChoice"
+                :options="zoomOptions"
+                @update:model-value="chooseZoom"
+              />
+            </Menu>
+          </div>
         </footer>
       </DialogContent>
     </DialogPortal>
