@@ -6,11 +6,12 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -55,7 +56,7 @@ function onCustomComboCreated(this: LGraphNode) {
         (w) => w.name.startsWith('option') && w.value
       ).map((w) => `${w.value}`)
     )
-    if (app.configuringGraph || !this.graph) return
+    if (useApp().configuringGraph || !this.graph) return
     if (values.includes(`${comboWidget.value}`)) return
     comboWidget.value = values.at(0) ?? ''
     comboWidget.callback?.(comboWidget.value)
@@ -73,20 +74,25 @@ function onCustomComboCreated(this: LGraphNode) {
     const widgetName = `option${newCount}`
     const widget = node.addWidget('string', widgetName, '', () => {})
     let localValue = `${widget.value ?? ''}`
+    const storedWidget = () => {
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id
+      )
+      return graphId
+        ? useWidgetValueStore().getWidget(
+            widgetId(graphId, node.id, widgetName)
+          )
+        : undefined
+    }
 
     Object.defineProperty(widget, 'value', {
       get() {
-        return (
-          useWidgetValueStore().getWidget(
-            widgetId(app.rootGraph.id, node.id, widgetName)
-          )?.value ?? localValue
-        )
+        return storedWidget()?.value ?? localValue
       },
       set(v: string) {
         localValue = v
-        const state = useWidgetValueStore().getWidget(
-          widgetId(app.rootGraph.id, node.id, widgetName)
-        )
+        const state = storedWidget()
         if (state) state.value = v
         updateCombo()
         if (!node.widgets) return
@@ -140,10 +146,10 @@ class StubWidget<T extends WidgetValue> extends BaseWidget {
   }
   override set value(_: T) {}
 }
-function connectedInputsFor(node: LGraphNode, prefix: string = 'autogrow.') {
+function connectedInputsFor(node: LGraphNode) {
   return computed(() =>
     node.inputs
-      .filter((input) => input.name.startsWith(prefix) && input.link)
+      .filter((input) => input.name.startsWith('autogrow.') && input.link)
       .map((input) => input.label ?? input.localized_name ?? input.name)
   )
 }

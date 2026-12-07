@@ -12,10 +12,31 @@ import {
   setGlobalSetting
 } from '@/platform/settings/globalSettingsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { agentSettingsAuthHeader } from '@/workbench/extensions/agent/services/agent/agentAuth'
+import {
+  agentSettingsAuthHeader,
+  agentSettingsCredentialRail
+} from '@/workbench/extensions/agent/services/agent/agentAuth'
+import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 class AgentConsentAuthenticationError extends Error {
   override name = 'AgentConsentAuthenticationError'
+
+  constructor(
+    message: string,
+    readonly credentialRail?: AgentCredentialRail
+  ) {
+    super(message)
+  }
+}
+
+/** Report tags naming the credential rail that left a consent read or write without auth. */
+export function agentConsentErrorTags(
+  error: unknown
+): Record<string, string> | undefined {
+  return error instanceof AgentConsentAuthenticationError &&
+    error.credentialRail
+    ? { credential_rail: error.credentialRail }
+    : undefined
 }
 
 export const useAgentConsentStore = defineStore('agentConsent', () => {
@@ -115,7 +136,8 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     if (!stillOwns(sessionId, identity)) return null
     if (!auth) {
       throw new AgentConsentAuthenticationError(
-        'Comfy account authentication is required'
+        'Comfy account authentication is required',
+        agentSettingsCredentialRail()
       )
     }
     return auth

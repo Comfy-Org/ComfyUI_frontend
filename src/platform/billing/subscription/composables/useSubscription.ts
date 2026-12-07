@@ -1,3 +1,4 @@
+import { productLink } from '@/platform/links/productLink'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import {
   createSharedComposable,
@@ -19,7 +20,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { platformLink } from '@/platform/workspace/utils/platformLink'
 import { AuthStoreError, useAuthStore } from '@/stores/authStore'
@@ -448,7 +449,10 @@ function useSubscriptionInternal() {
   }
 
   const handleLearnMore = () => {
-    window.open('https://docs.comfy.org', '_blank')
+    window.open(
+      productLink('https://docs.comfy.org', 'subscription_learn_more'),
+      '_blank'
+    )
   }
 
   type PendingCheckoutRecoverySource =

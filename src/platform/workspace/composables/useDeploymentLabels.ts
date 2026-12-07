@@ -168,6 +168,15 @@ export function useBootDeploymentLabel() {
   })
 }
 
+export function useBootBuildName() {
+  const { bootDeployment } = storeToRefs(useDeploymentPickStore())
+  return computed(() => bootDeployment.value?.build_name?.trim() || undefined)
+}
+
+export function fullDeploymentLabel(deployment: WorkspaceDeployment): string {
+  return deploymentNames(translate).fullLabel(deployment)
+}
+
 /** Where this page booted, or Comfy Cloud; undefined until known. */
 export function useBootDeploymentFullLabel() {
   const { bootDeployment, listingRefused } = storeToRefs(

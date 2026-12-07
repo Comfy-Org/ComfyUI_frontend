@@ -1,4 +1,8 @@
-import type { Page, Route } from '@playwright/test'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 
 import type {
   AgentRunMode,
@@ -22,6 +26,7 @@ import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/age
 import { mockAgentIdentity } from '@e2e/fixtures/agentSocket'
 import { cloudAppFixture, waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import {
   AGENT_COMPOSER_THREAD_ID,
   agentComposerRunMode,
@@ -29,6 +34,7 @@ import {
   createAgentComposerThreadList
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -147,6 +153,32 @@ async function mockAgentBoot(
   )
 }
 
+export async function bootSubscribedAgentTab(
+  page: Page,
+  getAgentSocket: () => Promise<WebSocketRoute>,
+  turn: AgentTurnAccepted & { workflow_id: string },
+  prompt: string
+) {
+  await bootAgentApp(page, true, {
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, turn)
+      await mockWorkflowPersistence(page, turn.workflow_id)
+    }
+  })
+  await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
+
+  const agentPanel = new AgentPanel(page)
+  await agentPanel.open()
+  const socket = await getAgentSocket()
+  await subscribeAgentWorkflow({
+    agentPanel,
+    socket,
+    workflowId: turn.workflow_id,
+    prompt
+  })
+  return socket
+}
+
 export async function mockAgentTurnApi(
   page: Page,
   turnAccepted: AgentTurnAccepted,
@@ -164,6 +196,10 @@ export async function mockAgentTurnApi(
     route.fulfill(jsonRoute(runMode))
   )
   await page.route('**/api/agent/threads/*/messages', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill(jsonRoute([]))
+      return
+    }
     await beforeAccept?.()
     await route.fulfill(jsonRoute(turnAccepted))
   })
@@ -215,6 +251,25 @@ export async function mockWorkflowPersistence(
   }
   await page.route('**/api/workflows?*', fulfillWorkflowList)
   await page.route('**/api/workflows', fulfillWorkflowList)
+}
+
+export async function sendUnsavedWorkflowPromptAndWaitForSubscribe(
+  panel: Locator,
+  hostSocket: AgentFollowerHostSocket,
+  prompt: string,
+  { expectedConnections }: { expectedConnections?: number } = {}
+): Promise<void> {
+  if (expectedConnections !== undefined)
+    await expect
+      .poll(() => hostSocket.connectionCount())
+      .toBe(expectedConnections)
+  else await expect.poll(() => hostSocket.connectionCount()).toBeGreaterThan(0)
+
+  const composer = panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
+  await composer.fill(prompt)
+  await panel.getByRole('button', { name: enMessages.agent.send }).click()
+  await expect(panel.getByText(prompt).first()).toBeVisible()
+  await hostSocket.waitForSubscribe()
 }
 
 type AgentFixtures = {
@@ -304,8 +359,7 @@ export async function bootAgentApp(
 }
 
 /**
- * Replaces the boot tab's graph in place, so `AgentPanel.selectWorkflow()`
- * still finds it as "Unsaved Workflow". Boot's own default-workflow load is
+ * Replaces the boot tab's graph in place. Boot's own default-workflow load is
  * not awaited by {@link bootAgentApp}, so the active workflow is awaited
  * first. The follower merges a subscribe's catch-up into whatever the canvas
  * already shows; a fake host doc must therefore start from the same graph
@@ -321,14 +375,39 @@ export async function loadIntoBootWorkflow(
 ): Promise<void> {
   await page.waitForFunction(() => {
     const workspace = window.app?.extensionManager as WorkspaceStore | undefined
-    return workspace?.workflow.activeWorkflow != null
+    return (
+      workspace?.workflow.tabsRestored === true &&
+      workspace.workflow.activeWorkflow != null
+    )
   })
   await page.evaluate(async (json) => {
-    const activeWorkflow = (window.app!.extensionManager as WorkspaceStore)
-      .workflow.activeWorkflow!
-    await window.app!.loadGraphData(json, true, true, activeWorkflow)
-    if (json.nodes.length > 0)
-      await window.app!.extensionManager.command.execute('Comfy.Canvas.FitView')
+    const app = window.app!
+    const activeWorkflow = (app.extensionManager as WorkspaceStore).workflow
+      .activeWorkflow!
+    await app.loadGraphData(json, true, true, activeWorkflow)
+    if (json.nodes.length > 0) {
+      await app.extensionManager.command.execute('Comfy.Canvas.FitView')
+      await new Promise<void>((resolve) => {
+        const ds = app.canvas.ds
+        let lastScale = ds.scale
+        let lastX = ds.offset[0]
+        let lastY = ds.offset[1]
+        let settledFrames = 0
+        const waitForSettle = () => {
+          const unchanged =
+            ds.scale === lastScale &&
+            ds.offset[0] === lastX &&
+            ds.offset[1] === lastY
+          settledFrames = unchanged ? settledFrames + 1 : 0
+          lastScale = ds.scale
+          lastX = ds.offset[0]
+          lastY = ds.offset[1]
+          if (settledFrames >= 2) resolve()
+          else requestAnimationFrame(waitForSettle)
+        }
+        requestAnimationFrame(waitForSettle)
+      })
+    }
   }, json)
   await nextFrame(page)
 }

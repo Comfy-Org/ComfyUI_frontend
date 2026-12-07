@@ -1,16 +1,13 @@
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 import ResultVideo from './ResultVideo.vue'
-
-const distribution = vi.hoisted(() => ({ isCloud: false }))
-vi.mock(import('@/platform/distribution/types'), () => distribution)
 
 function setVhsAdvancedPreviews(enabled: boolean) {
   const extensionStore = useExtensionStore()
@@ -35,6 +32,12 @@ function renderVideo(result: AugmentedResultItem) {
   return screen.getByTestId('result-video-source')
 }
 
+function stubLoad() {
+  return vi
+    .spyOn(HTMLMediaElement.prototype, 'load')
+    .mockImplementation(() => {})
+}
+
 const jobOutput: AugmentedResultItem = {
   filename: 'clip_00001_.mp4',
   subfolder: '',
@@ -43,15 +46,20 @@ const jobOutput: AugmentedResultItem = {
   mediaType: 'video'
 }
 
+const agentOutput: AugmentedResultItem = {
+  ...jobOutput,
+  url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output'
+}
+
 const assetPanelItem: AugmentedResultItem = {
   ...jobOutput,
   filename: 'QATEST_c45_00002_.mp4',
-  url: '/api/view?filename=blake3%3Aabc&type=output'
+  url: '/api/view?filename=blake3%3Aabc&type=output',
+  filenameIsDisplayName: true
 }
 
 describe('ResultVideo', () => {
   beforeEach(() => {
-    distribution.isCloud = false
     setVhsAdvancedPreviews(false)
   })
 
@@ -61,8 +69,7 @@ describe('ResultVideo', () => {
     )
   })
 
-  it('plays the resolved url on Cloud with VHS advanced previews on', () => {
-    distribution.isCloud = true
+  it('plays the resolved url of a display-name item with VHS previews on', () => {
     setVhsAdvancedPreviews(true)
 
     const source = renderVideo(assetPanelItem)
@@ -71,8 +78,7 @@ describe('ResultVideo', () => {
     expect(source.getAttribute('type')).toBe('video/mp4')
   })
 
-  it('falls back to the VHS preview on Cloud when the url is empty', () => {
-    distribution.isCloud = true
+  it('falls back to the VHS preview when the url is empty', () => {
     setVhsAdvancedPreviews(true)
 
     expect(
@@ -80,16 +86,18 @@ describe('ResultVideo', () => {
     ).toMatch(/^\/api\/viewvideo\?/)
   })
 
-  it('keeps the VHS preview off Cloud, where the filename is on disk', () => {
+  it('keeps the VHS preview when the filename is a file name', () => {
     setVhsAdvancedPreviews(true)
 
-    expect(renderVideo(assetPanelItem).getAttribute('src')).toMatch(
-      /^\/api\/viewvideo\?filename=QATEST_c45_00002_\.mp4&/
-    )
+    expect(
+      renderVideo({
+        ...assetPanelItem,
+        filenameIsDisplayName: false
+      }).getAttribute('src')
+    ).toMatch(/^\/api\/viewvideo\?filename=QATEST_c45_00002_\.mp4&/)
   })
 
   it('uses the VHS advanced preview for a job output without a url', () => {
-    distribution.isCloud = true
     setVhsAdvancedPreviews(true)
 
     const source = renderVideo(jobOutput)
@@ -104,5 +112,40 @@ describe('ResultVideo', () => {
     expect(renderVideo(jobOutput).getAttribute('src')).toMatch(
       /^\/api\/view\?filename=clip_00001_\.mp4&/
     )
+  })
+
+  it('falls back to the item url when the VHS preview fails to load', async () => {
+    setVhsAdvancedPreviews(true)
+    const load = stubLoad()
+
+    const source = renderVideo(agentOutput)
+    expect(source.getAttribute('src')).toMatch(/^\/api\/viewvideo\?/)
+
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(agentOutput.url)
+    expect(source.getAttribute('type')).toBe('video/mp4')
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('falls back when the video element itself reports the error', async () => {
+    setVhsAdvancedPreviews(true)
+    const load = stubLoad()
+
+    const source = renderVideo(agentOutput)
+    await fireEvent.error(screen.getByTestId('result-video'))
+
+    expect(source.getAttribute('src')).toBe(agentOutput.url)
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the failed VHS preview when there is nothing to fall back to', async () => {
+    setVhsAdvancedPreviews(true)
+
+    const source = renderVideo({ ...jobOutput, filename: '' })
+    const before = source.getAttribute('src')
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(before)
   })
 })

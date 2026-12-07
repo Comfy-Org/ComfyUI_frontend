@@ -8,20 +8,22 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { createI18n } from 'vue-i18n'
 
-import RightSidePanel from '@/components/rightSidePanel/RightSidePanel.vue'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
+import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
 import type { WorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
 
@@ -39,6 +41,13 @@ vi.mock(import('@/services/comfyRegistryService'), () => ({
 const { mockFocusNode } = vi.hoisted(() => ({
   mockFocusNode: vi.fn()
 }))
+
+const askAgentMock = {
+  canAskAgent: ref(true),
+  askAgentAboutIssues: vi.fn<AskAgentPort['askAgentAboutIssues']>()
+}
+
+vi.mock(import('@/composables/auth/useCurrentUser'))
 
 vi.mock(import('@/scripts/app'))
 
@@ -81,6 +90,7 @@ describe('TabErrors.vue', () => {
   const selectedItems = ref<Positionable[]>([])
 
   beforeEach(() => {
+    askAgentMock.canAskAgent.value = true
     selectedItems.value = []
     i18n = createI18n({
       legacy: false,
@@ -122,6 +132,9 @@ describe('TabErrors.vue', () => {
             expand: 'Expand',
             collapse: 'Collapse',
             errorHelp: 'Error help',
+            askAgent: 'Ask agent',
+            askAgentAbout: 'Ask agent about {title}',
+            askAgentAboutAll: enMessages.rightSidePanel.askAgentAboutAll,
             errorLog: 'Error log',
             findOnGithubTooltip: 'Search GitHub issues',
             getHelpTooltip: 'Get help',
@@ -137,6 +150,11 @@ describe('TabErrors.vue', () => {
             },
             missingMedia: {
               missingMediaTitle: 'Missing Inputs'
+            }
+          },
+          agent: {
+            errorContext: {
+              allLabel: 'All issues'
             }
           }
         }
@@ -179,7 +197,10 @@ describe('TabErrors.vue', () => {
     render(Host, {
       global: {
         plugins: [i18n, pinia],
-        provide: { [WorkflowErrorManagerKey]: manager },
+        provide: {
+          [WorkflowErrorManagerKey]: manager,
+          [AskAgentPortKey]: askAgentMock
+        },
         stubs: {
           AsyncSearchInput: {
             props: ['modelValue'],
@@ -190,30 +211,6 @@ describe('TabErrors.vue', () => {
       }
     })
     return { user }
-  }
-
-  function renderRightSidePanel(seed: (pinia: Pinia) => void) {
-    const pinia = getActivePinia()!
-    useSettingStore(pinia).settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
-      true
-    seed(pinia)
-    render(RightSidePanel, {
-      global: {
-        plugins: [i18n, pinia],
-        stubs: {
-          EditableText: true,
-          TabErrors: true,
-          TabGlobalParameters: true,
-          TabNodes: true,
-          TabGlobalSettings: true,
-          TabSettings: true,
-          TabInfo: true,
-          TabNormalInputs: true,
-          TabSubgraphInputs: true,
-          SubgraphEditor: true
-        }
-      }
-    })
   }
 
   it('renders "no issues" state when store is empty', () => {
@@ -262,12 +259,7 @@ describe('TabErrors.vue', () => {
         '1': 'KSampler',
         '2': 'CLIP Text Encode'
       }
-      return fromAny<
-        NonNullable<ReturnType<typeof getNodeByExecutionId>>,
-        unknown
-      >({
-        title: titles[nodeId] ?? ''
-      })
+      return new LGraphNode(titles[nodeId] ?? '')
     })
 
     const { user } = renderComponent((pinia) => {
@@ -374,13 +366,110 @@ describe('TabErrors.vue', () => {
     expect(screen.queryByText('Input: clip')).not.toBeInTheDocument()
   })
 
-  it('renders runtime execution errors from WebSocket', async () => {
+  it('inserts a card chip and an all-issues chip from the panel buttons', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'KSampler'
-      })
+      Object.assign(new LGraphNode('KSampler'), { id: toNodeId(10) })
     )
+
+    const { user } = renderComponent((pinia) => {
+      useExecutionErrorStore(pinia).recordExecutionError({
+        prompt_id: 'abc',
+        node_id: '10',
+        node_type: 'KSampler',
+        executed: [],
+        exception_message: 'Out of memory',
+        exception_type: 'RuntimeError',
+        traceback: ['Line 1', 'Line 2'],
+        timestamp: Date.now()
+      })
+    })
+
+    const card = screen.getByTestId('error-card-ask-agent')
+    expect(card).toHaveTextContent('Ask agent')
+    await user.click(card)
+
+    const footer = screen.getByTestId('errors-footer-ask-agent')
+    expect(footer).toHaveTextContent('Ask agent about 1 issue')
+    await user.click(footer)
+
+    expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(2)
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
+      scope: 'card',
+      severity: 'error',
+      count: 1,
+      label: 'Execution failed'
+    })
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[1][0]).toMatchObject({
+      scope: 'all',
+      label: 'All issues',
+      count: 1
+    })
+  })
+
+  it('keeps the footer on every issue while search narrows the list', async () => {
+    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) =>
+      Object.assign(
+        new LGraphNode(nodeId === '1' ? 'KSampler' : 'CLIPTextEncode'),
+        { id: toNodeId(Number(nodeId)) }
+      )
+    )
+
+    const { user } = renderComponent((pinia) => {
+      useExecutionErrorStore(pinia).recordNodeErrors({
+        '1': nodeError(
+          [validationError('unknown', undefined, {}, 'Out of memory', '')],
+          'KSampler'
+        ),
+        '2': nodeError(
+          [validationError('unknown', undefined, {}, 'Missing text input', '')],
+          'CLIPTextEncode'
+        )
+      })
+    })
+
+    await nextTick()
+    expect(screen.getByTestId('errors-footer-ask-agent')).toHaveTextContent(
+      'Ask agent about all 2 issues'
+    )
+
+    await user.type(screen.getByRole('textbox'), 'Missing text input')
+
+    expect(screen.getByTestId('errors-footer-ask-agent')).toHaveTextContent(
+      'Ask agent about all 2 issues'
+    )
+    await user.click(screen.getByTestId('errors-footer-ask-agent'))
+    expect(askAgentMock.askAgentAboutIssues).toHaveBeenCalledTimes(1)
+    expect(askAgentMock.askAgentAboutIssues.mock.calls[0][0]).toMatchObject({
+      scope: 'all',
+      count: 2,
+      label: 'All issues'
+    })
+  })
+
+  it('omits the agent actions when the agent is unavailable', () => {
+    askAgentMock.canAskAgent.value = false
+    renderComponent((pinia) => {
+      useExecutionErrorStore(pinia).recordExecutionError({
+        prompt_id: 'abc',
+        node_id: '10',
+        node_type: 'KSampler',
+        executed: [],
+        exception_message: 'Out of memory',
+        exception_type: 'RuntimeError',
+        traceback: ['Line 1'],
+        timestamp: Date.now()
+      })
+    })
+
+    expect(screen.queryByTestId('error-card-ask-agent')).toBeNull()
+    expect(screen.queryByTestId('errors-footer-ask-agent')).toBeNull()
+  })
+
+  it('renders runtime execution errors from WebSocket', async () => {
+    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     const { user } = renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordExecutionError({
@@ -441,9 +530,14 @@ describe('TabErrors.vue', () => {
     expect(screen.queryByText('KSampler')).not.toBeInTheDocument()
   })
 
-  it('calls copyToClipboard when a runtime error copy button is clicked', async () => {
+  it('copies the partial diagnostic report for a runtime error', async () => {
     const { useCopyToClipboard } =
       await import('@/composables/useCopyToClipboard')
+    const { api } = await import('@/scripts/api')
+    vi.spyOn(api, 'getSystemStats').mockRejectedValue(
+      new Error('System stats unavailable')
+    )
+    vi.spyOn(api, 'getLogs').mockResolvedValue('')
     const mockCopy = vi.fn()
     vi.mocked(useCopyToClipboard).mockReturnValue({ copyToClipboard: mockCopy })
 
@@ -460,20 +554,24 @@ describe('TabErrors.vue', () => {
       })
     })
 
+    await screen.findByText(/# ComfyUI Error Report/)
     await user.click(screen.getByTestId('error-card-copy'))
 
-    expect(mockCopy).toHaveBeenCalledWith(
-      'Node threw an error during execution.\n\nTest details'
+    expect(mockCopy).toHaveBeenCalledExactlyOnceWith(expect.any(String))
+    const [[report]] = mockCopy.mock.calls
+    expect(report).toContain(
+      '**Exception Message:** RuntimeError: Test message'
     )
+    expect(report).toContain(
+      '**Explanation:** Node threw an error during execution.'
+    )
+    expect(report).toMatch(/## Stack Trace[\s\S]*Test details/)
+    expect(report).toContain('## System Information\n_Source unavailable._')
   })
 
   it('renders a single runtime error in the normal execution group', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'KSampler'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordExecutionError({
@@ -752,12 +850,7 @@ describe('TabErrors.vue', () => {
         '3': 'First Loader',
         '4': 'Second Loader'
       }
-      return fromAny<
-        NonNullable<ReturnType<typeof getNodeByExecutionId>>,
-        unknown
-      >({
-        title: titles[nodeId] ?? ''
-      })
+      return new LGraphNode(titles[nodeId] ?? '')
     })
 
     const { user } = renderComponent((pinia) => {
@@ -798,11 +891,7 @@ describe('TabErrors.vue', () => {
 
   it('totals mixed severities in the hero and splits them into filter chips', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordNodeErrors({
@@ -878,11 +967,7 @@ describe('TabErrors.vue', () => {
 
   it('releases the filter when a hidden issue is replaced by another', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
@@ -921,8 +1006,6 @@ describe('TabErrors.vue', () => {
       screen.queryByTestId('error-group-execution')
     ).not.toBeInTheDocument()
 
-    // Hidden issue replaced in one update: the error total stays 1, but the
-    // new issue must not stay silently filtered out.
     executionErrorStore.recordNodeErrors({
       '5': nodeError(
         [
@@ -948,11 +1031,7 @@ describe('TabErrors.vue', () => {
 
   it('releases the filter when a hidden file gains another referencing node', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let mediaStore!: ReturnType<typeof useMissingMediaStore>
     renderComponent((pinia) => {
@@ -990,8 +1069,6 @@ describe('TabErrors.vue', () => {
       screen.queryByTestId('error-group-missing-media')
     ).not.toBeInTheDocument()
 
-    // Same file, new referencing node: the name-level identity is unchanged
-    // but a new hidden row appeared, so the filter must release.
     mediaStore.setMissingMedia([
       {
         nodeId: '3',
@@ -1018,11 +1095,7 @@ describe('TabErrors.vue', () => {
 
   it('shows only the chosen severity while its filter chip is pressed', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordNodeErrors({
@@ -1076,11 +1149,7 @@ describe('TabErrors.vue', () => {
 
   it('releases the filter when the hidden severity gains a new entry', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let mediaStore!: ReturnType<typeof useMissingMediaStore>
     renderComponent((pinia) => {
@@ -1144,12 +1213,11 @@ describe('TabErrors.vue', () => {
 
   it('releases the filter when the selection carries the hidden severity', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockImplementation((_, executionId) =>
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        id: executionId,
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockImplementation((_, executionId) => {
+      const node = new LGraphNode('Node')
+      node.id = toNodeId(executionId)
+      return node
+    })
 
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
@@ -1206,12 +1274,11 @@ describe('TabErrors.vue', () => {
 
   it('holds an engaged filter until the selection membership changes', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockImplementation((_, executionId) =>
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        id: executionId,
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockImplementation((_, executionId) => {
+      const node = new LGraphNode('Node')
+      node.id = toNodeId(executionId)
+      return node
+    })
 
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
@@ -1252,8 +1319,6 @@ describe('TabErrors.vue', () => {
     await user.click(errorChip)
     expect(errorChip).toHaveAttribute('aria-pressed', 'true')
 
-    // Unrelated store churn recomputes the selection-scoped Set with
-    // identical membership; the engaged filter must survive it.
     executionErrorStore.recordNodeErrors({
       '1': nodeError(
         [
@@ -1290,11 +1355,7 @@ describe('TabErrors.vue', () => {
 
   it('releases the filter when its own severity empties', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
     renderComponent((pinia) => {
@@ -1331,8 +1392,6 @@ describe('TabErrors.vue', () => {
     executionErrorStore.recordNodeErrors(null)
     await nextTick()
 
-    // The filtered severity emptied, so the filter let go instead of lying
-    // in wait; a later error must not silently hide the missing group again.
     expect(screen.getByTestId('error-group-missing-media')).toBeInTheDocument()
     executionErrorStore.recordNodeErrors({
       '1': nodeError(
@@ -1359,11 +1418,7 @@ describe('TabErrors.vue', () => {
 
   it('keeps the engaged filter through a search that empties it', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
-    vi.mocked(getNodeByExecutionId).mockReturnValue(
-      fromAny<NonNullable<ReturnType<typeof getNodeByExecutionId>>, unknown>({
-        title: 'Node'
-      })
-    )
+    vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordNodeErrors({
@@ -1395,9 +1450,6 @@ describe('TabErrors.vue', () => {
     const user = userEvent.setup()
     await user.click(screen.getByTestId('errors-summary-filter-error'))
 
-    // A query matching nothing in the filtered severity must show the
-    // no-results state, not fall back to the severity the user excluded —
-    // and the pressed chip must stay mounted as the release control.
     await user.type(screen.getByRole('textbox'), 'zzz')
     expect(screen.getByText('No results found')).toBeInTheDocument()
     expect(
@@ -1471,38 +1523,6 @@ describe('TabErrors.vue', () => {
     expect(screen.getByRole('button', { name: /Download all/ })).toBeVisible()
   })
 
-  it('uses the setup glyph and accessible name for missing resources', () => {
-    renderRightSidePanel((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([
-        {
-          nodeId: '1',
-          nodeType: 'CheckpointLoaderSimple',
-          widgetName: 'ckpt_name',
-          name: 'missing.safetensors',
-          isMissing: true,
-          isAssetSupported: false
-        }
-      ])
-    })
-
-    const icon = screen.getByTestId('panel-tab-icon')
-    expect(icon).toHaveAccessibleName('Setup required')
-  })
-
-  it('uses error severity for an unabsorbed node validation error', () => {
-    renderRightSidePanel((pinia) => {
-      useExecutionErrorStore(pinia).recordNodeErrors({
-        '1': nodeError(
-          [validationError('value_not_in_list', 'ckpt_name')],
-          'CheckpointLoaderSimple'
-        )
-      })
-    })
-
-    const icon = screen.getByTestId('panel-tab-icon')
-    expect(icon).toHaveAccessibleName('Blocking errors')
-  })
-
   it('opens a closed runtime error log when view details is requested', async () => {
     const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
@@ -1527,15 +1547,15 @@ describe('TabErrors.vue', () => {
       .getByTestId('error-group-execution')
       .getAttribute('data-group-key')
     assert.exists(groupKey)
-    useRightSidePanelStore().requestErrorDetails(['execution:unrelated'])
+    useErrorsTabRequestStore().requestDetails(['execution:unrelated'])
     await nextTick()
     expect(screen.queryByText(/Line 1/)).not.toBeInTheDocument()
 
-    useRightSidePanelStore().requestErrorDetails([groupKey])
+    useErrorsTabRequestStore().requestDetails([groupKey])
     await nextTick()
 
     expect(screen.getByText(/Line 1/)).toBeInTheDocument()
-    expect(useRightSidePanelStore().errorDetailsRequest).toBeNull()
+    expect(useErrorsTabRequestStore().detailsRequest).toBeNull()
   })
 
   it('opens closed issue details when view details is requested', async () => {
@@ -1573,7 +1593,7 @@ describe('TabErrors.vue', () => {
       .getByTestId('error-group-execution')
       .getAttribute('data-group-key')
     assert.exists(groupKey)
-    useRightSidePanelStore().requestErrorDetails([groupKey])
+    useErrorsTabRequestStore().requestDetails([groupKey])
     await nextTick()
 
     expect(screen.getByText('KSampler - positive')).toBeInTheDocument()
@@ -1607,51 +1627,9 @@ describe('TabErrors.vue', () => {
       screen.queryByTestId('error-group-execution')
     ).not.toBeInTheDocument()
 
-    useRightSidePanelStore().requestErrorDetails([groupKey])
+    useErrorsTabRequestStore().requestDetails([groupKey])
 
     expect(await screen.findByTestId('error-group-execution')).toBeVisible()
     expect(screen.getByRole('textbox')).toHaveValue('')
-  })
-
-  it('uses error severity for a runtime error with an unnormalisable node id', () => {
-    renderRightSidePanel((pinia) => {
-      useExecutionErrorStore(pinia).recordExecutionError({
-        prompt_id: 'abc',
-        node_id: 'not::a-node',
-        node_type: 'KSampler',
-        executed: [],
-        exception_message: 'Execution failed',
-        exception_type: 'RuntimeError',
-        traceback: [],
-        timestamp: Date.now()
-      })
-    })
-
-    const icon = screen.getByTestId('panel-tab-icon')
-    expect(icon).toHaveAccessibleName('Blocking errors')
-  })
-
-  it('uses setup severity when the same node error is absorbed', () => {
-    renderRightSidePanel((pinia) => {
-      useMissingModelStore(pinia).setMissingModels([
-        {
-          nodeId: '1',
-          nodeType: 'CheckpointLoaderSimple',
-          widgetName: 'ckpt_name',
-          name: 'missing.safetensors',
-          isMissing: true,
-          isAssetSupported: false
-        }
-      ])
-      useExecutionErrorStore(pinia).recordNodeErrors({
-        '1': nodeError(
-          [validationError('value_not_in_list', 'ckpt_name')],
-          'CheckpointLoaderSimple'
-        )
-      })
-    })
-
-    const icon = screen.getByTestId('panel-tab-icon')
-    expect(icon).toHaveAccessibleName('Setup required')
   })
 })

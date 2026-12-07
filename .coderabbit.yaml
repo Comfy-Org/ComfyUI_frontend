@@ -4,7 +4,8 @@ issue_enrichment:
 reviews:
   profile: assertive
   high_level_summary: false
-  request_changes_workflow: true
+  auto_approvals:
+    enabled: false
   # Without this, a review that never happened (rate limit, internal error)
   # still reports green, so an unreviewed PR is indistinguishable from a
   # cleanly reviewed one.
@@ -113,6 +114,5 @@ reviews:
         Treat `.agents/checks/test-quality.md`, `docs/testing/README.md`,
         and `docs/guidance/playwright.md` as required review context for every
         changed Playwright test file. For
-        `browser_tests/`, also read `browser_tests/README.md` and
-        `browser_tests/AGENTS.md`, and apply
+        `browser_tests/`, also read `browser_tests/README.md` and apply
         `.agents/checks/playwright-e2e.md`.

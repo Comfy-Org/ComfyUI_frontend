@@ -8,12 +8,6 @@
  * Batches are strictly serialized: one in-flight batch at a time, FIFO, so
  * op order on the wire matches mint order. `base_version` is read at mint
  * time from the follower's last observed sequence.
- *
- * Outcome handling is deliberately the TODAY contract: `doc_ops_result` is a
- * binary applied/skipped split. The prefix-abort reconcile and per-op
- * outcome-union surfacing (lww-dropped, op_rejected, ...) land when the host
- * frame upgrade ships (a required backend dependency, recorded on the plan);
- * `onResult` is the seam they will replace.
  */
 import type { Op } from '@comfyorg/comfy-multi-player'
 
@@ -29,6 +23,7 @@ import {
 } from './opEnvelope'
 import type { SizedOp } from './opEnvelope'
 import { reportLostEdit } from './reportLostEdit'
+import type { UnboundAbortReason } from './reportLostEdit'
 
 const SEND_RETRY_LIMIT = 5
 const SEND_RETRY_INTERVAL_MS = 500
@@ -40,7 +35,7 @@ const MAX_FAILURE_REPORTS_PER_WINDOW = 3
  * Admits at most {@link MAX_FAILURE_REPORTS_PER_WINDOW} reports per
  * {@link FAILURE_REPORT_WINDOW_MS}; the window re-arms by time, not by success.
  */
-function createReportBudget(): () => boolean {
+export function createReportBudget(): () => boolean {
   let reports = 0
   let windowStartedAt: number | null = null
   return () => {
@@ -66,7 +61,7 @@ function createReportBudget(): () => boolean {
  */
 export type OpsResultView = Pick<
   DocOpsResult,
-  'ok' | 'seq' | 'applied' | 'skipped' | 'code' | 'failed'
+  'ok' | 'seq' | 'applied' | 'skipped' | 'lwwDropped' | 'code' | 'failed'
 > &
   Partial<Pick<DocOpsResult, 'workflowId'>>
 
@@ -100,7 +95,13 @@ export interface OpSenderDeps {
 }
 
 export type BatchOutcome =
-  | { state: 'acknowledged'; ops: Op[]; result: OpsResultView }
+  | {
+      state: 'acknowledged'
+      ops: Op[]
+      result: OpsResultView
+      /** The batch was sent again, so a skipped op may be a lost first send. */
+      resent?: boolean
+    }
   | { state: 'unacknowledged'; ops: Op[] }
   | { state: 'unconfirmed'; ops: Op[] }
   | { state: 'undeliverable'; ops: Op[] }
@@ -161,8 +162,14 @@ export interface OpSender {
    * a live socket, so this stays a no-op there by design — the batch rides
    * the result timer to its idempotent resend, which is the right outcome
    * (the ops may well have landed), not `undeliverable`.
+   *
+   * `reason`, when given, is carried into the lost-edit report so a refused
+   * resubscribe and a tab-switch retarget are distinguishable instead of
+   * both collapsing into the bare `'unbound'` code.
    */
-  abortIfUnbound(): void
+  abortIfUnbound(reason?: UnboundAbortReason): void
+  /** Settle every batch before a new signed-in identity can carry it. */
+  abortForIdentityChange(): void
   /**
    * Lineage-break seam: settle the in-flight batch ('unconfirmed' once
    * transmitted, 'undeliverable' otherwise) and every queued batch
@@ -172,6 +179,19 @@ export interface OpSender {
    * re-addressing them to the new lineage would apply them twice.
    */
   abortAll(): void
+  /**
+   * Seal the open admission group and return the op ids of every unsettled
+   * op. Ops admitted afterwards land in later batches, so `abortOps` with
+   * this set settles exactly the work that was pending now.
+   */
+  sealPendingOpIds(): ReadonlySet<string>
+  /**
+   * Settle, as `abortAll` would, every unsettled batch carrying one of
+   * `opIds`. Later batches stay queued in mint order and the Lamport cursors
+   * are kept, because those batches were minted above them. Returns whether
+   * any batch was settled.
+   */
+  abortOps(opIds: ReadonlySet<string>, code?: string): boolean
   /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
@@ -285,16 +305,21 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   function guardedSettlementNotifier(
     errorType: string,
     code: string
-  ): (outcome: BatchOutcome, workflowId: string | null) => void {
+  ): (
+    outcome: BatchOutcome,
+    workflowId: string | null,
+    reason?: UnboundAbortReason
+  ) => void {
     let reportedFailure = false
-    return (outcome, workflowId) => {
+    return (outcome, workflowId, reason) => {
       if (outcome.state !== 'acknowledged')
         reportLostEdit(
           outcome.state,
           outcome.ops,
           {
             code,
-            workflowId: workflowId ?? undefined
+            workflowId: workflowId ?? undefined,
+            reason
           },
           { shouldReport: mayReportLostEdit() }
         )
@@ -312,25 +337,49 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     'failure_settling_agent_op_sender_detach',
     'detached'
   )
-  function settle(outcome: BatchOutcome, code: string): void {
+  function settle(
+    outcome: BatchOutcome,
+    code: string,
+    reason?: UnboundAbortReason
+  ): void {
     const workflowId = inFlight?.workflowId ?? null
     if (inFlight?.timer) clearTimeout(inFlight.timer)
     inFlight = null
     guardedSettlementNotifier('failure_settling_agent_op_sender', code)(
       outcome,
-      workflowId
+      workflowId,
+      reason
     )
     pump()
   }
 
+  function shouldPark(batch: InFlight): boolean {
+    return (
+      suspended &&
+      (pendingAbortReason?.workflowId !== batch.workflowId ||
+        deps.workflowId() === batch.workflowId)
+    )
+  }
+
   function transmit(batch: InFlight, attempt: number): void {
     if (detached || inFlight !== batch) return
-    if (suspended) {
+    const currentActor = deps.actor()
+    if (batch.ops.some((op) => op.actor !== currentActor)) {
+      settleUnbound(batch, 'identity_changed')
+      return
+    }
+    if (shouldPark(batch)) {
       batch.parked = true
       return
     }
     if (deps.workflowId() !== batch.workflowId) {
-      settleUnbound(batch, 'unbound')
+      settleUnbound(
+        batch,
+        'unbound',
+        pendingAbortReason?.workflowId === batch.workflowId
+          ? pendingAbortReason.reason
+          : undefined
+      )
       return
     }
     if (!trySend(batch)) {
@@ -401,7 +450,16 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     }
   }
 
-  function settleUnbound(batch: InFlight, code: string): void {
+  let pendingAbortReason: {
+    workflowId: string
+    reason: UnboundAbortReason | undefined
+  } | null = null
+
+  function settleUnbound(
+    batch: InFlight,
+    code: string,
+    reason?: UnboundAbortReason
+  ): void {
     if (inFlight !== batch) return
     retire(batch, 0)
     settle(
@@ -409,7 +467,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         state: batch.sends > 0 ? 'unconfirmed' : 'undeliverable',
         ops: batch.ops
       },
-      code
+      code,
+      reason
     )
   }
 
@@ -420,6 +479,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       if (batch.resent) {
         retire(batch, 0)
         settle({ state: 'unacknowledged', ops: batch.ops }, 'result_timeout')
+        return
+      }
+      if (shouldPark(batch)) {
+        batch.parked = true
         return
       }
       batch.resent = true
@@ -467,7 +530,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     if (queueHead >= queue.length) return
     const queued = queue[queueHead]
     queueHead++
-    if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
+    if (queueHead === queue.length) {
+      queue.length = 0
+      queueHead = 0
+    } else if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
       queue.splice(0, queueHead)
       queueHead = 0
     }
@@ -684,7 +750,15 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
 
   function settleResult(batch: InFlight, result: OpsResultView): void {
     retire(batch, 1)
-    settle({ state: 'acknowledged', ops: batch.ops, result }, 'host_result')
+    settle(
+      {
+        state: 'acknowledged',
+        ops: batch.ops,
+        result,
+        ...(batch.sends > 1 && { resent: true })
+      },
+      'host_result'
+    )
   }
 
   function settleIdentifiedResult(
@@ -745,6 +819,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       suspended = false
       if (inFlight?.parked) {
         inFlight.parked = false
+        inFlight.resent = inFlight.sends > 0
         transmit(inFlight, 0)
       }
     },
@@ -753,10 +828,24 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       inFlight.awaitingTransport = false
       transmit(inFlight, 0)
     },
-    abortIfUnbound() {
+    abortIfUnbound(reason) {
       if (inFlight && deps.workflowId() !== inFlight.workflowId) {
-        settleUnbound(inFlight, 'unbound')
+        const previousAbortReason = pendingAbortReason
+        pendingAbortReason = { workflowId: inFlight.workflowId, reason }
+        try {
+          settleUnbound(inFlight, 'unbound', reason)
+        } finally {
+          pendingAbortReason = previousAbortReason
+        }
       }
+    },
+    abortForIdentityChange() {
+      drainOutstanding(
+        guardedSettlementNotifier(
+          'failure_settling_agent_op_sender_identity_change',
+          'identity_changed'
+        )
+      )
     },
     abortAll() {
       const resetWorkflowId = deps.workflowId()
@@ -770,6 +859,50 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           'doc_reset'
         )
       )
+    },
+    sealPendingOpIds() {
+      seal()
+      pump()
+      const ids = new Set<string>()
+      if (inFlight) for (const opId of inFlight.opIds) ids.add(opId)
+      for (const batch of queue.slice(queueHead))
+        for (const op of batch.ops) ids.add(op.op_id)
+      return ids
+    },
+    abortOps(opIds, code = 'doc_reset') {
+      if (opIds.size === 0) return false
+      const carries = (ops: readonly Op[]) =>
+        ops.some((op) => opIds.has(op.op_id))
+      const notify = guardedSettlementNotifier(
+        'failure_settling_agent_op_sender_abort',
+        code
+      )
+      let settled = false
+      const queued = queue.slice(queueHead)
+      queue.length = 0
+      queueHead = 0
+      for (const batch of queued) if (!carries(batch.ops)) queue.push(batch)
+      const active = inFlight
+      if (active && carries(active.ops)) {
+        if (active.timer) clearTimeout(active.timer)
+        inFlight = null
+        retire(active, 0)
+        settled = true
+        notify(
+          {
+            state: active.sends > 0 ? 'unconfirmed' : 'undeliverable',
+            ops: active.ops
+          },
+          active.workflowId
+        )
+      }
+      for (const batch of queued) {
+        if (!carries(batch.ops)) continue
+        settled = true
+        notify({ state: 'undeliverable', ops: batch.ops }, batch.workflowId)
+      }
+      pump()
+      return settled
     },
     detach() {
       if (detached) return

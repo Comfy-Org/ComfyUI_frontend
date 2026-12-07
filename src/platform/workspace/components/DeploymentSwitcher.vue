@@ -1,21 +1,24 @@
 <template>
   <div
     v-if="isOffered && isVisible"
+    ref="switcher"
     class="flex shrink-0 items-center"
     data-testid="deployment-switcher"
   >
     <Menu
+      :key="menuMounts"
       v-model:open="isOpen"
       :modal="false"
       :side-offset="8"
       :class="cn(switcherMenuWidthClass, switcherMenuMotionClass)"
+      @keydown.tab.prevent="closeToTrigger"
     >
       <template #trigger>
         <Button
           variant="secondary"
           size="unset"
           :disabled="isSwitching"
-          :tooltip="hoverTooltip"
+          :tooltip="buildStatus?.text ?? hoverTooltip"
           tooltip-side="bottom"
           :aria-label="triggerLabel"
           class="group h-8 gap-1 rounded-lg pr-1.5 pl-2 data-[state=open]:bg-accent"
@@ -34,19 +37,42 @@
               data-testid="deployment-switcher-new"
             />
           </span>
+          <span
+            v-if="triggerBuildName"
+            class="ml-1 max-w-24 truncate text-sm"
+            data-testid="deployment-switcher-build-name"
+            >{{ triggerBuildName }}</span
+          >
+          <i
+            v-if="buildStatus"
+            class="icon-[lucide--loader-circle] size-3 animate-spin text-muted-foreground"
+            aria-hidden="true"
+            data-testid="deployment-switcher-building"
+          />
           <i
             class="icon-[lucide--chevron-down] size-3 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
             aria-hidden="true"
           />
+          <template v-if="buildStatus" #tooltip>
+            {{ buildStatus.stage
+            }}<span
+              v-if="buildStatus.step"
+              class="opacity-50"
+              data-testid="deployment-switcher-build-step"
+              >{{ ` ${buildStatus.step}` }}</span
+            >
+          </template>
         </Button>
       </template>
       <DeploymentSwitcherList
         :switching-to
+        :on-team-plan
         @choose="choose"
         @follow="follow"
         @set-default="changeDefault"
         @reload="reload"
         @create-custom-deployment="createCustomDeployment"
+        @update-deployment="updateDeployment"
       />
     </Menu>
   </div>
@@ -56,12 +82,20 @@
 import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -80,13 +114,24 @@ import {
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
+import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
 import {
   confirmUnsavedWorkBeforeSwitch,
   unsavedWorkflows
 } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import type { UnsavedWorkPrompt } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { openCreateCustomDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+
+const { onTeamPlan = false } = defineProps<{
+  onTeamPlan?: boolean
+}>()
 
 const { t } = useI18n()
 const store = useDeploymentPickStore()
@@ -103,17 +148,39 @@ const { currentLabel } = useDeploymentLabels()
 const { targetLabel, withoutLeavePrompt, reloadOntoCurrent } =
   useDeploymentSwitchGuard()
 const { pickedRow, isAnyStarting } = useDeploymentRows()
+const { flags } = useFeatureFlags()
+const isWatchingVersion = useDeploymentVersionWatch({
+  active: () =>
+    isOffered.value && isVisible.value && flags.customDeploymentsEditorEnabled,
+  reload
+})
+const frames = usePlatformFrameStore()
+const { build } = storeToRefs(frames)
 
 const isOpen = ref(false)
 const switchingTo = ref<string | null>(null)
 
+const menuMounts = ref(0)
+
+function openOnFreshMenu() {
+  if (!isOpen.value) menuMounts.value++
+  isOpen.value = true
+}
+
 watch(switcherOpenAsks, () => {
   if (!isOffered.value || !isVisible.value) return
-  isOpen.value = true
+  openOnFreshMenu()
 })
 
 let pendingRetry: Promise<void> | undefined
 let lastFocusRetryAt = -Infinity
+
+onMounted(() => {
+  store.switcherMounts++
+})
+onUnmounted(() => {
+  store.switcherMounts--
+})
 
 onMounted(() => {
   if (!isOffered.value) return
@@ -124,7 +191,7 @@ onMounted(() => {
 
 useEventListener(window, 'focus', () => {
   if (pendingRetry || !isOffered.value) return
-  if (isVisible.value || listingRefused.value) return
+  if (listingRefused.value || isWatchingVersion.value) return
   if (Date.now() - lastFocusRetryAt < DEPLOYMENT_LISTING_FOCUS_RETRY_MS) return
   lastFocusRetryAt = Date.now()
   pendingRetry = store.load().finally(() => {
@@ -171,8 +238,11 @@ const startPoll = useIntervalFn(
   { immediate: false }
 )
 watch(
-  () => isOpen.value && isAnyStarting.value,
-  (polling) => (polling ? startPoll.resume() : startPoll.pause())
+  () =>
+    (isOpen.value && isAnyStarting.value) ||
+    pickedRow.value?.tone === 'pending',
+  (polling) => (polling ? startPoll.resume() : startPoll.pause()),
+  { immediate: true }
 )
 
 const currentTone = computed(() => pickedRow.value?.tone)
@@ -229,12 +299,16 @@ function report(summary: string, refusal: string | null) {
   useToast().error(summary, { description: refusal, duration: 8000 })
 }
 
-async function confirmSwitchTo(deployment: string): Promise<boolean> {
+async function confirmSwitchTo(
+  deployment: string,
+  prompt?: UnsavedWorkPrompt
+): Promise<boolean> {
   if (unsavedWorkflows().length > 0) isOpen.value = false
-  return confirmUnsavedWorkBeforeSwitch(deployment)
+  return confirmUnsavedWorkBeforeSwitch(deployment, prompt)
 }
 
 async function choose(deploymentId: string | null) {
+  trackDeploymentSwitchClicked('run_on', deploymentId)
   if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
@@ -245,6 +319,7 @@ async function choose(deploymentId: string | null) {
 
 async function follow(deploymentId: string) {
   const reloads = deploymentId !== pickedDeployment.value?.deployment_id
+  if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
   if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = deploymentId
   report(
@@ -255,6 +330,7 @@ async function follow(deploymentId: string) {
 
 async function changeDefault(deploymentId: string | null) {
   const reloads = store.defaultMovesThisBrowser(deploymentId)
+  if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
   if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = null
   report(
@@ -263,8 +339,55 @@ async function changeDefault(deploymentId: string | null) {
   )
 }
 
+const SHOWN_STAGES: ReadonlySet<BuildStage> = new Set(['building', 'deploying'])
+
+const buildStatus = computed(() => {
+  const current = build.value
+  if (!current || !SHOWN_STAGES.has(current.stage)) return null
+  const stage =
+    current.stage === 'building'
+      ? t(
+          'platformFrame.buildingBuild',
+          {
+            build:
+              buildingName(current) || t('deploymentSwitcher.newDeploymentName')
+          },
+          { escapeParameter: false }
+        )
+      : t(
+          'platformFrame.deploying',
+          { deployment: current.deploymentName },
+          { escapeParameter: false }
+        )
+  const progress = current.stage === 'building' ? current.progress : null
+  const step = progress ? t('platformFrame.buildStep', progress) : null
+  return { stage, step, text: step ? `${stage} ${step}` : stage }
+})
+
+const triggerBuildName = computed(() => pickedDeployment.value?.build_name)
+
+const switcher = useTemplateRef<HTMLElement>('switcher')
+
+function focusTrigger() {
+  switcher.value?.querySelector('button')?.focus()
+}
+
+function closeToTrigger() {
+  if (isSwitching.value) return
+  isOpen.value = false
+  focusTrigger()
+}
+
 function createCustomDeployment() {
+  if (frames.isAvailable()) focusTrigger()
+  if (frames.open(NEW_DEPLOYMENT_FROM_NODES, 'run_on_row')) return
   void openCreateCustomDeploymentDialog()
+}
+
+function updateDeployment(deploymentId: string) {
+  focusTrigger()
+  isOpen.value = false
+  frames.open({ step: 'update', deploymentId }, 'pencil')
 }
 
 function reload() {

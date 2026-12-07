@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   LGraph,
   LGraphCanvas,
@@ -13,6 +14,7 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const CLONABLE_NODE_TYPE = 'test/clonable'
 
@@ -458,6 +460,63 @@ describe('LGraphCanvas selectOnly', () => {
       )
 
       expect(dragFromReroute).toHaveBeenCalledTimes(linkDrags)
+    }
+  )
+
+  it.for([
+    { type: 'keydown', callback: 'onKeyDown' },
+    { type: 'keyup', callback: 'onKeyUp' }
+  ] satisfies { type: string; callback: 'onKeyDown' | 'onKeyUp' }[])(
+    '$type continues selected node handling and completes graph change after an extension throws',
+    ({ type, callback }) => {
+      const { canvas, graph, firstNode, secondNode } = createHarness()
+      const cause = new Error('extension keyboard callback failed')
+      firstNode[callback] = () => {
+        firstNode.title = 'Changed before failure'
+        throw new Error(cause.message)
+      }
+      secondNode[callback] = () => {
+        secondNode.title += '!'
+      }
+      canvas.select(firstNode)
+      canvas.select(secondNode)
+      graph.on_change = vi.fn()
+      canvas.dirty_canvas = false
+      canvas.dirty_bgcanvas = false
+      const press = () =>
+        canvas.processKey(new KeyboardEvent(type, { key: 'ArrowRight' }))
+
+      press()
+      press()
+      press()
+
+      expect(firstNode.title).toBe('Changed before failure')
+      expect(secondNode.title).toBe('Second Node!!!')
+      expect(graph.on_change).toHaveBeenCalledTimes(3)
+      expect(graph.on_change).toHaveBeenLastCalledWith(graph)
+      expect(canvas.dirty_canvas).toBe(true)
+      expect(canvas.dirty_bgcanvas).toBe(true)
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(cause, {
+        errorType: 'error_handling_node_keyboard_event',
+        surface: 'graph',
+        context: { nodeId: firstNode.id, eventType: type }
+      })
+      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenLastCalledWith(cause)
+
+      secondNode[callback] = () => {
+        throw new Error(cause.message)
+      }
+      press()
+      press()
+
+      expect(reportError).toHaveBeenCalledTimes(2)
+      expect(reportError).toHaveBeenLastCalledWith(cause, {
+        errorType: 'error_handling_node_keyboard_event',
+        surface: 'graph',
+        context: { nodeId: secondNode.id, eventType: type }
+      })
+      expect(graph.on_change).toHaveBeenCalledTimes(5)
     }
   )
 

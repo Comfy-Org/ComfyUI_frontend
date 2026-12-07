@@ -71,6 +71,15 @@
     >
       <i class="icon-[lucide--coins] text-sm text-credit" />
       <Skeleton v-if="isLoading" class="h-5 w-16" />
+      <span
+        v-else-if="isBalanceUnavailable"
+        class="text-base font-semibold text-muted-foreground"
+        data-testid="credits-balance-unavailable"
+        :title="$t('profileMenu.balanceUnavailable')"
+        >—<span class="sr-only">{{
+          $t('profileMenu.balanceUnavailable')
+        }}</span></span
+      >
       <span v-else class="text-base font-semibold text-foreground">{{
         formattedBalance
       }}</span>
@@ -151,7 +160,7 @@
 <script setup lang="ts">
 import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Badge from '@comfyorg/design-system/badge/Badge'
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -166,7 +175,7 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/telemetry/utils/paymentIntentSource'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
@@ -190,9 +199,13 @@ const {
   tier,
   subscription,
   balance,
+  balanceReadFailed,
   isLoading,
   fetchBalance
 } = useBillingContext()
+const isBalanceUnavailable = computed(
+  () => balanceReadFailed.value && !isLoading.value && !balance.value
+)
 const { formatTierName } = useWorkspaceTierLabel()
 const { locale } = useI18n()
 
@@ -242,7 +255,10 @@ const handleTopUp = () => {
 
 const handleOpenPartnerNodesInfo = () => {
   window.open(
-    buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true }),
+    buildDocsUrl(docsPaths.partnerNodesPricing, {
+      campaign: 'user_menu',
+      includeLocale: true
+    }),
     '_blank'
   )
   emit('close')

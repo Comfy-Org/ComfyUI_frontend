@@ -15,7 +15,7 @@ import {
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { normalizeAgentTranscript } from './agentTranscript'
 
-import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/agentCrdtDocLifecycle'
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type { AgentChatEvent, CanvasSyncEvidence } from './agentEventTransport'
 import { createAgentEventTransport } from './agentEventTransport'
 import type {
@@ -79,10 +79,15 @@ function driveInFreshTurnsSharingOneReporter(events: AgentChatEvent[]): void {
     ).ingest(event)
 }
 
-function thinking(delta: string): AgentChatEvent {
+function thinking(delta: string, tool_call_id?: string): AgentChatEvent {
   return {
     type: 'agent_thinking',
-    data: { delta, message_id: 'm', thread_id: 't' }
+    data: {
+      delta,
+      message_id: 'm',
+      thread_id: 't',
+      ...(tool_call_id !== undefined && { tool_call_id })
+    }
   }
 }
 
@@ -468,6 +473,71 @@ describe('agentEventTransport thinking narration', () => {
   })
 })
 
+describe('agentEventTransport rounds restored by a reload (FRONT-3723)', () => {
+  function reloadedMidTurn(): AssistantMessage {
+    const streamingRow: AgentMessages[number] = {
+      id: 'row-1',
+      thread_id: 'thread-1',
+      seq: 1,
+      role: 'assistant',
+      status: 'streaming',
+      turn_id: 't1',
+      content: {
+        text: '',
+        thinking: [{ text: 'Round one.', tool_call_id: 'call-1' }],
+        tool_calls: [
+          {
+            id: 'audit-row-uuid-1',
+            tool_call_id: 'call-1',
+            tool_name: 'add_node',
+            status: 'success'
+          }
+        ]
+      }
+    }
+    return normalizeAgentTranscript([streamingRow]).messages[0]
+  }
+
+  it('drops the live frames of a round the stored row already restored', () => {
+    const message = reloadedMidTurn()
+    const transport = createAgentEventTransport(message, vi.fn())
+
+    transport.ingest(thinkingDraft('Round on'))
+    transport.ingest(thinking('Round one.', 'call-1'))
+    transport.ingest(toolCall('add_node', 'success', 'call-1'))
+    transport.ingest(thinking('Round two.', 'call-2'))
+
+    expect(thinkingTexts(message)).toEqual(['Round one.', 'Round two.'])
+    expect(message.thinkingText).toBe('Round two.')
+  })
+
+  it('withdraws the draft of a restored round instead of leaving it streaming', () => {
+    const message = reloadedMidTurn()
+    const transport = createAgentEventTransport(message, vi.fn())
+
+    transport.ingest(thinkingDraft('Round on'))
+    transport.ingest(thinking('Round one.', 'call-1'))
+
+    expect(thinkingTexts(message)).toEqual(['Round one.'])
+    expect(message.thinking).toBe(false)
+    expect(message.thinkingText).toBeUndefined()
+  })
+
+  it('keeps every frame of a round that was not restored', () => {
+    const message = reloadedMidTurn()
+    const transport = createAgentEventTransport(message, vi.fn())
+
+    transport.ingest(thinking('Reading ', 'call-2'))
+    transport.ingest(thinking('the graph', 'call-2'))
+    transport.ingest(thinking(' and more'))
+
+    expect(thinkingTexts(message)).toEqual([
+      'Round one.',
+      'Reading the graph and more'
+    ])
+  })
+})
+
 describe('agentEventTransport text and tool parts', () => {
   it('two deltas append into one text part', () => {
     const message = drive([delta('foo '), delta('bar')])
@@ -639,6 +709,104 @@ describe('agentEventTransport text and tool parts', () => {
       })
     }
   )
+
+  it('keeps the download file name from the running frame through completion', () => {
+    const running = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        download: 'flux1-dev.safetensors',
+        message_id: 'm',
+        thread_id: 't'
+      }
+    })
+    const completed = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'success',
+        message_id: 'm',
+        thread_id: 't'
+      }
+    })
+
+    const message = drive([running, completed])
+
+    expect(toolParts(message)[0]).toMatchObject({
+      name: 'bash',
+      download: 'flux1-dev.safetensors',
+      state: 'done',
+      ok: true
+    })
+  })
+
+  it('carries download progress from re-sent running frames and drops it at the end', () => {
+    const frame = (data: Record<string, unknown>) =>
+      zAgentWsEvent.parse({
+        type: 'agent_tool_call',
+        data: {
+          tool_call_id: 'call-1',
+          tool_name: 'bash',
+          download: 'flux1-dev.safetensors',
+          message_id: 'm',
+          thread_id: 't',
+          ...data
+        }
+      })
+    const message = createAssistantMessage(T)
+    const transport = createAgentEventTransport(message, vi.fn())
+
+    transport.ingest(frame({ status: 'running' }))
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+
+    transport.ingest(frame({ status: 'running', download_bytes: 1024 }))
+    expect(toolParts(message)[0]).toMatchObject({ downloadBytes: 1024 })
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+
+    transport.ingest(
+      frame({
+        status: 'running',
+        download_bytes: 2048,
+        download_total_bytes: 4096
+      })
+    )
+    expect(toolParts(message)[0]).toMatchObject({
+      downloadBytes: 2048,
+      downloadTotalBytes: 4096
+    })
+
+    transport.ingest(frame({ status: 'success' }))
+    expect(toolParts(message)[0]).toMatchObject({ state: 'done', ok: true })
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+    expect(toolParts(message)[0].downloadTotalBytes).toBeUndefined()
+  })
+
+  it('ignores a malformed download size instead of dropping the frame', () => {
+    const event = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: 'call-1',
+        tool_name: 'bash',
+        status: 'running',
+        download: 'flux1-dev.safetensors',
+        download_bytes: -5,
+        download_total_bytes: 0,
+        message_id: 'm',
+        thread_id: 't'
+      }
+    })
+
+    const message = drive([event])
+
+    expect(toolParts(message)[0]).toMatchObject({
+      download: 'flux1-dev.safetensors',
+      state: 'streaming'
+    })
+    expect(toolParts(message)[0].downloadBytes).toBeUndefined()
+  })
 
   it('stamps a tool part with the client clock of its first frame only', () => {
     const message = createAssistantMessage(T)
