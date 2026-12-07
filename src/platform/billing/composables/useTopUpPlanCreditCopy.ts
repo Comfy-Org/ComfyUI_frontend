@@ -53,12 +53,23 @@ export function useTopUpPlanCreditCopy() {
   )
 }
 
-const PLAN_CALLOUT = 'credits.topUp.planCallout'
 const PLAN_CALLOUT_KEYS = {
-  planRequiredSubscribe: { title: 'titleNoPlan', body: 'bodyNoPlan' },
-  planRequiredFreeRuns: { title: 'titleFreeRuns', body: 'bodyFreeRuns' },
-  planRequiredResubscribe: { title: 'titleEnded', body: 'bodyEnded' },
-  planRequiredContactSales: { title: 'titleEnded', body: 'bodyContactSales' }
+  planRequiredSubscribe: {
+    title: 'credits.topUp.planCallout.titleNoPlan',
+    body: 'credits.topUp.planCallout.bodyNoPlan'
+  },
+  planRequiredFreeRuns: {
+    title: 'credits.topUp.planCallout.titleFreeRuns',
+    body: 'credits.topUp.planCallout.bodyFreeRuns'
+  },
+  planRequiredResubscribe: {
+    title: 'credits.topUp.planCallout.titleEnded',
+    body: 'credits.topUp.planCallout.bodyEnded'
+  },
+  planRequiredContactSales: {
+    title: 'credits.topUp.planCallout.titleEnded',
+    body: 'credits.topUp.planCallout.bodyContactSales'
+  }
 } as const satisfies Record<PlanCreditLine, { title: string; body: string }>
 
 /** The plan-required callout for Billing and the credits flyout, or null when none applies. */
@@ -69,12 +80,12 @@ export function usePlanRequiredNote() {
     if (line.value === null) return null
     const keys = PLAN_CALLOUT_KEYS[line.value]
     return {
-      title: t(`${PLAN_CALLOUT}.${keys.title}`),
-      body: t(`${PLAN_CALLOUT}.${keys.body}`),
+      title: t(keys.title),
+      body: t(keys.body),
       action:
         line.value === 'planRequiredContactSales'
           ? undefined
-          : t(`${PLAN_CALLOUT}.choosePlan`)
+          : t('credits.topUp.planCallout.choosePlan')
     }
   })
 }
