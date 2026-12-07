@@ -24,7 +24,8 @@ import { toValue } from 'vue'
 
 import {
   createNodeShellState,
-  setTrackedNodeState
+  setTrackedNodeState,
+  writeNodeStateSilently
 } from '@/core/graph/nodeShell/nodeShellState'
 import {
   calculateInputSlotPosFromSlot,
@@ -1318,11 +1319,15 @@ export class LGraphNode
         continue
       }
 
-      configureCanonicalField(this, j, info[j])
+      writeNodeStateSilently(this, () =>
+        configureCanonicalField(this, j, info[j])
+      )
     }
 
     if (!info.title) {
-      this.title = this.constructor.title ?? ''
+      writeNodeStateSilently(this, () => {
+        this.title = this.constructor.title ?? ''
+      })
     }
 
     this.inputs = this.inputs.map((input) =>
