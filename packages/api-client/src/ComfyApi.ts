@@ -386,6 +386,12 @@ function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   }
 }
 
+function copyHeaders(headers: HeadersInit | undefined): HeadersInit {
+  if (Array.isArray(headers)) return [...headers]
+  if (headers instanceof Headers) return new Headers(headers)
+  return { ...headers }
+}
+
 /** EventTarget typing has no generic capability. */
 export interface ComfyApi extends EventTarget {
   addEventListener<TEvent extends keyof ApiEvents>(
@@ -469,6 +475,9 @@ export interface ComfyApiPorts {
     featureName: string & { readonly valueType?: T }
   ) => T | undefined
   readonly onFreeMemory: (result: FreeMemoryResult) => void
+  readonly projectScope?: () =>
+    | { readonly projectId: string; readonly signal: AbortSignal }
+    | undefined
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -753,7 +762,8 @@ export class ComfyApi extends EventTarget {
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
-    const headers: HeadersInit = requestOptions.headers ?? {}
+    const headers = copyHeaders(requestOptions.headers)
+    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -781,6 +791,8 @@ export class ComfyApi extends EventTarget {
     }
 
     addHeaderEntry(headers, 'Comfy-User', this.user)
+    if (project)
+      addHeaderEntry(headers, 'X-Comfy-Project-ID', project.projectId)
 
     const timeout =
       timeoutMs === null
@@ -809,13 +821,14 @@ export class ComfyApi extends EventTarget {
           )
         }, timeout.duration)
       : undefined
+    const callerSignal =
+      requestOptions.signal && project
+        ? combineAbortSignals([requestOptions.signal, project.signal])
+        : (requestOptions.signal ?? project?.signal)
     const signal =
-      requestOptions.signal && timeout
-        ? combineAbortSignals([
-            requestOptions.signal,
-            timeout.controller.signal
-          ])
-        : (requestOptions.signal ?? timeout?.controller.signal)
+      callerSignal && timeout
+        ? combineAbortSignals([callerSignal, timeout.controller.signal])
+        : (callerSignal ?? timeout?.controller.signal)
 
     let retryTimeoutId: ReturnType<typeof setTimeout> | undefined
     const retrySignalLifecycle = timeout
@@ -847,11 +860,8 @@ export class ComfyApi extends EventTarget {
               )
             }, timeout.duration)
 
-            return requestOptions.signal
-              ? combineAbortSignals([
-                  requestOptions.signal,
-                  retryController.signal
-                ])
+            return callerSignal
+              ? combineAbortSignals([callerSignal, retryController.signal])
               : retryController.signal
           }
         }
