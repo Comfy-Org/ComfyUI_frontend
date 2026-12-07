@@ -5735,7 +5735,18 @@
     }
   },
   "setGetConversion": {
-    "convertAll": "Convert Set/Get Nodes to Named Links"
+    "title": "Set/Get nodes",
+    "convertSelected": "Convert {count} Set/Get Node to Named Links | Convert {count} Set/Get Nodes to Named Links",
+    "convertAll": "Convert Set/Get Nodes to Named Links",
+    "converted": "Converted {count} Set/Get node to named links | Converted {count} Set/Get nodes to named links",
+    "leftUnchanged": "Left {count} Set/Get node unchanged: {reasons} | Left {count} Set/Get nodes unchanged: {reasons}",
+    "reasons": {
+      "unnamed": "no name",
+      "unfed": "Set node has no input",
+      "duplicate": "name set more than once",
+      "noSetter": "no Set node in its graph or the graph above",
+      "refused": "replacement link refused"
+    }
   },
   "rerouteConversion": {
     "title": "Reroute nodes",

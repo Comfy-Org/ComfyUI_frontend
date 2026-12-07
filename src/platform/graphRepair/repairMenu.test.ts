@@ -8,6 +8,7 @@ import type { LGraphCanvas, Positionable } from '@/lib/litegraph/src/litegraph'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 
 import {
   getCanvasRepairItems,
@@ -161,5 +162,63 @@ describe('LiteGraph Repair section', () => {
     ).toEqual([null, ['Repair', true], ['Convert', false]])
     void section[2]?.callback?.call(fromPartial<HTMLDivElement>({}))
     expect(action).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Set/Get repairs', () => {
+  function setGetGraph() {
+    const graph = new LGraph()
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    const [setter, getter, orphan] = (
+      [
+        ['SetNode', 'clip'],
+        ['GetNode', 'clip'],
+        ['GetNode', 'missing']
+      ] as const
+    ).map(([type, name]) => {
+      const node = createTestNode(
+        graph,
+        type === 'SetNode' ? ['*'] : [],
+        ['*'],
+        name
+      )
+      node.type = type
+      node.addWidget('text', 'Constant', name, () => {})
+      return node
+    })
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+    loader.connect(0, setter, 0)
+    getter.connect(0, encoder, 0)
+    const canvas = fromPartial<LGraphCanvas>({
+      graph,
+      state: { readOnly: false },
+      selectedItems: new Set<Positionable>([getter, orphan]),
+      emitBeforeChange: vi.fn(),
+      emitAfterChange: vi.fn(),
+      setDirty: vi.fn()
+    })
+    return { graph, getter, canvas }
+  }
+
+  it('offers the selected names in the node menu and reports what converted', () => {
+    const { graph, getter, canvas } = setGetGraph()
+    const [item] = getNodeRepairItems(canvas, getter)
+
+    expect(item.label).toBe('Convert 2 Set/Get Nodes to Named Links')
+    item.action()
+
+    expect(graph.nodes.map((n) => n.title)).toEqual([
+      'Loader',
+      'missing',
+      'Encoder'
+    ])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'success',
+        title: 'Converted 2 Set/Get nodes to named links',
+        description:
+          'Left 1 Set/Get node unchanged: no Set node in its graph or the graph above (1)'
+      })
+    ])
   })
 })

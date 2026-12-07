@@ -8,7 +8,10 @@ import {
   canvasRerouteRepair,
   nodeRerouteRepair
 } from '@/platform/graphRepair/rerouteNodeRepair'
-import { canvasSetGetRepair } from '@/platform/graphRepair/setGetRepair'
+import {
+  canvasSetGetRepair,
+  nodeSetGetRepair
+} from '@/platform/graphRepair/setGetRepair'
 
 /** An eligible repair action for one menu invocation. */
 export interface RepairMenuItem {
@@ -30,7 +33,10 @@ export function getNodeRepairItems(
   const nodes = canvas.selectedItems.has(node)
     ? [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
     : [node]
-  return compact([nodeRerouteRepair(graph, nodes)])
+  return compact([
+    nodeRerouteRepair(graph, nodes),
+    nodeSetGetRepair(canvas, graph, nodes)
+  ])
 }
 
 /** Repairs for the canvas menu, scoped to the graph the canvas shows. */

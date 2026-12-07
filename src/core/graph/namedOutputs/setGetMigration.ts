@@ -18,6 +18,14 @@ const SET_GET_FAMILIES = [
 
 type SetGetFamily = (typeof SET_GET_FAMILIES)[number]
 
+/** Why a Set/Get node stays after conversion. */
+export type SetGetSkipReason =
+  | 'unnamed'
+  | 'unfed'
+  | 'duplicate'
+  | 'noSetter'
+  | 'refused'
+
 interface Conversion {
   promotions: Promotion[]
   work: { graph: LGraph; pairs: SetGetPair[] }[]
@@ -83,10 +91,54 @@ function sourceOf(
     : undefined
 }
 
-function isSetGetNode(node: LGraphNode): boolean {
-  return SET_GET_FAMILIES.some(
+function familyOf(node: LGraphNode): SetGetFamily | undefined {
+  return SET_GET_FAMILIES.find(
     ({ set, get }) => node.type === set || node.type === get
   )
+}
+
+function isSetGetNode(node: LGraphNode): boolean {
+  return familyOf(node) !== undefined
+}
+
+function scopedNames(
+  family: SetGetFamily,
+  scope: readonly LGraphNode[] | undefined
+): ((name: string) => boolean) | undefined {
+  if (!scope) return undefined
+  const names = new Set(
+    scope.filter((node) => familyOf(node) === family).map(setGetName)
+  )
+  return (name) => names.has(name)
+}
+
+/** The KJNodes and Easy-Use Set/Get nodes in the workflow, limited to the names of the scope nodes when given. */
+export function setGetNodesIn(
+  root: LGraph,
+  scope?: readonly LGraphNode[]
+): LGraphNode[] {
+  return [root, ...root.subgraphs.values()].flatMap((graph) =>
+    graph.nodes.filter((node) => {
+      const family = familyOf(node)
+      if (!family) return false
+      return scopedNames(family, scope)?.(setGetName(node)) ?? true
+    })
+  )
+}
+
+/** Why a Set/Get node that conversion left in place stayed. */
+export function setGetSkipReason(node: LGraphNode): SetGetSkipReason {
+  const family = familyOf(node)
+  const name = setGetName(node)
+  const graph = node.graph
+  if (!family || !graph || !name) return 'unnamed'
+  const setters = namesOf(graph, family.set).filter(
+    (setter) => setGetName(setter) === name
+  )
+  if (setters.length > 1) return 'duplicate'
+  if (node.type === family.set)
+    return inputLink(graph, node.id, 0) ? 'refused' : 'unfed'
+  return setters.length ? 'refused' : 'noSetter'
 }
 
 function namesOf(graph: LGraph, type: string): LGraphNode[] {
@@ -251,10 +303,14 @@ function promote(promotion: Promotion): boolean {
 function planFamily(
   graphs: LGraph[],
   subgraphs: Subgraph[],
-  family: SetGetFamily
+  family: SetGetFamily,
+  inScope: (name: string) => boolean
 ): Conversion {
   const planned = new Map(
-    graphs.map((graph) => [graph, pairsIn(graph, family)])
+    graphs.map((graph) => [
+      graph,
+      pairsIn(graph, family).filter(({ name }) => inScope(name))
+    ])
   )
   const { promotions, blocked } = planPromotions(
     graphs,
@@ -263,7 +319,9 @@ function planFamily(
     family
   )
   return {
-    promotions: promotions.filter(({ name }) => !blocked.has(name)),
+    promotions: promotions.filter(
+      ({ name }) => inScope(name) && !blocked.has(name)
+    ),
     work: graphs.map((graph) => ({
       graph,
       pairs: (planned.get(graph) ?? []).filter(
@@ -273,10 +331,20 @@ function planFamily(
   }
 }
 
-function planConversion(root: LGraph): Conversion[] {
+function planConversion(
+  root: LGraph,
+  scope?: readonly LGraphNode[]
+): Conversion[] {
   const subgraphs = [...root.subgraphs.values()]
   const graphs = [root, ...subgraphs]
-  return SET_GET_FAMILIES.map((family) => planFamily(graphs, subgraphs, family))
+  return SET_GET_FAMILIES.map((family) =>
+    planFamily(
+      graphs,
+      subgraphs,
+      family,
+      scopedNames(family, scope) ?? (() => true)
+    )
+  )
 }
 
 function hasWork(plans: Conversion[]): boolean {
@@ -301,21 +369,30 @@ function applyConversion({ promotions, work }: Conversion): number {
   return converted
 }
 
-/** Whether {@link convertSetGetNodesToNamedLinks} would convert any set/get node pair in the root graph or its subgraphs. */
-export function hasConvertibleSetGetNodes(root: LGraph): boolean {
-  return hasWork(planConversion(root))
+/** How many Set/Get nodes {@link convertSetGetNodesToNamedLinks} would remove, limited to the scope nodes' names when given. */
+export function countConvertibleSetGetNodes(
+  root: LGraph,
+  scope?: readonly LGraphNode[]
+): number {
+  const nodes = planConversion(root, scope).flatMap(({ promotions, work }) => [
+    ...work.flatMap(({ pairs }) => pairs.flatMap(({ removed }) => removed)),
+    ...promotions.flatMap(({ inner }) => inner.map(({ getter }) => getter))
+  ])
+  return new Set(nodes).size
 }
 
 /**
  * Replaces each KJNodes or Easy-Use Set/Get node pair with its source output named after it and hidden links from that output, in every graph, as one undo step.
  * A Get node inside a subgraph whose Set node is in the graph of every instance of that subgraph reads it through a new subgraph input fed by a hidden named link.
  * Set nodes without an input, names set twice in one graph, other Get nodes with no Set node in their own graph and every Set node of their name, and pairs with a refused replacement link stay.
+ * Given scope nodes, only the names those Set/Get nodes carry convert, in every graph.
  */
 export function convertSetGetNodesToNamedLinks(
   host: LinkMutationHost,
-  root: LGraph
+  root: LGraph,
+  scope?: readonly LGraphNode[]
 ): boolean {
-  const plans = planConversion(root)
+  const plans = planConversion(root, scope)
   if (!hasWork(plans)) return false
   let converted = 0
   mutateLink(host, () => {
