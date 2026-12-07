@@ -1,7 +1,7 @@
 {
   "id": "authentication",
   "capability": "Authentication",
-  "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. The Cloud build\u2019s web session store, identity boot, and API auth adapter belong here; local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
+  "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. Cloud session store, cloud identity boot, and the cloud API auth adapter stay in the cloud record. Local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
   "modules": [
     {
       "path": "src/storybook/mocks/useCurrentUser.ts"
@@ -118,14 +118,6 @@
       "checks": [
         "src/platform/auth/config/firebase.test.ts",
         "src/platform/auth/config/turnstile.test.ts"
-      ]
-    },
-    {
-      "name": "The Cloud web session, identity boot, and API auth adapter keep credential lifecycle behavior",
-      "checks": [
-        "src/platform/auth/webSessionFlagOn.test.ts",
-        "src/platform/auth/nonWebClientsStayOnTokens.test.ts",
-        "src/stores/bootstrapStore.test.ts"
       ]
     }
   ],
