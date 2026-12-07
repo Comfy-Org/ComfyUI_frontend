@@ -140,11 +140,17 @@ describe('useBillingPlans', () => {
         cancel_project_change: cancelProjectChange
       })
 
-      const { fetchPlans, cancelProjectChange: exposed } = useBillingPlans()
+      const {
+        fetchPlans,
+        cancelProjectChange: exposed,
+        catalogRevision
+      } = useBillingPlans()
+      const revisionBefore = catalogRevision.value
 
       await fetchPlans()
 
       expect(exposed.value).toEqual(cancelProjectChange)
+      expect(catalogRevision.value).toBe(revisionBefore + 1)
     })
 
     it.for([

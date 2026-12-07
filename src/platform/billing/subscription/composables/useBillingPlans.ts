@@ -1,4 +1,4 @@
-import { computed, effectScope, ref, watch } from 'vue'
+import { computed, effectScope, readonly, ref, watch } from 'vue'
 
 import type {
   BillingPlansResponse,
@@ -23,6 +23,7 @@ const plans = ref<Plan[]>([])
 const currentPlanSlug = ref<string | null>(null)
 const teamCreditStops = ref<TeamCreditStops | null>(null)
 const cancelProjectChange = ref<PlanProjectChange | undefined>()
+const catalogRevision = ref(0)
 const subscriptionPaymentRecovery = ref<SubscriptionPaymentRecovery | null>(
   null
 )
@@ -119,6 +120,7 @@ export function useBillingPlans() {
     )
     subscriptionPaymentRecovery.value = recovery.success ? recovery.data : null
     adoptedScopeKey = scopeKey
+    catalogRevision.value++
   }
 
   function fetchPlans(reissueCount = 0): Promise<void> {
@@ -216,6 +218,7 @@ export function useBillingPlans() {
     currentPlanSlug,
     teamCreditStops,
     cancelProjectChange,
+    catalogRevision: readonly(catalogRevision),
     subscriptionPaymentRecovery,
     isLoading,
     error,

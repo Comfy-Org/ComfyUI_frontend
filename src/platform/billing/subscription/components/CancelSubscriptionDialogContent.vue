@@ -115,10 +115,10 @@ const { canCancel } = useBillingCapabilities()
 const { permissions } = useBillingUI()
 const { planName, creditGrant } = useCancellationPlan()
 const telemetry = useTelemetry()
-const { cancelProjectChange, fetchPlans, error: plansError } = useBillingPlans()
-const plansRefreshed = ref(false)
+const { cancelProjectChange, catalogRevision, fetchPlans } = useBillingPlans()
+const revisionAtOpen = catalogRevision.value
 const freshProjectChange = computed(() =>
-  plansRefreshed.value ? cancelProjectChange.value : undefined
+  catalogRevision.value > revisionAtOpen ? cancelProjectChange.value : undefined
 )
 
 const isLoading = ref(false)
@@ -143,11 +143,7 @@ function cancellationMetadata() {
 }
 
 onMounted(() => {
-  void fetchPlans()
-    .then(() => {
-      plansRefreshed.value = !plansError.value
-    })
-    .catch(() => undefined)
+  void fetchPlans().catch(() => undefined)
   if (flowAlreadyOpened) return
   telemetry?.trackSubscriptionCancellation(
     'flow_opened',

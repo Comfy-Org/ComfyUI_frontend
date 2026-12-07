@@ -3929,7 +3929,7 @@
       "freezesIntro": "This project will become read-only: | These {count} projects will become read-only:",
       "freezesOutro": "You’ll still be able to view them, but you won’t be able to edit or run anything. Nothing will be deleted.",
       "limitIntro": "All your projects will stay active. Nothing will be frozen or deleted.",
-      "limitBlocked": "You won’t be able to create more projects while you’re over the new plan’s limit. Projects can’t be closed or deleted yet. Every project counts toward the limit."
+      "limitBlocked": "You won’t be able to create more projects while you’re at or over the new plan’s limit. Projects can’t be closed or deleted yet. Every project counts toward the limit."
     }
   },
   "userSettings": {

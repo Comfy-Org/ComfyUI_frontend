@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { computed, nextTick, ref } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
@@ -91,22 +92,24 @@ vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
-const mockCancelProjectChange = vi.hoisted(() => ({
-  value: undefined as PlanProjectChange | undefined
-}))
-const mockPlans = vi.hoisted(() => ({
-  fetchPlans: vi.fn(async () => undefined),
-  error: null as string | null
-}))
+const mockPlans = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return {
+    cancelProjectChange: ref<PlanProjectChange | undefined>(),
+    catalogRevision: ref(0),
+    fetchPlans: vi.fn(async () => undefined)
+  }
+})
 
-vi.mock<unknown>(
+vi.mock(
   import('@/platform/billing/subscription/composables/useBillingPlans'),
   () => ({
-    useBillingPlans: () => ({
-      cancelProjectChange: computed(() => mockCancelProjectChange.value),
-      fetchPlans: mockPlans.fetchPlans,
-      error: computed(() => mockPlans.error)
-    })
+    useBillingPlans: () =>
+      fromPartial({
+        cancelProjectChange: mockPlans.cancelProjectChange,
+        catalogRevision: mockPlans.catalogRevision,
+        fetchPlans: mockPlans.fetchPlans
+      })
   })
 )
 
@@ -153,34 +156,43 @@ describe('CancelSubscriptionDialogContent', () => {
     useBillingCapabilities().canCancel = computed(() => true)
     mockCanManageSubscriptionLifecycle.value = true
     mockDistributionTypes.isCloud = true
-    mockCancelProjectChange.value = undefined
-    mockPlans.error = null
-    mockPlans.fetchPlans.mockClear()
+    mockPlans.cancelProjectChange.value = undefined
+    mockPlans.catalogRevision.value = 0
+    mockPlans.fetchPlans.mockReset()
   })
 
   describe('project change notice', () => {
     it('reloads plans and names the projects that freeze when the plan ends', async () => {
-      mockCancelProjectChange.value = {
-        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+      mockPlans.cancelProjectChange.value = {
+        freezes_projects: [{ id: 'p1', name: 'Stale' }],
         over_project_limit: false
       }
+      mockPlans.fetchPlans.mockImplementation(async () => {
+        mockPlans.cancelProjectChange.value = {
+          freezes_projects: [{ id: 'p2', name: 'Marketing' }],
+          over_project_limit: false
+        }
+        mockPlans.catalogRevision.value++
+      })
       renderComponent()
+
       expect(await screen.findByText('Marketing')).toBeInTheDocument()
+      expect(screen.queryByText('Stale')).toBeNull()
       expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
     })
 
-    it('shows no project list when the plans could not be reloaded', async () => {
-      mockCancelProjectChange.value = {
-        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+    it('shows no project list when the reload adopts no answer', async () => {
+      mockPlans.cancelProjectChange.value = {
+        freezes_projects: [{ id: 'p1', name: 'Stale' }],
         over_project_limit: false
       }
-      mockPlans.error = 'Failed to fetch plans'
       renderComponent()
       await vi.waitFor(() =>
         expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
       )
-      await Promise.resolve()
-      expect(screen.queryByText('Marketing')).toBeNull()
+      await nextTick()
+
+      expect(screen.queryByText('Stale')).toBeNull()
     })
 
     it('shows nothing about projects when the server reports no change', () => {
