@@ -474,6 +474,33 @@ export class SubgraphHelper {
       .then((m) => m.clickMenuItemExact(`Promote Widget: ${widgetName}`))
   }
 
+  async createWithPromotedAdvancedWidget({
+    nodeType,
+    widgetName
+  }: {
+    nodeType: string
+    widgetName: string
+  }): Promise<NodeReference> {
+    await this.comfyPage.nodeOps.clearGraph()
+    await this.comfyPage.nodeOps.waitForGraphNodes(0)
+    const node = await this.comfyPage.nodeOps.addNode(
+      nodeType,
+      {},
+      { x: 500, y: 200 }
+    )
+    await expect(
+      this.comfyPage.vueNodes.getNodeLocator(String(node.id))
+    ).toBeVisible()
+    await node.click('title')
+    const host = await node.convertToSubgraph()
+    await this.comfyPage.vueNodes.enterSubgraph(String(host.id))
+    const interior = this.comfyPage.vueNodes.getNodeByTitle(nodeType)
+    await interior.getByText('Show advanced inputs', { exact: true }).click()
+    await this.promoteWidget(interior, widgetName)
+    await this.exitViaBreadcrumb()
+    return host
+  }
+
   async unpromoteWidget(
     nodeLocator: Locator,
     widgetName: string
@@ -693,7 +720,9 @@ export class SubgraphHelper {
       const graph = window.app!.canvas.graph
       if (!graph) throw new Error('Canvas graph was not loaded')
       return {
-        nodes: graph.nodes.map((node) => String(node.id)).sort(),
+        nodes: graph.nodes
+          .map((node) => String(node.id))
+          .sort((a, b) => a.localeCompare(b)),
         links: [...graph.links.values()]
           .map<[string, number, string, number]>((link) => [
             String(link.origin_id),

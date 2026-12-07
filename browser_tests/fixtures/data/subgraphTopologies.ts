@@ -9,7 +9,6 @@ export const nestedSubgraphTopologies = {
       ['8', 0, '9', 0]
     ]
   },
-  // Target slots are those after the workflow loader hydrates widget inputs.
   outer: {
     nodes: ['11', '3', '6'],
     links: [

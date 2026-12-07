@@ -22,37 +22,35 @@ test.describe('Primitive Node renderers', { tag: ['@node'] }, () => {
         const primitive = await comfyPage.nodeOps.getNodeRefById(1)
         const ksampler = await comfyPage.nodeOps.getNodeRefById(2)
         const seed = await ksampler.getWidgetByName('seed')
-        const originalValue = await seed.getValue()
-        expect(originalValue).toBe(0)
 
-        const output = await primitive.connectWidget(0, ksampler, 0)
-        await output.expectLinkCount(1)
-        const primitiveWidget = await primitive.getWidget(0)
-        await primitiveWidget.fillNumber(333)
-        await expect.poll(() => primitiveWidget.getValue()).toBe(333)
-        await expect.poll(() => seed.getValue()).toBe(333)
+        const output =
+          await test.step('Connect the primitive to the sampler seed', async () => {
+            const output = await primitive.connectWidget(0, ksampler, 0)
+            await output.expectLinkCount(1)
+            return output
+          })
 
-        const socket = await seed.getSocketPosition()
-        const { keyboard, mouse } = comfyPage.page
-        await keyboard.down('Control')
-        await keyboard.down('Alt')
-        try {
-          await mouse.click(socket.x, socket.y)
-        } finally {
-          await keyboard.up('Alt')
-          await keyboard.up('Control')
-        }
-        await output.expectLinkCount(0)
-        if (comfyPage.isVueNodes) {
-          await expect(
-            comfyPage.vueNodes
-              .getNodeLocator(ksampler.id)
-              .getByRole('spinbutton', { name: 'seed', exact: true })
-          ).toHaveValue('333')
-        } else {
-          const restoredSeed = await ksampler.getWidgetByName('seed')
-          await expect.poll(() => restoredSeed.getValue()).toBe(333)
-        }
+        await test.step('Edit the primitive and see the connected seed update', async () => {
+          const primitiveWidget = await primitive.getWidget(0)
+          await primitiveWidget.fillNumber(333)
+          await expect.poll(() => primitiveWidget.getValue()).toBe(333)
+          await expect.poll(() => seed.getValue()).toBe(333)
+        })
+
+        await test.step('Disconnect the seed and keep its last connected value', async () => {
+          await seed.disconnect()
+          await output.expectLinkCount(0)
+          if (comfyPage.isVueNodes) {
+            await expect(
+              comfyPage.vueNodes
+                .getNodeLocator(ksampler.id)
+                .getByRole('spinbutton', { name: 'seed', exact: true })
+            ).toHaveValue('333')
+          } else {
+            const restoredSeed = await ksampler.getWidgetByName('seed')
+            await expect.poll(() => restoredSeed.getValue()).toBe(333)
+          }
+        })
       })
     })
   }

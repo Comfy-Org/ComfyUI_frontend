@@ -275,9 +275,21 @@ class NodeWidgetReference {
     await this.node.comfyPage.nextFrame()
   }
 
+  async disconnect() {
+    const { comfyPage } = this.node
+    const socket = await this.getSocketPosition()
+    await using _control = await comfyPage.keyboard.hold('Control')
+    await using _alt = await comfyPage.keyboard.hold('Alt')
+    await comfyPage.page.mouse.click(socket.x, socket.y)
+    await comfyPage.nextFrame()
+  }
+
   async fillNumber(value: number, name?: string) {
     const { comfyPage } = this.node
-    if (comfyPage.isVueNodes) {
+    const isVueNodes = await comfyPage.page.evaluate(() =>
+      window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled')
+    )
+    if (isVueNodes) {
       const input = comfyPage.vueNodes
         .getNodeLocator(String(this.node.id))
         .getByRole('spinbutton', { name, exact: true })
