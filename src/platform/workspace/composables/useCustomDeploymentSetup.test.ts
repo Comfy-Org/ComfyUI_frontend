@@ -12,6 +12,7 @@ import {
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
+import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
@@ -90,6 +91,15 @@ describe('useCustomDeploymentSetup', () => {
       'errors_panel'
     )
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
+  it('uses up the page’s automatic offer when it opens the frame', () => {
+    loadDeployments([])
+    vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(useCustomDeploymentOfferStore().offerOnce()).toBe(false)
   })
 
   it('opens the workflow deployment dialog once a deployment may run the workflow', () => {
