@@ -26,8 +26,8 @@ describe('sortFilenamesCaseInsensitive', () => {
     },
     {
       list: 'a file list with a non-file entry between files',
-      values: ['Beta.pt', 'custom', 'alpha.pt'],
-      expected: ['Beta.pt', 'custom', 'alpha.pt']
+      values: ['Beta.pt', 'aardvark', 'alpha.pt'],
+      expected: ['Beta.pt', 'aardvark', 'alpha.pt']
     },
     {
       list: 'a list without filenames',
