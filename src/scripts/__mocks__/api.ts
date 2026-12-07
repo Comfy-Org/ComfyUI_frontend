@@ -61,6 +61,7 @@ const actions = vi.mockObject<
     | 'getNodeDefs'
     | 'getEmbeddings'
     | 'getQueue'
+    | 'getHeldJobs'
     | 'getHistory'
     | 'clearItems'
     | 'deleteItem'
@@ -120,6 +121,7 @@ const actions = vi.mockObject<
     getNodeDefs: async () => ({}),
     getEmbeddings: async () => [],
     getQueue: async () => ({ Running: [], Pending: [] }),
+    getHeldJobs: async () => [],
     getHistory: async () => [],
     clearItems: async () => true,
     deleteItem: async () => true,

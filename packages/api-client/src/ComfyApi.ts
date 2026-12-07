@@ -2,6 +2,8 @@ import type {
   GetEmbeddingsResponse,
   GetExtensionsResponse,
   GetI18nResponse,
+  JobCancelResponse,
+  JobsCancelResponse,
   ModelDownloadData,
   ModelFile,
   PostAssetsFromWorkflowResponse,
@@ -10,6 +12,8 @@ import type {
 import {
   zGetEmbeddingsResponse,
   zGetExtensionsResponse,
+  zJobCancelResponse,
+  zJobsCancelResponse,
   zPostAssetsFromWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
@@ -88,15 +92,19 @@ import type { RetryPolicy } from './retryPolicy'
 import {
   fetchHistory,
   fetchJobAssets,
+  fetchHeldJobs,
   fetchJobDetail,
   fetchQueue
 } from './jobs/fetchJobs'
+import { resumeHeldJobs } from './resumeHeldJobs'
+import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
   client_id: string
+  prompt_id?: string
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
@@ -165,6 +173,7 @@ interface FetchApiOptions extends RequestInit {
  * Options for queuePrompt method
  */
 interface QueuePromptOptions {
+  promptId?: string
   /**
    * Optional list of node execution IDs to execute (partial execution).
    * Each ID represents a node's position in nested subgraphs.
@@ -237,6 +246,10 @@ interface BackendApiCalls {
   model_download: ModelDownloadData
   asset_export: AssetExportWsMessage
   'assets.seed.completed': AssetSeedCompletedWsMessage
+}
+
+function isAgentStreamMessageType(type: string): boolean {
+  return type.startsWith('agent_')
 }
 
 /** Dictionary of all api calls */
@@ -373,6 +386,12 @@ function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   }
 }
 
+function copyHeaders(headers: HeadersInit | undefined): HeadersInit {
+  if (Array.isArray(headers)) return [...headers]
+  if (headers instanceof Headers) return new Headers(headers)
+  return { ...headers }
+}
+
 /** EventTarget typing has no generic capability. */
 export interface ComfyApi extends EventTarget {
   addEventListener<TEvent extends keyof ApiEvents>(
@@ -391,11 +410,18 @@ export interface ComfyApi extends EventTarget {
 export class PromptExecutionError extends Error {
   response: PromptFailureResponse
   status?: number
+  /** The `Retry-After` header the refusal was served with, as received. */
+  retryAfter?: string
 
-  constructor(response: PromptFailureResponse, status?: number) {
+  constructor(
+    response: PromptFailureResponse,
+    status?: number,
+    retryAfter?: string
+  ) {
     super('Prompt execution failed')
     this.response = response
     this.status = status
+    this.retryAfter = retryAfter
   }
 
   override toString() {
@@ -449,6 +475,9 @@ export interface ComfyApiPorts {
     featureName: string & { readonly valueType?: T }
   ) => T | undefined
   readonly onFreeMemory: (result: FreeMemoryResult) => void
+  readonly projectScope?: () =>
+    | { readonly projectId: string; readonly signal: AbortSignal }
+    | undefined
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -733,7 +762,8 @@ export class ComfyApi extends EventTarget {
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
-    const headers: HeadersInit = requestOptions.headers ?? {}
+    const headers = copyHeaders(requestOptions.headers)
+    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -761,6 +791,8 @@ export class ComfyApi extends EventTarget {
     }
 
     addHeaderEntry(headers, 'Comfy-User', this.user)
+    if (project)
+      addHeaderEntry(headers, 'X-Comfy-Project-ID', project.projectId)
 
     const timeout =
       timeoutMs === null
@@ -789,13 +821,14 @@ export class ComfyApi extends EventTarget {
           )
         }, timeout.duration)
       : undefined
+    const callerSignal =
+      requestOptions.signal && project
+        ? combineAbortSignals([requestOptions.signal, project.signal])
+        : (requestOptions.signal ?? project?.signal)
     const signal =
-      requestOptions.signal && timeout
-        ? combineAbortSignals([
-            requestOptions.signal,
-            timeout.controller.signal
-          ])
-        : (requestOptions.signal ?? timeout?.controller.signal)
+      callerSignal && timeout
+        ? combineAbortSignals([callerSignal, timeout.controller.signal])
+        : (callerSignal ?? timeout?.controller.signal)
 
     let retryTimeoutId: ReturnType<typeof setTimeout> | undefined
     const retrySignalLifecycle = timeout
@@ -827,11 +860,8 @@ export class ComfyApi extends EventTarget {
               )
             }, timeout.duration)
 
-            return requestOptions.signal
-              ? combineAbortSignals([
-                  requestOptions.signal,
-                  retryController.signal
-                ])
+            return callerSignal
+              ? combineAbortSignals([callerSignal, retryController.signal])
               : retryController.signal
           }
         }
@@ -1316,7 +1346,10 @@ export class ComfyApi extends EventTarget {
                 super.dispatchEvent(
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
-              } else if (!this.reportedUnknownMessageTypes.has(msg.type)) {
+              } else if (
+                !isAgentStreamMessageType(msg.type) &&
+                !this.reportedUnknownMessageTypes.has(msg.type)
+              ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
                 console.error(`Unknown message type ${msg.type}`)
               }
@@ -1490,6 +1523,7 @@ export class ComfyApi extends EventTarget {
 
     const body: QueuePromptRequestBody = {
       client_id: this.clientId ?? '', // TODO: Unify clientId access
+      ...(options?.promptId && { prompt_id: options.promptId }),
       prompt,
       ...(options?.partialExecutionTargets && {
         partial_execution_targets: options.partialExecutionTargets
@@ -1541,7 +1575,11 @@ export class ComfyApi extends EventTarget {
           }
         }
       }
-      throw new PromptExecutionError(errorResponse, res.status)
+      throw new PromptExecutionError(
+        errorResponse,
+        res.status,
+        res.headers.get('Retry-After') ?? undefined
+      )
     }
 
     return await res.json()
@@ -1659,6 +1697,11 @@ export class ComfyApi extends EventTarget {
     }
   }
 
+  /** Gets the jobs a hard budget cap holds; rejects when the read fails. */
+  async getHeldJobs(): Promise<JobListItem[]> {
+    return fetchHeldJobs(this.fetchApi.bind(this))
+  }
+
   /**
    * Gets the prompt execution history
    * @returns Prompt history including node outputs
@@ -1762,8 +1805,9 @@ export class ComfyApi extends EventTarget {
    * runtime exposes this endpoint yet; do not merge callers before parity lands.
    *
    * @param {string} jobId The id of the job to cancel
+   * @returns The validated response, or `undefined` when the body is not one
    */
-  async cancelJob(jobId: string) {
+  async cancelJob(jobId: string): Promise<JobCancelResponse | undefined> {
     const res = await this.fetchApi(
       `/jobs/${encodeURIComponent(jobId)}/cancel`,
       {
@@ -1776,6 +1820,10 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel job ${jobId}: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+    const parsed = zJobCancelResponse.safeParse(
+      await res.json().catch(() => undefined)
+    )
+    return parsed.success ? parsed.data : undefined
   }
 
   /**
@@ -1784,9 +1832,10 @@ export class ComfyApi extends EventTarget {
    * parity requirement as {@link cancelJob}.
    *
    * @param {string[]} jobIds The ids of the jobs to cancel
+   * @returns The validated response, or `undefined` when the body is not one
    */
-  async cancelJobs(jobIds: string[]) {
-    if (!jobIds.length) return
+  async cancelJobs(jobIds: string[]): Promise<JobsCancelResponse | undefined> {
+    if (!jobIds.length) return { cancelled: [] }
     const res = await this.fetchApi('/jobs/cancel', {
       method: 'POST',
       headers: {
@@ -1800,6 +1849,18 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel jobs: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+    const parsed = zJobsCancelResponse.safeParse(
+      await res.json().catch(() => undefined)
+    )
+    return parsed.success ? parsed.data : undefined
+  }
+
+  /**
+   * Resumes budget-held jobs via `POST /api/billing/budgets/held-jobs/resume`.
+   * With no ids the server picks every held job the caller may resume.
+   */
+  async resumeHeldJobs(jobIds?: string[]): Promise<HeldJobsResumeOutcome> {
+    return resumeHeldJobs(this.fetchApi.bind(this), jobIds)
   }
 
   /**

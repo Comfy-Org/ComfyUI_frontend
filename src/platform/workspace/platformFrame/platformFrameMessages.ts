@@ -5,6 +5,7 @@ export type FrameMessage =
   | { type: 'step-shown'; step: 'models' }
   | { type: 'content-height'; height: number | null }
   | { type: 'limit-shown'; shown: boolean }
+  | { type: 'dismiss' }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -165,6 +166,8 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
       return typeof data.shown === 'boolean'
         ? { type: 'limit-shown', shown: data.shown }
         : null
+    case 'dismiss':
+      return { type: 'dismiss' }
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':

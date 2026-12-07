@@ -169,6 +169,16 @@ export async function fetchQueue(
   }
 }
 
+/** Fetches jobs held by a hard budget cap; rejects when the read fails. */
+export async function fetchHeldJobs(
+  fetchApi: (url: string) => Promise<Response>
+): Promise<JobListItem[]> {
+  const { jobs } = await fetchJobsRaw(fetchApi, ['held_budget'], 200, 0, {
+    throwOnError: true
+  })
+  return assignPriority(jobs, QUEUE_PRIORITY_BASE)
+}
+
 /**
  * Fetches full job details from /jobs/{job_id}
  */
