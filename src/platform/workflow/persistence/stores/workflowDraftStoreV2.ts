@@ -206,6 +206,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       const eviction = evictUntilWritten(
         workspaceId,
         index,
+        path,
         draftKey,
         payload,
         now,
@@ -282,6 +283,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   function evictUntilWritten(
     workspaceId: string,
     index: DraftIndexV2,
+    path: string,
     draftKey: string,
     payload: DraftPayloadV2,
     now: number,
@@ -293,10 +295,17 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const draftsByKey = new Map(drafts.map((draft) => [draft.key, draft]))
     for (const key of rankEvictionCandidates(drafts, now, policy)) {
       const candidate = draftsByKey.get(key)
-      const storedEntry = readIndex(workspaceId)?.entries[key]
+      const stored = readIndex(workspaceId)
+      if (
+        resolveDraftKey(adoptContendedSlot(index, stored, path), path) !==
+        draftKey
+      )
+        break
+      const storedEntry = stored?.entries[key]
       if (
         !candidate ||
         storedEntry?.path !== candidate.path ||
+        policy.isOpen(candidate.path) ||
         !isEqual(readPayload(workspaceId, key), candidate.payload)
       )
         continue

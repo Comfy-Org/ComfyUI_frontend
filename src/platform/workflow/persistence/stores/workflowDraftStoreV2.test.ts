@@ -815,6 +815,39 @@ describe('workflowDraftStoreV2', () => {
       )
     })
 
+    it('uses the slot another tab recreated after a rename', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'stale', NOW - 40 * DAY_MS)
+      saveAt(store, 'original', NOW - DAY_MS)
+      const oldPath = 'workflows/original.json'
+      const path = 'workflows/recreated.json'
+      store.moveDraft(oldPath, path, 'recreated')
+
+      const persisted = readIndex(WORKSPACE) ?? createEmptyIndex()
+      delete persisted.entries[hashPath(oldPath)]
+      persisted.order = persisted.order.filter(
+        (key) => key !== hashPath(oldPath)
+      )
+      const meta = { name: 'recreated', isTemporary: true }
+      const { index } = upsertEntry(persisted, path, {
+        ...meta,
+        updatedAt: NOW
+      })
+      localStorage.setItem(INDEX_KEY, JSON.stringify(index))
+      localStorage.removeItem(payloadKey(oldPath))
+      localStorage.setItem(
+        payloadKey(path),
+        JSON.stringify({ data: '{"old":true}', updatedAt: NOW })
+      )
+      failPayloadWrites(1)
+
+      expect(
+        store.saveDraft(path, '{"new":true}', meta, { evictionPolicy: keepAll })
+      ).toBe(true)
+      expect(store.getDraft(path, { fresh: true })?.data).toBe('{"new":true}')
+      expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(path)])
+    })
+
     it('preserves entries another tab added before failed quota retries', () => {
       const store = useWorkflowDraftStoreV2()
       saveAt(store, 'stale', NOW - 40 * DAY_MS)

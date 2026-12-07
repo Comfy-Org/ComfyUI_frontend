@@ -32,7 +32,7 @@ export function resolveDraftKey(index: DraftIndexV2, path: string): string {
   return key
 }
 
-/** Adopts stored owners until `path` resolves to an available or owned slot. */
+/** Adopts the stored slot for `path` and preserves owners of colliding keys. */
 export function adoptContendedSlot(
   cached: DraftIndexV2,
   stored: DraftIndexV2 | null,
@@ -41,6 +41,21 @@ export function adoptContendedSlot(
   if (!stored) return cached
 
   const storedByKey: Partial<Record<string, DraftEntryMeta>> = stored.entries
+  const storedKey = resolveDraftKey(stored, path)
+  const storedOwner = storedByKey[storedKey]
+  const cachedKey = resolveDraftKey(cached, path)
+  if (storedOwner?.path === path && storedKey !== cachedKey) {
+    const index =
+      cached.entries[cachedKey]?.path === path
+        ? removeKeys(cached, [cachedKey])
+        : cached
+    return {
+      ...index,
+      order: touchOrder(index.order, storedKey),
+      entries: { ...index.entries, [storedKey]: storedOwner }
+    }
+  }
+
   let index = cached
 
   for (;;) {
