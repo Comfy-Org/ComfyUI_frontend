@@ -4,6 +4,7 @@ import { computed, onScopeDispose, reactive, toValue, watch } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isCloud } from '@/platform/distribution/types'
+import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession'
 import { api } from '@/scripts/api'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import {
@@ -85,8 +86,19 @@ export function useBoundComparePairs(
     const turnPairs = toValue(pairs)
     const out = new Map<string, ComparePair>()
     if (!turnPairs.length) return out
+    const workspaceId = new URL(
+      api.apiURL('/view'),
+      window.location.origin
+    ).searchParams.get('workspace_id')
+    const currentWorkspace = workspaceId
+      ? useWorkspaceSession().currentWorkspace
+      : null
+    const allowUnscoped =
+      workspaceId === null ||
+      (currentWorkspace?.id === workspaceId &&
+        currentWorkspace.type === 'personal')
     for (const asset of toValue(assets)) {
-      const pair = bindComparePair(asset, turnPairs)
+      const pair = bindComparePair(asset, turnPairs, workspaceId, allowUnscoped)
       if (pair) out.set(asset.url, pair)
     }
     return out

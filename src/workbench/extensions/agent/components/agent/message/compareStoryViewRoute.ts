@@ -6,20 +6,25 @@ interface StoryViewRoute {
 const routes = new Set<StoryViewRoute>()
 let unpatch: (() => void) | undefined
 
+function parseViewFilename(value: string): string | undefined {
+  try {
+    const url = new URL(value, window.location.origin)
+    if (url.pathname.endsWith('/view')) {
+      return url.searchParams.get('filename') ?? ''
+    }
+  } catch {
+    return undefined
+  }
+}
+
 function routeFor(
   value: string
 ): { fixture: string; lastModified: string } | undefined {
-  try {
-    const url = new URL(value, window.location.origin)
-    if (!url.pathname.endsWith('/view')) return undefined
-    const filename = url.searchParams.get('filename') ?? ''
-    for (const { files, lastModified } of routes) {
-      const fixture = files[filename]
-      if (fixture) return { fixture, lastModified }
-    }
-    return undefined
-  } catch {
-    return undefined
+  const filename = parseViewFilename(value)
+  if (filename === undefined) return
+  for (const { files, lastModified } of routes) {
+    const fixture = files[filename]
+    if (fixture) return { fixture, lastModified }
   }
 }
 

@@ -50,6 +50,22 @@ describe('bindComparePair', () => {
     expect(bindComparePair(replyImage(query), [pair()])).toBeNull()
   })
 
+  it.for([
+    ['', true, true],
+    ['', false, false],
+    ['&workspace_id=active', false, true],
+    ['&workspace_id=other', true, false],
+    ['&workspace_id=active&workspace_id=other', true, false]
+  ] as const)(
+    'binds workspace parameters %s (unscoped allowed: %s) only when they match',
+    ([scope, allowUnscoped, expected]) => {
+      const asset = replyImage(`filename=up_00001_.png&type=output${scope}`)
+      expect(!!bindComparePair(asset, [pair()], 'active', allowUnscoped)).toBe(
+        expected
+      )
+    }
+  )
+
   it('reads a missing subfolder as the root subfolder', () => {
     const asset = replyImage('filename=up_00001_.png&type=output')
     expect(bindComparePair(asset, [pair()])).not.toBeNull()

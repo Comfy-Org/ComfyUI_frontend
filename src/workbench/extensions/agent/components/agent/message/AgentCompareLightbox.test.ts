@@ -223,6 +223,29 @@ describe('AgentCompareLightbox', () => {
     expectTransform(-950, -1000, 3)
   })
 
+  it('shares the visible image split after the first pinch', async () => {
+    const { onPosition } = renderLightbox()
+    await loadAfter(1000, 1000)
+    vi.advanceTimersByTime(1)
+    const viewport = screen.getByTestId('agent-compare-viewport')
+    const first = { pointerId: 1, clientX: 100, clientY: 500 }
+    const second = { pointerId: 2, clientX: 300, clientY: 500 }
+
+    await pointer(viewport, 'pointerdown', first)
+    await pointer(viewport, 'pointerdown', second)
+    await pointer(viewport, 'pointermove', { ...second, clientX: 500 })
+
+    const [, , scale] = renderedTransform()
+    expect(scale).toBeGreaterThan(1)
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
+    const rightInset = Number.parseFloat(
+      screen.getByTestId('agent-compare-before').style.clipPath.split(' ')[1]
+    )
+    const visiblePercent = 100 * (1 - rightInset / 1000)
+    expect(visiblePercent).toBeLessThan(45)
+    expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(visiblePercent)
+  })
+
   it('does not pan on a right-button drag', async () => {
     renderLightbox()
     const viewport = await zoomedViewport()

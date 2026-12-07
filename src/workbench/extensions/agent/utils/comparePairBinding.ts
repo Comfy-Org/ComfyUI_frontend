@@ -18,11 +18,26 @@ function pairKey(pair: ComparePair): string {
   ])
 }
 
+function matchesWorkspace(
+  url: string,
+  workspaceId: string | null,
+  allowUnscoped: boolean
+): boolean {
+  const workspaces = new URL(url, window.location.origin).searchParams.getAll(
+    'workspace_id'
+  )
+  if (workspaces.length === 0) return allowUnscoped
+  return workspaces.length === 1 && workspaces[0] === workspaceId
+}
+
 export function bindComparePair(
   asset: ReplyAsset,
-  turnPairs: readonly ComparePair[]
+  turnPairs: readonly ComparePair[],
+  workspaceId: string | null = null,
+  allowUnscoped = workspaceId === null
 ): ComparePair | null {
   if (asset.kind !== 'image' || asset.type === undefined) return null
+  if (!matchesWorkspace(asset.url, workspaceId, allowUnscoped)) return null
   const target = fileKey({
     filename: asset.filename,
     subfolder: asset.subfolder ?? '',

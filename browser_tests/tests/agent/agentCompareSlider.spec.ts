@@ -114,6 +114,38 @@ test.describe(
       await expect(panel.getByRole('slider')).toHaveCount(1)
     })
 
+    test('shows an ordinary image when the reply names another workspace', async ({
+      page
+    }) => {
+      await page.route(
+        `**/api/agent/threads/${COMPARE_THREAD_ID}/messages`,
+        (route) =>
+          route.fulfill(
+            jsonRoute(
+              compareMessages.map((message) => ({
+                ...message,
+                content: {
+                  ...message.content,
+                  text:
+                    typeof message.content?.text === 'string'
+                      ? message.content.text.replace(
+                          'upscaled.png&',
+                          'upscaled.png&workspace_id=other-workspace&'
+                        )
+                      : message.content?.text
+                }
+              }))
+            )
+          )
+      )
+
+      const panel = await new AgentPanel(page).open()
+      await expect(
+        panel.getByRole('img', { name: 'upscaled.png' })
+      ).toBeVisible()
+      await expect(panel.getByRole('slider')).toHaveCount(0)
+    })
+
     test('keeps the visible comparison split when closing the zoomed inspector', async ({
       page
     }) => {

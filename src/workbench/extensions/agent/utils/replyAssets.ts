@@ -194,7 +194,7 @@ export function classifyAssetUrl(
     url: resolved,
     filename,
     kind,
-    ...viewLocation(parseUrl(resolved, baseUrl), baseUrl)
+    ...replyAssetViewLocation(resolved, baseUrl)
   }
 }
 
@@ -205,10 +205,11 @@ function isOwnViewRoute(url: URL, baseUrl: string): boolean {
   })
 }
 
-function viewLocation(
-  url: URL | null,
-  baseUrl: string
-): Pick<ReplyAsset, 'subfolder' | 'type'> | Record<string, never> {
+export function replyAssetViewLocation(
+  href: string,
+  baseUrl = window.location.origin
+): Pick<ReplyAsset, 'subfolder' | 'type'> {
+  const url = parseUrl(href, baseUrl)
   if (!url || !isOwnViewRoute(url, baseUrl)) return {}
   const subfolder = url.searchParams.get('subfolder') ?? ''
   const type = url.searchParams.get('type')
