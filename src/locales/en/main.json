@@ -4506,7 +4506,7 @@
       "label": "Switch project, current project: {name}",
       "defaultName": "Project",
       "defaultBadge": "Default",
-      "searchPlaceholder": "Search projects...",
+      "searchPlaceholder": "Search projects…",
       "noResults": "No projects match “{query}”.",
       "escHint": "Esc"
     }

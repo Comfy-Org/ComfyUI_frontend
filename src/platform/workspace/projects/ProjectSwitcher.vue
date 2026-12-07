@@ -7,9 +7,12 @@
     <PopoverRoot v-model:open="isOpen">
       <PopoverTrigger as-child>
         <Button
-          variant="muted-textonly"
+          variant="textonly"
           size="unset"
-          class="no-drag h-8 shrink-0 gap-1.5 self-center rounded-lg px-2 text-foreground data-[state=open]:bg-secondary"
+          class="no-drag h-8 shrink-0 gap-1.5 self-center rounded-lg px-2 data-[state=open]:bg-accent/60"
+          :tooltip="projectLabel(current)"
+          tooltip-side="bottom"
+          :disabled="projectSwitch.isSwitching"
           :aria-label="
             $t('projects.switcher.label', { name: projectLabel(current) })
           "
@@ -18,6 +21,13 @@
           <i class="icon-[lucide--folder]" aria-hidden="true" />
           <span class="max-w-40 truncate">{{ projectLabel(current) }}</span>
           <i
+            v-if="projectSwitch.isSwitching"
+            class="icon-[lucide--loader-circle] size-3 animate-spin text-muted-foreground"
+            aria-hidden="true"
+            data-testid="project-switcher-switching"
+          />
+          <i
+            v-else
             class="icon-[lucide--chevron-down] size-3 text-muted-foreground"
             aria-hidden="true"
           />

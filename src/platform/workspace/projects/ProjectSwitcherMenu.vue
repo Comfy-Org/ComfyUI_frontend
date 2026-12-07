@@ -37,7 +37,9 @@
         :aria-current="project.id === activeProjectId || undefined"
         @click="emit('select', project.id)"
       >
-        <span class="min-w-0 truncate">{{ project.label }}</span>
+        <span :title="project.label" class="min-w-0 truncate">{{
+          project.label
+        }}</span>
         <Badge v-if="project.isDefault" variant="square" severity="secondary">
           {{ $t('projects.switcher.defaultBadge') }}
         </Badge>
