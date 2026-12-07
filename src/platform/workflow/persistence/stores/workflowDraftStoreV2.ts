@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -5,6 +6,11 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApp } from '@/scripts/appInstance'
 
 import type {
+  DraftEvictionPolicy,
+  StoredDraft
+} from '@/platform/workflow/persistence/base/draftCacheV2'
+import type {
+  DraftEntryMeta,
   DraftIndexV2,
   DraftLineage,
   DraftPayloadV2
@@ -16,8 +22,10 @@ import {
   getMostRecentKey,
   moveEntry,
   removeEntry,
+  removeKeys,
   removeOrphanedEntries,
   resolveDraftKey,
+  selectRedundantDrafts,
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
@@ -37,6 +45,12 @@ import {
 interface DraftMeta {
   name: string
   isTemporary: boolean
+}
+
+interface SaveDraftOptions {
+  evict?: boolean
+  minUpdatedAt?: number
+  evictionPolicy?: DraftEvictionPolicy
 }
 
 interface LoadPersistedWorkflowOptions {
@@ -71,20 +85,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   function lineageKey(workspaceId: string, draftKey: string): string {
     return `${workspaceId}:${draftKey}`
-  }
-
-  function payloadFor(
-    workspaceId: string,
-    draftKey: string,
-    path: string,
-    data: string,
-    updatedAt: number
-  ): DraftPayloadV2 {
-    const lineage =
-      lineageByDraft.get(lineageKey(workspaceId, draftKey)) ??
-      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
-      readPayload(workspaceId, draftKey)?.lineage
-    return { data, updatedAt, ...(lineage && { lineage }) }
   }
 
   /**
@@ -165,16 +165,40 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
+  function buildDraftPayload(
+    workspaceId: string,
+    path: string,
+    draftId: string,
+    data: string,
+    updatedAt: number,
+    protect: boolean,
+    previousPayload: DraftPayloadV2 | null
+  ): DraftPayloadV2 {
+    const lineage =
+      lineageByDraft.get(draftId) ??
+      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
+      previousPayload?.lineage
+    return {
+      data,
+      updatedAt,
+      ...(lineage && { lineage }),
+      ...((protect || previousPayload?.protectedFromEviction) && {
+        protectedFromEviction: true
+      })
+    }
+  }
+
   function saveDraft(
     path: string,
     data: string,
     meta: DraftMeta,
-    { evict = true, minUpdatedAt = 0 } = {}
+    { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {}
   ): boolean {
     if (!isStorageAvailable()) return false
 
     const workspaceId = currentWorkspaceId()
-    const now = Math.max(Date.now(), minUpdatedAt)
+    const now = Date.now()
+    const updatedAt = Math.max(now, minUpdatedAt)
 
     const cached = evict
       ? loadIndex()
@@ -184,28 +208,60 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (index !== cached)
       rekeyLineage(workspaceId, resolveDraftKey(cached, path), draftKey)
     const draftId = lineageKey(workspaceId, draftKey)
-    const { index: newIndex } = upsertEntry(
-      index,
-      path,
-      { ...meta, updatedAt: now },
-      Number.POSITIVE_INFINITY,
-      draftKey
-    )
     const previousPayload = readPayload(workspaceId, draftKey)
-
-    const payloadWritten = writePayload(
+    const payload = buildDraftPayload(
       workspaceId,
-      draftKey,
-      payloadFor(workspaceId, draftKey, path, data, now)
+      path,
+      draftId,
+      data,
+      updatedAt,
+      !evict,
+      previousPayload
     )
+
+    let baseIndex = index
+    let evictedDrafts = 0
+    let payloadWritten = writePayload(workspaceId, draftKey, payload)
+    if (!payloadWritten && evict && evictionPolicy) {
+      const eviction = evictUntilWritten(
+        workspaceId,
+        index,
+        path,
+        draftKey,
+        payload,
+        evictionPolicy
+      )
+      baseIndex = eviction.index
+      evictedDrafts = eviction.evicted
+      payloadWritten = eviction.written
+    }
 
     if (!payloadWritten) {
-      reportQuotaExhausted(draftId, index, payloadByteSize(data), 'payload')
+      reportQuotaExhausted(
+        draftId,
+        baseIndex,
+        payloadByteSize(data),
+        'payload',
+        evictedDrafts
+      )
       return false
     }
 
-    if (!commitDraftIndex(newIndex, index, draftKey, previousPayload)) {
-      reportQuotaExhausted(draftId, index, payloadByteSize(data), 'index')
+    const { index: newIndex } = upsertEntry(
+      baseIndex,
+      path,
+      { ...meta, updatedAt },
+      Number.POSITIVE_INFINITY,
+      draftKey
+    )
+    if (!commitDraftIndex(newIndex, baseIndex, draftKey, previousPayload)) {
+      reportQuotaExhausted(
+        draftId,
+        baseIndex,
+        payloadByteSize(data),
+        'index',
+        evictedDrafts
+      )
       return false
     }
 
@@ -213,6 +269,79 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     reportedQuotaByDraft.delete(draftId)
     return true
   }
+
+  function readStoredDrafts(
+    workspaceId: string,
+    index: DraftIndexV2,
+    excludeKey: string
+  ): (StoredDraft & { payload: DraftPayloadV2 })[] {
+    const stored = readIndex(workspaceId)
+    if (!stored) return []
+    const storedEntries: Partial<Record<string, DraftEntryMeta>> =
+      stored.entries
+    const localEntries: Partial<Record<string, DraftEntryMeta>> = index.entries
+    return stored.order.flatMap((key) => {
+      const path = storedEntries[key]?.path
+      if (key === excludeKey || !path || localEntries[key]?.path !== path)
+        return []
+      const payload = readPayload(workspaceId, key)
+      return payload && !payload.protectedFromEviction
+        ? [
+            {
+              key,
+              path,
+              data: payload.data,
+              payload
+            }
+          ]
+        : []
+    })
+  }
+
+  function evictUntilWritten(
+    workspaceId: string,
+    index: DraftIndexV2,
+    path: string,
+    draftKey: string,
+    payload: DraftPayloadV2,
+    policy: DraftEvictionPolicy
+  ): { index: DraftIndexV2; written: boolean; evicted: number } {
+    const evicted: string[] = []
+    let written = false
+    const drafts = readStoredDrafts(workspaceId, index, draftKey)
+    for (const candidate of selectRedundantDrafts(drafts, policy)) {
+      const { key } = candidate
+      const stored = readIndex(workspaceId)
+      if (
+        resolveDraftKey(adoptContendedSlot(index, stored, path), path) !==
+        draftKey
+      )
+        break
+      const storedEntry = stored?.entries[key]
+      if (
+        storedEntry?.path !== candidate.path ||
+        policy.isOpen(candidate.path) ||
+        !isEqual(readPayload(workspaceId, key), candidate.payload)
+      )
+        continue
+      deletePayload(workspaceId, key)
+      lineageByDraft.delete(lineageKey(workspaceId, key))
+      reportedQuotaByDraft.delete(lineageKey(workspaceId, key))
+      evicted.push(key)
+      if (writePayload(workspaceId, draftKey, payload)) {
+        written = true
+        break
+      }
+    }
+    if (evicted.length === 0) return { index, written, evicted: 0 }
+
+    const stored = readIndex(workspaceId) ?? index
+    const deletedKeys = evicted.filter((key) => !readPayload(workspaceId, key))
+    const remaining = removeKeys(stored, deletedKeys)
+    if (!written) persistIndex(remaining)
+    return { index: remaining, written, evicted: evicted.length }
+  }
+
   function getIndexEntry(
     index: DraftIndexV2,
     key: string
@@ -235,7 +364,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     draftId: string,
     index: DraftIndexV2,
     payloadBytes: number,
-    writeTarget: 'payload' | 'index'
+    writeTarget: 'payload' | 'index',
+    evictedDrafts: number
   ): void {
     if (reportedQuotaByDraft.has(draftId)) return
     reportedQuotaByDraft.add(draftId)
@@ -251,6 +381,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           remainingDrafts: index.order.length,
           incomingPayloadBytes: payloadBytes,
           writeTarget,
+          evictedDrafts,
           ...measureLocalStorage()
         }
       }
