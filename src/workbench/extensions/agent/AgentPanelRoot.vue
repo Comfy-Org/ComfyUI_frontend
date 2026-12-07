@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   entryPointAskDistribution,
@@ -21,6 +22,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   toRaw,
   watch
 } from 'vue'
@@ -32,6 +34,11 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  buildErrorReportFile,
+  produceErrorReport
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
   AgentCoachReleaseReason,
   AgentErrorMetadata,
@@ -112,6 +119,7 @@ import {
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -256,6 +264,12 @@ const { proactiveAssignment } = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
+const errorReportToAttach = shallowRef<{
+  produce: AgentErrorReportProducer
+  context: AgentErrorContext
+  chipId: string
+  isCurrent: () => boolean
+} | null>(null)
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -1246,7 +1260,10 @@ function reportDispatchedSend(
   pendingTelemetry.delete(clientMessageId)
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
-    workflow_id: workflowId
+    workflow_id: workflowId,
+    canvas_stale_cause: canvasMissedDocumentFrames(workflowId ?? undefined)
+      ? crdtStatus.value.canvasStaleCause
+      : null
   })
 }
 
@@ -2464,6 +2481,13 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
       provisionalTitles.value.delete(conversationStore.activeBlankChatId)
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
   },
+  trackChatOpenFailed: (reason) =>
+    trackAgentError(
+      'chat_open_failed',
+      'pre_acceptance',
+      agentPanelStore.view.screen === 'chat' ? 'inline_notice' : 'none',
+      { chatOpenFailureReason: reason }
+    ),
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -2612,20 +2636,20 @@ function warnNoOriginWorkflow(): void {
 async function openChatForErroredWorkflow(
   workflow: ComfyWorkflow,
   run: number
-): Promise<boolean> {
+): Promise<number | null> {
   await followTab(workflow)
-  if (run !== errorAttachRun) return false
+  if (run !== errorAttachRun) return null
   if (workflowStore.activeWorkflow?.path !== workflow.path) {
     warnWorkflowChanged()
-    return false
+    return null
   }
-  if (selectedTarget.value?.path === workflow.path) return true
+  if (selectedTarget.value?.path === workflow.path) return run
   if (showsRememberedChatOf(workflow)) {
     agentPanelStore.setWorkflowTarget(workflow)
-    return true
+    return run
   }
   onNewChat('new_chat_button')
-  return true
+  return errorAttachRun
 }
 
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
@@ -2637,7 +2661,10 @@ function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
   )
 }
 
-async function attachErrorContext(context: AgentErrorContext): Promise<void> {
+async function attachErrorContext(
+  context: AgentErrorContext,
+  report: AgentErrorReportProducer | null
+): Promise<void> {
   const workflow = workflowStore.activeWorkflow
   if (
     context.workflowPath !== undefined &&
@@ -2647,10 +2674,14 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
     else warnWorkflowChanged()
     return
   }
-  const run = ++errorAttachRun
-  if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
+  let run = ++errorAttachRun
+  if (workflow) {
+    const opened = await openChatForErroredWorkflow(workflow, run)
+    if (opened === null) return
+    run = opened
+  }
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(
+  const chipId = composerStore.setErrorContext(
     context,
     context.entryPoint
       ? t(
@@ -2662,14 +2693,27 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
         )
       : undefined
   )
+  if (!report) return
+  const scope = chatDrafts.uploadScope()
+  errorReportToAttach.value = {
+    produce: report,
+    context,
+    chipId,
+    isCurrent: () =>
+      run === errorAttachRun &&
+      composerStore.errorChipId === chipId &&
+      chatDrafts.uploadScope() === scope
+  }
 }
 
 watch(
   () => agentPanelStore.pendingErrorContext,
   (context) => {
     if (!context) return
+    const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
-    void attachErrorContext(context)
+    agentPanelStore.pendingErrorReport = null
+    void attachErrorContext(context, report)
   },
   { immediate: true }
 )
@@ -2824,7 +2868,8 @@ function recordSendTelemetry(
     client_message_id: meta.clientMessageId,
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
-    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
+    canvas_stale_cause: null
   })
 }
 
@@ -3097,7 +3142,8 @@ function buildRetryMetadata(
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
-    starter_prompt_click_id: starter ? starter.clickId : null
+    starter_prompt_click_id: starter ? starter.clickId : null,
+    canvas_stale_cause: null
   }
 }
 
@@ -3801,6 +3847,65 @@ watch(
   attachment.forgetUploads
 )
 
+async function attachErrorReportFile(
+  file: File,
+  chipId: string
+): Promise<boolean> {
+  const attachmentId = await attachment.addFile(file)
+  if (!attachmentId) return false
+  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
+  return true
+}
+
+watch(
+  errorReportToAttach,
+  async (pending) => {
+    if (!pending) return
+    errorReportToAttach.value = null
+    const markUnavailable = () => {
+      if (pending.isCurrent())
+        composerStore.markErrorReportMissing(pending.chipId)
+    }
+    try {
+      const outcome = await produceErrorReport(pending.produce)
+      if (outcome.status === 'timed_out') {
+        reportError('Error report not ready in time', {
+          surface: 'agent',
+          errorType: 'agent_error_report_timeout',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const { report } = outcome
+      if (!pending.isCurrent() || report.status === 'not_needed') return
+      if (report.status === 'unavailable') {
+        markUnavailable()
+        return
+      }
+      const file = buildErrorReportFile(report.text, pending.context)
+      if (!file) {
+        reportError('Error report too large or empty to attach', {
+          surface: 'agent',
+          errorType: 'agent_error_report_unattachable',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      if (!(await attachErrorReportFile(file, pending.chipId)))
+        markUnavailable()
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_error_report_attachment_failure'
+      })
+      markUnavailable()
+    }
+  },
+  { immediate: true }
+)
+
 watch(
   () => workspaceStore.activeWorkspaceId,
   (nextWorkspaceId) => {
@@ -4155,6 +4260,9 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <AgentErrorReportUnavailableNotice
+          :visible="composerStore.errorReportMissing"
+        />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
           data-testid="agent-credit-transition-notice"

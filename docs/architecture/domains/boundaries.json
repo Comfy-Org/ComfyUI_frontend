@@ -1036,6 +1036,7 @@
           "packages/api-client/src/ComfyApi.clientId.test.ts",
           "packages/api-client/src/ComfyApi.eventListeners.test.ts",
           "packages/api-client/src/ComfyApi.jobsList.test.ts",
+          "packages/api-client/src/ComfyApi.projectHeader.test.ts",
           "packages/api-client/src/ComfyApi.reconnectBackoff.test.ts",
           "packages/api-client/src/apiTimeouts.ts",
           "packages/api-client/src/reconnectBackoff.ts",

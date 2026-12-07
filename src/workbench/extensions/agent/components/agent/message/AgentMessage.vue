@@ -16,7 +16,6 @@ import {
   isOpenAskPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 import AgentMessageGroup from './AgentMessageGroup.vue'
 import MessageFeedback from './MessageFeedback.vue'
@@ -27,6 +26,7 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 
 const {
   message,
@@ -110,7 +110,9 @@ const creditUsage = computed(() => {
 })
 
 const replyAssets = computed(() =>
-  showActions.value ? htmlReplyAssets(renderMarkdownToHtml(markdown.value)) : []
+  showActions.value
+    ? htmlReplyAssets(renderAgentMarkdownToHtml(markdown.value))
+    : []
 )
 
 const composing = computed(
