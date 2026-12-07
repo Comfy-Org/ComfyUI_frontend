@@ -34,7 +34,7 @@ const MEMBER_BUDGET_REFUSAL = {
 }
 
 test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
-  test.use({ connectWebSocketToServer: false })
+  test.use({ connectWebSocketToServer: false, timezoneId: 'UTC' })
 
   test.beforeEach(async ({ page }) => {
     await new CloudWorkspaceMockHelper(page).setup(
