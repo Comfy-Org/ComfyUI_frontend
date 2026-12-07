@@ -418,12 +418,31 @@ export const CORE_SETTINGS: SettingParams[] = [
   },
   {
     id: 'Comfy.VueNodes.HideSafeModelExtensions',
-    category: ['LiteGraph', 'Node Widget', 'HideSafeModelExtensions'],
+    category: ['LiteGraph', 'Combo Widget', 'HideSafeModelExtensions'],
     name: 'Hide .safetensors and .sft extensions',
     type: 'boolean',
     defaultValue: true,
     tooltip:
       'Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames.'
+  },
+  {
+    id: 'Comfy.VueNodes.ShowNestedValuePath',
+    category: ['LiteGraph', 'Combo Widget', 'ShowNestedValuePath'],
+    name: 'Show the containing path for nested values',
+    type: 'combo',
+    options: ['Never', 'Always', 'When Locked'],
+    defaultValue: 'When Locked',
+    tooltip:
+      'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.'
+  },
+  {
+    id: 'Comfy.VueNodes.CaseInsensitiveModelSort',
+    category: ['LiteGraph', 'Combo Widget', 'CaseInsensitiveModelSort'],
+    name: 'Case insensitive sorting',
+    type: 'boolean',
+    defaultValue: true,
+    tooltip:
+      'Nodes 2.0 only. Sort file lists, such as models, alphabetically regardless of letter case, including for control after generate. Lists the server sends in a deliberate order keep it.'
   },
   {
     id: 'Comfy.Node.DownscaleImagePreviews',

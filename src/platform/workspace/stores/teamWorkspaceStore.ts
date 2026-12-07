@@ -35,6 +35,7 @@ import type {
   PendingInvite as ApiPendingInvite,
   WorkspaceWithRole
 } from '@/platform/workspace/api/workspaceApi'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
   NoWorkspaceAccessError,
@@ -48,9 +49,15 @@ export interface WorkspaceMember {
   joinDate: Date
   role: 'owner' | 'member'
   isOriginalOwner: boolean
+  workspaceAdmin?: boolean
+  canGrantWorkspaceAdmin?: boolean
   creditsUsedThisMonth?: number
   monthlyCreditLimit?: number | null
 }
+
+type SetWorkspaceAdminOutcome =
+  | { ok: true; member: WorkspaceMember }
+  | { ok: false; failure: 'no-workspace' | 'request-failed' }
 
 export interface WorkspacePendingInvite {
   id: string
@@ -82,6 +89,9 @@ function mapApiMemberToWorkspaceMember(member: Member): WorkspaceMember {
     joinDate: new Date(member.joined_at),
     role: member.role,
     isOriginalOwner: member.is_original_owner,
+    workspaceAdmin: member.workspace_admin ?? false,
+    canGrantWorkspaceAdmin:
+      member.capabilities?.can_grant_workspace_admin === true,
     creditsUsedThisMonth: member.credits_used_this_month,
     monthlyCreditLimit: member.monthly_credit_limit
   }
@@ -942,10 +952,53 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     if (current) {
       updateWorkspace(workspaceId, {
         members: current.members.map((m) =>
-          m.id === userId ? { ...m, role } : m
+          m.id === userId
+            ? { ...m, role, canGrantWorkspaceAdmin: undefined }
+            : m
         )
       })
     }
+  }
+
+  async function setMemberWorkspaceAdmin(
+    userId: string,
+    workspaceAdmin: boolean
+  ): Promise<SetWorkspaceAdminOutcome> {
+    const generation = identityGeneration.value
+    const workspaceId = activeWorkspaceId.value
+    if (!workspaceId) return { ok: false, failure: 'no-workspace' }
+    let updated: Member
+    try {
+      updated = workspaceAdmin
+        ? await projectsApi.grantWorkspaceAdmin(userId)
+        : await projectsApi.revokeWorkspaceAdmin(userId)
+    } catch (error) {
+      reportError(error, {
+        errorType: 'failure_updating_workspace_admin',
+        surface: 'workspace'
+      })
+      return { ok: false, failure: 'request-failed' }
+    }
+    const member = mapApiMemberToWorkspaceMember(updated)
+    if (isStaleWorkspace(generation, workspaceId)) return { ok: true, member }
+    const current = workspaces.value.find((w) => w.id === workspaceId)
+    if (current) {
+      updateWorkspace(workspaceId, {
+        members: current.members.map((m) =>
+          m.id === userId
+            ? {
+                ...m,
+                role: member.role,
+                workspaceAdmin: member.workspaceAdmin,
+                canGrantWorkspaceAdmin: updated.capabilities
+                  ? member.canGrantWorkspaceAdmin
+                  : m.canGrantWorkspaceAdmin
+              }
+            : m
+        )
+      })
+    }
+    return { ok: true, member }
   }
 
   /**
@@ -1242,6 +1295,7 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
     ensureMembersLoaded,
     removeMember,
     changeMemberRole,
+    setMemberWorkspaceAdmin,
     setMemberCreditLimit,
 
     // Invite Actions
