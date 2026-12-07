@@ -15835,7 +15835,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.1 or latest. Used only when ultra_mode is enabled."
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5, meshy-7.1 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -16042,7 +16042,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "Run an extra refinement pass at 2048³ for higher-fidelity geometry with finer surface detail."
+        "tooltip": "Run an extra refinement pass for higher-fidelity geometry with finer surface detail."
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -16196,7 +16200,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.1 or latest. Used only when ultra_mode is enabled."
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5, meshy-7.1 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -16541,6 +16545,14 @@
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
         "tooltip": "Whether to split multiple conditionings (created by ConditionCombine) to each window based on region index."
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "Steps sampled window by window before the joint finish, each window continuing from the end of the previous one. Keeps long text-to-video shots continuous and replaces FreeNoise; 0 samples every step jointly."
+      },
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "Frames at the end of the previous window that each window keeps fixed during the sequential steps. Must be 17*n + 5; values at or above the overlap keep the whole overlap."
       }
     },
     "outputs": {
@@ -32973,6 +32985,34 @@
       },
       "control_after_generate": {
         "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "display_name": "Viggle Remake",
+    "description": "Replace people in a video with characters from images using Viggle Remake, keeping the video's motion, camera, timing and audio. Cost scales with the driving video's duration.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "The driving video, up to 100 MB: 5-16 s for normal and planner, 5-60 s for agent. The output is 24 fps."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "planner plans the edit first, about 736p. normal is the cheapest: 480p, one character, and it may restyle the scene. agent lets an AI agent run the whole edit, about 736p, and takes videos up to 60 s."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "mode_seed": {
+        "name": "seed"
+      },
+      "mode_targets": {
+        "name": "targets"
       }
     },
     "outputs": {
