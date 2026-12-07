@@ -36,6 +36,7 @@ export const useProjectsStore = defineStore('projects', () => {
   const quota = shallowRef<ProjectQuota | null>(null)
   const available = ref(false)
   let latestRequest = 0
+  let unavailableFor: string | null = null
 
   function reset() {
     projects.value = []
@@ -80,6 +81,8 @@ export const useProjectsStore = defineStore('projects', () => {
   })
 
   async function load(): Promise<void> {
+    const workspaceId = workspaceStore.activeWorkspaceId
+    if (workspaceId && workspaceId === unavailableFor) return
     const request = ++latestRequest
     try {
       const response = await projectsApi.list()
@@ -93,7 +96,10 @@ export const useProjectsStore = defineStore('projects', () => {
       }
     } catch (cause) {
       if (projectFailureFrom(cause).kind === 'not_available') {
-        if (request === latestRequest) reset()
+        if (request === latestRequest) {
+          reset()
+          unavailableFor = workspaceId
+        }
         return
       }
       reportError(cause, {

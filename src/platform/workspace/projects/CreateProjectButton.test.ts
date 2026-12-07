@@ -2,6 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -16,6 +17,12 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 const i18n = createI18n({
@@ -35,6 +42,7 @@ async function renderButton(list = listProjectsByRole.owner) {
 }
 
 beforeEach(() => {
+  distribution.isCloud = true
   vi.mocked(useDialogStore().showDialog).mockImplementation(() => {
     throw new Error('showDialog must be stubbed per test')
   })
@@ -49,6 +57,17 @@ describe('CreateProjectButton', () => {
       await screen.findByRole('button', { name: 'projects.newProject' })
     ).toBeTruthy()
     expect(projectsApi.list).toHaveBeenCalledOnce()
+  })
+
+  it('does not ask for projects outside Cloud', async () => {
+    distribution.isCloud = false
+    render(CreateProjectButton, { global: { plugins: [i18n] } })
+    await nextTick()
+
+    expect(projectsApi.list).not.toHaveBeenCalled()
+    expect(
+      screen.queryByRole('button', { name: 'projects.newProject' })
+    ).toBeNull()
   })
 
   it('stays hidden, without reporting an error, when the server says projects are not available', async () => {

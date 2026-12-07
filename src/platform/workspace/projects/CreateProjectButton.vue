@@ -15,6 +15,7 @@ import { watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 
+import { isCloud } from '@/platform/distribution/types'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -25,7 +26,9 @@ const { showCreateProjectDialog } = useProjectDialogs()
 
 watch(
   () => workspaceStore.activeWorkspaceId,
-  () => void projectsStore.load(),
+  () => {
+    if (isCloud) void projectsStore.load()
+  },
   { immediate: true }
 )
 </script>

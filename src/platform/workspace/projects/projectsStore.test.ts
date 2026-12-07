@@ -127,6 +127,43 @@ describe('useProjectsStore across requests and workspaces', () => {
     expect(store.createEntry).toBe('hidden')
   })
 
+  it('keeps the new workspace available when the old one answers off late', async () => {
+    let refuseLate: (cause: unknown) => void = () => {}
+    const store = useProjectsStore()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((_, reject) => {
+        refuseLate = reject
+      })
+    )
+    const late = store.load()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    await store.load()
+    refuseLate(new WorkspaceApiError('refused', 403, 'projects_not_available'))
+    await late
+
+    expect(store.available).toBe(true)
+  })
+
+  it('asks again only after a workspace switch once Projects answered off', async () => {
+    const store = useProjectsStore()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('refused', 403, 'projects_not_available')
+    )
+    await store.load()
+    vi.mocked(projectsApi.list).mockClear()
+
+    await store.load()
+    expect(projectsApi.list).not.toHaveBeenCalled()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    await store.load()
+    expect(projectsApi.list).toHaveBeenCalledOnce()
+    expect(store.available).toBe(true)
+  })
+
   it('is unavailable again after a workspace switch until the server answers', async () => {
     const store = useProjectsStore()
     await store.load()

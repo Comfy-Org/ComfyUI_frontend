@@ -44,6 +44,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
   emits: ['select', 'create'],
