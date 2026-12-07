@@ -3615,6 +3615,8 @@
           "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. Raise the budget to run now, or wait until {resetDate}.",
           "user": "You've used your budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
           "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "heldApiKey": "This job's API key has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "heldJobTitle": "This job is still on hold",
           "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Raise the budget, then start the deployment again.",
           "creditsDontRaiseBudget": "Buying credits doesn't raise a budget.",
           "raiseBudget": "Raise budget",
@@ -3624,6 +3626,7 @@
             "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
             "user": "You've used your budget: {spent} of {limit} credits this month. You can run again on {resetDate}.",
             "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "heldApiKey": "This job's API key has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
             "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Start it again on {resetDate}."
           },
           "scope": {
