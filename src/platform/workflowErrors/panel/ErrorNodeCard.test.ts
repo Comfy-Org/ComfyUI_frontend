@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { createI18n } from 'vue-i18n'
 
@@ -33,7 +33,7 @@ vi.mock(import('@/utils/errorReportUtil'), () => ({
 
 vi.mock(import('@comfyorg/telemetry'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 beforeEach(() => {
   provideCurrentUser(useCurrentUser)
