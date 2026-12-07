@@ -405,6 +405,10 @@ const totalOutputCount = computed(() =>
   getTotalOutputCount(selectedAssets.value)
 )
 
+const canLoadMoreAssets = computed(
+  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
+)
+
 const isFolderLoading = computed(
   () => isInFolderView.value && folderLoading.value
 )
@@ -452,7 +456,10 @@ function opensInDetailsModal(asset: AssetItem): boolean {
 const detailsAssets = computed(() =>
   visibleAssets.value.filter(opensInDetailsModal)
 )
-const assetDetails = useAssetDetails(detailsAssets, loading)
+const assetDetails = useAssetDetails(detailsAssets, loading, {
+  hasMore: () => canLoadMoreAssets.value,
+  loadMore: () => currentAssets.value.loadMore()
+})
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
@@ -719,8 +726,4 @@ const handleEmptySpaceClick = () => {
     clearSelection()
   }
 }
-
-const canLoadMoreAssets = computed(
-  () => !isInFolderView.value && toValue(currentAssets.value.hasMore)
-)
 </script>

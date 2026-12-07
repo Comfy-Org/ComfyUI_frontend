@@ -2,14 +2,23 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, shallowRef, toValue, watch } from 'vue'
 
+const LOAD_MORE_WITHIN = 10
+
+interface MoreAssets {
+  hasMore: MaybeRefOrGetter<boolean>
+  loadMore: () => unknown
+}
+
 /**
  * Previous and next follow the list as it is now, not as it was on open.
  * A reload that empties the list keeps the open asset until it is back.
  * `leave` moves off an asset that is going away, such as one just deleted.
+ * With `more`, the next page is loaded as the open asset nears the end.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
-  isLoading: MaybeRefOrGetter<boolean> = false
+  isLoading: MaybeRefOrGetter<boolean> = false,
+  more?: MoreAssets
 ) {
   const openAsset = shallowRef<AssetItem | null>(null)
   let lastIndex = -1
@@ -50,6 +59,16 @@ export function useAssetDetails(
       if (!loading && openAsset.value && toValue(assets).length === 0) close()
     }
   )
+
+  if (more) {
+    watch(
+      [index, () => toValue(assets).length, () => toValue(more.hasMore)],
+      ([current, length, hasMore]) => {
+        if (current === -1 || !hasMore) return
+        if (length - 1 - current < LOAD_MORE_WITHIN) void more.loadMore()
+      }
+    )
+  }
 
   function show(target: AssetItem | null) {
     openAsset.value = target

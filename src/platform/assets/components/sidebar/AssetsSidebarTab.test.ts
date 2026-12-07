@@ -447,6 +447,29 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
 
+  it('loads the next page when the open asset is near the end of the list', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+
+    await openFirstAsset('photo.png')
+
+    expect(outputAssets.loadMore).toHaveBeenCalled()
+  })
+
+  it('loads no further page while the modal is closed', () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+
+    renderTab()
+
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
   it('keeps the lightbox when asset management is off', async () => {
     enableFlags('assets')
 

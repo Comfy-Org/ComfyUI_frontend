@@ -1,5 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
@@ -193,6 +193,90 @@ describe('useAssetDetails', () => {
       await nextTick()
 
       expect(details.asset.value).toBe(c)
+    })
+  })
+
+  describe('loading more as the open asset nears the end', () => {
+    function paged(count: number, hasMore = true) {
+      const list = shallowRef(
+        Array.from({ length: count }, (_, i) => asset(`n${i}`))
+      )
+      const more = { hasMore: ref(hasMore), loadMore: vi.fn() }
+      const details = useAssetDetails(list, false, more)
+      return { list, more, details }
+    }
+
+    it('loads nothing while the modal is closed', async () => {
+      const { more } = paged(5)
+
+      await nextTick()
+
+      expect(more.loadMore).not.toHaveBeenCalled()
+    })
+
+    it('leaves the list alone while the end is far away', async () => {
+      const { list, more, details } = paged(30)
+
+      details.open(list.value[0])
+      await nextTick()
+
+      expect(more.loadMore).not.toHaveBeenCalled()
+    })
+
+    it('loads the next page once the open asset is near the end', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[0])
+      await nextTick()
+
+      details.open(list.value[25])
+      await nextTick()
+
+      expect(more.loadMore).toHaveBeenCalledOnce()
+    })
+
+    it('keeps loading while a page leaves the open asset near the end', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await nextTick()
+
+      list.value = [...list.value, asset('n30')]
+      await nextTick()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(2)
+    })
+
+    it('stops once a page puts the end far away again', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await nextTick()
+
+      list.value = [
+        ...list.value,
+        ...Array.from({ length: 30 }, (_, i) => asset(`m${i}`))
+      ]
+      await nextTick()
+
+      expect(more.loadMore).toHaveBeenCalledOnce()
+    })
+
+    it('loads nothing when there are no more pages', async () => {
+      const { list, more, details } = paged(5, false)
+
+      details.open(list.value[4])
+      await nextTick()
+
+      expect(more.loadMore).not.toHaveBeenCalled()
+    })
+
+    it('tries again when more pages become available', async () => {
+      const { list, more, details } = paged(5, false)
+      details.open(list.value[4])
+      await nextTick()
+
+      more.hasMore.value = true
+      await nextTick()
+
+      expect(more.loadMore).toHaveBeenCalledOnce()
     })
   })
 })
