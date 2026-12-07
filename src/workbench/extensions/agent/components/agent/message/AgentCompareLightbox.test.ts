@@ -165,6 +165,19 @@ describe('AgentCompareLightbox', () => {
     )
   })
 
+  it('keeps the initial fit when the user wheels before the image loads', async () => {
+    renderLightbox()
+    const viewport = await screen.findByTestId('agent-compare-viewport')
+    await wheel(viewport, { deltaY: -350, clientX: 500, clientY: 500 })
+    await loadAfter()
+
+    await waitFor(() =>
+      expect(transformElement().style.transform).toBe(
+        'translate(0px, 250px) scale(0.5)'
+      )
+    )
+  })
+
   it('zooms both layers together on wheel, up to 8×', async () => {
     renderLightbox()
     await loadAfter()

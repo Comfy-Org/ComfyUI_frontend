@@ -80,6 +80,24 @@ test.describe(
       await expect(divider).toHaveAttribute('aria-valuetext', '50%')
       await divider.press('ArrowRight')
       await expect(divider).toHaveAttribute('aria-valuetext', '55%')
+      const thumb = await divider.boundingBox()
+      expect(thumb).not.toBeNull()
+      if (!thumb) throw new Error('Expected the comparison divider')
+      await page.mouse.move(
+        thumb.x + thumb.width / 2,
+        thumb.y + thumb.height / 2
+      )
+      await page.mouse.down()
+      await page.mouse.move(
+        thumb.x + thumb.width / 2 + 30,
+        thumb.y + thumb.height / 2,
+        {
+          steps: 5
+        }
+      )
+      await page.mouse.up()
+      await expect(divider).not.toHaveAttribute('aria-valuetext', '55%')
+      await expect(page.getByRole('dialog')).toBeHidden()
       await expect(panel.getByRole('slider')).toHaveCount(1)
       await expect(
         panel.getByRole('img', { name: 'controlled.png' })
@@ -103,9 +121,8 @@ test.describe(
       const tileDivider = panel.getByRole('slider')
       await tileDivider.press('ArrowRight')
       await expect(tileDivider).toHaveAttribute('aria-valuetext', '55%')
-      await panel
-        .getByRole('button', { name: 'Inspect before and after' })
-        .click()
+      const tile = panel.getByTestId('reply-compare-frame')
+      await tile.click({ position: { x: 20, y: 60 } })
 
       const dialog = page.getByRole('dialog')
       const divider = dialog.getByRole('slider')

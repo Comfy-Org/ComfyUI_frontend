@@ -153,12 +153,11 @@ function localPoint(event: { clientX: number; clientY: number }) {
 }
 
 function setGestureView(next: CompareView): void {
+  if (natural.value.width <= 0 || viewport.value.width <= 0) return
   if (
-    natural.value.width > 0 &&
-    viewport.value.width > 0 &&
-    (next.zoom !== view.value.zoom ||
-      next.x !== view.value.x ||
-      next.y !== view.value.y)
+    next.zoom !== view.value.zoom ||
+    next.x !== view.value.x ||
+    next.y !== view.value.y
   ) {
     fixedDivider.value = screenPosition.value
   }
