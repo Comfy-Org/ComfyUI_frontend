@@ -219,10 +219,15 @@ export class ComfyNodeDefImpl
     return this.name === ''
   }
 
-  postProcessSearchScores(scores: SearchAuxScore): SearchAuxScore {
+  postProcessSearchScores(
+    scores: SearchAuxScore,
+    query: string
+  ): SearchAuxScore {
     const nodeFrequencyStore = useNodeFrequencyStore()
     const nodeFrequency = nodeFrequencyStore.getNodeFrequencyByName(this.name)
-    const tierShift = useNodeSearchCurationStore().getTierShift(this.name)
+    const tierShift = query
+      ? useNodeSearchCurationStore().getTierShift(this.name)
+      : 0
     return [scores[0] + tierShift, -nodeFrequency, ...scores.slice(1)]
   }
 

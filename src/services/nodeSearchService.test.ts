@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { NodeSearchService } from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
@@ -300,6 +301,19 @@ describe('node search curation', () => {
         'OpenAIGPTImageNodeV2'
       ])
     }
+  })
+
+  it('keeps frequency order for filter-only searches without a query', () => {
+    useNodeSearchCurationStore().setCuration({
+      nodes: { OpenAIGPTImageNodeV2: { tierShift: 2 } }
+    })
+    vi.spyOn(
+      useNodeFrequencyStore(),
+      'getNodeFrequencyByName'
+    ).mockImplementation((name) => (name === 'OpenAIGPTImageNodeV2' ? 10 : 0))
+    const service = new NodeSearchService(createDefs())
+
+    expect(names(service.searchNode('')).at(0)).toBe('OpenAIGPTImageNodeV2')
   })
 
   it('boosts a node with a negative tier shift', () => {
