@@ -71,7 +71,7 @@
   },
   "packages/api-client/src/jobs/fetchJobs.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/settings-core/src/settingStore.ts": {
