@@ -250,7 +250,8 @@ export function mintNodeId(
   reservedIds: ReservedIds
 ): NodeId {
   if (mode === 'crdt-disjoint') return mintCrdtDisjointNodeId(reservedIds)
-  const id = mintSequentialId(state.lastNodeId, reservedIds)
+  const next = mintSequentialId(state.lastNodeId, reservedIds)
+  const id = next < AGENT_RESERVED_BIT ? next : mintSequentialId(0, reservedIds)
   state.lastNodeId = id
   return toNodeId(id)
 }

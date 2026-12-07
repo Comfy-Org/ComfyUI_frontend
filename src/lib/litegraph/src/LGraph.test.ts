@@ -533,6 +533,12 @@ describe('node id minting for a graph that shares its id space', () => {
       }
     },
     {
+      name: 'a counter at the edge of the range',
+      load: (graph: LGraph) => {
+        graph.last_node_id = Number(AGENT_RESERVED_BIT) - 1
+      }
+    },
+    {
       name: 'a saved v1 counter',
       load: (graph: LGraph) => {
         const data = graph.asSerialisable()
