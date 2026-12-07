@@ -17,7 +17,8 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     ).toEqual({
       displayTitle: "Your workflow didn't run",
       displayMessage:
-        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.'
+        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.',
+      toastUnclamped: true
     })
   })
 
@@ -39,6 +40,7 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
       ).toEqual({
         displayTitle: "Your workflow didn't run",
         displayMessage: `${line}\n${refusal}`,
+        toastUnclamped: true,
         toastTitle: line,
         toastMessage: refusal
       })

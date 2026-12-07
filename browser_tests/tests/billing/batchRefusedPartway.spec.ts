@@ -101,7 +101,7 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
 
     const refusal = page.getByTestId('error-overlay')
     await expect.poll(() => promptPosts).toBe(3)
-    await expect(refusal).toContainText("Your workflow didn't run")
+    await expect(refusal).toContainText("2 of 3 runs queued. 1 didn't run.")
 
     const acceptedRunsFinished = await page.evaluateHandle((promptIds) => {
       const unfinished = new Set(promptIds)
@@ -144,13 +144,14 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
       overlayOpen: true
     })
 
-    await expect(refusal).toContainText("Your workflow didn't run")
     await expect(refusal).toContainText("2 of 3 runs queued. 1 didn't run.")
-    await expect(refusal.getByTestId('error-overlay-messages')).toHaveText(
+    const refusalMessage = refusal.getByTestId('error-overlay-messages')
+    await expect(refusalMessage).toHaveText(
       "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget."
     )
-    await expect(refusal).toContainText(
-      "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it."
-    )
+    const hiddenHeight = await refusalMessage
+      .locator('p')
+      .evaluate((paragraph) => paragraph.scrollHeight - paragraph.clientHeight)
+    expect(hiddenHeight, 'no refusal text is clipped').toBeLessThanOrEqual(0)
   })
 })

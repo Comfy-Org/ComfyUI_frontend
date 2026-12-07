@@ -71,6 +71,7 @@ export function resolvePromptErrorMessage(
     return {
       displayTitle: t('subscription.plansLink.runRefusedTitle'),
       displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal,
+      toastUnclamped: true,
       ...(batchLine && { toastTitle: batchLine, toastMessage: refusal })
     }
   }
