@@ -10,6 +10,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -727,6 +728,9 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
       await user.click(action)
 
       await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
+      )
       expect(hoisted.reopenTopUp).toHaveBeenCalledWith({
         isInsufficientCredits: false,
         source: undefined
@@ -746,6 +750,9 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     await user.click(action)
 
     await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
+    )
     expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
     expect(hoisted.issueHandoff).not.toHaveBeenCalled()
   })
@@ -765,6 +772,9 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
     setLocalBillingWebEnabled(false)
     await user.click(firstContinue)
     await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
+    )
     await user.click(await screen.findByRole('button', { name: 'Continue' }))
 
     await waitFor(() =>
@@ -1094,7 +1104,7 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     expect(screen.queryByTestId('add-credits-dialog')).not.toBeInTheDocument()
   })
 
-  it('reopens Add credits when the plans dialog cannot open', async () => {
+  it('shows an error and reopens Add credits when the plans dialog cannot open', async () => {
     hoisted.planLine = 'no_plan'
     hoisted.showSubscription.mockResolvedValueOnce(false)
     onTestFinished(() => {
@@ -1105,6 +1115,9 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     await user.click(await screen.findByTestId('add-credits-choose-plan'))
 
     await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
+    )
   })
 
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {

@@ -49,6 +49,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 
 import { centsToCredits } from '@/base/credits/comfyCredits'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   addCreditsPendingTopup,
@@ -111,6 +112,7 @@ const translate: AddCreditsTranslate = (key, params = {}) =>
   t(`addCreditsDialog.${key}`, params)
 
 const dialogStore = useDialogStore()
+const toast = useToast()
 const { flags } = useFeatureFlags()
 const telemetry = useTelemetry()
 const workspaceIdentity = useWorkspaceIdentity()
@@ -416,9 +418,10 @@ async function choosePlan(): Promise<void> {
   const opened = await dialogs.showSubscriptionRequiredDialog({
     reason: 'subscription_required'
   })
-  // The plans dialog reports its own failure; bring Add credits back so the user is not left with nothing.
-  if (!opened)
+  if (!opened) {
+    toast.error(t('addCreditsDialog.plansOpenFailed'))
     await dialogs.showTopUpCreditsDialog({ isInsufficientCredits, source })
+  }
 }
 
 function enterTopupJourney(): void {
