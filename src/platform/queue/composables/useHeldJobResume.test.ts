@@ -218,6 +218,72 @@ describe('useHeldJobResume', () => {
     })
   })
 
+  it('keeps the reason of a job outside the result off the card', async () => {
+    resumeHeldJobs.mockResolvedValueOnce({
+      ok: true,
+      resumed: ['held-1'],
+      not_resumed: [{ job_id: 'held-2', reason: 'no_free_slot' }]
+    })
+    updateQueue.mockImplementation(async () =>
+      holdInQueue(['held-2', 'held-3'])
+    )
+    const { resumeJobs, lastResult } = setupComposable()
+    await resumeJobs(['held-1', 'held-2'], 'selected')
+
+    resumeHeldJobs.mockResolvedValueOnce({
+      ok: true,
+      resumed: [],
+      not_resumed: [
+        {
+          job_id: 'held-3',
+          reason: 'budget_exceeded',
+          denied_reason: 'user_cap_exceeded'
+        }
+      ]
+    })
+    await resumeJobs(['held-3'], 'row')
+
+    expect(lastResult.value).toEqual({
+      resumed: 1,
+      stillHeld: 1,
+      reasons: [
+        'Too many jobs are running at once. Resume again when a running job finishes.'
+      ]
+    })
+  })
+
+  it("replaces a retried job's reason from a failed retry that moves none", async () => {
+    resumeHeldJobs.mockResolvedValueOnce({
+      ok: true,
+      resumed: ['held-1'],
+      not_resumed: [{ job_id: 'held-2', reason: 'no_free_slot' }]
+    })
+    updateQueue.mockImplementation(async () => holdInQueue(['held-2']))
+    const { resumeJobs, lastResult } = setupComposable()
+    await resumeJobs(['held-1', 'held-2'], 'all')
+
+    resumeHeldJobs.mockResolvedValueOnce({
+      ok: false,
+      reason: 'rejected',
+      status: 503,
+      resumed: [],
+      not_resumed: [
+        {
+          job_id: 'held-2',
+          reason: 'budget_exceeded',
+          denied_reason: 'user_cap_exceeded'
+        }
+      ]
+    })
+    await resumeJobs(['held-2'], 'all')
+
+    expect(lastResult.value).toEqual({
+      resumed: 1,
+      stillHeld: 1,
+      reasons: ['Budget used up']
+    })
+  })
+
   it('stops counting a job as on hold once it is cancelled after a partial resume', async () => {
     resumeHeldJobs.mockResolvedValue({
       ok: true,

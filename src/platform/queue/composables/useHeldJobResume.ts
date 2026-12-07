@@ -137,14 +137,15 @@ export function useHeldJobResume() {
     notResumed: BudgetHeldJobNotResumed[]
   ) {
     if (!savedResult.value) return
-    const retried = new Set(jobIds)
+    const inResult = new Set(savedResult.value.heldIds)
+    const retried = new Set(jobIds.filter((id) => inResult.has(id)))
     savedResult.value = {
       ...savedResult.value,
       notResumed: [
         ...savedResult.value.notResumed.filter(
           ({ job_id }) => !retried.has(job_id)
         ),
-        ...notResumed
+        ...notResumed.filter(({ job_id }) => retried.has(job_id))
       ]
     }
   }
@@ -200,10 +201,10 @@ export function useHeldJobResume() {
           notResumed: outcome.not_resumed
         }
         if (!outcome.ok) toast.error(t('queue.held.notMoved'))
-      } else if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
-      else {
+      } else {
         refreshReasons(jobIds, outcome.not_resumed)
-        showRefusal(outcome.not_resumed)
+        if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
+        else showRefusal(outcome.not_resumed)
       }
       return outcome
     }
