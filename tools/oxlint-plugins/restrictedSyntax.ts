@@ -13,14 +13,16 @@ const DOM_METHOD_MESSAGES = new Map([
 ])
 const PRIMEVUE_MODULE =
   /^(?:primevue(?:\/|$)|@primevue(?:\/|$)|@primeuix(?:\/|$))/
-const ES2023_ARRAY_COPY_METHODS = new Set([
+const ES2023_ARRAY_METHODS = new Set([
+  'findLast',
+  'findLastIndex',
   'toReversed',
   'toSorted',
   'toSpliced',
   'with'
 ])
-const ES2023_ARRAY_COPY_MESSAGE =
-  'ES2023 array method is not polyfilled for build target es2022; use the matching ES2022-safe non-mutating equivalent.'
+const ES2023_ARRAY_MESSAGE =
+  'ES2023 array method is not polyfilled for build target es2022; use an ES2022-safe equivalent (frontend src can import findLast/findLastIndex from @/utils/arrayUtil; packages need a package-local equivalent).'
 const VITEST_MOCK_METHOD_NAMES = new Set([
   'mockClear',
   'mockReset',
@@ -472,7 +474,7 @@ export const noVitestMockMethodNames = {
 
 export const noNewZodForRemoteApiTypes = restrictImports(
   (source) => source === 'zod',
-  'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See browser_tests/README.md "Sources of truth for mock types".'
+  'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See docs/guidance/playwright.md "Typed API mocks".'
 )
 
 export const noMisplacedSpecFiles = reportProgram(
@@ -490,7 +492,7 @@ export const noUnitTestFilesInBrowserTests = reportProgram(
 
 export const noDeprecatedApiSchema = restrictModules(
   (source) => source === '@/schemas/apiSchema',
-  'This module was removed. Use a generated or domain-owned contract as documented in browser_tests/README.md.'
+  'This module was removed. Use a generated or domain-owned contract as documented in docs/guidance/playwright.md.'
 )
 
 export const noNewZodServerResponseSchema = restrictModules(
@@ -503,14 +505,14 @@ export const noPrimeVueImports = restrictModules(
   'PrimeVue usage is banned. Use the project design-system components instead.'
 )
 
-export const noEs2023ArrayCopyMethod = {
+export const noEs2023ArrayMethod = {
   create(context: RuleContext) {
     return {
       CallExpression(node: CallExpression) {
         if (node.callee.type !== 'MemberExpression') return
         const method = staticPropertyName(node.callee as MemberExpression)
-        if (method !== undefined && ES2023_ARRAY_COPY_METHODS.has(method)) {
-          context.report({ node, message: ES2023_ARRAY_COPY_MESSAGE })
+        if (method !== undefined && ES2023_ARRAY_METHODS.has(method)) {
+          context.report({ node, message: ES2023_ARRAY_MESSAGE })
         }
       }
     }

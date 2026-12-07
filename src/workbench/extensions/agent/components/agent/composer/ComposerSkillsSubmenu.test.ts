@@ -16,7 +16,7 @@ import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue
 import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -97,7 +97,7 @@ describe('Composer skills submenu groups', () => {
     })
   })
 
-  it('renders Your skills and Comfy skills groups, name-only Comfy rows with hover description, dividers, and sticky Manage skills', async () => {
+  it('renders Your skills and Comfy skills groups, name-only Comfy rows with hover description, dividers, and pinned Manage skills', async () => {
     const { emitted } = mountComposer()
     await openSkillsSubmenu()
 
@@ -123,7 +123,12 @@ describe('Composer skills submenu groups', () => {
     expect(screen.getAllByRole('separator')).toHaveLength(2)
 
     const footer = screen.getByTestId('skills-submenu-footer')
-    expect(footer).toHaveClass('sticky')
+    const scrollRegion = screen.getByTestId('skills-submenu-list')
+    expect(scrollRegion).toHaveClass('overflow-y-auto')
+    expect(scrollRegion).toContainElement(userGroup)
+    expect(scrollRegion).toContainElement(comfyGroup)
+    expect(scrollRegion).not.toContainElement(footer)
+    expect(footer).toHaveClass('shrink-0')
     const manage = within(footer).getByRole('menuitem', {
       name: 'Manage skills'
     })

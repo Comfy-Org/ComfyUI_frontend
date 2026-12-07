@@ -94,7 +94,7 @@ export const withDeploymentBuildName = (
   )
 }
 
-const BUDGET_CAP_HOLD_REASONS = new Set([
+export const BUDGET_CAP_HOLD_REASONS: ReadonlySet<string> = new Set([
   'workspace_cap_exceeded',
   'user_cap_exceeded',
   'api_key_cap_exceeded'

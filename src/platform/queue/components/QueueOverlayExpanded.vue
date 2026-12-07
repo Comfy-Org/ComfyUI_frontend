@@ -26,8 +26,9 @@
       :held-job-ids="heldJobs.map((job) => job.id)"
       :can-resume-all="resumableJobIds.length > 0"
       :result="lastResult"
-      @dismiss="clearResult"
-      @resume-all="resumeJobs(resumableJobIds)"
+      @shown="onHeldJobsCardShown"
+      @dismiss="onHeldJobsCardDismiss"
+      @resume-all="resumeJobs(resumableJobIds, 'all')"
     />
 
     <div class="relative min-h-0 flex-1">
@@ -35,14 +36,15 @@
         v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
         :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
-        @resume-item="resumeJobs([$event.id])"
+        :reserve-selection-bar-space="isSelectionBarShown"
+        @resume-item="resumeJobs([$event.id], 'row')"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
         @view-item="$emit('viewItem', $event)"
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        v-if="isSelectionBarShown"
         :count="selectedHeldIds.length"
         :can-resume="selectedResumableJobIds.length > 0"
         @deselect="selectedHeldJobIds = []"
@@ -67,6 +69,10 @@ import type {
 } from '@/platform/queue/presentation/queueDisplay'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
+import {
+  heldJobsReason,
+  trackHeldJobsEvent
+} from '@/platform/queue/components/heldJobsTelemetry'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
@@ -118,17 +124,43 @@ const resumableJobIds = computed(() =>
   heldJobs.value.filter((job) => job.canResume).map((job) => job.id)
 )
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
+const isSelectionBarShown = computed(
+  () =>
+    flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.value.length > 0
+)
 const selectedResumableJobIds = computed(() =>
   selectedAmong(heldJobs.value.filter((job) => job.canResume))
 )
 
 async function resumeSelected() {
-  const outcome = await resumeJobs(selectedResumableJobIds.value)
+  const outcome = await resumeJobs(selectedResumableJobIds.value, 'selected')
   if (!outcome) return
   const resumed = new Set(outcome.resumed)
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
     (id) => !resumed.has(id)
   )
+}
+
+function onHeldJobsCardShown() {
+  trackHeldJobsEvent({
+    operation: 'held_jobs',
+    stage: 'viewed',
+    outcome: 'pending',
+    reason: heldJobsReason(heldJobs.value),
+    job_count: heldJobs.value.length
+  })
+}
+
+function onHeldJobsCardDismiss() {
+  if (!lastResult.value) {
+    trackHeldJobsEvent({
+      operation: 'held_jobs',
+      stage: 'dismissed',
+      outcome: 'pending',
+      job_count: heldJobs.value.length
+    })
+  }
+  clearResult()
 }
 
 async function cancelSelected() {
@@ -160,6 +192,13 @@ const onDeleteItemEvent = (item: JobListItem) => {
 
 const onUpdateSelectedJobTab = (value: JobTab) => {
   trackFeatureUsed()
+  if (value === 'OnHold') {
+    trackHeldJobsEvent({
+      operation: 'held_jobs',
+      stage: 'tab_opened',
+      outcome: 'pending'
+    })
+  }
   emit('update:selectedJobTab', value)
 }
 

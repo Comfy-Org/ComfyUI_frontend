@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -49,6 +49,7 @@ const { heldJobIds, canResumeAll, result } = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  shown: []
   dismiss: []
   resumeAll: []
 }>()
@@ -64,6 +65,14 @@ const visible = computed(
   () =>
     result !== null ||
     heldJobIds.some((id) => !dismissedHeldJobIds.value.includes(id))
+)
+
+watch(
+  () => visible.value && !result,
+  (shown) => {
+    if (shown) emit('shown')
+  },
+  { immediate: true }
 )
 
 function dismiss() {
