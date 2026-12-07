@@ -109,15 +109,23 @@ function pointer(
   })
 }
 
+async function doubleZoomFrom(viewport: HTMLElement, clientX: number) {
+  const first = { pointerId: 1, clientX, clientY: 500 }
+  const second = { pointerId: 2, clientX: clientX + 100, clientY: 500 }
+  const moved = { ...second, clientX: clientX + 200 }
+  vi.advanceTimersByTime(1)
+  await pointer(viewport, 'pointerdown', first)
+  await pointer(viewport, 'pointerdown', second)
+  await pointer(viewport, 'pointermove', moved)
+  await pointer(viewport, 'pointerup', first)
+  await pointer(viewport, 'pointerup', moved)
+}
+
 async function zoomedViewport() {
   await loadAfter(1000, 1000)
+  await waitFor(() => expectTransform(0, 0, 1))
   const viewport = screen.getByTestId('agent-compare-viewport')
-  await wheel(viewport, {
-    deltaY: -Math.log(2) / 0.002,
-    clientX: 500,
-    clientY: 500
-  })
-  vi.advanceTimersByTime(1)
+  await doubleZoomFrom(viewport, 500)
   return viewport
 }
 
@@ -136,6 +144,11 @@ function expectTransform(x: number, y: number, scale: number) {
 
 function transformElement(): HTMLElement {
   return screen.getByTestId('agent-compare-transform')
+}
+
+function visibleBeforePercent(): number {
+  const { clipPath } = screen.getByTestId('agent-compare-before').style
+  return 100 - Number(clipPath.match(/^inset\(0 ([\d.]+)%/)?.[1])
 }
 
 describe('AgentCompareLightbox', () => {
@@ -238,10 +251,7 @@ describe('AgentCompareLightbox', () => {
     const [, , scale] = renderedTransform()
     expect(scale).toBeGreaterThan(1)
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
-    const rightInset = Number.parseFloat(
-      screen.getByTestId('agent-compare-before').style.clipPath.split(' ')[1]
-    )
-    const visiblePercent = 100 * (1 - rightInset / 1000)
+    const visiblePercent = visibleBeforePercent()
     expect(visiblePercent).toBeLessThan(45)
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(visiblePercent)
   })
@@ -281,9 +291,7 @@ describe('AgentCompareLightbox', () => {
     await waitFor(() =>
       expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '35')
     )
-    expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
-      'inset(0 800px 0 0)'
-    )
+    expect(visibleBeforePercent()).toBeCloseTo(20)
   })
 
   it('reports a moved divider as a share of the image width', async () => {
@@ -300,20 +308,11 @@ describe('AgentCompareLightbox', () => {
     const { onPosition } = renderLightbox()
     await loadAfter()
 
-    await wheel(screen.getByTestId('agent-compare-viewport'), {
-      deltaY: -350,
-      clientX: 0,
-      clientY: 0
-    })
+    await doubleZoomFrom(screen.getByTestId('agent-compare-viewport'), 0)
 
-    const rightInset = Number(
-      screen
-        .getByTestId('agent-compare-before')
-        .style.clipPath.match(/^inset\(0 ([\d.]+)px/)?.[1]
-    )
-    const visiblePercent = 100 * (1 - rightInset / 2000)
+    const visiblePercent = visibleBeforePercent()
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
-    expect(visiblePercent).toBeLessThan(30)
+    expect(visiblePercent).toBeCloseTo(25)
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(visiblePercent)
   })
 
@@ -324,11 +323,7 @@ describe('AgentCompareLightbox', () => {
     slider.focus()
     await userEvent.keyboard('{ArrowRight}')
 
-    await wheel(screen.getByTestId('agent-compare-viewport'), {
-      deltaY: -Math.log(2) / 0.002,
-      clientX: 0,
-      clientY: 0
-    })
+    await doubleZoomFrom(screen.getByTestId('agent-compare-viewport'), 0)
 
     expect(slider).toHaveAttribute('aria-valuenow', '55')
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(27.5)
@@ -346,11 +341,7 @@ describe('AgentCompareLightbox', () => {
   it('clips Before at the screen-space divider', async () => {
     renderLightbox()
     await loadAfter()
-    await waitFor(() =>
-      expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
-        'inset(0 1000px 0 0)'
-      )
-    )
+    await waitFor(() => expect(visibleBeforePercent()).toBeCloseTo(50))
   })
 
   it('moves the divider with the keyboard', async () => {

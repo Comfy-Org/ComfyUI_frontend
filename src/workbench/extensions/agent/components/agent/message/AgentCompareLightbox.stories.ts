@@ -3,9 +3,9 @@ import { fn } from 'storybook/test'
 
 import '@/workbench/extensions/agent/agentPanel.css'
 
-import upscaleAfter from './__fixtures__/compare/alhambra-after.jpg'
-import upscaleBefore from './__fixtures__/compare/alhambra-before-quarter.jpg'
-import kontextAfter from './__fixtures__/compare/alhambra-kontext-graded.jpg'
+import upscaleAfter from './__fixtures__/compare/alhambra-after.webp'
+import upscaleBefore from './__fixtures__/compare/alhambra-before-quarter.webp'
+import kontextAfter from './__fixtures__/compare/alhambra-kontext-graded.webp'
 
 import AgentCompareLightbox from './AgentCompareLightbox.vue'
 

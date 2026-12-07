@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 
 import { i18n } from '@/i18n'
 import {
@@ -115,22 +115,24 @@ describe('AgentMessage compare pairs while a reply streams', () => {
 
     expect(await screen.findByTestId('reply-compare-asset')).toBeInTheDocument()
     turn.finish()
+    await nextTick()
+    expect(screen.getByTestId('reply-compare-asset')).toBeInTheDocument()
   })
+})
+
+it('shows the slider on the reply image the restored tool call paired', () => {
+  render(AgentMessage, {
+    props: { message: restoredMessage([pair]) },
+    global: { plugins: [i18n] }
+  })
+
+  expect(screen.getByTestId('reply-compare-asset')).toBeInTheDocument()
 })
 
 describe.for([
   ['a live turn', liveMessage],
   ['a reloaded turn', restoredMessage]
 ] as const)('AgentMessage compare pairs on %s', ([, build]) => {
-  it('shows the slider on the reply image the tool call paired', () => {
-    render(AgentMessage, {
-      props: { message: build([pair]) },
-      global: { plugins: [i18n] }
-    })
-
-    expect(screen.getByTestId('reply-compare-asset')).toBeInTheDocument()
-  })
-
   it('keeps the plain image and the tool call when the pairs are malformed', () => {
     const message = build([{ v: 2 }])
     render(AgentMessage, {

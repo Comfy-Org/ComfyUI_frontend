@@ -9,8 +9,8 @@ import { api } from '@/scripts/api'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import {
   bindComparePair,
-  compareFileViewQuery,
-  isBeforeFresh
+  classifyBeforeFreshness,
+  compareFileViewQuery
 } from '@/workbench/extensions/agent/utils/comparePairBinding'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 
@@ -25,6 +25,8 @@ export const AGENT_TURN_COMPARE_PAIRS: InjectionKey<
 
 const staleInputs = new Set<string>()
 const pendingInputs = new Map<string, Promise<Blob | null>>()
+const MAX_FRESHNESS_FAILURE_REPORTS = 3
+let freshnessFailureReports = 0
 
 async function readBefore(
   pair: ComparePair,
@@ -35,26 +37,23 @@ async function readBefore(
       cache: 'no-store'
     })
     if (!response.ok) return null
-    const lastModified = response.headers.get('Last-Modified')
-    if (!lastModified || Number.isNaN(Date.parse(lastModified))) return null
-    if (
-      !isBeforeFresh({
-        isCloud: false,
-        lastModified,
-        jobStartedAt: pair.job_started_at
-      })
-    ) {
-      staleInputs.add(key)
-      return null
-    }
+    const freshness = classifyBeforeFreshness({
+      lastModified: response.headers.get('Last-Modified'),
+      jobStartedAt: pair.job_started_at
+    })
+    if (freshness === 'stale') staleInputs.add(key)
+    if (freshness !== 'fresh') return null
     const image = await response.blob()
     return image.size > 0 ? image : null
   } catch (error) {
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'failure_checking_agent_compare_input_freshness',
-      level: 'warning'
-    })
+    if (freshnessFailureReports < MAX_FRESHNESS_FAILURE_REPORTS) {
+      freshnessFailureReports++
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'failure_checking_agent_compare_input_freshness',
+        level: 'warning'
+      })
+    }
     return null
   }
 }
@@ -76,12 +75,14 @@ function fetchBefore(pair: ComparePair, key: string): Promise<Blob | null> {
 export function resetCompareFreshnessCache(): void {
   staleInputs.clear()
   pendingInputs.clear()
+  freshnessFailureReports = 0
 }
 
 export function useBoundComparePairs(
   assets: MaybeRefOrGetter<readonly ReplyAsset[]>,
   pairs: MaybeRefOrGetter<readonly ComparePair[]>
 ) {
+  const dismissedUrls = reactive(new Set<string>())
   const candidates = computed(() => {
     const turnPairs = toValue(pairs)
     const out = new Map<string, ComparePair>()
@@ -98,6 +99,7 @@ export function useBoundComparePairs(
       (currentWorkspace?.id === workspaceId &&
         currentWorkspace.type === 'personal')
     for (const asset of toValue(assets)) {
+      if (dismissedUrls.has(asset.url)) continue
       const pair = bindComparePair(asset, turnPairs, workspaceId, allowUnscoped)
       if (pair) out.set(asset.url, pair)
     }
@@ -151,6 +153,9 @@ export function useBoundComparePairs(
 
   return {
     boundCompareFor: (asset: ReplyAsset): BoundCompare | null =>
-      bound.value.get(asset.url) ?? null
+      bound.value.get(asset.url) ?? null,
+    dismissCompareFor: (asset: ReplyAsset): void => {
+      dismissedUrls.add(asset.url)
+    }
   }
 }

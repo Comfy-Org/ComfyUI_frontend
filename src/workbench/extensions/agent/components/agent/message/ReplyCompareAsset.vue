@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { SliderRoot, SliderThumb } from 'reka-ui'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import CompareDivider from '@comfyorg/design-system/media/CompareDivider'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
@@ -20,16 +20,9 @@ const emit = defineEmits<{ inspect: []; open: []; unavailable: [] }>()
 
 const { t } = useI18n()
 
-const KEY_STEP = 5
 const SINGLE_MAX_HEIGHT_REM = 20
 
 const position = defineModel<number>('position', { default: 50 })
-const sliderValue = computed({
-  get: () => [position.value],
-  set: ([value]) => {
-    if (value !== undefined) position.value = value
-  }
-})
 
 const name = computed(() => asset.label ?? asset.filename)
 
@@ -54,30 +47,10 @@ const frameStyle = computed(() => {
   }
 })
 
-const beforeClip = computed(() => ({
-  clipPath: `inset(0 ${100 - position.value}% 0 0)`
-}))
-
 function dragResult(event: DragEvent): void {
   const url = new URL(asset.url, window.location.href).href
   event.dataTransfer?.setData('text/uri-list', url)
   event.dataTransfer?.setData('text/plain', url)
-}
-
-function onThumbKeydown(event: KeyboardEvent): void {
-  const direction =
-    event.key === 'ArrowLeft' || event.key === 'ArrowDown'
-      ? -1
-      : event.key === 'ArrowRight' || event.key === 'ArrowUp'
-        ? 1
-        : 0
-  if (direction === 0) return
-  event.preventDefault()
-  event.stopPropagation()
-  position.value = Math.min(
-    100,
-    Math.max(0, position.value + direction * KEY_STEP)
-  )
 }
 </script>
 
@@ -97,14 +70,13 @@ function onThumbKeydown(event: KeyboardEvent): void {
       class="relative overflow-hidden rounded-lg bg-accent"
       :style="frameStyle"
     >
-      <SliderRoot
-        v-model="sliderValue"
-        :min="0"
-        :max="100"
-        :step="1"
-        thumb-alignment="overflow"
+      <CompareDivider
+        v-slot="{ clipStyle }"
+        v-model="position"
+        :label="
+          t('agent.compare.divider', { name }, { escapeParameter: false })
+        "
         data-testid="reply-compare-slider"
-        class="pointer-events-none absolute inset-0 select-none"
       >
         <img
           :src="asset.url"
@@ -126,29 +98,10 @@ function onThumbKeydown(event: KeyboardEvent): void {
               align === 'cover' ? 'object-cover object-center' : 'object-fill'
             )
           "
-          :style="beforeClip"
+          :style="clipStyle"
           @error="emit('unavailable')"
         />
-        <SliderThumb
-          :aria-label="
-            t('agent.compare.divider', { name }, { escapeParameter: false })
-          "
-          :aria-valuetext="`${position}%`"
-          class="pointer-events-auto top-0 bottom-0 z-10 flex w-6 cursor-ew-resize touch-none justify-center outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-white"
-          @keydown="onThumbKeydown"
-        >
-          <span
-            aria-hidden="true"
-            class="pointer-events-none h-full w-0.5 bg-white shadow-[0_0_2px_rgb(0_0_0/0.6)]"
-          />
-          <span
-            aria-hidden="true"
-            class="pointer-events-none absolute top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black shadow-md"
-          >
-            <i class="icon-[lucide--chevrons-left-right] size-3.5" />
-          </span>
-        </SliderThumb>
-      </SliderRoot>
+      </CompareDivider>
       <button
         type="button"
         class="absolute inset-0 cursor-zoom-in touch-pan-y rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"

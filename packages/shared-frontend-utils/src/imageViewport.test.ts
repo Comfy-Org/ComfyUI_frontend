@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  dividerInImage,
   fitScale,
   fittedView,
+  imageToViewportPercent,
   panBy,
+  viewportToImagePercent,
   zoomAt
-} from '@/workbench/extensions/agent/utils/compareViewport'
+} from './imageViewport'
 
 const natural = { width: 2000, height: 1000 }
 const viewport = { width: 1000, height: 1000 }
 
-describe('compareViewport', () => {
+describe('image viewport', () => {
   it('fits the image and centres it on the short axis', () => {
     expect(fitScale(natural, viewport)).toBe(0.5)
     expect(fittedView(natural, viewport)).toEqual({ zoom: 1, x: 0, y: 250 })
@@ -60,12 +61,13 @@ describe('compareViewport', () => {
     expect(panBy(start, { x: 100, y: 100 }, natural, viewport)).toEqual(start)
   })
 
-  it('maps the screen divider into image pixels at any zoom', () => {
-    const start = fittedView(natural, viewport)
-    expect(dividerInImage(500, start, natural, viewport)).toBe(1000)
-    const zoomed = zoomAt(start, 2, { x: 500, y: 500 }, natural, viewport)
-    expect(dividerInImage(500, zoomed, natural, viewport)).toBeCloseTo(1000)
-    expect(dividerInImage(0, zoomed, natural, viewport)).toBeCloseTo(500)
-    expect(dividerInImage(-50, start, natural, viewport)).toBe(0)
+  it('projects a split through letterboxing, then through a zoom and pan', () => {
+    const portrait = { width: 1000, height: 2000 }
+    const fitted = fittedView(portrait, viewport)
+    expect(imageToViewportPercent(20, fitted, portrait, viewport)).toBe(35)
+
+    const zoomed = { x: -100, y: -300, zoom: 3 }
+    expect(viewportToImagePercent(35, zoomed, portrait, viewport)).toBe(30)
+    expect(viewportToImagePercent(20, fitted, portrait, viewport)).toBe(0)
   })
 })

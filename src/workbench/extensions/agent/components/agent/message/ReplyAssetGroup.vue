@@ -26,7 +26,6 @@ import {
 import { useDialogStore } from '@/stores/dialogStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import type { BoundCompare } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import {
   AGENT_TURN_COMPARE_PAIRS,
   useBoundComparePairs
@@ -88,25 +87,22 @@ const gridColsClass = computed(() => {
 const unavailableUrls = ref(new Set<string>())
 
 const injectedComparePairs = inject(AGENT_TURN_COMPARE_PAIRS, () => [])
-const { boundCompareFor } = useBoundComparePairs(
+const { boundCompareFor, dismissCompareFor } = useBoundComparePairs(
   () => assets,
   () => toValue(injectedComparePairs)
 )
-const compareFailedUrls = ref(new Set<string>())
 const inspectedCompareUrl = ref<string | null>(null)
 
-function compareFor(asset: ReplyVisualAssetData): BoundCompare | null {
-  if (compareFailedUrls.value.has(asset.url)) return null
-  return boundCompareFor(asset)
-}
-
 function markCompareFailed(asset: ReplyVisualAssetData): void {
-  compareFailedUrls.value = new Set(compareFailedUrls.value).add(asset.url)
+  dismissCompareFor(asset)
   if (inspectedCompareUrl.value === asset.url) inspectedCompareUrl.value = null
 }
 
 const visibleTiles = computed(() =>
-  visibleVisual.value.map((asset) => ({ asset, compare: compareFor(asset) }))
+  visibleVisual.value.map((asset) => ({
+    asset,
+    compare: boundCompareFor(asset)
+  }))
 )
 
 const comparePositions = ref<Record<string, number>>({})
@@ -114,7 +110,7 @@ const inspectedCompare = computed(() => {
   const asset = visual.value.find(
     (candidate) => candidate.url === inspectedCompareUrl.value
   )
-  const bound = asset ? compareFor(asset) : null
+  const bound = asset ? boundCompareFor(asset) : null
   return asset && bound ? { asset, ...bound } : null
 })
 

@@ -111,12 +111,24 @@ describe('ReplyAssetGroup compare pairs', () => {
   })
 
   it.for([
-    { type: 'team', explicitScope: true, compares: true },
-    { type: 'team', explicitScope: false, compares: false },
-    { type: 'personal', explicitScope: false, compares: true }
+    {
+      type: 'team',
+      result: asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7'),
+      before:
+        '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
+      ordinary: null
+    },
+    { type: 'team', result: upscaled, before: null, ordinary: upscaled.url },
+    {
+      type: 'personal',
+      result: upscaled,
+      before:
+        '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
+      ordinary: null
+    }
   ] as const)(
-    'renders the comparison according to $type workspace policy (explicit scope: $explicitScope)',
-    ({ type, explicitScope, compares }) => {
+    'renders the comparison according to $type workspace policy for $result.url',
+    ({ type, result, before, ordinary }) => {
       vi.mocked(useWorkspaceSession).mockReturnValue(
         fromPartial<ReturnType<typeof useWorkspaceSession>>({
           currentWorkspace: {
@@ -132,24 +144,15 @@ describe('ReplyAssetGroup compare pairs', () => {
           fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' })
         )
       )
-      const result = explicitScope
-        ? asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7')
-        : upscaled
-
       renderGroup([result], { pairs: [pair] })
 
-      if (compares) {
-        expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
-          'src',
-          '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7'
-        )
-      } else {
-        expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
-        expect(screen.getByTestId('reply-image-preview')).toHaveAttribute(
-          'src',
-          upscaled.url
-        )
-      }
+      expect(
+        screen.queryByTestId('reply-compare-before')?.getAttribute('src') ??
+          null
+      ).toBe(before)
+      expect(
+        screen.queryByTestId('reply-image-preview')?.getAttribute('src') ?? null
+      ).toBe(ordinary)
     }
   )
 
@@ -246,11 +249,10 @@ describe('ReplyAssetGroup compare pairs', () => {
     ] as const)(
       'keeps the plain tile when the Before %s',
       async ([, value]) => {
-        const fetchApi = lastModified(value)
+        lastModified(value)
         renderGroup([upscaled], { pairs: [pair] })
 
-        await waitFor(() => expect(fetchApi).toHaveBeenCalled())
-        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
         expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
         expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
       }
@@ -259,10 +261,9 @@ describe('ReplyAssetGroup compare pairs', () => {
     it.for([null, 'not a date'])(
       'asks again on the next mount after an unusable header (%s)',
       async (header) => {
-        const unusable = lastModified(header)
+        lastModified(header)
         const first = renderGroup([upscaled], { pairs: [pair] })
-        await waitFor(() => expect(unusable).toHaveBeenCalled())
-        await new Promise((resolve) => setTimeout(resolve))
+        await vi.advanceTimersByTimeAsync(0)
         first.unmount()
 
         lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
@@ -301,11 +302,11 @@ describe('ReplyAssetGroup compare pairs', () => {
           .mockImplementationOnce(firstAnswer)
           .mockImplementationOnce(nextAnswer)
         const first = renderGroup([upscaled], { pairs: [pair] })
-        await new Promise((resolve) => setTimeout(resolve))
+        await vi.advanceTimersByTimeAsync(0)
         first.unmount()
 
         renderGroup([upscaled], { pairs: [pair] })
-        await new Promise((resolve) => setTimeout(resolve))
+        await vi.advanceTimersByTimeAsync(0)
 
         expect(fetchApi).toHaveBeenCalledTimes(2)
         expect(screen.queryByTestId('reply-compare-asset') !== null).toBe(
@@ -328,6 +329,32 @@ describe('ReplyAssetGroup compare pairs', () => {
         })
       )
       expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
+    })
+
+    it('caps warnings across failed remounts without preventing recovery', async () => {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockRejectedValueOnce(new Error('first failure'))
+        .mockRejectedValueOnce(new Error('second failure'))
+        .mockRejectedValueOnce(new Error('third failure'))
+        .mockRejectedValueOnce(new Error('over budget'))
+        .mockResolvedValueOnce(imageResponse(200, BEFORE_JOB))
+
+      async function failMount() {
+        const group = renderGroup([upscaled], { pairs: [pair] })
+        await vi.advanceTimersByTimeAsync(0)
+        group.unmount()
+      }
+
+      await failMount()
+      await failMount()
+      await failMount()
+      await failMount()
+      renderGroup([upscaled], { pairs: [pair] })
+
+      expect(await screen.findByTestId('reply-compare-asset')).toBeVisible()
+      expect(fetchApi).toHaveBeenCalledTimes(5)
+      expect(reportError).toHaveBeenCalledTimes(3)
     })
 
     it('shares one in-flight check between concurrent mounts', async () => {
