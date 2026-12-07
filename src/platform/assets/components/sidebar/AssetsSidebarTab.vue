@@ -218,10 +218,7 @@ import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMet
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import {
-  getAssetFileUrl,
-  getAssetViewUrl
-} from '@/platform/assets/utils/assetUrlUtil'
+import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
@@ -679,7 +676,7 @@ const handleZoomClick = (asset: AssetItem) => {
       title: getAssetDisplayName(asset),
       component: Load3dViewerContent,
       props: {
-        modelUrl: getAssetFileUrl(asset)
+        modelUrl: getAssetViewUrl(asset)
       },
       dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
     })

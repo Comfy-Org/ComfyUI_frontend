@@ -3,6 +3,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -288,5 +289,52 @@ describe('build notices', () => {
     expect(onlyToast().title).toBe(
       'Nothing changed: portrait-upscale still runs as before.'
     )
+  })
+})
+
+describe('the models toast once the build has an outcome', () => {
+  function modelsInToast(): string[] {
+    return useAssetDownloadStore().downloadList.map(
+      (download) => download.assetName
+    )
+  }
+
+  function trackModels() {
+    const downloads = useAssetDownloadStore()
+    downloads.trackBuildModels('r-2', ['flux.safetensors', 'vae.safetensors'])
+    downloads.trackBuildModels('r-9', ['other-build.safetensors'])
+    downloads.updateBuildModels('r-2', { status: 'completed' })
+  }
+
+  it('leaves the ready toast to say a new deployment is ready', () => {
+    trackModels()
+
+    noticeBuildReady(
+      followed({ kind: 'new', previousReleaseId: null, previousVersion: null }),
+      createToastId(),
+      NO_RELOAD
+    )
+
+    expect(onlyToast().title).toBe('portrait-upscale is ready')
+    expect(modelsInToast()).toEqual(['other-build.safetensors'])
+  })
+
+  it('leaves the ready toast to say an update landed', () => {
+    trackModels()
+
+    noticeBuildReady(followed(), createToastId(), NO_RELOAD)
+
+    expect(onlyToast().title).toBe('portrait-upscale now runs v2.')
+    expect(modelsInToast()).toEqual(['other-build.safetensors'])
+  })
+
+  it('leaves the version notice to say the update landed when it came first', () => {
+    trackModels()
+    useReleaseNoticeStore().claim('r-2')
+
+    noticeBuildReady(followed(), createToastId(), NO_RELOAD)
+
+    expect(useToast().toasts).toHaveLength(0)
+    expect(modelsInToast()).toEqual(['other-build.safetensors'])
   })
 })

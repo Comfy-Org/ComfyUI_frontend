@@ -334,7 +334,7 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
   })
 
-  it('keeps the full frame while it follows a build from the update step', async () => {
+  it('fits the frame to the progress Platform shows once a build starts from the update step', async () => {
     renderHost()
     const store = usePlatformFrameStore()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
@@ -355,11 +355,17 @@ describe('PlatformFrameHost', () => {
         source: platformPage
       })
     )
-    store.reveal()
-    store.contentHeight = 786
     await nextTick()
 
-    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+    const host = screen.getByTestId('platform-frame-host')
+    expect(host.style.height).toBe('12rem')
+    expect(host.className).toContain('max-w-180')
+    expect(host.className).toContain('max-h-[min(64rem,calc(100dvh-3rem))]')
+
+    store.contentHeight = 540
+    await nextTick()
+
+    expect(host.style.height).toBe('540px')
   })
 
   it('keeps the full frame for steps that do not fit their content', async () => {

@@ -22,6 +22,7 @@ import {
   isOpenAskPart,
   toAskOrNoticePart
 } from './agentMessageParts'
+import { findLast } from '@/utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
@@ -554,7 +555,7 @@ function keepAuthoritativeAsk(
   message: AssistantMessage,
   row: AgentMessages[number]
 ): void {
-  const previousAsk = message.parts.findLast(isOpenAskPart)
+  const previousAsk = findLast(message.parts, isOpenAskPart)
   const previousAskId = previousAsk ? askIdOf(previousAsk) : undefined
   const authoritativeAskId =
     row.status === 'streaming'

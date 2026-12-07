@@ -233,7 +233,7 @@ function openLabel(row: DeploymentRow): string {
 const defaultGone = computed(() => goneDefaultDeploymentId.value !== null)
 const workspaceDefaultOffered = computed(() =>
   pendingServerFact(
-    'BE-20674',
+    'BE-28181',
     canSetDefault.value &&
       (onTeamPlan || defaultDeploymentId.value !== null || defaultGone.value)
   )
