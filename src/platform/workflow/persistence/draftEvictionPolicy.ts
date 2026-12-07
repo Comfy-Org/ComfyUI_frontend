@@ -22,14 +22,16 @@ export function createDraftEvictionPolicy(
         workflow.isModified
       )
         return false
-      let draft: ComfyWorkflowJSON
+      let draft: ComfyWorkflowJSON | null
       try {
         draft = JSON.parse(data)
       } catch {
         return false
       }
       return (
-        Array.isArray(draft?.nodes) && ChangeTracker.graphEqual(saved, draft)
+        draft !== null &&
+        Array.isArray(draft.nodes) &&
+        ChangeTracker.graphEqual(saved, draft)
       )
     },
     isOpen: (path) => {

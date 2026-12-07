@@ -21,9 +21,7 @@ const EDITED = { ...SAVED, nodes: [{ id: 2, type: 'VAEDecode' }] }
 function savedWorkflow(path: string, initialState: ComfyWorkflowJSON | null) {
   const workflow = new ComfyWorkflow({ path, modified: 1, size: 10 })
   if (initialState)
-    workflow.changeTracker = createMockChangeTracker({
-      initialState
-    }) as ComfyWorkflow['changeTracker']
+    workflow.changeTracker = createMockChangeTracker({ initialState })
   return workflow
 }
 
