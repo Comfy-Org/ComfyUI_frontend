@@ -75,6 +75,7 @@ const hoisted = vi.hoisted(() => ({
   handoffTabs: [] as (BillingTab | null)[],
   openPlatformBilling: vi.fn<() => Promise<void>>(async () => undefined),
   reopenTopUp: vi.fn<() => Promise<unknown>>(async () => undefined),
+  showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
   planLine: undefined as AddCreditsPlanLine | undefined,
@@ -183,7 +184,7 @@ vi.mock(
     provideBillingDialogs: vi.fn(),
     useBillingDialogsAccess: () => ({
       showTopUpCreditsDialog: hoisted.reopenTopUp,
-      showSubscriptionRequiredDialog: vi.fn(),
+      showSubscriptionRequiredDialog: hoisted.showSubscription,
       showDowngradeToPersonalDialog: vi.fn()
     })
   })
@@ -1005,7 +1006,9 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     hoisted.setupUrl.mockResolvedValue(null)
     vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = false
     Object.assign(useAuthStore(), { userId: 'user-1' })
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-1' })
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-1'
+    })
     clearCheckoutJourney()
     vi.mocked(useTelemetry()!.trackBillingEvent).mockClear()
     vi.mocked(useTelemetry()!.trackCheckoutJourneyEvent).mockClear()
@@ -1073,6 +1076,23 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
       )
     }
   )
+
+  it('closes Add credits and opens the plans from Choose a plan', async () => {
+    hoisted.planLine = 'no_plan'
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(await screen.findByTestId('add-credits-choose-plan'))
+
+    await waitFor(() =>
+      expect(hoisted.showSubscription).toHaveBeenCalledWith({
+        reason: 'subscription_required'
+      })
+    )
+    expect(screen.queryByTestId('add-credits-dialog')).not.toBeInTheDocument()
+  })
 
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {
     hoisted.createHostedCheckout.mockResolvedValue({

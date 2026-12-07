@@ -1,6 +1,37 @@
 <template>
   <div :class="cn('flex min-h-0 flex-col gap-4 overflow-y-auto p-4', ui.body)">
     <slot name="description" />
+    <div
+      v-if="planLine"
+      role="note"
+      :class="
+        cn(
+          'flex gap-2 rounded-lg border border-solid border-warning/60 bg-warning/10 p-3',
+          ui.notice
+        )
+      "
+      data-testid="add-credits-plan-line"
+      :data-plan-line="planLine"
+    >
+      <i
+        class="mt-0.5 icon-[lucide--circle-alert] text-warning"
+        aria-hidden="true"
+      />
+      <div class="flex flex-col items-start gap-2">
+        <p class="m-0 text-foreground">
+          {{ translate(`planLine.${planLine}`) }}
+        </p>
+        <button
+          v-if="offersPlan && planLine !== 'ended_sales_managed'"
+          type="button"
+          :class="buttonVariants({ variant: 'secondary', size: 'sm' })"
+          data-testid="add-credits-choose-plan"
+          @click="emit('choosePlan')"
+        >
+          {{ translate('planLine.choosePlan') }}
+        </button>
+      </div>
+    </div>
     <RadioGroupRoot
       :model-value="selectedPreset"
       :disabled="view.locked"
@@ -56,13 +87,6 @@
         }}
       </p>
     </div>
-    <p
-      v-if="planLine"
-      :class="cn('m-0 text-muted-foreground', ui.line)"
-      data-testid="add-credits-plan-line"
-    >
-      {{ translate(`planLine.${planLine}`) }}
-    </p>
 
     <AddCreditsAmountField
       :input="customInput"
@@ -139,6 +163,7 @@ const {
   bounds,
   negativeBalanceCredits,
   planLine,
+  offersPlan = false,
   supportUrl,
   translate,
   format,
@@ -149,6 +174,8 @@ const {
   bounds: AddCreditsBounds
   negativeBalanceCredits?: number
   planLine?: AddCreditsPlanLine
+  /** Shows a Choose a plan action in the plan callout; the host opens its plans on `choosePlan`. */
+  offersPlan?: boolean
   supportUrl: string
   translate: AddCreditsTranslate
   format: AddCreditsFormat
@@ -159,6 +186,7 @@ const emit = defineEmits<{
   preset: [cents: number]
   type: [input: string]
   continue: []
+  choosePlan: []
 }>()
 
 const context = computed(() => ({ translate, format }))

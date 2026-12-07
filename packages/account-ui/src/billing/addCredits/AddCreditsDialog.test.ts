@@ -5,6 +5,7 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import type {
   AddCreditsAutoTopUpOffer,
+  AddCreditsPlanLine,
   AddCreditsRefusal,
   AutoTopUpActivation,
   AutoTopUpActivationOutcome,
@@ -312,7 +313,10 @@ describe('AddCreditsDialog amount step', () => {
   })
 
   it('reads its bounds from the served balance', async () => {
-    const { user } = renderDialog({ minTopupCents: 1000, maxTopupCents: 50000 })
+    const { user } = renderDialog({
+      minTopupCents: 1000,
+      maxTopupCents: 50000
+    })
 
     await user.type(field(), '600')
 
@@ -423,7 +427,7 @@ describe('AddCreditsDialog amount step', () => {
     renderDialog({ planLine: 'ended' })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan."
+      "You need an active Cloud plan to run workflows on Cloud. Credits alone don't restart it."
     )
   })
 
@@ -431,9 +435,48 @@ describe('AddCreditsDialog amount step', () => {
     renderDialog({ planLine: 'ended_sales_managed' })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
-      "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+      'You need an active Cloud plan to run workflows on Cloud. Contact sales to renew it.'
     )
   })
+
+  it('leads with the plan requirement above the amounts', () => {
+    renderDialog({ planLine: 'no_plan' })
+
+    const line = screen.getByRole('note')
+    expect(line).toHaveTextContent(
+      "You need a Cloud plan to run workflows on Cloud. Credits alone don't start one."
+    )
+    expect(
+      line.compareDocumentPosition(presets()[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('offers Choose a plan next to the plan line when the host does', async () => {
+    const { user, emitted } = renderDialog({
+      planLine: 'free_runs',
+      offersPlan: true
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(emitted('choosePlan')).toHaveLength(1)
+  })
+
+  it.for<{ planLine?: AddCreditsPlanLine; offersPlan: boolean }>([
+    { planLine: 'ended_sales_managed', offersPlan: true },
+    { planLine: 'no_plan', offersPlan: false },
+    { planLine: undefined, offersPlan: true }
+  ])(
+    'shows no Choose a plan for plan line $planLine when offersPlan is $offersPlan',
+    ({ planLine, offersPlan }) => {
+      renderDialog({ planLine, offersPlan })
+
+      expect(
+        screen.queryByRole('button', { name: 'Choose a plan' })
+      ).not.toBeInTheDocument()
+    }
+  )
 
   it('shows a skeleton while the quote is pending', async () => {
     const { ports, user } = renderDialog()
@@ -1134,7 +1177,9 @@ describe('AddCreditsDialog auto top-up with the purchase', () => {
     ports.landed?.({ status: 'failed' })
 
     expect(
-      await screen.findByRole('heading', { name: "Auto top-up didn't turn on" })
+      await screen.findByRole('heading', {
+        name: "Auto top-up didn't turn on"
+      })
     ).toBeVisible()
     expect(
       screen.getByText(

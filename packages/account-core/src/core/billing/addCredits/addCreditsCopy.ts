@@ -13,13 +13,14 @@ export const ADD_CREDITS_COPY = {
   balanceAfter: 'After this top-up: {credits} credits.',
   stillNegativeAfter: 'Still negative after this top-up: −{credits} credits.',
   'planLine.no_plan':
-    "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
+    "You need a Cloud plan to run workflows on Cloud. Credits alone don't start one.",
   'planLine.ended':
-    "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
+    "You need an active Cloud plan to run workflows on Cloud. Credits alone don't restart it.",
   'planLine.ended_sales_managed':
-    "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
+    'You need an active Cloud plan to run workflows on Cloud. Contact sales to renew it.',
   'planLine.free_runs':
-    "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used.",
+    "You need a Cloud plan to keep running workflows after your free runs. Credits alone don't start one.",
+  'planLine.choosePlan': 'Choose a plan',
   credits: '{credits} credits',
   creditsUnavailable: '— credits',
   paidAtCheckout: '{amount}, paid at checkout',

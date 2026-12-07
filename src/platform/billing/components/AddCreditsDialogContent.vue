@@ -10,6 +10,7 @@
     :quote-scope="`${workspaceIdentity.workspaceTransitionGeneration}:${workspaceIdentity.activeWorkspaceId}`"
     :pending-topup="pendingTopup"
     :plan-line="planLine"
+    offers-plan
     :auto-top-up="autoTopUpChoice.offer.value"
     :billing-url="autoTopUpChoice.billingUrl.value"
     :host-opens-billing="opensLocalBillingHandoff()"
@@ -19,6 +20,7 @@
     :translate
     :title-as="DialogTitle"
     @close="close"
+    @choose-plan="choosePlan"
     @open-billing="autoTopUpChoice.open"
     @set-up-auto-top-up="autoTopUpOffer.open"
     @decline-auto-top-up="autoTopUpOffer.trackDeclined"
@@ -405,6 +407,14 @@ function close() {
     usePendingTopup().clearPendingTopup()
   }
   dialogStore.closeDialog({ key: 'top-up-credits' })
+}
+
+async function choosePlan(): Promise<void> {
+  close()
+  await nextTick()
+  await useBillingDialogsAccess().showSubscriptionRequiredDialog({
+    reason: 'subscription_required'
+  })
 }
 
 function enterTopupJourney(): void {
