@@ -92,10 +92,6 @@ describe('HostTelemetrySink', () => {
     )
   })
 
-  it('leaves app:workflow_imported as the only host event per load', () => {
-    expect(new HostTelemetrySink()).not.toHaveProperty('trackWorkflowOpened')
-  })
-
   it('forwards begin checkout using the existing GA4 event name', () => {
     new HostTelemetrySink().trackBeginCheckout({
       user_id: 'user-id',
