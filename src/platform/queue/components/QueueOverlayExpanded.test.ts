@@ -38,7 +38,11 @@ const heldJobActions = vi.hoisted(() => ({
   cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>(),
   clearResult: vi.fn<() => void>()
 }))
-const lastResult = ref<{ resumed: number; stillHeld: number } | null>(null)
+const lastResult = ref<{
+  resumed: number
+  stillHeld: number
+  reasons: string[]
+} | null>(null)
 vi.mock(import('@/platform/queue/composables/useHeldJobResume'), () => ({
   useHeldJobResume: () => ({
     ...heldJobActions,
@@ -401,7 +405,7 @@ describe('QueueOverlayExpanded', () => {
       })
 
       it('shows no held card and no mixed result', () => {
-        lastResult.value = { resumed: 1, stillHeld: 1 }
+        lastResult.value = { resumed: 1, stillHeld: 1, reasons: [] }
         renderCard([heldItem('held-1', true)])
 
         expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
@@ -530,7 +534,7 @@ describe('QueueOverlayExpanded', () => {
     })
 
     it('dismisses a resume result without hiding a job held behind it', async () => {
-      lastResult.value = { resumed: 1, stillHeld: 0 }
+      lastResult.value = { resumed: 1, stillHeld: 0, reasons: [] }
       heldJobActions.clearResult.mockImplementation(() => {
         lastResult.value = null
       })
@@ -543,7 +547,7 @@ describe('QueueOverlayExpanded', () => {
     })
 
     it('shows the mixed result title after a resume', () => {
-      lastResult.value = { resumed: 2, stillHeld: 1 }
+      lastResult.value = { resumed: 2, stillHeld: 1, reasons: [] }
       renderCard([heldItem('held-3', true)])
 
       expect(
@@ -554,8 +558,49 @@ describe('QueueOverlayExpanded', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('says why jobs are still on hold after a resume', () => {
+      lastResult.value = {
+        resumed: 4,
+        stillHeld: 91,
+        reasons: [
+          "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
+          'Too many jobs are running at once. Resume again when a running job finishes.'
+        ]
+      }
+      renderCard([heldItem('held-5', true)])
+
+      expect(
+        screen.getByText('4 jobs resumed. 91 are still on hold.')
+      ).toBeVisible()
+      expect(
+        screen.getByText(
+          "You've used your budget in this workspace for this month. Contact a workspace owner to raise it."
+        )
+      ).toBeVisible()
+      expect(
+        screen.getByText(
+          'Too many jobs are running at once. Resume again when a running job finishes.'
+        )
+      ).toBeVisible()
+    })
+
+    it('drops the reasons once no job is still on hold', () => {
+      lastResult.value = {
+        resumed: 1,
+        stillHeld: 0,
+        reasons: [
+          'Too many jobs are running at once. Resume again when a running job finishes.'
+        ]
+      }
+      renderCard([])
+
+      expect(
+        screen.queryByText(/Too many jobs are running at once/)
+      ).not.toBeInTheDocument()
+    })
+
     it('shows the result even when every job moved', () => {
-      lastResult.value = { resumed: 1, stillHeld: 0 }
+      lastResult.value = { resumed: 1, stillHeld: 0, reasons: [] }
       renderCard([])
 
       expect(screen.getByText('1 job resumed.')).toBeVisible()
@@ -645,7 +690,7 @@ describe('QueueOverlayExpanded', () => {
       )
       const trackBillingEvent = recordBillingEvents()
       renderHeld(capHeld)
-      lastResult.value = { resumed: 1, stillHeld: 1 }
+      lastResult.value = { resumed: 1, stillHeld: 1, reasons: [] }
       renderHeld(capHeld)
 
       expect(trackBillingEvent).not.toHaveBeenCalled()
@@ -666,7 +711,7 @@ describe('QueueOverlayExpanded', () => {
     })
 
     it('reports no dismiss when the resume result is dismissed', async () => {
-      lastResult.value = { resumed: 2, stillHeld: 0 }
+      lastResult.value = { resumed: 2, stillHeld: 0, reasons: [] }
       const { user } = renderHeld([])
       const trackBillingEvent = recordBillingEvents()
 

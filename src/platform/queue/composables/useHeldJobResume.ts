@@ -1,6 +1,6 @@
 import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
-import { chunk, isPlainObject } from 'es-toolkit'
+import { chunk, compact, isPlainObject, partition, uniq } from 'es-toolkit'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -73,14 +73,19 @@ export function useHeldJobResume() {
   const toast = useToast()
   const queueStore = useQueueStore()
   const { wrapWithErrorHandlingAsync, toastErrorHandler } = useErrorHandling()
-  const savedResult = ref<{ resumed: number; heldIds: string[] } | null>(null)
+  const savedResult = ref<{
+    resumed: number
+    heldIds: string[]
+    reasons: string[]
+  } | null>(null)
   const lastResult = computed(() => {
     if (!savedResult.value) return null
     const heldNow = new Set(queueStore.heldTasks.map((task) => task.jobId))
     return {
       resumed: savedResult.value.resumed,
       stillHeld: savedResult.value.heldIds.filter((id) => heldNow.has(id))
-        .length
+        .length,
+      reasons: savedResult.value.reasons
     }
   })
 
@@ -102,6 +107,21 @@ export function useHeldJobResume() {
       day: 'numeric'
     })
     return t(base, { resetDate })
+  }
+
+  function reasonLine(stayed: BudgetHeldJobNotResumed) {
+    if (stayed.reason === 'budget_exceeded')
+      return budgetRefusalSentence(stayed)
+    const retryKey = RETRY_KEY_BY_REASON[stayed.reason]
+    return retryKey && t(retryKey)
+  }
+
+  function stillHeldReasons(notResumed: BudgetHeldJobNotResumed[]) {
+    const [budget, other] = partition(
+      notResumed,
+      ({ reason }) => reason === 'budget_exceeded'
+    )
+    return uniq(compact([...budget, ...other].map(reasonLine)))
   }
 
   function refusalDescription(
@@ -151,7 +171,8 @@ export function useHeldJobResume() {
         ])
         savedResult.value = {
           resumed: outcome.resumed.length,
-          heldIds: jobIds.filter((id) => !leftHold.has(id))
+          heldIds: jobIds.filter((id) => !leftHold.has(id)),
+          reasons: stillHeldReasons(outcome.not_resumed)
         }
         if (!outcome.ok) toast.error(t('queue.held.notMoved'))
       } else if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
