@@ -44,6 +44,9 @@ export type SidebarWorkflowResolution =
   | { outcome: 'out_of_sync' }
   | { outcome: 'failed'; cause: unknown }
 
+/** Past this age a walk is presumed stalled, so a send replaces it. */
+const MAX_JOIN_AGE_MS = 15_000
+
 /** How a refresh of the cloud workflow list ended: last page reached, stopped early, or no answer. */
 export type CloudWorkflowRefreshOutcome = 'complete' | 'incomplete' | 'failed'
 
@@ -71,6 +74,14 @@ export function useAgentWorkflowResolver({
   let refreshGeneration = 0
   let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
+  /** The walk still running that a send may wait for, and what it began with. */
+  let joinableWalk: {
+    run: Promise<CloudWorkflowRefreshOutcome>
+    startedAt: number
+    saved: ReadonlyMap<string, ComfyWorkflow>
+    refusals: number
+  } | null = null
+  let refusals = 0
   let disposed = false
   const cloudIdsByName = computed(() => {
     const counts = new Map<string, number>()
@@ -138,7 +149,55 @@ export function useAgentWorkflowResolver({
       }
     })()
     latestRefreshPromise = run
+    joinableWalk = {
+      run,
+      startedAt: Date.now(),
+      saved: new Map(
+        workflows.workflows
+          .filter(({ isTemporary }) => !isTemporary)
+          .map((workflow) => [workflow.path, workflow])
+      ),
+      refusals
+    }
+    void run.finally(() => {
+      if (joinableWalk?.run === run) joinableWalk = null
+    })
     return run
+  }
+
+  /**
+   * Whether a walk can still answer for the open tabs: it is recent, no id has
+   * been refused since it began, and each saved tab is the one it began with.
+   */
+  function stillCovers(walk: NonNullable<typeof joinableWalk>): boolean {
+    return (
+      Date.now() - walk.startedAt < MAX_JOIN_AGE_MS &&
+      walk.refusals === refusals &&
+      workflows.openWorkflows.every(
+        (workflow) =>
+          workflow.isTemporary || walk.saved.get(workflow.path) === workflow
+      )
+    )
+  }
+
+  /**
+   * Restarting a walk that is still paging a large library can push it past the
+   * pre-send wait, so a send waits for one that still covers its tabs.
+   */
+  async function cloudWorkflowListingForSend(): Promise<CloudWorkflowRefreshOutcome> {
+    const walk = joinableWalk
+    if (walk && stillCovers(walk)) {
+      // Coverage is judged again: tabs and refusals can change during the wait.
+      if ((await walk.run) === 'complete' && stillCovers(walk))
+        return 'complete'
+      // Another caller may have replaced it already; do not abort that walk.
+      const newer = joinableWalk
+      if (newer && newer !== walk && stillCovers(newer)) {
+        const outcome = await newer.run
+        if (outcome !== 'complete' || stillCovers(newer)) return outcome
+      }
+    }
+    return refreshCloudWorkflowListing()
   }
 
   // Closing the panel cancels its page walk. Known identities stay as they are.
@@ -162,6 +221,8 @@ export function useAgentWorkflowResolver({
    * refused id back to the next turn however often the binding is released.
    */
   function forgetCloudWorkflowId(workflowId: string): void {
+    // A walk already running may still list the refused id.
+    refusals++
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
   }
 
@@ -464,6 +525,7 @@ export function useAgentWorkflowResolver({
   return {
     refreshCloudWorkflowIds,
     refreshCloudWorkflowListing,
+    cloudWorkflowListingForSend,
     forgetCloudWorkflowId,
     cloudIdFor,
     authoritativeCloudIdFor,

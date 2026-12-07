@@ -11,6 +11,7 @@ import CheckoutEnding from '@/components/fullPage/CheckoutEnding.vue'
 import type { CheckoutCharge } from '@/components/fullPage/CheckoutPaymentColumn.vue'
 import CheckoutPaymentColumn from '@/components/fullPage/CheckoutPaymentColumn.vue'
 import CheckoutSummaryColumn from '@/components/fullPage/CheckoutSummaryColumn.vue'
+import CarriedBalanceCheckout from '@/components/fullPage/CarriedBalanceCheckout.vue'
 import HostedMethodsOption from '@/components/fullPage/HostedMethodsOption.vue'
 import { useFullPageTopup } from '@/composables/useFullPageTopup'
 import { useBillingWebStripeKey } from '@/config/stripeKey'
@@ -37,6 +38,8 @@ const {
   offersHostedMethods,
   canPayHosted,
   payWithHostedMethods,
+  offersCarriedBalanceCheckout,
+  payCarriedBalanceCheckout,
   reopening,
   continueVerification,
   onPaymentPhase,
@@ -69,6 +72,33 @@ const ledger = computed(() => {
 })
 
 const ending = computed(() => endingOf(page.value))
+
+const recoveryColumn = computed(() =>
+  offersCarriedBalanceCheckout.value ? CarriedBalanceCheckout : null
+)
+const carriedBalanceCheckoutError = computed(() => {
+  if (page.value.kind !== 'capture') return undefined
+  const outcome = page.value.outcome
+  return outcome?.kind === 'processing_error' && 'code' in outcome
+    ? outcome
+    : undefined
+})
+const paymentPage = computed(() => {
+  if (recoveryColumn.value) return undefined
+  const current = page.value
+  return current.kind === 'resolving' ||
+    current.kind === 'capture' ||
+    current.kind === 'waiting'
+    ? current
+    : undefined
+})
+const autoTopUpPage = computed(() =>
+  !recoveryColumn.value &&
+  autoTopUpPaysHosted.value &&
+  page.value.kind === 'capture'
+    ? page.value
+    : undefined
+)
 
 const publishableKey = computed(() => stripeKey.value ?? '')
 
@@ -112,22 +142,22 @@ function openBillingSettings() {
     <h1 class="sr-only">{{ t('hosted.title.checkout') }}</h1>
     <div class="flex min-h-full flex-col lg:flex-row">
       <CheckoutSummaryColumn :ledger :locked @back="goBack" />
+      <component
+        :is="recoveryColumn"
+        :can-pay="canPayHosted"
+        :outcome="carriedBalanceCheckoutError"
+        @pay="payCarriedBalanceCheckout"
+      />
       <AutoTopUpCheckoutColumn
-        v-if="
-          autoTopUpConsent && autoTopUpPaysHosted && page.kind === 'capture'
-        "
-        :page
+        v-if="autoTopUpConsent && autoTopUpPage"
+        :page="autoTopUpPage"
         :consent="autoTopUpConsent"
         :can-pay="canPay"
         @pay="pay(undefined)"
       />
       <CheckoutPaymentColumn
-        v-else-if="
-          page.kind === 'resolving' ||
-          page.kind === 'capture' ||
-          page.kind === 'waiting'
-        "
-        :page
+        v-else-if="paymentPage"
+        :page="paymentPage"
         :charge
         :publishable-key="publishableKey"
         :can-pay="canPay"

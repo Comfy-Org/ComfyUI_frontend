@@ -29,6 +29,7 @@ import type {
   FetchStatusRetryMetadata,
   FetchTimeoutMetadata,
   ImageLoadFailureMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   TelemetryProvider,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
@@ -99,6 +100,15 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
 
   trackAgentTargetUnavailable(metadata: AgentTargetUnavailableMetadata): void {
     datadogRum.addAction(TelemetryEvents.AGENT_TARGET_UNAVAILABLE, metadata)
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    datadogRum.addAction(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
+    )
   }
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
