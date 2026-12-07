@@ -2471,8 +2471,10 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     })
 
     it('clears when a job queued after it starts', () => {
-      const errorStore = refuseRunAt(100)
       storeVisibleJob('job-2', 200)
+      const errorStore = refuseRunAt(100)
+      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
+      expect(errorStore.isErrorOverlayOpen).toBe(true)
 
       fire('execution_start', { prompt_id: 'job-2', timestamp: 0 })
 
