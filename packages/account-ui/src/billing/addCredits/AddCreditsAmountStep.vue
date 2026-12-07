@@ -174,7 +174,6 @@ const {
   bounds: AddCreditsBounds
   negativeBalanceCredits?: number
   planLine?: AddCreditsPlanLine
-  /** Shows a Choose a plan action in the plan callout; the host opens its plans on `choosePlan`. */
   offersPlan?: boolean
   supportUrl: string
   translate: AddCreditsTranslate

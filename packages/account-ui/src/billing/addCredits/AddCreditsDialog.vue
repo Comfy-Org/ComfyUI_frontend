@@ -209,7 +209,6 @@ const {
   quoteScope?: string
   pendingTopup?: AddCreditsPendingTopup
   planLine?: AddCreditsPlanLine
-  /** Shows Choose a plan next to the plan line; the host opens its plans on `choosePlan`. */
   offersPlan?: boolean
   autoTopUp?: AddCreditsAutoTopUpOffer
   billingUrl?: string
