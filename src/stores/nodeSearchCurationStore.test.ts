@@ -9,6 +9,7 @@ describe('useNodeSearchCurationStore', () => {
 
     expect(store.getTierShift('OpenAIGPTImageNodeV2')).toBe(2)
     expect(store.getTierShift('OpenAIGPTImageNodeV3')).toBe(0)
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('returns no tier shift for prototype keys', () => {

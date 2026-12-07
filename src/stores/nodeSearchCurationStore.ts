@@ -33,7 +33,7 @@ function normalizeQuery(query: string): string {
 export const useNodeSearchCurationStore = defineStore(
   'nodeSearchCuration',
   () => {
-    const curation = ref(zNodeSearchCuration.parse(shippedCuration))
+    const curation = ref(zNodeSearchCuration.parse({}))
 
     function setCuration(raw: unknown): boolean {
       const parsed = zNodeSearchCuration.safeParse(raw)
@@ -61,6 +61,8 @@ export const useNodeSearchCurationStore = defineStore(
         .filter((pin) => normalizeQuery(pin.query) === normalized)
         .flatMap((pin) => pin.nodes)
     }
+
+    setCuration(shippedCuration)
 
     return { setCuration, getTierShift, getPinnedNodeNames }
   }

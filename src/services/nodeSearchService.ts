@@ -122,6 +122,7 @@ export class NodeSearchService {
     pinnedNames: string[],
     matchedNodes: ComfyNodeDefImpl[]
   ): ComfyNodeDefImpl[] {
+    if (pinnedNames.length === 0) return matchedNodes
     const matchedNames = new Set(matchedNodes.map((node) => node.name))
     const unmatchedPins = this.nodeFuseSearch.data.filter(
       (node) => pinnedNames.includes(node.name) && !matchedNames.has(node.name)
