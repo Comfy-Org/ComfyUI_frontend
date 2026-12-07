@@ -60,7 +60,6 @@ describe('core extensions', () => {
       'Comfy.RerouteNode',
       'Comfy.SaveImageExtraOutput',
       'Comfy.SelectionBorder',
-      'Comfy.SetGetConversion',
       'Comfy.SimpleTouchSupport',
       'Comfy.SlotDefaults',
       'Comfy.AudioWidget',

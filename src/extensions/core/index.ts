@@ -30,7 +30,6 @@ import { rerouteNodeExtension } from './rerouteNode'
 import { saveImageExtraOutputExtension } from './saveImageExtraOutput'
 import { saveTextExtension } from './saveText'
 import { selectionBorderExtension } from './selectionBorder'
-import { setGetConversionExtension } from './setGetConversion'
 import { simpleTouchSupportExtension } from './simpleTouchSupport'
 import { slotDefaultsExtension } from './slotDefaults'
 import {
@@ -67,7 +66,6 @@ const baseCoreExtensions: ComfyExtension[] = [
   rerouteNodeExtension,
   saveImageExtraOutputExtension,
   selectionBorderExtension,
-  setGetConversionExtension,
   simpleTouchSupportExtension,
   slotDefaultsExtension,
   audioWidgetExtension,
