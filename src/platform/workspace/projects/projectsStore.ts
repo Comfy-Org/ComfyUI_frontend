@@ -50,6 +50,7 @@ export const useProjectsStore = defineStore('projects', () => {
     () => workspaceStore.activeWorkspaceId,
     () => {
       latestRequest++
+      unavailableFor = null
       reset()
     },
     { flush: 'sync' }

@@ -162,6 +162,10 @@ describe('useProjectsStore across requests and workspaces', () => {
     await store.load()
     expect(projectsApi.list).toHaveBeenCalledOnce()
     expect(store.available).toBe(true)
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    await store.load()
+    expect(projectsApi.list).toHaveBeenCalledTimes(2)
   })
 
   it('is unavailable again after a workspace switch until the server answers', async () => {
