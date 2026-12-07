@@ -6,7 +6,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -29,7 +29,10 @@ import { useDialogService } from '@/services/dialogService'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
+import type {
+  UserFile,
+  UserFileSaveOptions
+} from '@/platform/workflow/management/stores/userFile'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 

@@ -43,7 +43,7 @@
       "checks": [
         "src/core/graph/clipboard/workflowToClipboardItems.test.ts",
         "src/core/graph/clipboard/workflowToClipboardItems.integration.test.ts",
-        "src/platform/workflow/core/services/workflowService.test.ts",
+        "src/platform/workflow/management/services/workflowService.test.ts",
         "src/extensions/core/groupNode.test.ts",
         "src/extensions/core/nodeTemplates.test.ts"
       ]

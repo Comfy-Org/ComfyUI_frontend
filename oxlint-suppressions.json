@@ -139,11 +139,6 @@
       "count": 1
     }
   },
-  "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 2
-    }
-  },
   "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 3
@@ -900,12 +895,22 @@
       "count": 2
     }
   },
-  "src/platform/workflow/core/services/workflowService.ts": {
+  "src/platform/workflow/management/components/sidebar/BaseWorkflowsSidebarTab.test.ts": {
+    "comfy/no-unread-hoisted-mock-state": {
+      "count": 2
+    }
+  },
+  "src/platform/workflow/management/services/workflowService.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
     }
   },
   "src/platform/workflow/management/stores/comfyWorkflow.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    }
+  },
+  "src/platform/workflow/management/stores/userFile.ts": {
     "comfy/no-new-error-throw": {
       "count": 3
     }
@@ -1312,11 +1317,6 @@
   "src/stores/systemStatsStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 1
-    }
-  },
-  "src/stores/userFileStore.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
     }
   },
   "src/types/extensionTypes.ts": {

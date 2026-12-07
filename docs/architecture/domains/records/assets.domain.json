@@ -149,6 +149,10 @@
         "src/platform/assets/integration/useModelLibrarySidebarTab.test.ts",
         "src/platform/assets/composables/useMediaAssetActions.test.ts"
       ]
+    },
+    {
+      "name": "Workflows extracted from job outputs and asset metadata reopen as documents",
+      "checks": ["src/platform/assets/utils/workflowExtractionUtil.test.ts"]
     }
   ],
   "adrs": [

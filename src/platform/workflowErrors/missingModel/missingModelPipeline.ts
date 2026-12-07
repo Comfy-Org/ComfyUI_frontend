@@ -16,7 +16,7 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
+import { updatePendingWarnings } from '@/platform/workflow/management/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'

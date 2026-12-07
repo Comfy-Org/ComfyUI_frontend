@@ -71,13 +71,13 @@ import {
   extractFilesFromDragEvent,
   isUriOnlyDrop
 } from '@/platform/assets/integration/assetDrop'
-import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { restoreDynamicGroupInputs } from '@/core/graph/widgets/restoreDynamicGroupInputs'
+import { updatePendingWarnings } from '@/platform/workflow/management/utils/pendingWarnings'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import {
   getDefaultWorkflow,
   initDefaultWorkflow
-} from '@/platform/workflow/core/services/defaultWorkflowService'
+} from '@/platform/workflow/management/services/defaultWorkflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore
@@ -153,7 +153,7 @@ import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplaceme
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
+import { presentRootGraph } from '@/platform/workflow/management/services/presentRootGraph'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type {

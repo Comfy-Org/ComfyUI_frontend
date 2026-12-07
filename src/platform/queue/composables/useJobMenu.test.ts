@@ -16,7 +16,7 @@ import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -58,7 +58,7 @@ vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
 
 let settingStoreMock: ReturnType<typeof useSettingStore>
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 let workflowStoreMock: ReturnType<typeof useWorkflowStore>
 

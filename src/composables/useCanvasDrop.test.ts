@@ -8,7 +8,7 @@ import { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowSto
 import { app } from '@/scripts/app'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { ComfyModelDef } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -28,7 +28,7 @@ vi.mock<unknown>(
   })
 )
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/services/litegraphService'))
 vi.mock(import('@/scripts/app'))
 

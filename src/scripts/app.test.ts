@@ -60,8 +60,8 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { getDefaultWorkflow } from '@/platform/workflow/management/services/defaultWorkflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -218,10 +218,13 @@ vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111
 }))
 
-vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
-  spy: true
-})
-vi.mock(import('@/platform/workflow/core/services/workflowService'), {
+vi.mock(
+  import('@/platform/workflow/management/services/defaultWorkflowService'),
+  {
+    spy: true
+  }
+)
+vi.mock(import('@/platform/workflow/management/services/workflowService'), {
   spy: true
 })
 

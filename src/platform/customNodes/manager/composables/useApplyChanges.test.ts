@@ -5,10 +5,10 @@ import { useApplyChanges } from '@/platform/customNodes/manager/composables/useA
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { api } from '@/scripts/api'
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/platform/customNodes/manager/services/comfyManagerService'), {
   spy: true
 })

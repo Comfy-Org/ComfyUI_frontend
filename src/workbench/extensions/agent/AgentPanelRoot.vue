@@ -57,7 +57,7 @@ import {
   readWorkflowDraftLineage,
   useWorkflowService,
   writeWorkflowDraftLineage
-} from '@/platform/workflow/core/services/workflowService'
+} from '@/platform/workflow/management/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -90,7 +90,7 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { createToastId } from '@/types/toastId'

@@ -28,7 +28,7 @@ import {
 import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -40,7 +40,7 @@ import { useWorkflowLinkUrlLoader } from './useWorkflowLinkUrlLoader'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@comfyorg/telemetry'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/platform/workspace/composables/useDeploymentUrlLoader'))
 vi.mock(import('@/platform/workspace/composables/useWorkspaceUrlLoader'))
 vi.mock(import('@/platform/account/composables/useInviteUrlLoader'))

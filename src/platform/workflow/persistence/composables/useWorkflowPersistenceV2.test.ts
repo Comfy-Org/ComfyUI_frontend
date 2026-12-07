@@ -48,7 +48,7 @@ vi.mock(
 const openWorkflowMock = vi.fn()
 const loadBlankWorkflowMock = vi.fn()
 vi.mock<unknown>(
-  import('@/platform/workflow/core/services/workflowService'),
+  import('@/platform/workflow/management/services/workflowService'),
   () => ({
     useWorkflowService: () => ({
       openWorkflow: openWorkflowMock,

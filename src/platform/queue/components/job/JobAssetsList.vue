@@ -153,7 +153,7 @@ import {
   isActiveJobState
 } from '@/platform/queue/presentation/queueDisplay'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 
 import { buildVirtualJobRows } from './buildVirtualJobRows'
 import type { VirtualJobRow } from './buildVirtualJobRows'

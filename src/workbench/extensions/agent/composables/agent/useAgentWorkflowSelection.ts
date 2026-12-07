@@ -10,8 +10,8 @@ import type {
   AgentTargetUnavailableCause,
   AgentWorkflowBindSource
 } from '@comfyorg/telemetry/types'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 

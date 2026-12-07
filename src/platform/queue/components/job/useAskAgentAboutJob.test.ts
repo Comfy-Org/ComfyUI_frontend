@@ -5,7 +5,7 @@ import type {
   ComfyWorkflow,
   LoadedComfyWorkflow
 } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
@@ -24,7 +24,7 @@ const port = vi.hoisted(() => ({
 vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
   useAskAgentPort: () => port as never
 }))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/services/dialogService'))
 const getJobWorkflowMock = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/platform/queue/services/jobOutputCache'), () => ({
