@@ -127,6 +127,41 @@ export const useWorkflowTemplatesStore = defineStore(
       catalogTemplates.value = next
     }
 
+    const englishCatalogTemplates = shallowRef(
+      new Map<string, EnhancedTemplate>()
+    )
+
+    const englishNamesInFlight = new Set<string>()
+
+    async function resolveEnglishTemplates(names: readonly string[]) {
+      const source = useCatalogTemplateSource()
+      const missing = [...new Set(names)]
+        .filter(
+          (name) =>
+            !englishCatalogTemplates.value.has(name) &&
+            !englishNamesInFlight.has(name)
+        )
+        .slice(0, MAX_NAMES_PER_REQUEST)
+      if (
+        missing.length === 0 ||
+        source.source() !== 'catalog' ||
+        toCatalogLocale(i18n.global.locale.value) === 'en'
+      )
+        return
+      for (const name of missing) englishNamesInFlight.add(name)
+      const result = await fetchCatalogTemplatePage(
+        { name: missing },
+        'en',
+        new AbortController().signal
+      )
+      for (const name of missing) englishNamesInFlight.delete(name)
+      if (!result.ok) return
+      const next = new Map(englishCatalogTemplates.value)
+      for (const item of result.value.items)
+        next.set(item.name, toCatalogTemplateInfo(item))
+      englishCatalogTemplates.value = next
+    }
+
     async function resolveTemplatesByName(names: readonly string[]) {
       const source = useCatalogTemplateSource()
       const missing = [...new Set(names)].filter(
@@ -483,6 +518,9 @@ export const useWorkflowTemplatesStore = defineStore(
       return items
     })
 
+    let staticIndexRequested = false
+    const loadingStaticTemplates = ref(false)
+
     function resolveCategoryId(
       categoryId: string,
       sidebar: (NavItemData | NavGroupData)[] = navGroupedTemplates.value
@@ -496,16 +534,21 @@ export const useWorkflowTemplatesStore = defineStore(
 
     async function fetchCoreTemplates() {
       const locale = i18n.global.locale.value
+      const useStatic = useCatalogTemplateSource().source() === 'static'
+      if (useStatic) staticIndexRequested = true
       const [coreResult, englishResult, logoIndexResult] = await Promise.all([
-        api.getCoreWorkflowTemplates(locale),
-        isCloud && locale !== 'en'
+        useStatic ? api.getCoreWorkflowTemplates(locale) : Promise.resolve([]),
+        useStatic && isCloud && locale !== 'en'
           ? api.getCoreWorkflowTemplates('en')
           : Promise.resolve([]),
         fetchLogoIndex()
       ])
 
-      coreTemplates.value = coreResult
-      englishTemplates.value = englishResult
+      if (useStatic) {
+        staticIndexRequested = coreResult.length > 0
+        coreTemplates.value = coreResult
+        englishTemplates.value = englishResult
+      }
       logoIndex.value = logoIndexResult
 
       const coreNames = coreTemplates.value.flatMap((category) =>
@@ -521,9 +564,28 @@ export const useWorkflowTemplatesStore = defineStore(
           customTemplates.value = await api.getWorkflowTemplates()
           await fetchCoreTemplates()
           isLoaded.value = true
+        } else {
+          await loadStaticTemplates()
         }
       } catch (error) {
         console.error('Error fetching workflow templates:', error)
+      }
+    }
+
+    async function loadStaticTemplates() {
+      if (
+        staticIndexRequested ||
+        useCatalogTemplateSource().source() !== 'static'
+      )
+        return
+      loadingStaticTemplates.value = true
+      try {
+        await fetchCoreTemplates()
+      } catch (error) {
+        staticIndexRequested = false
+        console.error('Error loading the static template list:', error)
+      } finally {
+        loadingStaticTemplates.value = false
       }
     }
 
@@ -582,6 +644,17 @@ export const useWorkflowTemplatesStore = defineStore(
       models?: string[]
       license?: string
     } | null {
+      const englishCatalogTemplate =
+        englishCatalogTemplates.value.get(templateName)
+      if (englishCatalogTemplate) {
+        return {
+          tags: englishCatalogTemplate.tags,
+          category: englishCatalogTemplate.category,
+          useCase: englishCatalogTemplate.useCase,
+          models: englishCatalogTemplate.models,
+          license: englishCatalogTemplate.license
+        }
+      }
       if (englishTemplates.value.length === 0) {
         return null
       }
@@ -624,7 +697,10 @@ export const useWorkflowTemplatesStore = defineStore(
       getDefaultTemplate,
       isKnownTemplateName,
       rememberCatalogTemplates,
-      resolveTemplatesByName
+      resolveTemplatesByName,
+      resolveEnglishTemplates,
+      loadStaticTemplates,
+      loadingStaticTemplates
     }
   }
 )
