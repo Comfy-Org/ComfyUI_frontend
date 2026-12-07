@@ -2675,7 +2675,6 @@ export class LGraphNode
    * @returns if found the object contains { input|output: slot object, slot: number, link_pos: [x,y] }
    */
   getSlotInPosition(x: number, y: number): IFoundSlot | null {
-    // search for inputs
     const { inputs, outputs } = this
 
     for (const [i, input] of inputs.entries()) {
@@ -4041,9 +4040,6 @@ export class LGraphNode
 
     for (const [slotIndex, slot] of this._concreteInputs.entries()) {
       if (!slot) continue
-      // Unrecognized nodes (Nodes with error) has inputs but no widgets. Treat
-      // converted inputs as normal inputs.
-      /** Widget input slots are handled in {@link layoutWidgetInputSlots} */
       if (this.widgets?.length && isWidgetInputSlot(slot)) continue
       if (isHiddenAutogrowGroupInput(this, slot)) continue
 
@@ -4117,15 +4113,9 @@ export class LGraphNode
       const isValidTarget = fromSlot && slot.isValidTarget(fromSlot)
       const isMouseOverSlot = this._isMouseOverSlot(slot)
 
-      // change opacity of incompatible slots when dragging a connection
       const isValid = !fromSlot || isValidTarget
       const highlight = isValid && isMouseOverSlot
 
-      // Show slot if it's not a widget input slot
-      // or if it's a widget input slot and satisfies one of the following:
-      // - the mouse is over the widget
-      // - the slot is valid during link drop
-      // - the slot is connected
       if (
         isMouseOverSlot ||
         isValidTarget ||
