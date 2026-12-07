@@ -16,6 +16,7 @@ type ComfyPageHost = ComfyPageCore & {
   readonly canvasOps: CanvasHelper
   readonly nodeOps: {
     getNodeRefsByTitle(title: string): Promise<NodeReference[]>
+    fillLegacyWidgetDialog(value: string): Promise<void>
     getNodeRefById(id: string): Promise<NodeReference>
   }
   readonly contextMenu: ContextMenu
@@ -272,6 +273,20 @@ class NodeWidgetReference {
     const pos = await this.getPosition()
     await this.node.comfyPage.page.mouse.click(pos.x, pos.y)
     await this.node.comfyPage.nextFrame()
+  }
+
+  async fillNumber(value: number, name?: string) {
+    const { comfyPage } = this.node
+    if (comfyPage.isVueNodes) {
+      const input = comfyPage.vueNodes
+        .getNodeLocator(String(this.node.id))
+        .getByRole('spinbutton', { name, exact: true })
+      await input.fill(String(value))
+      await input.press('Tab')
+    } else {
+      await this.click()
+      await comfyPage.nodeOps.fillLegacyWidgetDialog(String(value))
+    }
   }
 
   async dragHorizontal(delta: number) {
