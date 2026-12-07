@@ -5372,6 +5372,8 @@
       "text": "Text",
       "video": "Video"
     },
+    "loadingMore": "Loading more assets",
+    "loadMoreFailed": "Could not load more assets",
     "openAsWorkflow": "Open as workflow",
     "savedIn": "Saved in",
     "zoom": "Zoom",

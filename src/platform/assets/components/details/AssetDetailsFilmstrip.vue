@@ -30,6 +30,35 @@
         />
       </Button>
     </li>
+    <li v-if="moreStatus !== 'idle'" class="shrink-0">
+      <div
+        role="status"
+        :aria-label="
+          $t(
+            moreStatus === 'loading'
+              ? 'assetDetails.loadingMore'
+              : 'assetDetails.loadMoreFailed'
+          )
+        "
+        :title="
+          moreStatus === 'failed'
+            ? $t('assetDetails.loadMoreFailed')
+            : undefined
+        "
+        class="flex size-13 items-center justify-center rounded-lg text-muted-foreground"
+      >
+        <i
+          :class="
+            cn(
+              'size-5',
+              moreStatus === 'loading'
+                ? 'icon-[lucide--loader-circle] animate-spin'
+                : 'icon-[lucide--triangle-alert]'
+            )
+          "
+        />
+      </div>
+    </li>
   </ul>
 </template>
 
@@ -41,12 +70,18 @@ import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/format
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
+import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 
-const { assets, index } = defineProps<{
+const {
+  assets,
+  index,
+  moreStatus = 'idle'
+} = defineProps<{
   assets: readonly AssetItem[]
   index: number
+  moreStatus?: MoreAssetsStatus
 }>()
 
 const emit = defineEmits<{

@@ -304,6 +304,48 @@ describe('useAssetDetails', () => {
       expect(more.loadMore).toHaveBeenCalledOnce()
     })
 
+    it('says it is loading until the page arrives', async () => {
+      const list = shallowRef(assetsNamed('n', 5))
+      let arrive!: (loaded: boolean) => void
+      const arrived = new Promise<boolean>((resolve) => (arrive = resolve))
+      const more = { hasMore: ref(true), loadMore: () => arrived }
+      const details = useAssetDetails(list, false, more)
+      expect(details.moreStatus.value).toBe('idle')
+
+      details.open(list.value[4])
+      await flushPromises()
+      expect(details.moreStatus.value).toBe('loading')
+
+      more.hasMore.value = false
+      arrive(true)
+      await flushPromises()
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
+    it('says so when a load fails, until the modal closes', async () => {
+      const { list, details } = paged(30)
+
+      details.open(list.value[29])
+      await flushPromises()
+      expect(details.moreStatus.value).toBe('failed')
+
+      details.close()
+      await flushPromises()
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
+    it('forgets a failure once the list changes', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await flushPromises()
+      more.hasMore.value = false
+
+      list.value = [...list.value, ...assetsNamed('late', 30)]
+      await flushPromises()
+
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
     it('loads nothing when there are no more pages', async () => {
       const { list, more, details } = paged(5, [30], false)
 

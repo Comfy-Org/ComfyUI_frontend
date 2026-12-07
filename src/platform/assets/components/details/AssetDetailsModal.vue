@@ -46,6 +46,7 @@
               <AssetDetailsFilmstrip
                 :assets
                 :index
+                :more-status
                 @select="emit('select', $event)"
               />
             </div>
@@ -103,6 +104,7 @@ import AssetDetailsInfoPanel from '@/platform/assets/components/details/AssetDet
 import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
 import AssetDetailsToolSlot from '@/platform/assets/components/details/AssetDetailsToolSlot.vue'
 import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDetailsZoomMenu.vue'
+import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
@@ -136,7 +138,8 @@ const RESULT_VIEWERS = new Map<AssetViewerKind, Component>([
 const {
   asset,
   assets,
-  canDelete = false
+  canDelete = false,
+  moreStatus = 'idle'
 } = defineProps<{
   /** The open asset; the modal is closed while there is none. */
   asset: AssetItem | undefined
@@ -144,6 +147,7 @@ const {
   assets: readonly AssetItem[]
   index: number
   canDelete?: boolean
+  moreStatus?: MoreAssetsStatus
 }>()
 
 const emit = defineEmits<{

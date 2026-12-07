@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
+import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
@@ -44,6 +45,8 @@ const i18n = createI18n({
         openAsWorkflow: 'Open as workflow',
         savedIn: 'Saved in',
         filmstrip: 'Assets in this list',
+        loadingMore: 'Loading more assets',
+        loadMoreFailed: 'Could not load more assets',
         fit: 'Fit',
         zoom: 'Zoom',
         zoomLevel: 'Zoom: {level}'
@@ -80,7 +83,11 @@ const previewStub = (testId: string) => ({
   template: `<div data-testid="${testId}">{{ src }}</div>`
 })
 
-async function renderModal(open: AssetItem | undefined, list = assets) {
+async function renderModal(
+  open: AssetItem | undefined,
+  list = assets,
+  moreStatus?: MoreAssetsStatus
+) {
   const onClose = vi.fn()
   const onStep = vi.fn()
   const onSelect = vi.fn()
@@ -90,6 +97,7 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
       asset: open,
       assets: list,
       index: open ? list.indexOf(open) : -1,
+      moreStatus,
       onClose,
       onStep,
       onSelect,
@@ -201,6 +209,27 @@ describe('AssetDetailsModal', () => {
     await userEvent.click(filmstrip.getByRole('button', { name: 'voice.flac' }))
 
     expect(onSelect).toHaveBeenCalledWith(audio)
+  })
+
+  it.for([
+    { moreStatus: 'loading' as const, label: 'Loading more assets' },
+    { moreStatus: 'failed' as const, label: 'Could not load more assets' }
+  ])(
+    'ends the filmstrip with "$label" while more assets are $moreStatus',
+    async ({ moreStatus, label }) => {
+      await renderModal(image, assets, moreStatus)
+      const filmstrip = within(
+        screen.getByRole('list', { name: 'Assets in this list' })
+      )
+
+      expect(filmstrip.getByRole('status', { name: label })).toBeVisible()
+    }
+  )
+
+  it('ends the filmstrip with the last asset when nothing is loading', async () => {
+    await renderModal(image)
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it.for([

@@ -1,9 +1,12 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { MaybeRefOrGetter } from 'vue'
-import { computed, shallowRef, toValue, watch } from 'vue'
+import { computed, ref, shallowRef, toValue, watch } from 'vue'
 
 const LOAD_MORE_WITHIN = 10
 const MAX_PAGES_ADDING_NOTHING = 5
+
+/** Whether a further page of the list is on its way, or the last try failed. */
+export type MoreAssetsStatus = 'idle' | 'loading' | 'failed'
 
 interface MoreAssets {
   hasMore: MaybeRefOrGetter<boolean>
@@ -61,7 +64,7 @@ export function useAssetDetails(
     }
   )
 
-  let loadingMore = false
+  const moreStatus = ref<MoreAssetsStatus>('idle')
 
   function isNearEnd(hasMore: boolean) {
     const afterOpen = toValue(assets).length - 1 - index.value
@@ -69,28 +72,33 @@ export function useAssetDetails(
   }
 
   async function loadWhileNearEnd() {
-    if (!more || loadingMore) return
-    loadingMore = true
-    try {
-      let pagesAddingNothing = 0
-      while (
-        pagesAddingNothing < MAX_PAGES_ADDING_NOTHING &&
-        isNearEnd(toValue(more.hasMore))
-      ) {
-        const before = toValue(assets).length
-        if (!(await more.loadMore())) return
-        const grew = toValue(assets).length > before
-        pagesAddingNothing = grew ? 0 : pagesAddingNothing + 1
+    if (!more || moreStatus.value === 'loading') return
+    let pagesAddingNothing = 0
+    while (
+      pagesAddingNothing < MAX_PAGES_ADDING_NOTHING &&
+      isNearEnd(toValue(more.hasMore))
+    ) {
+      moreStatus.value = 'loading'
+      const before = toValue(assets).length
+      if (!(await more.loadMore())) {
+        moreStatus.value = openAsset.value ? 'failed' : 'idle'
+        return
       }
-    } finally {
-      loadingMore = false
+      const grew = toValue(assets).length > before
+      pagesAddingNothing = grew ? 0 : pagesAddingNothing + 1
     }
+    moreStatus.value = 'idle'
   }
 
   if (more) {
     watch(
       [index, () => toValue(assets).length, () => toValue(more.hasMore)],
-      () => void loadWhileNearEnd()
+      ([current, length], [, lengthBefore]) => {
+        const failureIsStale = current === -1 || length !== lengthBefore
+        if (moreStatus.value === 'failed' && failureIsStale)
+          moreStatus.value = 'idle'
+        void loadWhileNearEnd()
+      }
     )
   }
 
@@ -136,5 +144,5 @@ export function useAssetDetails(
     else if (next === list.length) void loadWhileNearEnd()
   }
 
-  return { asset, index, open, close, step, leave }
+  return { asset, index, moreStatus, open, close, step, leave }
 }

@@ -120,6 +120,7 @@
     :asset="assetDetails.asset.value"
     :assets="detailsAssets"
     :index="assetDetails.index.value"
+    :more-status="assetDetails.moreStatus.value"
     :can-delete="canDeleteOpenAsset"
     @close="assetDetails.close"
     @step="assetDetails.step"
