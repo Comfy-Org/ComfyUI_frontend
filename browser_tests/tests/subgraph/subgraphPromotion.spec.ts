@@ -115,130 +115,117 @@ test.describe(
         test.describe('with the top menu', () => {
           test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Top' } })
 
+          async function promoteHiddenAdvancedWidget(comfyPage: ComfyPage) {
+            await comfyPage.nodeOps.clearGraph()
+            await comfyPage.nodeOps.waitForGraphNodes(0)
+            await comfyPage.settings.setSetting(
+              'Comfy.Node.AlwaysShowAdvancedWidgets',
+              false
+            )
+
+            const hostId =
+              await test.step('Convert a node with hidden advanced widgets to a subgraph', async () => {
+                const node = await comfyPage.nodeOps.addNode(
+                  'ModelSamplingFlux',
+                  {},
+                  { x: 500, y: 200 }
+                )
+                await expect(
+                  comfyPage.vueNodes.getNodeLocator(String(node.id))
+                ).toBeVisible()
+                await node.click('title')
+                return String((await node.convertToSubgraph()).id)
+              })
+
+            await test.step('Promote an advanced interior widget', async () => {
+              await comfyPage.vueNodes.enterSubgraph(hostId)
+              const interiorNode =
+                comfyPage.vueNodes.getNodeByTitle('ModelSamplingFlux')
+              await interiorNode
+                .getByText('Show advanced inputs', { exact: true })
+                .click()
+              await comfyPage.subgraph.promoteWidget(interiorNode, 'max_shift')
+              await comfyPage.subgraph.exitViaBreadcrumb()
+            })
+
+            return hostId
+          }
+
+          function promotedMaxShift(comfyPage: ComfyPage, hostId: string) {
+            return comfyPage.vueNodes
+              .getNodeLocator(hostId)
+              .getByRole('spinbutton', { name: 'max_shift', exact: true })
+          }
+
           test(
             'Promoted advanced widget remains visible when global advanced widgets are disabled',
             { tag: ['@node', '@slow'] },
             async ({ comfyPage }) => {
-              const settingId = 'Comfy.Node.AlwaysShowAdvancedWidgets'
-              const parentValue = '2.25'
+              test.slow()
+              const hostId = await promoteHiddenAdvancedWidget(comfyPage)
+              const input = promotedMaxShift(comfyPage, hostId)
+              await expect(input).toBeVisible()
+              await input.fill('2.25')
+              await input.press('Tab')
+              await expect(input).toHaveValue('2.25')
+            }
+          )
 
+          test(
+            'Promoted advanced widget edits persist across renderers',
+            { tag: ['@node', '@slow'] },
+            async ({ comfyPage }) => {
               test.setTimeout(120_000)
               await comfyPage.workflow.setupWorkflowsDirectory({})
-              await comfyPage.nodeOps.clearGraph()
-              await comfyPage.nodeOps.waitForGraphNodes(0)
-
-              await comfyPage.settings.setSetting(settingId, false)
-
-              const subgraphNodeId =
-                await test.step('Convert a node with hidden advanced widgets to a subgraph', async () => {
-                  const modelSamplingNode = await comfyPage.nodeOps.addNode(
-                    'ModelSamplingFlux',
-                    {},
-                    { x: 500, y: 200 }
-                  )
-                  await comfyPage.nextFrame()
-                  await expect(
-                    comfyPage.vueNodes.getNodeLocator(
-                      String(modelSamplingNode.id)
-                    )
-                  ).toBeVisible()
-
-                  await modelSamplingNode.click('title')
-                  const subgraphNode =
-                    await modelSamplingNode.convertToSubgraph()
-                  return String(subgraphNode.id)
-                })
-
-              await test.step('Promote an advanced interior widget', async () => {
-                await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
-                const interiorNode =
-                  comfyPage.vueNodes.getNodeByTitle('ModelSamplingFlux')
-                await expect(interiorNode).toBeVisible()
-                await interiorNode
-                  .getByText('Show advanced inputs', { exact: true })
-                  .click()
-                await expect(
-                  interiorNode.getByLabel('max_shift', { exact: true })
-                ).toBeVisible()
-                await comfyPage.subgraph.promoteWidget(
-                  interiorNode,
-                  'max_shift'
-                )
-                await comfyPage.subgraph.exitViaBreadcrumb()
-              })
-
-              await test.step('Edit the visible promoted widget on the host', async () => {
-                await expectPromotedWidgetNamesToContain(
-                  comfyPage,
-                  subgraphNodeId,
-                  'max_shift'
-                )
-                const promotedWidget = comfyPage.vueNodes
-                  .getNodeLocator(subgraphNodeId)
-                  .getByLabel('max_shift', { exact: true })
-                await expect(promotedWidget).toBeVisible()
-                const promotedInput = promotedWidget.getByRole('spinbutton')
-                await promotedInput.fill(parentValue)
-                await promotedInput.press('Tab')
-                await expect(promotedInput).toHaveValue(parentValue)
-              })
-
-              const host =
-                await comfyPage.nodeOps.getNodeRefById(subgraphNodeId)
-              const identity = await comfyPage.subgraph.getHostIdentity(host)
-              await comfyPage.subgraph.expectPromotedWidget(host, 'max_shift', {
-                ...identity,
-                label: 'max_shift',
-                value: Number(parentValue)
-              })
-
+              const hostId = await promoteHiddenAdvancedWidget(comfyPage)
               const workflowName =
                 'advanced-promoted-host-value-across-renderers'
-              await comfyPage.workflow.saveWorkflow(workflowName)
-              await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
-                workflowName
-              )
 
-              const restored =
-                await comfyPage.nodeOps.getNodeRefById(subgraphNodeId)
-              await comfyPage.subgraph.expectPromotedWidget(
-                restored,
-                'max_shift',
-                {
-                  ...identity,
-                  label: 'max_shift',
-                  value: Number(parentValue)
-                }
-              )
+              await test.step('Save the Vue edit and reopen the workflow', async () => {
+                const input = promotedMaxShift(comfyPage, hostId)
+                await input.fill('2.25')
+                await input.press('Tab')
+                await expect(input).toHaveValue('2.25')
+                const saved =
+                  await comfyPage.workflow.saveWorkflow(workflowName)
+                expect(
+                  saved.nodes.find((node) => String(node.id) === hostId)
+                    ?.widgets_values
+                ).toContain(2.25)
+                await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
+                  workflowName
+                )
+                await expect(promotedMaxShift(comfyPage, hostId)).toHaveValue(
+                  '2.25'
+                )
+              })
 
-              await comfyPage.menu.topbar.setVueNodesEnabled(false)
-              await fitToViewInstant(comfyPage, { zoom: 1 })
-              const liteGraphWidget =
-                await restored.getWidgetByName('max_shift')
-              expect(await liteGraphWidget.getValue()).toBe(Number(parentValue))
-              await liteGraphWidget.click()
-              await comfyPage.nodeOps.fillLegacyWidgetDialog('2.5')
-              expect(await liteGraphWidget.getValue()).toBe(2.5)
+              await test.step('Switch to LiteGraph and overwrite the saved workflow', async () => {
+                await comfyPage.menu.topbar.setVueNodesEnabled(false)
+                await fitToViewInstant(comfyPage, { zoom: 1 })
+                const host = await comfyPage.nodeOps.getNodeRefById(hostId)
+                const widget = await host.getWidgetByName('max_shift')
+                await expect.poll(() => widget.getValue()).toBe(2.25)
+                await widget.click()
+                await comfyPage.nodeOps.fillLegacyWidgetDialog('2.5')
+                await expect.poll(() => widget.getValue()).toBe(2.5)
 
-              const saveResponse = comfyPage.page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname.includes(
-                    encodeURIComponent(`workflows/${workflowName}.json`)
-                  )
-              )
-              await comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Save'])
-              expect((await saveResponse).status()).toBe(200)
-              await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
-                workflowName
-              )
-              const legacyRestored =
-                await comfyPage.nodeOps.getNodeRefById(subgraphNodeId)
-              expect(
-                await (
-                  await legacyRestored.getWidgetByName('max_shift')
-                ).getValue()
-              ).toBe(2.5)
+                const saved =
+                  await comfyPage.workflow.saveActiveWorkflow(workflowName)
+                expect(
+                  saved.nodes.find((node) => String(node.id) === hostId)
+                    ?.widgets_values
+                ).toContain(2.5)
+              })
+
+              await test.step('Reopen the workflow in LiteGraph', async () => {
+                await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
+                  workflowName
+                )
+                const host = await comfyPage.nodeOps.getNodeRefById(hostId)
+                const widget = await host.getWidgetByName('max_shift')
+                await expect.poll(() => widget.getValue()).toBe(2.5)
+              })
             }
           )
         })

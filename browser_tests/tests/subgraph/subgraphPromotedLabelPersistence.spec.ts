@@ -17,16 +17,12 @@ for (const renderer of [
         test.slow()
         await comfyPage.workflow.setupWorkflowsDirectory({})
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget'
         )
         const host = await comfyPage.nodeOps.getNodeRefById('11')
-        await host.expectPromotedWidgetCount(0)
+        await host.expectPromotedWidgetCount(1)
 
-        await test.step('Promote and edit the text widget', async () => {
-          await comfyPage.subgraph.editor.promoteWidget(host, {
-            nodeName: 'CLIP Text Encode (Prompt)',
-            widgetName: 'text'
-          })
+        await test.step('Edit the promoted text widget', async () => {
           await host.fillPromotedTextWidget(
             'text',
             'Value must not be cleared with the label'

@@ -249,13 +249,28 @@ export class WorkflowHelper {
   }
 
   async saveWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    return this.captureWorkflowSave(workflowName, () =>
+      this.comfyPage.menu.topbar.saveWorkflow(workflowName)
+    )
+  }
+
+  async saveActiveWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    return this.captureWorkflowSave(workflowName, () =>
+      this.comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Save'])
+    )
+  }
+
+  private async captureWorkflowSave(
+    workflowName: string,
+    save: () => Promise<void>
+  ): Promise<ComfyWorkflowJSON> {
     const workflowPath = `/api/userdata/${encodeURIComponent(`workflows/${workflowName}.json`)}`
     const saveResponse = this.comfyPage.page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === workflowPath &&
         response.request().method() === 'POST'
     )
-    await this.comfyPage.menu.topbar.saveWorkflow(workflowName)
+    await save()
     const response = await saveResponse
     expect(response.status()).toBe(200)
     expect(response.request().headers()['comfy-user']).toBe(this.comfyPage.id)
