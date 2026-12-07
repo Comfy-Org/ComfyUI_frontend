@@ -29,6 +29,8 @@ import type {
   AgentTargetUnavailableMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
+  AgentCompareInspectedMetadata,
+  AgentCompareMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
@@ -366,6 +368,18 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.capture(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
+  }
+
+  trackAgentCompareShown(metadata: AgentCompareMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_SHOWN, metadata)
+  }
+
+  trackAgentCompareDragged(metadata: AgentCompareMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_DRAGGED, metadata)
+  }
+
+  trackAgentCompareInspected(metadata: AgentCompareInspectedMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_INSPECTED, metadata)
   }
 
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {

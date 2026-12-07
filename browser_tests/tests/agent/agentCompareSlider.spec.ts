@@ -1,20 +1,24 @@
-import { expect } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type { AgentRunMode } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   COMPARE_THREAD_ID,
   compareMessages,
   compareThreads
 } from '@e2e/fixtures/data/agent/agentCompareSlider'
+import {
+  capturedProperties,
+  hostTelemetryFixture
+} from '@e2e/fixtures/hostTelemetryFixture'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+
+const test = mergeTests(agentTest, hostTelemetryFixture)
 
 const comparePhotos =
   './src/workbench/extensions/agent/components/agent/message/__fixtures__/compare'
@@ -26,6 +30,7 @@ test.describe(
     test.beforeEach(async ({ page, agentFlagEnabled }) => {
       await bootAgentApp(page, agentFlagEnabled, {
         objectInfo: {},
+        features: { enable_telemetry: true },
         beforeNavigate: async (page) => {
           const runMode: AgentRunMode = {
             mode: 'ask_approval',
@@ -70,8 +75,14 @@ test.describe(
     })
 
     test('compares only the paired reply image, also after a reload', async ({
-      page
+      page,
+      hostTelemetry
     }) => {
+      const shown = () =>
+        capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_SHOWN)
+      const dragged = () =>
+        capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_DRAGGED)
+      const metadata = { kind: 'upscale', surface: 'chat' }
       const panel = await new AgentPanel(page).open()
       const divider = panel.getByRole('slider', {
         name: enMessages.agent.compare.divider.replace('{name}', 'upscaled.png')
@@ -80,6 +91,8 @@ test.describe(
       await expect(divider).toHaveAttribute('aria-valuetext', '50%')
       await divider.press('ArrowRight')
       await expect(divider).toHaveAttribute('aria-valuetext', '55%')
+      await expect.poll(shown).toEqual([metadata])
+      expect(dragged()).toEqual([])
       const thumb = await divider.boundingBox()
       expect(thumb).not.toBeNull()
       if (!thumb) throw new Error('Expected the comparison divider')
@@ -98,6 +111,7 @@ test.describe(
       await page.mouse.up()
       await expect(divider).not.toHaveAttribute('aria-valuetext', '55%')
       await expect(page.getByRole('dialog')).toBeHidden()
+      await expect.poll(dragged).toEqual([metadata])
       await expect(panel.getByRole('slider')).toHaveCount(1)
       await expect(
         panel.getByRole('img', { name: 'controlled.png' })
@@ -112,6 +126,16 @@ test.describe(
       await new AgentPanel(page).open()
       await expect(divider).toBeVisible()
       await expect(panel.getByRole('slider')).toHaveCount(1)
+      for (const layer of ['before', 'after']) {
+        await expect
+          .poll(() =>
+            panel
+              .getByTestId(`reply-compare-${layer}`)
+              .evaluate((image: HTMLImageElement) => image.naturalWidth)
+          )
+          .toBeGreaterThan(0)
+      }
+      expect(shown()).toEqual([metadata])
     })
 
     test('shows an ordinary image when the reply names another workspace', async ({
@@ -147,8 +171,14 @@ test.describe(
     })
 
     test('keeps the visible comparison split when closing the zoomed inspector', async ({
-      page
+      page,
+      hostTelemetry
     }) => {
+      const inspections = () =>
+        capturedProperties(
+          hostTelemetry,
+          TelemetryEvents.AGENT_COMPARE_INSPECTED
+        )
       const panel = await new AgentPanel(page).open()
       const tileDivider = panel.getByRole('slider')
       await tileDivider.press('ArrowRight')
@@ -187,8 +217,12 @@ test.describe(
         contentType: 'image/png'
       })
 
+      expect(inspections()).toEqual([])
       await divider.press('Escape')
       await expect(dialog).toBeHidden()
+      await expect
+        .poll(inspections)
+        .toEqual([{ kind: 'upscale', surface: 'chat', max_zoom_bucket: '2-4' }])
       const tileSplit = await tileDivider.getAttribute('aria-valuetext')
       expect(Number.parseFloat(tileSplit ?? '')).toBeCloseTo(visibleSplit)
       await test.info().attach('Tile after closing the inspector', {

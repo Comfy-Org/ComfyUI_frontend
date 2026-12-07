@@ -39,7 +39,7 @@ const { afterUrl, beforeUrl, align, name } = defineProps<{
 
 const open = defineModel<boolean>('open', { default: false })
 const position = defineModel<number>('position', { default: 50 })
-const emit = defineEmits<{ unavailable: [] }>()
+const emit = defineEmits<{ unavailable: []; inspected: [maxZoom: number] }>()
 
 const { t } = useI18n()
 
@@ -56,6 +56,12 @@ const viewport = computed(() => ({
 
 const natural = ref({ width: 0, height: 0 })
 const view = ref<CompareView>({ zoom: 1, x: 0, y: 0 })
+let maxZoom = 1
+
+function setOpen(next: boolean): void {
+  if (!next && open.value) emit('inspected', maxZoom)
+  open.value = next
+}
 
 watch(
   [natural, viewport],
@@ -122,6 +128,7 @@ watch([view, natural, viewport], () => {
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  maxZoom = 1
   view.value = fittedView(natural.value, viewport.value)
   fixedDivider.value = null
 })
@@ -162,6 +169,7 @@ function setGestureView(next: CompareView): void {
     fixedDivider.value = screenPosition.value
   }
   view.value = next
+  maxZoom = Math.max(maxZoom, next.zoom)
 }
 
 function onWheel(event: WheelEvent): void {
@@ -249,7 +257,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <DialogRoot :open="open" @update:open="setOpen">
     <DialogPortal>
       <DialogOverlay class="bg-black/90" />
       <DialogContent

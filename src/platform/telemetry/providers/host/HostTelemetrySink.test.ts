@@ -246,6 +246,28 @@ describe('HostTelemetrySink', () => {
 
   it.for([
     {
+      name: TelemetryEvents.AGENT_COMPARE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' }),
+      properties: { kind: 'upscale', surface: 'chat' }
+    },
+    {
+      name: TelemetryEvents.AGENT_COMPARE_DRAGGED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' }),
+      properties: { kind: 'edit', surface: 'chat' }
+    },
+    {
+      name: TelemetryEvents.AGENT_COMPARE_INSPECTED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCompareInspected({
+          kind: 'edit',
+          surface: 'chat',
+          max_zoom_bucket: '2-4'
+        }),
+      properties: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' }
+    },
+    {
       name: TelemetryEvents.AGENT_MESSAGE_FEEDBACK,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentMessageFeedback({

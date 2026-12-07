@@ -875,6 +875,28 @@ describe('TelemetryRegistry', () => {
           registry.trackAgentPaywallShown(paywallShownMetadata)
       },
       {
+        method: 'trackAgentCompareShown',
+        expected: { kind: 'upscale', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' })
+      },
+      {
+        method: 'trackAgentCompareDragged',
+        expected: { kind: 'edit', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' })
+      },
+      {
+        method: 'trackAgentCompareInspected',
+        expected: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' },
+        invoke: (registry) =>
+          registry.trackAgentCompareInspected({
+            kind: 'edit',
+            surface: 'chat',
+            max_zoom_bucket: '2-4'
+          })
+      },
+      {
         method: 'trackAgentPaywallCtaClicked',
         expected: { ...paywallCtaMetadata },
         invoke: (registry) =>

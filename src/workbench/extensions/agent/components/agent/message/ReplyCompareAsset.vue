@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SliderRoot, SliderThumb } from 'reka-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -16,7 +16,13 @@ const { asset, beforeUrl, align, multi } = defineProps<{
   multi: boolean
 }>()
 
-const emit = defineEmits<{ inspect: []; open: []; unavailable: [] }>()
+const emit = defineEmits<{
+  inspect: []
+  open: []
+  unavailable: []
+  shown: []
+  dragged: []
+}>()
 
 const { t } = useI18n()
 
@@ -24,22 +30,42 @@ const KEY_STEP = 5
 const SINGLE_MAX_HEIGHT_REM = 20
 
 const position = defineModel<number>('position', { default: 50 })
+let dragging = false
+
+function startDrag(): void {
+  dragging = true
+}
+
+function stopDrag(): void {
+  dragging = false
+}
 const sliderValue = computed({
   get: () => [position.value],
   set: ([value]) => {
-    if (value !== undefined) position.value = value
+    if (value === undefined || value === position.value) return
+    position.value = value
+    if (dragging) emit('dragged')
   }
 })
 
 const name = computed(() => asset.label ?? asset.filename)
 
 const natural = ref({ width: 1, height: 1 })
+const beforeImage = useTemplateRef<HTMLImageElement>('beforeImage')
+const afterImage = useTemplateRef<HTMLImageElement>('afterImage')
+
+function reportShown(): void {
+  if (beforeImage.value?.naturalWidth && afterImage.value?.naturalWidth) {
+    emit('shown')
+  }
+}
 
 function readNaturalSize(event: Event): void {
   const image = event.target
   if (!(image instanceof HTMLImageElement)) return
   if (image.naturalWidth > 0 && image.naturalHeight > 0) {
     natural.value = { width: image.naturalWidth, height: image.naturalHeight }
+    reportShown()
   }
 }
 
@@ -107,6 +133,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
         class="pointer-events-none absolute inset-0 select-none"
       >
         <img
+          ref="afterImage"
           :src="asset.url"
           :alt="name"
           data-testid="reply-compare-after"
@@ -116,6 +143,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
           @error="emit('unavailable')"
         />
         <img
+          ref="beforeImage"
           :src="beforeUrl"
           alt=""
           data-testid="reply-compare-before"
@@ -127,6 +155,7 @@ function onThumbKeydown(event: KeyboardEvent): void {
             )
           "
           :style="beforeClip"
+          @load="reportShown"
           @error="emit('unavailable')"
         />
         <SliderThumb
@@ -135,6 +164,8 @@ function onThumbKeydown(event: KeyboardEvent): void {
           "
           :aria-valuetext="`${position}%`"
           class="pointer-events-auto top-0 bottom-0 z-10 flex w-6 cursor-ew-resize touch-none justify-center outline-none focus-visible:[&>span]:ring-2 focus-visible:[&>span]:ring-white"
+          @pointerdown="startDrag"
+          @lostpointercapture="stopDrag"
           @keydown="onThumbKeydown"
         >
           <span

@@ -2025,6 +2025,32 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures compare slider events and their metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' })
+      provider.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' })
+      provider.trackAgentCompareInspected({
+        kind: 'edit',
+        surface: 'chat',
+        max_zoom_bucket: '2-4'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_SHOWN,
+        { kind: 'upscale', surface: 'chat' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_DRAGGED,
+        { kind: 'edit', surface: 'chat' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_INSPECTED,
+        { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' }
+      )
+    })
+
     it('captures a close_button agent panel close through the normal queue', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

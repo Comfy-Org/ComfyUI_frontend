@@ -31,6 +31,10 @@ import {
   AGENT_TURN_COMPARE_PAIRS,
   useBoundComparePairs
 } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import {
+  trackCompareInspection,
+  trackCompareTile
+} from '@/workbench/extensions/agent/utils/compareTelemetry'
 import type {
   ReplyAsset,
   ReplyVisualAsset as ReplyVisualAssetData
@@ -478,6 +482,8 @@ function inspect(asset: ReplyVisualAssetData): void {
           :multi
           @inspect="inspectedCompareUrl = asset.url"
           @open="inspect(asset)"
+          @shown="trackCompareTile(compare.pair, 'shown')"
+          @dragged="trackCompareTile(compare.pair, 'dragged')"
           @unavailable="markCompareFailed(asset)"
         />
         <ReplyVisualAsset
@@ -526,6 +532,7 @@ function inspect(asset: ReplyVisualAssetData): void {
       :before-url="inspectedCompare.beforeUrl"
       :align="inspectedCompare.pair.align"
       :name="inspectedCompare.asset.label ?? inspectedCompare.asset.filename"
+      @inspected="trackCompareInspection(inspectedCompare.pair, $event)"
       @update:open="closeCompare"
       @unavailable="markCompareFailed(inspectedCompare.asset)"
     />
