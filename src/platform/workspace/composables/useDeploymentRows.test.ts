@@ -92,6 +92,7 @@ describe('followedUpdateOf', () => {
     deployment_id: 'dep-1',
     release_id: 'rel-1',
     release_version: 1,
+    build_id: 'build-1',
     can_start: false,
     created_at: '2026-12-07T00:00:00Z',
     status: 'ready'
@@ -120,12 +121,24 @@ describe('followedUpdateOf', () => {
       build: { ...update, previousReleaseId: null, previousVersion: null }
     },
     {
+      when: 'it moves to another Build whose versions run lower',
+      build: { ...update, buildId: 'build-2', version: 1 },
+      listed: { ...deployment, release_id: 'rel-b-5', release_version: 5 }
+    },
+    {
       when: 'the listing still shows an older release than the one it started from',
       build: { ...update, previousReleaseId: 'rel-0', previousVersion: 0 }
     }
-  ])('follows an update to a ready deployment while $when', ({ build }) => {
-    expect(followedUpdateOf(build, deployment)).toBe(build)
-  })
+  ] satisfies {
+    when: string
+    build: FollowedBuild
+    listed?: WorkspaceDeployment
+  }[])(
+    'follows an update to a ready deployment while $when',
+    ({ build, listed }) => {
+      expect(followedUpdateOf(build, listed ?? deployment)).toBe(build)
+    }
+  )
 
   it.for([
     { when: 'nothing is followed', build: null, listed: deployment },

@@ -121,7 +121,8 @@ export function followedUpdateOf(
     build.deploymentId !== deployment.deployment_id ||
     deploymentStatusTone(deployment.status) !== 'ready' ||
     deployment.release_id === build.releaseId ||
-    isSupersededUpdate(build, deployment)
+    (deployment.build_id === build.buildId &&
+      isSupersededUpdate(build, deployment))
   ) {
     return null
   }
@@ -379,9 +380,13 @@ export function useDeploymentRows() {
     deployment: WorkspaceDeployment,
     build: FollowedBuild
   ): Pick<DeploymentRow, 'detail' | 'tooltip'> {
+    const runsUnknownRelease =
+      build.previousReleaseId !== null &&
+      deployment.release_id !== build.previousReleaseId
     const detail =
       deployment.release_version === undefined ||
-      deployment.release_version === build.version
+      deployment.release_version === build.version ||
+      runsUnknownRelease
         ? t('deploymentSwitcher.updatingTo', { next: build.version })
         : t('deploymentSwitcher.updatingVersion', {
             version: deployment.release_version,
