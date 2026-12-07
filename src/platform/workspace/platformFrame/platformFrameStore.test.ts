@@ -1065,6 +1065,24 @@ describe('following a build after the dialog closes', () => {
     ])
   })
 
+  it('reports a failure again when the same release starts again and fails', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed'
+    }
+
+    receive(failure, frame)
+    receive({ ...started, buildId: 'b-2' }, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', failed: 'build' }),
+      expect.objectContaining({ build_id: 'b-2', failed: 'build' })
+    ])
+  })
+
   it('offers Reload and Later when the editor runs on the updated deployment', () => {
     const { frame } = startBuild()
     Object.assign(useDeploymentPickStore(), { bootDeployment: RUNNING })
@@ -1746,23 +1764,36 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toContain('portrait-upscale now runs v2.')
   })
 
-  it('tells a resumed build failed when the listing shows it, though its frame says nothing', async () => {
-    vi.useFakeTimers()
-    const { store, load } = startBuild()
-    reloadEditor(store)
-    store.resume()
-    const pickStore = useDeploymentPickStore()
-    load.mockImplementation(async () => {
-      pickStore.state = listing([
-        { ...RUNNING, release_id: 'r-2', status: 'failed' }
+  it.for([
+    { sent: [], step: 'build' },
+    {
+      sent: [{ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' }],
+      step: 'deploy'
+    }
+  ])(
+    'tells a resumed build failed when the listing shows it, though its frame says nothing, as a $step failure',
+    async ({ sent, step }) => {
+      vi.useFakeTimers()
+      const { store, frame, load } = startBuild()
+      for (const message of sent) receive(message, frame)
+      reloadEditor(store)
+      store.resume()
+      const pickStore = useDeploymentPickStore()
+      load.mockImplementation(async () => {
+        pickStore.state = listing([
+          { ...RUNNING, release_id: 'r-2', status: 'failed' }
+        ])
+      })
+
+      await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+      expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+      expect(toastTitles()).toHaveLength(1)
+      expect(buildFailedEvents()).toEqual([
+        expect.objectContaining({ failed: step, release_id: 'r-2' })
       ])
-    })
-
-    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
-
-    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
-    expect(toastTitles()).toHaveLength(1)
-  })
+    }
+  )
 
   it('tells a resumed build failed once it has run past the age limit, and stops following it', async () => {
     vi.useFakeTimers()

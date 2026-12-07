@@ -3,7 +3,10 @@ import { computed, getCurrentScope, ref, shallowRef, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
+import type {
+  CustomDeploymentEntry,
+  CustomDeploymentFailedStep
+} from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -455,15 +458,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     failed: FollowedBuild,
     id: ToastId,
     failure: { failed: 'build-failed' | 'deploy-failed'; reason: string },
-    viewDetails: () => void
+    viewDetails: () => void,
+    step: CustomDeploymentFailedStep
   ) {
     if (
       !failed.adopted &&
       !trackedFailures.has(failed.releaseId) &&
-      trackBuildFailed(
-        failed,
-        failure.failed === 'build-failed' ? 'build' : 'deploy'
-      )
+      trackBuildFailed(failed, step)
     )
       trackedFailures.add(failed.releaseId)
     noticeBuildFailed(failed, id, failure, viewDetails)
@@ -483,7 +484,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       failed,
       id,
       { failed: message.type, reason: message.reason },
-      viewDetails(failed, 'deployments')
+      viewDetails(failed, 'deployments'),
+      failed.stage === 'deploying' ? 'deploy' : 'build'
     )
   }
 
@@ -862,6 +864,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
+    trackedFailures.delete(message.releaseId)
     const keptRunning = parkRunningBuild(message.releaseId)
     cancelFinishGrace()
     isLimitShown.value = false
@@ -1023,7 +1026,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       viewDetails(
         next,
         message.type === 'deploy-failed' ? 'deployments' : undefined
-      )
+      ),
+      message.type === 'build-failed' ? 'build' : 'deploy'
     )
     if (isHidden.value && parked.length > 0) closeThenFollowParked()
   }
