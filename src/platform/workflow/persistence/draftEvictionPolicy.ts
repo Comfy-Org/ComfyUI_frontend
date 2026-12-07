@@ -1,28 +1,41 @@
 import type { DraftEvictionPolicy } from '@/platform/workflow/persistence/base/draftCacheV2'
+import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import type { WorkflowStore } from '@/platform/workflow/management/stores/workflowStoreTypes'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
-/**
- * Which drafts may be dropped when storage is full: a draft is redundant when
- * its workflow is loaded, saved and unmodified, and a draft for an open tab is
- * kept even when old.
- */
+/** A draft is redundant only when its stored content equals the loaded, unmodified saved file. */
 export function createDraftEvictionPolicy(
-  workflowStore: Pick<WorkflowStore, 'getWorkflowByPath' | 'isOpen'>
+  workflowStore: Pick<WorkflowStore, 'getWorkflowByPath' | 'isOpen'>,
+  getStoredOpenPaths: () => readonly string[] = () =>
+    useWorkflowTabState().getOpenPaths()?.paths ?? []
 ): DraftEvictionPolicy {
   return {
-    matchesSaved: (path) => {
+    matchesSaved: (path, data) => {
       const workflow = workflowStore.getWorkflowByPath(path)
+      const saved = workflow?.initialState
+      if (
+        !workflow ||
+        !saved ||
+        !workflow.isPersisted ||
+        workflow.isTemporary ||
+        workflow.isModified
+      )
+        return false
+      let draft: ComfyWorkflowJSON
+      try {
+        draft = JSON.parse(data)
+      } catch {
+        return false
+      }
       return (
-        !!workflow &&
-        workflow.isLoaded &&
-        workflow.isPersisted &&
-        !workflow.isTemporary &&
-        !workflow.isModified
+        Array.isArray(draft?.nodes) && ChangeTracker.graphEqual(saved, draft)
       )
     },
     isOpen: (path) => {
       const workflow = workflowStore.getWorkflowByPath(path)
-      return !!workflow && workflowStore.isOpen(workflow)
+      if (workflow && workflowStore.isOpen(workflow)) return true
+      return getStoredOpenPaths().includes(path)
     }
   }
 }

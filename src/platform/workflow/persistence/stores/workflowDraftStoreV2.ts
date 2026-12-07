@@ -4,8 +4,12 @@ import { ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApp } from '@/scripts/appInstance'
 
-import type { DraftEvictionPolicy } from '@/platform/workflow/persistence/base/draftCacheV2'
 import type {
+  DraftEvictionPolicy,
+  StoredDraft
+} from '@/platform/workflow/persistence/base/draftCacheV2'
+import type {
+  DraftEntryMeta,
   DraftIndexV2,
   DraftLineage,
   DraftPayloadV2
@@ -16,11 +20,11 @@ import {
   getEntryByPath,
   getMostRecentKey,
   moveEntry,
+  rankEvictionCandidates,
   removeEntry,
   removeKeys,
   removeOrphanedEntries,
   resolveDraftKey,
-  selectEvictionCandidates,
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
@@ -43,10 +47,6 @@ interface DraftMeta {
 }
 
 interface SaveDraftOptions {
-  /**
-   * When storage is full, drop drafts the policy allows before giving up.
-   * Recovery writes pass `false` so they never delete another draft.
-   */
   evict?: boolean
   minUpdatedAt?: number
   evictionPolicy?: DraftEvictionPolicy
@@ -203,7 +203,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     let baseIndex = index
     let evictedDrafts = 0
     let payloadWritten = writePayload(workspaceId, draftKey, payload)
-    if (!payloadWritten && evict) {
+    if (!payloadWritten && evict && evictionPolicy) {
       const eviction = evictUntilWritten(
         workspaceId,
         index,
@@ -251,23 +251,43 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return true
   }
 
-  /**
-   * Drops evictable drafts one at a time, retrying the incoming payload after
-   * each, until it fits or no candidate is left. The returned index no longer
-   * lists the dropped drafts; when the payload still does not fit, that index
-   * is persisted here so it matches the deleted payloads.
-   */
+  function readStoredDrafts(
+    workspaceId: string,
+    index: DraftIndexV2,
+    excludeKey: string
+  ): StoredDraft[] {
+    const stored = readIndex(workspaceId)
+    if (!stored) return []
+    const storedEntries: Partial<Record<string, DraftEntryMeta>> =
+      stored.entries
+    const localEntries: Partial<Record<string, DraftEntryMeta>> = index.entries
+    return stored.order.flatMap((key) => {
+      const path = storedEntries[key]?.path
+      if (key === excludeKey || !path || localEntries[key]?.path !== path)
+        return []
+      const payload = readPayload(workspaceId, key)
+      return payload
+        ? [{ key, path, updatedAt: payload.updatedAt, data: payload.data }]
+        : []
+    })
+  }
+
   function evictUntilWritten(
     workspaceId: string,
     index: DraftIndexV2,
     draftKey: string,
     payload: DraftPayloadV2,
     now: number,
-    policy: DraftEvictionPolicy | undefined
+    policy: DraftEvictionPolicy
   ): { index: DraftIndexV2; written: boolean; evicted: number } {
     const evicted: string[] = []
     let written = false
-    for (const key of selectEvictionCandidates(index, draftKey, now, policy)) {
+    const candidates = rankEvictionCandidates(
+      readStoredDrafts(workspaceId, index, draftKey),
+      now,
+      policy
+    )
+    for (const key of candidates) {
       deletePayload(workspaceId, key)
       lineageByDraft.delete(lineageKey(workspaceId, key))
       reportedQuotaByDraft.delete(lineageKey(workspaceId, key))

@@ -247,44 +247,36 @@ export function removeOrphanedEntries(
 }
 
 export interface DraftEvictionPolicy {
-  /** The draft's content equals the saved workflow file it belongs to. */
-  matchesSaved?: (path: string) => boolean
-  /** The draft belongs to a workflow open in a tab. */
-  isOpen?: (path: string) => boolean
+  matchesSaved: (path: string, data: string) => boolean
+  isOpen: (path: string) => boolean
 }
 
-/**
- * Orders the drafts that may be dropped to make room for `protectedKey`.
- * Drafts identical to their saved workflow go first, oldest use first; then
- * closed drafts whose content is older than {@link STALE_DRAFT_AGE_MS},
- * oldest content first. A recently edited draft is never a candidate.
- */
-export function selectEvictionCandidates(
-  index: DraftIndexV2,
-  protectedKey: string,
+export interface StoredDraft {
+  key: string
+  path: string
+  updatedAt: number
+  data: string
+}
+
+/** Drafts equal to their saved file first, then closed drafts stale for 30+ days, oldest first. */
+export function rankEvictionCandidates(
+  drafts: StoredDraft[],
   now: number,
-  { matchesSaved, isOpen }: DraftEvictionPolicy = {}
+  { matchesSaved, isOpen }: DraftEvictionPolicy
 ): string[] {
-  const entriesByKey: Partial<Record<string, DraftEntryMeta>> = index.entries
-  const drafts = index.order.flatMap((key) => {
-    const entry = entriesByKey[key]
-    return key !== protectedKey && entry ? [{ key, entry }] : []
-  })
-  const redundant = drafts.filter(({ entry }) => matchesSaved?.(entry.path))
+  const redundant = drafts.filter(({ path, data }) => matchesSaved(path, data))
   const stale = drafts
     .filter(
       (draft) =>
         !redundant.includes(draft) &&
-        now - draft.entry.updatedAt > STALE_DRAFT_AGE_MS &&
-        !isOpen?.(draft.entry.path)
+        now - draft.updatedAt > STALE_DRAFT_AGE_MS &&
+        !isOpen(draft.path)
     )
-    .sort((a, b) => a.entry.updatedAt - b.entry.updatedAt)
+    .sort((a, b) => a.updatedAt - b.updatedAt)
   return [...redundant, ...stale].map(({ key }) => key)
 }
 
-/**
- * Removes `keys` from the index without touching payloads.
- */
+/** Removes `keys` from the index without touching payloads. */
 export function removeKeys(index: DraftIndexV2, keys: string[]): DraftIndexV2 {
   if (keys.length === 0) return index
   const dropped = new Set(keys)

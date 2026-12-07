@@ -610,7 +610,13 @@ describe('useWorkflowService', () => {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
     })
 
@@ -647,7 +653,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: false },
-        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -668,7 +680,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: true },
-        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -696,7 +714,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(current),
         { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
-        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(activeWorkflow.activeState).toEqual(current)
       expect(tracker.undoQueue).toEqual([saved])

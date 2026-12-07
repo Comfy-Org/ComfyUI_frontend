@@ -1,53 +1,92 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 import { createDraftEvictionPolicy } from './draftEvictionPolicy'
 
-function workflow(state: Partial<ComfyWorkflow>): ComfyWorkflow {
-  return {
-    isLoaded: true,
-    isPersisted: true,
-    isTemporary: false,
-    isModified: false,
-    ...state
-  } as ComfyWorkflow
+const SAVED = {
+  last_node_id: 1,
+  last_link_id: 0,
+  nodes: [{ id: 1, type: 'KSampler' }],
+  links: [],
+  groups: [],
+  config: {},
+  extra: {},
+  version: 0.4
+} as unknown as ComfyWorkflowJSON
+const EDITED = { ...SAVED, nodes: [{ id: 2, type: 'VAEDecode' }] }
+
+function savedWorkflow(path: string, initialState: ComfyWorkflowJSON | null) {
+  const workflow = new ComfyWorkflow({ path, modified: 1, size: 10 })
+  if (initialState)
+    workflow.changeTracker = createMockChangeTracker({
+      initialState
+    }) as ComfyWorkflow['changeTracker']
+  return workflow
 }
 
-function policyFor(
-  workflows: Record<string, ComfyWorkflow>,
-  open: string[] = []
-) {
-  return createDraftEvictionPolicy({
-    getWorkflowByPath: (path) => workflows[path] ?? null,
-    isOpen: (wf) => open.some((path) => workflows[path] === wf)
-  })
+function policyFor(workflows: ComfyWorkflow[], storedOpenPaths: string[] = []) {
+  const byPath = new Map(workflows.map((wf) => [wf.path, wf]))
+  return createDraftEvictionPolicy(
+    {
+      getWorkflowByPath: (path) => byPath.get(path) ?? null,
+      isOpen: (wf) => wf.path === 'workflows/open.json'
+    },
+    () => storedOpenPaths
+  )
 }
 
 describe('createDraftEvictionPolicy', () => {
-  it('treats only a loaded, saved, unmodified workflow as matching its file', () => {
-    const policy = policyFor({
-      'saved.json': workflow({}),
-      'edited.json': workflow({ isModified: true }),
-      'unloaded.json': workflow({ isLoaded: false }),
-      'temp.json': workflow({ isTemporary: true, isPersisted: false })
-    })
+  it('matches a stored draft equal to the loaded saved file', () => {
+    const policy = policyFor([savedWorkflow('workflows/a.json', SAVED)])
 
-    expect(policy.matchesSaved?.('saved.json')).toBe(true)
-    expect(policy.matchesSaved?.('edited.json')).toBe(false)
-    expect(policy.matchesSaved?.('unloaded.json')).toBe(false)
-    expect(policy.matchesSaved?.('temp.json')).toBe(false)
-    expect(policy.matchesSaved?.('missing.json')).toBe(false)
+    expect(policy.matchesSaved('workflows/a.json', JSON.stringify(SAVED))).toBe(
+      true
+    )
   })
 
-  it('reports whether a draft belongs to an open tab', () => {
+  it('does not match a stored draft another tab edited', () => {
+    const policy = policyFor([savedWorkflow('workflows/a.json', SAVED)])
+
+    expect(
+      policy.matchesSaved('workflows/a.json', JSON.stringify(EDITED))
+    ).toBe(false)
+  })
+
+  it('does not match modified, temporary, unloaded or unknown workflows', () => {
+    const modified = savedWorkflow('workflows/modified.json', SAVED)
+    modified.isModified = true
+    const temporary = new ComfyWorkflow({
+      path: 'workflows/temp.json',
+      modified: 1,
+      size: -1
+    })
+    const policy = policyFor([
+      modified,
+      temporary,
+      savedWorkflow('workflows/unloaded.json', null)
+    ])
+    const data = JSON.stringify(SAVED)
+
+    expect(policy.matchesSaved('workflows/modified.json', data)).toBe(false)
+    expect(policy.matchesSaved('workflows/temp.json', data)).toBe(false)
+    expect(policy.matchesSaved('workflows/unloaded.json', data)).toBe(false)
+    expect(policy.matchesSaved('workflows/missing.json', data)).toBe(false)
+    expect(policy.matchesSaved('workflows/modified.json', 'not json')).toBe(
+      false
+    )
+  })
+
+  it('treats open tabs and tabs still waiting to be restored as open', () => {
     const policy = policyFor(
-      { 'open.json': workflow({}), 'closed.json': workflow({}) },
-      ['open.json']
+      [savedWorkflow('workflows/open.json', SAVED)],
+      ['workflows/restoring.json']
     )
 
-    expect(policy.isOpen?.('open.json')).toBe(true)
-    expect(policy.isOpen?.('closed.json')).toBe(false)
-    expect(policy.isOpen?.('missing.json')).toBe(false)
+    expect(policy.isOpen('workflows/open.json')).toBe(true)
+    expect(policy.isOpen('workflows/restoring.json')).toBe(true)
+    expect(policy.isOpen('workflows/closed.json')).toBe(false)
   })
 })

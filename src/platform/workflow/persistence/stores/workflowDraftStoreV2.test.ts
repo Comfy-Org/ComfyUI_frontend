@@ -603,11 +603,16 @@ describe('workflowDraftStoreV2', () => {
       ).toBe(true)
     }
 
+    const keepAll = {
+      matchesSaved: () => false,
+      isOpen: () => false
+    }
+
     function saveIncoming(
       store: ReturnType<typeof useWorkflowDraftStoreV2>,
       options: Parameters<
         ReturnType<typeof useWorkflowDraftStoreV2>['saveDraft']
-      >[3] = {}
+      >[3] = { evictionPolicy: keepAll }
     ): boolean {
       vi.setSystemTime(NOW)
       return store.saveDraft(
@@ -654,7 +659,9 @@ describe('workflowDraftStoreV2', () => {
       expect(
         saveIncoming(store, {
           evictionPolicy: {
-            matchesSaved: (path) => path === 'workflows/saved.json'
+            ...keepAll,
+            matchesSaved: (path, data) =>
+              path === 'workflows/saved.json' && data === '{"id":"saved"}'
           }
         })
       ).toBe(true)
@@ -682,7 +689,10 @@ describe('workflowDraftStoreV2', () => {
 
       expect(
         saveIncoming(store, {
-          evictionPolicy: { isOpen: (path) => path === 'workflows/open.json' }
+          evictionPolicy: {
+            ...keepAll,
+            isOpen: (path) => path === 'workflows/open.json'
+          }
         })
       ).toBe(false)
 
@@ -694,9 +704,61 @@ describe('workflowDraftStoreV2', () => {
       saveAt(store, 'ancient', NOW - 60 * DAY_MS)
       failPayloadWrites(1)
 
-      expect(saveIncoming(store, { evict: false })).toBe(false)
+      expect(
+        saveIncoming(store, { evict: false, evictionPolicy: keepAll })
+      ).toBe(false)
 
       expect(store.getDraft('workflows/ancient.json')).not.toBeNull()
+    })
+
+    it('drops nothing when the caller supplies no eviction policy', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'ancient', NOW - 60 * DAY_MS)
+      failPayloadWrites(1)
+
+      expect(saveIncoming(store, {})).toBe(false)
+
+      expect(store.getDraft('workflows/ancient.json')).not.toBeNull()
+    })
+
+    it('keeps a draft another tab rewrote after this tab cached it as stale', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'shared', NOW - 60 * DAY_MS)
+      localStorage.setItem(
+        payloadKey('workflows/shared.json'),
+        JSON.stringify({ data: '{"id":"edited"}', updatedAt: NOW - DAY_MS })
+      )
+      failPayloadWrites(1)
+
+      expect(saveIncoming(store)).toBe(false)
+
+      expect(
+        JSON.parse(localStorage.getItem(payloadKey('workflows/shared.json'))!)
+          .data
+      ).toBe('{"id":"edited"}')
+    })
+
+    it('keeps a draft another tab edited away from the saved file', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'saved', NOW - DAY_MS)
+      localStorage.setItem(
+        payloadKey('workflows/saved.json'),
+        JSON.stringify({ data: '{"id":"edited"}', updatedAt: NOW - DAY_MS })
+      )
+      failPayloadWrites(1)
+
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: {
+            ...keepAll,
+            matchesSaved: (_path, data) => data === '{"id":"saved"}'
+          }
+        })
+      ).toBe(false)
+
+      expect(
+        localStorage.getItem(payloadKey('workflows/saved.json'))
+      ).toContain('edited')
     })
 
     it('reports how many drafts it dropped when the incoming draft still does not fit', () => {

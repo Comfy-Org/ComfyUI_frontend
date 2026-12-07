@@ -90,10 +90,7 @@ export interface OpenPathsPointer {
 /** Default limit for explicitly bounded cache operations. */
 export const MAX_DRAFTS = 32
 
-/**
- * A draft whose content has not changed for this long may be evicted when
- * storage is full and an incoming draft cannot be written.
- */
+/** Content age after which a closed draft may be evicted when storage is full. */
 export const STALE_DRAFT_AGE_MS = 30 * 24 * 60 * 60 * 1000
 
 export const PERSIST_DEBOUNCE_MS = 512
