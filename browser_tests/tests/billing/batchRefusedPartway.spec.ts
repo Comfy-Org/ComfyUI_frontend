@@ -1,4 +1,5 @@
 import { expect, mergeTests } from '@playwright/test'
+import type { PromptPaymentRequired } from '@comfyorg/ingest-types'
 
 import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
@@ -22,7 +23,7 @@ const ACCEPTED_PROMPT_IDS = [
   '5a1f0c2e-7b3d-4e8a-9c61-0d2e4f6a8b02'
 ]
 
-const MEMBER_BUDGET_REFUSAL = {
+const MEMBER_BUDGET_REFUSAL: PromptPaymentRequired = {
   error: {
     type: 'budget_exceeded',
     message: "You've reached your spending limit in this workspace."
@@ -30,7 +31,11 @@ const MEMBER_BUDGET_REFUSAL = {
   node_errors: {},
   error_type: 'budget_exceeded',
   denied_reason: 'user_cap_exceeded',
-  budget: { scope_kind: 'user', resets_at: '2027-01-15T12:00:00Z' }
+  budget: {
+    scope_kind: 'user',
+    resets_at: '2027-01-15T12:00:00Z',
+    set_by: 'workspace-owner'
+  }
 }
 
 test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
