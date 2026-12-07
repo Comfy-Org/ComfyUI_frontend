@@ -2992,6 +2992,26 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     }
   )
 
+  it.for(['building', 'deploying'] as const)(
+    'says Updating on a ready row while its update is %s, and keeps it pickable',
+    async (stage) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, {
+        releaseId: 'r-3',
+        previousReleaseId: 'r-2'
+      })
+      const user = renderSwitcher()
+      await openList(user)
+
+      const updated = screen.getByTestId(`deployment-row-${D2}`)
+      expect(updated).toHaveTextContent('Updating')
+      expect(updated).not.toHaveTextContent('v2')
+      expect(updated).not.toHaveTextContent('Not ready')
+      expect(updated).toBeEnabled()
+    }
+  )
+
   it.for(['failed', 'stopped'] as const)(
     'keeps the listing status on a %s row the editor still follows',
     async (status) => {
