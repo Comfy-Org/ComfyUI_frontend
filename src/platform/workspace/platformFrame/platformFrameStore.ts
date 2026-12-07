@@ -135,6 +135,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const toldReleases = new Set<string>(readTold())
   const startedHere = new Set<string>(readStartedHere())
   const settledReleases = new Set<string>()
+  const trackedFailures = new Set<string>()
   const missingFromListing = new Map<string, readonly WorkspaceDeployment[]>()
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
@@ -456,10 +457,15 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     failure: { failed: 'build-failed' | 'deploy-failed'; reason: string },
     viewDetails: () => void
   ) {
-    trackBuildFailed(
-      failed,
-      failure.failed === 'build-failed' ? 'build' : 'deploy'
+    if (
+      !failed.adopted &&
+      !trackedFailures.has(failed.releaseId) &&
+      trackBuildFailed(
+        failed,
+        failure.failed === 'build-failed' ? 'build' : 'deploy'
+      )
     )
+      trackedFailures.add(failed.releaseId)
     noticeBuildFailed(failed, id, failure, viewDetails)
   }
 
@@ -488,7 +494,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       releaseId: stale.releaseId,
       reason: ''
     })
-    tellFailed(
+    noticeBuildFailed(
       stale,
       id,
       { failed: 'build-failed', reason: '' },

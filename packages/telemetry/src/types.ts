@@ -923,7 +923,7 @@ export type CustomDeploymentTelemetryEvent =
         readonly kind: 'new' | 'update'
         readonly failed: CustomDeploymentFailedStep
         readonly workspace_id: string | null
-        readonly deployment_id: string
+        readonly deployment_id: string | null
         readonly release_id: string
         readonly build_id: string
         readonly version: number

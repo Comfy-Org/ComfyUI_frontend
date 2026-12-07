@@ -212,14 +212,14 @@ describe('custom deployment funnel events', () => {
     ])
   })
 
-  it('sends Build failed once per release with the failed step and the ids that join it to the builder events', () => {
-    trackBuildFailed({ ...BUILD, releaseId: 'r-failed' }, 'build')
-    trackBuildFailed({ ...BUILD, releaseId: 'r-failed' }, 'deploy')
-    trackBuildFailed(
-      { ...BUILD, kind: 'update', releaseId: 'r-next', version: 2 },
+  it('sends Build failed with the failed step and the ids that join it to the builder events, and no empty deployment', () => {
+    const sentNew = trackBuildFailed({ ...BUILD, deploymentId: '' }, 'build')
+    const sentUpdate = trackBuildFailed(
+      { ...BUILD, kind: 'update', releaseId: 'r-2', version: 2 },
       'deploy'
     )
 
+    expect([sentNew, sentUpdate]).toEqual([true, true])
     expect(sent()).toEqual([
       {
         name: 'platform:editor_build_failed',
@@ -227,8 +227,8 @@ describe('custom deployment funnel events', () => {
           kind: 'new',
           failed: 'build',
           workspace_id: 'ws-1',
-          deployment_id: 'dep-1',
-          release_id: 'r-failed',
+          deployment_id: null,
+          release_id: 'r-1',
           build_id: 'b-1',
           version: 1
         }
@@ -240,11 +240,18 @@ describe('custom deployment funnel events', () => {
           failed: 'deploy',
           workspace_id: 'ws-1',
           deployment_id: 'dep-1',
-          release_id: 'r-next',
+          release_id: 'r-2',
           build_id: 'b-1',
           version: 2
         }
       }
     ])
+  })
+
+  it('says Build failed was not sent while the flag is off', () => {
+    flagOn(false)
+
+    expect(trackBuildFailed(BUILD, 'build')).toBe(false)
+    expect(sent()).toEqual([])
   })
 })

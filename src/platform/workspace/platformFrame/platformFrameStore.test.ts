@@ -102,6 +102,14 @@ afterEach(() => {
   usePlatformFrameStore().close()
 })
 
+function buildFailedEvents() {
+  return vi
+    .mocked(useTelemetry()!.trackCustomDeploymentEvent)
+    .mock.calls.flatMap(([event]) =>
+      event.name === 'platform:editor_build_failed' ? [event.properties] : []
+    )
+}
+
 describe('usePlatformFrameStore', () => {
   it.for([
     {
@@ -1028,13 +1036,15 @@ describe('following a build after the dialog closes', () => {
   it.for([
     {
       failed: 'build-failed',
-      errorType: 'error_building_custom_deployment'
+      errorType: 'error_building_custom_deployment',
+      step: 'build'
     },
     {
       failed: 'deploy-failed',
-      errorType: 'error_deploying_custom_deployment'
+      errorType: 'error_deploying_custom_deployment',
+      step: 'deploy'
     }
-  ])('reports a $failed once to telemetry', ({ failed, errorType }) => {
+  ])('reports a $failed once to telemetry', ({ failed, errorType, step }) => {
     const { frame } = startBuild()
     const failure = {
       type: failed,
@@ -1050,6 +1060,9 @@ describe('following a build after the dialog closes', () => {
       new Error('pip install failed'),
       expect.objectContaining({ errorType, surface: 'workspace' })
     )
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ failed: step, release_id: 'r-2' })
+    ])
   })
 
   it('offers Reload and Later when the editor runs on the updated deployment', () => {
@@ -3155,6 +3168,7 @@ describe('following a build another editor started', () => {
     )
 
     expect(reportError).not.toHaveBeenCalled()
+    expect(buildFailedEvents()).toEqual([])
     expect(useToast().toasts).toEqual([
       expect.objectContaining({ kind: 'error' })
     ])

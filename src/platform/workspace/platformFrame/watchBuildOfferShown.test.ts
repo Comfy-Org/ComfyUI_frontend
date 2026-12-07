@@ -17,7 +17,13 @@ const TOAST: BuildOfferShown = {
 const DIALOG: BuildOfferShown = { ...TOAST, surface: 'dialog' }
 
 function dropWorkflowMissing(nodeType: string) {
-  useMissingNodesErrorStore().setMissingNodeTypes([nodeType])
+  const store = useMissingNodesErrorStore()
+  store.setMissingNodeTypes([])
+  store.setMissingNodeTypes([nodeType])
+}
+
+function rescanStillMissing(...nodeTypes: string[]) {
+  useMissingNodesErrorStore().setMissingNodeTypes(nodeTypes)
 }
 
 function showOn(shown: () => BuildOfferShown | null) {
@@ -59,19 +65,28 @@ describe(watchBuildOfferShown, () => {
     ])
   })
 
-  it('counts the next drop again, even from a surface that stayed open', async () => {
+  it('counts a rescan that still finds missing nodes as the same drop', async () => {
     dropWorkflowMissing('ImpactWildcard')
-    const shown = shallowRef<BuildOfferShown | null>(TOAST)
-    const scope = showOn(() => shown.value)
+    const scope = showOn(() => ({ ...TOAST }))
+
+    rescanStillMissing('ImpactWildcard', 'RgthreeSeed')
+    await nextTick()
+    scope.stop()
+
+    expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([[TOAST]])
+  })
+
+  it('counts the next drop again, even from a surface that stayed open with the same offer', async () => {
+    dropWorkflowMissing('ImpactWildcard')
+    const scope = showOn(() => TOAST)
 
     dropWorkflowMissing('ImpactWildcard')
-    shown.value = { ...TOAST, offer: 'switch' }
     await nextTick()
     scope.stop()
 
     expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
       [TOAST],
-      [{ ...TOAST, offer: 'switch' }]
+      [TOAST]
     ])
   })
 })
