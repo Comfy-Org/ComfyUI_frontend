@@ -289,6 +289,7 @@ export function observeNodeId(state: LGraphState, id: NodeId): void {
   if (
     Number.isSafeInteger(numericId) &&
     numericId >= 0 &&
+    numericId < AGENT_RESERVED_BIT &&
     numericId > state.lastNodeId
   ) {
     state.lastNodeId = numericId
