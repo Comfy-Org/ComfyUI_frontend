@@ -476,10 +476,13 @@ describe(noticeMissingNodes, () => {
 
   it('does not open the dialog over the Custom Build frame opened while it waited', async () => {
     listing(true, null)
+    const answer = listingAnswersLater()
     workflowMissing(UNSUPPORTED)
-    usePlatformFrameStore().session = fromPartial({ id: 1 })
 
-    await noticeMissingNodes(UNSUPPORTED, check)
+    const noticed = noticeMissingNodes(UNSUPPORTED, check)
+    usePlatformFrameStore().session = fromPartial({ id: 1 })
+    answer()
+    await noticed
 
     expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
