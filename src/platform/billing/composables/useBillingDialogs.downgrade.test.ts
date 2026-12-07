@@ -23,7 +23,15 @@ const {
   ReactivationAmountChangedError
 } = vi.hoisted(() => {
   class ReactivationConfirmationRequiredError extends Error {
-    constructor(public preview: { cost_today_cents: number }) {
+    constructor(
+      public preview: {
+        cost_today_cents: number
+        project_change?: {
+          freezes_projects: { id: string; name: string }[]
+          over_project_limit: boolean
+        }
+      }
+    ) {
       super('reactivation confirmation required')
     }
   }
@@ -303,7 +311,13 @@ describe('showDowngradeToPersonalDialog', () => {
       requiresReactivationConfirmation: false
     })
     downgradeToPersonal.mockRejectedValueOnce(
-      new ReactivationConfirmationRequiredError({ cost_today_cents: 1500 })
+      new ReactivationConfirmationRequiredError({
+        cost_today_cents: 1500,
+        project_change: {
+          freezes_projects: [{ id: 'proj-studio', name: 'Studio' }],
+          over_project_limit: false
+        }
+      })
     )
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
@@ -330,7 +344,14 @@ describe('showDowngradeToPersonalDialog', () => {
 
     expect(useDialogStore().updateDialog).toHaveBeenCalledWith({
       key: 'downgrade-remove-members',
-      contentProps: { requiresReactivation: true, chargeCents: 1500 }
+      contentProps: {
+        requiresReactivation: true,
+        chargeCents: 1500,
+        projectChange: {
+          freezes_projects: [{ id: 'proj-studio', name: 'Studio' }],
+          over_project_limit: false
+        }
+      }
     })
     expect(downgradeToPersonal).toHaveBeenNthCalledWith(
       1,

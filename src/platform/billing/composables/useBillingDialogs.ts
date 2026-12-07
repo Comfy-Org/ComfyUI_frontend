@@ -322,9 +322,14 @@ export function useBillingDialogs() {
               ) {
                 requiresReactivation = true
                 chargeCents = error.preview.cost_today_cents
+                projectChange = error.preview.project_change
                 dialogStore.updateDialog({
                   key: dialogKey,
-                  contentProps: { requiresReactivation, chargeCents }
+                  contentProps: {
+                    requiresReactivation,
+                    chargeCents,
+                    projectChange
+                  }
                 })
               }
               throw error
