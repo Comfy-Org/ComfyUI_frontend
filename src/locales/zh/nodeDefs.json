@@ -498,7 +498,7 @@
     }
   },
   "BakeTextureFromViews": {
-    "description": "将图像投影回网格的 UV 布局：使用“渲染网格”渲染，编辑或重新生成图像，然后使用相同的网格和相机进行烘焙。没有任何视图覆盖的纹素会保留网格自身的纹理（或顶点颜色）。输出可用于“将纹理应用到网格”的 base_color，以及表示各视图对每个纹素观察效果的置信度遮罩。使用查看器模型变换生成的渲染无法对齐。",
+    "description": "将图像投射回网格的 UV 布局：使用 Render Mesh 渲染，编辑或重新生成图像，然后使用相同的网格和相机进行烘焙。没有任何视图覆盖的纹素会保留网格自身的纹理（或顶点颜色）。输出用于 Apply Texture to Mesh 的烘焙纹理图像，以及显示各视图对每个纹素可见程度的置信度蒙版。使用查看器模型变换生成的渲染结果无法对齐。",
     "display_name": "从视图烘焙纹理",
     "inputs": {
       "blend_exponent": {
@@ -532,7 +532,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "图像",
         "tooltip": null
       },
       "1": {
@@ -1696,6 +1696,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "description": "使用 Bria Upscale Exact 将图像放大至最高 4 倍，同时保留原始细节。输入最高支持 1680 万像素，输出最高支持 7000 万像素。",
+    "display_name": "Bria 精确放大",
+    "inputs": {
+      "auto_downscale": {
+        "name": "自动缩小",
+        "tooltip": "当输出会超过 7000 万像素时降低倍率，并先缩小超过 1680 万像素的图像。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "image": {
+        "name": "图像"
+      },
+      "moderation": {
+        "name": "内容审核",
+        "tooltip": "内容审核设置"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制模型添加的精细细节；相同的种子和图像会得到相同的结果。"
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "图像宽度和高度要乘以的倍率。输出限制为 7000 万像素。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "description": "使用 Bria 擦除视频中逐帧 mask 覆盖的任何内容，并填补空缺。应移除的内容在 mask 中必须为白色，其他区域为黑色。Bria 接受时长最长 5.1 秒、帧率为每秒 20 至 30 帧且像素尺寸为偶数的视频片段；默认保留音频。返回的视频片段可能比输入短几帧。",
     "display_name": "Bria 视频擦除",
@@ -2782,6 +2815,29 @@
       "prompt": {
         "name": "提示词",
         "tooltip": "用于创建或编辑图像的文本提示词。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "description": "将肖像动画化为人物说话或演唱音频时口型同步的视频。",
+    "display_name": "字节跳动说话头像",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_seed": {
+        "name": "种子"
       }
     },
     "outputs": {
@@ -6433,6 +6489,10 @@
         "name": "语言",
         "tooltip": "ISO 639-1 语言提示（例如“en”“zh”）。无论如何都会自动检测语言。"
       },
+      "model": {
+        "name": "模型",
+        "tooltip": "用于语音转文字的模型。"
+      },
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "返回词级时间戳片段。"
@@ -6454,7 +6514,7 @@
     }
   },
   "FishAudioTextToSpeech": {
-    "description": "将文本转换为语音。支持文本中的情绪提示（s2.1-pro 中的 [happy]、[whispering]；s1 中的 (happy)）、drama-3 中的自然语言 [directions] 和 `<whisper>...</whisper>` 词语标签，以及通过 {'@'}Voice1/{'@'}Voice2 标签并连接多个语音实现的多说话人对话。",
+    "description": "将文本转换为语音。支持文本中的情绪提示（s2.1-pro 使用 [happy]、[whispering]；s1 使用 (happy)）、s3-pro 和 drama-3 中的自然语言 [指令] 及诸如 `<whisper>...</whisper>` 的词语标签，还支持通过 {'@'}Voice1/{'@'}Voice2 标签并连接多个语音实现多说话者对话。",
     "display_name": "Fish Audio 文本转语音",
     "inputs": {
       "control_after_generate": {
@@ -6469,12 +6529,6 @@
       },
       "model_speed": {
         "name": "速度"
-      },
-      "model_temperature": {
-        "name": "温度"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "音量"
@@ -6637,6 +6691,60 @@
       },
       "width": {
         "name": "宽度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "description": "根据提示词使用 FLUX 3.1 图像生成图像，或编辑并组合最多 10 张参考图像。在提示词中将参考图像称为 image 1、image 2，依此类推。",
+    "display_name": "FLUX 3.1 图像",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "“auto”根据提示词选择，或跟随单张参考图像；“match image 1”保留 image 1 的构图。"
+      },
+      "bounding_boxes": {
+        "name": "边界框",
+        "tooltip": "来自“创建边界框”的可选边界框，用于放置对象或文本。位置相对于输出画面。单击会在该点放置一个对象，其大小约为画面的 10%。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "grounding": {
+        "name": "联网检索",
+        "tooltip": "允许模型在网上搜索事实和参考图像。“auto”会在提示词需要时搜索；“force”则始终搜索。"
+      },
+      "images": {
+        "name": "图像",
+        "tooltip": "可选的参考图像，最多 10 张（使用蒙版时为 9 张）。蒙版和“match image 1”应用于 image 1。"
+      },
+      "mask": {
+        "name": "蒙版",
+        "tooltip": "图像 1 的白色区域可能会改变，黑色区域保持不变。必须与图像 1 的宽高比相同。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "quality 在文本、多个参考图像和精细细节方面表现更好；fast 成本更低。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "要生成的内容，或要进行的编辑。将参考图像称为 image 1、image 2，将方框称为 <box_1>、<box_2>。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "“match image 1”保留 image 1 的尺寸，最高支持 4K。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "内容审核容忍度，0 最严格。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子如何，结果都不具确定性。"
       }
     },
     "outputs": {
@@ -8138,6 +8246,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "description": "使用 Google 的 Gemini 3.8 TTS 模型，将双人脚本转换为单条对话音轨。每轮一行，格式为“名称: 文本”。",
+    "display_name": "Google Gemini 文本转对话",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "Flash-Lite 更快且更便宜，但可能跳过较长中文或日文文本的结尾，并误读很长的数字列表。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具有确定性。"
+      },
+      "speaker_1_language": {
+        "name": "说话人 1 语言",
+        "tooltip": "任何音色都可以说其他语言；此列表按音色的母语口音分组。"
+      },
+      "speaker_1_language_voice": {
+        "name": "音色"
+      },
+      "speaker_1_name": {
+        "name": "说话人 1 名称"
+      },
+      "speaker_1_style": {
+        "name": "说话人 1 风格",
+        "tooltip": "应用于该说话人的所有行，除非某一行设置了自己的（风格）。"
+      },
+      "speaker_2_language": {
+        "name": "说话人 2 语言",
+        "tooltip": "任何音色都可以说其他语言；此列表按音色的母语口音分组。"
+      },
+      "speaker_2_language_voice": {
+        "name": "音色"
+      },
+      "speaker_2_name": {
+        "name": "说话人 2 名称"
+      },
+      "speaker_2_style": {
+        "name": "说话人 2 风格",
+        "tooltip": "应用于该说话人的所有行，除非某一行设置了自己的（风格）。"
+      },
+      "text": {
+        "name": "文本",
+        "tooltip": "每轮一行，格式为“名称: 文本”，使用下方的说话人名称，最多 5,000 个字符。“名称 (低语): 文本”可为该行设置风格。没有名称的行会延续上一轮。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "description": "使用 Google 的 Gemini 3.8 TTS 模型将文本转换为语音，音色按语言和口音分组。",
+    "display_name": "Google Gemini 文本转语音",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "language": {
+        "name": "语言",
+        "tooltip": "任何音色都可以说其他语言；此列表按音色的母语口音分组。"
+      },
+      "language_voice": {
+        "name": "语音"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "Flash-Lite 更快且更便宜，但可能跳过较长中文或日文文本的结尾，并误读很长的数字列表。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具有确定性。"
+      },
+      "style": {
+        "name": "风格",
+        "tooltip": "说话方式，例如“温暖平静”或“低语”。留空则使用该音色的自然表达方式。"
+      },
+      "text": {
+        "name": "文本",
+        "tooltip": "逐字朗读，最多 5,000 个字符。会执行 <laugh>、<sigh> 或 <short pause> 等标签；“欢快地”之类的指示应填写在风格中，否则会被朗读出来。"
       }
     },
     "outputs": {
@@ -10364,7 +10563,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "模糊图像",
+    "display_name": "模糊图像/遮罩",
     "inputs": {
       "blur_radius": {
         "name": "模糊半径"
@@ -10378,6 +10577,7 @@
     },
     "outputs": {
       "0": {
+        "name": "模糊后的",
         "tooltip": null
       }
     }
@@ -10917,7 +11117,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "锐化图像",
+    "display_name": "锐化图像/遮罩",
     "inputs": {
       "alpha": {
         "name": "alpha"
@@ -10934,6 +11134,7 @@
     },
     "outputs": {
       "0": {
+        "name": "锐化后的",
         "tooltip": null
       }
     }
@@ -14439,6 +14640,32 @@
       }
     }
   },
+  "LtxApiVideoCompositing": {
+    "description": "将叠加在素材上的元素融入镜头：LTX 会匹配其光照和色彩、柔化边缘，并添加接触阴影和反射。保留尺寸、帧率、帧数和音频。",
+    "display_name": "LTX 视频合成",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "可选。描述完成后的镜头：贴入的元素及其位置、光源方向，以及所需的阴影或反射。提及另一个物体或位置会使 LTX 添加它。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于确定节点是否应重新运行的种子；无论种子如何，实际结果均不具确定性。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "粗略合成的视频：元素已放置在素材之上。20 至 60 fps，最长 20 秒，任一方向的分辨率至少为 448x256、至多为 3840x2176。1080p 最多 761 帧，1440p 最多 417 帧，4K 最多 185 帧。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoReframe": {
     "description": "将视频重新构图为新的分辨率和宽高比。原始视频之外的区域会生成与其相匹配的内容。",
     "display_name": "LTX Video Reframe",
@@ -14482,6 +14709,43 @@
       "video": {
         "name": "视频",
         "tooltip": "任一方向最大 3840x2160。1080p 最多 273 帧，1440p 最多 193 帧，4K 最多 65 帧。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "description": "根据编辑后的帧编辑镜头：LTX 会将静帧中显示的更改（重新着色、移除、替换、添加、重新布光、重新设定风格）应用到整个片段。保留尺寸、帧率、帧数和音频。",
+    "display_name": "LTX 视频镜头编辑",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "编辑在整个片段中的保持强度。低于约 0.85 时，编辑会逐渐淡回原始内容；当重新布光或重新设定风格逐渐减弱时，请提高此值。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "描述编辑内容。静帧决定结果，因此当静帧展示了编辑内容时，默认设置即可生效。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于确定节点是否应重新运行的种子；无论种子如何，实际结果均不具确定性。"
+      },
+      "stills": {
+        "name": "静帧",
+        "tooltip": "要固定到片段中的编辑后静帧数量。连续镜头中，在第 0 帧放置一张即可；每次剪辑后立即添加一张，并在平移镜头显露新内容的位置添加一张。"
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "20 至 30 fps，最多 241 帧，任一方向的分辨率至多为 1920x1080。"
       }
     },
     "outputs": {
@@ -15666,7 +15930,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "超高精度处理的分辨率：2k 以 2048³ 运行，4k 以 4096³ 运行，以获得最精细的表面细节。4k 需要 meshy-7.1 或更高版本。仅在启用 ultra_mode 时使用。"
+        "tooltip": "超精细处理阶段的分辨率：2k 时以 2048³ 运行，4k 时以 4096³ 运行，以获得最精细的表面细节。4k 需要 meshy-7.5、meshy-7.1 或 latest。仅在启用 ultra_mode 时使用。"
       }
     },
     "outputs": {
@@ -15873,7 +16137,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "以 2048³ 运行额外的精修处理，以获得保真度更高的几何结构和更精细的表面细节。"
+        "tooltip": "运行额外的细化处理，以获得保真度更高的几何体和更精细的表面细节。"
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "超精细处理阶段的分辨率：2k 时以 2048³ 运行，4k 时以 4096³ 运行，以获得最精细的表面细节。4k 需要 meshy-7.5 或 latest。仅在启用 ultra_mode 时使用。"
       }
     },
     "outputs": {
@@ -16018,7 +16286,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "超高精度处理的分辨率：2k 以 2048³ 运行，4k 以 4096³ 运行，以获得最精细的表面细节。4k 需要 meshy-7.1 或更高版本。仅在启用 ultra_mode 时使用。"
+        "tooltip": "超精细处理阶段的分辨率：2k 时以 2048³ 运行，4k 时以 4096³ 运行，以获得最精细的表面细节。4k 需要 meshy-7.5、meshy-7.1 或 latest。仅在启用 ultra_mode 时使用。"
       }
     },
     "outputs": {
@@ -16331,6 +16599,10 @@
     "description": "为 MiniMax H3 设置上下文窗口。窗口从模型的 17 帧分块开始，以保持视频和音频同步。",
     "display_name": "MiniMax H3 上下文窗口",
     "inputs": {
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "在连续步骤期间，每个窗口保持固定的前一窗口末尾帧数。必须为 17*n + 5；大于或等于重叠部分的值会保留整个重叠部分。"
+      },
       "context_length": {
         "name": "context_length",
         "tooltip": "上下文窗口的实际帧长度。必须为 17*n + 5。"
@@ -16350,6 +16622,10 @@
       "model": {
         "name": "model",
         "tooltip": "采样期间要应用上下文窗口的模型。"
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "在联合收尾前按窗口逐个采样的步骤数，每个窗口均从前一个窗口的末尾继续。可使长文本生成视频镜头保持连续，并替代 FreeNoise；0 时联合采样所有步骤。"
       },
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
@@ -20575,6 +20851,25 @@
       }
     }
   },
+  "OpenModelState": {
+    "description": "从 models/model_states 加载模型状态，或启动一个新状态。",
+    "display_name": "加载或创建模型状态",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "加载状态会延续现有状态；若不存在则以空状态开始。创建状态始终以空状态开始，并覆盖现有状态（如有）。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型状态",
+        "tooltip": null
+      }
+    }
+  },
   "OpenRouterImageNode": {
     "description": "通过 OpenRouter 使用 Microsoft 的 MAI-Image-2.6 模型生成或编辑图像：文生图，或使用最多五张参考图像进行图像引导编辑，支持七种宽高比及 1K 或 1.5K 分辨率。",
     "display_name": "OpenRouter 图像",
@@ -24706,74 +25001,6 @@
       }
     }
   },
-  "RunwayFirstLastFrameNode": {
-    "description": "上传首尾关键帧，草拟提示词，生成视频。对于更复杂的过渡（例如尾帧与首帧完全不同的情况），较长的10秒时长可能更有利，这能为生成过程提供更多时间在两个输入之间平滑过渡。开始前，请查看这些最佳实践以确保您的输入选择能为生成成功奠定基础：https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3。",
-    "display_name": "Runway首尾帧转视频",
-    "inputs": {
-      "control_after_generate": {
-        "name": "生成后控制"
-      },
-      "duration": {
-        "name": "时长"
-      },
-      "end_frame": {
-        "name": "结束帧",
-        "tooltip": "用于视频的结束帧。仅支持gen3a_turbo。"
-      },
-      "prompt": {
-        "name": "提示词",
-        "tooltip": "生成的文本提示词"
-      },
-      "ratio": {
-        "name": "比例"
-      },
-      "seed": {
-        "name": "种子",
-        "tooltip": "生成的随机种子"
-      },
-      "start_frame": {
-        "name": "起始帧",
-        "tooltip": "用于视频的起始帧"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "description": "使用Gen3a Turbo模型从单个起始帧生成视频。开始前，请查看这些最佳实践以确保您的输入选择能为生成成功奠定基础：https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo。",
-    "display_name": "Runway图像转视频（Gen3a Turbo）",
-    "inputs": {
-      "control_after_generate": {
-        "name": "生成后控制"
-      },
-      "duration": {
-        "name": "时长"
-      },
-      "prompt": {
-        "name": "提示词",
-        "tooltip": "生成的文本提示词"
-      },
-      "ratio": {
-        "name": "比例"
-      },
-      "seed": {
-        "name": "种子",
-        "tooltip": "生成的随机种子"
-      },
-      "start_frame": {
-        "name": "起始帧",
-        "tooltip": "用于视频的起始帧"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "RunwayImageToVideoNodeGen4": {
     "description": "使用Gen4 Turbo模型从单个起始帧生成视频。开始前，请查看这些最佳实践以确保您的输入选择能为生成成功奠定基础：https://help.runwayml.com/hc/en-us/articles/37327109429011-Creating-with-Gen-4-Video。",
     "display_name": "Runway图像转视频（Gen4 Turbo）",
@@ -26252,6 +26479,24 @@
       "steps": {
         "name": "步数",
         "tooltip": "可选：LoRA 的训练步数，用于保存文件命名。"
+      }
+    }
+  },
+  "SaveModelState": {
+    "description": "将模型状态写入 models/model_states，并自动添加 .safetensors。",
+    "display_name": "保存模型状态",
+    "inputs": {
+      "filename": {
+        "name": "文件名"
+      },
+      "model_state": {
+        "name": "模型状态"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型状态",
+        "tooltip": "已保存的状态，可用于链式连接或结束循环。"
       }
     }
   },
@@ -27894,7 +28139,7 @@
   },
   "Tencent3DPartNode": {
     "description": "根据模型结构自动进行组件识别与生成。",
-    "display_name": "Hunyuan3D：3D部件",
+    "display_name": "Hy3D：3D 部件",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -27917,7 +28162,7 @@
   },
   "Tencent3DTextureEditNode": {
     "description": "输入3D模型后，对3D模型进行纹理重绘。",
-    "display_name": "Hunyuan3D：3D纹理编辑",
+    "display_name": "Hy3D：3D 纹理编辑",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -27951,7 +28196,7 @@
     }
   },
   "TencentHunyuan3D36ImageToModelNode": {
-    "display_name": "Hunyuan3D 3.6：图像转模型",
+    "display_name": "Hy3D 3.6：图像转模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -28019,7 +28264,7 @@
     }
   },
   "TencentHunyuan3D36TextToModelNode": {
-    "display_name": "Hunyuan3D 3.6：文本转模型",
+    "display_name": "Hy3D 3.6：文本转模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -28117,7 +28362,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D：图像转模型（专业版）",
+    "display_name": "Hy3D：图像转模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -28185,7 +28430,7 @@
   },
   "TencentModelTo3DUVNode": {
     "description": "对3D模型进行UV展开，生成UV贴图。输入模型面数需小于30000。",
-    "display_name": "Hunyuan3D：模型转UV",
+    "display_name": "Hy3D：模型转 UV",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -28216,7 +28461,7 @@
   },
   "TencentSmartTopologyNode": {
     "description": "对3D模型进行智能重拓扑。支持GLB/OBJ格式；最大200MB；推荐用于高面数模型。",
-    "display_name": "Hunyuan3D：智能拓扑",
+    "display_name": "Hy3D：智能拓扑",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -28246,7 +28491,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D：文本转模型（专业版）",
+    "display_name": "Hy3D：文本转模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -28738,6 +28983,10 @@
       "max_length": {
         "name": "最大长度"
       },
+      "model_state": {
+        "name": "模型状态",
+        "tooltip": "延续此模型状态所保存的对话，并使用本轮内容扩展它。提示词应为单个文本轮次。"
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "使用检查点的多词元预测头进行推测解码。没有 MTP 权重时无效。auto 会根据观测到的词元匹配情况和执行成本自适应调整草稿深度与宽度；2-5 会固定草稿深度；树形模式会同时固定宽度和深度。采样输出仍保持正确的分布，但对于相同的种子，其结果会不同于非 MTP 输出。"
@@ -28794,6 +29043,10 @@
       "1": {
         "name": "思考",
         "tooltip": null
+      },
+      "2": {
+        "name": "模型状态",
+        "tooltip": "由本轮内容扩展的输入状态副本；输入状态保持不变。"
       }
     }
   },
@@ -28886,6 +29139,10 @@
       "max_length": {
         "name": "max_length"
       },
+      "model_state": {
+        "name": "模型状态",
+        "tooltip": "延续此模型状态所保存的对话，并使用本轮内容扩展它。提示词应为单个文本轮次。"
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "使用检查点的多词元预测头进行推测解码。没有 MTP 权重时无效果。auto 会根据观察到的词元匹配情况和执行成本调整草稿深度与宽度；2-5 会固定草稿深度；树模式会同时固定宽度和深度。采样输出仍会保持正确的分布，但对于相同 seed，其结果会与非 MTP 输出不同。"
@@ -28941,6 +29198,10 @@
       "1": {
         "name": "thinking",
         "tooltip": null
+      },
+      "2": {
+        "name": "模型状态",
+        "tooltip": "由本轮内容扩展的输入状态副本；输入状态保持不变。"
       }
     }
   },
@@ -29879,7 +30140,7 @@
     }
   },
   "TripoImportModelNode": {
-    "description": "将外部3D模型（例如来自Rodin、Hunyuan3D或本地文件）导入Tripo，以便与Tripo的后处理节点（纹理、绑定、转换）一起使用。推荐使用GLB格式：只有嵌入文件的纹理才能在导入时保留。请注意，为导入的模型添加纹理需要提供纹理提示词。",
+    "description": "将外部 3D 模型（例如来自 Rodin、Hy3D 或本地文件）导入 Tripo，以便将其与 Tripo 的后处理节点配合使用：Texture、Rig、Convert。推荐使用 GLB：仅当纹理嵌入文件时，导入后才能保留。请注意，为导入的模型添加纹理需要纹理提示词。",
     "display_name": "Tripo：导入模型",
     "inputs": {
       "model_3d": {
@@ -31862,6 +32123,40 @@
       }
     }
   },
+  "VeedFabricH3Node": {
+    "description": "使用 VEED Fabric H3 将静态图像和语音音轨转换为会说话、口型同步的视频。提示词可指定手势、物体、情绪和镜头运动；视频时长与音频相同。",
+    "display_name": "VEED Fabric H3",
+    "inputs": {
+      "audio": {
+        "name": "音频",
+        "tooltip": "用于口型同步的语音，时长为 1 至 14 秒。决定视频时长。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "image": {
+        "name": "图像",
+        "tooltip": "包含清晰可见人脸的图像。视频将保持其宽高比。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "可选。描述你想看到的内容：手势、物体、情绪以及一次镜头运动，例如：“拿起杯子，喝一口，然后继续说话。固定镜头。”不要写出口述的文字。"
+      },
+      "resolution": {
+        "name": "分辨率",
+        "tooltip": "视频的短边。模型以 768p 渲染；1080p 和 2k 均由其放大而来。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "VeedFabricNode": {
     "description": "使用 VEED Fabric 将静态图像和语音音轨转换为会说话、口型同步的视频。适用于照片、插画和吉祥物；视频时长与音频相同。",
     "display_name": "VEED Fabric 1.0",
@@ -32833,6 +33128,34 @@
       "seed": {
         "name": "种子",
         "tooltip": "视频生成的种子值（0表示随机）"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "description": "使用 Viggle Remake 将视频中的人物替换为图像中的角色，同时保留视频的动作、镜头、时序和音频。费用会随驱动视频的时长而变化。",
+    "display_name": "Viggle 重制",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "规划模式会先规划编辑，约为 736p。普通模式最便宜：480p、一个角色，并且可能会重新风格化场景。智能体模式让 AI 智能体执行整个编辑过程，约为 736p，支持最长 60 秒的视频。"
+      },
+      "mode_seed": {
+        "name": "种子"
+      },
+      "mode_targets": {
+        "name": "目标"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "驱动视频，最大 100 MB：普通和规划模式为 5-16 秒，智能体模式为 5-60 秒。输出为 24 fps。"
       }
     },
     "outputs": {

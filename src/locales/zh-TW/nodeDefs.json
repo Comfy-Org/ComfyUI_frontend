@@ -498,7 +498,7 @@
     }
   },
   "BakeTextureFromViews": {
-    "description": "將影像投影回網格的 UV 配置：使用「渲染網格」進行渲染，編輯或重新生成影像，接著以相同的網格與相機進行烘焙。沒有任何視角覆蓋的紋理像素會保留網格自身的紋理（或頂點色彩）。輸出供「將紋理套用至網格」使用的 base_color，以及顯示各視角看見每個紋理像素程度的信心遮罩。使用檢視器模型變換製作的渲染結果不會對齊。",
+    "description": "將影像反投影至網格的 UV 配置：使用「算繪網格」進行算繪、編輯或重新生成影像，然後使用相同的網格與攝影機進行烘焙。沒有任何檢視覆蓋的紋素會保留網格本身的紋理（或頂點色彩）。輸出可供「將紋理套用至網格」使用的烘焙紋理影像，以及顯示各檢視對每個紋素觀測程度的信心遮罩。使用檢視器模型變換所製作的算繪結果不會對齊。",
     "display_name": "從視角烘焙紋理",
     "inputs": {
       "blend_exponent": {
@@ -532,7 +532,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "影像",
         "tooltip": null
       },
       "1": {
@@ -1696,6 +1696,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "description": "使用 Bria Upscale Exact 將影像放大最多 4 倍，同時保留原始細節。輸入最高 1,680 萬像素，輸出最高 7,000 萬像素。",
+    "display_name": "Bria Upscale Exact",
+    "inputs": {
+      "auto_downscale": {
+        "name": "auto_downscale",
+        "tooltip": "當輸出會超過 7,000 萬像素時降低倍率，並先縮小超過 1,680 萬像素的影像。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像"
+      },
+      "moderation": {
+        "name": "內容審核",
+        "tooltip": "內容審核設定"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子會控制模型新增的細節；相同的種子與影像會產生相同結果。"
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "影像寬度與高度要乘上的倍率。輸出限制為 7,000 萬像素。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "description": "使用 Bria 從影片中移除每個影格 mask 所覆蓋的內容，並填補空缺。mask 中應移除的部分必須為白色，其餘部分為黑色。Bria 最多接受長度 5.1 秒、每秒 20 至 30 個影格且像素尺寸為偶數的片段；預設會保留音訊。回傳的片段可能比輸入短幾個影格。",
     "display_name": "Bria 影片移除器",
@@ -2782,6 +2815,29 @@
       "prompt": {
         "name": "提示詞",
         "tooltip": "用於建立或編輯圖片的文字提示詞。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "description": "將肖像動畫化為人物說話或隨音訊歌唱的嘴型同步影片。",
+    "display_name": "ByteDance Talking Avatar",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_prompt": {
+        "name": "提示詞"
+      },
+      "model_seed": {
+        "name": "種子"
       }
     },
     "outputs": {
@@ -6433,6 +6489,10 @@
         "name": "language",
         "tooltip": "ISO 639-1 語言提示（例如「en」、「zh」）。無論如何都會自動偵測語言。"
       },
+      "model": {
+        "name": "模型",
+        "tooltip": "要用於語音轉文字的模型。"
+      },
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "回傳詞級時間戳記片段。"
@@ -6454,7 +6514,7 @@
     }
   },
   "FishAudioTextToSpeech": {
-    "description": "將文字轉換為語音。支援文字中的情緒提示（s2.1-pro 使用 [happy]、[whispering]；s1 使用 (happy)）、drama-3 中的自然語言 [directions] 與 `<whisper>...</whisper>` 詞語標籤，以及透過 {'@'}Voice1/{'@'}Voice2 標籤並搭配多個已連接語音的多說話者對話。",
+    "description": "將文字轉換為語音。支援文字中的情緒提示（s2.1-pro 使用 [happy]、[whispering]；s1 使用 (happy)）、s3-pro 與 drama-3 上的自然語言 [directions] 及 `<whisper>...</whisper>` 等文字標籤，並可透過 {'@'}Voice1/{'@'}Voice2 標籤搭配多個已連接的聲音建立多說話者對話。",
     "display_name": "Fish Audio 文字轉語音",
     "inputs": {
       "control_after_generate": {
@@ -6469,12 +6529,6 @@
       },
       "model_speed": {
         "name": "speed"
-      },
-      "model_temperature": {
-        "name": "temperature"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "volume"
@@ -6637,6 +6691,60 @@
       },
       "width": {
         "name": "寬度"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "description": "使用 FLUX 3.1 Image 根據提示詞生成影像，或編輯及合併最多 10 張參考影像。在提示詞中以 image 1、image 2 等方式引用參考影像。",
+    "display_name": "FLUX 3.1 影像",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "「auto」會根據提示詞選擇，或遵循單一參考影像；「match image 1」會保留 image 1 的構圖。"
+      },
+      "bounding_boxes": {
+        "name": "邊界框",
+        "tooltip": "可選填，來自「建立邊界框」的方框，用於放置物件或文字。位置以輸出畫面為基準。點擊會在該位置放置一個約佔畫面 10% 的物件。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "grounding": {
+        "name": "依據事實",
+        "tooltip": "讓模型搜尋網路以取得事實與參考影像。「auto」會在提示詞需要時搜尋；「force」則一律搜尋。"
+      },
+      "images": {
+        "name": "影像",
+        "tooltip": "選用的參考影像，最多 10 張（使用遮罩時為 9 張）。遮罩與「match image 1」會套用至 image 1。"
+      },
+      "mask": {
+        "name": "遮罩",
+        "tooltip": "影像 1 的白色區域可能變更，黑色區域則維持原樣。必須與影像 1 的長寬比相同。"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "quality 在文字、多張參考影像與精細細節方面品質較佳；fast 的成本較低。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "要生成的內容，或要進行的編輯。以 image 1、image 2 等方式引用參考影像，並以 <box_1>、<box_2> 等方式引用方框。"
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "「match image 1」會保留 image 1 的尺寸，最高可達 4K。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "內容審核容許度，0 為最嚴格。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子會控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
       }
     },
     "outputs": {
@@ -8138,6 +8246,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "description": "使用 Google 的 Gemini 3.8 TTS 模型，將雙人腳本轉換為單一對話音軌。每個回合各寫一行，格式為「Name: text」。",
+    "display_name": "Google Gemini 文字轉對話",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "Flash-Lite 較快且較便宜，但可能略過較長中文或日文文字的結尾，並誤讀很長的數字清單。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "speaker_1_language": {
+        "name": "說話者_1_語言",
+        "tooltip": "任何語音皆可說其他語言；此清單會依語音的母語口音分組。"
+      },
+      "speaker_1_language_voice": {
+        "name": "語音"
+      },
+      "speaker_1_name": {
+        "name": "說話者_1_名稱"
+      },
+      "speaker_1_style": {
+        "name": "說話者_1_風格",
+        "tooltip": "套用至此說話者的所有台詞，除非某一行自行設定（風格）。"
+      },
+      "speaker_2_language": {
+        "name": "說話者_2_語言",
+        "tooltip": "任何語音皆可說其他語言；此清單會依語音的母語口音分組。"
+      },
+      "speaker_2_language_voice": {
+        "name": "語音"
+      },
+      "speaker_2_name": {
+        "name": "說話者_2_名稱"
+      },
+      "speaker_2_style": {
+        "name": "說話者_2_風格",
+        "tooltip": "套用至此說話者的所有台詞，除非某一行自行設定（風格）。"
+      },
+      "text": {
+        "name": "文字",
+        "tooltip": "每個回合各寫一行，格式為「Name: text」，使用下方的說話者名稱，最多 5,000 個字元。「Name (whispering): text」可為該行設定風格。未附名稱的行會延續上一個回合。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "description": "使用 Google 的 Gemini 3.8 TTS 模型將文字轉換為語音，語音會依語言與口音分組。",
+    "display_name": "Google Gemini 文字轉語音",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "language": {
+        "name": "語言",
+        "tooltip": "任何語音皆可說其他語言；此清單會依語音的母語口音分組。"
+      },
+      "language_voice": {
+        "name": "語音"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "Flash-Lite 較快且較便宜，但可能略過較長中文或日文文字的結尾，並誤讀很長的數字清單。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "style": {
+        "name": "風格",
+        "tooltip": "說話方式，例如「warm and calm」或「whispering」。留空則使用該語音的自然表達方式。"
+      },
+      "text": {
+        "name": "文字",
+        "tooltip": "會逐字念出，最多 5,000 個字元。會演繹如 <laugh>、<sigh> 或 <short pause> 等標籤；如「cheerfully」等指示應填入風格，否則會被直接念出。"
       }
     },
     "outputs": {
@@ -10364,7 +10563,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "影像模糊",
+    "display_name": "模糊影像／遮罩",
     "inputs": {
       "blur_radius": {
         "name": "模糊半徑"
@@ -10378,6 +10577,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已模糊",
         "tooltip": null
       }
     }
@@ -10917,7 +11117,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "影像銳化",
+    "display_name": "銳利化影像／遮罩",
     "inputs": {
       "alpha": {
         "name": "透明度"
@@ -10934,6 +11134,7 @@
     },
     "outputs": {
       "0": {
+        "name": "已銳利化",
         "tooltip": null
       }
     }
@@ -14439,6 +14640,32 @@
       }
     }
   },
+  "LtxApiVideoCompositing": {
+    "description": "將貼在素材上的元素融入鏡頭：LTX 會匹配其光線與色彩、柔化邊緣，並加入接觸陰影與反射。保留尺寸、影格率、影格數與音訊。",
+    "display_name": "LTX 視訊合成",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "選填。描述完成的鏡頭：貼上的元素及其所在位置、光線來源，以及想要的陰影或反射。指定其他物件或位置會讓 LTX 加入該物件。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "用於決定節點是否應重新執行的種子；無論種子為何，實際結果皆不具決定性。"
+      },
+      "video": {
+        "name": "視訊",
+        "tooltip": "粗略合成：已放置在素材上的元素。每秒 20 至 60 影格，最長 20 秒；任一方向的解析度至少為 448x256，至多為 3840x2176。1080p 最多 761 個影格、1440p 最多 417 個影格，4K 最多 185 個影格。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoReframe": {
     "description": "將影片重新取景為新的解析度與長寬比。原始影片外的區域會被生成為與其相符的內容。",
     "display_name": "LTX Video Reframe",
@@ -14482,6 +14709,43 @@
       "video": {
         "name": "影片",
         "tooltip": "任一方向最高 3840x2160。1080p 最多 273 個影格、1440p 最多 193 個影格，4K 最多 65 個影格。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "description": "根據已編輯的影格編輯鏡頭：LTX 會將靜態影格中顯示的變更（重新著色、移除、替換、新增、重新打光、重新設定風格）套用至整段片段。保留尺寸、影格率、影格數與音訊。",
+    "display_name": "LTX 視訊鏡頭編輯",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "編輯效果在整段片段中的維持強度。低於約 0.85 時，編輯會逐漸淡回原始內容；若重新打光或重新設定風格的效果淡化，請提高此值。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "描述編輯內容。靜態影格會主導結果，因此若它們顯示了編輯內容，使用預設值即可。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "用於決定節點是否應重新執行的種子；無論種子為何，實際結果皆不具決定性。"
+      },
+      "stills": {
+        "name": "靜態影格",
+        "tooltip": "要釘選至片段的已編輯靜態影格數量。連續鏡頭只需在影格 0 放置一張；每次剪接後立即新增一張，且在平移顯示新內容的位置新增一張。"
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
+      },
+      "video": {
+        "name": "視訊",
+        "tooltip": "每秒 20 至 30 影格，最多 241 個影格；任一方向的解析度至多為 1920x1080。"
       }
     },
     "outputs": {
@@ -15666,7 +15930,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "超高精細處理的解析度：2k 以 2048³ 執行，4k 以 4096³ 執行，提供最細緻的表面細節。4k 需要 meshy-7.1 或更新版本。僅在啟用 ultra_mode 時使用。"
+        "tooltip": "超高精細處理的解析度：2k 會以 2048³ 執行，4k 則以 4096³ 執行，以取得最精細的表面細節。4k 需要 meshy-7.5、meshy-7.1 或 latest。僅在啟用 ultra_mode 時使用。"
       }
     },
     "outputs": {
@@ -15873,7 +16137,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "以 2048³ 執行額外的精修處理，以獲得保真度更高的幾何結構與更細緻的表面細節。"
+        "tooltip": "執行額外的細化處理，以取得保真度更高、表面細節更精細的幾何結構。"
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "超高精細處理的解析度：2k 會以 2048³ 執行，4k 則以 4096³ 執行，以取得最精細的表面細節。4k 需要 meshy-7.5 或 latest。僅在啟用 ultra_mode 時使用。"
       }
     },
     "outputs": {
@@ -16018,7 +16286,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "超高精細處理的解析度：2k 以 2048³ 執行，4k 以 4096³ 執行，提供最細緻的表面細節。4k 需要 meshy-7.1 或更新版本。僅在啟用 ultra_mode 時使用。"
+        "tooltip": "超高精細處理的解析度：2k 會以 2048³ 執行，4k 則以 4096³ 執行，以取得最精細的表面細節。4k 需要 meshy-7.5、meshy-7.1 或 latest。僅在啟用 ultra_mode 時使用。"
       }
     },
     "outputs": {
@@ -16331,6 +16599,10 @@
     "description": "為 MiniMax H3 設定上下文視窗。視窗以模型的 17 影格區塊為起點，以保持影片與音訊同步。",
     "display_name": "MiniMax H3 上下文視窗",
     "inputs": {
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "在循序步驟期間，每個視窗會固定保留的前一個視窗結尾影格。必須為 17*n + 5；大於或等於重疊區的值會保留整個重疊區。"
+      },
       "context_length": {
         "name": "context_length",
         "tooltip": "上下文視窗的實際影格長度。必須為 17*n + 5。"
@@ -16350,6 +16622,10 @@
       "model": {
         "name": "模型",
         "tooltip": "取樣期間要套用上下文視窗的模型。"
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "在聯合完成前，逐視窗取樣的步數；每個視窗都從前一個視窗的結尾延續。可讓長篇文字轉視訊鏡頭保持連續，並取代 FreeNoise；0 會聯合取樣每一步。"
       },
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
@@ -20575,6 +20851,25 @@
       }
     }
   },
+  "OpenModelState": {
+    "description": "從 models/model_states 載入模型狀態，或開始新的狀態。",
+    "display_name": "載入或建立模型狀態",
+    "inputs": {
+      "filename": {
+        "name": "檔案名稱"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "載入狀態會延續既有狀態；若不存在則以空白狀態開始。建立狀態一律以空白狀態開始，並覆寫任何既有狀態。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型狀態",
+        "tooltip": null
+      }
+    }
+  },
   "OpenRouterImageNode": {
     "description": "透過 OpenRouter 使用 Microsoft 的 MAI-Image-2.6 模型生成或編輯圖像：文字轉圖像，或使用最多五張參考圖像進行圖像引導編輯，支援七種長寬比與 1K 或 1.5K 解析度。",
     "display_name": "OpenRouter 圖像",
@@ -24706,74 +25001,6 @@
       }
     }
   },
-  "RunwayFirstLastFrameNode": {
-    "description": "上傳首尾關鍵幀，草擬提示詞，並生成影片。對於較複雜的轉場（例如最後一幀與第一幀完全不同的情況），較長的 10 秒持續時間可能更有利，這能讓生成過程有更多時間在兩個輸入之間平滑過渡。開始前，請先閱讀這些最佳實踐指南，確保您的輸入選擇能為生成成功奠定基礎：https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3。",
-    "display_name": "Runway 首尾幀轉影片",
-    "inputs": {
-      "control_after_generate": {
-        "name": "生成後控制"
-      },
-      "duration": {
-        "name": "持續時間"
-      },
-      "end_frame": {
-        "name": "結束幀",
-        "tooltip": "用於影片的結束幀。僅支援 gen3a_turbo。"
-      },
-      "prompt": {
-        "name": "提示詞",
-        "tooltip": "生成用的文字提示詞"
-      },
-      "ratio": {
-        "name": "比例"
-      },
-      "seed": {
-        "name": "種子值",
-        "tooltip": "生成用的隨機種子值"
-      },
-      "start_frame": {
-        "name": "起始幀",
-        "tooltip": "用於影片的起始幀"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "description": "使用 Gen3a Turbo 模型從單一起始幀生成影片。開始前，請先閱讀這些最佳實踐指南，確保您的輸入選擇能為生成成功奠定基礎：https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo。",
-    "display_name": "Runway 圖片轉影片 (Gen3a Turbo)",
-    "inputs": {
-      "control_after_generate": {
-        "name": "生成後控制"
-      },
-      "duration": {
-        "name": "持續時間"
-      },
-      "prompt": {
-        "name": "提示詞",
-        "tooltip": "生成用的文字提示詞"
-      },
-      "ratio": {
-        "name": "比例"
-      },
-      "seed": {
-        "name": "種子值",
-        "tooltip": "生成用的隨機種子值"
-      },
-      "start_frame": {
-        "name": "起始幀",
-        "tooltip": "用於影片的起始幀"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "RunwayImageToVideoNodeGen4": {
     "description": "使用 Gen4 Turbo 模型從單一起始幀生成影片。開始前，請先閱讀這些最佳實踐指南，確保您的輸入選擇能為生成成功奠定基礎：https://help.runwayml.com/hc/en-us/articles/37327109429011-Creating-with-Gen-4-Video。",
     "display_name": "Runway 圖片轉影片 (Gen4 Turbo)",
@@ -26252,6 +26479,24 @@
       "steps": {
         "name": "steps",
         "tooltip": "選填：LoRA 訓練的步數，將用於命名儲存檔案。"
+      }
+    }
+  },
+  "SaveModelState": {
+    "description": "將模型狀態寫入 models/model_states，並自動加上 .safetensors。",
+    "display_name": "儲存模型狀態",
+    "inputs": {
+      "filename": {
+        "name": "檔案名稱"
+      },
+      "model_state": {
+        "name": "模型狀態"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型狀態",
+        "tooltip": "已儲存的狀態，可用於串接或結束迴圈。"
       }
     }
   },
@@ -27894,7 +28139,7 @@
   },
   "Tencent3DPartNode": {
     "description": "根據模型結構自動進行元件識別與生成。",
-    "display_name": "Hunyuan3D：3D零件",
+    "display_name": "Hy3D：3D 零件",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -27917,7 +28162,7 @@
   },
   "Tencent3DTextureEditNode": {
     "description": "輸入 3D 模型後，進行 3D 模型紋理重繪。",
-    "display_name": "Hunyuan3D：3D 紋理編輯",
+    "display_name": "Hy3D：3D 紋理編輯",
     "inputs": {
       "control_after_generate": {
         "name": "control after generate"
@@ -27951,7 +28196,7 @@
     }
   },
   "TencentHunyuan3D36ImageToModelNode": {
-    "display_name": "Hunyuan3D 3.6：影像轉模型",
+    "display_name": "Hy3D 3.6：影像轉模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -28019,7 +28264,7 @@
     }
   },
   "TencentHunyuan3D36TextToModelNode": {
-    "display_name": "Hunyuan3D 3.6：文字轉模型",
+    "display_name": "Hy3D 3.6：文字轉模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -28117,7 +28362,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D：圖片轉模型（專業版）",
+    "display_name": "Hy3D：影像轉模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -28185,7 +28430,7 @@
   },
   "TencentModelTo3DUVNode": {
     "description": "對 3D 模型進行 UV 展開，產生 UV 貼圖。輸入模型必須少於 30000 個面。",
-    "display_name": "Hunyuan3D：模型展UV",
+    "display_name": "Hy3D：模型轉 UV",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -28216,7 +28461,7 @@
   },
   "TencentSmartTopologyNode": {
     "description": "對 3D 模型進行智慧重拓撲。支援 GLB/OBJ 格式；最大 200MB；建議用於高面數模型。",
-    "display_name": "Hunyuan3D：智慧拓撲",
+    "display_name": "Hy3D：智慧拓撲",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -28246,7 +28491,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D：文字轉模型（專業版）",
+    "display_name": "Hy3D：文字轉模型",
     "inputs": {
       "control_after_generate": {
         "name": "生成後控制"
@@ -28738,6 +28983,10 @@
       "max_length": {
         "name": "最大長度"
       },
+      "model_state": {
+        "name": "模型狀態",
+        "tooltip": "延續此模型狀態所保存的對話，並以此輪內容加以擴展。提示詞應為單一文字輪次。"
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "使用檢查點的多 Token 預測頭進行推測解碼。沒有 MTP 權重時無效果。auto 會依觀察到的 Token 匹配情況與執行成本調整草稿深度和寬度；2-5 會固定草稿深度；tree 模式則同時固定寬度與深度。採樣輸出仍維持正確分布，但相同種子下會與非 MTP 輸出不同。"
@@ -28794,6 +29043,10 @@
       "1": {
         "name": "思考",
         "tooltip": null
+      },
+      "2": {
+        "name": "模型狀態",
+        "tooltip": "由此輪內容擴展的輸入狀態副本；輸入狀態維持原樣。"
       }
     }
   },
@@ -28886,6 +29139,10 @@
       "max_length": {
         "name": "最大長度"
       },
+      "model_state": {
+        "name": "模型狀態",
+        "tooltip": "延續此模型狀態所保存的對話，並以此輪內容加以擴展。提示詞應為單一文字輪次。"
+      },
       "mtp": {
         "name": "MTP",
         "tooltip": "使用 checkpoint 的多詞元預測頭進行推測式解碼。沒有 MTP 權重時不會有效果。auto 會根據觀察到的詞元匹配情況與執行成本，自動調整草稿深度和廣度；2-5 會固定草稿深度；樹狀模式則會同時固定廣度與深度。採樣輸出會維持正確的分布，但即使使用相同的 seed，結果仍會與非 MTP 輸出不同。"
@@ -28941,6 +29198,10 @@
       "1": {
         "name": "思考",
         "tooltip": null
+      },
+      "2": {
+        "name": "模型狀態",
+        "tooltip": "由此輪內容擴展的輸入狀態副本；輸入狀態維持原樣。"
       }
     }
   },
@@ -29879,7 +30140,7 @@
     }
   },
   "TripoImportModelNode": {
-    "description": "將外部 3D 模型（例如來自 Rodin、Hunyuan3D 或本機檔案）匯入 Tripo，以搭配 Tripo 的後處理節點使用：材質、骨架、轉換。建議使用 GLB 格式：僅當材質嵌入檔案時，匯入後才會保留材質。請注意，對匯入模型進行材質處理時需提供材質提示詞。",
+    "description": "將外部 3D 模型（例如來自 Rodin、Hy3D 或本機檔案）匯入 Tripo，以搭配 Tripo 的後處理節點使用：紋理、骨架、轉換。建議使用 GLB：只有紋理嵌入於檔案中時，匯入後才能保留。請注意，為匯入的模型生成紋理需要紋理提示詞。",
     "display_name": "Tripo：匯入模型",
     "inputs": {
       "model_3d": {
@@ -31862,6 +32123,40 @@
       }
     }
   },
+  "VeedFabricH3Node": {
+    "description": "使用 VEED Fabric H3，將靜態影像與語音音軌轉換為會說話且嘴型同步的影片。提示詞可指定手勢、物件、情緒及鏡頭移動；影片長度與音訊相同。",
+    "display_name": "VEED Fabric H3",
+    "inputs": {
+      "audio": {
+        "name": "音訊",
+        "tooltip": "用於嘴型同步的語音，長度為 1 至 14 秒。決定影片長度。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像",
+        "tooltip": "臉部清晰可見的影像。影片會維持其長寬比。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "選填。描述您想看到的內容：手勢、物件、情緒及一種鏡頭移動，例如「舉起馬克杯，喝一口，然後繼續說話。固定鏡頭。」請勿寫入說出的文字。"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "影片的短邊。模型以 768p 算圖；1080p 和 2k 都是由此升頻而成。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具確定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "VeedFabricNode": {
     "description": "使用 VEED Fabric 將靜態影像和語音音軌轉換為會說話、口型同步的影片。適用於照片、插圖和吉祥物；影片長度與音訊相同。",
     "display_name": "VEED Fabric 1.0",
@@ -32833,6 +33128,34 @@
       "seed": {
         "name": "種子值",
         "tooltip": "影片生成的種子值（0 表示隨機）"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "description": "使用 Viggle Remake 將影片中的人物替換為圖片中的角色，同時保留影片的動作、鏡頭、時序與音訊。費用會隨驅動影片的長度而增加。",
+    "display_name": "Viggle 重製",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "mode": {
+        "name": "模式",
+        "tooltip": "planner 會先規劃編輯，約 736p。normal 最便宜：480p、單一角色，且可能會重新風格化場景。agent 可讓 AI 代理執行整個編輯流程，約 736p，並支援最長 60 秒的影片。"
+      },
+      "mode_seed": {
+        "name": "種子"
+      },
+      "mode_targets": {
+        "name": "目標"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "驅動影片，最大 100 MB：normal 和 planner 為 5 至 16 秒，agent 為 5 至 60 秒。輸出為 24 fps。"
       }
     },
     "outputs": {

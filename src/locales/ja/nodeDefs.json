@@ -498,7 +498,7 @@
     }
   },
   "BakeTextureFromViews": {
-    "description": "画像をメッシュのUVレイアウトへ投影し直します。メッシュをレンダリングでレンダリングし、画像を編集または再生成してから、同じメッシュとカメラでベイクします。どのビューにも覆われないテクセルには、メッシュ自身のテクスチャ（または頂点カラー）が維持されます。メッシュにテクスチャを適用するためのbase_colorと、各テクセルをビューがどの程度捉えていたかを示す信頼度maskを出力します。ビューワーモデル変換で作成されたレンダリングは位置が一致しません。",
+    "description": "画像をメッシュのUVレイアウトへ投影します。Render Meshでレンダリングし、画像を編集または再生成してから、同じメッシュとカメラでベイクします。どのビューにも映らないテクセルには、メッシュ自身のテクスチャ（または頂点カラー）が保持されます。Apply Texture to Mesh用のベイク済みテクスチャ画像と、各テクセルがビューにどの程度映っていたかを示す信頼度maskを出力します。ビューアモデル変換で作成されたレンダリングは位置合わせされません。",
     "display_name": "ビューからテクスチャをベイク",
     "inputs": {
       "blend_exponent": {
@@ -532,7 +532,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "画像",
         "tooltip": null
       },
       "1": {
@@ -1696,6 +1696,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "description": "元のディテールを保持するBria Upscale Exactで、画像を最大4倍までアップスケールします。入力は最大1,680万画素、出力は最大7,000万画素です。",
+    "display_name": "Bria Upscale Exact",
+    "inputs": {
+      "auto_downscale": {
+        "name": "auto_downscale",
+        "tooltip": "出力が7,000万画素を超える場合は倍率を下げ、1,680万画素を超える画像は先にダウンスケールします。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像"
+      },
+      "moderation": {
+        "name": "モデレーション",
+        "tooltip": "モデレーション設定"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはモデルが追加する細部を制御します。同じシードと画像では同じ結果になります。"
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "画像の幅と高さに乗算する倍率です。出力は7,000万画素に制限されます。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "description": "Bria を使用して、フレームごとのマスクで覆われた部分を動画から消去し、その隙間を補完します。マスクは消去する部分を白、それ以外を黒にする必要があります。Bria は、偶数のピクセル寸法で毎秒20～30フレーム、最大5.1秒のクリップに対応します。音声はデフォルトで保持されます。返されるクリップは入力より数フレーム短くなる場合があります。",
     "display_name": "Bria ビデオ消去",
@@ -2782,6 +2815,29 @@
       "prompt": {
         "name": "プロンプト",
         "tooltip": "画像の作成または編集用のテキストプロンプト。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "description": "ポートレートを、人物が音声を話したり歌ったりするリップシンク動画にアニメーション化します。",
+    "display_name": "ByteDance Talking Avatar",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_seed": {
+        "name": "シード"
       }
     },
     "outputs": {
@@ -6433,6 +6489,10 @@
         "name": "language",
         "tooltip": "ISO 639-1言語ヒント（例: 'en'、'zh'）。言語はヒントにかかわらず自動検出されます。"
       },
+      "model": {
+        "name": "モデル",
+        "tooltip": "音声認識に使用するモデルです。"
+      },
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "単語レベルのタイムスタンプ付きセグメントを返します。"
@@ -6454,7 +6514,7 @@
     }
   },
   "FishAudioTextToSpeech": {
-    "description": "テキストを音声に変換します。テキスト内の感情キュー（s2.1-pro では [happy]、[whispering]、s1 では (happy)）、drama-3 の自然言語による [directions] と `<whisper>...</whisper>` 単語タグ、および複数の接続された音声で {'@'}Voice1/{'@'}Voice2 タグを使った複数話者の会話に対応します。",
+    "description": "テキストを音声に変換します。テキスト内の感情キュー（s2.1-proでは[happy]、[whispering]、s1では(happy)）、s3-proおよびdrama-3での自然言語による[directions]と`<whisper>...</whisper>`のような単語タグ、複数の接続された音声と{'@'}Voice1/{'@'}Voice2タグによる複数話者の会話に対応しています。",
     "display_name": "Fish Audio テキスト読み上げ",
     "inputs": {
       "control_after_generate": {
@@ -6469,12 +6529,6 @@
       },
       "model_speed": {
         "name": "speed"
-      },
-      "model_temperature": {
-        "name": "temperature"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "volume"
@@ -6637,6 +6691,60 @@
       },
       "width": {
         "name": "幅"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "description": "FLUX 3.1 Imageでプロンプトから画像を生成するか、最大10枚の参照画像を編集・結合します。プロンプト内では、参照画像をimage 1、image 2のように指定します。",
+    "display_name": "FLUX 3.1 Image",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "「auto」はプロンプトから選択するか、単一の参照画像に従います。「match image 1」はimage 1のフレーミングを維持します。"
+      },
+      "bounding_boxes": {
+        "name": "バウンディングボックス",
+        "tooltip": "オブジェクトまたはテキストを配置するための、Create Bounding Boxesからの任意のボックスです。位置は出力フレームを基準とします。クリックすると、その地点にフレームの約10%の大きさのオブジェクトが配置されます。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "grounding": {
+        "name": "grounding",
+        "tooltip": "モデルが事実や参照画像をウェブで検索できるようにします。「auto」はプロンプトで必要な場合に検索し、「force」は常に検索します。"
+      },
+      "images": {
+        "name": "画像",
+        "tooltip": "任意の参照画像です。最大10枚（mask使用時は9枚）指定できます。maskと「match image 1」はimage 1に適用されます。"
+      },
+      "mask": {
+        "name": "マスク",
+        "tooltip": "画像1の白い領域は変更される場合がありますが、黒い領域はそのまま維持されます。画像1と同じアスペクト比である必要があります。"
+      },
+      "mode": {
+        "name": "モード",
+        "tooltip": "qualityはテキスト、多数の参照画像、細部に優れています。fastは低コストです。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "生成する内容、または行う編集です。参照画像はimage 1、image 2のように、ボックスは<box_1>、<box_2>のように指定します。"
+      },
+      "resolution": {
+        "name": "解像度",
+        "tooltip": "「match image 1」は、最大4Kまでimage 1のサイズを維持します。"
+      },
+      "safety_tolerance": {
+        "name": "safety_tolerance",
+        "tooltip": "モデレーションの許容度。0が最も厳格です。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
       }
     },
     "outputs": {
@@ -8138,6 +8246,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "description": "GoogleのGemini 3.8 TTSモデルを使用して、2人用の台本を1つの会話トラックに変換します。各ターンを「Name: text」形式で1行ずつ記述してください。",
+    "display_name": "Google Gemini テキストからダイアログ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Flash-Liteはより高速で低コストですが、長い中国語または日本語テキストの末尾を省略したり、長い数字のリストを読み間違えたりすることがあります。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      },
+      "speaker_1_language": {
+        "name": "話者_1_言語",
+        "tooltip": "どの音声でも他の言語を話せます。このリストでは、ネイティブのアクセントごとに音声を分類しています。"
+      },
+      "speaker_1_language_voice": {
+        "name": "音声"
+      },
+      "speaker_1_name": {
+        "name": "話者_1_名前"
+      },
+      "speaker_1_style": {
+        "name": "話者_1_スタイル",
+        "tooltip": "その行で独自の（スタイル）が設定されていない限り、この話者のすべての行に適用されます。"
+      },
+      "speaker_2_language": {
+        "name": "話者_2_言語",
+        "tooltip": "どの音声でも他の言語を話せます。このリストでは、ネイティブのアクセントごとに音声を分類しています。"
+      },
+      "speaker_2_language_voice": {
+        "name": "音声"
+      },
+      "speaker_2_name": {
+        "name": "話者_2_名前"
+      },
+      "speaker_2_style": {
+        "name": "話者_2_スタイル",
+        "tooltip": "その行で独自の（スタイル）が設定されていない限り、この話者のすべての行に適用されます。"
+      },
+      "text": {
+        "name": "テキスト",
+        "tooltip": "以下の話者名を使用し、各ターンを「Name: text」形式で1行ずつ、最大5,000文字まで入力します。「Name (whispering): text」とすると、その行のスタイルを設定できます。名前のない行は前のターンに続けて扱われます。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "description": "GoogleのGemini 3.8 TTSモデルを使用して、言語とアクセント別に分類された音声でテキストを音声に変換します。",
+    "display_name": "Google Gemini テキストから音声",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "language": {
+        "name": "言語",
+        "tooltip": "どの音声でも他の言語を話せます。このリストでは、ネイティブのアクセントごとに音声を分類しています。"
+      },
+      "language_voice": {
+        "name": "音声"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Flash-Liteはより高速で低コストですが、長い中国語または日本語テキストの末尾を省略したり、長い数字のリストを読み間違えたりすることがあります。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      },
+      "style": {
+        "name": "スタイル",
+        "tooltip": "話し方。例：「warm and calm」または「whispering」。空欄にすると、その音声本来の話し方になります。"
+      },
+      "text": {
+        "name": "テキスト",
+        "tooltip": "最大5,000文字まで、一語一句そのまま発話されます。<laugh>、<sigh>、<short pause>などのタグは演じられます。「cheerfully」のような指示はスタイルに指定してください。そうしない場合は読み上げられます。"
       }
     },
     "outputs": {
@@ -10364,7 +10563,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "画像ぼかし",
+    "display_name": "画像/マスクをぼかす",
     "inputs": {
       "blur_radius": {
         "name": "ブラーレイディウス"
@@ -10378,6 +10577,7 @@
     },
     "outputs": {
       "0": {
+        "name": "ぼかし済み",
         "tooltip": null
       }
     }
@@ -10917,7 +11117,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "画像をシャープ化",
+    "display_name": "画像/マスクをシャープ化",
     "inputs": {
       "alpha": {
         "name": "アルファ"
@@ -10934,6 +11134,7 @@
     },
     "outputs": {
       "0": {
+        "name": "シャープ化済み",
         "tooltip": null
       }
     }
@@ -14439,6 +14640,32 @@
       }
     }
   },
+  "LtxApiVideoCompositing": {
+    "description": "映像に重ねて貼り付けた要素をショットになじませます。LTX が光と色を合わせ、エッジを柔らかくし、接地影と反射を追加します。サイズ、フレームレート、フレーム数、音声は維持されます。",
+    "display_name": "LTX ビデオ合成",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "任意。完成したショットを説明します。貼り付けた要素とその位置、光源の位置、必要な影や反射を指定してください。別のオブジェクトや位置を指定すると、LTX がそれを追加します。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "ノードを再実行するかどうかを決定するシードです。実際の結果はシードに関係なく非決定的です。"
+      },
+      "video": {
+        "name": "ビデオ",
+        "tooltip": "大まかな合成結果です。要素をすでに映像上に配置したものを使用します。20～60 fps、最大20秒、縦横いずれの向きでも最小448x256、最大3840x2176。1080pでは最大761フレーム、1440pでは417フレーム、4Kでは185フレームです。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoReframe": {
     "description": "動画を新しい解像度とアスペクト比にリフレームします。元の動画の外側の領域は、元の動画に合うように生成されます。",
     "display_name": "LTX Video Reframe",
@@ -14482,6 +14709,43 @@
       "video": {
         "name": "動画",
         "tooltip": "縦横いずれの向きでも最大3840x2160。1080pでは最大273フレーム、1440pでは193フレーム、4Kでは65フレーム。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "description": "編集済みフレームからショットを編集します。LTX は静止画に示された変更（再配色、削除、置換、追加、再ライティング、スタイル変更）をクリップ全体に反映します。サイズ、フレームレート、フレーム数、音声は維持されます。",
+    "display_name": "LTX ビデオショット編集",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "クリップ全体で編集内容をどの程度強く維持するかを指定します。約0.85未満では編集が元の映像へ戻るように薄れます。再ライティングやスタイル変更が薄れる場合は値を上げてください。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "編集内容を説明します。静止画が結果を左右するため、静止画に編集内容が示されていればデフォルト設定で機能します。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "ノードを再実行するかどうかを決定するシードです。実際の結果はシードに関係なく非決定的です。"
+      },
+      "stills": {
+        "name": "静止画",
+        "tooltip": "クリップに固定する編集済み静止画の数です。連続したショットにはフレーム0の1枚で十分です。カットごとの直後と、パンによって新しい内容が現れる位置に1枚ずつ追加してください。"
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
+      },
+      "video": {
+        "name": "ビデオ",
+        "tooltip": "20～30 fps、最大241フレーム、縦横いずれの向きでも最大1920x1080。"
       }
     },
     "outputs": {
@@ -15666,7 +15930,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "ウルトラパスの解像度：2kでは2048³、4kでは4096³で実行し、最高水準の表面ディテールを実現します。4kにはmeshy-7.1以降が必要です。ultra_modeが有効な場合にのみ使用されます。"
+        "tooltip": "ultraパスの解像度です。2kでは2048³、4kでは4096³で実行し、最も細かな表面ディテールを得られます。4kにはmeshy-7.5、meshy-7.1、またはlatestが必要です。ultra_modeが有効な場合にのみ使用されます。"
       }
     },
     "outputs": {
@@ -15873,7 +16137,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "2048³で追加のリファインメントパスを実行し、より細かな表面ディテールを備えた高忠実度のジオメトリを生成します。"
+        "tooltip": "より細かな表面ディテールを持つ高忠実度のジオメトリを得るため、追加のリファインメントパスを実行します。"
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "ultraパスの解像度です。2kでは2048³、4kでは4096³で実行し、最も細かな表面ディテールを得られます。4kにはmeshy-7.5またはlatestが必要です。ultra_modeが有効な場合にのみ使用されます。"
       }
     },
     "outputs": {
@@ -16018,7 +16286,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "ウルトラパスの解像度：2kでは2048³、4kでは4096³で実行し、最高水準の表面ディテールを実現します。4kにはmeshy-7.1以降が必要です。ultra_modeが有効な場合にのみ使用されます。"
+        "tooltip": "ultraパスの解像度です。2kでは2048³、4kでは4096³で実行し、最も細かな表面ディテールを得られます。4kにはmeshy-7.5、meshy-7.1、またはlatestが必要です。ultra_modeが有効な場合にのみ使用されます。"
       }
     },
     "outputs": {
@@ -16331,6 +16599,10 @@
     "description": "MiniMax H3 のコンテキストウィンドウを設定します。動画と音声の同期を維持するため、ウィンドウはモデルの17フレーム単位で開始します。",
     "display_name": "MiniMax H3 コンテキストウィンドウ",
     "inputs": {
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "sequential_steps中に各ウィンドウで固定する、前のウィンドウ終端のフレーム数です。17*n + 5である必要があります。overlap以上の値では、overlap全体が維持されます。"
+      },
       "context_length": {
         "name": "context_length",
         "tooltip": "実フレームでのコンテキストウィンドウの長さ。17*n + 5 である必要があります。"
@@ -16350,6 +16622,10 @@
       "model": {
         "name": "model",
         "tooltip": "サンプリング中にコンテキストウィンドウを適用するモデル。"
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "最終的な一括仕上げの前に、ウィンドウごとにサンプリングするステップ数です。各ウィンドウは前のウィンドウの終端から続行されます。長いテキストからビデオへのショットの連続性を維持し、FreeNoiseを置き換えます。0ではすべてのステップを一括でサンプリングします。"
       },
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
@@ -20575,6 +20851,25 @@
       }
     }
   },
+  "OpenModelState": {
+    "description": "models/model_statesからモデル状態を読み込むか、新しい状態を開始します。",
+    "display_name": "モデル状態を読み込むまたは作成",
+    "inputs": {
+      "filename": {
+        "name": "ファイル名"
+      },
+      "mode": {
+        "name": "モード",
+        "tooltip": "「状態を読み込む」は既存の状態を継続し、存在しない場合は空の状態で開始します。「状態を作成」は常に空の状態で開始し、既存の状態があれば上書きします。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "モデル状態",
+        "tooltip": null
+      }
+    }
+  },
   "OpenRouterImageNode": {
     "description": "MicrosoftのMAI-Image-2.6モデルを使用してOpenRouter経由で画像を生成または編集します。テキストから画像を生成するか、最大5枚の参照画像を使用した画像ガイド編集を、1Kまたは1.5Kの7種類のアスペクト比で行えます。",
     "display_name": "OpenRouter Image",
@@ -24706,74 +25001,6 @@
       }
     }
   },
-  "RunwayFirstLastFrameNode": {
-    "description": "最初と最後のキーフレームをアップロードし、プロンプトを作成して動画を生成します。最後のフレームが最初のフレームと完全に異なる場合など、より複雑な遷移では、長い10秒の期間が効果的です。これにより、2つの入力間を滑らかに遷移するための時間がより多く確保されます。始める前に、これらのベストプラクティスを確認して、入力選択が生成を成功に導くようにしてください: https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3.",
-    "display_name": "Runway 最初-最後フレームから動画生成",
-    "inputs": {
-      "control_after_generate": {
-        "name": "生成後の制御"
-      },
-      "duration": {
-        "name": "期間"
-      },
-      "end_frame": {
-        "name": "終了フレーム",
-        "tooltip": "動画に使用する終了フレーム。gen3a_turboのみでサポートされています。"
-      },
-      "prompt": {
-        "name": "プロンプト",
-        "tooltip": "生成用のテキストプロンプト"
-      },
-      "ratio": {
-        "name": "比率"
-      },
-      "seed": {
-        "name": "シード",
-        "tooltip": "生成用のランダムシード"
-      },
-      "start_frame": {
-        "name": "開始フレーム",
-        "tooltip": "動画に使用する開始フレーム"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "description": "Gen3a Turboモデルを使用して単一の開始フレームから動画を生成します。始める前に、これらのベストプラクティスを確認して、入力選択が生成を成功に導くようにしてください: https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo.",
-    "display_name": "Runway 画像から動画生成 (Gen3a Turbo)",
-    "inputs": {
-      "control_after_generate": {
-        "name": "生成後の制御"
-      },
-      "duration": {
-        "name": "期間"
-      },
-      "prompt": {
-        "name": "プロンプト",
-        "tooltip": "生成用のテキストプロンプト"
-      },
-      "ratio": {
-        "name": "比率"
-      },
-      "seed": {
-        "name": "シード",
-        "tooltip": "生成用のランダムシード"
-      },
-      "start_frame": {
-        "name": "開始フレーム",
-        "tooltip": "動画に使用する開始フレーム"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
   "RunwayImageToVideoNodeGen4": {
     "description": "Gen4 Turboモデルを使用して単一の開始フレームから動画を生成します。始める前に、これらのベストプラクティスを確認して、入力選択が生成を成功に導くようにしてください: https://help.runwayml.com/hc/en-us/articles/37327109429011-Creating-with-Gen-4-Video.",
     "display_name": "Runway 画像から動画生成 (Gen4 Turbo)",
@@ -26252,6 +26479,24 @@
       "steps": {
         "name": "steps",
         "tooltip": "オプション：LoRAが学習されたステップ数。保存ファイル名に使用されます。"
+      }
+    }
+  },
+  "SaveModelState": {
+    "description": "モデル状態をmodels/model_statesに書き込み、.safetensorsを自動的に追加します。",
+    "display_name": "モデル状態を保存",
+    "inputs": {
+      "filename": {
+        "name": "ファイル名"
+      },
+      "model_state": {
+        "name": "モデル状態"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "モデル状態",
+        "tooltip": "保存された状態。チェーン接続またはループの終了に使用します。"
       }
     }
   },
@@ -27894,7 +28139,7 @@
   },
   "Tencent3DPartNode": {
     "description": "モデル構造に基づいて自動的にコンポーネントの識別と生成を行います。",
-    "display_name": "Hunyuan3D：3Dパーツ",
+    "display_name": "Hy3D: 3D パーツ",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
@@ -27917,7 +28162,7 @@
   },
   "Tencent3DTextureEditNode": {
     "description": "3Dモデルを入力後、3Dモデルのテクスチャを再描画します。",
-    "display_name": "Hunyuan3D: 3Dテクスチャ編集",
+    "display_name": "Hy3D: 3D テクスチャ編集",
     "inputs": {
       "control_after_generate": {
         "name": "control after generate"
@@ -27951,7 +28196,7 @@
     }
   },
   "TencentHunyuan3D36ImageToModelNode": {
-    "display_name": "Hunyuan3D 3.6: 画像からモデル",
+    "display_name": "Hy3D 3.6: 画像からモデル",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
@@ -28019,7 +28264,7 @@
     }
   },
   "TencentHunyuan3D36TextToModelNode": {
-    "display_name": "Hunyuan3D 3.6: テキストからモデル",
+    "display_name": "Hy3D 3.6: テキストからモデル",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
@@ -28117,7 +28362,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D: 画像からモデルへ (Pro)",
+    "display_name": "Hy3D: 画像からモデル",
     "inputs": {
       "control_after_generate": {
         "name": "生成後のコントロール"
@@ -28185,7 +28430,7 @@
   },
   "TencentModelTo3DUVNode": {
     "description": "3DモデルにUV展開を行い、UVテクスチャを生成します。入力モデルは30,000面未満である必要があります。",
-    "display_name": "Hunyuan3D: モデルからUVへ",
+    "display_name": "Hy3D: モデルからUV",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
@@ -28216,7 +28461,7 @@
   },
   "TencentSmartTopologyNode": {
     "description": "3Dモデルにスマートリトポロジーを実行します。GLB/OBJ形式をサポート、最大200MB、高ポリゴンモデルに推奨。",
-    "display_name": "Hunyuan3D: スマートトポロジー",
+    "display_name": "Hy3D: スマートトポロジー",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
@@ -28246,7 +28491,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D: テキストからモデルへ (Pro)",
+    "display_name": "Hy3D: テキストからモデル",
     "inputs": {
       "control_after_generate": {
         "name": "生成後のコントロール"
@@ -28738,6 +28983,10 @@
       "max_length": {
         "name": "最大長"
       },
+      "model_state": {
+        "name": "モデル状態",
+        "tooltip": "このモデル状態に保持されている会話を継続し、このターンを追加します。プロンプトは単一のテキストターンにする必要があります。"
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "チェックポイントのマルチトークン予測ヘッドを使用した投機的デコーディング。MTP の重みがない場合は効果がありません。auto は観測されたトークン一致と実行コストに合わせてドラフトの深さと幅を調整します。2-5 は一定のドラフト深さに固定します。tree モードは幅と深さの両方を固定します。サンプリングされた出力は正しい分布を維持しますが、同じシードでも非 MTP 出力とは異なります。"
@@ -28794,6 +29043,10 @@
       "1": {
         "name": "思考",
         "tooltip": null
+      },
+      "2": {
+        "name": "モデル状態",
+        "tooltip": "このターンで拡張された入力状態のコピー。入力は元のままです。"
       }
     }
   },
@@ -28886,6 +29139,10 @@
       "max_length": {
         "name": "max_length"
       },
+      "model_state": {
+        "name": "モデル状態",
+        "tooltip": "このモデル状態に保持されている会話を継続し、このターンを追加します。プロンプトは単一のテキストターンにする必要があります。"
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "チェックポイントのマルチトークン予測ヘッドによる投機的デコーディングです。MTP重みがない場合は効果がありません。autoは、観測されたトークン一致と実行コストに合わせてドラフトの深さと幅を調整します。2-5は一定のドラフト深さに固定します。treeモードでは幅と深さの両方を固定します。サンプリング出力は正しい分布を維持しますが、同じseedでも非MTP出力とは異なります。"
@@ -28941,6 +29198,10 @@
       "1": {
         "name": "thinking",
         "tooltip": null
+      },
+      "2": {
+        "name": "モデル状態",
+        "tooltip": "このターンで拡張された入力状態のコピー。入力は元のままです。"
       }
     }
   },
@@ -29879,7 +30140,7 @@
     }
   },
   "TripoImportModelNode": {
-    "description": "外部の3Dモデル（例：Rodin、Hunyuan3D、またはローカルファイル）をTripoにインポートし、Tripoのポストプロセスノード（Texture、Rig、Convert）で使用します。GLB形式を推奨します：テクスチャはファイルに埋め込まれている場合のみインポート時に保持されます。インポートしたモデルにテクスチャを付与するには、テクスチャプロンプトが必要です。",
+    "description": "外部の3Dモデル（例：Rodin、Hy3D、またはローカルファイル）をTripoにインポートし、Tripoの後処理ノード（テクスチャ、リグ、変換）で使用します。GLBを推奨します。テクスチャはファイル内に埋め込まれている場合にのみ、インポート後も保持されます。インポートしたモデルのテクスチャリングにはテクスチャプロンプトが必要です。",
     "display_name": "Tripo: Import Model",
     "inputs": {
       "model_3d": {
@@ -31862,6 +32123,40 @@
       }
     }
   },
+  "VeedFabricH3Node": {
+    "description": "静止画と音声トラックから、VEED Fabric H3を使用して、会話しリップシンクする動画を作成します。プロンプトではジェスチャー、オブジェクト、感情、カメラ移動を指定でき、動画の長さは音声と同じです。",
+    "display_name": "VEED Fabric H3",
+    "inputs": {
+      "audio": {
+        "name": "音声",
+        "tooltip": "リップシンクする音声、1～14秒。動画の長さを設定します。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像",
+        "tooltip": "顔がはっきり見える画像。動画はそのアスペクト比を維持します。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "任意。見せたい内容を記述します：ジェスチャー、オブジェクト、感情、カメラ移動1つ。例：「マグカップを持ち上げ、一口飲んでから話し続ける。固定カメラ。」話す言葉は書かないでください。"
+      },
+      "resolution": {
+        "name": "解像度",
+        "tooltip": "動画の短辺。モデルは768pでレンダリングし、1080pと2kはそこからアップスケールされます。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "VeedFabricNode": {
     "description": "静止画と音声トラックから、VEED Fabricで発話し、リップシンクしたビデオを作成します。写真、イラスト、マスコットに対応しており、ビデオの長さは音声と同じになります。",
     "display_name": "VEED Fabric 1.0",
@@ -32833,6 +33128,34 @@
       "seed": {
         "name": "seed",
         "tooltip": "ビデオ生成のシード値（0でランダム）"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "description": "Viggle Remake を使用して、動画のモーション、カメラ、タイミング、音声を維持したまま、動画内の人物を画像内のキャラクターに置き換えます。コストはモーション元動画の長さに応じて増加します。",
+    "display_name": "Viggle リメイク",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "mode": {
+        "name": "モード",
+        "tooltip": "planner は最初に編集を計画し、約736pです。normal は最も低コストで、480p、1キャラクターのみとなり、シーンのスタイルが変更される場合があります。agent はAIエージェントが編集全体を実行し、約736pで、最大60秒の動画に対応します。"
+      },
+      "mode_seed": {
+        "name": "シード"
+      },
+      "mode_targets": {
+        "name": "ターゲット"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "モーション元の動画です。最大100 MB：normal と planner は5～16秒、agent は5～60秒です。出力は24 fpsです。"
       }
     },
     "outputs": {
