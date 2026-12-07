@@ -4000,7 +4000,8 @@
         "title": "Credits",
         "topUp": "Top-up",
         "topUpTooltip": "Used after plan credits run out.",
-        "unavailable": "Couldn't load your balance."
+        "unavailable": "Couldn't load your balance.",
+        "hiddenFromMembers": "Only workspace owners and workspace admins can see the credit balance."
       },
       "footer": {
         "messageSupport": "Message support",
@@ -4533,6 +4534,7 @@
     "switchWorkspace": "Switch workspace",
     "credits": "Credits",
     "balanceUnavailable": "Couldn't load your balance.",
+    "balanceHiddenFromMembers": "Only workspace owners and workspace admins can see the balance.",
     "billingSettings": "Billing settings",
     "planCredits": "Plan credits",
     "topUpCredits": "Top-up credits",

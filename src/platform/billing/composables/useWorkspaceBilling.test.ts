@@ -15,11 +15,12 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope } from 'vue'
+import { computed, effectScope, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { WorkspaceApiError as mockWorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 import type {
   BillingStatusResponse,
@@ -241,6 +242,57 @@ describe('useWorkspaceBilling', () => {
 
       expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledTimes(2)
       expect(billing.balance.value?.amountMicros).toBe(1_000_000)
+    })
+
+    it('does not ask for the balance when the member may not see it', async () => {
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false)
+        )
+      })
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+
+      const billing = setupBilling()
+      await billing.initialize()
+
+      expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
+      expect(billing.balance.value).toBeNull()
+      expect(billing.isInitialized.value).toBe(true)
+    })
+
+    it('treats a refused balance as hidden once capabilities say so', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        ),
+        refresh: vi.fn(async () => {
+          canView.value = false
+        })
+      })
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('refused', 403, 'FORBIDDEN')
+      )
+
+      const billing = setupBilling()
+      await billing.initialize()
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.isInitialized.value).toBe(true)
+      expect(billing.error.value).toBeNull()
+    })
+
+    it('still fails on a refused balance the capabilities allow', async () => {
+      mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(
+        new mockWorkspaceApiError('refused', 403, 'FORBIDDEN')
+      )
+
+      const billing = setupBilling()
+
+      await expect(billing.initialize()).rejects.toThrow('refused')
+      expect(billing.isInitialized.value).toBe(false)
     })
 
     it('records an error message when initialization fails', async () => {

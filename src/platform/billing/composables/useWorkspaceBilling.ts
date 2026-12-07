@@ -122,6 +122,14 @@ function resumeModeFor(
  * The 4xx check keeps a server fault that happens to echo one of these codes
  * from being swallowed as success.
  */
+function isBalanceRefused(err: unknown): boolean {
+  return (
+    err instanceof WorkspaceApiError &&
+    err.status === 403 &&
+    err.code === 'FORBIDDEN'
+  )
+}
+
 function isAlreadyInRequestedState(err: unknown, code: string): boolean {
   return (
     err instanceof WorkspaceApiError &&
@@ -429,6 +437,12 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   ): Promise<void> {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
+    const capabilities = useBillingCapabilities()
+    if (!capabilities.canViewWorkspaceUsage.value) {
+      balanceData.value = null
+      lastBalanceReadFailed.value = false
+      return
+    }
     const rail: BillingReadRail | null = useBillingReadRail()
     isLoading.value = true
     error.value = null
@@ -445,6 +459,15 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       }
     } catch (err) {
       if (isStaleBillingRead('balance', requestId, workspaceId)) return
+      if (isBalanceRefused(err)) {
+        await capabilities.refresh()
+        if (isStaleBillingRead('balance', requestId, workspaceId)) return
+        if (!useBillingCapabilities().canViewWorkspaceUsage.value) {
+          balanceData.value = null
+          lastBalanceReadFailed.value = false
+          return
+        }
+      }
       lastBalanceReadFailed.value = true
       error.value =
         err instanceof Error ? err.message : 'Failed to fetch balance'

@@ -295,6 +295,25 @@ describe('CurrentUserPopoverWorkspace', () => {
     expect(screen.getByText("Couldn't load your balance.")).toBeInTheDocument()
   })
 
+  it('tells a member who may not see the balance why it is missing', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+
+    renderComponent()
+
+    expect(screen.getByTestId('credits-balance-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(
+      screen.getByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).toBeInTheDocument()
+  })
+
   it('does not report an unread balance as failed before any read failed', () => {
     const billing = vi.mocked(useBillingContext)()
     billing.balance = computed(() => null)
