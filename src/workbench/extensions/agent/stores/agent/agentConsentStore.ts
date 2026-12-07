@@ -15,8 +15,8 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import {
   agentSettingsAuthHeader,
   agentSettingsCredentialRail
-} from '@/workbench/extensions/agent/services/agent/agentAuth'
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
+} from '@/platform/auth/agentAuth'
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 
 class AgentConsentAuthenticationError extends Error {
   override name = 'AgentConsentAuthenticationError'
