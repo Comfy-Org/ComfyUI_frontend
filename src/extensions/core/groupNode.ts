@@ -4,13 +4,10 @@ import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { isComboInputSpec, zComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
+import { useWidgetStore } from '@/stores/widgetStore'
 
 export function isLegacyWidgetSpec(spec: InputSpec): boolean {
-  return (
-    !spec[1]?.forceInput &&
-    (isComboInputSpec(spec) ||
-      ['INT', 'FLOAT', 'STRING', 'BOOLEAN', 'IMAGEUPLOAD'].includes(spec[0]))
-  )
+  return !spec[1]?.forceInput && useWidgetStore().inputIsWidget(spec)
 }
 
 export type GroupNodeLink = [

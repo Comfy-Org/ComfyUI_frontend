@@ -159,6 +159,63 @@ function expectMigratedValues(host: LGraphNode | undefined) {
 }
 
 describe('serialized legacy migration', () => {
+  it('migrates saved LoadAudio widget values using registered widget types', () => {
+    const { workflow, member, instance } = fixture()
+    const saved = JSON.parse(
+      readFileSync(
+        'browser_tests/assets/widgets/linked_core_media.json',
+        'utf8'
+      )
+    )
+    const audio = zComfyWorkflow
+      .parse(saved)
+      .nodes.find(({ type }) => type === 'LoadAudio')
+    assert.exists(audio)
+    Object.assign(member, audio, { inputs: [] })
+    const input = {
+      ...workflow,
+      nodes: [
+        {
+          ...instance,
+          inputs: [],
+          widgets_values: ['edited-audio.wav', null, '']
+        }
+      ]
+    }
+    useWidgetStore().registerCustomWidgets({
+      AUDIO_UI: ComfyWidgets.STRING,
+      AUDIOUPLOAD: ComfyWidgets.STRING
+    })
+    const defs = {
+      LoadAudio: schema(
+        'LoadAudio',
+        {
+          audio: [
+            ['linked-audio.wav', 'edited-audio.wav'],
+            { audio_upload: true }
+          ],
+          audioUI: ['AUDIO_UI', {}],
+          upload: ['AUDIOUPLOAD', {}]
+        },
+        ['AUDIO']
+      )
+    }
+
+    expect(subgraphs(converted(input, defs))[0]).toMatchObject({
+      inputs: [],
+      nodes: [
+        {
+          type: 'LoadAudio',
+          widgets_values_named: {
+            audio: 'edited-audio.wav',
+            audioUI: null,
+            upload: ''
+          }
+        }
+      ]
+    })
+  })
+
   it('migrates legacy LoadImage upload values without creating an upload socket', () => {
     const { workflow, member, instance } = fixture()
     member.type = 'LoadImage'
