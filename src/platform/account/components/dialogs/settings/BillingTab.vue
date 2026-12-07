@@ -128,23 +128,25 @@
       class="flex flex-col gap-3"
       data-testid="billing-credits-section"
     >
-      <BillingCreditsCard
-        :state="creditsCard"
-        :add-credits="
-          addCreditsAvailability({
-            resolved: capabilities.hasResolvedCapabilities.value,
-            canTopUp: capabilities.canTopUp.value,
-            denial: capabilities.topUpDenial.value
-          })
-        "
-        :add-credits-variant="addCreditsVariant"
-        :plan-credit-note="planCreditNote"
-        :copy="creditsCardCopy"
-        :locale
-        @retry="retryBalance"
-        @add-credits="addCredits('credits_panel')"
-        @choose-plan="openPlans"
-      />
+      <BillingCreditsSection>
+        <BillingCreditsCard
+          :state="creditsCard"
+          :add-credits="
+            addCreditsAvailability({
+              resolved: capabilities.hasResolvedCapabilities.value,
+              canTopUp: capabilities.canTopUp.value,
+              denial: capabilities.topUpDenial.value
+            })
+          "
+          :add-credits-variant="addCreditsVariant"
+          :plan-credit-note="planCreditNote"
+          :copy="creditsCardCopy"
+          :locale
+          @retry="retryBalance"
+          @add-credits="addCredits('credits_panel')"
+          @choose-plan="openPlans"
+        />
+      </BillingCreditsSection>
       <BillingAutoTopUpCard
         v-if="autoTopUpSection.kind === 'card'"
         :state="autoTopUpCardState"
@@ -237,6 +239,7 @@ import {
   suppressesCreditBanners,
   topupCheckoutBannerView
 } from '@comfyorg/account-ui/billing'
+import BillingCreditsSection from '@/platform/billing/components/billingTab/BillingCreditsSection.vue'
 import { useBillingCreditsCard } from '@/platform/billing/components/billingTab/useBillingCreditsCard'
 import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useBillingPlanRow'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
