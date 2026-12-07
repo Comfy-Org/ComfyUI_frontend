@@ -47,7 +47,12 @@
                 v-if="tab.value === 'templates'"
                 class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4"
               >
-                <template v-if="templatesStore.isLoaded">
+                <template
+                  v-if="
+                    templatesStore.isLoaded &&
+                    (cards.length > 0 || !resolvingCards)
+                  "
+                >
                   <GettingStartedTemplateCard
                     v-for="template in cards"
                     :key="template.name"
@@ -172,6 +177,7 @@ const { loadWorkflowTemplate, getTemplateThumbnailUrl, loadingTemplateId } =
 const activeTab = ref<TabValue>('templates')
 const failedTemplateId = ref<string | null>(null)
 const catalogFailed = ref(false)
+const resolvingCards = ref(false)
 
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
@@ -198,16 +204,22 @@ const cards = computed(() =>
 )
 
 async function resolveCards() {
-  await templatesStore.resolveTemplatesByName([
-    ...CURATED_TEMPLATE_IDS,
-    ...FALLBACK_TEMPLATE_IDS
-  ])
-  if (cards.value.length < CURATED_TEMPLATE_IDS.length)
-    await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
+  resolvingCards.value = true
+  try {
+    await templatesStore.resolveTemplatesByName([
+      ...CURATED_TEMPLATE_IDS,
+      ...FALLBACK_TEMPLATE_IDS
+    ])
+    if (cards.value.length < CURATED_TEMPLATE_IDS.length)
+      await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
+  } finally {
+    resolvingCards.value = false
+  }
 }
 
 async function loadCatalog() {
   catalogFailed.value = false
+  resolvingCards.value = true
   await templatesStore.loadWorkflowTemplates()
   await resolveCards()
   catalogFailed.value = !templatesStore.isLoaded

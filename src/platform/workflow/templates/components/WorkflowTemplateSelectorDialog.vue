@@ -480,8 +480,7 @@ import {
   onMounted,
   provide,
   ref,
-  watch,
-  watchEffect
+  watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -508,6 +507,7 @@ import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
 import { useIntersectionObserver } from '@/composables/useIntersectionObserver'
 import { useLazyPagination } from '@/platform/workflow/templates/composables/useLazyPagination'
 import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import type { LocalTelemetryMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
 import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
@@ -737,9 +737,6 @@ const typeFilteredTemplates = computed(() =>
   filterTemplatesByType(navigationFilteredTemplates.value, selectedType.value)
 )
 
-// Template filtering with scope awareness
-const telemetryCountsReady = ref(true)
-
 const {
   searchQuery,
   selectedModels,
@@ -756,14 +753,12 @@ const {
   availableRunsOn,
   filteredCount,
   totalCount,
-  resetFilters
+  resetFilters,
+  reportCatalogAnswer,
+  holdUnanswered,
+  flushHeld
 } = useTemplateFiltering(typeFilteredTemplates, {
-  countsReady: telemetryCountsReady,
-  catalogCounts: () =>
-    serverView.value && {
-      filtered: serverView.value.total,
-      total: serverView.value.scopeTotal
-    }
+  telemetryMode: () => localTelemetryMode.value
 })
 
 /**
@@ -773,15 +768,24 @@ const {
  */
 const searchInput = ref(searchQuery.value)
 
-const serverBrowse = useServerTemplateBrowse({
-  navItem: selectedNavItem,
-  type: selectedType,
-  search: searchQuery,
-  models: selectedModels,
-  tags: selectedUseCases,
-  runsOn: selectedRunsOn,
-  sort: sortSelection
-})
+const serverBrowse = useServerTemplateBrowse(
+  {
+    navItem: selectedNavItem,
+    type: selectedType,
+    search: searchQuery,
+    models: selectedModels,
+    tags: selectedUseCases,
+    runsOn: selectedRunsOn,
+    sort: sortSelection
+  },
+  {
+    onAnswer: reportCatalogAnswer,
+    onUnansweredFallback: (pending) => {
+      holdUnanswered(pending)
+      if (localTelemetryMode.value === 'send') flushHeld()
+    }
+  }
+)
 const serverView = serverBrowse.view
 
 const applySearchQuery = async (query: string) => {
@@ -1738,9 +1742,13 @@ const isLoading = computed(
     serverView.value?.firstLoad === true
 )
 
-watchEffect(() => {
-  telemetryCountsReady.value =
-    !isLoading.value && serverView.value?.refreshing !== true
+const localTelemetryMode = computed<LocalTelemetryMode>(() => {
+  if (serverView.value) return 'skip'
+  return serverBrowse.fellBack.value && isLoading.value ? 'hold' : 'send'
+})
+
+watch(localTelemetryMode, (mode) => {
+  if (mode === 'send') flushHeld()
 })
 
 whenever(

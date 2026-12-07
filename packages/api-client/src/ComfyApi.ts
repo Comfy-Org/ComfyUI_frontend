@@ -1442,28 +1442,37 @@ export class ComfyApi extends EventTarget {
     return await res.json()
   }
 
-  /** Reads the core template index as data: `ok: false` when neither the localized nor the English file loads. */
+  /** Reads the core template index as data: `ok: false` when neither the localized nor the English file loads as JSON. */
   async fetchCoreWorkflowTemplates(
     locale?: string
   ): Promise<
     { ok: true; templates: WorkflowTemplates[] } | { ok: false; error: unknown }
   > {
-    const fileName =
-      locale && locale !== 'en' ? `index.${locale}.json` : 'index.json'
+    const localized = !!locale && locale !== 'en'
+    const fileName = localized ? `index.${locale}.json` : 'index.json'
+    const read = await this.readTemplateIndex(fileName)
+    if (read.ok || !localized) return read
+    console.warn(
+      `Localized templates for '${locale}' not found, falling back to English`
+    )
+    return this.fetchCoreWorkflowTemplates()
+  }
+
+  private async readTemplateIndex(
+    fileName: string
+  ): Promise<
+    { ok: true; templates: WorkflowTemplates[] } | { ok: false; error: unknown }
+  > {
     try {
       const res = await axios.get(this.fileURL(`/templates/${fileName}`))
       const contentType = String(res.headers['content-type'] ?? '')
-      return {
-        ok: true,
-        templates: contentType.includes('application/json') ? res.data : []
-      }
+      if (!contentType.includes('application/json'))
+        return {
+          ok: false,
+          error: new Error(`${fileName} is not JSON: ${contentType}`)
+        }
+      return { ok: true, templates: res.data }
     } catch (error) {
-      if (locale && locale !== 'en') {
-        console.warn(
-          `Localized templates for '${locale}' not found, falling back to English`
-        )
-        return this.fetchCoreWorkflowTemplates()
-      }
       return { ok: false, error }
     }
   }

@@ -22,21 +22,24 @@ import type {
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import {
+  trackSearchQuery,
+  useSearchQueryTracking
+} from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
 import { debounce } from 'es-toolkit/compat'
+import type { CatalogAnswer } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
+
+export type LocalTelemetryMode = 'send' | 'skip' | 'hold'
 
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
 
 export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[],
-  options: {
-    catalogCounts?: () => { filtered: number; total: number } | undefined
-    countsReady?: Ref<boolean>
-  } = {}
+  options: { telemetryMode?: () => LocalTelemetryMode } = {}
 ) {
   const settingStore = useSettingStore()
   const systemStatsStore = useSystemStatsStore()
@@ -241,55 +244,109 @@ export function useTemplateFiltering<T extends TemplateInfo>(
 
   const filteredCount = computed(() => filteredTemplates.value.length)
   const totalCount = computed(() => visibleTemplates.value.length)
-  const reportedCount = computed(
-    () => options.catalogCounts?.()?.filtered ?? filteredCount.value
-  )
-  useSearchQueryTracking(
-    'templates',
-    searchQuery,
-    computed(() => ({ length: reportedCount.value })),
-    options.countsReady
+  const telemetryMode = options.telemetryMode ?? (() => 'send')
+  const held = { search: false, filters: false }
+
+  function sendsNow(event: keyof typeof held) {
+    const mode = telemetryMode()
+    if (mode === 'hold') held[event] = true
+    return mode === 'send'
+  }
+
+  useSearchQueryTracking('templates', searchQuery, filteredTemplates, () =>
+    sendsNow('search')
   )
 
-  let filterChangeWaiting = false
-  function trackFilterChange() {
+  interface FilterInputs {
+    q: string
+    models: string[]
+    tags: string[]
+    runsOn: string[]
+    sort: TemplateSortMode
+  }
+
+  interface FilterEvent extends FilterInputs {
+    filtered: number
+    total: number
+  }
+
+  function isActive(filters: FilterInputs) {
+    return (
+      filters.q.trim() !== '' ||
+      filters.models.length > 0 ||
+      filters.tags.length > 0 ||
+      filters.runsOn.length > 0 ||
+      filters.sort !== TEMPLATES_DEFAULT_SORT
+    )
+  }
+
+  function trackFilterChange(filters: FilterEvent) {
     useTelemetry()?.trackTemplateFilterChanged({
-      search_query: searchQuery.value || undefined,
-      selected_models: selectedModels.value,
-      selected_use_cases: selectedUseCases.value,
-      selected_runs_on: selectedRunsOn.value,
-      sort_by: activeSort.value,
-      filtered_count: reportedCount.value,
-      total_count: options.catalogCounts?.()?.total ?? totalCount.value
+      search_query: filters.q || undefined,
+      selected_models: filters.models,
+      selected_use_cases: filters.tags,
+      selected_runs_on: filters.runsOn,
+      sort_by: filters.sort,
+      filtered_count: filters.filtered,
+      total_count: filters.total
     })
   }
-  const debouncedTrackFilterChange = debounce(() => {
-    if (options.countsReady?.value === false) {
-      filterChangeWaiting = true
-      return
+
+  function currentInputs(): FilterInputs {
+    return {
+      q: searchQuery.value,
+      models: selectedModels.value,
+      tags: selectedUseCases.value,
+      runsOn: selectedRunsOn.value,
+      sort: activeSort.value
     }
-    trackFilterChange()
+  }
+
+  function currentFilters(): FilterEvent {
+    return {
+      ...currentInputs(),
+      filtered: filteredCount.value,
+      total: totalCount.value
+    }
+  }
+
+  const debouncedTrackFilterChange = debounce(() => {
+    if (sendsNow('filters')) trackFilterChange(currentFilters())
   }, 500)
-  if (options.countsReady)
-    watch(options.countsReady, (isReady) => {
-      if (!isReady || !filterChangeWaiting) return
-      filterChangeWaiting = false
-      trackFilterChange()
-    })
+
+  /** Reports a catalog answer with the inputs that produced it and its own counts. */
+  function reportCatalogAnswer(answer: CatalogAnswer) {
+    if (answer.searchChanged)
+      trackSearchQuery('templates', answer.q, answer.total)
+    const filters = {
+      ...answer,
+      filtered: answer.total,
+      total: answer.scopeTotal
+    }
+    if (isActive(filters)) trackFilterChange(filters)
+  }
+
+  /** Holds inputs the catalog never answered until the local list can count them. */
+  function holdUnanswered(pending: { searchChanged: boolean }) {
+    held.search ||= pending.searchChanged
+    held.filters = true
+  }
+
+  /** Sends the held inputs with the local counts. */
+  function flushHeld() {
+    const { search, filters } = held
+    held.search = false
+    held.filters = false
+    if (search)
+      trackSearchQuery('templates', searchQuery.value, filteredCount.value)
+    if (filters && isActive(currentInputs()))
+      trackFilterChange(currentFilters())
+  }
 
   watch(
     [searchQuery, selectedModels, selectedUseCases, selectedRunsOn, activeSort],
     () => {
-      const hasActiveFilters =
-        searchQuery.value.trim() !== '' ||
-        selectedModels.value.length > 0 ||
-        selectedUseCases.value.length > 0 ||
-        selectedRunsOn.value.length > 0 ||
-        activeSort.value !== TEMPLATES_DEFAULT_SORT
-
-      if (hasActiveFilters) {
-        debouncedTrackFilterChange()
-      }
+      if (isActive(currentInputs())) debouncedTrackFilterChange()
     },
     { deep: true }
   )
@@ -348,6 +405,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     resetFilters,
     removeModelFilter,
     removeUseCaseFilter,
-    removeRunsOnFilter
+    removeRunsOnFilter,
+    reportCatalogAnswer,
+    holdUnanswered,
+    flushHeld
   }
 }

@@ -1,4 +1,6 @@
-import { computed, watch } from 'vue'
+import { debounce } from 'es-toolkit/compat'
+import { isEqual } from 'es-toolkit'
+import { computed, onScopeDispose, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import type {
@@ -56,16 +58,35 @@ function navFromFacets(
   return items
 }
 
+const TELEMETRY_SETTLE_MS = 500
+
+export interface CatalogAnswer {
+  q: string
+  models: string[]
+  tags: string[]
+  runsOn: string[]
+  sort: TemplateSortMode
+  total: number
+  scopeTotal: number
+  searchChanged: boolean
+}
+
 /** The Templates dialog's cards, sidebar and filter menus from the catalog, or undefined when the session uses the static list. */
-export function useServerTemplateBrowse(input: {
-  navItem: Ref<string | null>
-  type: Ref<TemplateTypeFilter>
-  search: Ref<string>
-  models: Ref<string[]>
-  tags: Ref<string[]>
-  runsOn: Ref<string[]>
-  sort: Ref<TemplateSortMode>
-}) {
+export function useServerTemplateBrowse(
+  input: {
+    navItem: Ref<string | null>
+    type: Ref<TemplateTypeFilter>
+    search: Ref<string>
+    models: Ref<string[]>
+    tags: Ref<string[]>
+    runsOn: Ref<string[]>
+    sort: Ref<TemplateSortMode>
+  },
+  telemetry: {
+    onAnswer?: (answer: CatalogAnswer) => void
+    onUnansweredFallback?: (pending: { searchChanged: boolean }) => void
+  } = {}
+) {
   const store = useWorkflowTemplatesStore()
   const extensionSelected = computed(() =>
     isExtensionCategoryKey(input.navItem.value ?? '')
@@ -98,11 +119,64 @@ export function useServerTemplateBrowse(input: {
     if (shown.logoUrls) store.setCatalogLogoUrls(shown.logoUrls)
   })
 
+  const currentQuery = computed<TemplateQuery>(() => ({
+    ...filters.value,
+    q: input.search.value.trim()
+  }))
+  const telemetryInputs = computed(() => ({
+    q: input.search.value.trim(),
+    models: input.models.value,
+    tags: input.tags.value,
+    runsOn: input.runsOn.value,
+    sort: input.sort.value
+  }))
+  let unreported: { searchChanged: boolean } | undefined
+  let settled = false
+  const settle = debounce(() => {
+    settled = true
+    reportIfAnswered()
+  }, TELEMETRY_SETTLE_MS)
+
+  function reportIfAnswered() {
+    const current = state.value
+    if (!settled || !unreported) return
+    if (current.mode !== 'server' || current.status !== 'ready') return
+    if (!isEqual(current.query, currentQuery.value)) return
+    const { searchChanged } = unreported
+    unreported = undefined
+    settled = false
+    telemetry.onAnswer?.({
+      ...telemetryInputs.value,
+      total: current.page.total,
+      scopeTotal: current.page.scopeTotal ?? current.page.total,
+      searchChanged
+    })
+  }
+
+  watch(telemetryInputs, (next, previous) => {
+    if (isEqual(next, previous)) return
+    unreported = {
+      searchChanged: unreported?.searchChanged === true || next.q !== previous.q
+    }
+    settled = false
+    settle()
+  })
+  watch(state, reportIfAnswered)
+  onScopeDispose(() => settle.cancel())
+
   watch(
     () => state.value.mode,
     (mode) => {
-      if (mode === 'browser') void store.loadStaticTemplates()
+      if (mode !== 'browser') return
+      void store.loadStaticTemplates()
+      const pending = settled ? unreported : undefined
+      unreported = undefined
+      if (pending) telemetry.onUnansweredFallback?.(pending)
     }
+  )
+
+  const fellBack = computed(
+    () => state.value.mode === 'browser' && state.value.reason !== 'flag_off'
   )
 
   const navItems = computed(() => {
@@ -131,5 +205,5 @@ export function useServerTemplateBrowse(input: {
     }
   })
 
-  return { view, navItems, loadMore }
+  return { view, navItems, loadMore, fellBack }
 }

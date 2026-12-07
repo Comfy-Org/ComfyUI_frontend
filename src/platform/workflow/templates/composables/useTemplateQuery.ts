@@ -75,7 +75,7 @@ export type TemplateQueryState =
 export type TemplateQueryEvent =
   | { type: 'query'; query: TemplateQuery }
   | { type: 'answer'; query: TemplateQuery; page: CatalogTemplatesPage }
-  | { type: 'unsendable'; query: TemplateQuery }
+  | { type: 'unsendable'; query: TemplateQuery; sameScope: boolean }
   | { type: 'load_more' }
   | { type: 'more_answer'; query: TemplateQuery; page: CatalogTemplatesPage }
   | {
@@ -137,12 +137,14 @@ export function nextTemplateQueryState(
         page: toPage(event.page)
       }
     case 'unsendable': {
-      const shown = shownPage(state)
+      const empty = { items: [], total: 0 }
       return {
         mode: 'server',
         status: 'ready',
         query: event.query,
-        page: { ...shown, items: [], total: 0, nextCursor: undefined }
+        page: event.sameScope
+          ? { ...shownPage(state), ...empty, nextCursor: undefined }
+          : empty
       }
     }
     case 'load_more':
@@ -252,6 +254,15 @@ export function useTemplateQuery(
   }
 
   let lastRequest: { query: TemplateQuery; locale: CatalogLocale } | undefined
+  let shownScope: ReturnType<typeof scopeOf> | undefined
+
+  function scopeOf(target: TemplateQuery) {
+    return {
+      category: target.category,
+      isApp: target.isApp,
+      locale: locale.value
+    }
+  }
 
   function followFallbackElsewhere() {
     if (state.value.mode === 'browser') return
@@ -271,15 +282,17 @@ export function useTemplateQuery(
     pagesWithoutNewTemplates = 0
     if (!isSendableSearch(target.q)) {
       controller?.abort()
-      dispatch({ type: 'unsendable', query: target })
+      const sameScope = isEqual(scopeOf(target), shownScope)
+      if (!sameScope) shownScope = undefined
+      dispatch({ type: 'unsendable', query: target, sameScope })
       return
     }
     dispatch({ type: 'query', query: target })
-    void request(target, undefined, (page) => ({
-      type: 'answer',
-      query: target,
-      page
-    }))
+    const scope = scopeOf(target)
+    void request(target, undefined, (page) => {
+      shownScope = scope
+      return { type: 'answer', query: target, page }
+    })
   }
 
   let pagesWithoutNewTemplates = 0
