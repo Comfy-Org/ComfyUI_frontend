@@ -1,0 +1,188 @@
+{
+  "config": {},
+  "definitions": {
+    "subgraphs": [
+      {
+        "config": {},
+        "extra": {},
+        "groups": [],
+        "id": "6b40b125-904f-49f3-9745-8d755342934c",
+        "inputNode": {
+          "bounding": [80, 100, 210, 126],
+          "id": -10
+        },
+        "inputs": [
+          {
+            "id": "649f86de-94cb-49d0-b768-75bdf4ba3f85",
+            "linkIds": [],
+            "name": "image group",
+            "pos": [290, 130],
+            "type": "COMFY_AUTOGROW_V3"
+          }
+        ],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 2,
+            "target_slot": 1,
+            "type": "IMAGE"
+          }
+        ],
+        "name": "Batch Images reproduction",
+        "nodes": [
+          {
+            "flags": {},
+            "id": 2,
+            "inputs": [
+              {
+                "link": null,
+                "name": "images",
+                "type": "COMFY_AUTOGROW_V3"
+              },
+              {
+                "link": 1,
+                "localized_name": "image0",
+                "name": "images.image0",
+                "type": "IMAGE"
+              },
+              {
+                "link": null,
+                "localized_name": "image1",
+                "name": "images.image1",
+                "shape": 7,
+                "type": "IMAGE"
+              }
+            ],
+            "mode": 0,
+            "order": 0,
+            "outputs": [
+              {
+                "links": null,
+                "localized_name": "IMAGE",
+                "name": "IMAGE",
+                "type": "IMAGE"
+              }
+            ],
+            "pos": [570, 280],
+            "properties": {
+              "Node name for S&R": "BatchImagesNode"
+            },
+            "size": [140, 46],
+            "type": "BatchImagesNode"
+          },
+          {
+            "flags": {},
+            "id": 3,
+            "inputs": [
+              {
+                "link": null,
+                "localized_name": "width",
+                "name": "width",
+                "type": "INT",
+                "widget": {
+                  "name": "width"
+                }
+              },
+              {
+                "link": null,
+                "localized_name": "height",
+                "name": "height",
+                "type": "INT",
+                "widget": {
+                  "name": "height"
+                }
+              },
+              {
+                "link": null,
+                "localized_name": "batch_size",
+                "name": "batch_size",
+                "type": "INT",
+                "widget": {
+                  "name": "batch_size"
+                }
+              },
+              {
+                "link": null,
+                "localized_name": "color",
+                "name": "color",
+                "type": "INT",
+                "widget": {
+                  "name": "color"
+                }
+              }
+            ],
+            "mode": 0,
+            "order": 1,
+            "outputs": [
+              {
+                "links": [1],
+                "localized_name": "IMAGE",
+                "name": "IMAGE",
+                "type": "IMAGE"
+              }
+            ],
+            "pos": [220, 280],
+            "properties": {
+              "Node name for S&R": "EmptyImage"
+            },
+            "size": [270, 130],
+            "type": "EmptyImage",
+            "widgets_values": [512, 512, 1, 0],
+            "widgets_values_named": {
+              "batch_size": 1,
+              "color": 0,
+              "height": 512,
+              "width": 512
+            }
+          }
+        ],
+        "outputNode": {
+          "bounding": [1050, 100, 140, 126],
+          "id": -20
+        },
+        "outputs": [],
+        "revision": 0,
+        "state": {
+          "lastGroupId": 0,
+          "lastLinkId": 1,
+          "lastNodeId": 3,
+          "lastRerouteId": 0
+        },
+        "version": 1,
+        "widgets": []
+      }
+    ]
+  },
+  "extra": {},
+  "groups": [],
+  "id": "02bbd27d-7c94-496c-8b0d-01ac5566a328",
+  "last_link_id": 1,
+  "last_node_id": 3,
+  "links": [],
+  "nodes": [
+    {
+      "flags": {},
+      "id": 1,
+      "inputs": [
+        {
+          "link": null,
+          "name": "image group",
+          "type": "COMFY_AUTOGROW_V3"
+        }
+      ],
+      "mode": 0,
+      "order": 0,
+      "outputs": [],
+      "pos": [100, 100],
+      "properties": {
+        "previewExposures": []
+      },
+      "size": [200, 100],
+      "type": "6b40b125-904f-49f3-9745-8d755342934c"
+    }
+  ],
+  "revision": 0,
+  "version": 0.4
+}

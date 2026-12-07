@@ -4,6 +4,7 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi
 } from 'vitest'
@@ -20,6 +21,7 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
@@ -285,6 +287,50 @@ describe('Dynamic Combos', () => {
 })
 describe('Autogrow', () => {
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
+
+  test.for([
+    { savedHeight: 46, revealedHeight: 66 },
+    { savedHeight: 94, revealedHeight: 94 }
+  ])(
+    'reveals socket-only inputs without changing a saved height of $savedHeight',
+    ({ savedHeight, revealedHeight }) => {
+      const graph = new LGraph()
+      const node = testNode()
+      graph.add(node)
+      addAutogrow(node, { input: inputsSpec, min: 1, max: 3 })
+      connectInput(node, 1, graph)
+      node.setSize([180, savedHeight])
+      const vueNodesMode = LiteGraph.vueNodesMode
+      LiteGraph.vueNodesMode = false
+      onTestFinished(() => {
+        setSubgraphInputDragType(undefined)
+        LiteGraph.vueNodesMode = vueNodesMode
+      })
+
+      setSubgraphInputDragType('COMFY_AUTOGROW_V3')
+      node.arrange()
+
+      expect({
+        renderedHeight: node.renderingSize[1],
+        savedSize: node.serialize().size
+      }).toEqual({
+        renderedHeight: revealedHeight,
+        savedSize: [180, savedHeight]
+      })
+
+      setSubgraphInputDragType(undefined)
+      node.arrange()
+
+      expect({
+        renderedHeight: node.renderingSize[1],
+        savedSize: node.serialize().size
+      }).toEqual({
+        renderedHeight: savedHeight,
+        savedSize: [180, savedHeight]
+      })
+    }
+  )
+
   test('Can name by prefix', () => {
     const graph = new LGraph()
     const node = testNode()

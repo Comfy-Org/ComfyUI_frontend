@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-
-vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
 interface DirtyRequest {
   foreground: boolean
@@ -105,10 +105,15 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
   let probe: InvalidationProbe
 
   beforeEach(() => {
-    ;({ canvas, graph } = createCanvas())
+    const setup = createCanvas()
+    ;({ canvas, graph } = setup)
     canvas.draw()
     probe = new InvalidationProbe(canvas)
     probe.reset()
+    return () => {
+      setup.canvas.linkConnector.reset()
+      setup.canvas.clear()
+    }
   })
 
   it('coalesces a burst of foreground requests in the render loop', () => {
@@ -142,6 +147,46 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
     expect(probe.requests[0].changedForeground).toBe(false)
     expect(probe.requests[0].changedBackground).toBe(false)
     expect(probe.drawSequence).toEqual([])
+  })
+
+  it('redraws background links when a subgraph drag reveals autogrow inputs', () => {
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'images', type: 'COMFY_AUTOGROW_V3' }]
+    })
+    const target = new LGraphNode('Batch images')
+    target.pos = [200, 200]
+    subgraph.add(target)
+    addAutogrow(target, {
+      input: { required: { image: ['IMAGE'] } },
+      min: 1,
+      max: 3
+    })
+    const source = new LGraphNode('Image')
+    source.addOutput('image', 'IMAGE')
+    subgraph.add(source)
+    source.connect(0, target, 1)
+    canvas.setGraph(subgraph)
+    canvas.draw(true, true)
+    canvas.linkConnector.dragNewFromSubgraphInput(
+      subgraph,
+      subgraph.inputNode,
+      subgraph.inputs[0]
+    )
+    probe.reset()
+
+    canvas.processMouseMove(
+      new PointerEvent('pointermove', { clientX: 600, clientY: 400 })
+    )
+    canvas.draw()
+
+    expect(probe.drawSequence).toEqual(['background', 'foreground'])
+    probe.reset()
+    canvas.processMouseMove(
+      new PointerEvent('pointermove', { clientX: 610, clientY: 410 })
+    )
+    canvas.draw()
+    expect(probe.drawSequence).toEqual(['foreground'])
   })
 
   it('amplifies a background request into background then foreground draws', () => {

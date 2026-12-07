@@ -3666,7 +3666,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       ? [x - moveOrigin.canvasX, y - moveOrigin.canvasY]
       : panDelta
 
-    /** See {@link state}.{@link LGraphCanvasState.hoveringOver hoveringOver} */
     let underPointer = CanvasItem.Nothing
     if (subgraph) {
       underPointer |= subgraph.inputNode.onPointerMove(e)
@@ -3681,7 +3680,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     e.dragging = this.last_mouse_dragging
 
     if (this.node_widget) {
-      // Legacy widget mouse callbacks for pointermove events
       const [node, widget] = this.node_widget
 
       if (widget.mouse) {
@@ -3693,13 +3691,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const firstLink: RenderLink | undefined = linkConnector.renderLinks.at(0)
     const isSubgraphIOLink =
       linkConnector.isConnecting && firstLink?.isIoNodeLink
-    setSubgraphInputDragType(
-      isSubgraphIOLink && linkConnector.state.connectingTo === 'input'
-        ? firstLink.fromSlot.type
-        : undefined
-    )
+    if (
+      setSubgraphInputDragType(
+        isSubgraphIOLink && linkConnector.state.connectingTo === 'input'
+          ? firstLink.fromSlot.type
+          : undefined
+      )
+    ) {
+      this.setDirty(true, true)
+    }
 
-    // get node over
     const node =
       LiteGraph.vueNodesMode && !isSubgraphIOLink
         ? null
@@ -3729,17 +3730,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         this.dirty_canvas = true
       }
 
-      // remove mouseover flag
       this.updateMouseOverNodes(node, e)
 
-      // mouse over a node
       if (node) {
         underPointer |= CanvasItem.Node
 
         if (node.redraw_on_mouse) this.dirty_canvas = true
 
-        // For input/output hovering
-        // to store the output of isOverNodeInput
         const pos: Point = [0, 0]
 
         let inputId: number = -1
@@ -3765,7 +3762,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const overWidget = node.getWidgetOnPos(x, y, true) ?? undefined
 
         if (!node.mouseOver) {
-          // mouse enter
           node.mouseOver = {}
           this.node_over = node
           this.dirty_canvas = true
@@ -3777,10 +3773,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           node.onMouseEnter?.(e)
         }
 
-        // in case the node wants to do something
         node.onMouseMove?.(e, [x - node.pos[0], y - node.pos[1]], this)
 
-        // The input the mouse is over has changed
         const { mouseOver } = node
         if (
           mouseOver.inputId !== inputId ||
@@ -3791,20 +3785,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           mouseOver.outputId = outputId
           mouseOver.overWidget = overWidget
 
-          // State reset
           linkConnector.overWidget = undefined
 
-          // Check if link is over anything it could connect to - record position of valid target for snap / highlight
           if (linkConnector.isConnecting) {
-            // Default: nothing highlighted
             let highlightPos: Point | undefined
             let highlightInput: INodeInputSlot | undefined
+            const canDrop = firstLink && linkConnector.isNodeValidDrop(node)
 
-            if (!firstLink || !linkConnector.isNodeValidDrop(node)) {
-              // No link, or none of the dragged links may be dropped here
-            } else if (linkConnector.state.connectingTo === 'input') {
+            if (canDrop && linkConnector.state.connectingTo === 'input') {
               if (overWidget) {
-                // Check widgets first - inputId is only valid if over the input socket
                 const slot = node.getSlotFromWidget(overWidget)
 
                 if (slot && linkConnector.isInputValidDrop(node, slot)) {
@@ -3822,10 +3811,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                 }
               }
 
-              // Not over a valid widget - treat drop on invalid widget same as node background
               if (!linkConnector.overWidget) {
                 if (inputId === -1 && outputId === -1) {
-                  // Node background / title under the pointer
                   const result = node.findInputByType(firstLink.fromSlot.type)
                   if (result) {
                     highlightInput = result.slot
@@ -3842,7 +3829,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                   )
                 ) {
                   highlightPos = pos
-                  // XXX CHECK THIS
                   highlightInput = node.inputs[inputId]
                 } else if (inputId != -1) {
                   const result = node.findInputByType(firstLink.fromSlot.type)
@@ -3859,8 +3845,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                   if (widget) linkConnector.overWidget = widget
                 }
               }
-            } else if (linkConnector.state.connectingTo === 'output') {
-              // Connecting from an input to an output
+            } else if (
+              canDrop &&
+              linkConnector.state.connectingTo === 'output'
+            ) {
               if (inputId === -1 && outputId === -1) {
                 const result = node.findOutputByType(firstLink.fromSlot.type)
                 if (result) {
@@ -3869,7 +3857,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     : node.getOutputPos(result.index)
                 }
               } else {
-                // check if I have a slot below de mouse
                 if (
                   outputId != -1 &&
                   node.outputs[outputId] &&
@@ -3889,20 +3876,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           this.dirty_canvas = true
         }
 
-        // Resize direction - only show resize cursor if not over inputs/outputs/widgets
         if (!pointer.eDown) {
           if (inputId === -1 && outputId === -1 && !overWidget) {
             pointer.resizeDirection = node.findResizeDirection(x, y)
           } else {
-            // Clear resize direction when over inputs/outputs/widgets
             pointer.resizeDirection &&= undefined
           }
         }
       } else {
-        // Reroutes
         underPointer = this._updateReroutes(underPointer)
 
-        // Not over a node
         const segment = this._getLinkCentreOnPos(e)
         if (this.over_link_center !== segment) {
           underPointer |= CanvasItem.Link
@@ -3922,7 +3905,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // send event to node if capturing input (used with widgets that allow drag outside of the area of the node)
       if (this.node_capturing_input && this.node_capturing_input != node) {
         this.node_capturing_input.onMouseMove?.(
           e,
@@ -3934,7 +3916,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         )
       }
 
-      // Items being dragged
       if (this.isDragging) {
         this._autoPan?.updatePointer(e.clientX, e.clientY)
 

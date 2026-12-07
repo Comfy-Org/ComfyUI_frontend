@@ -964,7 +964,12 @@ export class LGraphNode
     const contentSize =
       LiteGraph.vueNodesMode && this.graph
         ? readMountedNodeSize(this.graph, this.id, { collapsed })
-        : undefined
+        : !LiteGraph.vueNodesMode &&
+            !collapsed &&
+            this.comfyDynamic?.autogrow &&
+            !this.widgets?.length
+          ? { width: 0, height: this.computeSize()[1] }
+          : undefined
     if (!collapsed) return readNodeRenderingSize(this, contentSize)
     return [
       contentSize?.width ??
