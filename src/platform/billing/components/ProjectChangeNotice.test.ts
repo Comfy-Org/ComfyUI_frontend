@@ -63,11 +63,14 @@ describe('ProjectChangeNotice', () => {
     ).toBeInTheDocument()
   })
 
-  it.for([undefined, { freezes_projects: [], over_project_limit: false }])(
-    'renders nothing when the change does not affect projects',
-    (change) => {
-      renderNotice(change)
-      expect(screen.queryByTestId('project-change-notice')).toBeNull()
+  it.for([
+    { case: 'no change sent', change: undefined },
+    {
+      case: 'a change that affects no projects',
+      change: { freezes_projects: [], over_project_limit: false }
     }
-  )
+  ])('renders nothing for $case', ({ change }) => {
+    renderNotice(change)
+    expect(screen.queryByTestId('project-change-notice')).toBeNull()
+  })
 })
