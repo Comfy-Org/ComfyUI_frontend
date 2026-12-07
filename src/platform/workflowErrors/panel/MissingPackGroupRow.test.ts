@@ -160,8 +160,12 @@ describe('MissingPackGroupRow', () => {
       expect(screen.getByText(/my-pack/)).toBeInTheDocument()
     })
 
-    it('shows the full pack name on hover when it is cut off', () => {
-      renderRow({ group: makeGroup({ nodeTypes: [] }) })
+    it('exposes the full pack name as a tooltip', () => {
+      renderRow({
+        group: makeGroup({
+          nodeTypes: [{ type: 'MissingA', isReplaceable: false }]
+        })
+      })
       expect(screen.getByTitle(/my-pack/)).toBeInTheDocument()
     })
 
