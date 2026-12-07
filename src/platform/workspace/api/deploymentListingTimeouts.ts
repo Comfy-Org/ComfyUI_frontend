@@ -50,3 +50,6 @@ export const DEPLOYMENT_START_POLL_MS = 5_000
 export const DEPLOYMENT_VERSION_WATCH_MS = 30_000
 
 export const DEPLOYMENT_VERSION_FOCUS_GAP_MS = 10_000
+
+/** How long the compatibility check may take once sent: Cloud lists deployments and then release labels one after the other, each with its own 10 s limit, so this covers both plus a margin. */
+export const DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS = 25_000
