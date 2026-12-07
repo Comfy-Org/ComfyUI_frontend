@@ -104,7 +104,7 @@ export function useServerTemplateBrowse(input: {
     if (
       current.mode === 'server' &&
       current.status === 'ready' &&
-      previous?.mode === 'server' &&
+      previous.mode === 'server' &&
       previous.status === 'loading' &&
       current.query.q
     )
