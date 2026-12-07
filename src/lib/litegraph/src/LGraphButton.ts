@@ -28,6 +28,7 @@ export class LGraphButton extends LGraphBadge {
     return textWidth
   }
 
+  /** @internal */
   override draw(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     if (!this.visible) {
       return

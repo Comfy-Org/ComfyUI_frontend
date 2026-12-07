@@ -383,6 +383,7 @@ export class Rectangle extends Float64Array {
     return [this[0], this[1], this[2], this[3]]
   }
 
+  /** @internal */
   _drawDebug(ctx: CanvasRenderingContext2D, colour = 'red') {
     const { strokeStyle, lineWidth } = ctx
     try {

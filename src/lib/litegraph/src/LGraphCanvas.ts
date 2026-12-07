@@ -607,6 +607,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     black: { color: '#222', bgcolor: '#000', groupcolor: '#444' }
   }
 
+  /** @internal */
   static _measureText?: (text: string, fontStyle?: string) => number
 
   private _draggingItems = false
@@ -683,7 +684,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _spaceKeyHeld: { draggingCanvas: boolean; readOnly: boolean } | null =
     null
 
-  /** @deprecated */
+  /** @deprecated Use {@link LGraphCanvasState.readOnly}. */
   get read_only(): boolean {
     return this.state.readOnly
   }
@@ -746,7 +747,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return this.pointer.isDouble
   }
 
-  /** @deprecated */
+  /** @deprecated Use {@link LGraphCanvasState.draggingCanvas}. */
   get dragging_canvas(): boolean {
     return this.state.draggingCanvas
   }

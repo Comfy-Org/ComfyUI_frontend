@@ -509,10 +509,12 @@ export class ComfyApp implements IComfyApp {
     canvasPosToClientPos: (pos: Vector2) => Vector2
   }
 
+  /** @deprecated */
   get lastNodeErrors(): Record<string, NodeError> | null {
     return useExecutionErrorStore().lastNodeErrors
   }
 
+  /** @deprecated */
   get lastExecutionError(): ExecutionErrorWsMessage | null {
     return useExecutionErrorStore().lastExecutionError
   }
@@ -554,6 +556,7 @@ export class ComfyApp implements IComfyApp {
     return useExtensionStore().extensions
   }
 
+  /** @deprecated */
   get progress() {
     return useExecutionStore()._executingNodeProgress
   }
@@ -563,6 +566,7 @@ export class ComfyApp implements IComfyApp {
     return isImageNode(node)
   }
 
+  /** @deprecated */
   resetView() {
     useLitegraphService().resetView()
   }

@@ -118,6 +118,7 @@ export interface LinkSegment {
    */
   _centreAngle?: number
 
+  /** @internal */
   _dragging?: boolean
 
   readonly origin_id: NodeId | undefined

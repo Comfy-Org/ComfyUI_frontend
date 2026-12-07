@@ -16,6 +16,7 @@ import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import { ToInputRenderLink } from './ToInputRenderLink'
 import { ToOutputRenderLink } from './ToOutputRenderLink'
 
+/** @internal */
 export class ToOutputFromRerouteLink extends ToOutputRenderLink {
   constructor(
     network: LinkNetwork,
