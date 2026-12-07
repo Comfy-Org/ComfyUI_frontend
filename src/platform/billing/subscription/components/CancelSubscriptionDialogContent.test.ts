@@ -10,6 +10,7 @@ import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -90,6 +91,19 @@ vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
+const mockCancelProjectChange = vi.hoisted(() => ({
+  value: undefined as PlanProjectChange | undefined
+}))
+
+vi.mock<unknown>(
+  import('@/platform/billing/subscription/composables/useBillingPlans'),
+  () => ({
+    useBillingPlans: () => ({
+      cancelProjectChange: computed(() => mockCancelProjectChange.value)
+    })
+  })
+)
+
 function renderComponent(
   props: {
     cancelAt?: string
@@ -133,6 +147,23 @@ describe('CancelSubscriptionDialogContent', () => {
     useBillingCapabilities().canCancel = computed(() => true)
     mockCanManageSubscriptionLifecycle.value = true
     mockDistributionTypes.isCloud = true
+    mockCancelProjectChange.value = undefined
+  })
+
+  describe('project change notice', () => {
+    it('names the projects that freeze when the plan ends', () => {
+      mockCancelProjectChange.value = {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+      renderComponent()
+      expect(screen.getByText('Marketing')).toBeInTheDocument()
+    })
+
+    it('shows nothing about projects when the server reports no change', () => {
+      renderComponent()
+      expect(screen.queryByTestId('project-change-notice')).toBeNull()
+    })
   })
 
   describe('cancellation telemetry', () => {

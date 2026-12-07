@@ -18,6 +18,7 @@
           })
         }}
       </p>
+      <ProjectChangeNotice :change="cancelProjectChange" />
       <ul class="m-0 grid list-none grid-cols-2 gap-2 p-0">
         <li
           v-for="feature in lostFeatures"
@@ -75,6 +76,8 @@ import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import ProjectChangeNotice from '@/platform/billing/components/ProjectChangeNotice.vue'
+import { useBillingPlans } from '@/platform/billing/subscription/composables/useBillingPlans'
 import CancellationStepLayout from '@/platform/billing/subscription/components/CancellationStepLayout.vue'
 import { useCancellationPlan } from '@/platform/billing/subscription/composables/useCancellationPlan'
 import {
@@ -112,6 +115,7 @@ const { canCancel } = useBillingCapabilities()
 const { permissions } = useBillingUI()
 const { planName, creditGrant } = useCancellationPlan()
 const telemetry = useTelemetry()
+const { cancelProjectChange } = useBillingPlans()
 
 const isLoading = ref(false)
 const didCancelSucceed = ref(false)

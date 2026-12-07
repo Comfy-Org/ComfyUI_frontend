@@ -195,6 +195,39 @@ describe('showDowngradeToPersonalDialog', () => {
     await resultPromise
   })
 
+  it('shows the confirm dialog with the frozen projects even with no other members', async () => {
+    const projectChange = {
+      freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+      over_project_limit: false
+    }
+    previewDowngrade.mockResolvedValue({
+      preview: {
+        allowed: true,
+        transition_type: 'downgrade',
+        cost_today_cents: 0,
+        project_change: projectChange
+      },
+      requiresReactivationConfirmation: false
+    })
+
+    const resultPromise =
+      useBillingDialogs().showDowngradeToPersonalDialog(options)
+    await vi.waitFor(() =>
+      expect(useDialogStore().showDialog).toHaveBeenCalledOnce()
+    )
+
+    expect(downgradeToPersonal).not.toHaveBeenCalled()
+    const [args] = vi.mocked(
+      useDialogStore().showDialog<Component, typeof DowngradeContent>
+    ).mock.calls[0]
+    assert(args.props)
+    expect(args.props.projectChange).toStrictEqual(projectChange)
+
+    assert(args.dialogComponentProps?.onClose)
+    args.dialogComponentProps.onClose()
+    await resultPromise
+  })
+
   it('returns the downgrade result after member confirmation', async () => {
     const result = {
       preview: { allowed: true, transition_type: 'downgrade' },
