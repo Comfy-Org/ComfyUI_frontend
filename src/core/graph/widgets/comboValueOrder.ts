@@ -1,26 +1,29 @@
 const FILENAME = /\.[a-z][a-z0-9]{0,15}$/i
 
 /**
- * Case-insensitively sorts a server-sorted file list, keeping leading entries
- * that are not filenames, such as `None`, in front. Other lists keep their order.
+ * Case-insensitively sorts a server-sorted file list, keeping entries that are
+ * not filenames before or after it, such as `None` or `pixel_space`, in place.
+ * Other lists keep their order.
  */
 export function sortFilenamesCaseInsensitive<T>(
   values: readonly T[],
   name: (value: T) => string = String
 ): T[] {
-  const names = values.map(name)
-  const firstFile = names.findIndex((entry) => FILENAME.test(entry))
-  const files = names.slice(firstFile)
+  const isFile = values.map((value) => FILENAME.test(name(value)))
+  const start = isFile.indexOf(true)
+  const end = isFile.lastIndexOf(true) + 1
+  const files = values.slice(start, end).map(name)
   const isServerSortedFileList =
-    firstFile >= 0 &&
-    files.every((entry) => FILENAME.test(entry)) &&
+    start >= 0 &&
+    isFile.slice(start, end).every(Boolean) &&
     files.every((entry, index) => index === 0 || files[index - 1] <= entry)
   return isServerSortedFileList
     ? [
-        ...values.slice(0, firstFile),
+        ...values.slice(0, start),
         ...values
-          .slice(firstFile)
-          .sort((a, b) => compareLowercase(name(a), name(b)))
+          .slice(start, end)
+          .sort((a, b) => compareLowercase(name(a), name(b))),
+        ...values.slice(end)
       ]
     : [...values]
 }

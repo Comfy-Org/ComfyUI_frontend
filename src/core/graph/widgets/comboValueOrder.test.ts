@@ -20,9 +20,14 @@ describe('sortFilenamesCaseInsensitive', () => {
       expected: ['sam2_large.pt', 'sam2.1_tiny.pt', 'Sam2_base.pt']
     },
     {
-      list: 'a sorted file list followed by other entries',
-      values: ['Beta.pt', 'alpha.pt', 'custom'],
-      expected: ['Beta.pt', 'alpha.pt', 'custom']
+      list: 'a server-sorted file list before trailing entries',
+      values: ['Beta.pt', 'alpha.pt', 'pixel_space'],
+      expected: ['alpha.pt', 'Beta.pt', 'pixel_space']
+    },
+    {
+      list: 'a file list with a non-file entry between files',
+      values: ['Beta.pt', 'custom', 'alpha.pt'],
+      expected: ['Beta.pt', 'custom', 'alpha.pt']
     },
     {
       list: 'a list without filenames',
