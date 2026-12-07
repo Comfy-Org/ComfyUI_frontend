@@ -1927,6 +1927,7 @@ export interface TelemetryProvider {
   trackImageLoadFailed?(metadata: ImageLoadFailureMetadata): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
+  trackCatalogTemplatesSessionStarted?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
 
   // Subscription flow events
@@ -2154,6 +2155,7 @@ export const TelemetryEvents = {
   USER_AUTH_COMPLETED: AUTH_TELEMETRY_EVENT.authCompleted,
   USER_AUTH_FAILED: AUTH_TELEMETRY_EVENT.authFailed,
   USER_LOGGED_IN: 'app:user_logged_in',
+  CATALOG_TEMPLATES_SESSION_STARTED: 'app:catalog_templates_session_started',
   UNIFIED_AUTH_RETRY_SUCCEEDED: 'auth.unified.request_retry.succeeded',
   UNIFIED_AUTH_RETRY_FAILED: 'auth.unified.request_retry.failed',
   UNIFIED_AUTH_REFRESH_SUCCEEDED: SESSION_TELEMETRY_EVENT.refreshSucceeded,
