@@ -848,6 +848,37 @@ describe('workflowDraftStoreV2', () => {
       expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(path)])
     })
 
+    it('keeps a new owner of the cached slot when saving a recreated draft', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'original', NOW - DAY_MS)
+      const oldPath = 'workflows/original.json'
+      const path = 'workflows/recreated.json'
+      store.moveDraft(oldPath, path, 'recreated')
+
+      const meta = { name: 'recreated', isTemporary: true }
+      const stored = upsertEntry(createEmptyIndex(), oldPath, {
+        name: 'original',
+        isTemporary: true,
+        updatedAt: NOW
+      }).index
+      const { index } = upsertEntry(stored, path, { ...meta, updatedAt: NOW })
+      localStorage.setItem(INDEX_KEY, JSON.stringify(index))
+      localStorage.setItem(
+        payloadKey(oldPath),
+        JSON.stringify({ data: '{"original":true}', updatedAt: NOW })
+      )
+      localStorage.setItem(
+        payloadKey(path),
+        JSON.stringify({ data: '{"recreated":true}', updatedAt: NOW })
+      )
+
+      expect(store.saveDraft(path, '{"new":true}', meta)).toBe(true)
+      expect(store.getDraft(oldPath, { fresh: true })?.data).toBe(
+        '{"original":true}'
+      )
+      expect(store.getDraft(path, { fresh: true })?.data).toBe('{"new":true}')
+    })
+
     it('preserves entries another tab added before failed quota retries', () => {
       const store = useWorkflowDraftStoreV2()
       saveAt(store, 'stale', NOW - 40 * DAY_MS)

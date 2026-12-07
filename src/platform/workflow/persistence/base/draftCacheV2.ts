@@ -45,8 +45,13 @@ export function adoptContendedSlot(
   const storedOwner = storedByKey[storedKey]
   const cachedKey = resolveDraftKey(cached, path)
   if (storedOwner?.path === path && storedKey !== cachedKey) {
-    const index =
-      cached.entries[cachedKey]?.path === path
+    const replacement = storedByKey[cachedKey]
+    const index = replacement
+      ? {
+          ...cached,
+          entries: { ...cached.entries, [cachedKey]: replacement }
+        }
+      : cached.entries[cachedKey]?.path === path
         ? removeKeys(cached, [cachedKey])
         : cached
     return {
