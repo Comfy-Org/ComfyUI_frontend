@@ -114,7 +114,30 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
       execution.executionSuccess(promptId)
     }
     await acceptedRunsFinished.evaluate(({ done }) => done)
-    await comfyPage.idleFrames(2)
+
+    const refusalState = await page.evaluate(() => {
+      const root = document.getElementById('vue-app') as unknown as {
+        __vue_app__: {
+          config: {
+            globalProperties: { $pinia: { _s: Map<string, unknown> } }
+          }
+        }
+      }
+      const store = root.__vue_app__.config.globalProperties.$pinia._s.get(
+        'executionError'
+      ) as {
+        lastPromptError: { type: string } | null
+        isErrorOverlayOpen: boolean
+      }
+      return {
+        type: store.lastPromptError?.type,
+        overlayOpen: store.isErrorOverlayOpen
+      }
+    })
+    expect(refusalState).toEqual({
+      type: 'budget_exceeded',
+      overlayOpen: true
+    })
 
     await expect(refusal).toContainText("Your workflow didn't run")
     await expect(refusal).toContainText(

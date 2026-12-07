@@ -733,7 +733,7 @@ export class QueueSubmission {
                 (!nodeErrors || Object.keys(nodeErrors).length === 0) &&
                 promptError
               ) {
-                executionErrorStore.recordPromptError(
+                executionErrorStore.recordSubmissionRefusal(
                   withCloudRefusalReason(promptError, error),
                   queuedRunErrorKey
                 )

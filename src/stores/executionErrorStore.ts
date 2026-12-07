@@ -525,6 +525,14 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     promptError: PromptError,
     key: string | null = activeRunErrorKey.value
   ) {
+    updateRunErrors({ promptError, promptErrorRecordedAt: null }, key)
+  }
+
+  /** Records a run the server refused at submission; runs queued before it don't clear it. */
+  function recordSubmissionRefusal(
+    promptError: PromptError,
+    key: string | null = activeRunErrorKey.value
+  ) {
     updateRunErrors(
       { promptError, promptErrorRecordedAt: performance.now() },
       key
@@ -1063,6 +1071,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
+    recordSubmissionRefusal,
 
     // Workflow scoping
     captureRunErrorKey,

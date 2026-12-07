@@ -2445,7 +2445,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     function refuseRunAt(time: number) {
       vi.spyOn(performance, 'now').mockReturnValue(time)
       const errorStore = useExecutionErrorStore()
-      errorStore.recordPromptError({
+      errorStore.recordSubmissionRefusal({
         type: 'budget_exceeded',
         message: "You've reached your spending limit in this workspace.",
         details: ''
@@ -2468,6 +2468,27 @@ describe('useExecutionStore - WebSocket event handlers', () => {
 
       expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
       expect(errorStore.isErrorOverlayOpen).toBe(true)
+    })
+
+    it("lets a later run clear an earlier run's runtime error that arrived after it was queued", () => {
+      storeVisibleJob('job-a', 100)
+      storeVisibleJob('job-b', 200)
+      const errorStore = useExecutionErrorStore()
+      vi.spyOn(performance, 'now').mockReturnValue(300)
+      fire('execution_error', {
+        prompt_id: 'job-a',
+        node_id: '',
+        node_type: '',
+        exception_message: 'Job has stagnated',
+        exception_type: 'StagnationError',
+        traceback: []
+      })
+      vi.mocked(performance.now).mockRestore()
+      expect(errorStore.lastPromptError?.type).toBe('StagnationError')
+
+      fire('execution_start', { prompt_id: 'job-b', timestamp: 0 })
+
+      expect(errorStore.lastPromptError).toBeNull()
     })
 
     it('clears when a job queued after it starts', () => {
