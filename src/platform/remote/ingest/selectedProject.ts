@@ -1,22 +1,27 @@
-let selected: string | undefined
+import { shallowRef } from 'vue'
+
+export interface ProjectScope {
+  readonly projectId: string
+  readonly signal: AbortSignal
+}
+
+const selected = shallowRef<string | undefined>()
 let selection = new AbortController()
 
 export function currentProjectId(): string | undefined {
-  return selected
+  return selected.value
 }
 
-export function selectionSignal(): AbortSignal {
-  return selection.signal
+export function currentProjectScope(): ProjectScope | undefined {
+  const projectId = selected.value
+  return projectId ? { projectId, signal: selection.signal } : undefined
 }
 
 export function setSelectedProjectId(projectId: string | undefined): void {
-  if (projectId === selected) return
+  if (projectId === selected.value) return
   selection.abort(
-    new DOMException(
-      'The project changed before the request was sent',
-      'AbortError'
-    )
+    new DOMException('The selected project changed', 'AbortError')
   )
   selection = new AbortController()
-  selected = projectId
+  selected.value = projectId
 }

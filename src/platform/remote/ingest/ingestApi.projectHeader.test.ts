@@ -1,9 +1,15 @@
 import { fromPartial } from '@total-typescript/shoehorn'
+import axios from 'axios'
+import type { AxiosAdapter } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import {
+  webSessionRequests,
+  webSessionSend
+} from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import {
+  ingestApiClient,
   requestAuth,
   setIngestApiAuth
 } from '@/platform/remote/ingest/ingestApi'
@@ -24,6 +30,18 @@ afterEach(() => {
   setSelectedProjectId(undefined)
 })
 
+function pausedDispatch() {
+  let resume = () => {}
+  const paused = new Promise<void>((resolve) => (resume = resolve))
+  const signals: AbortSignal[] = []
+  const dispatch = async (signal: AbortSignal) => {
+    signals.push(signal)
+    await paused
+    return signal.aborted
+  }
+  return { dispatch, resume, signals }
+}
+
 describe('ingest requestAuth project header', () => {
   it('sends the selected project beside the workspace token', async () => {
     setSelectedProjectId('proj-studio')
@@ -35,9 +53,10 @@ describe('ingest requestAuth project header', () => {
   })
 
   it('sends no project in the default project', async () => {
-    expect((await requestAuth()).headers).toEqual({
-      Authorization: 'Bearer token'
-    })
+    const auth = await requestAuth()
+
+    expect(auth.headers).toEqual({ Authorization: 'Bearer token' })
+    expect(auth).not.toHaveProperty('adapter')
   })
 
   it('sends the selected project on the web session', async () => {
@@ -50,21 +69,50 @@ describe('ingest requestAuth project header', () => {
     expect(auth).toHaveProperty('adapter')
   })
 
-  it.for([
-    { path: 'workspace token', session: undefined },
-    { path: 'web session', session: fromPartial<WebSessionRequests>({}) }
-  ])(
-    'cancels on the $path when the project changed while it waited',
-    async ({ session }) => {
-      vi.mocked(webSessionRequests).mockReturnValueOnce(session)
-      setSelectedProjectId('proj-studio')
-
-      const auth = requestAuth()
-      setSelectedProjectId(undefined)
-
-      await expect(auth).rejects.toThrow(
-        expect.objectContaining({ name: 'AbortError' })
+  it('cancels a web-session request whose project changes while it waits', async () => {
+    const { dispatch, resume, signals } = pausedDispatch()
+    vi.mocked(webSessionRequests).mockReturnValueOnce(
+      fromPartial<WebSessionRequests>({})
+    )
+    vi.mocked(webSessionSend).mockResolvedValueOnce(async (_url, init) => {
+      const aborted = await dispatch(
+        init.signal ?? new AbortController().signal
       )
-    }
-  )
+      return new Response(JSON.stringify({ aborted }))
+    })
+    setSelectedProjectId('proj-studio')
+
+    const request = ingestApiClient.get('/jobs', await requestAuth())
+    await vi.waitFor(() => expect(signals).toHaveLength(1))
+    setSelectedProjectId(undefined)
+    resume()
+
+    expect((await request).data).toEqual({ aborted: true })
+  })
+
+  it('cancels a token request whose project changes while it waits', async () => {
+    const { dispatch, resume, signals } = pausedDispatch()
+    const adapter: AxiosAdapter = async (config) => ({
+      data: {
+        aborted: await dispatch(
+          config.signal instanceof AbortSignal
+            ? config.signal
+            : new AbortController().signal
+        )
+      },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config
+    })
+    vi.spyOn(axios, 'getAdapter').mockReturnValueOnce(adapter)
+    setSelectedProjectId('proj-studio')
+
+    const request = ingestApiClient.get('/jobs', await requestAuth())
+    await vi.waitFor(() => expect(signals).toHaveLength(1))
+    setSelectedProjectId(undefined)
+    resume()
+
+    expect((await request).data).toEqual({ aborted: true })
+  })
 })

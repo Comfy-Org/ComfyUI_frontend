@@ -11,10 +11,12 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  currentProjectId,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
 
 export type ProjectOutcome =
   | { ok: true; project: Project }
@@ -30,18 +32,10 @@ const unavailable: ProjectOutcome = {
 export const useProjectsStore = defineStore('projects', () => {
   const { flags } = useFeatureFlags()
   const workspaceStore = useTeamWorkspaceStore()
-  const workspaceAuthStore = useWorkspaceAuthStore()
 
   const projects = shallowRef<Project[]>([])
   const projectsInUse = ref(false)
   const quota = shallowRef<ProjectQuota | null>(null)
-  const selectedProjectId = ref<string | undefined>()
-
-  watch(selectedProjectId, setSelectedProjectId, {
-    immediate: true,
-    flush: 'sync'
-  })
-
   let latestRequest = 0
 
   watch(
@@ -51,15 +45,7 @@ export const useProjectsStore = defineStore('projects', () => {
       projects.value = []
       projectsInUse.value = false
       quota.value = null
-      selectedProjectId.value = undefined
-    },
-    { flush: 'sync' }
-  )
-
-  watch(
-    () => workspaceAuthStore.currentWorkspace?.id,
-    (_, previous) => {
-      if (previous) selectedProjectId.value = undefined
+      setSelectedProjectId(undefined)
     },
     { flush: 'sync' }
   )
@@ -67,21 +53,21 @@ export const useProjectsStore = defineStore('projects', () => {
   watch(
     () => flags.projectsEnabled,
     (enabled) => {
-      if (!enabled) selectedProjectId.value = undefined
+      if (!enabled) setSelectedProjectId(undefined)
     },
     { flush: 'sync' }
   )
 
   const selectedProject = computed(
     () =>
-      projects.value.find(({ id }) => id === selectedProjectId.value) ??
+      projects.value.find(({ id }) => id === currentProjectId()) ??
       projects.value.find(({ is_default }) => is_default)
   )
 
   function select(projectId: string): void {
     const project = projects.value.find(({ id }) => id === projectId)
     if (!project) return
-    selectedProjectId.value = project.is_default ? undefined : project.id
+    setSelectedProjectId(project.is_default ? undefined : project.id)
   }
 
   const createEntry = computed<CreateEntry>(() => {
@@ -106,15 +92,15 @@ export const useProjectsStore = defineStore('projects', () => {
       projects.value = response.projects
       projectsInUse.value = response.projects_in_use
       quota.value = response.quota
-      if (!response.projects.some(({ id }) => id === selectedProjectId.value)) {
-        selectedProjectId.value = undefined
+      if (!response.projects.some(({ id }) => id === currentProjectId())) {
+        setSelectedProjectId(undefined)
       }
     } catch (cause) {
       if (
         request === latestRequest &&
         projectFailureFrom(cause).kind === 'not_available'
       ) {
-        selectedProjectId.value = undefined
+        setSelectedProjectId(undefined)
       }
       reportError(cause, {
         errorType: 'failure_loading_projects',

@@ -39,6 +39,10 @@ import {
 } from '@/platform/workflow/persistence/base/storageIO'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import {
+  currentProjectScope,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
+import {
   replayIdentityPort,
   stubFirebaseAuthHarness
 } from '@/utils/__tests__/stubAccountIdentityPort'
@@ -679,6 +683,16 @@ describe('useWorkspaceAuthStore', () => {
   })
 
   describe('clearWorkspaceContext', () => {
+    it('cancels requests that carry the selected project', () => {
+      setSelectedProjectId('proj-studio')
+      const project = currentProjectScope()
+
+      useWorkspaceAuthStore().clearWorkspaceContext()
+
+      expect(currentProjectScope()).toBeUndefined()
+      expect(project?.signal.aborted).toBe(true)
+    })
+
     it('clears all state refs', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
         'firebase-token-xyz'

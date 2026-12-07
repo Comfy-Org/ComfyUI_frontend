@@ -3,16 +3,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { ComfyApi } from './ComfyApi'
 
 function createApi(isCloud: boolean, projectId: string | undefined) {
-  return new ComfyApi({
+  const selection = new AbortController()
+  const api = new ComfyApi({
     isCloud,
     featureFlagOverride: () => undefined,
     onFreeMemory: () => {},
-    projectId: () => projectId
+    projectScope: () =>
+      projectId ? { projectId, signal: selection.signal } : undefined
   })
+  return { api, selection }
 }
 
-function sentHeaders() {
-  return new Headers(vi.mocked(fetch).mock.calls[0][1]?.headers)
+function sent(call = 0) {
+  return vi.mocked(fetch).mock.calls[call][1]
 }
 
 describe('ComfyApi project header', () => {
@@ -38,51 +41,43 @@ describe('ComfyApi project header', () => {
   ])('sends $expected for $case', async ({ isCloud, projectId, expected }) => {
     vi.mocked(fetch).mockResolvedValue(new Response())
 
-    await createApi(isCloud, projectId).fetchApi('/jobs')
+    await createApi(isCloud, projectId).api.fetchApi('/jobs')
 
-    expect(sentHeaders().get('X-Comfy-Project-ID')).toBe(expected)
+    expect(new Headers(sent()?.headers).get('X-Comfy-Project-ID')).toBe(
+      expected
+    )
   })
 
   it('keeps the project out of a reused options object', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response())
-    let projectId: string | undefined = 'proj-studio'
-    const api = new ComfyApi({
-      isCloud: true,
-      featureFlagOverride: () => undefined,
-      onFreeMemory: () => {},
-      projectId: () => projectId
-    })
+    const { api } = createApi(true, 'proj-studio')
     const options = { headers: {} }
 
     await api.fetchApi('/jobs', options)
-    projectId = undefined
-    await api.fetchApi('/jobs', options)
 
     expect(options.headers).toEqual({})
-    expect(
-      new Headers(vi.mocked(fetch).mock.calls[1][1]?.headers).get(
-        'X-Comfy-Project-ID'
-      )
-    ).toBeNull()
   })
 
-  it('cancels a request whose project changed while it waited', async () => {
+  it('cancels a request whose project changes before it is sent', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response())
-    let projectId: string | undefined = 'proj-studio'
-    const api = new ComfyApi({
-      isCloud: true,
-      featureFlagOverride: () => undefined,
-      onFreeMemory: () => {},
-      projectId: () => projectId
-    })
+    const { api, selection } = createApi(true, 'proj-studio')
 
     const request = api.fetchApi('/jobs')
-    projectId = undefined
-
+    selection.abort(new DOMException('changed', 'AbortError'))
     await request
 
-    expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.reason).toMatchObject({
-      name: 'AbortError'
+    expect(sent()?.signal?.aborted).toBe(true)
+  })
+
+  it('keeps the caller signal beside the project signal', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response())
+    const caller = new AbortController()
+
+    await createApi(true, 'proj-studio').api.fetchApi('/jobs', {
+      signal: caller.signal
     })
+    caller.abort()
+
+    expect(sent()?.signal?.aborted).toBe(true)
   })
 })
