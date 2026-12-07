@@ -36,6 +36,7 @@ export type ExpressionFoldSkipReason =
   | 'virtualSource'
   | 'unsupportedValue'
   | 'tooManyInputs'
+  | 'cycle'
 
 export interface ExpressionFoldPlan {
   rewrites: GraphRewrite[]
@@ -43,9 +44,11 @@ export interface ExpressionFoldPlan {
 }
 
 type Part = string | LLink
-type Folded =
-  | { ok: true; parts: Part[] }
-  | { ok: false; reason: ExpressionFoldSkipReason }
+interface Refusal {
+  ok: false
+  reason: ExpressionFoldSkipReason
+}
+type Folded = { ok: true; parts: Part[] } | Refusal
 
 const foldedKey = 'folded'
 const placeholder = /\{(\w+)\}/
@@ -105,25 +108,24 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     return hasTemplate(node) && !skipReason(graph, node)
   }
 
-  function soleConsumer(node: LGraphNode): LGraphNode | undefined {
+  function soleReader(node: LGraphNode): LGraphNode | undefined {
     const links = allOutputLinks(graph, node)
-    const consumers = new Set(links.map((link) => link.target_id))
-    if (consumers.size !== 1) return undefined
-    const consumer = graph.getNodeById(links[0].target_id)
-    if (!consumer || !isFoldable(consumer)) return undefined
-    const folded = new Set(templateInputs(templates[consumer.type]))
-    return links.every((link) =>
-      folded.has(consumer.inputs[link.target_slot]?.name)
+    if (links.length !== 1) return undefined
+    const [link] = links
+    const reader = graph.getNodeById(link.target_id)
+    if (!reader || !isFoldable(reader)) return undefined
+    const input = reader.inputs[link.target_slot]?.name
+    const reads = templateInputs(templates[reader.type]).filter(
+      (name) => name === input
     )
-      ? consumer
-      : undefined
+    return reads.length === 1 ? reader : undefined
   }
 
   function rootOf(node: LGraphNode): LGraphNode {
     const visited = new Set([node])
     let root = node
     for (;;) {
-      const next = soleConsumer(root)
+      const next = soleReader(root)
       if (!next || visited.has(next)) return root
       visited.add(next)
       root = next
@@ -133,7 +135,7 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   function foldInput(
     node: LGraphNode,
     name: string,
-    region: Set<LGraphNode>
+    chain: Set<LGraphNode>
   ): Folded {
     const slot = node.inputs.findIndex((input) => input.name === name)
     const link = slot === -1 ? undefined : inputLink(graph, node.id, slot)
@@ -145,26 +147,27 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
         : { ok: true, parts: [literal] }
     }
     const origin = graph.getNodeById(link.origin_id)
-    return origin && isFoldable(origin) && soleConsumer(origin) === node
-      ? foldNode(origin, region)
+    if (origin && chain.has(origin)) return { ok: false, reason: 'cycle' }
+    return origin && isFoldable(origin) && soleReader(origin) === node
+      ? foldNode(origin, chain)
       : { ok: true, parts: [link] }
   }
 
-  function foldNode(node: LGraphNode, region: Set<LGraphNode>): Folded {
-    region.add(node)
-    const parts: Part[] = []
-    for (const [index, piece] of templates[node.type]
+  function foldNode(node: LGraphNode, chain: Set<LGraphNode>): Folded {
+    chain.add(node)
+    const pieces = templates[node.type]
       .split(placeholder)
-      .entries()) {
-      if (index % 2 === 0) {
-        parts.push(piece)
-        continue
+      .map((piece, index): Folded =>
+        index % 2 === 0
+          ? { ok: true, parts: [piece] }
+          : foldInput(node, piece, chain)
+      )
+    return (
+      pieces.find((piece): piece is Refusal => !piece.ok) ?? {
+        ok: true,
+        parts: pieces.flatMap((piece) => (piece.ok ? piece.parts : []))
       }
-      const folded = foldInput(node, piece, region)
-      if (!folded.ok) return folded
-      parts.push(...folded.parts)
-    }
-    return { ok: true, parts }
+    )
   }
 
   function writeExpression(
@@ -195,18 +198,17 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
 
   function rewriteFrom(
     root: LGraphNode
-  ):
-    | { ok: true; rewrite: GraphRewrite }
-    | { ok: false; reason: ExpressionFoldSkipReason } {
-    const region = new Set<LGraphNode>()
-    const folded = foldNode(root, region)
-    if (!folded.ok) return folded
+  ): { ok: true; rewrite: GraphRewrite } | (Refusal & { chain: LGraphNode[] }) {
+    const chain = new Set<LGraphNode>()
+    const folded = foldNode(root, chain)
+    if (!folded.ok) return { ...folded, chain: [...chain] }
     const written = writeExpression(folded.parts)
-    if (!written) return { ok: false, reason: 'tooManyInputs' }
+    if (!written)
+      return { ok: false, reason: 'tooManyInputs', chain: [...chain] }
     return {
       ok: true,
       rewrite: {
-        remove: [...region],
+        remove: [...chain],
         add: [
           {
             key: foldedKey,
@@ -229,9 +231,16 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   return { hasTemplate, rootOf, rewriteFrom }
 }
 
+function inputSources(graph: LGraph, rewrite: GraphRewrite): LGraphNode[] {
+  return rewrite.rewire.flatMap((rewired) =>
+    'target' in rewired ? (graph.getNodeById(rewired.link.origin_id) ?? []) : []
+  )
+}
+
 /**
  * Plans one rewrite per chain of the rule's nodes reachable from `nodes`: each chain, or node on its own,
- * becomes a single target node whose expression combines it. Lists the nodes it cannot fold, with the reason.
+ * becomes a single target node whose expression combines it. A rewrite comes after the rewrites that feed it.
+ * Lists every node it cannot fold, with the reason.
  */
 export function planExpressionFold(
   graph: LGraph,
@@ -247,10 +256,21 @@ export function planExpressionFold(
     if (reason) plan.skipped.push({ node, reason })
     else roots.add(folder.rootOf(node))
   }
-  for (const root of roots) {
+  const settled = new Set<LGraphNode>()
+  function planUpstreamFirst(root: LGraphNode) {
+    if (settled.has(root)) return
     const planned = folder.rewriteFrom(root)
-    if (planned.ok) plan.rewrites.push(planned.rewrite)
-    else plan.skipped.push({ node: root, reason: planned.reason })
+    const chain = planned.ok ? planned.rewrite.remove : planned.chain
+    for (const node of chain) settled.add(node)
+    if (!planned.ok) {
+      const { reason } = planned
+      plan.skipped.push(...chain.map((node) => ({ node, reason })))
+      return
+    }
+    for (const source of inputSources(graph, planned.rewrite))
+      if (roots.has(source)) planUpstreamFirst(source)
+    plan.rewrites.push(planned.rewrite)
   }
+  for (const root of roots) planUpstreamFirst(root)
   return plan
 }
