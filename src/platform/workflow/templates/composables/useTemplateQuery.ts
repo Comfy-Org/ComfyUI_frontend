@@ -100,6 +100,14 @@ function shownPage(state: TemplateQueryState): TemplatePage | undefined {
   return state.status === 'loading' ? state.shown : state.page
 }
 
+function emptyPage(
+  state: TemplateQueryState,
+  keepScope: boolean
+): TemplatePage {
+  const scope = keepScope ? shownPage(state) : undefined
+  return { ...scope, items: [], total: 0, nextCursor: undefined }
+}
+
 function toPage(answer: CatalogTemplatesPage): TemplatePage {
   return {
     items: answer.items,
@@ -136,17 +144,13 @@ export function nextTemplateQueryState(
         query: state.query,
         page: toPage(event.page)
       }
-    case 'unsendable': {
-      const empty = { items: [], total: 0 }
+    case 'unsendable':
       return {
         mode: 'server',
         status: 'ready',
         query: event.query,
-        page: event.sameScope
-          ? { ...shownPage(state), ...empty, nextCursor: undefined }
-          : empty
+        page: emptyPage(state, event.sameScope)
       }
-    }
     case 'load_more':
       return state.status === 'ready' && state.page.nextCursor
         ? { ...state, status: 'loading_more' }

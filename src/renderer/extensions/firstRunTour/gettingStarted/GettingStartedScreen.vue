@@ -47,12 +47,7 @@
                 v-if="tab.value === 'templates'"
                 class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4"
               >
-                <template
-                  v-if="
-                    templatesStore.isLoaded &&
-                    (cards.length > 0 || !resolvingCards)
-                  "
-                >
+                <template v-if="showCards">
                   <GettingStartedTemplateCard
                     v-for="template in cards"
                     :key="template.name"
@@ -201,6 +196,11 @@ const cards = computed(() =>
     ),
     CURATED_TEMPLATE_IDS.length
   )
+)
+
+const showCards = computed(
+  () =>
+    templatesStore.isLoaded && (cards.value.length > 0 || !resolvingCards.value)
 )
 
 async function resolveCards() {
