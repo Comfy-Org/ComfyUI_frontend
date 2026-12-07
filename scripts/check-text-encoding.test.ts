@@ -233,9 +233,17 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
   })
 
   it('reports an undecodable source path in both modes', () => {
-    const filename = Buffer.from(join(repo, 'review-é.ts'), 'latin1')
-    writeFileSync(filename, 'const clean = true\n')
-    git('add', '.')
+    const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: gitEnv,
+      input: 'const clean = true\n'
+    }).trim()
+    execFileSync('git', ['update-index', '-z', '--index-info'], {
+      cwd: repo,
+      env: gitEnv,
+      input: Buffer.from(`100644 ${blob}\treview-é.ts${NUL}`, 'latin1')
+    })
 
     for (const args of [[], ['--all']]) {
       const result = run(args)
