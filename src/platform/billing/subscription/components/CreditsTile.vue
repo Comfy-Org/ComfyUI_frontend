@@ -172,7 +172,7 @@
       </div>
     </template>
 
-    <template v-else-if="showsInactivePlanState && !isBalanceUnavailable">
+    <template v-else-if="showsInactivePlanState && !balanceMissingReason">
       <div class="h-px w-full bg-border" />
       <div class="flex flex-col gap-2 text-sm">
         <div class="flex items-center justify-between gap-2">

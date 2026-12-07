@@ -874,6 +874,20 @@ describe('CreditsTile', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows a hidden member no credit figures on an inactive plan', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    activeProSubscription()
+    state.balance = null
+    const { container } = renderTile({ inactivePlan: true })
+
+    expect(screen.getByTestId('credits-total-unavailable')).toBeInTheDocument()
+    expect(container.textContent).not.toContain('Additional credits')
+  })
+
   it('does not report an unread balance as failed before any read failed', () => {
     activeProSubscription()
     state.balance = null

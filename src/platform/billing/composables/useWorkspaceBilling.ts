@@ -328,6 +328,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     }
   )
 
+  watch(
+    () => useBillingCapabilities().canViewWorkspaceUsage.value,
+    (canView) => {
+      if (!canView) balanceData.value = null
+    }
+  )
+
   async function initialize(): Promise<void> {
     if (isInitialized.value) return
 

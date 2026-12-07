@@ -15,7 +15,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { computed, effectScope, ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -293,15 +293,38 @@ describe('useWorkspaceBilling', () => {
           receiveServerFact('can_view_workspace_usage', canView.value)
         )
       })
-      mockWorkspaceApi.getBillingBalance.mockReturnValue(new Promise(() => {}))
+      let answer: (balance: typeof positiveBalance) => void = () => {}
+      mockWorkspaceApi.getBillingBalance.mockReturnValue(
+        new Promise((resolve) => (answer = resolve))
+      )
 
       const billing = setupBilling()
-      void billing.fetchBalance()
+      const inFlight = billing.fetchBalance()
       expect(billing.isLoading.value).toBe(true)
       canView.value = false
       await billing.fetchBalance()
+      answer(positiveBalance)
+      await inFlight
 
       expect(billing.isLoading.value).toBe(false)
+      expect(billing.balance.value).toBeNull()
+    })
+
+    it('drops a balance it already holds when the capabilities hide it', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+      expect(billing.balance.value).not.toBeNull()
+      canView.value = false
+      await nextTick()
+
       expect(billing.balance.value).toBeNull()
     })
 
