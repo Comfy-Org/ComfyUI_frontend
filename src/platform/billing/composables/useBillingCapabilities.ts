@@ -139,6 +139,12 @@ function useBillingCapabilitiesInternal() {
   )
   const hasResolvedCapabilities = computed(() => capabilities.value !== null)
   const canTopUp = computed(() => capabilities.value?.can_top_up ?? false)
+  const canViewWorkspaceUsage = computed(() =>
+    receiveServerFact(
+      'can_view_workspace_usage',
+      capabilities.value?.can_view_workspace_usage ?? true
+    )
+  )
   const topUpDenial = computed(() =>
     parseBillingTopUpDenial(resolvedResponse.value?.denied_reasons?.can_top_up)
   )
@@ -655,6 +661,7 @@ function useBillingCapabilitiesInternal() {
 
   return {
     canTopUp,
+    canViewWorkspaceUsage,
     topUpDenial,
     canManageBilling,
     canSubscribeSelfServe,

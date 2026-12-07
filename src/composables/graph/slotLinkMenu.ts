@@ -54,8 +54,18 @@ function slotLabel(slot: INodeSlot): string {
   return slot.label || slot.localized_name || slot.name
 }
 
+function nodeEntry(node: LGraphNode): { label: string; detail: string } {
+  return { label: node.title, detail: `#${node.id}` }
+}
+
+function plainLabel({ label, detail }: { label: string; detail?: string }) {
+  return detail
+    ? `${truncate(label, { length: 28, omission: '…' })} ${detail}`
+    : label
+}
+
 function nodeLabel(node: LGraphNode): string {
-  return `${truncate(node.title, { length: 28, omission: '…' })} #${node.id}`
+  return plainLabel(nodeEntry(node))
 }
 
 function byLabel(a: { label: string }, b: { label: string }): number {
@@ -73,7 +83,7 @@ function namedOutputPicker(
       node.canConnectTo(input.node, inputSlot, output)
         ? getOutputLabels(graph, { node, slot }).map((name) => ({
             name,
-            label: nodeLabel(node),
+            ...nodeEntry(node),
             action: () => pick({ node, slot, label: name })
           }))
         : []
@@ -83,7 +93,7 @@ function namedOutputPicker(
     .map(([name, [first, ...rest]]): SubMenuOption =>
       rest.length
         ? { label: name, submenu: [first, ...rest].sort(byLabel) }
-        : { label: `${name} (${first.label})`, action: first.action }
+        : { label: `${name} (${plainLabel(first)})`, action: first.action }
     )
     .sort(byLabel)
 }
@@ -97,7 +107,7 @@ function inputTargetPicker(
   return graph.nodes
     .filter(canHoldOutputName)
     .map((node) => ({
-      label: nodeLabel(node),
+      ...nodeEntry(node),
       submenu: node.inputs.flatMap((input, slot) =>
         !inputHasLink(graph, node.id, slot) &&
         output.node.canConnectTo(node, input, outputSlot)
@@ -178,14 +188,14 @@ export interface SlotLinkOptionsHost {
   goTo: (socket: SocketRef, nodeId: NodeId) => void
 }
 
-function destinationLabel(end: LinkEnd): string {
+function destinationEntry(end: LinkEnd): { label: string; detail?: string } {
   switch (end.kind) {
     case 'subgraphInputs':
-      return t('selectionToolbox.linkDestinations.subgraphInputs')
+      return { label: t('selectionToolbox.linkDestinations.subgraphInputs') }
     case 'subgraphOutputs':
-      return t('selectionToolbox.linkDestinations.subgraphOutputs')
+      return { label: t('selectionToolbox.linkDestinations.subgraphOutputs') }
     case 'node':
-      return nodeLabel(end.node)
+      return nodeEntry(end.node)
   }
 }
 
@@ -196,7 +206,7 @@ function destinationPicker(
   goTo: (nodeId: NodeId) => void
 ): SubMenuOption[] {
   return getLinkDestinations(graph, links, slot.direction).map((end) => ({
-    label: destinationLabel(end),
+    ...destinationEntry(end),
     action: () => goTo(end.node.id)
   }))
 }
@@ -249,7 +259,7 @@ function goToOptions(
     options.push({
       id: 'goToLinkedNode',
       label: t('selectionToolbox.linkDestinations.goTo', {
-        node: destinations[0].label
+        node: plainLabel(destinations[0])
       }),
       icon,
       action: destinations[0].action
@@ -389,28 +399,29 @@ function namedLinkOptions(
 }
 
 function toCanvasMenu(
-  options: readonly Pick<
+  options: readonly (Pick<
     MenuOption,
     'label' | 'action' | 'submenu' | 'disabled'
-  >[]
+  > & { detail?: string })[]
 ): IContextMenuValue[] {
-  return options.map(({ label = '', action, submenu, disabled }) =>
-    submenu
+  return options.map(({ label = '', detail, action, submenu, disabled }) => {
+    const content = plainLabel({ label, detail })
+    return submenu
       ? {
-          content: label,
+          content,
           disabled,
           has_submenu: true,
           submenu: { options: toCanvasMenu(submenu) }
         }
       : {
-          content: label,
+          content,
           callback:
             action &&
             (() => {
               action()
             })
         }
-  )
+  })
 }
 
 /** The slot link section as classic canvas menu entries, prompting with the canvas. */
