@@ -231,6 +231,7 @@ describe('NodeSearchListItem', () => {
 
   describe('superseded badge', () => {
     beforeEach(() => {
+      vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-12-01T00:00:00Z'))
     })
 
@@ -267,6 +268,22 @@ describe('NodeSearchListItem', () => {
       expect(screen.getByTestId('superseded-badge')).toHaveTextContent(
         'Sunset Nov 10, 2026'
       )
+    })
+
+    it('refreshes the label when the UTC sunset passes while mounted', async () => {
+      vi.setSystemTime(new Date('2026-12-01T23:59:00Z'))
+      renderItem({
+        nodeDef: createMockNodeDef({
+          superseded_by: 'NewNode',
+          sunset_date: '2026-12-02'
+        })
+      })
+      const badge = screen.getByTestId('superseded-badge')
+      expect(badge).toHaveTextContent('Sunsets Dec 2, 2026')
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(badge).toHaveTextContent('Sunset Dec 2, 2026')
     })
 
     it('treats a non-ISO sunset date as unknown', () => {

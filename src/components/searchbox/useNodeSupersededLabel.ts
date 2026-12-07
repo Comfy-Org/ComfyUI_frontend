@@ -1,9 +1,14 @@
+import { createSharedComposable, useTimestamp } from '@vueuse/core'
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+
+const useSunsetClock = createSharedComposable(() =>
+  useTimestamp({ interval: 60_000 })
+)
 
 function parseSunsetDate(value: string): number | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
@@ -19,6 +24,7 @@ export function useNodeSupersededLabel(
 ) {
   const { t, locale } = useI18n()
   const nodeDefStore = useNodeDefStore()
+  const now = useSunsetClock()
 
   return computed(() => {
     const def = toValue(nodeDef)
@@ -41,7 +47,7 @@ export function useNodeSupersededLabel(
         timeZone: 'UTC'
       }).format(sunset)
       text =
-        sunset > Date.now()
+        sunset > now.value
           ? t('nodeSearch.superseded.sunsets', { date })
           : t('nodeSearch.superseded.sunsetOn', { date })
     }
