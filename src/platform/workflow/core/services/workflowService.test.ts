@@ -610,7 +610,7 @@ describe('useWorkflowService', () => {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
       )
     })
 
@@ -647,7 +647,7 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: false },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -668,7 +668,7 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: true },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -696,7 +696,7 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(current),
         { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({ minUpdatedAt: activeWorkflow.lastModified })
       )
       expect(activeWorkflow.activeState).toEqual(current)
       expect(tracker.undoQueue).toEqual([saved])

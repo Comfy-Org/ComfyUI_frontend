@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useApp } from '@/scripts/appInstance'
 
+import type { DraftEvictionPolicy } from '@/platform/workflow/persistence/base/draftCacheV2'
 import type {
   DraftIndexV2,
   DraftLineage,
@@ -16,8 +17,10 @@ import {
   getMostRecentKey,
   moveEntry,
   removeEntry,
+  removeKeys,
   removeOrphanedEntries,
   resolveDraftKey,
+  selectEvictionCandidates,
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
@@ -37,6 +40,16 @@ import {
 interface DraftMeta {
   name: string
   isTemporary: boolean
+}
+
+interface SaveDraftOptions {
+  /**
+   * When storage is full, drop drafts the policy allows before giving up.
+   * Recovery writes pass `false` so they never delete another draft.
+   */
+  evict?: boolean
+  minUpdatedAt?: number
+  evictionPolicy?: DraftEvictionPolicy
 }
 
 interface LoadPersistedWorkflowOptions {
@@ -169,7 +182,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     path: string,
     data: string,
     meta: DraftMeta,
-    { evict = true, minUpdatedAt = 0 } = {}
+    { evict = true, minUpdatedAt = 0, evictionPolicy }: SaveDraftOptions = {}
   ): boolean {
     if (!isStorageAvailable()) return false
 
@@ -184,28 +197,52 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (index !== cached)
       rekeyLineage(workspaceId, resolveDraftKey(cached, path), draftKey)
     const draftId = lineageKey(workspaceId, draftKey)
+    const previousPayload = readPayload(workspaceId, draftKey)
+    const payload = payloadFor(workspaceId, draftKey, path, data, now)
+
+    let baseIndex = index
+    let evictedDrafts = 0
+    let payloadWritten = writePayload(workspaceId, draftKey, payload)
+    if (!payloadWritten && evict) {
+      const eviction = evictUntilWritten(
+        workspaceId,
+        index,
+        draftKey,
+        payload,
+        now,
+        evictionPolicy
+      )
+      baseIndex = eviction.index
+      evictedDrafts = eviction.evicted
+      payloadWritten = eviction.written
+    }
+
+    if (!payloadWritten) {
+      reportQuotaExhausted(
+        draftId,
+        baseIndex,
+        payloadByteSize(data),
+        'payload',
+        evictedDrafts
+      )
+      return false
+    }
+
     const { index: newIndex } = upsertEntry(
-      index,
+      baseIndex,
       path,
       { ...meta, updatedAt: now },
       Number.POSITIVE_INFINITY,
       draftKey
     )
-    const previousPayload = readPayload(workspaceId, draftKey)
-
-    const payloadWritten = writePayload(
-      workspaceId,
-      draftKey,
-      payloadFor(workspaceId, draftKey, path, data, now)
-    )
-
-    if (!payloadWritten) {
-      reportQuotaExhausted(draftId, index, payloadByteSize(data), 'payload')
-      return false
-    }
-
-    if (!commitDraftIndex(newIndex, index, draftKey, previousPayload)) {
-      reportQuotaExhausted(draftId, index, payloadByteSize(data), 'index')
+    if (!commitDraftIndex(newIndex, baseIndex, draftKey, previousPayload)) {
+      reportQuotaExhausted(
+        draftId,
+        baseIndex,
+        payloadByteSize(data),
+        'index',
+        evictedDrafts
+      )
       return false
     }
 
@@ -213,6 +250,38 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     reportedQuotaByDraft.delete(draftId)
     return true
   }
+
+  /**
+   * Drops evictable drafts one at a time, retrying the incoming payload after
+   * each, until it fits or no candidate is left. The returned index no longer
+   * lists the dropped drafts; when the payload still does not fit, that index
+   * is persisted here so it matches the deleted payloads.
+   */
+  function evictUntilWritten(
+    workspaceId: string,
+    index: DraftIndexV2,
+    draftKey: string,
+    payload: DraftPayloadV2,
+    now: number,
+    policy: DraftEvictionPolicy | undefined
+  ): { index: DraftIndexV2; written: boolean; evicted: number } {
+    const evicted: string[] = []
+    let written = false
+    for (const key of selectEvictionCandidates(index, draftKey, now, policy)) {
+      deletePayload(workspaceId, key)
+      lineageByDraft.delete(lineageKey(workspaceId, key))
+      reportedQuotaByDraft.delete(lineageKey(workspaceId, key))
+      evicted.push(key)
+      if (writePayload(workspaceId, draftKey, payload)) {
+        written = true
+        break
+      }
+    }
+    const remaining = removeKeys(index, evicted)
+    if (evicted.length > 0 && !written) persistIndex(remaining)
+    return { index: remaining, written, evicted: evicted.length }
+  }
+
   function getIndexEntry(
     index: DraftIndexV2,
     key: string
@@ -235,7 +304,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     draftId: string,
     index: DraftIndexV2,
     payloadBytes: number,
-    writeTarget: 'payload' | 'index'
+    writeTarget: 'payload' | 'index',
+    evictedDrafts: number
   ): void {
     if (reportedQuotaByDraft.has(draftId)) return
     reportedQuotaByDraft.add(draftId)
@@ -251,6 +321,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
           remainingDrafts: index.order.length,
           incomingPayloadBytes: payloadBytes,
           writeTarget,
+          evictedDrafts,
           ...measureLocalStorage()
         }
       }

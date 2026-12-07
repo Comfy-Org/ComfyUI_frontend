@@ -585,6 +585,145 @@ describe('workflowDraftStoreV2', () => {
     })
   })
 
+  describe('eviction when storage is full', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const NOW = Date.UTC(2026, 11, 7)
+
+    function saveAt(
+      store: ReturnType<typeof useWorkflowDraftStoreV2>,
+      name: string,
+      at: number
+    ): void {
+      vi.setSystemTime(at)
+      expect(
+        store.saveDraft(`workflows/${name}.json`, `{"id":"${name}"}`, {
+          name,
+          isTemporary: true
+        })
+      ).toBe(true)
+    }
+
+    function saveIncoming(
+      store: ReturnType<typeof useWorkflowDraftStoreV2>,
+      options: Parameters<
+        ReturnType<typeof useWorkflowDraftStoreV2>['saveDraft']
+      >[3] = {}
+    ): boolean {
+      vi.setSystemTime(NOW)
+      return store.saveDraft(
+        'workflows/incoming.json',
+        '{"id":"incoming"}',
+        { name: 'incoming', isTemporary: true },
+        options
+      )
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    it('drops the oldest draft untouched for over 30 days to fit an incoming draft', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'ancient', NOW - 60 * DAY_MS)
+      saveAt(store, 'stale', NOW - 40 * DAY_MS)
+      saveAt(store, 'recent', NOW - DAY_MS)
+      failPayloadWrites(1)
+
+      expect(saveIncoming(store)).toBe(true)
+
+      expect(store.getDraft('workflows/ancient.json')).toBeNull()
+      expect(
+        localStorage.getItem(payloadKey('workflows/ancient.json'))
+      ).toBeNull()
+      expect(store.getDraft('workflows/stale.json')).not.toBeNull()
+      expect(store.getDraft('workflows/recent.json')).not.toBeNull()
+      expect(store.getDraft('workflows/incoming.json')?.data).toBe(
+        '{"id":"incoming"}'
+      )
+      expect(readIndex(WORKSPACE)?.order).not.toContain(
+        hashPath('workflows/ancient.json')
+      )
+    })
+
+    it('drops a draft identical to its saved workflow before a stale one', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'stale', NOW - 40 * DAY_MS)
+      saveAt(store, 'saved', NOW - DAY_MS)
+      failPayloadWrites(1)
+
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: {
+            matchesSaved: (path) => path === 'workflows/saved.json'
+          }
+        })
+      ).toBe(true)
+
+      expect(store.getDraft('workflows/saved.json')).toBeNull()
+      expect(store.getDraft('workflows/stale.json')).not.toBeNull()
+    })
+
+    it('never drops a recently edited draft', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'recent', NOW - 29 * DAY_MS)
+      failPayloadWrites()
+
+      expect(saveIncoming(store)).toBe(false)
+
+      expect(store.getDraft('workflows/recent.json')?.data).toBe(
+        '{"id":"recent"}'
+      )
+    })
+
+    it('keeps an old draft whose workflow is open in a tab', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'open', NOW - 60 * DAY_MS)
+      failPayloadWrites(1)
+
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: { isOpen: (path) => path === 'workflows/open.json' }
+        })
+      ).toBe(false)
+
+      expect(store.getDraft('workflows/open.json')).not.toBeNull()
+    })
+
+    it('drops nothing on a recovery write that opts out of eviction', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'ancient', NOW - 60 * DAY_MS)
+      failPayloadWrites(1)
+
+      expect(saveIncoming(store, { evict: false })).toBe(false)
+
+      expect(store.getDraft('workflows/ancient.json')).not.toBeNull()
+    })
+
+    it('reports how many drafts it dropped when the incoming draft still does not fit', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'ancient', NOW - 60 * DAY_MS)
+      saveAt(store, 'stale', NOW - 40 * DAY_MS)
+      saveAt(store, 'recent', NOW - DAY_MS)
+      failPayloadWrites()
+
+      expect(saveIncoming(store)).toBe(false)
+
+      expect(store.getDraft('workflows/recent.json')).not.toBeNull()
+      expect(readIndex(WORKSPACE)?.order).toEqual([
+        hashPath('workflows/recent.json')
+      ])
+      expect(reportErrorMock).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          context: expect.objectContaining({
+            evictedDrafts: 2,
+            remainingDrafts: 1
+          })
+        })
+      )
+    })
+  })
+
   describe('quota reporting', () => {
     it('reports once per draft while failed saves keep retrying', () => {
       const store = useWorkflowDraftStoreV2()
@@ -715,6 +854,7 @@ describe('workflowDraftStoreV2', () => {
           remainingDrafts: 1,
           incomingPayloadBytes: expect.any(Number),
           writeTarget: 'payload',
+          evictedDrafts: 0,
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
           storageKeyCount: 2,

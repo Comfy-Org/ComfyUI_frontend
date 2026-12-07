@@ -8,8 +8,10 @@ import {
   getMostRecentKey,
   moveEntry,
   removeEntry,
+  removeKeys,
   removeOrphanedEntries,
   resolveDraftKey,
+  selectEvictionCandidates,
   touchOrder,
   upsertEntry
 } from './draftCacheV2'
@@ -443,6 +445,66 @@ describe('draftCacheV2', () => {
       const cleaned = removeOrphanedEntries(index, existingKeys)
 
       expect(cleaned.order).toEqual([keyA, keyC])
+    })
+  })
+
+  describe('selectEvictionCandidates', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const NOW = Date.UTC(2026, 11, 7)
+
+    function indexWith(drafts: Array<[string, number]>): DraftIndexV2 {
+      return drafts.reduce(
+        (index, [path, ageDays]) =>
+          upsertEntry(index, path, {
+            name: path,
+            isTemporary: false,
+            updatedAt: NOW - ageDays * DAY_MS
+          }).index,
+        createEmptyIndex()
+      )
+    }
+
+    it('orders saved-identical drafts first, then stale drafts oldest first', () => {
+      const index = indexWith([
+        ['a.json', 31],
+        ['b.json', 90],
+        ['c.json', 1],
+        ['d.json', 2]
+      ])
+
+      expect(
+        selectEvictionCandidates(index, hashPath('d.json'), NOW, {
+          matchesSaved: (path) => path === 'c.json' || path === 'd.json'
+        })
+      ).toEqual([hashPath('c.json'), hashPath('b.json'), hashPath('a.json')])
+    })
+
+    it('skips recent drafts and open tabs', () => {
+      const index = indexWith([
+        ['recent.json', 29],
+        ['open.json', 60]
+      ])
+
+      expect(
+        selectEvictionCandidates(index, 'other', NOW, {
+          isOpen: (path) => path === 'open.json'
+        })
+      ).toEqual([])
+    })
+  })
+
+  describe('removeKeys', () => {
+    it('drops the named keys from order and entries', () => {
+      const { index } = upsertEntry(createEmptyIndex(), 'a.json', {
+        name: 'a',
+        isTemporary: true,
+        updatedAt: 1
+      })
+
+      const result = removeKeys(index, [hashPath('a.json')])
+
+      expect(result.order).toEqual([])
+      expect(result.entries).toEqual({})
     })
   })
 })
