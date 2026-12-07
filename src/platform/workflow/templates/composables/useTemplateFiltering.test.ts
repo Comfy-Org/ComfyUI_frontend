@@ -19,6 +19,8 @@ let defaultRankingStore: ReturnType<typeof useTemplateRankingStore>
 
 let mockSystemStatsStore: ReturnType<typeof useSystemStatsStore>
 
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(
@@ -230,6 +232,45 @@ describe('useTemplateFiltering', () => {
     await vi.runOnlyPendingTimersAsync()
 
     expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+  })
+
+  it('sends filter and search events with the counts of the answer they describe', async () => {
+    const countsReady = ref(true)
+    const counts = ref({ filtered: 40, total: 741 })
+    const { selectedModels, searchQuery } = useTemplateFiltering(
+      ref<TemplateInfo[]>([]),
+      { countsReady, catalogCounts: () => counts.value }
+    )
+    vi.mocked(useTelemetry()!.trackTemplateFilterChanged).mockClear()
+
+    countsReady.value = false
+    selectedModels.value = ['Flux']
+    searchQuery.value = 'flux'
+    await nextTick()
+    await vi.runOnlyPendingTimersAsync()
+    expect(useTelemetry()?.trackTemplateFilterChanged).not.toHaveBeenCalled()
+
+    counts.value = { filtered: 12, total: 741 }
+    countsReady.value = true
+    await nextTick()
+
+    expect(
+      useTelemetry()?.trackTemplateFilterChanged
+    ).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        selected_models: ['Flux'],
+        filtered_count: 12,
+        total_count: 741
+      })
+    )
+    const [surface, query, results, ready] =
+      vi.mocked(useSearchQueryTracking).mock.calls.at(-1) ?? []
+    expect([surface, query?.value, results?.value.length, ready]).toEqual([
+      'templates',
+      'flux',
+      12,
+      countsReady
+    ])
   })
 
   it('supports alphabetical, newest, and size-based sorting options', async () => {

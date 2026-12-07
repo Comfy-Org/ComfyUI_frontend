@@ -62,16 +62,57 @@ describe('useSearchQueryTracking', () => {
     })
   })
 
-  it('sends nothing while the caller turns tracking off', async () => {
+  it('waits for the results to be ready, then sends the final count once', async () => {
     const query = ref('')
+    const results = ref<string[]>([])
+    const ready = ref(true)
     const scope = effectScope()
     scope.run(() => {
-      useSearchQueryTracking('templates', query, ref(['a']), () => false)
+      useSearchQueryTracking('templates', query, results, ready)
     })
     scopes.push(scope)
+
+    ready.value = false
     query.value = 'flux'
     await vi.advanceTimersByTimeAsync(500)
     expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
+
+    results.value = ['a', 'b']
+    ready.value = true
+    await vi.advanceTimersByTimeAsync(0)
+    ready.value = false
+    ready.value = true
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(useTelemetry()?.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+      surface: 'templates',
+      query: 'flux',
+      query_length: 4,
+      result_count: 2,
+      has_results: true
+    })
+  })
+
+  it('drops a waiting search when a newer one starts', async () => {
+    const query = ref('')
+    const ready = ref(false)
+    const scope = effectScope()
+    scope.run(() => {
+      useSearchQueryTracking('templates', query, ref(['a']), ready)
+    })
+    scopes.push(scope)
+
+    query.value = 'flux'
+    await vi.advanceTimersByTimeAsync(500)
+    query.value = 'wan'
+    ready.value = true
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(useTelemetry()?.trackSearchQuery).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ query: 'wan' })
+    )
   })
 
   it('skips empty queries', async () => {

@@ -817,19 +817,14 @@ describe('useTemplateWorkflows', () => {
       vi.mocked(fetch).mockImplementation(async () =>
         Response.json(loadableWorkflow)
       )
-      let opened = false
-      const load = loader
-        .loadWorkflowTemplate('template1', 'default')
-        .then((result) => {
-          opened = true
-          return result
-        })
+      const load = loader.loadWorkflowTemplate('template1', 'default')
       await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
       await settleMicrotasks()
 
-      expect(opened).toBe(false)
+      expect(app.loadGraphData).not.toHaveBeenCalled()
       englishIn()
       expect(await load).toBe('loaded')
+      expect(app.loadGraphData).toHaveBeenCalledOnce()
       expect(
         mockWorkflowTemplatesStore.resolveEnglishTemplates
       ).toHaveBeenCalledWith(['template1'])

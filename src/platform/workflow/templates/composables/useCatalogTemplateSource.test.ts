@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 
 type FlagCallback = (
   flags: string[],
@@ -170,5 +171,18 @@ describe('useCatalogTemplateSource', () => {
       expect.any(Error),
       expect.objectContaining({ tags: { reason: 'http', http_status: 503 } })
     )
+  })
+
+  it('updates a computed that read the source when the session falls back', async () => {
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    deliverFlag(true)
+    const { source, fallBackToStatic } = useCatalogTemplateSource()
+    const shown = computed(() => source())
+
+    expect(shown.value).toBe('catalog')
+    fallBackToStatic('timeout')
+    expect(shown.value).toBe('static')
   })
 })

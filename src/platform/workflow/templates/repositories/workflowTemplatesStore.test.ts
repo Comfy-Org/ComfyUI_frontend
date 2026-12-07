@@ -318,6 +318,25 @@ describe('workflowTemplatesStore in catalog mode', () => {
     i18n.global.locale.value = 'en'
   })
 
+  it('reports an English lookup that does not answer, and keeps the template usable', async () => {
+    sourceMocks.source = 'catalog'
+    i18n.global.locale.value = 'ja'
+    vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }))
+    const store = useWorkflowTemplatesStore()
+
+    await store.resolveEnglishTemplates(['catalog-only'])
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'failure_loading_catalog_english_templates',
+        tags: { reason: 'http' }
+      })
+    )
+    expect(sourceMocks.fallBackToStatic).not.toHaveBeenCalled()
+    i18n.global.locale.value = 'en'
+  })
+
   it('asks once for the English record of a template opened twice at once', async () => {
     sourceMocks.source = 'catalog'
     const { i18n } = await import('@/i18n')

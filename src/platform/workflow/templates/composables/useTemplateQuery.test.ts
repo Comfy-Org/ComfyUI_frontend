@@ -488,4 +488,26 @@ describe('useTemplateQuery', () => {
       reason: 'fallback_elsewhere'
     })
   })
+
+  it('answers a search longer than the endpoint accepts with no results, without a request or a fallback', async () => {
+    const { state, searchText } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.mocked(fetch).mockClear()
+
+    searchText.value = 'x'.repeat(201)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(mocks.fallBackToStatic).not.toHaveBeenCalled()
+    expect(state.value).toMatchObject({
+      mode: 'server',
+      status: 'ready',
+      page: { items: [], total: 0 }
+    })
+    expect(
+      state.value.mode === 'server' && state.value.status === 'ready'
+        ? state.value.page.facets
+        : undefined
+    ).toBeDefined()
+  })
 })

@@ -201,6 +201,24 @@ describe('GettingStartedScreen', () => {
       )
     })
 
+    it('resolves its cards on open even when the templates were already loaded', async () => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = true
+      Object.assign(store, { enhancedTemplates: [], catalogTemplateList: [] })
+
+      await renderScreen()
+
+      await waitFor(() =>
+        expect(store.resolveTemplatesByName).toHaveBeenCalledOnce()
+      )
+      expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
+      await waitFor(() =>
+        expect(store.resolvePopularTemplates).toHaveBeenCalledWith(
+          CURATED_TEMPLATE_IDS.length
+        )
+      )
+    })
+
     it('keeps curated templates ahead of the ones it backfills', async () => {
       Object.assign(useWorkflowTemplatesStore(), {
         enhancedTemplates: [
