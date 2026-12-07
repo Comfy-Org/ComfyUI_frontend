@@ -6,7 +6,7 @@
  */
 
 import type { DraftEntryMeta, DraftIndexV2 } from './draftTypes'
-import { MAX_DRAFTS, STALE_DRAFT_AGE_MS } from './draftTypes'
+import { MAX_DRAFTS } from './draftTypes'
 import { hashPath } from './hashUtil'
 
 /**
@@ -291,26 +291,17 @@ export interface DraftEvictionPolicy {
 export interface StoredDraft {
   key: string
   path: string
-  updatedAt: number
   data: string
 }
 
-/** Drafts equal to their saved file first, then closed drafts stale for 30+ days, oldest first. */
-export function rankEvictionCandidates(
-  drafts: StoredDraft[],
-  now: number,
+/** Selects closed drafts whose contents already exist in the saved workflow. */
+export function selectRedundantDrafts<Draft extends StoredDraft>(
+  drafts: Draft[],
   { matchesSaved, isOpen }: DraftEvictionPolicy
-): string[] {
-  const redundant = drafts.filter(({ path, data }) => matchesSaved(path, data))
-  const stale = drafts
-    .filter(
-      (draft) =>
-        !redundant.includes(draft) &&
-        now - draft.updatedAt > STALE_DRAFT_AGE_MS &&
-        !isOpen(draft.path)
-    )
-    .sort((a, b) => a.updatedAt - b.updatedAt)
-  return [...redundant, ...stale].map(({ key }) => key)
+): Draft[] {
+  return drafts.filter(
+    ({ path, data }) => matchesSaved(path, data) && !isOpen(path)
+  )
 }
 
 /** Removes `keys` from the index without touching payloads. */

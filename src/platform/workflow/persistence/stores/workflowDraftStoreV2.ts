@@ -21,11 +21,11 @@ import {
   getEntryByPath,
   getMostRecentKey,
   moveEntry,
-  rankEvictionCandidates,
   removeEntry,
   removeKeys,
   removeOrphanedEntries,
   resolveDraftKey,
+  selectRedundantDrafts,
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
@@ -229,7 +229,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         path,
         draftKey,
         payload,
-        now,
         evictionPolicy
       )
       baseIndex = eviction.index
@@ -292,7 +291,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
               key,
               path,
               data: payload.data,
-              updatedAt: payload.updatedAt,
               payload
             }
           ]
@@ -306,15 +304,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     path: string,
     draftKey: string,
     payload: DraftPayloadV2,
-    now: number,
     policy: DraftEvictionPolicy
   ): { index: DraftIndexV2; written: boolean; evicted: number } {
     const evicted: string[] = []
     let written = false
     const drafts = readStoredDrafts(workspaceId, index, draftKey)
-    const draftsByKey = new Map(drafts.map((draft) => [draft.key, draft]))
-    for (const key of rankEvictionCandidates(drafts, now, policy)) {
-      const candidate = draftsByKey.get(key)
+    for (const candidate of selectRedundantDrafts(drafts, policy)) {
+      const { key } = candidate
       const stored = readIndex(workspaceId)
       if (
         resolveDraftKey(adoptContendedSlot(index, stored, path), path) !==
@@ -323,7 +319,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         break
       const storedEntry = stored?.entries[key]
       if (
-        !candidate ||
         storedEntry?.path !== candidate.path ||
         policy.isOpen(candidate.path) ||
         !isEqual(readPayload(workspaceId, key), candidate.payload)

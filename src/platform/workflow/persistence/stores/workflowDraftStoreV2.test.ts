@@ -627,30 +627,21 @@ describe('workflowDraftStoreV2', () => {
       vi.useFakeTimers()
     })
 
-    it('drops the oldest draft untouched for over 30 days to fit an incoming draft', () => {
+    it('preserves old unsaved drafts when this tab cannot establish ownership', () => {
       const store = useWorkflowDraftStoreV2()
       saveAt(store, 'ancient', NOW - 60 * DAY_MS)
-      saveAt(store, 'stale', NOW - 40 * DAY_MS)
-      saveAt(store, 'recent', NOW - DAY_MS)
       failPayloadWrites(1)
 
-      expect(saveIncoming(store)).toBe(true)
-
-      expect(store.getDraft('workflows/ancient.json')).toBeNull()
-      expect(
-        localStorage.getItem(payloadKey('workflows/ancient.json'))
-      ).toBeNull()
-      expect(store.getDraft('workflows/stale.json')).not.toBeNull()
-      expect(store.getDraft('workflows/recent.json')).not.toBeNull()
-      expect(store.getDraft('workflows/incoming.json')?.data).toBe(
-        '{"id":"incoming"}'
+      expect(saveIncoming(store)).toBe(false)
+      expect(store.getDraft('workflows/ancient.json')?.data).toBe(
+        '{"id":"ancient"}'
       )
-      expect(readIndex(WORKSPACE)?.order).not.toContain(
+      expect(readIndex(WORKSPACE)?.order).toContain(
         hashPath('workflows/ancient.json')
       )
     })
 
-    it('drops a draft identical to its saved workflow before a stale one', () => {
+    it('drops a draft identical to its saved workflow and retains a stale unsaved draft', () => {
       const store = useWorkflowDraftStoreV2()
       saveAt(store, 'stale', NOW - 40 * DAY_MS)
       saveAt(store, 'saved', NOW - DAY_MS)
@@ -691,6 +682,7 @@ describe('workflowDraftStoreV2', () => {
         saveIncoming(store, {
           evictionPolicy: {
             ...keepAll,
+            matchesSaved: () => true,
             isOpen: (path) => path === 'workflows/open.json'
           }
         })
@@ -842,7 +834,12 @@ describe('workflowDraftStoreV2', () => {
       failPayloadWrites(1)
 
       expect(
-        store.saveDraft(path, '{"new":true}', meta, { evictionPolicy: keepAll })
+        store.saveDraft(path, '{"new":true}', meta, {
+          evictionPolicy: {
+            ...keepAll,
+            matchesSaved: (path) => path === 'workflows/stale.json'
+          }
+        })
       ).toBe(true)
       expect(store.getDraft(path, { fresh: true })?.data).toBe('{"new":true}')
       expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(path)])
@@ -896,7 +893,14 @@ describe('workflowDraftStoreV2', () => {
       )
       failPayloadWrites()
 
-      expect(saveIncoming(store)).toBe(false)
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: {
+            ...keepAll,
+            matchesSaved: (path) => path !== 'workflows/recent.json'
+          }
+        })
+      ).toBe(false)
       expect(store.getDraft(recentPath)?.data).toBe('{"recent":true}')
       expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(recentPath)])
     })
@@ -908,7 +912,14 @@ describe('workflowDraftStoreV2', () => {
       saveAt(store, 'recent', NOW - DAY_MS)
       failPayloadWrites()
 
-      expect(saveIncoming(store)).toBe(false)
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: {
+            ...keepAll,
+            matchesSaved: (path) => path !== 'workflows/recent.json'
+          }
+        })
+      ).toBe(false)
 
       expect(store.getDraft('workflows/recent.json')).not.toBeNull()
       expect(readIndex(WORKSPACE)?.order).toEqual([

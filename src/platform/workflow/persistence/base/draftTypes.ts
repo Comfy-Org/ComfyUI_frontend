@@ -91,9 +91,6 @@ export interface OpenPathsPointer {
 /** Default limit for explicitly bounded cache operations. */
 export const MAX_DRAFTS = 32
 
-/** Content age after which a closed draft may be evicted when storage is full. */
-export const STALE_DRAFT_AGE_MS = 30 * 24 * 60 * 60 * 1000
-
 export const PERSIST_DEBOUNCE_MS = 512
 
 /** What startup did with the workflow, for callers deciding what to show next. */

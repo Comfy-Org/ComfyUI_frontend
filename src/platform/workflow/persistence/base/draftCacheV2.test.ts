@@ -7,7 +7,7 @@ import {
   getEntryByPath,
   getMostRecentKey,
   moveEntry,
-  rankEvictionCandidates,
+  selectRedundantDrafts,
   removeEntry,
   removeKeys,
   removeOrphanedEntries,
@@ -448,45 +448,19 @@ describe('draftCacheV2', () => {
     })
   })
 
-  describe('rankEvictionCandidates', () => {
-    const DAY_MS = 24 * 60 * 60 * 1000
-    const NOW = Date.UTC(2026, 11, 7)
-    const keepAll = { matchesSaved: () => false, isOpen: () => false }
+  it('selects only saved-identical drafts that are closed', () => {
+    const drafts = [
+      { key: 'unsaved', path: 'unsaved.json', data: '{}' },
+      { key: 'closed', path: 'closed.json', data: '{"saved":true}' },
+      { key: 'open', path: 'open.json', data: '{"saved":true}' }
+    ]
 
-    function draft(path: string, ageDays: number, data = path) {
-      return {
-        key: hashPath(path),
-        path,
-        updatedAt: NOW - ageDays * DAY_MS,
-        data
-      }
-    }
-
-    it('orders saved-identical drafts first, then stale drafts oldest first', () => {
-      const drafts = [
-        draft('a.json', 31),
-        draft('b.json', 90),
-        draft('c.json', 1, 'saved')
-      ]
-
-      expect(
-        rankEvictionCandidates(drafts, NOW, {
-          ...keepAll,
-          matchesSaved: (_path, data) => data === 'saved'
-        })
-      ).toEqual([hashPath('c.json'), hashPath('b.json'), hashPath('a.json')])
-    })
-
-    it('skips recent drafts and open tabs', () => {
-      const drafts = [draft('recent.json', 29), draft('open.json', 60)]
-
-      expect(
-        rankEvictionCandidates(drafts, NOW, {
-          ...keepAll,
-          isOpen: (path) => path === 'open.json'
-        })
-      ).toEqual([])
-    })
+    expect(
+      selectRedundantDrafts(drafts, {
+        matchesSaved: (_path, data) => data === '{"saved":true}',
+        isOpen: (path) => path === 'open.json'
+      })
+    ).toEqual([drafts[1]])
   })
 
   describe('removeKeys', () => {
