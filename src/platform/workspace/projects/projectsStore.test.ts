@@ -12,19 +12,23 @@ import {
   projectAsOwner
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
+import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+vi.mock(import('firebase/auth'), { spy: true })
 
 function refusal(code: string) {
   return new WorkspaceApiError('refused', 409, code)
 }
 
 beforeEach(() => {
+  stubFirebaseAuthHarness()
   vi.mocked(useFeatureFlags().flags).projectsEnabled = true
 })
 
@@ -331,6 +335,17 @@ describe('useProjectsStore selection', () => {
     store.select('proj-studio')
 
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+
+    expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('falls back to the default when the workspace context is cleared', async () => {
+    const authStore = useWorkspaceAuthStore()
+    Object.assign(authStore, { currentWorkspace: { id: 'ws-team' } })
+    const store = await loadedStore()
+    store.select('proj-studio')
+
+    Object.assign(authStore, { currentWorkspace: null })
 
     expect(currentProjectId()).toBeUndefined()
   })

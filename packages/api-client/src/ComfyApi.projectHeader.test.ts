@@ -66,7 +66,7 @@ describe('ComfyApi project header', () => {
     ).toBeNull()
   })
 
-  it('keeps the project chosen when the request started', async () => {
+  it('cancels a request whose project changed while it waited', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response())
     let projectId: string | undefined = 'proj-studio'
     const api = new ComfyApi({
@@ -78,8 +78,11 @@ describe('ComfyApi project header', () => {
 
     const request = api.fetchApi('/jobs')
     projectId = undefined
+
     await request
 
-    expect(sentHeaders().get('X-Comfy-Project-ID')).toBe('proj-studio')
+    expect(vi.mocked(fetch).mock.calls[0][1]?.signal?.reason).toMatchObject({
+      name: 'AbortError'
+    })
   })
 })

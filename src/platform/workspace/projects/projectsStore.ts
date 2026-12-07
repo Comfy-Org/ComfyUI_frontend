@@ -14,6 +14,7 @@ import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
 
 export type ProjectOutcome =
   | { ok: true; project: Project }
@@ -29,6 +30,7 @@ const unavailable: ProjectOutcome = {
 export const useProjectsStore = defineStore('projects', () => {
   const { flags } = useFeatureFlags()
   const workspaceStore = useTeamWorkspaceStore()
+  const workspaceAuthStore = useWorkspaceAuthStore()
 
   const projects = shallowRef<Project[]>([])
   const projectsInUse = ref(false)
@@ -50,6 +52,14 @@ export const useProjectsStore = defineStore('projects', () => {
       projectsInUse.value = false
       quota.value = null
       selectedProjectId.value = undefined
+    },
+    { flush: 'sync' }
+  )
+
+  watch(
+    () => workspaceAuthStore.currentWorkspace?.id,
+    (_, previous) => {
+      if (previous) selectedProjectId.value = undefined
     },
     { flush: 'sync' }
   )

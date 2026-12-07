@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import {
   requestAuth,
   setIngestApiAuth
@@ -49,15 +50,21 @@ describe('ingest requestAuth project header', () => {
     expect(auth).toHaveProperty('adapter')
   })
 
-  it('keeps the project chosen when the request started', async () => {
-    setSelectedProjectId('proj-studio')
+  it.for([
+    { path: 'workspace token', session: undefined },
+    { path: 'web session', session: fromPartial<WebSessionRequests>({}) }
+  ])(
+    'cancels on the $path when the project changed while it waited',
+    async ({ session }) => {
+      vi.mocked(webSessionRequests).mockReturnValueOnce(session)
+      setSelectedProjectId('proj-studio')
 
-    const auth = requestAuth()
-    setSelectedProjectId(undefined)
+      const auth = requestAuth()
+      setSelectedProjectId(undefined)
 
-    expect((await auth).headers).toEqual({
-      Authorization: 'Bearer token',
-      'X-Comfy-Project-ID': 'proj-studio'
-    })
-  })
+      await expect(auth).rejects.toThrow(
+        expect.objectContaining({ name: 'AbortError' })
+      )
+    }
+  )
 })

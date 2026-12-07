@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios'
 import axios from 'axios'
+import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import {
   webSessionRequests,
   webSessionSend
@@ -11,7 +12,7 @@ import {
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { createWebSessionAdapter } from './webSessionAdapter'
 import { attachCapabilityRevisionInterceptor } from './capabilityRevision'
-import { currentProjectId } from './selectedProject'
+import { currentProjectId, selectionSignal } from './selectedProject'
 import {
   NO_WORKSPACE_ACCESS,
   NoWorkspaceAccessError,
@@ -45,23 +46,18 @@ export function requireIngestApiAuth(): IngestApiAuth {
   return ingestApiAuth
 }
 
-function projectHeaders(): Record<string, string> {
-  const projectId = currentProjectId()
-  return projectId ? { 'X-Comfy-Project-ID': projectId } : {}
-}
-
 export async function requestAuth() {
-  const headers = projectHeaders()
+  const projectId = currentProjectId()
+  const selection = projectId ? selectionSignal() : undefined
+  const headers = projectId ? { 'X-Comfy-Project-ID': projectId } : {}
   if (webSessionRequests()) {
     const send = await webSessionSend()
+    throwIfAborted(selection)
     if (send) return { adapter: createWebSessionAdapter(send), headers }
   }
-  return {
-    headers: {
-      ...(await requireIngestApiAuth().getWorkspaceAuthHeader()),
-      ...headers
-    }
-  }
+  const authHeader = await requireIngestApiAuth().getWorkspaceAuthHeader()
+  throwIfAborted(selection)
+  return { headers: { ...authHeader, ...headers } }
 }
 
 function retryAfterSeconds(header: unknown): number | undefined {

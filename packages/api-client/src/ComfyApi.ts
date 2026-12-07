@@ -814,8 +814,18 @@ export class ComfyApi extends EventTarget {
           )
         }, timeout.duration)
       : undefined
-    const signal =
-      requestOptions.signal && timeout
+    const projectChanged = new AbortController()
+    if (projectId && this.ports.projectId?.() !== projectId) {
+      projectChanged.abort(
+        new DOMException(
+          'The project changed before the request was sent',
+          'AbortError'
+        )
+      )
+    }
+    const signal = projectChanged.signal.aborted
+      ? projectChanged.signal
+      : requestOptions.signal && timeout
         ? combineAbortSignals([
             requestOptions.signal,
             timeout.controller.signal

@@ -19,8 +19,10 @@ import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormD
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogStore } from '@/stores/dialogStore'
+import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 
@@ -73,6 +75,7 @@ function refuse(
 }
 
 beforeEach(() => {
+  stubFirebaseAuthHarness()
   vi.mocked(useFeatureFlags().flags).projectsEnabled = true
   Object.assign(useCurrentUser(), {
     userDisplayName: computed(() => 'Alice C'),
