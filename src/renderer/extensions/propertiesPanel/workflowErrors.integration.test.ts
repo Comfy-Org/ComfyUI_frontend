@@ -532,6 +532,37 @@ describe('ErrorGroupList selection emphasis', () => {
     ).toBeInTheDocument()
   })
 
+  it.for([
+    {
+      build: 'has a name',
+      buildName: 'video-minimax-h3 copy',
+      summary: 'Add these models to video-minimax-h3 copy.'
+    },
+    {
+      build: 'has no name',
+      buildName: '  ',
+      summary: "Add these models to production's build."
+    }
+  ])(
+    'promises no new version when the frame installs the models and the Build $build',
+    ({ buildName, summary }) => {
+      vi.spyOn(
+        usePlatformFrameStore(getActivePinia()),
+        'isAvailable'
+      ).mockReturnValue(true)
+
+      const hero = showMissingModelOn({ ...production, build_name: buildName })
+
+      expect(within(hero).getByText(summary)).toBeInTheDocument()
+      expect(within(hero).queryByText(/deploy a new version/)).toBeNull()
+      expect(
+        within(hero).getByRole('button', {
+          name: 'Add the missing models to the build'
+        })
+      ).toBeInTheDocument()
+    }
+  )
+
   function showMissingCustomNodesOnComfyCloud() {
     distribution.isCloud = true
     onTestFinished(() => {

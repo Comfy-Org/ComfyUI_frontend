@@ -111,7 +111,7 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
-import { isCloud } from '@/platform/distribution/types'
+import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
@@ -178,17 +178,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true
 })
 
-const distribution = vi.hoisted(() => ({
-  isCloud: undefined as boolean | undefined
-}))
-vi.mock(import('@/platform/distribution/types'), () => ({
-  DISTRIBUTION: __DISTRIBUTION__,
-  isDesktop: __DISTRIBUTION__ === 'desktop',
-  isNightly: __IS_NIGHTLY__,
-  get isCloud() {
-    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
-  }
-}))
+vi.mock(import('@/platform/distribution/types'), { spy: true })
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -4057,58 +4047,54 @@ describe('ComfyApp', () => {
       expect(showDialog).toHaveBeenCalledOnce()
     })
 
-    it.skipIf(isCloud)(
-      'uses a workspace initialized while local authentication is pending',
-      async () => {
-        prepareEmptyPromptQueue()
-        Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: null
-        })
-        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
-          async () => {
-            Object.assign(useTeamWorkspaceStore(), {
-              activeWorkspaceId: 'workspace-a'
-            })
-            return 'workspace-token'
-          }
-        )
-        const queuePrompt = vi
-          .spyOn(api, 'queuePrompt')
-          .mockImplementation(() => {
-            expect(api.authToken).toBe('workspace-token')
-            return Promise.resolve({ prompt_id: 'job-1' })
+    it('uses a workspace initialized while local authentication is pending', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+      prepareEmptyPromptQueue()
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: null
+      })
+      vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
+        async () => {
+          Object.assign(useTeamWorkspaceStore(), {
+            activeWorkspaceId: 'workspace-a'
           })
-
-        await expect(app.queuePrompt(0)).resolves.toBe(true)
-
-        expect(queuePrompt).toHaveBeenCalledOnce()
-      }
-    )
-
-    it.skipIf(!isCloud)(
-      'does not submit when a cloud workspace appears during authentication',
-      async () => {
-        prepareEmptyPromptQueue()
-        Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: null
+          return 'workspace-token'
+        }
+      )
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockImplementation(() => {
+          expect(api.authToken).toBe('workspace-token')
+          return Promise.resolve({ prompt_id: 'job-1' })
         })
-        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
-          async () => {
-            Object.assign(useTeamWorkspaceStore(), {
-              activeWorkspaceId: 'workspace-a'
-            })
-            return 'firebase-token'
-          }
-        )
-        const queuePrompt = vi.spyOn(api, 'queuePrompt')
-        const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
 
-        await expect(app.queuePrompt(0)).resolves.toBe(false)
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
 
-        expect(queuePrompt).not.toHaveBeenCalled()
-        expect(showDialog).toHaveBeenCalledOnce()
-      }
-    )
+      expect(queuePrompt).toHaveBeenCalledOnce()
+    })
+
+    it('does not submit when a cloud workspace appears during authentication', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: null
+      })
+      vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
+        async () => {
+          Object.assign(useTeamWorkspaceStore(), {
+            activeWorkspaceId: 'workspace-a'
+          })
+          return 'firebase-token'
+        }
+      )
+      const queuePrompt = vi.spyOn(api, 'queuePrompt')
+      const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
+
+      await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+      expect(queuePrompt).not.toHaveBeenCalled()
+      expect(showDialog).toHaveBeenCalledOnce()
+    })
 
     it('does not submit when the workspace changes during authentication', async () => {
       prepareEmptyPromptQueue()
@@ -4671,10 +4657,7 @@ describe('ComfyApp', () => {
     ])(
       'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
       async ({ cloud, enabled, reason }) => {
-        distribution.isCloud = cloud
-        onTestFinished(() => {
-          distribution.isCloud = undefined
-        })
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(cloud)
         prepareEmptyPromptQueue()
         useRemoteConfigStore().acceptConfig(
           { billing_new_ux_enabled: enabled },
@@ -5271,11 +5254,8 @@ describe('ComfyApp', () => {
         },
         status = 402
       ) {
-        distribution.isCloud = onCloud
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(onCloud)
         vi.mocked(useBillingCapabilities).mockClear()
-        onTestFinished(() => {
-          distribution.isCloud = undefined
-        })
         useRemoteConfigStore().acceptConfig(
           {
             billing_new_ux_enabled: newUxEnabled,

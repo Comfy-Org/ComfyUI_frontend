@@ -50,6 +50,7 @@ import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 
 export { WorkspaceAuthError }
 // The e2e fixtures import this type from the store path.
@@ -752,6 +753,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   }
 
   function clearWorkspaceContext(): void {
+    setSelectedProjectId(undefined)
     deniedWorkspaceId.value = null
     clearLegacyContext()
     error.value = null

@@ -66,6 +66,10 @@ async function startTelemetry(): Promise<void> {
       await initTelemetry()
     })
 
+    const { watchCatalogTemplatesFlag } =
+      await import('@/platform/workflow/templates/composables/useCatalogTemplateSource')
+    void watchCatalogTemplatesFlag()
+
     const { startFeatureFlagTelemetry } =
       await import('@/composables/useFeatureFlags')
     const stopFeatureFlagTelemetry = startFeatureFlagTelemetry()
