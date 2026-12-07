@@ -4867,9 +4867,9 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const executionErrorStore = useExecutionErrorStore()
       const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
-      const recordPromptError = vi.spyOn(
+      const recordSubmissionRefusal = vi.spyOn(
         executionErrorStore,
-        'recordPromptError'
+        'recordSubmissionRefusal'
       )
       let rejectQueue: (error: PromptExecutionError) => void = () => {}
       vi.spyOn(api, 'queuePrompt').mockImplementation(
@@ -4893,7 +4893,7 @@ describe('ComfyApp', () => {
       )
 
       await expect(submission).resolves.toBe(true)
-      expect(recordPromptError).toHaveBeenCalledWith(
+      expect(recordSubmissionRefusal).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'prompt_no_outputs' }),
         queuedRunErrorKey
       )
