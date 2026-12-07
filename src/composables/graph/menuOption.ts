@@ -17,6 +17,7 @@ export interface MenuOption {
 
 export interface SubMenuOption {
   label: string
+  detail?: string
   icon?: string
   action?: () => void
   submenu?: SubMenuOption[]

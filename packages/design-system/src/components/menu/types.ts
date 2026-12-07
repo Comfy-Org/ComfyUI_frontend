@@ -16,6 +16,7 @@ interface MenuItemMetadata {
   class?: string | (() => string)
   tooltip?: string
   shortcut?: string | (() => string | undefined)
+  detail?: string
   badge?: string
   overlayIcon?: OverlayIconProps
   trailingIcon?: string

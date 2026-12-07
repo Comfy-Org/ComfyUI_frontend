@@ -279,10 +279,14 @@ for (const { renderer, tag } of [
           'clip_the_second (Load Checkpoint #1)'
         ])
         await comfyPage.contextMenu.menuItem('clip_one').click()
-        await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
-          'Load Checkpoint #3',
+        const holders = linkVisibility.innermostMenuItems()
+        await softExpect(holders).toHaveCount(2)
+        await softExpect(holders.nth(0)).toHaveAccessibleName(
+          'Load Checkpoint #3'
+        )
+        await softExpect(holders.nth(1)).toHaveAccessibleName(
           'Load Checkpoint #9'
-        ])
+        )
         await linkVisibility.chooseMenuPath('Load Checkpoint #9')
         await expectClipFrom(encodeFour, pastedLoader, getter('clip_one'))
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))

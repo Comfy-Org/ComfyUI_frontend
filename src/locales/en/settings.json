@@ -458,7 +458,7 @@
   },
   "Comfy_VueNodes_CaseInsensitiveModelSort": {
     "name": "Case insensitive sorting",
-    "tooltip": "Nodes 2.0 only. Sort model widget options alphabetically regardless of letter case. When off, options keep the order the server sends."
+    "tooltip": "Nodes 2.0 only. Sort file lists, such as models, alphabetically regardless of letter case, including for control after generate. Lists the server sends in a deliberate order keep it."
   },
   "Comfy_VueNodes_Enabled": {
     "name": "Modern Node Design (Nodes 2.0)",

@@ -112,6 +112,14 @@ function resumeModeFor(
   }
 }
 
+function isBalanceRefused(err: unknown): boolean {
+  return (
+    err instanceof WorkspaceApiError &&
+    err.status === 403 &&
+    (err.code === 'FORBIDDEN' || err.code === 'ACCESS_DENIED')
+  )
+}
+
 /**
  * Whether a rejection means the subscription already holds the state the caller
  * asked for. The request did nothing, but the user's intent is satisfied, so
@@ -270,7 +278,8 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       minTopupCredits: data.min_topup_credits,
       maxTopupCents: data.max_topup_cents,
       maxTopupCredits: data.max_topup_credits,
-      lowBalance: data.low_balance
+      lowBalance: data.low_balance,
+      agentScopedBalanceCents: data.scoped_balance_cents?.agent
     }
   })
 
@@ -316,6 +325,17 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     () => workspaceStore.activeWorkspace?.id,
     () => {
       seatCapacity.value = null
+    }
+  )
+
+  watch(
+    () => useBillingCapabilities().canViewWorkspaceUsage.value,
+    (canView) => {
+      if (canView) return
+      latestBillingReadIds.balance++
+      balanceData.value = null
+      lastBalanceReadFailed.value = false
+      isLoading.value = false
     }
   )
 
@@ -428,6 +448,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   ): Promise<void> {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
+    const capabilities = useBillingCapabilities()
+    if (!capabilities.canViewWorkspaceUsage.value) {
+      balanceData.value = null
+      lastBalanceReadFailed.value = false
+      isLoading.value = false
+      return
+    }
     const rail: BillingReadRail | null = useBillingReadRail()
     isLoading.value = true
     error.value = null
@@ -444,6 +471,15 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       }
     } catch (err) {
       if (isStaleBillingRead('balance', requestId, workspaceId)) return
+      if (isBalanceRefused(err)) {
+        await capabilities.refresh()
+        if (isStaleBillingRead('balance', requestId, workspaceId)) return
+        if (!useBillingCapabilities().canViewWorkspaceUsage.value) {
+          balanceData.value = null
+          lastBalanceReadFailed.value = false
+          return
+        }
+      }
       lastBalanceReadFailed.value = true
       error.value =
         err instanceof Error ? err.message : 'Failed to fetch balance'
