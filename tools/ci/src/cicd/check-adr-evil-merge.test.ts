@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect } from 'vitest'
 
@@ -21,6 +22,15 @@ function runScript(dir: string, base: string, head = 'HEAD') {
     encoding: 'utf8',
     env: { ...process.env, ...GIT_ENV }
   })
+}
+
+function removeRootTree(
+  dir: string,
+  git: (...args: string[]) => string,
+  rev: string
+): void {
+  const tree = git('rev-parse', `${rev}^{tree}`).trim()
+  fs.rmSync(path.join(dir, '.git/objects', tree.slice(0, 2), tree.slice(2)))
 }
 
 describe('check-adr-evil-merge', () => {
@@ -95,6 +105,25 @@ describe('check-adr-evil-merge', () => {
     const result = runScript(dir, mainDrift)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('docs/adr/TOPIC-0003-evil.md')
+  })
+
+  it('refuses to report a pass when a parent tree cannot be read', ({
+    repo: { dir, git }
+  }) => {
+    write(dir, 'src/index.ts', 'export {}\n')
+    const base = commitAll(git, 'base')
+    git('checkout', '-b', 'feature')
+    write(dir, 'docs/adr/TOPIC-0007.md', '# adr\n')
+    const featureTip = commitAll(git, 'branch commit adds the ADR')
+    git('checkout', 'main')
+    write(dir, 'src/main-drift.ts', 'export {}\n')
+    commitAll(git, 'main drifts independently')
+    git('merge', '--no-ff', '--no-edit', 'feature')
+    removeRootTree(dir, git, featureTip)
+
+    const result = runScript(dir, base)
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('cannot inspect parent')
   })
 
   it('does not flag a merge that only resolves conflicts in files both parents already have', ({

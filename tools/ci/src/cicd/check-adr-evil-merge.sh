@@ -38,7 +38,11 @@ for merge in $merges; do
     [ -n "$file" ] || continue
     in_some_parent=0
     for parent in $other_parents; do
-      if git cat-file -e "${parent}:${file}" 2>/dev/null; then
+      if ! listed="$(git ls-tree --name-only "$parent" -- "$file")"; then
+        echo "ERROR: cannot inspect parent $parent of merge $merge" >&2
+        exit 2
+      fi
+      if [ -n "$listed" ]; then
         in_some_parent=1
         break
       fi
