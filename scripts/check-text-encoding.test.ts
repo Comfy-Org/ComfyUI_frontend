@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -71,8 +77,8 @@ describe('check-text-encoding', () => {
       'c.yaml',
       'd.json',
       'README.MD',
-      'page.mdx',
-      'patches/x.patch'
+      'docs/overview.MDX',
+      'fixtures/node-info.PATCH'
     ] as const)('checks %s', (path) => {
       expect(isTextPath(path)).toBe(true)
     })
@@ -118,8 +124,12 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     writeFileSync(absolute, contents)
   }
 
-  function run(args: readonly string[] = [], env: NodeJS.ProcessEnv = {}) {
-    return spawnSync(tsxPath, [scriptPath, ...args], {
+  function run(
+    args: readonly string[] = [],
+    env: NodeJS.ProcessEnv = {},
+    entry = scriptPath
+  ) {
+    return spawnSync(tsxPath, [entry, ...args], {
       cwd: repo,
       encoding: 'utf8',
       env: { ...gitEnv, ...env }
@@ -208,6 +218,30 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     expect(all.status).toBe(1)
     expect(all.stderr).toContain('byte 0x00')
     expect(all.stderr).toContain('src/review-é.ts:1')
+  })
+
+  it('checks source when launched through a symlink', () => {
+    const launcher = join(repo, 'checker.ts')
+    symlinkSync(scriptPath, launcher)
+    write('src/a.ts', `const sep = '${NUL}'\n`)
+    git('add', 'src/a.ts')
+
+    const result = run([], {}, launcher)
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('src/a.ts:1')
+  })
+
+  it('reports an undecodable source path in both modes', () => {
+    const filename = Buffer.from(join(repo, 'review-é.ts'), 'latin1')
+    writeFileSync(filename, 'const clean = true\n')
+    git('add', '.')
+
+    for (const args of [[], ['--all']]) {
+      const result = run(args)
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('Source path is not valid UTF-8')
+    }
   })
 
   it('checks a path containing a newline', () => {
