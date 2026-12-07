@@ -6,22 +6,38 @@ import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 import { createDraftEvictionPolicy } from './draftEvictionPolicy'
 
-const SAVED = {
+const SAVED: ComfyWorkflowJSON = {
   last_node_id: 1,
   last_link_id: 0,
-  nodes: [{ id: 1, type: 'KSampler' }],
+  nodes: [
+    {
+      id: 1,
+      type: 'KSampler',
+      pos: [0, 0],
+      size: [200, 100],
+      flags: {},
+      order: 0,
+      mode: 0,
+      properties: {}
+    }
+  ],
   links: [],
   groups: [],
   config: {},
   extra: {},
   version: 0.4
-} as unknown as ComfyWorkflowJSON
-const EDITED = { ...SAVED, nodes: [{ id: 2, type: 'VAEDecode' }] }
+}
+const EDITED = {
+  ...SAVED,
+  nodes: SAVED.nodes.map((node) => ({ ...node, type: 'VAEDecode' }))
+}
 
 function savedWorkflow(path: string, initialState: ComfyWorkflowJSON | null) {
   const workflow = new ComfyWorkflow({ path, modified: 1, size: 10 })
   if (initialState)
-    workflow.changeTracker = createMockChangeTracker({ initialState })
+    workflow.changeTracker = createMockChangeTracker({
+      initialState
+    })
   return workflow
 }
 
@@ -51,6 +67,15 @@ describe('createDraftEvictionPolicy', () => {
     expect(
       policy.matchesSaved('workflows/a.json', JSON.stringify(EDITED))
     ).toBe(false)
+  })
+
+  it('preserves changed root extension data', () => {
+    const policy = policyFor([savedWorkflow('workflows/a.json', SAVED)])
+    const draft = { ...SAVED, extensions: { custom: { version: 1 } } }
+
+    expect(policy.matchesSaved('workflows/a.json', JSON.stringify(draft))).toBe(
+      false
+    )
   })
 
   it('does not match modified, temporary, unloaded or unknown workflows', () => {

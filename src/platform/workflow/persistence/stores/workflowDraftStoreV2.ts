@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -84,20 +85,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
   function lineageKey(workspaceId: string, draftKey: string): string {
     return `${workspaceId}:${draftKey}`
-  }
-
-  function payloadFor(
-    workspaceId: string,
-    draftKey: string,
-    path: string,
-    data: string,
-    updatedAt: number
-  ): DraftPayloadV2 {
-    const lineage =
-      lineageByDraft.get(lineageKey(workspaceId, draftKey)) ??
-      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
-      readPayload(workspaceId, draftKey)?.lineage
-    return { data, updatedAt, ...(lineage && { lineage }) }
   }
 
   /**
@@ -187,7 +174,8 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (!isStorageAvailable()) return false
 
     const workspaceId = currentWorkspaceId()
-    const now = Math.max(Date.now(), minUpdatedAt)
+    const now = Date.now()
+    const updatedAt = Math.max(now, minUpdatedAt)
 
     const cached = evict
       ? loadIndex()
@@ -198,7 +186,18 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       rekeyLineage(workspaceId, resolveDraftKey(cached, path), draftKey)
     const draftId = lineageKey(workspaceId, draftKey)
     const previousPayload = readPayload(workspaceId, draftKey)
-    const payload = payloadFor(workspaceId, draftKey, path, data, now)
+    const lineage =
+      lineageByDraft.get(draftId) ??
+      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
+      previousPayload?.lineage
+    const payload: DraftPayloadV2 = {
+      data,
+      updatedAt,
+      ...(lineage && { lineage }),
+      ...((!evict || previousPayload?.protectedFromEviction) && {
+        protectedFromEviction: true
+      })
+    }
 
     let baseIndex = index
     let evictedDrafts = 0
@@ -231,7 +230,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const { index: newIndex } = upsertEntry(
       baseIndex,
       path,
-      { ...meta, updatedAt: now },
+      { ...meta, updatedAt },
       Number.POSITIVE_INFINITY,
       draftKey
     )
@@ -255,7 +254,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     workspaceId: string,
     index: DraftIndexV2,
     excludeKey: string
-  ): StoredDraft[] {
+  ): (StoredDraft & { payload: DraftPayloadV2 })[] {
     const stored = readIndex(workspaceId)
     if (!stored) return []
     const storedEntries: Partial<Record<string, DraftEntryMeta>> =
@@ -266,8 +265,16 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       if (key === excludeKey || !path || localEntries[key]?.path !== path)
         return []
       const payload = readPayload(workspaceId, key)
-      return payload
-        ? [{ key, path, updatedAt: payload.updatedAt, data: payload.data }]
+      return payload && !payload.protectedFromEviction
+        ? [
+            {
+              key,
+              path,
+              data: payload.data,
+              updatedAt: payload.updatedAt,
+              payload
+            }
+          ]
         : []
     })
   }
@@ -282,12 +289,17 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   ): { index: DraftIndexV2; written: boolean; evicted: number } {
     const evicted: string[] = []
     let written = false
-    const candidates = rankEvictionCandidates(
-      readStoredDrafts(workspaceId, index, draftKey),
-      now,
-      policy
-    )
-    for (const key of candidates) {
+    const drafts = readStoredDrafts(workspaceId, index, draftKey)
+    const draftsByKey = new Map(drafts.map((draft) => [draft.key, draft]))
+    for (const key of rankEvictionCandidates(drafts, now, policy)) {
+      const candidate = draftsByKey.get(key)
+      const storedEntry = readIndex(workspaceId)?.entries[key]
+      if (
+        !candidate ||
+        storedEntry?.path !== candidate.path ||
+        !isEqual(readPayload(workspaceId, key), candidate.payload)
+      )
+        continue
       deletePayload(workspaceId, key)
       lineageByDraft.delete(lineageKey(workspaceId, key))
       reportedQuotaByDraft.delete(lineageKey(workspaceId, key))
@@ -297,8 +309,12 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
         break
       }
     }
-    const remaining = removeKeys(index, evicted)
-    if (evicted.length > 0 && !written) persistIndex(remaining)
+    if (evicted.length === 0) return { index, written, evicted: 0 }
+
+    const stored = readIndex(workspaceId) ?? index
+    const deletedKeys = evicted.filter((key) => !readPayload(workspaceId, key))
+    const remaining = removeKeys(stored, deletedKeys)
+    if (!written) persistIndex(remaining)
     return { index: remaining, written, evicted: evicted.length }
   }
 

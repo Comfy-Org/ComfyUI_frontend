@@ -1,8 +1,8 @@
+import { isEqual } from 'es-toolkit/compat'
+
 import type { DraftEvictionPolicy } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import type { WorkflowStore } from '@/platform/workflow/management/stores/workflowStoreTypes'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 /** A draft is redundant only when its stored content equals the loaded, unmodified saved file. */
 export function createDraftEvictionPolicy(
@@ -22,17 +22,11 @@ export function createDraftEvictionPolicy(
         workflow.isModified
       )
         return false
-      let draft: ComfyWorkflowJSON | null
       try {
-        draft = JSON.parse(data)
+        return isEqual(saved, JSON.parse(data))
       } catch {
         return false
       }
-      return (
-        draft !== null &&
-        Array.isArray(draft.nodes) &&
-        ChangeTracker.graphEqual(saved, draft)
-      )
     },
     isOpen: (path) => {
       const workflow = workflowStore.getWorkflowByPath(path)

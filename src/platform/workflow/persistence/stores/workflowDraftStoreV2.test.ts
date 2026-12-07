@@ -761,6 +761,82 @@ describe('workflowDraftStoreV2', () => {
       ).toContain('edited')
     })
 
+    it('uses wall-clock age even when the incoming workflow has a future timestamp', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'recent', NOW - DAY_MS)
+      failPayloadWrites(1)
+
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: keepAll,
+          minUpdatedAt: NOW + 60 * DAY_MS
+        })
+      ).toBe(false)
+      expect(store.getDraft('workflows/recent.json')).not.toBeNull()
+    })
+
+    it('retains an old recovered draft after a later ordinary save', () => {
+      const store = useWorkflowDraftStoreV2()
+      const path = 'workflows/recovered.json'
+      const meta = { name: 'recovered', isTemporary: true }
+      vi.setSystemTime(NOW - 60 * DAY_MS)
+      expect(
+        store.saveDraft(path, '{"recovered":true}', meta, { evict: false })
+      ).toBe(true)
+      expect(store.saveDraft(path, '{"edited":true}', meta)).toBe(true)
+      failPayloadWrites(1)
+
+      expect(saveIncoming(store)).toBe(false)
+      expect(store.getDraft(path)?.data).toBe('{"edited":true}')
+    })
+
+    it('preserves a candidate rewritten during eligibility checks', () => {
+      const store = useWorkflowDraftStoreV2()
+      const key = payloadKey('workflows/saved.json')
+      saveAt(store, 'saved', NOW - DAY_MS)
+      failPayloadWrites(1)
+
+      expect(
+        saveIncoming(store, {
+          evictionPolicy: {
+            ...keepAll,
+            matchesSaved: () => {
+              localStorage.setItem(
+                key,
+                JSON.stringify({ data: '{"edited":true}', updatedAt: NOW })
+              )
+              return true
+            }
+          }
+        })
+      ).toBe(false)
+      expect(store.getDraft('workflows/saved.json')?.data).toBe(
+        '{"edited":true}'
+      )
+    })
+
+    it('preserves entries another tab added before failed quota retries', () => {
+      const store = useWorkflowDraftStoreV2()
+      saveAt(store, 'stale', NOW - 40 * DAY_MS)
+      const recentPath = 'workflows/recent.json'
+      const persisted = readIndex(WORKSPACE) ?? createEmptyIndex()
+      const { index } = upsertEntry(persisted, recentPath, {
+        name: 'recent',
+        isTemporary: true,
+        updatedAt: NOW
+      })
+      localStorage.setItem(INDEX_KEY, JSON.stringify(index))
+      localStorage.setItem(
+        payloadKey(recentPath),
+        JSON.stringify({ data: '{"recent":true}', updatedAt: NOW })
+      )
+      failPayloadWrites()
+
+      expect(saveIncoming(store)).toBe(false)
+      expect(store.getDraft(recentPath)?.data).toBe('{"recent":true}')
+      expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(recentPath)])
+    })
+
     it('reports how many drafts it dropped when the incoming draft still does not fit', () => {
       const store = useWorkflowDraftStoreV2()
       saveAt(store, 'ancient', NOW - 60 * DAY_MS)
