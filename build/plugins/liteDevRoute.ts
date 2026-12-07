@@ -10,6 +10,7 @@ export function liteDevRoute(): Plugin {
   return {
     name: 'comfy:lite-dev-route',
     apply: 'serve',
+    enforce: 'pre',
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         if (req.url) req.url = litePageUrl(req.url)

@@ -23,8 +23,9 @@ describe('litePageUrl', () => {
 })
 
 describe('liteDevRoute', () => {
-  it('runs on the dev server only', () => {
+  it('runs on the dev server only, ahead of the page fallback that answers with index.html', () => {
     expect(liteDevRoute().apply).toBe('serve')
+    expect(liteDevRoute().enforce).toBe('pre')
   })
 
   it('points a /lite request at lite.html before the dev server answers it', () => {

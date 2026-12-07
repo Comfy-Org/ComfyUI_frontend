@@ -553,6 +553,7 @@ export default defineConfig({
   },
 
   plugins: [
+    ...(DISTRIBUTION === 'cloud' ? [liteDevRoute()] : []),
     ...(!DISABLE_VUE_PLUGINS
       ? [vueDevTools(), vue(vuePluginOptions), createHtmlPlugin({})]
       : [vue(vuePluginOptions)]),
@@ -562,7 +563,6 @@ export default defineConfig({
     comfyAPIPlugin(IS_DEV),
     ...(DISTRIBUTION === 'cloud'
       ? [
-          liteDevRoute(),
           liteAppFiles({
             root: import.meta.dirname,
             entry: 'index.html',
