@@ -392,7 +392,11 @@ export function useJobList() {
     const localeValue = locale.value
     for (const { task, state } of searchableTaskEntries.value) {
       let ts: number | undefined
-      if (state === 'completed' || state === 'failed') {
+      if (
+        state === 'completed' ||
+        state === 'failed' ||
+        state === 'cancelled'
+      ) {
         ts = optionalValue(task.executionEndTimestamp ?? task.createTime)
       } else {
         ts = optionalValue(task.createTime)
