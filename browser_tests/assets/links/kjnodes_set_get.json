@@ -1,8 +1,8 @@
 {
   "id": "cfe3b43d-8661-4d1b-8e09-f14a3950db41",
   "revision": 0,
-  "last_node_id": 9,
-  "last_link_id": 5,
+  "last_node_id": 12,
+  "last_link_id": 7,
   "nodes": [
     {
       "id": 1,
@@ -43,7 +43,7 @@
           "localized_name": "VAE",
           "name": "VAE",
           "type": "VAE",
-          "links": null
+          "links": [6]
         }
       ],
       "widgets_values": [null],
@@ -243,12 +243,107 @@
       "widgets_values_named": {
         "text": ""
       }
+    },
+    {
+      "id": 10,
+      "type": "easy setNode",
+      "pos": [400, 800],
+      "size": [210, 60],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "easy setNode",
+        "aux_id": "yolain/ComfyUI-Easy-Use"
+      },
+      "inputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "link": 6
+        }
+      ],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": null
+        }
+      ],
+      "title": "Set_VAE",
+      "widgets_values": ["VAE"],
+      "widgets_values_named": {
+        "Constant": "VAE"
+      }
+    },
+    {
+      "id": 11,
+      "type": "easy getNode",
+      "pos": [400, 900],
+      "size": [210, 60],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "easy getNode",
+        "aux_id": "yolain/ComfyUI-Easy-Use"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "*",
+          "type": "*",
+          "links": [7]
+        }
+      ],
+      "title": "Get_VAE",
+      "widgets_values": ["VAE"],
+      "widgets_values_named": {
+        "Constant": "VAE"
+      }
+    },
+    {
+      "id": 12,
+      "type": "VAEDecode",
+      "pos": [700, 900],
+      "size": [210, 46],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "inputs": [
+        {
+          "localized_name": "samples",
+          "name": "samples",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "localized_name": "vae",
+          "name": "vae",
+          "type": "VAE",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "widgets_values": []
     }
   ],
   "links": [
     [1, 1, 1, 2, 0, "CLIP"],
     [2, 3, 0, 4, 1, "CLIP"],
-    [3, 2, 0, 5, 1, "CLIP"]
+    [3, 2, 0, 5, 1, "CLIP"],
+    [6, 1, 2, 10, 0, "VAE"],
+    [7, 11, 0, 12, 1, "VAE"]
   ],
   "groups": [],
   "definitions": {

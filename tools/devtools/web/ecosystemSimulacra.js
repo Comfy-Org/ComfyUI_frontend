@@ -514,9 +514,9 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
   }
 
   app.registerExtension({
-    name: 'DevTools.Simulacra.KJNodesSetGet',
+    name: 'DevTools.Simulacra.SetGetNodes',
     registerCustomNodes() {
-      function registerSetGet(type, title, widget) {
+      function registerSetGet({ type, title, widget, auxId, setter }) {
         class SimulacraSetGet extends LiteGraph.LGraphNode {
           static title = title
           serialize_widgets = true
@@ -525,18 +525,39 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
             super(nodeTitle)
             this.properties = {
               'Node name for S&R': type,
-              aux_id: 'kijai/ComfyUI-KJNodes'
+              aux_id: auxId
             }
             this.isVirtualNode = true
             this.addWidget(widget, 'Constant', '', () => {}, { values: [] })
-            if (type === 'SetNode') this.addInput('*', '*')
+            if (setter) this.addInput('*', '*')
             this.addOutput('*', '*')
           }
         }
         LiteGraph.registerNodeType(type, SimulacraSetGet)
       }
-      registerSetGet('SetNode', 'Set', 'text')
-      registerSetGet('GetNode', 'Get', 'combo')
+      for (const { set, get, auxId } of [
+        { set: 'SetNode', get: 'GetNode', auxId: 'kijai/ComfyUI-KJNodes' },
+        {
+          set: 'easy setNode',
+          get: 'easy getNode',
+          auxId: 'yolain/ComfyUI-Easy-Use'
+        }
+      ]) {
+        registerSetGet({
+          type: set,
+          title: 'Set',
+          widget: 'text',
+          auxId,
+          setter: true
+        })
+        registerSetGet({
+          type: get,
+          title: 'Get',
+          widget: 'combo',
+          auxId,
+          setter: false
+        })
+      }
     }
   })
 

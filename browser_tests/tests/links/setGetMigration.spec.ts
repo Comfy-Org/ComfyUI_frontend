@@ -14,14 +14,18 @@ const getter = toNodeId(3)
 const positive = toNodeId(4)
 const passthrough = toNodeId(5)
 const subgraphNode = toNodeId(9)
+const easyGetter = toNodeId(11)
+const vaeDecode = toNodeId(12)
 const clipSlot = 1
+const vaeSlot = 2
+const setGetTypes = ['SetNode', 'GetNode', 'easy setNode', 'easy getNode']
 
 for (const { renderer, tag } of [
   { renderer: 'the classic canvas', tag: ['@canvas'] },
   { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] }
 ]) {
   test(
-    `converts KJNodes Set/Get nodes to named links and back with one undo in ${renderer}`,
+    `converts KJNodes and Easy-Use Set/Get nodes to named links and back with one undo in ${renderer}`,
     { tag },
     async ({ comfyPage, linkVisibility }) => {
       await comfyPage.workflow.loadWorkflow('links/kjnodes_set_get')
@@ -29,16 +33,16 @@ for (const { renderer, tag } of [
 
       const softExpect = expect.configure({ soft: true })
       const setGetNodes = () =>
-        comfyPage.page.evaluate(() => {
+        comfyPage.page.evaluate((types) => {
           const rootGraph = window.app!.rootGraph
           const [subgraph] = rootGraph.subgraphs.values()
           const titles = (graph: typeof rootGraph) =>
             graph.nodes
-              .filter(({ type }) => type === 'SetNode' || type === 'GetNode')
+              .filter(({ type }) => types.includes(type))
               .map(({ title }) => title)
               .sort((a, b) => a.localeCompare(b))
           return { root: titles(rootGraph), subgraph: titles(subgraph) }
-        })
+        }, setGetTypes)
       const innerClipOrigin = () =>
         comfyPage.page.evaluate(() => {
           const [subgraph] = window.app!.rootGraph.subgraphs.values()
@@ -66,7 +70,7 @@ for (const { renderer, tag } of [
 
       await test.step('The workflow loads with its Set/Get nodes', async () => {
         await softExpect.poll(setGetNodes).toEqual({
-          root: ['Get_CLIP', 'Get_missing', 'Set_CLIP'],
+          root: ['Get_CLIP', 'Get_missing', 'Get_VAE', 'Set_CLIP', 'Set_VAE'],
           subgraph: ['Get_CLIP']
         })
       })
@@ -106,6 +110,15 @@ for (const { renderer, tag } of [
           })
         await softExpect.poll(innerClipOrigin).toBe('-10')
         await softExpect
+          .poll(() => linkVisibility.getLinkInto(vaeDecode, 'vae'), {
+            message: 'an Easy-Use pair converts the same way'
+          })
+          .toEqual({
+            originId: String(loader),
+            originSlot: vaeSlot,
+            presentation: { hidden: true, label: 'VAE' }
+          })
+        await softExpect
           .poll(() => comfyPage.workflow.getUndoQueueSize())
           .toBe(1)
       })
@@ -120,7 +133,7 @@ for (const { renderer, tag } of [
       await test.step('One undo restores every Set/Get node and its links', async () => {
         await comfyPage.keyboard.undo()
         await expect.poll(setGetNodes).toEqual({
-          root: ['Get_CLIP', 'Get_missing', 'Set_CLIP'],
+          root: ['Get_CLIP', 'Get_missing', 'Get_VAE', 'Set_CLIP', 'Set_VAE'],
           subgraph: ['Get_CLIP']
         })
         await softExpect
@@ -140,6 +153,13 @@ for (const { renderer, tag } of [
         await softExpect
           .poll(() => linkVisibility.getLinkInto(subgraphNode, 'CLIP'))
           .toBeUndefined()
+        await softExpect
+          .poll(() => linkVisibility.getLinkInto(vaeDecode, 'vae'))
+          .toEqual({
+            originId: String(easyGetter),
+            originSlot: 0,
+            presentation: undefined
+          })
       })
 
       await test.step('Redo converts them again', async () => {
