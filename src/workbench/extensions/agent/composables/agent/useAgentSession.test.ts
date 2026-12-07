@@ -4431,14 +4431,22 @@ describe('useAgentSession (v1 composition root)', () => {
       vi.mocked(rest.getMessages).mockImplementation(
         () => new Promise<AgentMessages>(() => {})
       )
+      const loadsBefore = vi.mocked(rest.getMessages).mock.calls.length
       vi.useFakeTimers()
       try {
         const sent = sendOverCard(session, 'actually, do this instead')
-        await vi.waitFor(expectCardOpen)
+        await vi.waitFor(() =>
+          expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
+            loadsBefore
+          )
+        )
+        expectCardOpen()
+        expect(session.isSending.value).toBe(true)
         await vi.advanceTimersByTimeAsync(10_000)
 
         expect(await sent).toBe(false)
         expectCardOpen()
+        expect(session.sendDismissesAsk.value).toBe(false)
       } finally {
         vi.useRealTimers()
       }
