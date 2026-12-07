@@ -303,7 +303,7 @@ const topMenuRef = ref<HTMLElement>()
 const topMenuWidth = ref(0)
 const isNarrowTopMenu = computed(
   () =>
-    topMenuWidth.value > 0 && topMenuWidth.value <= NARROW_TOP_MENU_MAX_WIDTH
+    topMenuWidth.value === 0 || topMenuWidth.value <= NARROW_TOP_MENU_MAX_WIDTH
 )
 
 useResizeObserver(topMenuRef, ([entry]) => {

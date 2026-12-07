@@ -1,5 +1,7 @@
 /* oxlint-disable testing-library/no-container */
 /* oxlint-disable testing-library/no-node-access */
+import { fromPartial } from '@total-typescript/shoehorn'
+import { useResizeObserver } from '@vueuse/core'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
@@ -45,6 +47,7 @@ import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+vi.mock(import('@vueuse/core'), { spy: true })
 vi.mock(import('firebase/auth'))
 
 const mockData = vi.hoisted(() => ({
@@ -1051,5 +1054,56 @@ describe('TopMenuSection', () => {
       unmount()
       vi.unstubAllGlobals()
     }
+  })
+
+  describe('narrow top menu width', () => {
+    it.for([
+      { width: 0, expectedNarrow: true },
+      { width: 200, expectedNarrow: true },
+      { width: 301, expectedNarrow: false }
+    ])(
+      'marks the docked top menu narrow=$expectedNarrow at observed width $width',
+      async ({ width, expectedNarrow }) => {
+        const callbacks: ((observedWidth: number) => void)[] = []
+        vi.mocked(useResizeObserver).mockImplementation((_target, callback) => {
+          callbacks.push((observedWidth) =>
+            callback(
+              [fromPartial({ contentRect: { width: observedWidth } })],
+              fromPartial({})
+            )
+          )
+          return fromPartial({
+            stop: vi.fn(),
+            isSupported: computed(() => true)
+          })
+        })
+        onTestFinished(() => {
+          vi.mocked(useResizeObserver).mockRestore()
+          localStorage.removeItem('Comfy.MenuPosition.Docked')
+        })
+
+        localStorage.setItem('Comfy.MenuPosition.Docked', 'true')
+        const { container } = createWrapper()
+        const topMenu = container.firstElementChild
+        const actionbarCard = screen.getByTestId('action-bar-card')
+        assert.exists(topMenu)
+
+        expect(topMenu).toHaveAttribute('data-narrow', 'true')
+        expect(actionbarCard).toHaveAttribute('data-narrow', 'true')
+
+        for (const emitWidth of callbacks) {
+          emitWidth(width)
+        }
+        await nextTick()
+
+        if (expectedNarrow) {
+          expect(topMenu).toHaveAttribute('data-narrow', 'true')
+          expect(actionbarCard).toHaveAttribute('data-narrow', 'true')
+        } else {
+          expect(topMenu).not.toHaveAttribute('data-narrow')
+          expect(actionbarCard).not.toHaveAttribute('data-narrow')
+        }
+      }
+    )
   })
 })
