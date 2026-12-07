@@ -160,6 +160,11 @@ describe('MissingPackGroupRow', () => {
       expect(screen.getByText(/my-pack/)).toBeInTheDocument()
     })
 
+    it('shows the full pack name on hover when it is cut off', () => {
+      renderRow({ group: makeGroup({ nodeTypes: [] }) })
+      expect(screen.getByTitle(/my-pack/)).toBeInTheDocument()
+    })
+
     it('renders "Unknown pack" when packId is null', () => {
       renderRow({ group: makeGroup({ packId: null }) })
       expect(screen.getByText(/Unknown pack/)).toBeInTheDocument()
