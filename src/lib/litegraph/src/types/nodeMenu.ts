@@ -9,6 +9,7 @@ export const NODE_MENU_SECTIONS = {
     'nameOutput',
     'connectNamedOutput',
     'connectToInput',
+    'connectToOpenInputs',
     'makeSetter',
     'removeOutputName'
   ],

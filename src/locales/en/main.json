@@ -771,6 +771,7 @@
     "Hide Links": "Hide Links",
     "Connect to Named Output": "Connect to Named Output",
     "Connect to Input": "Connect to Input",
+    "Connect to Open Inputs": "Connect to {count} Open Input | Connect to {count} Open Inputs",
     "Name Output": "Name Output",
     "Make Setter": "Make Setter",
     "Go to Setter": "Go to Setter",

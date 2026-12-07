@@ -49,6 +49,10 @@ import {
   makeSetter
 } from '@/core/graph/namedOutputs/namedOutputs'
 import type { NamedSlot, SlotRef } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  connectToOpenInputs,
+  getOpenInputs
+} from '@/core/graph/namedOutputs/openInputs'
 
 function slotLabel(slot: INodeSlot): string {
   return slot.label || slot.localized_name || slot.name
@@ -338,6 +342,35 @@ export function getSlotLinkOptions(
   ]
 }
 
+function openInputsOptions(
+  host: LinkMutationHost,
+  graph: LGraph,
+  output: SlotRef
+): MenuOption[] {
+  const count = getOpenInputs(graph, output).length
+  if (!count) return []
+  const option = {
+    id: 'connectToOpenInputs',
+    label: t('contextMenu.Connect to Open Inputs', { count }, count),
+    icon: 'icon-[lucide--network]'
+  } as const
+  const names = getOutputLabels(graph, output)
+  if (names.length < 2)
+    return [
+      { ...option, action: () => connectToOpenInputs(host, graph, output) }
+    ]
+  return [
+    {
+      ...option,
+      hasSubmenu: true,
+      submenu: names.map((label) => ({
+        label,
+        action: () => connectToOpenInputs(host, graph, output, label)
+      }))
+    }
+  ]
+}
+
 function namedLinkOptions(
   host: LinkMutationHost,
   graph: LGraph,
@@ -379,6 +412,7 @@ function namedLinkOptions(
         connectWithHiddenLink(host, graph, ref, input, label)
       )
     ),
+    ...openInputsOptions(host, graph, ref),
     picker(
       'makeSetter',
       t('contextMenu.Make Setter'),
