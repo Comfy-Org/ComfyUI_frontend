@@ -563,7 +563,7 @@ describe('QueueOverlayExpanded', () => {
         resumed: 4,
         stillHeld: 91,
         reasons: [
-          "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
+          'Budget used up',
           'Too many jobs are running at once. Resume again when a running job finishes.'
         ]
       }
@@ -572,11 +572,7 @@ describe('QueueOverlayExpanded', () => {
       expect(
         screen.getByText('4 jobs resumed. 91 are still on hold.')
       ).toBeVisible()
-      expect(
-        screen.getByText(
-          "You've used your budget in this workspace for this month. Contact a workspace owner to raise it."
-        )
-      ).toBeVisible()
+      expect(screen.getByText('Budget used up')).toBeVisible()
       expect(
         screen.getByText(
           'Too many jobs are running at once. Resume again when a running job finishes.'

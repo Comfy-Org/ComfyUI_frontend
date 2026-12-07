@@ -1,6 +1,6 @@
 import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
-import { chunk, compact, isPlainObject, partition, uniq } from 'es-toolkit'
+import { chunk, isPlainObject } from 'es-toolkit'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -34,6 +34,14 @@ const BUDGET_REFUSAL_KEY_BY_DENIED_REASON: Record<string, string> = {
   api_key_cap_exceeded: 'apiKey',
   deployment_cap_exceeded: 'deployment'
 }
+
+const CARD_REASON_ORDER = [
+  'budget_exceeded',
+  'budget_check_unavailable',
+  'spend_denied',
+  'no_free_slot',
+  'failed'
+] as const satisfies readonly BudgetHeldJobNotResumed['reason'][]
 
 const NOT_ON_HOLD_REASONS: ReadonlySet<BudgetHeldJobNotResumed['reason']> =
   new Set(['not_held', 'not_found'])
@@ -111,19 +119,34 @@ export function useHeldJobResume() {
     return t(base, { resetDate })
   }
 
-  function reasonLine(stayed: BudgetHeldJobNotResumed) {
-    if (stayed.reason === 'budget_exceeded')
-      return budgetRefusalSentence(stayed)
-    const retryKey = RETRY_KEY_BY_REASON[stayed.reason]
-    return retryKey && t(retryKey)
+  function stillHeldReasons(notResumed: BudgetHeldJobNotResumed[]) {
+    const held = new Set(notResumed.map(({ reason }) => reason))
+    return CARD_REASON_ORDER.filter((reason) => held.has(reason)).flatMap(
+      (reason) => {
+        const key =
+          reason === 'budget_exceeded'
+            ? 'queue.heldBudgetUsedUp'
+            : RETRY_KEY_BY_REASON[reason]
+        return key ? [t(key)] : []
+      }
+    )
   }
 
-  function stillHeldReasons(notResumed: BudgetHeldJobNotResumed[]) {
-    const [budget, other] = partition(
-      notResumed,
-      ({ reason }) => reason === 'budget_exceeded'
-    )
-    return uniq(compact([...budget, ...other].map(reasonLine)))
+  function refreshReasons(
+    jobIds: string[],
+    notResumed: BudgetHeldJobNotResumed[]
+  ) {
+    if (!savedResult.value) return
+    const retried = new Set(jobIds)
+    savedResult.value = {
+      ...savedResult.value,
+      notResumed: [
+        ...savedResult.value.notResumed.filter(
+          ({ job_id }) => !retried.has(job_id)
+        ),
+        ...notResumed
+      ]
+    }
   }
 
   function refusalDescription(
@@ -178,7 +201,10 @@ export function useHeldJobResume() {
         }
         if (!outcome.ok) toast.error(t('queue.held.notMoved'))
       } else if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
-      else showRefusal(outcome.not_resumed)
+      else {
+        refreshReasons(jobIds, outcome.not_resumed)
+        showRefusal(outcome.not_resumed)
+      }
       return outcome
     }
   )

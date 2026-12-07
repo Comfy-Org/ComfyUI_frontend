@@ -97,9 +97,7 @@ test.describe(
       await card.getByRole('button', { name: 'Resume all' }).click()
 
       await expect(card).toContainText('2 jobs resumed. 4 are still on hold.')
-      await expect(card).toContainText(
-        "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it."
-      )
+      await expect(card).toContainText('Budget used up')
       await expect(card).toContainText(
         'Too many jobs are running at once. Resume again when a running job finishes.'
       )

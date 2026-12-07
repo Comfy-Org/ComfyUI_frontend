@@ -119,20 +119,18 @@ describe('useHeldJobResume', () => {
     expect(lastResult.value).toEqual({
       resumed: 2,
       stillHeld: 1,
-      reasons: [
-        'This workspace has used its budget for this month. Contact a workspace owner to raise it.'
-      ]
+      reasons: ['Budget used up']
     })
     expect(useToast().toasts).toEqual([])
   })
 
-  it('gives each reason the server held jobs for once, budget first, after a partial resume', async () => {
+  it('gives each reason the server held jobs for once, in a fixed order, after a partial resume', async () => {
     resumeHeldJobs.mockResolvedValue({
       ok: true,
       resumed: ['held-1'],
       not_resumed: [
         { job_id: 'held-2', reason: 'no_free_slot' },
-        { job_id: 'held-3', reason: 'no_free_slot' },
+        { job_id: 'held-3', reason: 'spend_denied' },
         {
           job_id: 'held-4',
           reason: 'budget_exceeded',
@@ -152,9 +150,40 @@ describe('useHeldJobResume', () => {
       resumed: 1,
       stillHeld: 3,
       reasons: [
-        "You've used your budget in this workspace for this month. You can run again on Jan 1, or contact a workspace owner to raise it.",
+        'Budget used up',
+        "This workspace can't spend credits right now. Check its credits and billing, then resume again.",
         'Too many jobs are running at once. Resume again when a running job finishes.'
       ]
+    })
+  })
+
+  it("replaces a retried job's reason when a later resume moves none", async () => {
+    resumeHeldJobs.mockResolvedValueOnce({
+      ok: true,
+      resumed: ['held-1'],
+      not_resumed: [{ job_id: 'held-2', reason: 'no_free_slot' }]
+    })
+    updateQueue.mockImplementation(async () => holdInQueue(['held-2']))
+    const { resumeJobs, lastResult } = setupComposable()
+    await resumeJobs(['held-1', 'held-2'], 'all')
+
+    resumeHeldJobs.mockResolvedValueOnce({
+      ok: true,
+      resumed: [],
+      not_resumed: [
+        {
+          job_id: 'held-2',
+          reason: 'budget_exceeded',
+          denied_reason: 'user_cap_exceeded'
+        }
+      ]
+    })
+    await resumeJobs(['held-2'], 'all')
+
+    expect(lastResult.value).toEqual({
+      resumed: 1,
+      stillHeld: 1,
+      reasons: ['Budget used up']
     })
   })
 
