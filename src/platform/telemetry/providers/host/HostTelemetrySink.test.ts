@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   LocalMcpTelemetryEvent,
-  RunOnCloudTelemetryEvent,TelemetryProvider
+  RunOnCloudTelemetryEvent
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
@@ -92,17 +92,8 @@ describe('HostTelemetrySink', () => {
     )
   })
 
-  it('sends one host event per workflow load', () => {
-    const sink: TelemetryProvider = new HostTelemetrySink()
-    const metadata = { missing_node_count: 0, missing_node_types: [] }
-
-    sink.trackWorkflowOpened?.(metadata)
-    sink.trackWorkflowImported?.(metadata)
-
-    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
-      TelemetryEvents.WORKFLOW_IMPORTED,
-      metadata
-    )
+  it('leaves app:workflow_imported as the only host event per load', () => {
+    expect(new HostTelemetrySink()).not.toHaveProperty('trackWorkflowOpened')
   })
 
   it('forwards begin checkout using the existing GA4 event name', () => {
