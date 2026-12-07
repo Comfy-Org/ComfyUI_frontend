@@ -145,15 +145,26 @@ describe('ReplyCompareAsset', () => {
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue(
       DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 100 })
     )
+    const tile = screen.getByRole('button', {
+      name: 'Inspect before and after'
+    })
 
     await userEvent.pointer([
       {
         keys: '[TouchA>]',
-        target: root,
+        target: tile,
         coords: { clientX: 150, clientY: 10 }
       },
-      { pointerName: 'TouchA', target: root, coords: { clientY: 60 } },
-      { keys: '[/TouchA]', target: root }
+      {
+        pointerName: 'TouchA',
+        target: tile,
+        coords: { clientX: 150, clientY: 60 }
+      },
+      {
+        keys: '[/TouchA]',
+        target: tile,
+        coords: { clientX: 150, clientY: 60 }
+      }
     ])
 
     expect(onUpdate).not.toHaveBeenCalled()
