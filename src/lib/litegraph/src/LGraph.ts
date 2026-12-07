@@ -144,6 +144,7 @@ import {
   unregisterLinkTopology
 } from './LLink'
 import { LinkMap } from './LinkMap'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { MapProxyHandler } from './MapProxyHandler'
 import {
@@ -725,6 +726,15 @@ export class LGraph
    */
   constructor(o?: ISerialisedGraph | SerialisableGraph) {
     const linkStore = useLinkStore()
+    function findLink(scope: GraphScope, id: LinkId, floating: boolean) {
+      const topology = linkStore.getTopology(scope.rootGraphId, id)
+      if (
+        topology?.graphId !== scope.owningGraphId ||
+        isFloatingTopology(topology) !== floating
+      )
+        return undefined
+      return resolveLinkTopology(topology)
+    }
     /** @see MapProxyHandler */
     const links = new LinkMap(
       () =>
@@ -736,6 +746,7 @@ export class LGraph
           .filter((topology) => !isFloatingTopology(topology))
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
+      (scope, id) => findLink(scope, id, false),
       linkStore.getRevision,
       (link) => this._addLink(link),
       (id) => this._removeLink(id)
@@ -757,6 +768,7 @@ export class LGraph
           .filter(isFloatingTopology)
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
+      (scope, id) => findLink(scope, id, true),
       linkStore.getRevision,
       (link) => this.addFloatingLink(link),
       (id) => {
