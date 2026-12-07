@@ -146,6 +146,9 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
 
     await expect(refusal).toContainText("Your workflow didn't run")
     await expect(refusal).toContainText("2 of 3 runs queued. 1 didn't run.")
+    await expect(refusal.getByTestId('error-overlay-messages')).toHaveText(
+      "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget."
+    )
     await expect(refusal).toContainText(
       "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it."
     )

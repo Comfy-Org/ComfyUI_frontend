@@ -70,7 +70,8 @@ export function resolvePromptErrorMessage(
     const batchLine = partialBatchLine(error)
     return {
       displayTitle: t('subscription.plansLink.runRefusedTitle'),
-      displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal
+      displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal,
+      ...(batchLine && { toastTitle: batchLine, toastMessage: refusal })
     }
   }
 

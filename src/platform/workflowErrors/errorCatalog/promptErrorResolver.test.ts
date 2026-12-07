@@ -25,19 +25,23 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     [7, 10, "7 of 10 runs queued. 3 didn't run."],
     [1, 2, "1 of 2 runs queued. 1 didn't run."]
   ] as const)(
-    'puts how much of a batch ran above the refusal when %i of %i runs queued',
+    'heads the overlay with how much of a batch ran when %i of %i runs queued, and keeps the whole refusal below it',
     ([queued, requested, line]) => {
       const partialBatchRefusal = {
         ...budgetCapError,
         batch_queued: queued,
         batch_requested: requested
       }
+      const refusal =
+        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.'
       expect(
         resolvePromptErrorMessage(partialBatchRefusal, { isCloud: true })
-          .displayMessage
-      ).toBe(
-        `${line}\nThis workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.`
-      )
+      ).toEqual({
+        displayTitle: "Your workflow didn't run",
+        displayMessage: `${line}\n${refusal}`,
+        toastTitle: line,
+        toastMessage: refusal
+      })
     }
   )
 
