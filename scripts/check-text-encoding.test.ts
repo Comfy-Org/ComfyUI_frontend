@@ -1,14 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { findNulByte, formatOffences, isTextPath } from './check-text-encoding'
@@ -28,19 +21,13 @@ describe('check-text-encoding', () => {
       expect(findNulByte('a.ts', bytes(source))).toEqual({
         path: 'a.ts',
         line: 2,
-        byte: 0,
-        offset: source.indexOf(NUL)
+        offset: 23
       })
     })
 
     it('finds a NUL past the 8000 bytes git itself inspects', () => {
-      // Git's binary heuristic only reads the first 8000 bytes, so a file
-      // like this one still renders as a reviewable diff while breaking greps
-      // and editors. That is why this check reads whole files rather than
-      // trusting git's verdict.
       const padding = `// ${'x'.repeat(78)}\n`.repeat(120)
       const source = `${padding}const sep = '${NUL}'\n`
-      expect(bytes(source).length).toBeGreaterThan(8000)
 
       expect(findNulByte('late.ts', bytes(source))?.line).toBe(121)
     })
@@ -51,21 +38,15 @@ describe('check-text-encoding', () => {
       expect(findNulByte('a.ts', bytes(source))).toBeUndefined()
     })
 
-    it('accepts tabs, newlines, carriage returns and form feeds', () => {
-      const source = '\tconst a = 1\r\n\fconst b = 2\n'
-
-      expect(findNulByte('a.ts', bytes(source))).toBeUndefined()
-    })
-
     it.for([
+      ['a tab', 0x09],
+      ['a carriage return', 0x0d],
+      ['a form feed', 0x0c],
       ['an escape, as ANSI colour-width tests embed', 0x1b],
       ['a vertical tab', 0x0b],
       ['a bell', 0x07],
       ['DEL', 0x7f]
     ] as const)('accepts %s, which git still diffs', ([, byte]) => {
-      // Deliberately narrow. Only NUL costs a file its diff, and a real
-      // in-tree file (`tools/test-recorder/src/ui/logger.test.ts`) embeds a
-      // raw ESC on purpose — flagging the whole C0 range would fail it.
       const source = `const a = '${String.fromCodePoint(byte)}'`
 
       expect(findNulByte('a.ts', bytes(source))).toBeUndefined()
@@ -83,12 +64,18 @@ describe('check-text-encoding', () => {
   })
 
   describe('isTextPath', () => {
-    it.for(['src/a.ts', 'src/A.vue', 'docs/b.md', 'c.yaml', 'd.json'] as const)(
-      'checks %s',
-      (path) => {
-        expect(isTextPath(path)).toBe(true)
-      }
-    )
+    it.for([
+      'src/a.ts',
+      'src/A.vue',
+      'docs/b.md',
+      'c.yaml',
+      'd.json',
+      'README.MD',
+      'page.mdx',
+      'patches/x.patch'
+    ] as const)('checks %s', (path) => {
+      expect(isTextPath(path)).toBe(true)
+    })
 
     it.for(['logo.png', 'font.woff2', 'clip.mp4', 'noext'] as const)(
       'skips %s',
@@ -101,7 +88,7 @@ describe('check-text-encoding', () => {
   describe('formatOffences', () => {
     it('names the file, the line, the byte and the remedy', () => {
       const message = formatOffences([
-        { path: 'src/a.ts', line: 17, byte: 0, offset: 632 }
+        { path: 'src/a.ts', line: 17, offset: 632 }
       ])
 
       expect(message).toContain('src/a.ts:17')
@@ -111,29 +98,18 @@ describe('check-text-encoding', () => {
   })
 })
 
-/**
- * The CLI, exercised against a real repository.
- *
- * The helper cases above never reach `checkPaths`, so they cannot see which
- * bytes it reads, which paths it finds, or what it does when git fails. Each
- * row here is the falsifier for one of those.
- */
 describe.skipIf(process.platform === 'win32')('the CLI', () => {
-  const scriptPath = join(
-    dirname(fileURLToPath(import.meta.url)),
-    'check-text-encoding.ts'
-  )
-  const tsxPath = join(
-    dirname(fileURLToPath(import.meta.url)),
-    '..',
-    'node_modules',
-    '.bin',
-    'tsx'
-  )
+  const scriptPath = join(import.meta.dirname, 'check-text-encoding.ts')
+  const tsxPath = join(import.meta.dirname, '..', 'node_modules', '.bin', 'tsx')
+  const gitEnv = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_SYSTEM: '/dev/null'
+  }
   let repo: string
 
   function git(...args: string[]): void {
-    execFileSync('git', args, { cwd: repo, stdio: 'pipe' })
+    execFileSync('git', args, { cwd: repo, stdio: 'pipe', env: gitEnv })
   }
 
   function write(path: string, contents: string): void {
@@ -142,16 +118,12 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     writeFileSync(absolute, contents)
   }
 
-  function run(
-    args: readonly string[] = [],
-    env: NodeJS.ProcessEnv = {}
-  ): { status: number | null; stderr: string } {
-    const result = spawnSync(tsxPath, [scriptPath, ...args], {
+  function run(args: readonly string[] = [], env: NodeJS.ProcessEnv = {}) {
+    return spawnSync(tsxPath, [scriptPath, ...args], {
       cwd: repo,
       encoding: 'utf8',
-      env: { ...process.env, ...env }
+      env: { ...gitEnv, ...env }
     })
-    return { status: result.status, stderr: result.stderr }
   }
 
   beforeEach(() => {
@@ -159,7 +131,6 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     git('init', '--quiet')
     git('config', 'user.email', 'guard@example.test')
     git('config', 'user.name', 'Guard')
-    git('config', 'commit.gpgsign', 'false')
   })
 
   afterEach(() => {
@@ -175,9 +146,6 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
   })
 
   it('judges the staged bytes, not the worktree copy', () => {
-    // The whole point of a pre-commit hook: a NUL staged and then corrected
-    // in the worktree is still a NUL in the commit. Reading the file from
-    // disk here reports success on a commit that carries the defect.
     write('src/a.ts', `const sep = '${NUL}'\n`)
     git('add', 'src/a.ts')
     write('src/a.ts', "const sep = '\\u0000'\n")
@@ -185,7 +153,8 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     const { status, stderr } = run()
 
     expect(status).toBe(1)
-    expect(stderr).toContain('src/a.ts')
+    expect(stderr).toContain('byte 0x00')
+    expect(stderr).toContain('src/a.ts:1')
   })
 
   it('reads a staged path beginning with the index-stage syntax', () => {
@@ -200,19 +169,33 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     expect(stderr).toContain('0:a.ts:1')
   })
 
-  it('does not fail a commit for an unstaged NUL', () => {
+  it('judges an unstaged NUL under --all but not in a commit', () => {
     write('src/a.ts', "const sep = '\\u0000'\n")
     git('add', 'src/a.ts')
     git('commit', '--quiet', '-m', 'clean')
     write('src/a.ts', `const sep = '${NUL}'\n`)
 
     expect(run().status).toBe(0)
+    expect(run(['--all']).stderr).toContain('src/a.ts:1')
   })
 
-  it('checks a path git would quote', () => {
-    // Git quotes a non-ASCII name as `"review-\303\251.ts"`, and the trailing
-    // quote costs it its extension, so an extension filter run over
-    // newline-delimited output skips the file entirely.
+  it('passes deleted files: staged for removal, or gone from the worktree', () => {
+    write('src/staged-removal.ts', 'const a = 1\n')
+    write('src/worktree-removal.ts', 'const b = 2\n')
+    git('add', '.')
+    git('commit', '--quiet', '-m', 'two files')
+    git('rm', '--quiet', 'src/staged-removal.ts')
+    rmSync(join(repo, 'src/worktree-removal.ts'))
+
+    expect(run()).toMatchObject({ status: 0, stderr: '' })
+    expect(run(['--all'])).toMatchObject({ status: 0, stderr: '' })
+  })
+
+  it('rejects an unknown flag rather than falling back to staged mode', () => {
+    expect(run(['--al']).status).toBe(1)
+  })
+
+  it('checks a non-ASCII path git would quote', () => {
     write('src/review-é.ts', `const sep = '${NUL}'\n`)
     git('add', '.')
 
@@ -228,8 +211,6 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
   })
 
   it('checks a path containing a newline', () => {
-    // Newline-delimited output splits this name into two paths, neither of
-    // which exists.
     write('src/split\nname.ts', `const sep = '${NUL}'\n`)
     git('add', '.')
 
@@ -244,33 +225,29 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     expect(all.stderr).toContain('src/split\nname.ts:1')
   })
 
-  it('fails rather than reporting nothing when git cannot run', () => {
-    // A check that could not scan must not look like a check that found
-    // nothing: in CI that turns the step green over an unscanned tree.
-    const binDir = join(repo, 'fake-bin')
-    mkdirSync(binDir)
-    const fakeGit = join(binDir, 'git')
-    writeFileSync(fakeGit, '#!/bin/sh\necho "fatal: broken" >&2\nexit 128\n')
-    chmodSync(fakeGit, 0o755)
+  it('fails rather than skipping a staged blob git cannot read', () => {
+    write('src/a.ts', 'const a = 1\n')
+    git('add', 'src/a.ts')
+    const blob = execFileSync('git', ['rev-parse', ':0:src/a.ts'], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: gitEnv
+    }).trim()
+    rmSync(join(repo, '.git', 'objects', blob.slice(0, 2), blob.slice(2)))
 
-    const { status, stderr } = run(['--all'], {
-      PATH: `${binDir}:${process.env.PATH ?? ''}`
-    })
+    const { status, stderr } = run()
 
     expect(status).toBe(1)
-    expect(stderr).toContain('Text-encoding check failed')
+    expect(stderr).toContain('bad object :0:src/a.ts')
   })
 
   it('fails outside a repository rather than passing vacuously', () => {
-    const outside = mkdtempSync(join(tmpdir(), 'nul-byte-guard-bare-'))
-    const previous = repo
-    repo = outside
-    try {
-      expect(run().status).toBe(1)
-      expect(run(['--all']).status).toBe(1)
-    } finally {
-      repo = previous
-      rmSync(outside, { recursive: true, force: true })
-    }
+    rmSync(join(repo, '.git'), { recursive: true, force: true })
+    const env = { GIT_CEILING_DIRECTORIES: dirname(repo) }
+
+    expect(run([], env).status).toBe(1)
+    const all = run(['--all'], env)
+    expect(all.status).toBe(1)
+    expect(all.stderr).toContain('not a git repository')
   })
 })
