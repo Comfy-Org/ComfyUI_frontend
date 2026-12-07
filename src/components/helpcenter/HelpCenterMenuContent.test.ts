@@ -53,6 +53,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
+vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock<unknown>(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),

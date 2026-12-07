@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import type { AgentMessage } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import {
@@ -67,7 +68,9 @@ async function bootLabeledAssetsThread(
       await bootPage.addInitScript(
         ({ key, id }) => localStorage.setItem(key, id),
         {
-          key: StorageKeys.agentThread('personal'),
+          key: StorageKeys.agentThread(
+            accountScope('test-user-e2e', 'ws-personal')!
+          ),
           id: LABELED_ASSETS_THREAD_ID
         }
       )
