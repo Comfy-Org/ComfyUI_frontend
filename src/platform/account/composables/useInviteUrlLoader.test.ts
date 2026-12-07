@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 

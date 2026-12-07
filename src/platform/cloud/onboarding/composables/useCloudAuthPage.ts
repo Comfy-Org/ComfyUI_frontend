@@ -11,8 +11,8 @@ import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { useSsoRequiredInlineHost } from '@/platform/auth/sso/ssoRequiredInline'
 import { resolveSsoReturnTo } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import { usePostAuthRedirect } from '@/platform/cloud/onboarding/composables/usePostAuthRedirect'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
-import { useAuthStore } from '@/stores/authStore'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 type AuthMode = 'social' | 'email' | 'sso'
 
