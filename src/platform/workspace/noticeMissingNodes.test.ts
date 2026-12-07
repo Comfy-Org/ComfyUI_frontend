@@ -21,6 +21,7 @@ import {
   openWorkflowNeedsDeploymentDialog,
   preloadWorkflowNeedsDeploymentDialog
 } from '@/platform/workspace/openCustomDeploymentDialog'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type {
   CompatibilityCheck,
@@ -466,6 +467,17 @@ describe(noticeMissingNodes, () => {
     })
     listing(true, null)
     workflowMissing(UNSUPPORTED)
+
+    await noticeMissingNodes(UNSUPPORTED, check)
+
+    expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+    expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
+  it('does not open the dialog over the Custom Build frame opened while it waited', async () => {
+    listing(true, null)
+    workflowMissing(UNSUPPORTED)
+    usePlatformFrameStore().session = fromPartial({ id: 1 })
 
     await noticeMissingNodes(UNSUPPORTED, check)
 

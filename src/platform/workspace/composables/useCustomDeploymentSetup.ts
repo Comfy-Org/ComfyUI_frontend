@@ -36,6 +36,7 @@ export function useCustomDeploymentSetup() {
 
   function setUp() {
     if (
+      offered.value &&
       usePlatformFrameStore().open(NEW_DEPLOYMENT_FOR_WORKFLOW, 'errors_panel')
     )
       return

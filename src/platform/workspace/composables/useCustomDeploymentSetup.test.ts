@@ -80,6 +80,7 @@ describe('useCustomDeploymentSetup', () => {
   })
 
   it('opens the Custom Build frame from the errors panel', () => {
+    loadDeployments([])
     const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
 
     useCustomDeploymentSetup().setUp()
@@ -91,7 +92,20 @@ describe('useCustomDeploymentSetup', () => {
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
+  it('opens the workflow deployment dialog once a deployment may run the workflow', () => {
+    loadDeployments(['production'])
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(open).not.toHaveBeenCalled()
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
+      'errors_panel'
+    )
+  })
+
   it('opens the workflow deployment dialog when the frame is not available', () => {
+    loadDeployments([])
     vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(false)
 
     useCustomDeploymentSetup().setUp()
