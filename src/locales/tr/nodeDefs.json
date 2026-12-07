@@ -498,7 +498,7 @@
     }
   },
   "BakeTextureFromViews": {
-    "description": "Görüntüleri mesh'in UV düzenine geri yansıtır: Render Mesh ile render alın, görüntüleri düzenleyin veya yeniden oluşturun, ardından aynı mesh ve kameralarla pişirin. Hiçbir görünümün kapsamadığı texel'ler mesh'in kendi dokusunu (veya köşe renklerini) korur. Apply Texture to Mesh için base_color ve görünümlerin her texel'i ne kadar iyi gördüğünü gösteren bir güven maskesi çıktısı verir. Görüntüleyici model dönüşümüyle alınan render'lar hizalanmaz.",
+    "description": "Görüntüleri mesh'in UV düzenine geri yansıtır: Render Mesh ile render alın, görüntüleri düzenleyin veya yeniden oluşturun, ardından aynı mesh ve kameralarla bake edin. Hiçbir görünümün kapsamadığı texel'ler mesh'in kendi dokusunu (veya köşe renklerini) korur. Apply Texture to Mesh için bake edilmiş doku görüntüsünü ve görünümlerin her texel'i ne kadar iyi gördüğünü belirten bir güven mask'ini çıktı olarak verir. Görüntüleyici model dönüşümüyle yapılan render'lar hizalanmaz.",
     "display_name": "Görüntülerden Doku Pişir",
     "inputs": {
       "blend_exponent": {
@@ -532,7 +532,7 @@
     },
     "outputs": {
       "0": {
-        "name": "base_color",
+        "name": "görüntü",
         "tooltip": null
       },
       "1": {
@@ -1696,6 +1696,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "description": "Orijinal ayrıntıyı koruyan Bria Upscale Exact ile bir görüntüyü 4 kata kadar büyütün. Girdi en fazla 16,8 megapiksel, çıktı en fazla 70 megapiksel olabilir.",
+    "display_name": "Bria Hassas Büyütme",
+    "inputs": {
+      "auto_downscale": {
+        "name": "auto_downscale",
+        "tooltip": "Çıktı 70 megapikseli aşacaksa katsayıyı düşürür ve 16,8 megapikselden büyük görüntüleri önce küçültür."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "image": {
+        "name": "görüntü"
+      },
+      "moderation": {
+        "name": "moderation",
+        "tooltip": "Moderasyon ayarları"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, modelin eklediği ince ayrıntıları kontrol eder; aynı seed ve görüntü aynı sonucu verir."
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "Görüntü genişliği ve yüksekliğinin çarpılacağı katsayı. Çıktı 70 megapiksel ile sınırlıdır."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "description": "Bria ile bir videoda kare başına maskenin kapladığı her şeyi silin ve boşluğu doldurun. Maske, silinmesi gereken yerlerde beyaz, diğer yerlerde siyah olmalıdır. Bria, çift piksel boyutlarına sahip, saniyede 20 ila 30 kare hızında en fazla 5.1 saniyelik clip'leri kabul eder; ses varsayılan olarak korunur. Döndürülen clip, girdiden birkaç kare daha kısa olabilir.",
     "display_name": "Bria Video Silici",
@@ -2350,6 +2383,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "ByteDance Seed Audio 1.5 ile tek bir prompt'tan konuşma, çok konuşmacılı diyaloglar ve şarkı sözlü şarkılar; bunların çevresinde ortam sesi, ses efektleri ve müzik oluşturun. Kliplerden en fazla 6 sesi klonlayın, hazır bir ses kullanın veya bir karakter görüntüsünün sesi seçmesine izin verin. En fazla 6 dakika ses.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Yarım ton cinsinden perde kaydırma."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Konuşulacak veya söylenecek tam sözleri tırnak içinde yazın; model konuşulan sözler içermeyen prompt'ları reddeder, bu nedenle yalnızca ses efektleri veya müzik içeren prompt'lar başarısız olur. Tırnakların dışında sesleri, duyguyu ve sesleri açıklayın. Ses kliplerine soket sırasıyla @Audio1, @Audio2, ... olarak başvurun. Belirli bir süre için [0.0s:5.0s] gibi zaman damgaları kullanın veya kalan kısmı neyin dolduracağını söyleyin (örneğin, 'müzik sonuna kadar devam eder'); aksi takdirde model anlamsızca geveleyebilir. En fazla 6 dakika."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "Tamamlanmış konuşmayı hızlandırır (pozitif) veya yavaşlatır (negatif)."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "altyazılar",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "Sesi (2 sn - 6 dk) ByteDance Seed Audio 1.5 ile vokaller, ses efektleri ve müzik olarak ayırır. En iyi diyaloglarda, filmlerde ve videolarda çalışır; şarkılar ByteDance'in içerik filtresi tarafından sıklıkla reddedilir.",
+    "display_name": "ByteDance Seed Audio 1.5 Stem Ayırma",
+    "inputs": {
+      "audio": {
+        "name": "ses"
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "vokaller",
+        "tooltip": null
+      },
+      "1": {
+        "name": "efektler",
+        "tooltip": null
+      },
+      "2": {
+        "name": "müzik",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "ByteDance Seed Audio 1.5 ile bir videoyu seslendirin: görüntüyle zamanlanmış konuşma, buna uygun ortam sesi, ses efektleri ve müzik. Kliplerden en fazla 6 sesi klonlayın veya hazır bir ses kullanın. Yeni ses parçasıyla videoyu, yalnızca ses parçasını ve altyazıları döndürür.",
+    "display_name": "ByteDance Seed Audio 1.5 Videodan Sese",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Yarı ton cinsinden perde kaydırması."
+      },
+      "prompt": {
+        "name": "komut",
+        "tooltip": "Söylenecek veya söylenecek şarkının tam sözlerini tırnak içinde yazın; model konuşulan sözler olmadan verilen komutları reddeder, bu nedenle yalnızca ses efektleri veya müzik içeren komutlar başarısız olur. Sesleri, duyguyu ve ses efektlerini tırnakların dışında açıklayın. Ses kliplerine soket sırasıyla @Audio1, @Audio2, ... olarak başvurun. Bir kişinin konuştuğu videoda, o kişinin söylediklerini yazın; o kişi kendi sesini korur. Ses, video ile aynı uzunluktadır."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; seed ne olursa olsun sonuçlar deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "4 saniye ile 6 dakika arası. 1920x1080'den büyük videolar küçültülür ve çıktı videosu bu boyutu korur."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "altyazılar",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "ByteDance Seed Audio 1.5 ile bir videodaki konuşmayı başka bir dile çevirir; konuşmacıların seslerini, arka plan müziğini ve ses efektlerini korur. Dublajlı videoyu, yeni ses parçasını ve hedef ile kaynak dillerdeki altyazıları döndürür.",
+    "display_name": "ByteDance Seed Audio 1.5 Video Çevirisi",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "dialogue_enhancement": {
+        "name": "dialogue_enhancement",
+        "tooltip": "Dublaj sesini arka plan müziğinin üzerine yükseltir."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; seed ne olursa olsun sonuçlar deterministik değildir."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "çeviri"
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Duyulabilir konuşma içeren, 4 saniye ile 6 dakika arası. 1920x1080'den büyük videolar küçültülür ve çıktı videosu bu boyutu korur."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "altyazılar",
+        "tooltip": null
+      },
+      "3": {
+        "name": "kaynak_altyazılar",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "ByteDance'in Seed 2.0 modelleriyle metin yanıtları oluşturun. Bir metin istemi girin ve isteğe bağlı olarak çok modlu bağlam için bir veya daha fazla görsel ya da video ekleyin.",
     "display_name": "ByteDance Seed",
@@ -2632,6 +2815,29 @@
       "prompt": {
         "name": "prompt",
         "tooltip": "Görsel oluşturmak veya düzenlemek için metin promptu."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "description": "Bir portreyi, kişinin ses kaydını konuşurken veya söylerken dudak senkronlu bir videosuna dönüştürür.",
+    "display_name": "ByteDance Konuşan Avatar",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_prompt": {
+        "name": "komut"
+      },
+      "model_seed": {
+        "name": "seed"
       }
     },
     "outputs": {
@@ -3477,7 +3683,8 @@
         "tooltip": "Renk dönüşümünün uygulanacağı görüntü(ler)."
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: Lab ortalamasını ve yayılımını eşleştirir. mkl_lab: Lab kovaryansını eşleştirir. histogram: RGB histogramlarını eşleştirir. wavelet: ince ayrıntıları koruyarak düşük frekansları referanstan alır. Referans olarak aynı resmi gerektirir (ör. yükseltmeden önceki girdi) ve source_stats'ı yok sayar."
       },
       "source_stats": {
         "name": "source_stats",
@@ -6282,6 +6489,10 @@
         "name": "dil",
         "tooltip": "ISO 639-1 dil ipucu (ör. 'en', 'zh'). Dil yine de otomatik algılanır."
       },
+      "model": {
+        "name": "model",
+        "tooltip": "Konuşmadan metne için kullanılacak model."
+      },
       "precise_timestamps": {
         "name": "precise_timestamps",
         "tooltip": "Kelime düzeyinde zaman damgalı segmentler döndürür."
@@ -6303,7 +6514,7 @@
     }
   },
   "FishAudioTextToSpeech": {
-    "description": "Metni konuşmaya dönüştürün. Metindeki duygu ipuçlarını (s2.1-pro'da [happy], [whispering]; s1'de (happy)), drama-3'te yalın dilli [directions] ve `<whisper>...</whisper>` sözcük etiketlerini ve birden fazla bağlı sesle {'@'}Voice1/{'@'}Voice2 etiketleri aracılığıyla çok konuşmacılı diyaloğu destekler.",
+    "description": "Metni konuşmaya dönüştürür. Metindeki duygu ipuçlarını (s2.1-pro'da [happy], [whispering]; s1'de (happy)), düz dildeki [yönergeleri] ve s3-pro ile drama-3'te `<whisper>...</whisper>` gibi kelime etiketlerini; ayrıca birden fazla bağlı sesle {'@'}Voice1/{'@'}Voice2 etiketleri aracılığıyla çok konuşmacılı diyaloğu destekler.",
     "display_name": "Fish Audio Metinden Konuşmaya",
     "inputs": {
       "control_after_generate": {
@@ -6318,12 +6529,6 @@
       },
       "model_speed": {
         "name": "hız"
-      },
-      "model_temperature": {
-        "name": "sıcaklık"
-      },
-      "model_top_p": {
-        "name": "top_p"
       },
       "model_volume": {
         "name": "ses seviyesi"
@@ -6486,6 +6691,60 @@
       },
       "width": {
         "name": "genişlik"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Flux31ImageNode": {
+    "description": "Bir komuttan FLUX 3.1 Image ile görüntü oluşturur veya en fazla 10 referans görüntüsünü düzenler ve birleştirir. Komutta referanslara image 1, image 2 vb. olarak başvurun.",
+    "display_name": "FLUX 3.1 Görüntü",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "en-boy_oranı",
+        "tooltip": "'auto', istemden seçim yapar veya tek bir başvuruyu izler; 'match image 1', görüntü 1'in kadrajını korur."
+      },
+      "bounding_boxes": {
+        "name": "sınırlayıcı_kutular",
+        "tooltip": "Nesneleri veya metni yerleştiren Create Bounding Boxes'tan isteğe bağlı kutular. Konumlar çıktı karesine göredir. Bir tıklama, karenin yaklaşık %10'u boyutunda bir nesneyi o noktaya yerleştirir."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "grounding": {
+        "name": "temellendirme",
+        "tooltip": "Modelin gerçekler ve referans görüntüleri için web'de arama yapmasına izin verin. 'auto', istem gerektirdiğinde arama yapar; 'force' ise her zaman yapar."
+      },
+      "images": {
+        "name": "görüntüler",
+        "tooltip": "İsteğe bağlı, en fazla 10 referans görüntüsü (mask ile 9). mask ve 'match image 1', image 1'e uygulanır."
+      },
+      "mask": {
+        "name": "mask",
+        "tooltip": "Görüntü 1'in beyaz alanları değişebilir, siyah alanları oldukları gibi kalır. Görüntü 1'in en-boy oranına sahip olmalıdır."
+      },
+      "mode": {
+        "name": "mod",
+        "tooltip": "quality metin, çok sayıda referans ve ince ayrıntıda daha iyidir; fast daha az maliyetlidir."
+      },
+      "prompt": {
+        "name": "komut",
+        "tooltip": "Ne oluşturulacağı veya yapılacak düzenleme. Referanslara image 1, image 2; kutulara ise <box_1>, <box_2> olarak başvurun."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "'match image 1', 4K'ye kadar görüntü 1'in boyutunu korur."
+      },
+      "safety_tolerance": {
+        "name": "güvenlik_toleransı",
+        "tooltip": "Moderasyon toleransı; 0 en katı ayardır."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
       }
     },
     "outputs": {
@@ -7987,6 +8246,97 @@
       },
       "model_video_processing": {
         "name": "video_processing"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToDialog": {
+    "description": "İki kişilik bir senaryoyu, Google'ın Gemini 3.8 TTS modelleriyle tek bir diyalog parçasına dönüştürün. Her tur için 'Name: text' biçiminde bir satır yazın.",
+    "display_name": "Google Gemini Metinden Diyaloğa",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite daha hızlı ve ucuzdur, ancak uzun Çince veya Japonca metinlerin sonunu atlayabilir ve uzun sayı listelerini yanlış okuyabilir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "speaker_1_language": {
+        "name": "konuşmacı_1_dili",
+        "tooltip": "Her ses başka dilleri konuşabilir; bu liste sesleri ana aksanlarına göre gruplar."
+      },
+      "speaker_1_language_voice": {
+        "name": "ses"
+      },
+      "speaker_1_name": {
+        "name": "konuşmacı_1_adı"
+      },
+      "speaker_1_style": {
+        "name": "konuşmacı_1_stili",
+        "tooltip": "Bir satır kendi (style) ayarını belirtmedikçe, bu konuşmacının tüm satırlarına uygulanır."
+      },
+      "speaker_2_language": {
+        "name": "konuşmacı_2_dili",
+        "tooltip": "Her ses başka dilleri konuşabilir; bu liste sesleri ana aksanlarına göre gruplar."
+      },
+      "speaker_2_language_voice": {
+        "name": "ses"
+      },
+      "speaker_2_name": {
+        "name": "konuşmacı_2_adı"
+      },
+      "speaker_2_style": {
+        "name": "konuşmacı_2_stili",
+        "tooltip": "Bir satır kendi (style) ayarını belirtmedikçe, bu konuşmacının tüm satırlarına uygulanır."
+      },
+      "text": {
+        "name": "metin",
+        "tooltip": "Aşağıdaki konuşmacı adlarını kullanarak, her tur için 'Name: text' biçiminde bir satır yazın; en fazla 5.000 karakter. 'Name (whispering): text', o satır için bir stil belirler. Adı olmayan satırlar önceki turu sürdürür."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "description": "Google'ın Gemini 3.8 TTS modelleriyle metni, dil ve aksana göre gruplandırılmış sesler kullanarak konuşmaya dönüştürün.",
+    "display_name": "Google Gemini Metinden Sese",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "language": {
+        "name": "dil",
+        "tooltip": "Her ses başka dilleri konuşabilir; bu liste sesleri ana aksanlarına göre gruplar."
+      },
+      "language_voice": {
+        "name": "ses"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite daha hızlı ve ucuzdur, ancak uzun Çince veya Japonca metinlerin sonunu atlayabilir ve uzun sayı listelerini yanlış okuyabilir."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "style": {
+        "name": "stil",
+        "tooltip": "Nasıl konuşulacağı, ör. 'warm and calm' veya 'whispering'. Sesin doğal anlatımı için boş bırakın."
+      },
+      "text": {
+        "name": "metin",
+        "tooltip": "5.000 karaktere kadar, kelime kelime seslendirilir. <laugh>, <sigh> veya <short pause> gibi etiketler uygulanır; 'cheerfully' gibi yönergeler style alanına yazılmalıdır, aksi hâlde sesli okunurlar."
       }
     },
     "outputs": {
@@ -10213,7 +10563,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "Görüntü Bulanıklaştırma",
+    "display_name": "Görüntüyü/Maskeyi Bulanıklaştır",
     "inputs": {
       "blur_radius": {
         "name": "bulanıklık_yarıçapı"
@@ -10227,6 +10577,7 @@
     },
     "outputs": {
       "0": {
+        "name": "bulanıklaştırılmış",
         "tooltip": null
       }
     }
@@ -10766,7 +11117,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "Görüntü Keskinleştir",
+    "display_name": "Görüntüyü/Maskeyi Keskinleştir",
     "inputs": {
       "alpha": {
         "name": "alfa"
@@ -10783,6 +11134,7 @@
     },
     "outputs": {
       "0": {
+        "name": "keskinleştirilmiş",
         "tooltip": null
       }
     }
@@ -14288,6 +14640,32 @@
       }
     }
   },
+  "LtxApiVideoCompositing": {
+    "description": "Görüntülerin üzerine yerleştirilmiş bir öğeyi çekime uyumlu hâle getirin: LTX ışığını ve rengini eşleştirir, kenarları yumuşatır, temas gölgeleri ve yansımalar ekler. Boyutu, kare hızını, kare sayısını ve sesi korur.",
+    "display_name": "LTX Video Kompozitleme",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "İsteğe bağlıdır. Tamamlanmış çekimi açıklayın: yapıştırılmış öğe ve konumu, ışığın geldiği yer ile istediğiniz gölgeler veya yansımalar. Başka bir nesne ya da konum belirtmek, LTX'in bir tane eklemesini sağlar."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen seed; gerçek sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Kaba kompozit: öğe görüntülerin üzerine zaten yerleştirilmiş olmalıdır. 20 ila 60 fps, en fazla 20 saniye, her iki yönde de en az 448x256 ve en fazla 3840x2176. 1080p'de en fazla 761 kare, 1440p'de 417 kare ve 4K'da 185 kare."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoReframe": {
     "description": "Bir videoyu yeni bir çözünürlüğe ve en-boy oranına yeniden çerçeveleyin. Orijinal videonun dışındaki alanlar, onunla uyumlu olacak şekilde oluşturulur.",
     "display_name": "LTX Video Reframe",
@@ -14331,6 +14709,43 @@
       "video": {
         "name": "video",
         "tooltip": "Her iki yönde de en çok 3840x2160. 1080p'de en fazla 273 kare, 1440p'de 193 kare ve 4K'da 65 kare."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoShotEdit": {
+    "description": "Düzenlenmiş karelerden bir çekimi düzenleyin: LTX, durağan görüntülerde gösterilen değişikliği (yeniden renklendirme, kaldırma, değiştirme, ekleme, yeniden ışıklandırma, yeniden stil verme) klibin tamamına uygular. Boyutu, kare hızını, kare sayısını ve sesi korur.",
+    "display_name": "LTX Video Çekim Düzenleme",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "Düzenlemenin klip boyunca ne kadar güçlü korunacağı. Yaklaşık 0,85'in altında düzenlemeler kaynağa doğru solmaya başlar; yeniden ışıklandırma veya yeniden stil verme soluyorsa değeri artırın."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "Düzenlemeyi açıklayın. Sonucu durağan görüntüler belirler; düzenlemeyi gösterdiklerinde varsayılan ayar çalışır."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Düğümün yeniden çalıştırılıp çalıştırılmayacağını belirleyen seed; gerçek sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "stills": {
+        "name": "durağan görüntüler",
+        "tooltip": "Klibe sabitlenecek düzenlenmiş durağan görüntü sayısı. Sürekli bir çekim için 0. karede bir tane yeterlidir; her kesmeden hemen sonra ve bir kaydırma yeni içerik ortaya çıkardığında bir tane ekleyin."
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "20 ila 30 fps, en fazla 241 kare, her iki yönde de en fazla 1920x1080."
       }
     },
     "outputs": {
@@ -15515,7 +15930,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Ultra geçişinin çözünürlüğü: 2k, en ince yüzey ayrıntıları için 2048³; 4k ise 4096³ olarak çalıştırır. 4k, meshy-7.1 veya daha yenisini gerektirir. Yalnızca ultra_mode etkinleştirildiğinde kullanılır."
+        "tooltip": "Ultra geçişin çözünürlüğü: 2k, en ince yüzey ayrıntıları için bunu 2048³'te; 4k ise 4096³'te çalıştırır. 4k, meshy-7.5, meshy-7.1 veya latest gerektirir. Yalnızca ultra_mode etkin olduğunda kullanılır."
       }
     },
     "outputs": {
@@ -15722,7 +16137,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "Daha ince yüzey ayrıntılarına sahip, daha yüksek doğruluklu geometri için 2048³ çözünürlükte ek bir iyileştirme geçişi çalıştırın."
+        "tooltip": "Daha ince yüzey ayrıntılarına sahip, daha yüksek kaliteli geometri için ek bir iyileştirme geçişi çalıştırın."
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "Ultra geçişinin çözünürlüğü: En ince yüzey ayrıntısı için 2k, 2048³'te; 4k ise 4096³'te çalışır. 4k, meshy-7.5 veya daha yenisini gerektirir. Yalnızca ultra_mode etkin olduğunda kullanılır."
       }
     },
     "outputs": {
@@ -15867,7 +16286,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Ultra geçişinin çözünürlüğü: 2k, en ince yüzey ayrıntıları için 2048³; 4k ise 4096³ olarak çalıştırır. 4k, meshy-7.1 veya daha yenisini gerektirir. Yalnızca ultra_mode etkinleştirildiğinde kullanılır."
+        "tooltip": "Ultra geçişinin çözünürlüğü: En ince yüzey ayrıntısı için 2k, 2048³'te; 4k ise 4096³'te çalışır. 4k, meshy-7.5, meshy-7.1 veya daha yenisini gerektirir. Yalnızca ultra_mode etkin olduğunda kullanılır."
       }
     },
     "outputs": {
@@ -16180,6 +16599,10 @@
     "description": "MiniMax H3 için bağlam pencerelerini ayarlayın. Video ve sesi senkronize tutmak için pencereler modelin 17 karelik parçalarında başlar.",
     "display_name": "MiniMax H3 Bağlam Pencereleri",
     "inputs": {
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "Sıralı adımlar sırasında her pencerenin sabit tuttuğu, önceki pencerenin sonundaki kareler. 17*n + 5 olmalıdır; overlap değerine eşit veya daha yüksek değerler, overlap'in tamamını korur."
+      },
       "context_length": {
         "name": "context_length",
         "tooltip": "Gerçek kareler cinsinden bağlam penceresinin uzunluğu. 17*n + 5 olmalıdır."
@@ -16199,6 +16622,10 @@
       "model": {
         "name": "model",
         "tooltip": "Örnekleme sırasında bağlam pencerelerinin uygulanacağı model."
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "Birleşik bitirişten önce pencere pencere örneklenen adımlar; her pencere bir öncekinin sonundan devam eder. Uzun metinden videoya çekimlerin sürekliliğini korur ve FreeNoise'un yerini alır; 0, her adımı birlikte örnekler."
       },
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
@@ -20192,11 +20619,11 @@
       },
       "custom_height": {
         "name": "özel_yükseklik",
-        "tooltip": "`boyut` 'Özel' olarak ayarlandığında kullanılır. Yalnızca 16'nın katı olmalıdır (yalnızca GPT Image 2 için)."
+        "tooltip": "Yalnızca `size`, 'Custom' olduğunda kullanılır. 16'nın katı olmalıdır."
       },
       "custom_width": {
         "name": "özel_genişlik",
-        "tooltip": "`boyut` 'Özel' olarak ayarlandığında kullanılır. Yalnızca 16'nın katı olmalıdır (yalnızca GPT Image 2 için)."
+        "tooltip": "Yalnızca `size`, 'Custom' olduğunda kullanılır. 16'nın katı olmalıdır."
       },
       "image": {
         "name": "görüntü",
@@ -20227,7 +20654,7 @@
       },
       "size": {
         "name": "boyut",
-        "tooltip": "Görüntü boyutu"
+        "tooltip": "Görüntü boyutu. Özel genişlik ve yüksekliği kullanmak için 'Custom' seçeneğini belirleyin."
       }
     },
     "outputs": {
@@ -20420,6 +20847,25 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "OpenModelState": {
+    "description": "models/model_states içinden bir model durumu yükler veya yeni bir durum başlatır.",
+    "display_name": "Model Durumunu Yükle veya Oluştur",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "load state mevcut bir durumu sürdürür veya yoksa boş başlar. create state her zaman boş başlar ve varsa mevcut durumun üzerine yazar."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
         "tooltip": null
       }
     }
@@ -23623,6 +24069,10 @@
       "image": {
         "name": "görsel",
         "tooltip": "Arka planı kaldırılacak giriş görseli"
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Çıkarımdan önce görüntünün yeniden boyutlandırıldığı kare boyut. Modelin eğitildiği boyutu kullanın; örneğin BiRefNet için 1024, BiRefNet_HR için 2048."
       }
     },
     "outputs": {
@@ -24543,74 +24993,6 @@
       "video": {
         "name": "video",
         "tooltip": "Düzenlenecek giriş videosu. 2-30 saniye uzunluğunda ve en fazla 30 fps olmalıdır."
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayFirstLastFrameNode": {
-    "description": "İlk ve son anahtar kareleri yükleyin, bir prompt taslağı oluşturun ve video üretin. Son karenin İlk kareden tamamen farklı olduğu durumlar gibi daha karmaşık geçişler, daha uzun 10 saniyelik süreden faydalanabilir. Bu, üretimin iki girdi arasında daha pürüzsüz geçiş yapması için daha fazla zaman tanır. Başlamadan önce, girdi seçimlerinizin üretiminizi başarıya ulaştıracağından emin olmak için bu en iyi uygulamaları gözden geçirin: https://help.runwayml.com/hc/en-us/articles/34170748696595-Creating-with-Keyframes-on-Gen-3.",
-    "display_name": "Runway İlk-Son-Kare'den Videoya",
-    "inputs": {
-      "control_after_generate": {
-        "name": "üretim sonrası kontrol"
-      },
-      "duration": {
-        "name": "süre"
-      },
-      "end_frame": {
-        "name": "bitiş_karesi",
-        "tooltip": "Video için kullanılacak bitiş karesi. Sadece gen3a_turbo için desteklenir."
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Üretim için metin prompt'u"
-      },
-      "ratio": {
-        "name": "oran"
-      },
-      "seed": {
-        "name": "tohum",
-        "tooltip": "Üretim için rastgele tohum değeri"
-      },
-      "start_frame": {
-        "name": "başlangıç_karesi",
-        "tooltip": "Video için kullanılacak başlangıç karesi"
-      }
-    },
-    "outputs": {
-      "0": {
-        "tooltip": null
-      }
-    }
-  },
-  "RunwayImageToVideoNodeGen3a": {
-    "description": "Gen3a Turbo modelini kullanarak tek bir başlangıç karesinden video üretin. Başlamadan önce, girdi seçimlerinizin üretiminizi başarıya ulaştıracağından emin olmak için bu en iyi uygulamaları gözden geçirin: https://help.runwayml.com/hc/en-us/articles/33927968552339-Creating-with-Act-One-on-Gen-3-Alpha-and-Turbo.",
-    "display_name": "Runway Görüntüden Videoya (Gen3a Turbo)",
-    "inputs": {
-      "control_after_generate": {
-        "name": "üretim sonrası kontrol"
-      },
-      "duration": {
-        "name": "süre"
-      },
-      "prompt": {
-        "name": "prompt",
-        "tooltip": "Üretim için metin prompt'u"
-      },
-      "ratio": {
-        "name": "oran"
-      },
-      "seed": {
-        "name": "tohum",
-        "tooltip": "Üretim için rastgele tohum değeri"
-      },
-      "start_frame": {
-        "name": "başlangıç_karesi",
-        "tooltip": "Video için kullanılacak başlangıç karesi"
       }
     },
     "outputs": {
@@ -26097,6 +26479,24 @@
       "steps": {
         "name": "steps",
         "tooltip": "İsteğe bağlı: LoRA'nın eğitildiği adım sayısı, kaydedilen dosyanın adında kullanılır."
+      }
+    }
+  },
+  "SaveModelState": {
+    "description": "Bir model durumunu models/model_states konumuna yazar ve .safetensors uzantısını otomatik olarak ekler.",
+    "display_name": "Model Durumunu Kaydet",
+    "inputs": {
+      "filename": {
+        "name": "filename"
+      },
+      "model_state": {
+        "name": "model_state"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_state",
+        "tooltip": "Zincirleme veya bir döngüyü sonlandırmak için kaydedilmiş durum."
       }
     }
   },
@@ -27739,7 +28139,7 @@
   },
   "Tencent3DPartNode": {
     "description": "Model yapısına göre otomatik olarak bileşen tanımlama ve oluşturma işlemlerini gerçekleştirir.",
-    "display_name": "Hunyuan3D: 3D Parça",
+    "display_name": "Hy3D: 3D Parça",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturduktan sonra kontrol et"
@@ -27762,7 +28162,7 @@
   },
   "Tencent3DTextureEditNode": {
     "description": "3D modeli girdikten sonra, 3D modelin dokusunu yeniden çiz.",
-    "display_name": "Hunyuan3D: 3D Doku Düzenleme",
+    "display_name": "Hy3D: 3D Doku Düzenleme",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturduktan sonra kontrol et"
@@ -27791,6 +28191,137 @@
       },
       "2": {
         "name": "doku_görseli",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hy3D 3.6: Görüntü(ler)den Modele",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Yaklaşık hedeftir; sonuç farklı olabilir."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry, yalnızca GLB olarak dokusuz bir mesh döndürür."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "doku_çözünürlüğü"
+      },
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Önden görünüm."
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını kontrol eder; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "doku_görüntüsü",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metaliklik",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "pürüzlülük",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hy3D 3.6: Metinden Modele",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra denetle"
+      },
+      "face_count": {
+        "name": "yüz_sayısı",
+        "tooltip": "Yaklaşık hedeftir; sonuç farklı olabilir."
+      },
+      "generate_type": {
+        "name": "oluşturma_türü",
+        "tooltip": "Geometri, yalnızca GLB olarak dokusuz bir mesh döndürür."
+      },
+      "generate_type_bake_lighting": {
+        "name": "aydınlatmayı_işle"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "doku_çözünürlüğü"
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "En fazla 1024 karakter."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      },
+      "style": {
+        "name": "stil",
+        "tooltip": "qinghuaci, mavi-beyaz porselendir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "doku_görüntüsü",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metaliklik",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "pürüzlülük",
         "tooltip": null
       }
     }
@@ -27831,7 +28362,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D: Görsel(ler)den Modele (Pro)",
+    "display_name": "Hy3D: Görüntü(ler)den Modele",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
@@ -27899,7 +28430,7 @@
   },
   "TencentModelTo3DUVNode": {
     "description": "Bir 3D model üzerinde UV açılımı yaparak UV doku oluşturur. Girdi modelinin 30000'den az yüzü olmalıdır.",
-    "display_name": "Hunyuan3D: Modelden UV'ye",
+    "display_name": "Hy3D: Modelden UV'ye",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturduktan sonra kontrol et"
@@ -27930,7 +28461,7 @@
   },
   "TencentSmartTopologyNode": {
     "description": "Bir 3D model üzerinde akıllı retopoloji uygular. GLB/OBJ formatlarını destekler; maksimum 200MB; yüksek poligonlu modeller için önerilir.",
-    "display_name": "Hunyuan3D: Akıllı Topoloji",
+    "display_name": "Hy3D: Akıllı Topoloji",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturduktan sonra kontrol et"
@@ -27960,7 +28491,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D: Metinden Modele (Pro)",
+    "display_name": "Hy3D: Metinden Modele",
     "inputs": {
       "control_after_generate": {
         "name": "oluşturma sonrası kontrol"
@@ -28452,6 +28983,10 @@
       "max_length": {
         "name": "maks_uzunluk"
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Bu model durumundaki konuşmayı sürdürür ve bu turla genişletir. İstem tek bir metin turu olmalıdır."
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "Kontrol noktasının çoklu belirteç tahmini başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği belirler. Örneklenen çıktı doğru dağılımı korur ancak aynı seed için MTP olmayan çıktından farklıdır."
@@ -28508,6 +29043,10 @@
       "1": {
         "name": "düşünme",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "Bu turla genişletilmiş giriş durumunun bir kopyasıdır; giriş olduğu gibi bırakılır."
       }
     }
   },
@@ -28600,6 +29139,10 @@
       "max_length": {
         "name": "max_length"
       },
+      "model_state": {
+        "name": "model_state",
+        "tooltip": "Bu model durumundaki konuşmayı sürdürür ve bu turla genişletir. İstem tek bir metin turu olmalıdır."
+      },
       "mtp": {
         "name": "mtp",
         "tooltip": "Kontrol noktasının multi-token-prediction başlığıyla spekülatif kod çözme. MTP ağırlıkları olmadan etkisi yoktur. auto, taslak derinliğini ve genişliğini gözlemlenen belirteç eşleşmelerine ve yürütme maliyetine göre uyarlar; 2-5 sabit bir taslak derinliği belirler; tree modları hem genişliği hem de derinliği sabitler. Örneklenmiş çıktı doğru dağılımını korur, ancak aynı tohum için MTP olmayan çıktıdan farklıdır."
@@ -28655,6 +29198,10 @@
       "1": {
         "name": "Düşünme",
         "tooltip": null
+      },
+      "2": {
+        "name": "model_state",
+        "tooltip": "Bu turla genişletilmiş giriş durumunun bir kopyasıdır; giriş olduğu gibi bırakılır."
       }
     }
   },
@@ -29416,7 +29963,7 @@
       },
       "face_limit": {
         "name": "yüz_sınırı",
-        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.x standardında yaklaşık 1,4 milyon yüz, ayrıntılı modda 2 milyon). Tripo, dörtgen meshleri sessizce 150.000 ile sınırlar."
+        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.1'de yaklaşık 1,4M yüz, v3.5'te 1,9M yüz; ayrıntılı geometriyle 2M ve 4,7M). Tripo, dörtgen ağları sessizce 150.000 ile sınırlar."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29463,6 +30010,10 @@
       },
       "texture_seed": {
         "name": "doku_tohumu"
+      },
+      "upscale": {
+        "name": "yükseltme",
+        "tooltip": "Girdi görüntüsünü oluşturmadan önce yükseltir (Metinden Modele için oluşturulan konsept görüntüsünü). Yaklaşık 256 px altındaki görüntüler için büyük kazanç sağlar, üzerindekiler için azdır. Yalnızca model_version v3.5-20261108 ile kullanılabilir."
       }
     },
     "outputs": {
@@ -29493,7 +30044,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.x standardında yaklaşık 1,4 milyon yüz, ayrıntılı modda 2 milyon). Tripo, dörtgen meshleri sessizce 150.000 ile sınırlar."
+        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.1'de yaklaşık 1,4M yüz, v3.5'te 1,9M yüz; ayrıntılı geometriyle 2M ve 4,7M). Tripo, dörtgen ağları sessizce 150.000 ile sınırlar."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29536,6 +30087,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "yükseltme",
+        "tooltip": "Girdi görüntüsünü oluşturmadan önce yükseltir (Metinden Modele için oluşturulan konsept görüntüsünü). Yaklaşık 256 px altındaki görüntüler için büyük kazanç sağlar, üzerindekiler için azdır. Yalnızca model_version v3.5-20261108 ile kullanılabilir."
       }
     },
     "outputs": {
@@ -29585,7 +30140,7 @@
     }
   },
   "TripoImportModelNode": {
-    "description": "Harici bir 3D modeli (ör. Rodin, Hunyuan3D veya yerel bir dosyadan) Tripo'ya aktararak Tripo'nun son işlem düğümleriyle kullanın: Texture, Rig, Convert. GLB önerilir: dokular yalnızca dosyaya gömülü olduğunda aktarımda korunur. Aktarılan bir modelin dokulandırılması için bir doku istemi gerektiğini unutmayın.",
+    "description": "Haricî bir 3D modeli (ör. Rodin, Hy3D veya yerel bir dosyadan) Tripo'ya içe aktararak Tripo'nun son işleme düğümleriyle kullanın: Doku, Rig, Dönüştür. GLB önerilir: dokular, yalnızca dosyaya gömülü olduklarında içe aktarmada korunur. İçe aktarılmış bir modeli dokulandırmanın doku istemi gerektirdiğini unutmayın.",
     "display_name": "Tripo: Model İçe Aktar",
     "inputs": {
       "model_3d": {
@@ -29636,7 +30191,7 @@
       },
       "face_limit": {
         "name": "yüz_sınırı",
-        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.x standardında yaklaşık 1,4 milyon yüz, ayrıntılı modda 2 milyon). Tripo, dörtgen meshleri sessizce 150.000 ile sınırlar."
+        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.1'de yaklaşık 1,4M yüz, v3.5'te 1,9M yüz; ayrıntılı geometriyle 2M ve 4,7M). Tripo, dörtgen ağları sessizce 150.000 ile sınırlar."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29688,6 +30243,10 @@
       },
       "texture_seed": {
         "name": "doku_tohumu"
+      },
+      "upscale": {
+        "name": "yükseltme",
+        "tooltip": "Girdi görüntüsünü oluşturmadan önce yükseltir (Metinden Modele için oluşturulan konsept görüntüsünü). Yaklaşık 256 px altındaki görüntüler için büyük kazanç sağlar, üzerindekiler için azdır. Yalnızca model_version v3.5-20261108 ile kullanılabilir."
       }
     },
     "outputs": {
@@ -30408,7 +30967,7 @@
       },
       "face_limit": {
         "name": "yüz_sınırı",
-        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.x standardında yaklaşık 1,4 milyon yüz, ayrıntılı modda 2 milyon). Tripo, dörtgen meshleri sessizce 150.000 ile sınırlar."
+        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.1'de yaklaşık 1,4M yüz, v3.5'te 1,9M yüz; ayrıntılı geometriyle 2M ve 4,7M). Tripo, dörtgen ağları sessizce 150.000 ile sınırlar."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30455,6 +31014,10 @@
       },
       "texture_seed": {
         "name": "doku_tohumu"
+      },
+      "upscale": {
+        "name": "yükseltme",
+        "tooltip": "Girdi görüntüsünü oluşturmadan önce yükseltir (Metinden Modele için oluşturulan konsept görüntüsünü). Yaklaşık 256 px altındaki görüntüler için büyük kazanç sağlar, üzerindekiler için azdır. Yalnızca model_version v3.5-20261108 ile kullanılabilir."
       }
     },
     "outputs": {
@@ -30485,7 +31048,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.x standardında yaklaşık 1,4 milyon yüz, ayrıntılı modda 2 milyon). Tripo, dörtgen meshleri sessizce 150.000 ile sınırlar."
+        "tooltip": "Maksimum yüz sayısı. -1, Tripo'nun uyarlanabilir şekilde seçim yapmasına izin verir (v3.1'de yaklaşık 1,4M yüz, v3.5'te 1,9M yüz; ayrıntılı geometriyle 2M ve 4,7M). Tripo, dörtgen ağları sessizce 150.000 ile sınırlar."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30528,6 +31091,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "yükseltme",
+        "tooltip": "Girdi görüntüsünü oluşturmadan önce yükseltir (Metinden Modele için oluşturulan konsept görüntüsünü). Yaklaşık 256 px altındaki görüntüler için büyük kazanç sağlar, üzerindekiler için azdır. Yalnızca model_version v3.5-20261108 ile kullanılabilir."
       }
     },
     "outputs": {
@@ -31556,6 +32123,40 @@
       }
     }
   },
+  "VeedFabricH3Node": {
+    "description": "Sabit bir görüntüyü ve konuşma kaydını VEED Fabric H3 ile konuşan, dudak senkronlu bir videoya dönüştürün. İstem; jestleri, nesneleri, duyguyu ve kamera hareketini yönlendirebilir; video ses kadar uzun olur.",
+    "display_name": "VEED Fabric H3",
+    "inputs": {
+      "audio": {
+        "name": "ses",
+        "tooltip": "Dudak senkronizasyonu yapılacak, 1 ila 14 saniye uzunluğunda konuşma. Video uzunluğunu belirler."
+      },
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Yüzün açıkça göründüğü görüntü. Video en-boy oranını korur."
+      },
+      "prompt": {
+        "name": "istem",
+        "tooltip": "İsteğe bağlıdır. Görmek istediğiniz şeyleri açıklayın: jestler, nesneler, duygu ve tek bir kamera hareketi; ör. 'Kupayı kaldırır, bir yudum alır, sonra konuşmaya devam eder. Sabit kamera.' Konuşulan kelimeleri yazmayın."
+      },
+      "resolution": {
+        "name": "çözünürlük",
+        "tooltip": "Videonun kısa kenarı. Model 768p oluşturur; 1080p ve 2k bundan yükseltilir."
+      },
+      "seed": {
+        "name": "tohum",
+        "tooltip": "Tohum, düğümün yeniden çalışıp çalışmayacağını kontrol eder; sonuçlar tohumdan bağımsız olarak deterministik değildir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "VeedFabricNode": {
     "description": "Sabit bir görüntüyü ve konuşma parçasını VEED Fabric ile konuşan, dudak senkronlu bir videoya dönüştürün. Fotoğraflar, illüstrasyonlar ve maskotlarla çalışır; video sesle aynı uzunlukta olur.",
     "display_name": "VEED Fabric 1.0",
@@ -32532,6 +33133,103 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "description": "Videodaki kişileri, Viggle Remake kullanarak görüntülerdeki karakterlerle değiştirin; videonun hareketini, kamerasını, zamanlamasını ve sesini korur. Maliyet, yönlendirici videonun süresine göre artar.",
+    "display_name": "Viggle Remake",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturma sonrası kontrol"
+      },
+      "mode": {
+        "name": "mod",
+        "tooltip": "planner önce düzenlemeyi planlar, yaklaşık 736p. normal en ucuzudur: 480p, tek karakter ve sahneyi yeniden biçimlendirebilir. agent, bir yapay zekâ aracısının tüm düzenlemeyi yapmasına izin verir, yaklaşık 736p'dir ve 60 sn'ye kadar videoları kabul eder."
+      },
+      "mode_seed": {
+        "name": "tohum"
+      },
+      "mode_targets": {
+        "name": "hedefler"
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "En fazla 100 MB olan yönlendirici video: normal ve planner için 5-16 sn, agent için 5-60 sn. Çıktı 24 fps'dir."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "description": "Videodaki ana kişiyi, Viggle kullanarak bir görüntüdeki karakterle değiştirin ve videonun hareketini koruyun. Maliyet, çıktı süresine göre artar.",
+    "display_name": "Viggle Video Remix",
+    "inputs": {
+      "background": {
+        "name": "arka plan",
+        "tooltip": "original videonun sahnesini korur; solid, karakterin arkasını düz bir renge boyar."
+      },
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Videodaki ana kişinin yerini alan karakter. Bir görüntü."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "V4, karakterin oranlarını ve ayrıntılarını korur; V3, karakteri insan oranlarına doğru inceltir."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Hareket kaynağı. Yalnızca ana (önde, ortada) kişi değiştirilir; diğerleri kalır. 0,5-90 sn., en fazla 100 MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "description": "Viggle kullanarak bir videodaki ana kişiyi bir görüntüdeki karakterle değiştirir ve kareleri karakterin mask'iyle birlikte döndürür. Şeffaf video yazmak için Join Image with Alpha ve Save WEBM kullanın. Maliyet, çıktı süresine göre artar.",
+    "display_name": "Viggle Video Remix (Şeffaf)",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "image": {
+        "name": "görüntü",
+        "tooltip": "Videodaki ana kişinin yerini alan karakter. Bir görüntü."
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "V4, karakterin oranlarını ve ayrıntılarını korur; V3, karakteri insan oranlarına doğru inceltir."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed, düğümün yeniden çalıştırılıp çalıştırılmayacağını denetler; sonuçlar seed'den bağımsız olarak deterministik değildir."
+      },
+      "video": {
+        "name": "video",
+        "tooltip": "Hareket kaynağı. Yalnızca ana (önde, ortada) kişi değiştirilir; diğerleri kalır. 0,5-60 sn., en fazla 100 MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "görüntüler",
+        "tooltip": "25 fps'de kareler."
+      },
+      "1": {
+        "name": "mask",
+        "tooltip": "Arka planın olduğu yerde 1. Şeffaf video için Join Image with Alpha ve Save WEBM kullanın; Image Composite Masked'den önce Invert Mask ekleyin."
       }
     }
   },

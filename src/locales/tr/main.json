@@ -3,6 +3,8 @@
     "dockToTop": "Üste sabitle",
     "feedback": "Geri bildirim",
     "feedbackTooltip": "Geri bildirim",
+    "freeTierMaxDuration": "Her biri en fazla @:subscription.maxDuration.free",
+    "freeTierMaxDurationHint": "Her çalıştırma @:subscription.maxDuration.free sonrasında durur ve yine de çalıştırma olarak sayılır",
     "freeTierPartner": "Partner düğümleri için ücretli plan gerekir",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} kullanım kaldı",
     "partnerRunGate": {
@@ -12,6 +14,10 @@
     "shareTooltip": "İş akışını paylaş"
   },
   "addCreditsDialog": {
+    "amountAboveMax": {
+      "body": "Herhangi bir ücret alınmadı. Daha düşük bir tutar seçin veya limitinizi artırmak için destek ekibiyle iletişime geçin.",
+      "title": "Bu tutar, çalışma alanınızın bakiye yükleme limitinin üzerinde."
+    },
     "amountError": {
       "above_max": "En yüksek yükleme tutarı {amount}. Daha fazlasını başka bir yüklemeyle ekleyin.",
       "below_min": "Minimum tutar {amount}.",
@@ -146,6 +152,7 @@
     "addToPrompt": "İsteme ekle",
     "agentCostNotice": "Comfy Agent, çalışma alanı kredilerinizi kullanır. Maliyetler modele ve isteğe göre değişir.",
     "agentCostNoticeLabel": "Aracı maliyet bildirimi",
+    "ambiguousWorkflowTarget": "Bu sekme benzersiz bir bulut iş akışıyla eşleştirilemiyor. Aynı adlı iş akışlarını veya sekmeleri yeniden adlandırın, ardından tekrar deneyin.",
     "askUnavailable": "Ajan, bu panelin gösteremediği bir adımı bekliyor.",
     "askUser": {
       "answerRejected": "Ajan bu yanıtı kabul edemedi. Seçimlerinizi değiştirin veya turu durdurun.",
@@ -185,7 +192,6 @@
     "canvasIsEmptyAfterTurn": "Bu tuval boş — buna hiçbir şey eklenmedi. Burada henüz çalıştırılacak, kaydedilecek veya dışa aktarılacak bir şey yok.",
     "canvasNotReadyForSend": "Bu sekmenin tuvali henüz hazır değil, bu nedenle mesajınız gönderilmedi. Biraz sonra tekrar deneyin.",
     "chatOptions": "Sohbet seçenekleri",
-    "chooseWorkflow": "Bir iş akışı seçin",
     "close": "Kapat",
     "coachBody": "Fikirlerinizi açıklayın, ondan iş akışları oluşturmasını ve çalıştırmasını isteyin. Tuvalinizi ve dosyalarınızı görür.",
     "coachHistoryBody": "Önceki sohbetler burada kaydedilir. İncelemek veya araçla çalışmaya devam etmek için birini açın.",
@@ -195,6 +201,9 @@
     "coachTitle": "Comfy Agent'inizle tanışın",
     "coachWorkflowBody": "Her iş akışı sekmesinin kendi sohbetleri vardır. Sekmeler arasında geçiş yapmak, o sekmenin sohbetine geçer.",
     "coachWorkflowTitle": "Aracı aynı anda yalnızca bir iş akışını düzenler",
+    "comfySkills": "Comfy becerileri",
+    "comfySkillsLoadError": "Comfy becerileri yüklenemedi. Tekrar deneyin.",
+    "comfySkillsLoading": "Comfy becerileri yükleniyor…",
     "consent": {
       "accept": "Comfy Agent'ı kullanmaya başla",
       "agreeAndContinue": "Kabul et ve oturum açarak devam et",
@@ -206,6 +215,7 @@
       "errorTitle": "Comfy Agent başlatılamadı",
       "loadError": "Agent tercihiniz yüklenemedi. Tekrar deneyin.",
       "loadErrorTitle": "Agent ayarlarınız yüklenemedi",
+      "paidBadge": "Ücretli özellik · kredi kullanır",
       "readDocs": "Belgeleri okuyun",
       "reject": "Şimdilik atla",
       "saveError": "Tercihiniz kaydedilemedi. Tekrar deneyin.",
@@ -234,6 +244,7 @@
       "retired": "Bu istek artık burada açık değil.",
       "unconfirmed": "Yanıtınızı doğrulayamadık. Yeniden denemeden önce tuvali kontrol edin."
     },
+    "deleteFailed": "Sohbet silinemedi",
     "deleteSkillMessage": "\"{name}\" silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
     "deleteSkillTitle": "Beceriyi sil",
     "diagnosticReport": {
@@ -272,6 +283,29 @@
     "entryButton": "Aracı",
     "entryFailed": "Ajan kullanılamıyor",
     "entryFailedReason": "ComfyUI ajanı başlatamadı: {reason}",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "Bu indirme neden başarısız oldu? | Bu indirmeler neden başarısız oldu?"
+      },
+      "job_failure": {
+        "ask": "Bu neden başarısız oldu?",
+        "label": "Başarısız iş"
+      },
+      "model_search": {
+        "ask": "Bu modeli bul ve indir.",
+        "askCloud": "Kullanabileceğim benzer bir model bul."
+      },
+      "node_search": {
+        "ask": "Bunun için düğüm paketini bul ve yükle.",
+        "askCloud": "Burada kullanabileceğim bir alternatif bul."
+      },
+      "template_search": {
+        "ask": "Bunun için bir iş akışı bulmama veya oluşturmama yardım et."
+      },
+      "workflow_issues": {
+        "ask": "Bu sorunu düzelt. | Bu sorunları düzelt."
+      }
+    },
     "entryStarting": "Ajan başlatılıyor…",
     "entryStartingReason": "ComfyUI ajanı başlatıyor: {reason}",
     "errorContext": {
@@ -289,6 +323,7 @@
     },
     "feedbackCaption": "Geri bildirim paylaşın",
     "firstChatFreeNotice": "İlk sohbetinizi ücretsiz deneyin!",
+    "fixIssuesPrompt": "Bu iş akışındaki {count} sorunu düzelt | Bu iş akışındaki {count} sorunu düzelt",
     "focusNode": "Tuvalde göster",
     "focusNodeLabel": "{node} öğesini tuvalde göster",
     "followedChatOpenFailed": "{workflowName} için sohbet açılamadı.",
@@ -314,7 +349,21 @@
     "maximize": "Paneli büyüt",
     "mention": "Bir düğümden bahset",
     "minimize": "Paneli küçült",
+    "model": "Model",
     "modelAuto": "Otomatik",
+    "modelGroupModels": "Modeller",
+    "modelGroupRecommended": "Önerilen",
+    "modelOptionDefault": "Varsayılan",
+    "modelOptionDefaultDescription": "Önerilen, yüksek zekâ",
+    "modelOptionFast": "Hızlı",
+    "modelOptionFastDescription": "%90 daha ucuz",
+    "modelRunControlTooltip": "Model ve çalıştırma izinleri",
+    "modelRunModeAsk": "Önce sor",
+    "modelRunModeAskDescription": "Her iş akışı çalıştırmasını onayla",
+    "modelRunModeAuto": "Otomatik çalıştır",
+    "modelRunModeAutoDescription": "İş akışlarını sormadan çalıştırır",
+    "modelSaveFailed": "Model seçimi kaydedilemedi. Lütfen tekrar deneyin.",
+    "modelSelectionDisabled": "Model seçimi şu anda kullanılamıyor.",
     "newChat": "Yeni sohbet",
     "newChatTitle": "Adsız",
     "noNodesToMention": "Bu iş akışında düğüm yok",
@@ -323,6 +372,38 @@
     "noSkillsHint": "Ajana sürekli tekrarladığınız bir tercihi öğretmek için bir tane ekleyin.",
     "noSkillsYet": "Henüz beceri yok",
     "noWorkflowsToReference": "Referans alınabilecek iş akışı yok",
+    "nodeAsk": {
+      "busy": "Comfy Agent hâlâ çalışıyor. İşini bitirdiğinde sorunuzu gönderin.",
+      "button": "Ajana sor",
+      "examplePrompts": "Örnek istemler",
+      "examples": {
+        "animate": "Bunu canlandır",
+        "buildAround": "Bunun etrafında bir iş akışı oluştur",
+        "combine": "Bunları tek bir iş akışında birleştir",
+        "describeResult": "Bu sonucu açıkla",
+        "editImage": "Bu görseli düzenle",
+        "explainGroup": "Bu grubu açıkla",
+        "explainSettings": "Bu ayarları açıkla",
+        "fixError": "Bu hatayı düzelt",
+        "howConnect": "Bunlar nasıl bağlanır?",
+        "improvePrompt": "Bu istemi iyileştir",
+        "looksOff": "Neden garip görünüyor?",
+        "makeSharper": "Bunu daha keskin yap",
+        "moreCinematic": "Bunu daha sinematik yap",
+        "rightModel": "Bu benim için doğru model mi?",
+        "shorten": "Bunu kısalt",
+        "suggestSettings": "Daha iyi ayarlar öner",
+        "upscale": "Bunu büyüt",
+        "whatCanIDo": "Bu modelle ne yapabilirim?",
+        "whatDoesNode": "Bu düğüm ne yapar?",
+        "whatMissing": "Neyi eksik yapıyorum?",
+        "whyFailing": "Bu neden başarısız oluyor?"
+      },
+      "notSent": "Sohbette zaten bir taslağınız olduğu için sorunuz gönderilmedi.",
+      "placeholder": "Seçili düğümler hakkında sor",
+      "send": "Gönder",
+      "workflowChanged": "Bu düğümleri içeren iş akışı artık açık değil, bu nedenle hiçbir şey gönderilmedi."
+    },
     "nodeSelection": {
       "bannerSubtitle": "Referans olarak eklemek için bir veya daha fazla düğüm seçin",
       "bannerTitle": "Graftaki düğümlerden bahsedin",
@@ -436,8 +517,8 @@
     "runPermissions": "Çalıştırma izinleri",
     "runPermissionsDescription": "Aracının ne zaman onayınıza ihtiyaç duyacağını seçin",
     "savingWorkflow": "İş akışı kaydediliyor",
+    "scrollableTable": "Kaydırılabilir tablo",
     "selectWorkflowForNodes": "Lütfen önce bir iş akışı seçin",
-    "selectWorkflowToGenerate": "Oluşturma yapılacak iş akışını seçin",
     "send": "Gönder",
     "sendBlockedByInvalidAttachments": "{count} dosya gönderilemiyor. Göndermek için bunları kaldırın.",
     "sendBlockedByInvalidVideo": "{name} geçerli bir video değil. Göndermek için kaldırın.",
@@ -517,6 +598,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "{file} indirildi",
     "toolDownloadingModel": "{file} indiriliyor",
+    "toolDownloadingModelBytes": "{file} indiriliyor ({size})",
+    "toolDownloadingModelPercent": "{file} indiriliyor (%{percent})",
     "toolFailed": "{tool} başarısız oldu",
     "toolFailedDownload": "{file} indirilemedi",
     "toolFailedSkill": "{skill} yüklenemedi",
@@ -530,6 +613,7 @@
     "toolOutcomeUnknown": "{tool} — sonuç bilinmiyor",
     "toolRemovedNodePack": "Bir düğüm paketi kaldırıldı",
     "toolRemovingNodePack": "Bir düğüm paketi kaldırılıyor",
+    "toolRunApprovalBlocked": "Onay doğrulanamadığı için iş akışı çalıştırması engellendi",
     "toolSavedPreference": "Bir tercih kaydedildi",
     "toolSavingPreference": "Bir tercih kaydediliyor",
     "toolSwitchedNodePack": "Bir düğüm paketi değiştirildi",
@@ -550,7 +634,6 @@
     "workedForMinutes": "{minutes} dk. {seconds} sn. çalıştı",
     "workedForSeconds": "{seconds} saniye çalıştı",
     "workedNotConfirmedOnCanvas": "Değişiklikler tuvalinizde onaylanmadı",
-    "workflowEditNotice": "Aracı artık {workflow} üzerinde düzenleme yapabilir. Aynı anda 1 iş akışı üzerinde çalışır.",
     "workflowReferenceUnavailableReason": "Referans verilen bu iş akışı artık kullanılamıyor veya erişim izniniz yok.",
     "workflowSyncFailedDetail": "Bu iş akışı uyumsuz bir belge sürümüyle oluşturuldu. Tuvaliniz değiştirilmeden bırakıldı.",
     "workflowSyncFailedDetailCatalogMismatch": "Bu iş akışındaki bir düğüm, aracının onu son görmesinden bu yana değişti. Tuvaliniz değiştirilmeden bırakıldı. Sonraki mesajınız tuvalinizi gönderir; böylece aracı iş akışı kopyasını yeniden oluşturabilir.",
@@ -558,11 +641,13 @@
     "workflowSyncFailedDetailStaleHost": "Bu sayfa ajan hizmetinden daha güncel olduğundan, ajanın değişiklikleri henüz burada gösterilemez. Değişiklikleri görmek için hizmet güncellemeyi tamamladığında sayfayı yeniden yükleyin.",
     "workflowSyncFailedTitle": "Bu iş akışı senkronize edilemiyor",
     "workflows": "İş akışları",
-    "working": "Çalışıyor..."
+    "working": "Çalışıyor...",
+    "yourSkills": "Becerileriniz"
   },
   "apiNodesSignInDialog": {
     "message": "İş ortağı düğümleri üçüncü taraf hizmetlerde çalışır ve hesabınızdaki kredileri kullanır. Hesabınızı bağlamak için lütfen oturum açın.",
     "partnerNodesInWorkflow": "Bu iş akışındaki iş ortağı düğümleri",
+    "sessionRefreshed": "Oturum açmanız yenilendi. İş akışını tekrar çalıştırın.",
     "signIn": "Oturum Aç",
     "title": "İş ortağı düğümlerini çalıştırmak için oturum açın",
     "tooltip": "İş ortağı düğümleri üçüncü taraf hizmetlerde çalışır. Comfy'nin tek ücretli kısmı olan kredileri kullanırlar.",
@@ -584,6 +669,11 @@
     "ariaLabel": {
       "assetCard": "{name} - {type} varlık",
       "loadingAsset": "Varlık yükleniyor"
+    },
+    "askAgent": {
+      "findAndDownload": "ajanın onu bulup indirmesini isteyin",
+      "findSimilar": "benzerini bulması için ajana sorun",
+      "orAsk": "Veya {askAgent}."
     },
     "assetCollection": "Varlık koleksiyonu",
     "assets": "Varlıklar",
@@ -653,24 +743,42 @@
     "fileSize": "Dosya Boyutu",
     "fileUpload": {
       "accessDenied": "Mevcut oturumunuz bu çalışma alanına model yükleyemez.",
+      "addToBuild": "Bunun yerine derlemeye ekle",
+      "addingToDeployment": "Dağıtıma ekleniyor...",
       "cancelled": "Yükleme iptal edildi.",
+      "checkAgain": "Tekrar kontrol et",
+      "checking": "Dosya kontrol ediliyor...",
       "choose": "Dosya seçin",
+      "deploymentModelsOff": "Bu çalışma alanı için dağıtıma model ekleme henüz etkin değil.",
+      "destination": "Şuraya yükle",
       "drop": "Veya buraya bir .safetensors dosyası bırakın",
+      "dropAlone": "Bir .safetensors dosyasını buraya bırakın",
       "failed": "Yükleme başarısız oldu. Tekrar deneyin.",
       "featureDisabled": "Model yüklemeleri şu anda kullanılamıyor.",
+      "findInLoader": "Yükleyicinin model listesinden seçin.",
+      "mayBeListed": "Yükleme iptal edildi. Dosya yine de dağıtımda olabilir; oradan kaldırabilirsiniz.",
+      "notAddedToDeployment": "{name} bu dağıtıma eklenmedi. Değiştirmek için yeniden deneyin.",
       "notSafetensors": "Yalnızca .safetensors dosyaları yüklenebilir.",
       "notStopped": "Önceki yüklemenin durduğunu doğrulayamadık, bu nedenle dosya yeniden gönderilmedi.",
       "planUnavailable": "Planınızı kontrol edemedik. Tekrar deneyin.",
       "privateModelsDisabled": "Planınız özel modelleri içermiyor.",
       "progress": "{total} içinden {sent}",
+      "ready": "Hazır",
       "reconnecting": "Yeniden bağlanılıyor...",
+      "removingEarlier": "Önceki dosya kaldırılıyor...",
       "saving": "Kitaplığınıza kaydediliyor...",
       "sessionExpired": "Bu yüklemenin süresi doldu. Yeni bir yükleme başlatmak için tekrar deneyin.",
+      "stillAdding": "Hâlâ dağıtıma ekleniyor. Birkaç dakika sonra tekrar kontrol edin.",
+      "stillListed": "Dosya kaldırılamadı. Dağıtımda hâlâ listeleniyor.",
       "stopping": "Önceki yükleme durduruluyor...",
+      "toDeployment": "Bu dağıtım",
+      "toLibrary": "Çalışma alanı kitaplığı",
       "transferEstimate": "{rate}/sn · {time} kaldı",
       "tryAgain": "Tekrar deneyin",
+      "typesNotLoaded": "Model türleri yüklenemedi.",
       "unsupportedType": "Cloud bu model türünü henüz depolayamıyor. Başka bir tür seçin.",
       "upload": "Yükle",
+      "uploadToLibrary": "Çalışma alanı kitaplığına yükle",
       "uploading": "{name} yükleniyor"
     },
     "filterBy": "Filtrele",
@@ -1440,7 +1548,9 @@
     "Expand Node": "Düğümü Genişlet",
     "Extensions": "Eklentiler",
     "FavoriteWidget": "Widget'ı Favorilere Ekle",
+    "Hide Advanced": "Gelişmişi Gizle",
     "Hide Link": "Bağlantıyı Gizle",
+    "Hide Links": "Bağlantıları Gizle",
     "Horizontal": "Yatay",
     "Inputs": "Girdiler",
     "Left": "Sol",
@@ -1453,6 +1563,7 @@
     "Open in Mask Editor": "Maske Düzenleyicide Aç",
     "Outputs": "Çıktılar",
     "Paste": "Yapıştır",
+    "Paste (Clipspace)": "Yapıştır (Clipspace)",
     "Paste Image": "Görseli Yapıştır",
     "Pin": "Sabitle",
     "Properties": "Özellikler",
@@ -1469,8 +1580,8 @@
     "Search": "Ara",
     "Shape": "Şekil",
     "Shapes": "Şekiller",
-    "Show Downscaled Preview": "Ölçek Küçültülmüş Önizlemeyi Göster",
-    "Show Full Resolution": "Tam Çözünürlüğü Göster",
+    "Show Advanced": "Gelişmişi Göster",
+    "Show Full Resolution": "Tam Çözünürlüğü Her Zaman Göster",
     "Show Link": "Bağlantıyı Göster",
     "Show Links": "Bağlantıları Göster",
     "Title": "Başlık",
@@ -1478,6 +1589,7 @@
     "UnfavoriteWidget": "Widget'ı Favorilerden Kaldır",
     "Unpack Subgraph": "Alt Grafiği Aç",
     "Unpin": "Sabitlemeyi Kaldır",
+    "Use Automatic Preview": "Otomatik Önizlemeyi Kullan",
     "Vertical": "Dikey",
     "deprecated": "kullanımdan kaldırıldı",
     "new": "yeni"
@@ -1539,6 +1651,7 @@
     "topUp": {
       "addMoreCredits": "Daha fazla kredi ekle",
       "addMoreCreditsToRun": "Çalıştırmak için daha fazla kredi ekle",
+      "amountAboveMax": "Bu tutar çalışma alanınızın bakiye yükleme limitini aşıyor. Herhangi bir ücret alınmadı. Daha düşük bir tutar seçin veya limitinizi artırmak için destekle iletişime geçin.",
       "amountToPayLabel": "Ödenecek tutar (dolar)",
       "autoTopUp": {
         "prompt": "Krediniz mi azalıyor? Otomatik yüklemeyi açın.",
@@ -1702,6 +1815,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "MODEL",
     "MODEL_PATCH": "MODEL_YAMASI",
+    "MODEL_STATE": "MODEL_STATE",
     "MODEL_TASK_ID": "MODEL_GÖREV_ID",
     "MOGE_GEOMETRY": "MOGE_GEOMETRY",
     "MOGE_MODEL": "MOGE_MODEL",
@@ -1800,6 +1914,7 @@
     "manageBuilds": "Derlemeleri yönet",
     "manageDeploymentsTooltip": "Geliştirici Platformu'nda Derlemelerinizi ve bunların dağıtımlarını yönetin.",
     "membersStartOn": "Kendi seçimi olmayan üyeler şununla başlar:",
+    "minutesLeft": "~{count} dk. kaldı",
     "missingNodes": "{count} düğüm eksik | {count} düğüm eksik",
     "missingNodesAfterReason": "Bu iş akışını çalıştıramaz. Şunlar eksik: {nodes}.",
     "missingNodesNamed": "{deployment} bu iş akışını çalıştıramaz. Şunlar eksik: {nodes}.",
@@ -1810,6 +1925,8 @@
     "notCheckedAfterReason": "Bu iş akışını çalıştırıp çalıştıramadığı kontrol edilemedi.",
     "notCheckedNamed": "{deployment} öğesinin bu iş akışını çalıştırıp çalıştıramadığı kontrol edilemedi.",
     "notReadyTooltip": "{deployment} üzerinde çalışıyor. Hazır olmadığı için hazır olana kadar işler çalışmaz.",
+    "openBuildOnPlatform": "{deployment} dağıtımını Platform'da aç",
+    "openShortcut": "Platform'da açmak için O tuşuna basın.",
     "pickFailed": "{deployment} başarısız olduğu için işler çalışmayacak. Yeniden başlatın veya hazır bir dağıtım seçin.",
     "pickGone": "Seçtiğiniz dağıtım artık mevcut değil.",
     "pickGoneDetail": "Bu tarayıcı artık Comfy Cloud üzerinde çalışıyor. Bir dağıtım kullanmak için yeniden seçin.",
@@ -1850,6 +1967,7 @@
     "startOnPlatformLabel": "{deployment} öğesini Geliştirici Platformu'nda başlat",
     "status": {
       "building": "Oluşturuluyor",
+      "deploying": "Dağıtılıyor",
       "failed": "Başarısız",
       "notReady": "Hazır değil",
       "provisioning": "Başlatılıyor",
@@ -1970,6 +2088,7 @@
         "toastTitleOne": "Medya girişi eksik"
       },
       "missing_model": {
+        "displayMessageBuild": "Bu modeller {build} içinde yok. Bunları ekleyin veya içerdiği bir modeli seçmek için düğümü açın.",
         "displayMessageCloud": "Bir model içe aktarın veya değiştirmek için düğümü açın.",
         "displayMessageDeployment": "Bu modeller {deployment} üzerinde yok. Bunları derlemesine ekleyin veya sahip olduğu bir modeli seçmek için düğümü açın.",
         "displayMessageOss": "Bir model indirin veya değiştirmek için düğümü açın.",
@@ -1987,6 +2106,7 @@
         "toastTitleOneOss": "{modelName} eksik"
       },
       "missing_node": {
+        "displayMessageBuild": "Bu düğümler {build} içinde yok. Paketlerini buna ekleyin veya düğümleri değiştirin.",
         "displayMessageCloud": "Gerekli özel düğümler Bulut'ta desteklenmiyor. Desteklenen düğümlerle değiştirin.",
         "displayMessageDeployment": "Bu düğümler {deployment} üzerinde yok. Paketlerini derlemesine ekleyin veya değiştirin.",
         "displayMessageOss": "Bu çalışma akışını kullanmak için eksik paketleri yükleyin.",
@@ -2393,6 +2513,7 @@
     "defaultTitle": "Bir hata oluştu",
     "executionFailedWhileDisconnected": "Canlı bağlantı kullanılamaz durumdayken iş başarısız oldu.",
     "extensionFileHint": "Bu, aşağıdaki komut dosyasından kaynaklanıyor olabilir",
+    "jobWorkflowUnavailableForAgent": "Bu işin çalıştırdığı iş akışı açılamadı, bu yüzden ajan onu inceleyemiyor.",
     "loadWorkflowTitle": "İş akışı verileri yeniden yüklenirken hata nedeniyle yükleme iptal edildi",
     "noStackTrace": "Yığın izi mevcut değil",
     "promptExecutionError": "İstem yürütmesi başarısız oldu",
@@ -3012,6 +3133,7 @@
     "recentReleases": "Son sürümler"
   },
   "helpCenter": {
+    "askAgent": "Ajana sor",
     "clickToLearnMore": "Daha fazla bilgi için tıklayın →",
     "desktopUserGuide": "Masaüstü Kullanıcı Kılavuzu",
     "docs": "Belgeler",
@@ -3744,8 +3866,8 @@
     "versionLoadFailed": "Sürümler yüklenemedi. Bu seçiciyi kapatın ve tekrar deneyin."
   },
   "maskEditor": {
-    "activateLayer": "Katmanı Aktifleştir",
     "applyToWholeImage": "Tüm Görüntüye Uygula",
+    "applyToWholeImageHelp": "Görüntüdeki eşleşen her rengi seçer. Kapalı olduğunda, seçimi tıkladığınız bağlantılı bölgeyle sınırlar.",
     "baseImageLayer": "Temel Görüntü Katmanı",
     "baseLayerPreview": "Temel katman önizlemesi",
     "black": "Siyah",
@@ -3758,34 +3880,52 @@
     "colorSelectSettings": "Renk Seçimi Ayarları",
     "colorSelector": "Renk Seçici",
     "fillOpacity": "Doldurma Opaklığı",
+    "fillOpacityHelp": "Boya kovasının alanı ne kadar güçlü doldurduğu. Daha düşük değerler temel görüntünün daha fazlasını görünür bırakır. Zaten tamamen maskelenmiş bir alana tıklamak bunun yerine maskeyi siler.",
     "hardness": "Sertlik",
-    "imageLayer": "Görüntü Katmanı",
-    "invert": "Ters Çevir",
+    "hardnessHelp": "Fırça kenarının ne kadar keskin olduğu. %100 sert kenardır; daha düşük değerler kenara doğru soluklaşır.",
+    "image": "Görüntü",
+    "invertMask": "Maskeyi Ters Çevir",
     "layers": "Katmanlar",
     "livePreview": "Canlı Önizleme",
-    "maskBlendingOptions": "Maske Karıştırma Seçenekleri",
+    "livePreviewHelp": "Tolerans, Seçim Opaklığı veya Yöntem değiştiğinde son seçimi tıklanan noktada yeniden uygular.",
+    "maskBlending": "Maske harmanlama",
+    "maskBlendingHelp": "Maskenin nasıl gösterildiği. Siyah ve Beyaz maskelenmiş alanı renklendirir. Negatif, maske görünümünü tersine çevirir.",
     "maskLayer": "Maske Katmanı",
     "maskOpacity": "Maske Opaklığı",
     "maskTolerance": "Maske Toleransı",
+    "maskToleranceHelp": "Bir pikselin maskesinin, seçimi durduran bir kenar sayılması için tamamen opak olmaya ne kadar yakın olması gerektiği.",
     "method": "Yöntem",
+    "methodHelp": "Renklerin nasıl karşılaştırıldığı. Simple ham rengi kullanır. HSL tonu, doygunluğu ve parlaklığı karşılaştırır. LAB algılanan renkle eşleştirir.",
+    "methodHsl": "HSL",
+    "methodLab": "LAB",
+    "methodSimple": "Basit",
     "mirrorHorizontal": "Yatay ayna",
     "mirrorVertical": "Dikey ayna",
     "negative": "Negatif",
     "opacity": "Opaklık",
     "openMaskEditor": "Mask Düzenleyicide Aç",
     "paintBucketSettings": "Boya Kovası Ayarları",
+    "paintBucketToleranceHelp": "Birlikte doldurulmaları için komşu alanların maske kapsamının tıklanan noktaya ne kadar benzer olması gerektiği. Daha yüksek değerler daha geniş bir alanı doldurur.",
     "paintLayer": "Boya Katmanı",
     "redo": "Yinele",
     "resetToDefault": "Varsayılana Sıfırla",
     "rotateLeft": "Sola döndür",
     "rotateRight": "Sağa döndür",
     "selectionOpacity": "Seçim Opaklığı",
-    "smoothingPrecision": "Yumuşatma Hassasiyeti",
+    "selectionOpacityHelp": "Renk seçiminin ne kadar güçlü boyandığı. Daha düşük değerler temel görüntünün daha fazlasını görünür bırakır.",
     "stepSize": "Adım Boyutu",
+    "stepSizeHelp": "Fırça damgaları arasındaki mesafe. Daha küçük adımlar daha pürüzsüz bir çizgi oluşturur; daha büyük adımlar boşluk bırakır.",
     "stopAtMask": "Maskede Durdur",
+    "stopAtMaskHelp": "Bağlantılı bir bölge seçerken seçimin mevcut maske kenarlarını geçmesini engeller.",
     "thickness": "Kalınlık",
     "title": "Maske Editörü",
     "tolerance": "Tolerans",
+    "toleranceHelp": "Komşu bir rengin dâhil edilmeye devam etmesi için ne kadar farklı olabileceği. Daha yüksek değerler görüntünün daha büyük kısmını doldurur.",
+    "toolColorSelect": "Renk seçimi",
+    "toolEraser": "Silgi",
+    "toolPaintBucket": "Boya kovası",
+    "toolPaintPen": "Boyama kalemi",
+    "toolPen": "Kalem",
     "undo": "Geri Al",
     "white": "Beyaz"
   },
@@ -4061,6 +4201,12 @@
       "title": "Bu iş akışında eksik düğümler var"
     }
   },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "Agent'tan bulmasını ve indirmesini iste",
+      "findSimilar": "Agent'tan benzer bir model bulmasını iste"
+    }
+  },
   "nightly": {
     "badge": {
       "label": "Önizleme Sürümü",
@@ -4125,6 +4271,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "Vidu",
+    "Viggle": "Viggle",
     "Wan": "Wan",
     "WaveSpeed": "WaveSpeed",
     "ace": "ace",
@@ -4195,6 +4342,7 @@
     "mochi": "mochi",
     "model": "model",
     "model specific": "model özel",
+    "model_state": "model_state",
     "moss_image": "moss_image",
     "move": "move",
     "multigpu": "çoklu gpu",
@@ -4306,6 +4454,16 @@
     "swapNodesTitle": "Düğümleri Değiştir",
     "unknownNode": "Bilinmeyen",
     "willBeReplacedBy": "Bu düğüm şununla değiştirilecek:"
+  },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "Agent",
+      "findAlternative": "Agent'tan bir alternatif bulmasını iste",
+      "findAlternativeDescription": "Aynı işi yapan düğümleri bulur",
+      "findAndInstall": "Agent'tan bulmasını ve yüklemesini iste",
+      "findAndInstallDescription": "Düğüm paketini bulur ve yükler"
+    },
+    "noMatch": "“{query}” ile eşleşen düğüm yok"
   },
   "nodeTemplates": {
     "enterName": "İsim girin",
@@ -4645,9 +4803,24 @@
   },
   "platformFrame": {
     "buildFailed": "Derleme başarısız oldu. {deployment} dağıtılmadı.",
+    "buildFailure": {
+      "comfyuiStart": "ComfyUI bu özel düğümlerle başlatılamadı.",
+      "commitMissing": "Bir özel düğüm, deposunda olmayan bir commit'e sabitlenmiş.",
+      "dependencies": "Özel düğümlerin bağımlılıkları birlikte yüklenemedi.",
+      "download": "Bir özel düğüm veya model indirilemedi.",
+      "nodeTest": "Bir özel düğüm testini geçemedi.",
+      "packUnavailable": "{pack} getirilemedi.",
+      "packageIndex": "Python paket dizini kullanılamıyordu. Birkaç dakika sonra yeniden deneyin.",
+      "repositoryNotFound": "{repository} bulunamadı. Adresi ve deponun herkese açık olduğunu kontrol edin.",
+      "repositoryPrivate": "Bir özel düğümün GitHub deposu eksik veya gizli.",
+      "stopped": "Derleme durduruldu.",
+      "tooLong": "Derleme çok uzun sürdü ve durduruldu.",
+      "versionNotFound": "{pack} için {version} sürümü yok."
+    },
     "buildStep": "{of} adımın {step}. adımı",
     "buildTakesMinutes": "Bu işlem birkaç dakika sürer. Çalışmaya devam edebilirsiniz.",
     "building": "{deployment} derleniyor",
+    "buildingBuild": "{build} derleniyor",
     "deployFailed": "Dağıtım başarısız oldu. {deployment} derlendi ancak dağıtılmadı.",
     "deploying": "{deployment} dağıtılıyor",
     "finishingOnPrevious": "İşiniz v{version} üzerinde tamamlanıyor. | İşlerinizden {count} tanesi v{version} üzerinde tamamlanıyor.",
@@ -4656,7 +4829,7 @@
     "nothingChanged": "Hiçbir şey değişmedi: {deployment} hâlâ v{version} çalıştırıyor.",
     "nothingChangedNoVersion": "Hiçbir şey değişmedi: {deployment} hâlâ eskisi gibi çalışıyor.",
     "openOnPlatform": "Platformda aç",
-    "preinstallTitle": "Bu iş akışını çalıştırmak için modelleri önceden yükleyin",
+    "preinstallTitle": "Bu iş akışını çalıştırmak için modelleri yükleyin",
     "readyNew": "{deployment} hazır",
     "readyUpdate": "{deployment} artık v{version} çalıştırıyor.",
     "readyUpdateReload": "{deployment} artık v{version} çalıştırıyor. Düğümlerini kullanmak için yeniden yükleyin.",
@@ -4688,6 +4861,9 @@
   },
   "progressToast": {
     "allDownloadsCompleted": "Tüm indirmeler tamamlandı",
+    "building": "Derleniyor",
+    "buildingStep": "{of} adımın {step}. adımı oluşturuluyor",
+    "deploying": "Dağıtılıyor",
     "downloadingModel": "Model indiriliyor...",
     "downloadsFailed": "{count} indirme başarısız oldu | {count} indirme başarısız oldu",
     "failed": "Başarısız",
@@ -4698,9 +4874,11 @@
     },
     "finished": "Tamamlandı",
     "importingModels": "Modeller İçe Aktarılıyor",
+    "modelsInBuild": "{name} derlemenizde bulunuyor | {count} model derlemenizde bulunuyor",
     "noImportsInQueue": "Kuyrukta {filter} yok",
     "pending": "Beklemede",
     "progressCount": "{completed} / {total}",
+    "ready": "Hazır",
     "taskUnavailable": "İndirme görevi artık kullanılamıyor.",
     "uploadsInLibrary": "{name} kitaplığınızda | {count} model kitaplığınızda"
   },
@@ -4709,10 +4887,34 @@
     "downloadedOfTotal": "Toplam {total} öğenin {downloaded} kadarı",
     "downloadingModel": "{name} indiriliyor",
     "downloadingModelOf": "{name} indiriliyor ({count} içinde {index})",
+    "failedToClearJobs": "İşler temizlenemedi. Lütfen tekrar deneyin.",
+    "held": {
+      "cardDescription": "Bekletilen işler, bütçe artırılsa veya yeni ay başlasa bile kendiliğinden başlamaz. Hazır olduğunuzda devam ettirin.",
+      "cardDescriptionNoResume": "Bekletilen işler kendiliğinden başlamaz. Devam ettirmek için bir çalışma alanı sahibiyle iletişime geçin.",
+      "cardTitle": "{n} iş beklemede | {n} iş beklemede",
+      "checkUnavailable": "Bütçeler kontrol edilemedi. Biraz sonra tekrar deneyin.",
+      "deselectAll": "Tüm seçimleri kaldır",
+      "dismiss": "Kapat",
+      "noFreeSlot": "Aynı anda çok fazla iş çalışıyor. Çalışan bir iş tamamlandığında yeniden devam ettirin.",
+      "notMoved": "Bazı işler devam ettirilemedi. Biraz sonra tekrar deneyin.",
+      "resultResumed": "{n} iş devam ettirildi. | {n} iş devam ettirildi.",
+      "resultStillHeld": "{n} hâlâ beklemede. | {n} hâlâ beklemede.",
+      "resume": "Devam et",
+      "resumeAll": "Tümünü devam ettir",
+      "resumeFailed": "İşler devam ettirilemedi. Biraz sonra tekrar deneyin.",
+      "resumeSelected": "Seçilenleri devam ettir",
+      "select": "İşi seç",
+      "selectedCount": "{count} seçildi",
+      "spendDenied": "Bu çalışma alanı şu anda kredi harcayamaz. Kredilerini ve faturalandırmasını kontrol edin, ardından tekrar devam ettirin.",
+      "stillOnHold": "İşler hâlâ beklemede"
+    },
+    "heldBudgetCheckUnavailable": "Bütçeler kontrol edilemediği için bekletildi",
+    "heldBudgetUsedUp": "Bütçe tükendi",
     "inQueue": "Kuyrukta...",
     "initializingAlmostReady": "Başlatılıyor - Neredeyse hazır",
     "jobAddedToQueue": "İş kuyruğa eklendi",
     "jobDetails": {
+      "askAgent": "Ajana sor",
       "computeHoursUsed": "Kullanılan hesaplama saati",
       "errorMessage": "Hata mesajı",
       "estimatedFinishIn": "Bitmesi tahmini",
@@ -4744,6 +4946,7 @@
     },
     "jobMenu": {
       "addToCurrentWorkflow": "Mevcut çalışma akışına ekle",
+      "askAgentAboutFailure": "Bu hatayı ajana sor",
       "cancelJob": "İşi İptal Et",
       "copyErrorMessage": "Hata mesajını kopyala",
       "copyJobId": "İş Kimliğini Kopyala",
@@ -4751,6 +4954,7 @@
       "download": "İndir",
       "exportWorkflow": "Çalışma akışını dışa aktar",
       "inspectAsset": "Varlığı İncele",
+      "noWorkflowData": "Bu iş iş akışı olarak açılamadı. Biraz sonra tekrar deneyin.",
       "openAsWorkflowNewTab": "Çalışma akışı olarak yeni sekmede aç",
       "openWorkflowNewTab": "Çalışma akışını yeni sekmede aç",
       "removeJob": "İşi kaldır",
@@ -4758,6 +4962,7 @@
     },
     "jobQueueing": "İşlem kuyruğa alınıyor",
     "onBuild": "{detail} · {build}",
+    "onHold": "Beklemede",
     "toggleJobHistory": "İş Geçmişini Aç/Kapat"
   },
   "releaseToast": {
@@ -4771,16 +4976,19 @@
     "addFavorite": "Favorilere Ekle",
     "addMissingItems": "Eksik öğeleri Derlemeye ekle",
     "addMissingModelsToBuild": "Eksik modelleri derlemeye ekle",
+    "addToBuild": "Bunları {build} içine ekleyin, ardından yeni bir sürümü dağıtın.",
     "addToDeploymentBuild": "Bunları Platform'da {deployment} dağıtımının derlemesine ekleyin, ardından yeni bir sürüm dağıtın.",
     "advancedInputs": "GELİŞMİŞ GİRDİLER",
     "askAgent": "Aracıya sor",
     "askAgentAbout": "Aracıya {title} hakkında sor",
     "askAgentAboutAll": "Aracıya {count} sorun hakkında sor | Aracıya {count} sorunun tümü hakkında sor",
     "blockedLastRun": "Son çalıştırma engellendi",
+    "buildingVersion": "v{version} derleniyor",
     "bypass": "Atla",
     "cloudLacksCustomNodes": "Comfy Cloud'da bu özel düğümler yok",
     "collapse": "Daralt",
     "color": "Düğüm rengi",
+    "deployingVersion": "v{version} dağıtılıyor",
     "editBuildOnPlatform": "Platform'da derlemeyi düzenle",
     "editSubgraph": "Alt grafiği düzenle",
     "editTitle": "Başlığı düzenle",
@@ -4991,8 +5199,8 @@
     "linkDestinations": {
       "goTo": "{node} düğümüne git",
       "goToLinkedNode": "Bağlı bir düğüme git",
-      "subgraphInputs": "Alt Grafik Girişleri",
-      "subgraphOutputs": "Alt Grafik Çıkışları"
+      "subgraphInputs": "Alt grafik girişleri",
+      "subgraphOutputs": "Alt grafik çıkışları"
     }
   },
   "serverConfig": {
@@ -5348,6 +5556,9 @@
     },
     "modelLibrary": "Model Kütüphanesi",
     "modelLibraryLoadFailed": "Modeller yüklenemedi. Sunucu bağlantısını kontrol edin ve tekrar denemek için Yenile'yi kullanın.",
+    "modelLibraryTab": {
+      "noMatch": "“{query}” ile eşleşen model yok"
+    },
     "newBlankWorkflow": "Yeni bir boş iş akışı oluştur",
     "noFilesFound": "Dosya bulunamadı",
     "noFilesFoundMessage": "Dosya yükleyin veya içerik oluşturun, burada görüntülensin",
@@ -5357,6 +5568,7 @@
     "nodeLibraryTab": {
       "allNodes": "Tüm düğümler",
       "blueprints": "Şablonlar",
+      "bookmarksStillSaving": "Yer işaretleriniz hâlâ kaydediliyor. Biraz sonra tekrar deneyin.",
       "custom": "Özel",
       "essentials": "Temel",
       "filterOptions": {
@@ -5782,12 +5994,51 @@
     "plansLink": {
       "blockedBody": "Tarayıcınız yeni sekmeyi engelledi. Bir plan seçmek için Planlar sayfasını açın.",
       "blockedTitle": "Planlar sayfası açılmadı",
+      "budgetRefused": {
+        "apiKey": "Kullandığınız API anahtarı bu ayki bütçesini kullandı. {resetDate} tarihinde yeniden çalışabilir veya artırmak için çalışma alanı sahibiyle iletişime geçebilirsiniz.",
+        "apiKeyNoDate": "Kullandığınız API anahtarı bu ayki bütçesini kullandı. Artırmak için çalışma alanı sahibiyle iletişime geçin.",
+        "deployment": "Bu dağıtım bu ayki bütçesini kullandığı için duraklatıldı. Bütçeyi artırmak için çalışma alanı sahibiyle iletişime geçin, ardından yeniden başlatın.",
+        "owner": {
+          "apiKey": "Kullandığınız API anahtarı bütçesini kullandı: Bu ay {limit} kredinin {spent} kadarı. Şimdi çalıştırmak için artırın veya {resetDate} tarihine kadar bekleyin.",
+          "cannotRaise": {
+            "apiKey": "Kullandığınız API anahtarı bütçesini kullandı: Bu ay {limit} kredinin {spent} kadarı. {resetDate} tarihinde yeniden çalışabilir.",
+            "deployment": "Bu dağıtım bütçesini kullandı: Bu ay {limit} kredinin {spent} kadarı; bu nedenle duraklatıldı. {resetDate} tarihinde yeniden başlatın.",
+            "user": "Bütçenizi kullandınız: Bu ay {limit} kredinin {spent} kadarı. {resetDate} tarihinde yeniden çalışabilirsiniz.",
+            "workspace": "Bu çalışma alanı bütçesini kullandı: Bu ay {limit} kredinin {spent} kadarı. {resetDate} tarihinde yeniden çalışabilir."
+          },
+          "creditsDontRaiseBudget": "Kredi satın almak bütçeyi artırmaz.",
+          "deployment": "Bu dağıtım bütçesini kullandı: Bu ay {limit} kredinin {spent} kadarı; bu nedenle duraklatıldı. Bütçeyi artırın, ardından dağıtımı yeniden başlatın.",
+          "moreBudgets": "Sınırına ulaşan {n} bütçeyi daha görüntüle | Sınırlarına ulaşan {n} bütçeyi daha görüntüle",
+          "ofLimit": "{limit} krediden",
+          "raiseBudget": "Bütçeyi artır",
+          "scope": {
+            "api_key": "API anahtarı",
+            "deployment": "Dağıtım",
+            "member": "Üye",
+            "workspace": "Çalışma alanı"
+          },
+          "user": "Bütçenizi kullandınız: Bu ay {limit} kredinin {spent} kadarı. Şimdi çalıştırmak için artırın veya {resetDate} tarihine kadar bekleyin.",
+          "workspace": "Bu çalışma alanı bütçesini kullandı: Bu ay {limit} kredinin {spent} kadarı. Şimdi çalıştırmak için bütçeyi artırın veya {resetDate} tarihine kadar bekleyin."
+        },
+        "runningJobsMayStop": "Daha fazla bütçe gerektirirse, hâlihazırda çalışan işler de durabilir.",
+        "unavailable": {
+          "body": "Şu anda bütçeleri kontrol edemedik. Bu, bütçenizle değil, bizim tarafımızdaki bir sorun.",
+          "tryAgain": "Tekrar dene",
+          "tryAgainIn": "{seconds} sn. sonra tekrar deneyin"
+        },
+        "user": "Bu çalışma alanında bu ay için bütçenizi kullandınız. {resetDate} tarihinde yeniden çalıştırabilirsiniz veya bütçeyi artırması için bir çalışma alanı sahibiyle iletişime geçin.",
+        "userNoDate": "Bu çalışma alanındaki bu ayki bütçenizi kullandınız. Artırmak için çalışma alanı sahibiyle iletişime geçin.",
+        "workspace": "Bu çalışma alanı bu ay için bütçesini kullandı. {resetDate} tarihinde yeniden çalıştırabilirsiniz veya bütçeyi artırması için bir çalışma alanı sahibiyle iletişime geçin.",
+        "workspaceNoDate": "Bu çalışma alanı bu ay için bütçesini kullandı. Bütçeyi artırması için bir çalışma alanı sahibiyle iletişime geçin."
+      },
       "checkoutUnfinishedBody": "Tekrar denemek için Planlar sayfasını açın. Tarayıcınız sayfanın kendi kendine açılmasını engelledi.",
       "checkoutUnfinishedTitle": "Ödeme işleminiz tamamlanmadı",
       "choosePlan": "Bir plan seçin",
       "openPlansPage": "Planlar sayfasını aç",
       "runRefusedEnded": "Planınız sona erdi. Cloud'da iş akışlarını çalıştırmaya devam etmek için yeniden abone olun.",
       "runRefusedFreeRunsUsed": "Tüm {total} ücretsiz çalıştırma hakkınızı kullandınız. Cloud'da iş akışlarını çalıştırmaya devam etmek için abone olun.",
+      "runRefusedGoogleSignIn": "Ücretsiz Bulut çalıştırmaları yalnızca Google ile oturum açmış hesaplarda kullanılabilir. Google ile oturum açın veya iş akışlarını Bulut'ta çalıştırmak için bir plan seçin.",
+      "runRefusedGoogleSignInTitle": "Ücretsiz çalıştırmalar için Google ile oturum açma gerekir",
       "runRefusedManualBlock": "Bu çalışma alanı engellendi. Destek ile iletişime geçin.",
       "runRefusedNoPlan": "Cloud'da iş akışlarını çalıştırmak için bir plan gerekir.",
       "runRefusedProjectCap": "Bu proje harcama limitine ulaştı.",
@@ -6097,6 +6348,7 @@
   },
   "templateWorkflows": {
     "allTemplates": "Tüm Şablonlar",
+    "askAgentForHelp": "yardım için ajana sorun",
     "categories": "Kategoriler",
     "category": {
       "3D": "3D",
@@ -6122,17 +6374,21 @@
     },
     "clearAllFilters": "Tüm filtreleri temizle",
     "detail": {
+      "askAgentAboutFailure": "Bu hata hakkında ajana sor",
+      "askAgentAboutFailures": "Bu hatalar hakkında ajana sor",
       "backToTemplates": "{category} kategorisine dön",
       "breadcrumbLabel": "Şablon gezintisi",
+      "cancelledShort": "İptal edildi",
       "cloudUpsellDescription": "Yerel kurulum veya indirme olmadan Cloud GPU'larda çalıştırın.",
       "cloudUpsellTitle": "Bu şablonu Comfy Cloud'da çalıştır",
       "descriptionLess": "Daha az göster",
       "descriptionMore": "Daha fazlasını göster",
       "downloadAssetsAndOpen": "Varlıkları indir ve aç",
       "downloadAssetsAndOpenWithSize": "Varlıkları indir ve aç ({size})",
-      "downloadCancelled": "İndirme iptal edildi",
-      "downloadFailed": "İndirme başarısız oldu",
-      "downloadFailedHint": "İndirme tamamlanamadı. Yeniden denemek için Yeniden Dene'yi kullanın.",
+      "downloadCancelledNamed": "{model} için indirme iptal edildi",
+      "downloadFailedNamed": "{model} için indirme başarısız oldu",
+      "downloadFailedReason": "İndirme tamamlanamadı.",
+      "downloadFailedStatus": "İndirme başarısız oldu",
       "downloadModel": "Modeli indir",
       "downloadModelNamed": "{model} indir",
       "downloadPaused": "Duraklatıldı",
@@ -6143,6 +6399,7 @@
       "downloaded": "İndirildi",
       "downloading": "İndiriliyor",
       "downloadingModel": "{model} indiriliyor",
+      "downloadsFailed": "{count} indirme başarısız oldu | {count} indirme başarısız oldu",
       "getItManually": "Manuel olarak edin",
       "inputAssets": "Girdi Varlıkları",
       "inputMediaTypes": {
@@ -6152,12 +6409,15 @@
       },
       "installed": "Yüklü",
       "justOpen": "Yalnızca aç",
+      "modelDownloads": "Model indirmeleri",
       "models": "Modeller",
+      "moreFailureOptions": "{model} için daha fazla seçenek",
       "open": "Aç",
       "openInCloud": "Cloud'da aç",
       "partnerNodeDescription": "Bu iş akışını yerel olarak mı yoksa Comfy Cloud'da mı çalıştıracağınızı seçin.",
       "partnerNodeTitle": "Bu iş akışı İş Ortağı Düğümlerini kullanır",
       "requirements": "Şablon gereksinimleri",
+      "retryAllDownloads": "Tümünü yeniden dene",
       "retryDownload": "Yeniden dene",
       "retryDownloadNamed": "{model} için indirmeyi yeniden dene",
       "unavailable": "Kullanılamıyor",
@@ -6177,6 +6437,7 @@
     "modelFilter": "Model Filtresi",
     "modelsSelected": "{count} Model",
     "noResults": "Şablon bulunamadı",
+    "noResultsAskAgent": "Başka sözcükler deneyin veya {askAgent}",
     "noResultsHint": "Aramanızı veya filtrelerinizi ayarlamayı deneyin",
     "paidTemplate": {
       "badgeLabel": "Partner API",
@@ -6218,6 +6479,7 @@
   "toastMessages": {
     "a1111CoreNodesUnavailable": "Çalışma akışı yüklenemedi çünkü bu ComfyUI kurulumunda çekirdek düğümler eksik. Arka ucun doğru başlatıldığından emin olun.",
     "a1111EmbeddingsUnavailable": "Embedding'ler sunucudan yüklenemedi. İş akışı içe aktarıldı, ancak embedding adları düz metin olarak bırakıldı.",
+    "altDropHint": "İpucu: Bırakırken Alt'ı (Mac'te Option) basılı tutarak dosyayı iş akışını açmak yerine Load düğümü olarak ekleyin.",
     "assetDropFailed": "Bırakılan varlık yüklenemedi",
     "batchStoppedOnWorkflowChange": "İstenen {requested} işten {queued} tanesi kuyruğa alındı. İş akışını değiştirdiğiniz için durduruldu; aksi takdirde kalanlar yanlış iş akışını çalıştıracaktı.",
     "cannotCreateSubgraph": "Alt grafik oluşturulamıyor",
@@ -6276,7 +6538,6 @@
     "missingMediaVerificationFailed": "Eksik medya doğrulanamadı. Bazı girdiler Sorunlar sekmesinde gösterilmeyebilir.",
     "missingModelVerificationFailed": "Eksik modeller doğrulanamadı. Bazı modeller Sorunlar sekmesinde gösterilmeyebilir.",
     "modelLoadedSuccessfully": "3B model başarıyla yüklendi",
-    "modelTooLargeToPreview": "Model önizleme için fazla büyük (en fazla {maxSize} MB)",
     "modelsAndCacheCleared": "Modeller ve Yürütme Önbelleği temizlendi.",
     "modelsUnloaded": "Modeller kaldırıldı.",
     "no3dScene": "Doku uygulanacak 3D sahne yok",
@@ -6479,6 +6740,8 @@
       },
       "increment": "Değeri Artır",
       "incrementDesc": "Değere 1 ekler veya bir sonraki seçeneği seçer",
+      "incrementWrap": "Artır ve Başa Dön",
+      "incrementWrapDesc": "Son seçenekten sonra ilk seçeneğe dönerek bir sonraki seçeneği seçer",
       "linkToGlobal": "Bağla",
       "linkToGlobalDesc": "Global Değer'in kontrol ayarına bağlı benzersiz değer",
       "linkToGlobalSeed": "Global Değer",
@@ -6693,6 +6956,7 @@
         "availableUntil": "{date} tarihine kadar kullanılabilir",
         "inUse": "Şu anda kullanımda",
         "overdrawn": "Sahip olduğunuzdan {count} kredi daha fazla kullandınız. Çalışmaya devam etmek için kredi ekleyin. | Sahip olduğunuzdan {count} kredi daha fazla kullandınız. Çalışmaya devam etmek için kredi ekleyin.",
+        "pendingUsage": "Son çalıştırmalardan {count} kredi zaten düşülüyor | Son çalıştırmalardan {count} kredi zaten düşülüyor",
         "plan": "Plan",
         "planOfPool": "{total} kredinin {remaining}'i",
         "planTooltip": "Plan kredileri, yükleme kredilerinden önce harcanır.",
