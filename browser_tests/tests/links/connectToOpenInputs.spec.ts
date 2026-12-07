@@ -1,0 +1,65 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { test } from '@e2e/fixtures/linkVisibilityFixture'
+
+const encoders = [4, 5, 6].map(toNodeId)
+
+test.use({
+  initialSettings: { 'Comfy.UseNewMenu': 'Disabled' }
+})
+
+for (const { renderer, tag } of [
+  { renderer: 'the classic canvas', tag: ['@canvas'] },
+  { renderer: 'Nodes 2.0', tag: ['@canvas', '@vue-nodes'] }
+]) {
+  test(
+    `connects a new Load VAE to every VAE Encode missing a VAE as one undo step in ${renderer}`,
+    { tag },
+    async ({ comfyPage, linkVisibility }) => {
+      await comfyPage.workflow.loadWorkflow('links/vae_encode_open_inputs')
+
+      const vaeInputs = () =>
+        Promise.all(
+          encoders.map((encoder) => linkVisibility.getLinkInto(encoder, 'vae'))
+        )
+
+      const vaeLoader =
+        await test.step('Add a Load VAE node from the search box', () =>
+          comfyPage.searchBoxV2.addNodeAndGetId('Load VAE', {
+            position: { x: 150, y: 300 }
+          }))
+
+      const fromVaeLoader = {
+        originId: vaeLoader,
+        originSlot: 0,
+        presentation: undefined
+      }
+
+      const undoStepsBefore = await comfyPage.workflow.getUndoQueueSize()
+
+      await test.step('Connect to 3 Open Inputs links its VAE to every encoder', async () => {
+        await linkVisibility.openSlotMenu(toNodeId(vaeLoader), 'output', 'VAE')
+        await linkVisibility.chooseMenuPath('Connect to 3 Open Inputs')
+        await expect
+          .poll(vaeInputs)
+          .toEqual([fromVaeLoader, fromVaeLoader, fromVaeLoader])
+        await expect
+          .poll(() => comfyPage.workflow.getUndoQueueSize())
+          .toBe((undoStepsBefore ?? 0) + 1)
+      })
+
+      await test.step('One undo disconnects every encoder', async () => {
+        await comfyPage.keyboard.undo()
+        await expect.poll(vaeInputs).toEqual([undefined, undefined, undefined])
+      })
+
+      await test.step('Redo connects them again', async () => {
+        await comfyPage.keyboard.redo()
+        await expect
+          .poll(vaeInputs)
+          .toEqual([fromVaeLoader, fromVaeLoader, fromVaeLoader])
+      })
+    }
+  )
+}
