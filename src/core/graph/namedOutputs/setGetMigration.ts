@@ -11,6 +11,18 @@ import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
 import { addName, canHoldOutputName, connectGetter } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
 
+const SET_GET_FAMILIES = [
+  { set: 'SetNode', get: 'GetNode' },
+  { set: 'easy setNode', get: 'easy getNode' }
+] as const
+
+type SetGetFamily = (typeof SET_GET_FAMILIES)[number]
+
+interface Conversion {
+  promotions: Promotion[]
+  work: { graph: LGraph; pairs: SetGetPair[] }[]
+}
+
 interface Promotion {
   subgraph: Subgraph
   name: string
@@ -50,6 +62,7 @@ function uniqueSetter(
 
 function sourceOf(
   graph: LGraph,
+  family: SetGetFamily,
   setters: LGraphNode[],
   setter: LGraphNode,
   visited = new Set<LGraphNode>()
@@ -59,39 +72,41 @@ function sourceOf(
   if (!link || !origin || visited.has(setter)) return undefined
   visited.add(setter)
   const upstream =
-    origin.type === 'GetNode'
+    origin.type === family.get
       ? uniqueSetter(setters, setGetName(origin))
-      : origin.type === 'SetNode'
+      : origin.type === family.set
         ? origin
         : undefined
-  if (upstream) return sourceOf(graph, setters, upstream, visited)
+  if (upstream) return sourceOf(graph, family, setters, upstream, visited)
   return canHoldOutputName(origin) && !isSetGetNode(origin)
     ? { node: origin, slot: link.origin_slot }
     : undefined
 }
 
 function isSetGetNode(node: LGraphNode): boolean {
-  return node.type === 'SetNode' || node.type === 'GetNode'
+  return SET_GET_FAMILIES.some(
+    ({ set, get }) => node.type === set || node.type === get
+  )
 }
 
-function namesOf(graph: LGraph, type: 'SetNode' | 'GetNode'): LGraphNode[] {
+function namesOf(graph: LGraph, type: string): LGraphNode[] {
   return graph.nodes.filter((node) => node.type === type && setGetName(node))
 }
 
-function orphanGetters(graph: LGraph): LGraphNode[] {
-  const set = new Set(namesOf(graph, 'SetNode').map(setGetName))
-  return namesOf(graph, 'GetNode').filter(
+function orphanGetters(graph: LGraph, family: SetGetFamily): LGraphNode[] {
+  const set = new Set(namesOf(graph, family.set).map(setGetName))
+  return namesOf(graph, family.get).filter(
     (getter) => !set.has(setGetName(getter))
   )
 }
 
-function pairsIn(graph: LGraph): SetGetPair[] {
-  const setters = namesOf(graph, 'SetNode')
-  const getters = namesOf(graph, 'GetNode')
+function pairsIn(graph: LGraph, family: SetGetFamily): SetGetPair[] {
+  const setters = namesOf(graph, family.set)
+  const getters = namesOf(graph, family.get)
   return setters.flatMap((setter): SetGetPair[] => {
     const name = setGetName(setter)
     const source =
-      uniqueSetter(setters, name) && sourceOf(graph, setters, setter)
+      uniqueSetter(setters, name) && sourceOf(graph, family, setters, setter)
     if (!source) return []
     const own = getters.filter((getter) => setGetName(getter) === name)
     const pair = {
@@ -154,12 +169,13 @@ function relinkPair(graph: LGraph, pair: SetGetPair): boolean {
 function planPromotions(
   graphs: LGraph[],
   subgraphs: Subgraph[],
-  pairs: Map<LGraph, SetGetPair[]>
+  pairs: Map<LGraph, SetGetPair[]>,
+  family: SetGetFamily
 ): { promotions: Promotion[]; blocked: Set<string> } {
   const promotions: Promotion[] = []
   const blocked = new Set<string>()
   for (const subgraph of subgraphs) {
-    const byName = groupBy(orphanGetters(subgraph), setGetName)
+    const byName = groupBy(orphanGetters(subgraph, family), setGetName)
     for (const [name, getters] of Object.entries(byName)) {
       const instances = graphs.flatMap((graph) =>
         graph.nodes.flatMap((node) => {
@@ -232,8 +248,66 @@ function promote(promotion: Promotion): boolean {
   return true
 }
 
+function planFamily(
+  graphs: LGraph[],
+  subgraphs: Subgraph[],
+  family: SetGetFamily
+): Conversion {
+  const planned = new Map(
+    graphs.map((graph) => [graph, pairsIn(graph, family)])
+  )
+  const { promotions, blocked } = planPromotions(
+    graphs,
+    subgraphs,
+    planned,
+    family
+  )
+  return {
+    promotions: promotions.filter(({ name }) => !blocked.has(name)),
+    work: graphs.map((graph) => ({
+      graph,
+      pairs: (planned.get(graph) ?? []).filter(
+        (pair) => !blocked.has(pair.name)
+      )
+    }))
+  }
+}
+
+function planConversion(root: LGraph): Conversion[] {
+  const subgraphs = [...root.subgraphs.values()]
+  const graphs = [root, ...subgraphs]
+  return SET_GET_FAMILIES.map((family) => planFamily(graphs, subgraphs, family))
+}
+
+function hasWork(plans: Conversion[]): boolean {
+  return plans.some(({ work }) => work.some(({ pairs }) => pairs.length))
+}
+
+function applyConversion({ promotions, work }: Conversion): number {
+  const refused = new Set(
+    promotions
+      .filter((promotion) => !promote(promotion))
+      .map(({ name }) => name)
+  )
+  let converted = 0
+  for (const { graph, pairs } of work) {
+    const relinked = pairs.filter(
+      (pair) => !refused.has(pair.name) && relinkPair(graph, pair)
+    )
+    for (const pair of relinked)
+      for (const node of pair.removed) graph.remove(node)
+    converted += relinked.length
+  }
+  return converted
+}
+
+/** Whether {@link convertSetGetNodesToNamedLinks} would convert any set/get node pair in the root graph or its subgraphs. */
+export function hasConvertibleSetGetNodes(root: LGraph): boolean {
+  return hasWork(planConversion(root))
+}
+
 /**
- * Replaces each KJNodes SetNode/GetNode pair with its source output named after it and hidden links from that output, in every graph, as one undo step.
+ * Replaces each KJNodes or Easy-Use Set/Get node pair with its source output named after it and hidden links from that output, in every graph, as one undo step.
  * A Get node inside a subgraph whose Set node is in the graph of every instance of that subgraph reads it through a new subgraph input fed by a hidden named link.
  * Set nodes without an input, names set twice in one graph, other Get nodes with no Set node in their own graph and every Set node of their name, and pairs with a refused replacement link stay.
  */
@@ -241,31 +315,11 @@ export function convertSetGetNodesToNamedLinks(
   host: LinkMutationHost,
   root: LGraph
 ): boolean {
-  const subgraphs = [...root.subgraphs.values()]
-  const graphs = [root, ...subgraphs]
-  const planned = new Map(graphs.map((graph) => [graph, pairsIn(graph)]))
-  const { promotions, blocked } = planPromotions(graphs, subgraphs, planned)
-  const work = graphs.map((graph) => ({
-    graph,
-    pairs: (planned.get(graph) ?? []).filter((pair) => !blocked.has(pair.name))
-  }))
-  if (!work.some(({ pairs }) => pairs.length)) return false
+  const plans = planConversion(root)
+  if (!hasWork(plans)) return false
   let converted = 0
   mutateLink(host, () => {
-    const refused = new Set(
-      promotions
-        .filter(({ name }) => !blocked.has(name))
-        .filter((promotion) => !promote(promotion))
-        .map(({ name }) => name)
-    )
-    for (const { graph, pairs } of work) {
-      const relinked = pairs.filter(
-        (pair) => !refused.has(pair.name) && relinkPair(graph, pair)
-      )
-      for (const pair of relinked)
-        for (const node of pair.removed) graph.remove(node)
-      converted += relinked.length
-    }
+    for (const plan of plans) converted += applyConversion(plan)
   })
   return converted > 0
 }

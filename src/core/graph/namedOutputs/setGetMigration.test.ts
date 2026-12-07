@@ -13,7 +13,10 @@ import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
 import { getOutputLabels } from './namedOutputs'
-import { convertSetGetNodesToNamedLinks } from './setGetMigration'
+import {
+  convertSetGetNodesToNamedLinks,
+  hasConvertibleSetGetNodes
+} from './setGetMigration'
 
 function createHost(events: string[] = []) {
   return {
@@ -23,10 +26,12 @@ function createHost(events: string[] = []) {
   }
 }
 
-function addSetGet(graph: LGraph, type: 'SetNode' | 'GetNode', name: string) {
+type SetGetType = 'SetNode' | 'GetNode' | 'easy setNode' | 'easy getNode'
+
+function addSetGet(graph: LGraph, type: SetGetType, name: string) {
   const node = createTestNode(
     graph,
-    type === 'SetNode' ? ['*'] : [],
+    type === 'SetNode' || type === 'easy setNode' ? ['*'] : [],
     ['*'],
     `${type} ${name}`
   )
@@ -84,6 +89,39 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
+  it.for([
+    {
+      families: 'Easy-Use set and get nodes',
+      set: 'easy setNode',
+      get: 'easy getNode',
+      feeds: 'loader'
+    },
+    {
+      families: 'a KJNodes Set node and an Easy-Use get node',
+      set: 'SetNode',
+      get: 'easy getNode',
+      feeds: 'getter'
+    }
+  ] as const)(
+    'pairs same-named nodes only within one family: $families',
+    ({ set, get, feeds }) => {
+      const graph = new LGraph()
+      const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+      const setter = addSetGet(graph, set, 'clip')
+      const getter = addSetGet(graph, get, 'clip')
+      const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+      loader.connect(0, setter, 0)
+      getter.connect(0, encoder, 0)
+
+      const sources = { loader, getter }
+
+      expect(hasConvertibleSetGetNodes(graph)).toBe(true)
+      convertSetGetNodesToNamedLinks(createHost(), graph)
+
+      expect(linkInto(graph, encoder).origin).toBe(sources[feeds].id)
+    }
+  )
+
   it('leaves Get nodes without a Set node, names set twice, and Set nodes without an input in place', () => {
     const graph = new LGraph()
     const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
@@ -96,6 +134,7 @@ describe('convertSetGetNodesToNamedLinks', () => {
     other.connect(0, twiceB, 0)
     const events: string[] = []
 
+    expect(hasConvertibleSetGetNodes(graph)).toBe(false)
     expect(convertSetGetNodesToNamedLinks(createHost(events), graph)).toBe(
       false
     )
