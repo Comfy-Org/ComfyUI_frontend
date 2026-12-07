@@ -1,3 +1,4 @@
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
@@ -6,10 +7,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import ProjectChangeNotice from './ProjectChangeNotice.vue'
 
-function renderNotice(change?: {
-  freezes_projects: { id: string; name: string }[]
-  over_project_limit: boolean
-}) {
+function renderNotice(change?: PlanProjectChange) {
   return render(ProjectChangeNotice, {
     props: { change },
     global: {

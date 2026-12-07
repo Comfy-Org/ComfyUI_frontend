@@ -1,3 +1,4 @@
+import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
 import { computed } from 'vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -24,13 +25,10 @@ const {
 } = vi.hoisted(() => {
   class ReactivationConfirmationRequiredError extends Error {
     constructor(
-      public preview: {
-        cost_today_cents: number
-        project_change?: {
-          freezes_projects: { id: string; name: string }[]
-          over_project_limit: boolean
-        }
-      }
+      public preview: Pick<
+        PreviewSubscribeResponse,
+        'cost_today_cents' | 'project_change'
+      >
     ) {
       super('reactivation confirmation required')
     }
