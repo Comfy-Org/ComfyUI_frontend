@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
@@ -465,7 +465,13 @@ describe('template source', () => {
     )
     renderPicker(undefined, 'foundation-image')
     await screen.findByTestId('template-workflow-from-catalog')
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Image' })).toHaveAttribute(
+        'aria-current',
+        'true'
+      )
+    )
+    await nextTick()
 
     expect(
       catalogCalls().map((url) =>
