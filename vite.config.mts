@@ -27,6 +27,7 @@ import {
 import { devCatalogProxy } from './build/devCatalogProxy.ts'
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
 import { liteAppFiles } from './build/plugins/liteAppFiles.ts'
+import { liteDevRoute } from './build/plugins/liteDevRoute.ts'
 import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
 import {
   hasCompleteSentryUploadConfig,
@@ -561,6 +562,7 @@ export default defineConfig({
     comfyAPIPlugin(IS_DEV),
     ...(DISTRIBUTION === 'cloud'
       ? [
+          liteDevRoute(),
           liteAppFiles({
             root: import.meta.dirname,
             entry: 'index.html',
