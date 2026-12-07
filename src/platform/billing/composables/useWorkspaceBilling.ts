@@ -116,7 +116,7 @@ function isBalanceRefused(err: unknown): boolean {
   return (
     err instanceof WorkspaceApiError &&
     err.status === 403 &&
-    err.code === 'FORBIDDEN'
+    (err.code === 'FORBIDDEN' || err.code === 'ACCESS_DENIED')
   )
 }
 

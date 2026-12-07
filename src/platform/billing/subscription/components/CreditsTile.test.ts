@@ -1,5 +1,6 @@
 import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -112,7 +113,9 @@ const i18n = createI18n({
         billingTab: { tryAgain: 'Try again' }
       },
       profileMenu: {
-        balanceUnavailable: "Couldn't load your balance."
+        balanceUnavailable: "Couldn't load your balance.",
+        balanceHiddenFromMembers:
+          'Only workspace owners and workspace admins can see the balance.'
       },
       subscription: {
         totalCredits: 'Total credits',
@@ -845,6 +848,29 @@ describe('CreditsTile', () => {
     expect(await screen.findByText('1,055')).toBeInTheDocument()
     expect(
       screen.queryByText("Couldn't load your balance.")
+    ).not.toBeInTheDocument()
+  })
+
+  it('tells a member who may not see the balance why it is missing, with no retry', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    activeProSubscription()
+    state.balance = null
+    renderTile()
+
+    expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(
+      screen.getByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
     ).not.toBeInTheDocument()
   })
 
