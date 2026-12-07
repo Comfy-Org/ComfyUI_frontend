@@ -27,14 +27,7 @@
 
         <div
           ref="viewport"
-          :class="
-            cn(
-              'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full',
-              zoomable && 'touch-none',
-              zoom.canPan.value &&
-                (zoom.dragging.value ? 'cursor-grabbing' : 'cursor-grab')
-            )
-          "
+          :class="viewportClass"
           data-testid="asset-details-viewer"
           @wheel="zoom.onWheel"
           @pointerdown="zoom.onPointerDown"
@@ -51,33 +44,16 @@
               :src="resultItemUrl(result)"
               :alt="getAssetDisplayName(asset)"
               :draggable="false"
-              :class="
-                imageStyle
-                  ? cn(
-                      'absolute top-0 left-0 max-w-none origin-top-left select-none',
-                      zoom.animate.value &&
-                        'transition-transform duration-200 ease-out motion-reduce:transition-none'
-                    )
-                  : 'max-h-full max-w-full object-contain'
-              "
+              :class="imageClass"
               :style="imageStyle"
               data-testid="asset-details-image"
               @load="onImageLoad"
               @error="imageFailed = true"
             />
           </template>
-          <ResultVideo
-            v-else-if="viewer === 'video'"
-            :key="resultItemUrl(result)"
-            :result
-          />
-          <ResultAudio
-            v-else-if="viewer === 'audio'"
-            :key="resultItemUrl(result)"
-            :result
-          />
-          <ResultText
-            v-else-if="viewer === 'text'"
+          <component
+            :is="resultViewer"
+            v-else-if="resultViewer"
             :key="resultItemUrl(result)"
             :result
           />
@@ -139,6 +115,7 @@ import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { Component } from 'vue'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -147,17 +124,28 @@ import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
 import { useImageZoom } from '@/platform/assets/composables/useImageZoom'
+import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
   resolveAssetViewer
 } from '@/platform/assets/utils/assetViewer'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
-/** Where the keys belong to the focused control, not to the modal. */
 const OWNS_KEYS =
   'video, audio, input, textarea, select, [role="slider"], [role="menu"]'
 
 const ZOOM_LEVELS = [0.5, 1, 2]
+
+const STEP_BY_KEY = new Map<string, -1 | 1>([
+  ['ArrowLeft', -1],
+  ['ArrowRight', 1]
+])
+
+const RESULT_VIEWERS = new Map<AssetViewerKind, Component>([
+  ['video', ResultVideo],
+  ['audio', ResultAudio],
+  ['text', ResultText]
+])
 
 const { asset, assets } = defineProps<{
   /** The open asset; the modal is closed while there is none. */
@@ -175,6 +163,7 @@ const emit = defineEmits<{
 
 const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
 const result = computed(() => assetToResultItem(asset!))
+const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
 
 const { t, locale } = useI18n()
 
@@ -203,6 +192,25 @@ const imageStyle = computed(() => {
     transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
   }
 })
+
+const viewportClass = computed(() =>
+  cn(
+    'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full',
+    zoomable.value && 'touch-none',
+    zoom.canPan.value &&
+      (zoom.dragging.value ? 'cursor-grabbing' : 'cursor-grab')
+  )
+)
+
+const imageClass = computed(() =>
+  imageStyle.value
+    ? cn(
+        'absolute top-0 left-0 max-w-none origin-top-left select-none',
+        zoom.animate.value &&
+          'transition-transform duration-200 ease-out motion-reduce:transition-none'
+      )
+    : 'max-h-full max-w-full object-contain'
+)
 
 const percent = computed(
   () => new Intl.NumberFormat(locale.value, { style: 'percent' })
@@ -240,11 +248,16 @@ function onOpenChange(open: boolean) {
   if (!open) emit('close')
 }
 
+function ownsKeys(target: EventTarget | null) {
+  return target instanceof Element && target.closest(OWNS_KEYS) !== null
+}
+
 function onKeydown(event: KeyboardEvent) {
-  if (event.target instanceof Element && event.target.closest(OWNS_KEYS)) return
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+  if (ownsKeys(event.target)) return
+  const direction = STEP_BY_KEY.get(event.key)
+  if (direction) {
     event.preventDefault()
-    emit('step', event.key === 'ArrowLeft' ? -1 : 1)
+    emit('step', direction)
     return
   }
   const hasModifier = event.ctrlKey || event.metaKey || event.altKey
