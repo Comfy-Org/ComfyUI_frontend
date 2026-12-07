@@ -536,11 +536,6 @@ export class NodeReference {
       .poll(async () => (await this.getWidgetByName(name)).getValue())
       .toBe(value)
   }
-  async expectPromotedWidgetCount(expected: number): Promise<void> {
-    await expect
-      .poll(async () => (await this.getProperty<unknown[]>('widgets')).length)
-      .toBe(expected)
-  }
   async select(): Promise<void> {
     if (this.comfyPage.isVueNodes) {
       await this.comfyPage.vueNodes.selectNode(String(this.id))

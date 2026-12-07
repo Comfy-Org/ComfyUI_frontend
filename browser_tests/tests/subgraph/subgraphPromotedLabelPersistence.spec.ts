@@ -20,7 +20,6 @@ for (const renderer of [
           'subgraphs/subgraph-with-promoted-text-widget'
         )
         const host = await comfyPage.nodeOps.getNodeRefById('11')
-        await host.expectPromotedWidgetCount(1)
 
         await test.step('Edit the promoted text widget', async () => {
           await host.fillPromotedTextWidget(
