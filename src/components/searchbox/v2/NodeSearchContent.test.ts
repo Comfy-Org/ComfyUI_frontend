@@ -274,6 +274,36 @@ describe('NodeSearchContent', () => {
       })
     })
 
+    it('places a superseded node below its replacement when browsing without a query', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({
+          name: 'LegacyNode',
+          display_name: 'Legacy Node',
+          api_node: true,
+          superseded_by: 'CurrentNode'
+        }),
+        createMockNodeDef({
+          name: 'OtherNode',
+          display_name: 'Other Node',
+          api_node: true
+        }),
+        createMockNodeDef({
+          name: 'CurrentNode',
+          display_name: 'Current Node',
+          api_node: true
+        })
+      ])
+
+      const { user } = renderComponent()
+      await clickFilterBarButton(user, 'Partner')
+
+      await waitFor(() => {
+        expect(
+          screen.getAllByTestId('node-item').map((item) => item.textContent)
+        ).toEqual(['Other Node', 'Current Node', 'Legacy Node'])
+      })
+    })
+
     it('should toggle filter off when clicking the active filter button again', async () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({

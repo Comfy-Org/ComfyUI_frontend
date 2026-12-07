@@ -153,6 +153,7 @@ import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSear
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { placeSupersededBelowReplacements } from '@/services/nodeSearchService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
@@ -356,7 +357,11 @@ function getCategoryResults(baseNodes: ComfyNodeDefImpl[], category: string) {
   })
 }
 
-const displayedResults = computed<ComfyNodeDefImpl[]>(() => {
+const displayedResults = computed<ComfyNodeDefImpl[]>(() =>
+  placeSupersededBelowReplacements(selectViewResults())
+)
+
+function selectViewResults(): ComfyNodeDefImpl[] {
   const baseNodes = rootFilteredNodeDefs.value
   const category = selectedCategory.value
 
@@ -379,7 +384,7 @@ const displayedResults = computed<ComfyNodeDefImpl[]>(() => {
   const sourceFilter = sourceCategoryFilters[category]
   if (sourceFilter) return source.filter(sourceFilter)
   return getCategoryResults(source, category)
-})
+}
 
 const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
