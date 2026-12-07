@@ -1034,6 +1034,7 @@
           "packages/api-client/src/ComfyApi.ts",
           "packages/api-client/src/ComfyApi.authRevoked.test.ts",
           "packages/api-client/src/ComfyApi.clientId.test.ts",
+          "packages/api-client/src/ComfyApi.coreTemplates.test.ts",
           "packages/api-client/src/ComfyApi.eventListeners.test.ts",
           "packages/api-client/src/ComfyApi.jobsList.test.ts",
           "packages/api-client/src/ComfyApi.projectHeader.test.ts",

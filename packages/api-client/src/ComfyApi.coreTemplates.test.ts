@@ -43,8 +43,11 @@ describe('ComfyApi core template index', () => {
 
   it('keeps the old empty list for callers of getCoreWorkflowTemplates', async () => {
     vi.spyOn(axios, 'get').mockRejectedValue(new Error('Network Error'))
-    vi.spyOn(console, 'error').mockImplementation(() => {})
 
     expect(await createApi().getCoreWorkflowTemplates()).toEqual([])
+    expect(console.error).toHaveBeenCalledWith(
+      'Error loading core workflow templates:',
+      expect.any(Error)
+    )
   })
 })
