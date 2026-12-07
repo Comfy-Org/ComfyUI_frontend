@@ -56,6 +56,16 @@
       "types": "./dist-types/telemetry.d.ts",
       "default": "./src/telemetry.ts"
     },
+    "./templateCategories": {
+      "@comfyorg/shared-frontend-utils": "./src/templateCategories.ts",
+      "types": "./dist-types/templateCategories.d.ts",
+      "default": "./src/templateCategories.ts"
+    },
+    "./templateFilters": {
+      "@comfyorg/shared-frontend-utils": "./src/templateFilters.ts",
+      "types": "./dist-types/templateFilters.d.ts",
+      "default": "./src/templateFilters.ts"
+    },
     "./templateRanking": {
       "@comfyorg/shared-frontend-utils": "./src/templateRanking.ts",
       "types": "./dist-types/templateRanking.d.ts",
