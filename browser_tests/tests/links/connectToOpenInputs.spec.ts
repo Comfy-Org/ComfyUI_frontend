@@ -3,7 +3,9 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/linkVisibilityFixture'
 
+const loadImage = toNodeId(1)
 const encoders = [4, 5, 6].map(toNodeId)
+const openInputsEntry = /^Connect to \d+ Open Inputs?$/
 
 test.use({
   initialSettings: { 'Comfy.UseNewMenu': 'Disabled' }
@@ -19,10 +21,21 @@ for (const { renderer, tag } of [
     async ({ comfyPage, linkVisibility }) => {
       await comfyPage.workflow.loadWorkflow('links/vae_encode_open_inputs')
 
+      const menuItem = (name: string | RegExp) =>
+        linkVisibility.innermostMenuItems().filter({ hasText: name })
+
       const vaeInputs = () =>
         Promise.all(
           encoders.map((encoder) => linkVisibility.getLinkInto(encoder, 'vae'))
         )
+
+      await test.step('Load Image offers no Connect to Open Inputs while every IMAGE input is linked', async () => {
+        await linkVisibility.openSlotMenu(loadImage, 'output', 'IMAGE')
+        await expect(menuItem('Name Output')).toBeVisible()
+        await expect(menuItem(openInputsEntry)).toHaveCount(0)
+        await comfyPage.canvasOps.click({ x: 60, y: 650 })
+        await comfyPage.contextMenu.waitForHidden()
+      })
 
       const vaeLoader =
         await test.step('Add Load VAE from the search box', () =>
@@ -49,16 +62,19 @@ for (const { renderer, tag } of [
           .toBe((undoStepsBefore ?? 0) + 1)
       })
 
-      await test.step('One undo removes all three links', async () => {
+      await test.step('One undo removes all three links and redo brings them back', async () => {
         await comfyPage.keyboard.undo()
         await expect.poll(vaeInputs).toEqual([undefined, undefined, undefined])
-      })
-
-      await test.step('Redo brings them back', async () => {
         await comfyPage.keyboard.redo()
         await expect
           .poll(vaeInputs)
           .toEqual([fromVaeLoader, fromVaeLoader, fromVaeLoader])
+      })
+
+      await test.step('With every VAE input linked the VAE output no longer offers Connect to Open Inputs', async () => {
+        await linkVisibility.openSlotMenu(toNodeId(vaeLoader), 'output', 'VAE')
+        await expect(menuItem('Name Output')).toBeVisible()
+        await expect(menuItem(openInputsEntry)).toHaveCount(0)
       })
     }
   )
