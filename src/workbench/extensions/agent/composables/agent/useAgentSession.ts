@@ -2796,8 +2796,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }): Promise<{ reattached: boolean } | null> {
     if (parseTurnInProgress(error) === undefined || threadAtSend === 'new')
       return null
-    const refusedBefore = askSendRefused.value
-    if (dismissedAskIds.length > 0) askSendRefused.value = true
     const { reattached, loaded, current } = canReattachRefusal(origin)
       ? await reattachRefusedTurn(error, threadAtSend, generation)
       : { reattached: false, loaded: false, current: false }
@@ -2808,8 +2806,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         loaded,
         conversationStore.activeTurnOwnsAsk
       )
-    if (dismissedAskIds.length > 0 && !refusedOverCard)
-      askSendRefused.value = refusedBefore
+    if (refusedOverCard) askSendRefused.value = true
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
       return { reattached }

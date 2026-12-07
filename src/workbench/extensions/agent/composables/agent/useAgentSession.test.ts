@@ -4360,6 +4360,70 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.sendDismissesAsk.value).toBe(true)
     })
 
+    it('keeps offering Send over cards when two card refusals in different chats both end without a current reload', async () => {
+      const rows: Record<string, AgentMessages> = {
+        'th-1': [
+          historyRow(1, 'user', 'turn-1', 'build it and run it'),
+          pendingApprovalRow(2, 'turn-1', 'msg-1', 'turn-1:call-1')
+        ],
+        'th-2': [
+          historyRow(1, 'user', 'turn-b', 'make a video', 'row-b1', 'th-2'),
+          {
+            ...pendingApprovalRow(2, 'turn-b', 'msg-b', 'turn-b:call-1'),
+            thread_id: 'th-2'
+          }
+        ]
+      }
+      const holdNext = new Set<string>()
+      const held = new Map<string, () => void>()
+      const getMessages = vi.fn((threadId: string) => {
+        const history = rows[threadId] ?? []
+        if (!holdNext.delete(threadId)) return Promise.resolve(history)
+        return new Promise<AgentMessages>((resolve) => {
+          held.set(threadId, () => resolve(history))
+        })
+      })
+      let refuseA = (_error: Error) => {}
+      const postMessage = firstAccepted()
+        .mockReturnValueOnce(
+          new Promise<AgentTurnAccepted>((_resolve, reject) => {
+            refuseA = reject
+          })
+        )
+        .mockResolvedValueOnce({ thread_id: 'th-2', message_id: 'msg-b' })
+        .mockRejectedValueOnce(
+          new AgentApiError('a turn is already in progress', 409, {
+            error: 'a turn is already in progress for this thread',
+            type: 'TURN_IN_PROGRESS',
+            active_message_id: 'msg-b'
+          })
+        )
+      const { session, emit } = await parkedOnApproval({
+        postMessage,
+        getMessages
+      })
+
+      const sentA = sendOverCard(session, 'actually, do this instead')
+      await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+      session.newChat()
+      expect(await session.sendMessage('make a video')).toBe(true)
+      emit(runApproval('msg-b', 'turn-b:call-1', 'th-2'))
+      holdNext.add('th-2')
+      const sentB = sendOverCard(session, 'use the other clip')
+      await vi.waitFor(() => expect(held.has('th-2')).toBe(true))
+      await session.loadThread('th-1')
+      holdNext.add('th-1')
+      refuseA(turnInProgress())
+      await vi.waitFor(() => expect(held.has('th-1')).toBe(true))
+      held.get('th-2')?.()
+      expect(await sentB).toBe(false)
+      held.get('th-1')?.()
+      expect(await sentA).toBe(false)
+
+      expectCardOpen()
+      expect(session.sendDismissesAsk.value).toBe(true)
+    })
+
     it('reopens the card before a slow refusal reload answers', async () => {
       const { session, rest } = await parkedOnApproval({
         postMessage: refusedSend()
@@ -4371,7 +4435,6 @@ describe('useAgentSession (v1 composition root)', () => {
       try {
         const sent = sendOverCard(session, 'actually, do this instead')
         await vi.waitFor(expectCardOpen)
-        expect(session.sendDismissesAsk.value).toBe(false)
         await vi.advanceTimersByTimeAsync(10_000)
 
         expect(await sent).toBe(false)
