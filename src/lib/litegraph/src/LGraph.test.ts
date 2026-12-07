@@ -567,6 +567,18 @@ describe('node id minting for a graph that shares its id space', () => {
     }
   )
 
+  it('continues above a saved ordinary legacy counter', () => {
+    const graph = new LGraph()
+    const data = graph.serialize()
+    data.last_node_id = 37
+    graph.configure(data)
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(38))
+  })
+
   it('returns to sequential mints once the graph is no longer doc-bound', () => {
     const graph = new LGraph()
     const unbind = bindRootGraph(graph.id)
