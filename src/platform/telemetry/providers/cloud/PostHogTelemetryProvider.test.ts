@@ -341,7 +341,7 @@ describe('PostHogTelemetryProvider', () => {
     })
   })
 
-  describe('platform axes (client / deployment)', () => {
+  describe('platform axes and frontend build', () => {
     afterEach(() => {
       delete window.__comfyDesktop2
     })
@@ -359,7 +359,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'web',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
 
@@ -380,7 +382,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'desktop',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
   })
@@ -505,7 +509,9 @@ describe('PostHogTelemetryProvider', () => {
             source_app: 'desktop',
             desktop_device_id: 'previous-device',
             client: 'web',
-            deployment: 'cloud'
+            deployment: 'cloud',
+            frontend_version: __COMFYUI_FRONTEND_VERSION__,
+            frontend_commit: __COMFYUI_FRONTEND_COMMIT__
           }
         }
       ])
@@ -1252,6 +1258,34 @@ describe('PostHogTelemetryProvider', () => {
             workflow_id: null
           }),
         properties: { ask_id: 'ask-1', turn_id: 'turn-1', workflow_id: null }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
+          }),
+        properties: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }
       },
       {
         event: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
@@ -2249,6 +2283,8 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.properties).toEqual({
         client: 'web',
         deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
         source_app: 'desktop',
         desktop_device_id: 'device-abc'
       })

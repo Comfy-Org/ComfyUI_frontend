@@ -1511,6 +1511,22 @@ export interface AgentRunApprovalShownMetadata extends Record<string, unknown> {
   turn_id: string
   workflow_id: string | null
 }
+/** The cost line a run approval card showed, for estimate-vs-charge comparison. */
+export interface AgentRunCostEstimateShownMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  workflow_id: string | null
+  min_credits: number
+  max_credits: number
+  priced_count: number
+  per_unit_count: number
+  unpriced_count: number
+  coverage: 'complete' | 'partial' | 'none'
+  is_lower_bound: boolean
+  approximate: boolean
+}
 export type AgentRunApprovalDecision = 'run' | 'cancel' | 'open_workflow'
 export interface AgentRunApprovalResolvedMetadata extends Record<
   string,
@@ -1583,6 +1599,14 @@ export type AgentErrorClass =
   | 'thread_list_load_failed'
   | 'workflow_open_failed'
   | 'workflow_sync_failed'
+  | 'chat_open_failed'
+
+/** Why following a workflow tab ended on the "Couldn't open the chat" screen. */
+export type AgentChatOpenFailureReason =
+  | 'workflow_lookup_failed'
+  | 'chat_load_failed'
+  | 'history_incomplete'
+  | 'chat_unconfirmed'
 
 /** Why an agent workflow sync failed; codes outside this set are `other`. */
 export type AgentWorkflowSyncErrorCode =
@@ -1637,6 +1661,8 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_error?: AgentRequestErrorName
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
+  chat_open_failure_reason?: AgentChatOpenFailureReason
 }
 
 /**
@@ -2160,6 +2186,9 @@ export interface TelemetryProvider {
   trackAgentWorkflowBound?(metadata: AgentWorkflowBoundMetadata): void
   trackAgentTargetUnavailable?(metadata: AgentTargetUnavailableMetadata): void
   trackAgentRunApprovalShown?(metadata: AgentRunApprovalShownMetadata): void
+  trackAgentRunCostEstimateShown?(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void
   trackAgentRunApprovalResolved?(
     metadata: AgentRunApprovalResolvedMetadata
   ): void
@@ -2373,6 +2402,7 @@ export const TelemetryEvents = {
   AGENT_WORKFLOW_BOUND: 'app:agent_workflow_bound',
   AGENT_TARGET_UNAVAILABLE: 'app:agent_target_unavailable',
   AGENT_RUN_APPROVAL_SHOWN: 'app:agent_run_approval_shown',
+  AGENT_RUN_COST_ESTIMATE_SHOWN: 'app:agent_run_cost_estimate_shown',
   AGENT_RUN_APPROVAL_RESOLVED: 'app:agent_run_approval_resolved',
   AGENT_RUN_APPROVAL_ANSWER_FAILED: 'app:agent_run_approval_answer_failed',
   AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED:

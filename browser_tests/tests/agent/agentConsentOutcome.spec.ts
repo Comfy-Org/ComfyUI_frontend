@@ -1,3 +1,4 @@
+import { closePanelInAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -256,6 +257,77 @@ heldConsentReadTest.describe(
           'The user closes the panel before the offer arrives',
           async () => {
             await agentPanel.close()
+          }
+        )
+
+        await heldConsentReadTest.step(
+          'The late offer ends without showing the card',
+          async () => {
+            releaseConsentRead()
+            await expect
+              .poll(() =>
+                consentTelemetry
+                  .filter(
+                    (e) =>
+                      e.event === 'app:agent_consent_offer_exited' ||
+                      e.event === 'app:agent_consent_shown'
+                  )
+                  .map((e) => [e.event, e.properties.exit ?? null])
+              )
+              .toEqual([
+                ['app:agent_consent_offer_exited', 'activation_window_complete']
+              ])
+            await expect(dialog).toHaveCount(0)
+            await expect(agentPanel.root).toHaveCount(0)
+          }
+        )
+
+        await heldConsentReadTest.step(
+          'The Agent button still asks for consent',
+          async () => {
+            await agentPanel.openButton.click()
+            await expect(dialog).toBeVisible()
+            await expect(agentPanel.root).toHaveCount(0)
+          }
+        )
+      }
+    )
+  }
+)
+
+heldConsentReadTest.describe(
+  'Late automatic consent offer after a close in another tab',
+  { tag: ['@cloud', '@ui'] },
+  () => {
+    heldConsentReadTest.use({ agentConsentAccepted: false })
+
+    heldConsentReadTest(
+      'keeps a pending card closed after another tab closes the panel again',
+      async ({
+        comfyPage,
+        agentPanel,
+        consentTelemetry,
+        releaseConsentRead
+      }) => {
+        const page = comfyPage.page
+        const dialog = agentPanel.consentDialog
+
+        await heldConsentReadTest.step(
+          'Activation opens the panel while the consent read is still pending',
+          async () => {
+            await expect(agentPanel.root).toBeVisible()
+            await expect(dialog).toHaveCount(0)
+          }
+        )
+
+        await heldConsentReadTest.step(
+          'Another tab closes the panel and saves the answer',
+          async () => {
+            await page.evaluate(() => {
+              localStorage.setItem('Comfy.AgentPanel.autoOpenEnded', 'true')
+            })
+            await closePanelInAnotherTab(page)
+            await expect(agentPanel.root).toHaveCount(0)
           }
         )
 
