@@ -129,6 +129,30 @@ describe('useBillingPlans', () => {
       expect(teamCreditStops.value).toEqual(stops)
     })
 
+    it('exposes the project change a cancellation would cause', async () => {
+      const { useBillingPlans, billingApi } = await importUseBillingPlans()
+      const cancelProjectChange = {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+      vi.mocked(billingApi.getBillingPlans).mockResolvedValue({
+        plans: [buildPlan()],
+        cancel_project_change: cancelProjectChange
+      })
+
+      const {
+        fetchPlans,
+        cancelProjectChange: exposed,
+        catalogRevision
+      } = useBillingPlans()
+      const revisionBefore = catalogRevision.value
+
+      await fetchPlans()
+
+      expect(exposed.value).toEqual(cancelProjectChange)
+      expect(catalogRevision.value).toBe(revisionBefore + 1)
+    })
+
     it.for([
       {
         name: 'a recognized recovery',
