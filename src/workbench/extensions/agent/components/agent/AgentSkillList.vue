@@ -11,21 +11,19 @@ import {
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import { useSkillPacks } from '@/platform/skills/composables/useSkillPacks'
 import { useSkillDraftStore } from '@/platform/skills/stores/skillDraftStore'
-import type { SkillDraftTarget } from '@/platform/skills/stores/skillDraftStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import AgentSkillDraftRow from './AgentSkillDraftRow.vue'
 import AgentSkillRow from './AgentSkillRow.vue'
 
 const { initialFocus } = defineProps<{
-  initialFocus?: 'add' | { pack: string }
+  initialFocus?: { pack: string }
 }>()
 
 const emit = defineEmits<{
   back: []
-  add: []
+  createWithAgent: []
   edit: [pack: SkillPack]
 }>()
 
@@ -36,11 +34,10 @@ const dialogStore = useDialogStore()
 const { operatingPackName, deleteSkillPack } = useSkillPacks()
 const status = useSkillCatalogStatus()
 const backButtonId = useId()
-const addButtonId = useId()
-const draftButtonId = useId()
+const createButtonId = useId()
 const rowButtonIdPrefix = useId()
 
-const canAdd = computed(() => skills.enabled && skills.catalogConfirmed)
+const canCreate = computed(() => skills.enabled && skills.catalogConfirmed)
 const catalogStatusVisible = computed(
   () =>
     !skills.enabled ||
@@ -56,16 +53,11 @@ const catalogStatusLabel = computed(() =>
     : 'agent.skillsUnavailable'
 )
 
-const newDraftTitle = computed(
-  () => drafts.newSkillDraft?.name.trim() || t('agent.untitledSkill')
-)
-
 function rowButtonId(name: string): string {
   return `${rowButtonIdPrefix}-${name}`
 }
 
 function initialFocusId(): string {
-  if (initialFocus === 'add') return addButtonId
   if (initialFocus) return rowButtonId(initialFocus.pack)
   return backButtonId
 }
@@ -73,10 +65,10 @@ function initialFocusId(): string {
 async function removeSkill(pack: SkillPack, scope: string): Promise<void> {
   const deleted = await deleteSkillPack(pack)
   await nextTick()
-  if (deleted) drafts.setDraft(scope, { kind: 'edit', name: pack.name }, null)
+  if (deleted) drafts.setDraft(scope, pack.name, null)
   const removed = !skills.packs.some((existing) => existing.name === pack.name)
   document
-    .getElementById(removed ? addButtonId : rowButtonId(pack.name))
+    .getElementById(removed ? createButtonId : rowButtonId(pack.name))
     ?.focus()
 }
 
@@ -99,7 +91,7 @@ function confirmDelete(pack: SkillPack): void {
   })
 }
 
-function confirmDiscardDraft(target: SkillDraftTarget): void {
+function confirmDiscardDraft(name: string): void {
   const scope = skills.scope
   const dialog = showConfirmDialog({
     headerProps: { title: t('agent.discardDraftTitle') },
@@ -111,13 +103,9 @@ function confirmDiscardDraft(target: SkillDraftTarget): void {
       onCancel: () => dialogStore.closeDialog(dialog),
       onConfirm: async () => {
         dialogStore.closeDialog(dialog)
-        drafts.setDraft(scope, target, null)
+        drafts.setDraft(scope, name, null)
         await nextTick()
-        document
-          .getElementById(
-            target.kind === 'new' ? addButtonId : rowButtonId(target.name)
-          )
-          ?.focus()
+        document.getElementById(rowButtonId(name))?.focus()
       }
     }
   })
@@ -151,34 +139,20 @@ onMounted(async () => {
         {{ t('agent.skills') }}
       </h2>
       <Button
-        v-if="skills.enabled && status !== 'unavailable'"
-        :id="addButtonId"
+        v-if="skills.enabled && status !== 'unavailable' && status !== 'empty'"
+        :id="createButtonId"
         type="button"
         variant="secondary"
         size="sm"
-        :aria-label="t('agent.addSkill')"
-        :disabled="!canAdd"
-        @click="emit('add')"
+        :disabled="!canCreate"
+        @click="emit('createWithAgent')"
       >
-        <i aria-hidden="true" class="icon-[lucide--plus]" />
-        {{ t('g.add') }}
+        <i aria-hidden="true" class="icon-[lucide--sparkles]" />
+        {{ t('agent.createWithAgent') }}
       </Button>
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-2">
-      <ul
-        v-if="skills.enabled && drafts.newSkillDraft"
-        :aria-label="t('agent.skillDrafts')"
-        class="m-0 flex list-none flex-col p-0"
-      >
-        <AgentSkillDraftRow
-          :title="newDraftTitle"
-          :button-id="draftButtonId"
-          :disabled="!canAdd"
-          @open="emit('add')"
-          @discard="confirmDiscardDraft({ kind: 'new' })"
-        />
-      </ul>
       <p
         v-if="catalogStatusVisible"
         :role="catalogStatusRole"
@@ -217,14 +191,15 @@ onMounted(async () => {
           </p>
         </div>
         <Button
+          :id="createButtonId"
           type="button"
           variant="primary"
           size="sm"
-          :aria-label="t('agent.addSkill')"
-          @click="emit('add')"
+          :disabled="!canCreate"
+          @click="emit('createWithAgent')"
         >
-          <i aria-hidden="true" class="icon-[lucide--plus]" />
-          {{ t('g.add') }}
+          <i aria-hidden="true" class="icon-[lucide--sparkles]" />
+          {{ t('agent.createWithAgent') }}
         </Button>
       </div>
       <ul
@@ -242,9 +217,7 @@ onMounted(async () => {
           :has-draft="drafts.editDraftFor(pack.name) !== undefined"
           @edit="emit('edit', pack)"
           @delete="confirmDelete(pack)"
-          @discard-draft="
-            confirmDiscardDraft({ kind: 'edit', name: pack.name })
-          "
+          @discard-draft="confirmDiscardDraft(pack.name)"
         />
       </ul>
     </div>

@@ -67,16 +67,13 @@ function mount() {
 }
 
 const DRAFT = {
-  name: 'sunset',
+  name: 'landscape',
   description: 'Compose a sunset',
   body: 'Warm light'
 }
 
-function seedDraft(
-  target: Parameters<ReturnType<typeof useSkillDraftStore>['setDraft']>[1],
-  fields = DRAFT
-) {
-  useSkillDraftStore().setDraft(useSkillPacksStore().scope, target, fields)
+function seedDraft(name: string, fields = DRAFT) {
+  useSkillDraftStore().setDraft(useSkillPacksStore().scope, name, fields)
 }
 
 type User = ReturnType<typeof userEvent.setup>
@@ -141,14 +138,16 @@ describe('AgentSkillList row actions', () => {
     expect(emitted().edit).toEqual([[PORTRAIT]])
   })
 
-  it('tabs through Back, Add, then each row followed by its options button', async () => {
+  it('tabs through Back, Create with the agent, then each row followed by its options button', async () => {
     const { user } = mount()
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Back to chat' })).toHaveFocus()
     )
 
     await user.tab()
-    expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+    expect(
+      screen.getByRole('button', { name: 'Create with the agent' })
+    ).toHaveFocus()
     await user.tab()
     expect(screen.getByRole('button', { name: 'landscape' })).toHaveFocus()
     await user.tab()
@@ -229,7 +228,7 @@ describe('AgentSkillList row actions', () => {
       expect(screen.getAllByRole('listitem')).toHaveLength(2)
     })
 
-    it('marks the row busy and the others unavailable until the delete settles, then drops the row and focuses Add', async () => {
+    it('marks the row busy and the others unavailable until the delete settles, then drops the row and focuses Create with the agent', async () => {
       const deletion = pendingDelete()
       const { user } = mount()
       await chooseDelete(user, 'landscape')
@@ -255,11 +254,13 @@ describe('AgentSkillList row actions', () => {
         screen.getByRole('button', { name: 'Options for portrait' })
       ).toBeEnabled()
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+        expect(
+          screen.getByRole('button', { name: 'Create with the agent' })
+        ).toHaveFocus()
       )
     })
 
-    it('shows the empty state once the last skill is deleted', async () => {
+    it('shows the empty state and focuses Create with the agent once the last skill is deleted', async () => {
       seedCatalog([LANDSCAPE])
       const { user } = mount()
       await chooseDelete(user, 'landscape')
@@ -268,6 +269,11 @@ describe('AgentSkillList row actions', () => {
 
       expect(await screen.findByText('No skills yet')).toBeVisible()
       expect(screen.queryByRole('listitem')).toBeNull()
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Create with the agent' })
+        ).toHaveFocus()
+      )
     })
 
     it('treats a 404 as already removed and lists the skills again', async () => {
@@ -301,10 +307,7 @@ describe('AgentSkillList row actions', () => {
     ])(
       'keeps the draft changes after a 404 when %s',
       async ([, arrangeRefresh]) => {
-        seedDraft(
-          { kind: 'edit', name: 'landscape' },
-          { ...DRAFT, name: 'landscape' }
-        )
+        seedDraft('landscape', { ...DRAFT, name: 'landscape' })
         vi.mocked(deleteSkillPack).mockRejectedValueOnce(
           new SkillPacksApiError('missing', 404)
         )
@@ -326,10 +329,7 @@ describe('AgentSkillList row actions', () => {
       async ([, changesBack]) => {
         const workspace = useTeamWorkspaceStore()
         const shownWorkspaceId = workspace.workspaceId
-        seedDraft(
-          { kind: 'edit', name: 'landscape' },
-          { ...DRAFT, name: 'landscape' }
-        )
+        seedDraft('landscape', { ...DRAFT, name: 'landscape' })
         vi.mocked(deleteSkillPack).mockRejectedValueOnce(
           new SkillPacksApiError('missing', 404)
         )
@@ -352,18 +352,16 @@ describe('AgentSkillList row actions', () => {
     it('keeps the draft changes of the skill when the workspace changed while the question was open', async () => {
       const workspace = useTeamWorkspaceStore()
       const shownWorkspaceId = workspace.workspaceId
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await chooseDelete(user, 'landscape')
 
       Object.assign(workspace, { workspaceId: 'workspace-b' })
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape', body: 'Workspace B text' }
-      )
+      seedDraft('landscape', {
+        ...DRAFT,
+        name: 'landscape',
+        body: 'Workspace B text'
+      })
       await confirmDeletion()
 
       expect(deleteSkillPack).not.toHaveBeenCalled()
@@ -413,47 +411,25 @@ describe('AgentSkillList row actions', () => {
       return onCancel()
     }
 
-    it('asks before discarding a new-skill draft and keeps it when cancelled', async () => {
-      seedDraft({ kind: 'new' })
+    it('asks before discarding draft changes and keeps them when cancelled', async () => {
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await user.click(
-        screen.getByRole('button', { name: 'Options for sunset' })
+        screen.getByRole('button', { name: 'Options for landscape' })
       )
       await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft' })
+        await screen.findByRole('menuitem', { name: 'Discard draft changes' })
       )
 
       expect(capturedOptions().headerProps?.title).toBe('Discard draft?')
       await cancelDiscard()
 
       expect(mockCloseDialog).toHaveBeenCalledExactlyOnceWith(DIALOG_HANDLE)
-      expect(screen.getByRole('button', { name: 'sunset' })).toBeVisible()
-    })
-
-    it('removes a new-skill draft once discarding is confirmed', async () => {
-      seedDraft({ kind: 'new' })
-      const { user } = mount()
-      await user.click(
-        screen.getByRole('button', { name: 'Options for sunset' })
-      )
-      await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft' })
-      )
-
-      await confirmDiscard()
-
-      expect(screen.queryByRole('button', { name: 'sunset' })).toBeNull()
-      expect(useSkillDraftStore().newSkillDraft).toBeNull()
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
-      )
+      expect(screen.getByText('Draft changes')).toBeVisible()
     })
 
     it('discards the draft changes of a skill from its row menu and keeps the skill', async () => {
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       expect(screen.getByText('Draft changes')).toBeVisible()
       await user.click(
@@ -466,37 +442,42 @@ describe('AgentSkillList row actions', () => {
       await confirmDiscard()
 
       expect(screen.queryByText('Draft changes')).toBeNull()
-      expect(screen.getByRole('button', { name: 'landscape' })).toBeVisible()
+      const row = screen.getByRole('button', { name: 'landscape' })
+      expect(row).toBeVisible()
+      await waitFor(() => expect(row).toHaveFocus())
     })
 
     it('discards the draft of the workspace it was shown for, even if the workspace changed while the question was open', async () => {
       const workspace = useTeamWorkspaceStore()
       const shownWorkspaceId = workspace.workspaceId
-      seedDraft({ kind: 'new' })
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await user.click(
-        screen.getByRole('button', { name: 'Options for sunset' })
+        screen.getByRole('button', { name: 'Options for landscape' })
       )
       await user.click(
-        await screen.findByRole('menuitem', { name: 'Discard draft' })
+        await screen.findByRole('menuitem', { name: 'Discard draft changes' })
       )
 
       Object.assign(workspace, { workspaceId: 'workspace-b' })
-      seedDraft({ kind: 'new' }, { ...DRAFT, name: 'bravo' })
+      seedDraft('landscape', {
+        ...DRAFT,
+        name: 'landscape',
+        body: 'Workspace B draft'
+      })
       await confirmDiscard()
 
-      expect(useSkillDraftStore().newSkillDraft?.name).toBe('bravo')
+      expect(useSkillDraftStore().editDraftFor('landscape')?.body).toBe(
+        'Workspace B draft'
+      )
       Object.assign(workspace, { workspaceId: shownWorkspaceId })
-      expect(useSkillDraftStore().newSkillDraft).toBeNull()
+      expect(useSkillDraftStore().editDraftFor('landscape')).toBeUndefined()
     })
 
     it('keeps the draft changes of a skill whose delete failed while the workspace changed', async () => {
       const workspace = useTeamWorkspaceStore()
       const shownWorkspaceId = workspace.workspaceId
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       vi.mocked(deleteSkillPack).mockImplementationOnce(async () => {
         Object.assign(workspace, { workspaceId: 'workspace-b' })
         throw new SkillPacksApiError('Server error', 500)
@@ -526,10 +507,7 @@ describe('AgentSkillList row actions', () => {
     })
 
     it('drops the draft changes of a skill when the skill is deleted', async () => {
-      seedDraft(
-        { kind: 'edit', name: 'landscape' },
-        { ...DRAFT, name: 'landscape' }
-      )
+      seedDraft('landscape', { ...DRAFT, name: 'landscape' })
       const { user } = mount()
       await chooseDelete(user, 'landscape')
 

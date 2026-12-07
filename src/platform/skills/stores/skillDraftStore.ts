@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { z } from 'zod'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
@@ -14,14 +14,11 @@ const zSkillDraftFields = z.object({
 })
 
 const zSkillDrafts = z.object({
-  newSkill: zSkillDraftFields.nullable(),
   edits: z.record(z.string(), zSkillDraftFields)
 })
 
 export type SkillDraftFields = z.infer<typeof zSkillDraftFields>
 type SkillDrafts = z.infer<typeof zSkillDrafts>
-
-export type SkillDraftTarget = { kind: 'new' } | { kind: 'edit'; name: string }
 
 export function sameDraftFields(
   a: SkillDraftFields,
@@ -37,27 +34,36 @@ function editKey(name: string): string {
 }
 
 function emptyDrafts(): SkillDrafts {
-  return { newSkill: null, edits: {} }
+  return { edits: {} }
+}
+
+function hasLegacyNewSkillDraft(raw: unknown): boolean {
+  return typeof raw === 'object' && raw !== null && 'newSkill' in raw
+}
+
+function writeDrafts(scope: string, drafts: SkillDrafts): void {
+  const key = StorageKeys.agentSkillDrafts(scope)
+  const saved =
+    Object.keys(drafts.edits).length === 0
+      ? safeLocalStorage.remove(key).ok
+      : safeLocalStorage.setItem(key, JSON.stringify(drafts)) === 'ok'
+  if (!saved) console.warn('Failed to persist the skill draft')
 }
 
 function readDrafts(scope: string): SkillDrafts {
   const stored = safeLocalStorage.getItem(StorageKeys.agentSkillDrafts(scope))
   if (!stored) return emptyDrafts()
   try {
-    const parsed = zSkillDrafts.safeParse(JSON.parse(stored))
-    return parsed.success ? parsed.data : emptyDrafts()
+    const raw: unknown = JSON.parse(stored)
+    const parsed = zSkillDrafts.safeParse(raw)
+    if (!parsed.success) return emptyDrafts()
+    if (hasLegacyNewSkillDraft(raw) && !isIdentityTransition()) {
+      writeDrafts(scope, parsed.data)
+    }
+    return parsed.data
   } catch {
     return emptyDrafts()
   }
-}
-
-function writeDrafts(scope: string, drafts: SkillDrafts): void {
-  const key = StorageKeys.agentSkillDrafts(scope)
-  const saved =
-    !drafts.newSkill && Object.keys(drafts.edits).length === 0
-      ? safeLocalStorage.remove(key).ok
-      : safeLocalStorage.setItem(key, JSON.stringify(drafts)) === 'ok'
-  if (!saved) console.warn('Failed to persist the skill draft')
 }
 
 export const useSkillDraftStore = defineStore('skillDrafts', () => {
@@ -72,41 +78,40 @@ export const useSkillDraftStore = defineStore('skillDrafts', () => {
     { flush: 'sync' }
   )
 
-  const newSkillDraft = computed(() => drafts.value.newSkill)
-
   function editDraftFor(name: string): SkillDraftFields | undefined {
-    return drafts.value.edits[editKey(name)]
+    const key = editKey(name)
+    return Object.hasOwn(drafts.value.edits, key)
+      ? drafts.value.edits[key]
+      : undefined
   }
 
   function setDraft(
     scope: string,
-    target: SkillDraftTarget,
+    name: string,
     fields: SkillDraftFields | null
   ): void {
     if (fields && isIdentityTransition()) return
     const next = readDrafts(scope)
-    if (target.kind === 'new') next.newSkill = fields
-    else if (fields) next.edits[editKey(target.name)] = fields
-    else delete next.edits[editKey(target.name)]
+    if (fields) next.edits[editKey(name)] = fields
+    else delete next.edits[editKey(name)]
     writeDrafts(scope, next)
     if (scope === skills.scope) drafts.value = next
   }
 
   function clearDraftIfUnchanged(
     scope: string,
-    target: SkillDraftTarget,
+    name: string,
     submitted: SkillDraftFields
   ): void {
     const next = readDrafts(scope)
-    const stored =
-      target.kind === 'new' ? next.newSkill : next.edits[editKey(target.name)]
+    const key = editKey(name)
+    const stored = Object.hasOwn(next.edits, key) ? next.edits[key] : undefined
     if (stored && sameDraftFields(stored, submitted)) {
-      if (target.kind === 'new') next.newSkill = null
-      else delete next.edits[editKey(target.name)]
+      delete next.edits[key]
       writeDrafts(scope, next)
     }
     if (scope === skills.scope) drafts.value = next
   }
 
-  return { newSkillDraft, editDraftFor, setDraft, clearDraftIfUnchanged }
+  return { editDraftFor, setDraft, clearDraftIfUnchanged }
 })

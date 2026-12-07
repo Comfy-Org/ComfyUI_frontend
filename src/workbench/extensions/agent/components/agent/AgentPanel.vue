@@ -3,6 +3,7 @@ import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { useTimeoutFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type {
   AgentFreeUseNoticeMetadata,
@@ -29,6 +30,7 @@ import type {
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentPanelView } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -193,6 +195,8 @@ const targetNotice = computed(() => {
   return undefined
 })
 
+const { t } = useI18n()
+const composerStore = useAgentComposerStore()
 const panelStore = useAgentPanelStore()
 const { view } = storeToRefs(panelStore)
 const showHistory = computed(() => view.value.screen === 'history')
@@ -323,6 +327,13 @@ function onManageSkills(): void {
   view.value = { screen: 'skills' }
 }
 
+function onCreateSkillWithAgent(): void {
+  onNewChat('new_chat_button')
+  composerStore.setText(t('agent.createSkillPrompt'))
+  composerStore.markSuggestedPrompt()
+  composerStore.focusAtEnd()
+}
+
 async function onBackFromSkills(): Promise<void> {
   view.value = { screen: 'chat' }
   await nextTick()
@@ -399,6 +410,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
       :inert="blocked"
       class="min-h-0 flex-1"
       @back="onBackFromSkills"
+      @create-with-agent="onCreateSkillWithAgent"
     />
 
     <template v-else>

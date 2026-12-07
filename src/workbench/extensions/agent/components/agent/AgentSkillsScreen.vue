@@ -7,21 +7,21 @@ import type { SkillPack } from '@/platform/skills/types'
 import AgentSkillForm from './AgentSkillForm.vue'
 import AgentSkillList from './AgentSkillList.vue'
 
-type ListFocus = 'add' | { pack: string }
+type ListFocus = { pack: string }
 
-const emit = defineEmits<{ back: [] }>()
+const emit = defineEmits<{
+  back: []
+  createWithAgent: []
+}>()
 
 const skills = useSkillPacksStore()
 
-const editing = ref<{ skill?: SkillPack }>()
+const editing = ref<SkillPack>()
 const listFocus = ref<ListFocus>()
 
 function closeFormByUser(savedName?: string): void {
   if (!editing.value) return
-  const editedName = editing.value.skill?.name
-  if (savedName) listFocus.value = { pack: savedName }
-  else if (editedName) listFocus.value = { pack: editedName }
-  else listFocus.value = 'add'
+  listFocus.value = { pack: savedName ?? editing.value.name }
   editing.value = undefined
 }
 
@@ -32,16 +32,12 @@ watch([() => skills.scope, () => skills.enabled], () => {
 </script>
 
 <template>
-  <AgentSkillForm
-    v-if="editing"
-    :skill="editing.skill"
-    @close="closeFormByUser"
-  />
+  <AgentSkillForm v-if="editing" :skill="editing" @close="closeFormByUser" />
   <AgentSkillList
     v-else
     :initial-focus="listFocus"
     @back="emit('back')"
-    @add="editing = {}"
-    @edit="(skill) => (editing = { skill })"
+    @create-with-agent="emit('createWithAgent')"
+    @edit="(skill) => (editing = skill)"
   />
 </template>

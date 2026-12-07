@@ -18,13 +18,6 @@ export const MAX_NAME_LENGTH = 64
 /** All-dot names are excluded because clients normalize `.` and `..` paths. */
 export const PACK_NAME_PATTERN = /^[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*$/
 
-/** Only always-on built-ins are reserved; on-demand built-ins are shadowable. */
-export const RESERVED_PACK_NAMES = [
-  'building',
-  'comfy-cloud',
-  'canvas-tabs'
-] as const
-
 export const CONTROL_CHARACTERS = /[\p{Cc}\u2028\u2029]/u
 
 export function utf8ByteLength(value: string): number {

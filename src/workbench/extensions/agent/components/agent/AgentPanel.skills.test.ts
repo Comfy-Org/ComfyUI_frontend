@@ -134,13 +134,62 @@ describe('AgentPanel skills screen', () => {
     expect(screen.getByTestId('agent-panel-footer')).toBeVisible()
   })
 
-  it('keeps typed skill changes as a draft when New chat leaves the form', async () => {
-    mount()
+  it.for([
+    { state: 'empty', packs: [] as SkillPack[] },
+    { state: 'populated', packs: [PORTRAIT] }
+  ])(
+    'starts a new chat with a prefilled, focused, unsent composer when Create with the agent is clicked in the $state state',
+    async ({ packs }) => {
+      seedSkills(packs)
+      const composer = useAgentComposerStore()
+      composer.setText('existing unsent draft')
+      const onNewChat = vi.fn(() => composer.clearDraft())
+      const { emitted } = mount({ onNewChat })
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Create with the agent' })
+      )
+
+      expect(onNewChat).toHaveBeenCalledExactlyOnceWith('new_chat_button')
+      expect(useAgentPanelStore().view).toEqual({ screen: 'chat' })
+      expect(emitted().send).toBeUndefined()
+      expect(composer.prompt.text).toBe('Create a skill that ')
+      expect(composer.promptOrigin).toBe('suggestion')
+      const textbox = await screen.findByRole('textbox')
+      await waitFor(() => expect(textbox).toHaveFocus())
+
+      await userEvent.keyboard('always upscale')
+
+      expect(composer.prompt.text).toBe('Create a skill that always upscale')
+    }
+  )
+
+  it('allows clearing the Create with the agent prefill with nothing left behind', async () => {
+    const composer = useAgentComposerStore()
+    mount({ onNewChat: () => composer.clearDraft() })
+
     await userEvent.click(
-      screen.getAllByRole('button', { name: 'Add skill' })[0]
+      screen.getByRole('button', { name: 'Create with the agent' })
     )
-    await userEvent.click(await screen.findByRole('textbox', { name: 'Name' }))
-    await userEvent.keyboard('portrait')
+    const textbox = await screen.findByRole('textbox')
+    await waitFor(() => expect(textbox).toHaveFocus())
+
+    await userEvent.keyboard('{Control>}a{/Control}{Backspace}')
+
+    expect(composer.prompt).toEqual({ text: '', references: [] })
+    expect(composer.promptOrigin).toBe('typed')
+    expect(composer.starterPrompt).toBeNull()
+  })
+
+  it('keeps typed skill changes as a draft when New chat leaves the edit form', async () => {
+    seedSkills([PORTRAIT])
+    mount()
+    await userEvent.click(screen.getByRole('button', { name: 'portrait' }))
+    const whenToUse = await screen.findByRole('textbox', {
+      name: 'When to use'
+    })
+    await userEvent.click(whenToUse)
+    await userEvent.keyboard(' with flash')
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(screen.queryByText('Discard unsaved changes?')).toBeNull()
 
@@ -155,9 +204,9 @@ describe('AgentPanel skills screen', () => {
       await screen.findByRole('button', { name: 'portrait' })
     )
 
-    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue(
-      'portrait'
-    )
+    expect(
+      await screen.findByRole('textbox', { name: 'When to use' })
+    ).toHaveValue('Compose a portrait with flash')
   })
 
   it('reports the standing paywall only while the chat is visible', async () => {

@@ -10,6 +10,7 @@ import {
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import AgentSkillList from './AgentSkillList.vue'
 
@@ -126,16 +127,14 @@ describe('AgentSkillList', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('invites the first skill when the confirmed list is empty, also while it refreshes', async () => {
+  it('invites creating the first skill with the agent when the confirmed list is empty, also while it refreshes', async () => {
     const resolve = pendingListing()
     const skills = seedCatalog([])
     mount()
 
     expect(screen.getByText('No skills yet')).toBeVisible()
     expect(
-      screen.getByText(
-        'Add one to teach the agent a preference you keep repeating.'
-      )
+      screen.getByText('Ask the agent to save a routine you repeat as a skill.')
     ).toBeVisible()
 
     resolve([])
@@ -217,7 +216,9 @@ describe('AgentSkillList', () => {
     expect(screen.getByRole('status')).toBe(liveRegion)
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Create with the agent' })
+    ).toBeNull()
     expect(screen.getByRole('button', { name: 'Back to chat' })).toBeVisible()
   })
 
@@ -255,40 +256,49 @@ describe('AgentSkillList', () => {
     mount()
 
     expect(screen.getByText("Skills aren't available right now.")).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Create with the agent' })
+    ).toBeNull()
     expect(listSkillPacks).not.toHaveBeenCalled()
   })
 
-  it('asks to add a skill from the header once the list is known', async () => {
+  it('offers Create with the agent in the header when skills exist', async () => {
     seedCatalog([LANDSCAPE])
     const { emitted } = mount()
+    const buttons = screen.getAllByRole('button', {
+      name: 'Create with the agent'
+    })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add skill' }))
+    expect(buttons).toHaveLength(1)
+    await userEvent.click(buttons[0])
 
-    expect(emitted().add).toHaveLength(1)
+    expect(emitted().createWithAgent).toHaveLength(1)
   })
 
-  it('invites the first skill from the empty state, besides the header', async () => {
+  it('shows one Create with the agent button in the empty state and not in the header', async () => {
     seedCatalog([])
     const { emitted } = mount()
-    const addButtons = screen.getAllByRole('button', { name: 'Add skill' })
+    const buttons = screen.getAllByRole('button', {
+      name: 'Create with the agent'
+    })
 
-    expect(addButtons).toHaveLength(2)
-    await userEvent.click(addButtons[0])
-    await userEvent.click(addButtons[1])
+    expect(buttons).toHaveLength(1)
+    await userEvent.click(buttons[0])
 
-    expect(emitted().add).toHaveLength(2)
+    expect(emitted().createWithAgent).toHaveLength(1)
   })
 
-  it('keeps Add disabled while the first listing is still loading', () => {
+  it('keeps Create with the agent disabled while the first listing is still loading', () => {
     pendingListing()
     forgetCatalog()
     mount()
 
-    expect(screen.getByRole('button', { name: 'Add skill' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Create with the agent' })
+    ).toBeDisabled()
   })
 
-  it('keeps Add disabled when the first load failed', async () => {
+  it('keeps Create with the agent disabled when the first load failed', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError('unavailable', 503)
     )
@@ -296,7 +306,29 @@ describe('AgentSkillList', () => {
     mount()
     await screen.findByRole('alert')
 
-    expect(screen.getByRole('button', { name: 'Add skill' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Create with the agent' })
+    ).toBeDisabled()
+  })
+
+  it('does not resurface a stale persisted new-skill draft', () => {
+    const skills = seedCatalog([LANDSCAPE])
+    localStorage.setItem(
+      StorageKeys.agentSkillDrafts(skills.scope),
+      JSON.stringify({
+        newSkill: {
+          name: 'sunset',
+          description: 'Compose a sunset',
+          body: 'Warm light'
+        },
+        edits: {}
+      })
+    )
+
+    mount()
+
+    expect(screen.queryByRole('button', { name: 'sunset' })).toBeNull()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('opens a skill for editing when its row is clicked', async () => {
@@ -317,20 +349,14 @@ describe('AgentSkillList', () => {
     ).toHaveAccessibleDescription('Compose a landscape')
   })
 
-  it.for([
-    { initialFocus: 'add', focused: 'Add skill' },
-    { initialFocus: { pack: 'portrait' }, focused: 'portrait' }
-  ] as const)(
-    'puts focus on $focused when the screen is asked to',
-    async ({ initialFocus, focused }) => {
-      seedCatalog([LANDSCAPE, PORTRAIT])
-      mount({ initialFocus })
+  it('puts focus on the requested skill row when asked to', async () => {
+    seedCatalog([LANDSCAPE, PORTRAIT])
+    mount({ initialFocus: { pack: 'portrait' } })
 
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: focused })).toHaveFocus()
-      )
-    }
-  )
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'portrait' })).toHaveFocus()
+    )
+  })
 
   it('opens with focus on Back, which leaves the screen', async () => {
     seedCatalog([LANDSCAPE])
