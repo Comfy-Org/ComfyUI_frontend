@@ -33,6 +33,7 @@ import {
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 import { sortWorkspaces, useTeamWorkspaceStore } from './teamWorkspaceStore'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -77,6 +78,7 @@ const mockWorkspaceApi = vi.hoisted(() => ({
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@comfyorg/telemetry'))
 
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
   workspaceApi: mockWorkspaceApi
 }))
@@ -1950,6 +1952,133 @@ describe('useTeamWorkspaceStore', () => {
       expect(updated?.role).toBe('owner')
       expect(updated?.name).toBe('User Two')
       expect(updated?.isOriginalOwner).toBe(false)
+    })
+
+    it('setMemberWorkspaceAdmin merges the returned member into the row', async () => {
+      const listed = {
+        id: 'user-2',
+        name: 'User Two',
+        email: 'two@test.com',
+        joined_at: '2024-01-02T00:00:00Z',
+        role: 'member' as const,
+        is_original_owner: false,
+        capabilities: {
+          can_change_role: true,
+          can_remove: true,
+          can_set_credit_limit: false,
+          can_grant_workspace_admin: true
+        }
+      }
+      mockWorkspaceApi.listMembers.mockResolvedValue({
+        members: [listed],
+        pagination: { offset: 0, limit: 50, total: 1 }
+      })
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+      await store.fetchMembers()
+      expect(store.members[0].workspaceAdmin).toBe(false)
+      expect(store.members[0].canGrantWorkspaceAdmin).toBe(true)
+
+      vi.mocked(projectsApi.grantWorkspaceAdmin).mockResolvedValueOnce({
+        ...listed,
+        workspace_admin: true
+      })
+      const granted = await store.setMemberWorkspaceAdmin('user-2', true)
+      expect(projectsApi.grantWorkspaceAdmin).toHaveBeenCalledWith('user-2')
+      expect(granted).toMatchObject({ ok: true })
+      expect(store.members[0].workspaceAdmin).toBe(true)
+      expect(store.members[0].canGrantWorkspaceAdmin).toBe(true)
+
+      vi.mocked(projectsApi.revokeWorkspaceAdmin).mockResolvedValueOnce({
+        ...listed,
+        workspace_admin: false,
+        capabilities: {
+          ...listed.capabilities,
+          can_grant_workspace_admin: false
+        }
+      })
+      await store.setMemberWorkspaceAdmin('user-2', false)
+      expect(projectsApi.revokeWorkspaceAdmin).toHaveBeenCalledWith('user-2')
+      expect(store.members[0].workspaceAdmin).toBe(false)
+      expect(store.members[0].canGrantWorkspaceAdmin).toBe(false)
+    })
+
+    it('setMemberWorkspaceAdmin returns a failure when the API rejects', async () => {
+      mockWorkspaceApi.listMembers.mockResolvedValue({
+        members: [
+          {
+            id: 'user-2',
+            name: 'User Two',
+            email: 'two@test.com',
+            joined_at: '2024-01-02T00:00:00Z',
+            role: 'member',
+            is_original_owner: false
+          }
+        ],
+        pagination: { offset: 0, limit: 50, total: 1 }
+      })
+      vi.mocked(projectsApi.grantWorkspaceAdmin).mockRejectedValueOnce(
+        new Error('boom')
+      )
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+      await store.fetchMembers()
+
+      await expect(
+        store.setMemberWorkspaceAdmin('user-2', true)
+      ).resolves.toEqual({
+        ok: false,
+        failure: 'request-failed'
+      })
+      expect(store.members[0].workspaceAdmin).toBe(false)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'failure_updating_workspace_admin'
+        })
+      )
+    })
+
+    it('setMemberWorkspaceAdmin fails without an active workspace', async () => {
+      const store = useTeamWorkspaceStore()
+      await expect(
+        store.setMemberWorkspaceAdmin('user-2', true)
+      ).resolves.toEqual({
+        ok: false,
+        failure: 'no-workspace'
+      })
+      expect(projectsApi.grantWorkspaceAdmin).not.toHaveBeenCalled()
+    })
+
+    it('changeMemberRole hides the grant fact until the next load', async () => {
+      mockWorkspaceApi.listMembers.mockResolvedValue({
+        members: [
+          {
+            id: 'user-2',
+            name: 'User Two',
+            email: 'two@test.com',
+            joined_at: '2024-01-02T00:00:00Z',
+            role: 'member',
+            is_original_owner: false,
+            capabilities: {
+              can_change_role: true,
+              can_remove: true,
+              can_set_credit_limit: false,
+              can_grant_workspace_admin: true
+            }
+          }
+        ],
+        pagination: { offset: 0, limit: 50, total: 1 }
+      })
+      mockWorkspaceApi.updateMemberRole.mockResolvedValue({})
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+      await store.fetchMembers()
+
+      await store.changeMemberRole('user-2', 'owner')
+
+      expect(store.members[0].role).toBe('owner')
+      expect(store.members[0].canGrantWorkspaceAdmin).toBeUndefined()
     })
 
     it('changeMemberRole leaves the list untouched when the API rejects', async () => {
