@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { TelemetryEvents } from '@/platform/telemetry/types'
+import type {
+  LocalMcpTelemetryEvent,
+  RunOnCloudTelemetryEvent
+} from '@comfyorg/telemetry/types'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 import { HostTelemetrySink } from './HostTelemetrySink'
 
@@ -146,6 +150,33 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards lightbox video load failures to the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'lightbox_video',
+      vhs_preview: true,
+      probe_outcome: 'probed',
+      status: 404
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.IMAGE_LOAD_FAILED,
+      {
+        source: 'lightbox_video',
+        vhs_preview: true,
+        probe_outcome: 'probed',
+        status: 404
+      }
+    )
+  })
+
+  it('keeps node preview load failures off the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'node_video_preview'
+    })
+
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards add-credit clicks with their source', () => {
     new HostTelemetrySink().trackAddApiCreditButtonClicked({
       source: 'avatar_menu'
@@ -178,6 +209,17 @@ describe('HostTelemetrySink', () => {
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.AGENT_PAYWALL_CTA_CLICKED,
       { cta: 'add_credits', surface: 'refused_send' }
+    )
+  })
+
+  it('forwards Agent credit transition notice interactions', () => {
+    new HostTelemetrySink().trackAgentCreditTransitionNotice({
+      action: 'shown'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.AGENT_CREDIT_TRANSITION_NOTICE,
+      { action: 'shown' }
     )
   })
 
@@ -262,6 +304,28 @@ describe('HostTelemetrySink', () => {
       properties: { source: 'close_button', open_duration_ms: 1234 }
     },
     {
+      name: TelemetryEvents.AGENT_PANEL_RENDER_STALLED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentPanelRenderStalled({
+          stage: 'root_resolved_not_mounted'
+        }),
+      properties: { stage: 'root_resolved_not_mounted' }
+    },
+    {
+      name: TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentReplyMediaLoadFailed({
+          media_kind: 'image',
+          url_type: 'external',
+          environment: 'desktop'
+        }),
+      properties: {
+        media_kind: 'image',
+        url_type: 'external',
+        environment: 'desktop'
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentEntryButtonClicked({ resulting_state: 'opened' }),
@@ -278,22 +342,26 @@ describe('HostTelemetrySink', () => {
         sink.trackAgentMessageSent({
           attachment_count: 2,
           node_tag_count: 1,
+          skill_count: 1,
           thread_id: 'thread-1',
           workflow_id: 'workflow-1',
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 2,
         node_tag_count: 1,
+        skill_count: 1,
         thread_id: 'thread-1',
         workflow_id: 'workflow-1',
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null
       }
     },
     {
@@ -302,22 +370,26 @@ describe('HostTelemetrySink', () => {
         sink.trackAgentMessageSent({
           attachment_count: 0,
           node_tag_count: 0,
+          skill_count: 0,
           thread_id: null,
           workflow_id: null,
           client_message_id: 'client-message-2',
           input_method: 'typed',
           starter_prompt_id: null,
-          starter_prompt_click_id: null
+          starter_prompt_click_id: null,
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 0,
         node_tag_count: 0,
+        skill_count: 0,
         thread_id: null,
         workflow_id: null,
         client_message_id: 'client-message-2',
         input_method: 'typed',
         starter_prompt_id: null,
-        starter_prompt_click_id: null
+        starter_prompt_click_id: null,
+        canvas_stale_cause: null
       }
     },
     {
@@ -327,6 +399,7 @@ describe('HostTelemetrySink', () => {
           prompt_id: 'slot_4',
           prompt_index: 3,
           prompt_count: 5,
+          visible_prompt_count: 3,
           prompt_text_hash: 'deadbeef',
           locale: 'en',
           click_id: 'click-1',
@@ -336,6 +409,7 @@ describe('HostTelemetrySink', () => {
         prompt_id: 'slot_4',
         prompt_index: 3,
         prompt_count: 5,
+        visible_prompt_count: 3,
         prompt_text_hash: 'deadbeef',
         locale: 'en',
         click_id: 'click-1',
@@ -364,6 +438,59 @@ describe('HostTelemetrySink', () => {
       }
     },
     {
+      name: TelemetryEvents.AGENT_CREDIT_USAGE_EXPOSURE,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentCreditUsageExposure({
+          variant: 'control',
+          '$feature/agent-credit-usage-summary': 'control'
+        }),
+      properties: {
+        variant: 'control',
+        '$feature/agent-credit-usage-summary': 'control'
+      }
+    },
+    {
+      name: TelemetryEvents.PROMPT_EDITOR_EXPOSURE,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackPromptEditorExposure({
+          variant: 'control',
+          '$feature/prompt-editor-surface': 'control'
+        }),
+      properties: {
+        variant: 'control',
+        '$feature/prompt-editor-surface': 'control'
+      }
+    },
+    {
+      name: TelemetryEvents.PROMPT_EDITOR_OPENED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackPromptEditorOpened({
+          surface: 'dialog',
+          trigger: 'expand_button'
+        }),
+      properties: { surface: 'dialog', trigger: 'expand_button' }
+    },
+    {
+      name: TelemetryEvents.PROMPT_EDITOR_CLOSED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackPromptEditorClosed({
+          surface: 'dialog',
+          trigger: 'expand_button',
+          end_reason: 'close',
+          duration_ms: 900,
+          input_count: 3,
+          node_switch_count: 0
+        }),
+      properties: {
+        surface: 'dialog',
+        trigger: 'expand_button',
+        end_reason: 'close',
+        duration_ms: 900,
+        input_count: 3,
+        node_switch_count: 0
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_CONSENT_SHOWN,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentConsentShown({ trigger: 'first_load' }),
@@ -386,14 +513,31 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_ONBOARDING_STEP,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentOnboardingStep({ step: 4, action: 'finish' }),
-      properties: { step: 4, action: 'finish' }
+        sink.trackAgentOnboardingStep({
+          step: 3,
+          card: 'history',
+          total: 3,
+          action: 'finish'
+        }),
+      properties: { step: 3, card: 'history', total: 3, action: 'finish' }
     },
     {
       name: TelemetryEvents.AGENT_NODE_TAGGED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentNodeTagged({ source: 'mention_picker' }),
-      properties: { source: 'mention_picker' }
+        sink.trackAgentNodeTagged({ source: 'plus_menu', node_count: 2 }),
+      properties: { source: 'plus_menu', node_count: 2 }
+    },
+    {
+      name: TelemetryEvents.AGENT_SKILL_SELECTED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentSkillSelected({ source: 'add_menu' }),
+      properties: { source: 'add_menu' }
+    },
+    {
+      name: TelemetryEvents.AGENT_SKILL_SAVED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentSkillSaved({ mode: 'edit', outcome: 'budget_full' }),
+      properties: { mode: 'edit', outcome: 'budget_full' }
     },
     {
       name: TelemetryEvents.AGENT_ATTACH_BUTTON_CLICKED,
@@ -416,6 +560,26 @@ describe('HostTelemetrySink', () => {
       }
     },
     {
+      name: TelemetryEvents.AGENT_ERROR,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentError({
+          error_class: 'workflow_sync_failed',
+          failure_stage: 'post_acceptance',
+          retryable: false,
+          turn_accepted: true,
+          ui_treatment: 'toast',
+          sync_error_code: 'stale_client_schema'
+        }),
+      properties: {
+        error_class: 'workflow_sync_failed',
+        failure_stage: 'post_acceptance',
+        retryable: false,
+        turn_accepted: true,
+        ui_treatment: 'toast',
+        sync_error_code: 'stale_client_schema'
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_WORKFLOW_BOUND,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentWorkflowBound({
@@ -435,19 +599,94 @@ describe('HostTelemetrySink', () => {
       name: TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentRunApprovalShown({
+          ask_id: 'ask-1',
           turn_id: 'turn-1',
           workflow_id: 'workflow-1'
         }),
-      properties: { turn_id: 'turn-1', workflow_id: 'workflow-1' }
+      properties: {
+        ask_id: 'ask-1',
+        turn_id: 'turn-1',
+        workflow_id: 'workflow-1'
+      }
+    },
+    {
+      name: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunCostEstimateShown({
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }),
+      properties: {
+        ask_id: 'a1',
+        workflow_id: 'w1',
+        min_credits: 19,
+        max_credits: 19,
+        priced_count: 2,
+        per_unit_count: 0,
+        unpriced_count: 1,
+        coverage: 'partial',
+        is_lower_bound: true,
+        approximate: false
+      }
     },
     {
       name: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentRunApprovalResolved({
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
           decision: 'cancel',
           time_to_decide_ms: 300
         }),
-      properties: { decision: 'cancel', time_to_decide_ms: 300 }
+      properties: {
+        ask_id: 'ask-1',
+        turn_id: 'turn-1',
+        decision: 'cancel',
+        time_to_decide_ms: 300
+      }
+    },
+    {
+      name: TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunApprovalAnswerFailed({
+          ask_id: 'ask-1',
+          turn_id: 'turn-1'
+        }),
+      properties: { ask_id: 'ask-1', turn_id: 'turn-1' }
+    },
+    {
+      name: TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunApprovalRecoveryAttempted({
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
+          cause: 'hydrate'
+        }),
+      properties: { ask_id: 'ask-1', turn_id: 'turn-1', cause: 'hydrate' }
+    },
+    {
+      name: TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunApprovalRecoveryOutcome({
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
+          cause: 'hydrate',
+          outcome: 'not_found'
+        }),
+      properties: {
+        ask_id: 'ask-1',
+        turn_id: 'turn-1',
+        cause: 'hydrate',
+        outcome: 'not_found'
+      }
     },
     {
       name: TelemetryEvents.AGENT_RUN_MODE_CHANGED,
@@ -483,12 +722,12 @@ describe('HostTelemetrySink', () => {
       name: TelemetryEvents.AGENT_CONSENT_OFFER_EXITED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentConsentOfferExited({
-          exit: 'workspace_switching',
+          exit: 'consent_unresolved',
           stage: 'offer',
           retry_armed: true
         }),
       properties: {
-        exit: 'workspace_switching',
+        exit: 'consent_unresolved',
         stage: 'offer',
         retry_armed: true
       }
@@ -517,12 +756,51 @@ describe('HostTelemetrySink', () => {
           step: 2
         }),
       properties: { reason: 'target_missing', step: 2 }
+    },
+    {
+      name: TelemetryEvents.AGENT_TARGET_UNAVAILABLE,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentTargetUnavailable({
+          cause: 'restore_not_listed',
+          workflow_id: 'wf-1',
+          startup_tab_restore_settled: false
+        }),
+      properties: {
+        cause: 'restore_not_listed',
+        workflow_id: 'wf-1',
+        startup_tab_restore_settled: false
+      }
+    },
+    {
+      name: TelemetryEvents.AGENT_SEND_GATED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentSendGated({
+          gate: 'consent',
+          outcome: 'dropped',
+          reason: 'dismissed',
+          client_message_id: 'client-message-1',
+          held_ms: 1200,
+          thread_id: null,
+          client_session_id: 'client-session-1'
+        }),
+      properties: {
+        gate: 'consent',
+        outcome: 'dropped',
+        reason: 'dismissed',
+        client_message_id: 'client-message-1',
+        held_ms: 1200,
+        thread_id: null,
+        client_session_id: 'client-session-1'
+      }
     }
-  ])('forwards $name to the host bridge', ({ name, track, properties }) => {
-    track(new HostTelemetrySink())
+  ])(
+    'forwards $name with properties $properties to the host bridge',
+    ({ name, track, properties }) => {
+      track(new HostTelemetrySink())
 
-    expect(state.capture).toHaveBeenCalledExactlyOnceWith(name, properties)
-  })
+      expect(state.capture).toHaveBeenCalledExactlyOnceWith(name, properties)
+    }
+  )
 
   it('forwards link dedup drops to the host bridge', () => {
     new HostTelemetrySink().trackLinkDedupDrop({
@@ -538,6 +816,95 @@ describe('HostTelemetrySink', () => {
         survivorLinkId: 3,
         target: '12:0'
       }
+    )
+  })
+
+  it('forwards version update surface impressions to the host bridge', () => {
+    new HostTelemetrySink().trackVersionUpdateSurfaceShown({
+      surface: 'release_toast',
+      release_version: '1.2.0',
+      current_version: '1.1.0',
+      attention: 'medium'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN,
+      {
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        current_version: '1.1.0',
+        attention: 'medium'
+      }
+    )
+  })
+
+  it('forwards version update surface resolutions to the host bridge', () => {
+    new HostTelemetrySink().trackVersionUpdateSurfaceResolved({
+      surface: 'release_toast',
+      release_version: '1.2.0',
+      action: 'skipped'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED,
+      {
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        action: 'skipped'
+      }
+    )
+  })
+
+  it.for<RunOnCloudTelemetryEvent>([
+    {
+      name: 'app:run_on_cloud_dialog_shown',
+      properties: {
+        state: 'ready',
+        source: 'cloud_button',
+        asks_to_sign_in: true,
+        unchecked_input_count: 0
+      }
+    },
+    {
+      name: 'app:run_on_cloud_check_failed',
+      properties: {
+        reason: 'unreadable_model_loader',
+        node_type: 'ImpactCheckpointLoader'
+      }
+    },
+    {
+      name: 'app:run_on_cloud_save_first_blocked',
+      properties: { action: 'open_in_codex', reason: 'modified' }
+    }
+  ])('forwards the Run on Cloud event $name to the host bridge', (event) => {
+    new HostTelemetrySink().trackRunOnCloudEvent(event)
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      event.name,
+      event.properties
+    )
+  })
+
+  it.for<LocalMcpTelemetryEvent>([
+    { name: 'app:local_mcp_exposed', properties: {} },
+    { name: 'app:local_mcp_opened', properties: {} },
+    {
+      name: 'app:local_mcp_path_selected',
+      properties: { client: 'cursor', action: 'copy_config' }
+    },
+    {
+      name: 'app:local_mcp_connected',
+      properties: {
+        usage_source: 'comfy-cli/comfy-mcp',
+        panel_opened_this_session: true
+      }
+    }
+  ])('forwards the Comfy MCP event $name to the host bridge', (event) => {
+    new HostTelemetrySink().trackLocalMcpEvent(event)
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      event.name,
+      event.properties
     )
   })
 

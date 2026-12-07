@@ -65,9 +65,7 @@ test.describe(
         await openContextMenu(comfyPage, 'KSampler')
         await comfyPage.contextMenu.clickMenuItemExact('Delete')
 
-        await expect
-          .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-          .toBe(initialCount - 1)
+        await comfyPage.expectNodeCount(initialCount - 1)
       })
 
       test('should not show Run Branch for non-output nodes', async ({
@@ -245,8 +243,10 @@ test.describe(
           ]
         }, node.id)
 
-        const singleNodeMenu = await openContextMenu(comfyPage, nodeTitle)
-        const nodeOnlyAction = singleNodeMenu.getByRole('menuitem', {
+        await node.centerOnNode()
+        const fixture = await comfyPage.vueNodes.getFixtureByTitle(nodeTitle)
+        await comfyPage.contextMenu.openFor(fixture.header)
+        const nodeOnlyAction = comfyPage.page.getByRole('menuitem', {
           name: 'Node-only action',
           exact: true
         })
@@ -322,7 +322,7 @@ test.describe(
         const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
         await comfyPage.nodeOps.panToNode(nodeRef)
 
-        const widgetLocator = comfyPage.vueNodes.getWidgetByName(
+        const widgetLocator = comfyPage.vueNodes.getWidgetRowByLabel(
           'KSampler',
           'seed'
         )

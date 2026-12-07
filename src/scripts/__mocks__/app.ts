@@ -1,12 +1,13 @@
 import { TestRunner, assert, vi } from 'vitest'
+import type { ShallowRef } from 'vue'
+import { shallowRef } from 'vue'
 
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
-  ComfyApp as RealComfyApp,
-  sanitizeNodeName as realSanitizeNodeName
+  ComfyApp as RealComfyApp
 } from '@/scripts/app'
 
 type Canvas = Pick<
@@ -32,10 +33,12 @@ const canvasActions = vi.mockObject<
   Pick<
     RealComfyApp['canvas'],
     | '_deserializeItems'
+    | 'adjustMouseEvent'
     | 'copyToClipboard'
     | 'deleteSelected'
     | 'emitAfterChange'
     | 'emitBeforeChange'
+    | 'finalizeGhostPlacement'
     | 'getWidgetAtCursor'
     | 'pasteFromClipboard'
     | 'processMouseDown'
@@ -56,6 +59,7 @@ const canvasActions = vi.mockObject<
     _deserializeItems() {
       assert.fail('Configure app.canvas._deserializeItems for this test')
     },
+    adjustMouseEvent() {},
     copyToClipboard: () => '',
     pasteFromClipboard() {},
     selectItems() {},
@@ -67,6 +71,7 @@ const canvasActions = vi.mockObject<
     processMouseWheel() {},
     emitBeforeChange() {},
     emitAfterChange() {},
+    finalizeGhostPlacement() {},
     getWidgetAtCursor: () => undefined
   },
   { spy: true }
@@ -76,10 +81,13 @@ const actions = vi.mockObject<
   Pick<
     RealComfyApp,
     | 'clean'
+    | 'fetchNodeDefs'
+    | 'getNodeDefs'
     | 'getPreviewFormatParam'
     | 'getRandParam'
     | 'graphToPrompt'
     | 'handleFile'
+    | 'hasPendingCamera'
     | 'loadGraphData'
     | 'openClipspace'
     | 'queuePrompt'
@@ -87,6 +95,7 @@ const actions = vi.mockObject<
     | 'refreshMissingModels'
     | 'registerExtension'
     | 'registerNodeDef'
+    | 'reloadNodeDefs'
     | 'setup'
     | 'showErrorOnFileLoad'
   >
@@ -103,16 +112,28 @@ const actions = vi.mockObject<
       assert.fail('Configure app.graphToPrompt for this test')
     },
     registerExtension() {},
+    async getNodeDefs() {
+      return {}
+    },
+    async fetchNodeDefs() {
+      return { ok: true, defs: {} }
+    },
     async registerNodeDef() {},
+    async reloadNodeDefs() {
+      return true
+    },
     async refreshMissingModels() {
       assert.fail('Configure app.refreshMissingModels for this test')
     },
-    async refreshComboInNodes() {},
+    async refreshComboInNodes() {
+      return true
+    },
     clean() {},
     openClipspace() {},
     getPreviewFormatParam: () => '',
     getRandParam: () => '',
     async handleFile() {},
+    hasPendingCamera: () => false,
     showErrorOnFileLoad() {}
   },
   { spy: true }
@@ -146,14 +167,16 @@ const uiActions: Pick<RealComfyApp['ui'], 'restoreMenuPosition'> = {
 }
 
 type AppState = {
-  -readonly [K in
-    | 'configuringGraph'
-    | 'lastExecutionError'
-    | 'nodeOutputs'
-    | 'nodePreviewImages'
-    | 'vueAppReady']: RealComfyApp[K]
+  -readonly [
+    K in
+      | 'configuringGraph'
+      | 'lastExecutionError'
+      | 'nodeOutputs'
+      | 'nodePreviewImages'
+      | 'vueAppReady'
+  ]: RealComfyApp[K]
 } & {
-  rootGraph: RealComfyApp['rootGraphOrUndefined']
+  rootGraph: ShallowRef<RealComfyApp['rootGraphOrUndefined']>
   canvas: Canvas
   api: Pick<RealComfyApp['api'], 'clientId'> & typeof apiActions
   ui: Pick<
@@ -167,7 +190,8 @@ type AppState = {
 }
 
 function createState(): AppState {
-  const rootGraph = new LGraph()
+  const graph = new LGraph()
+  const rootGraph = shallowRef<RealComfyApp['rootGraphOrUndefined']>(graph)
   const element = document.createElement('canvas')
   return {
     rootGraph,
@@ -189,7 +213,7 @@ function createState(): AppState {
     clipspace: { clipspace: null, clipspace_return_node: null },
     canvas: {
       ...canvasActions,
-      graph: rootGraph,
+      graph,
       ds: new DragAndScale(element),
       canvas: element,
       dpr: 1,
@@ -233,28 +257,34 @@ export const app = {
     return state().canvas
   },
   get rootGraph() {
-    const graph = state().rootGraph
+    const graph = state().rootGraph.value
     assert.exists(graph, 'The test has not initialized a root graph')
     return graph
   },
   set rootGraph(value: RealComfyApp['rootGraph']) {
-    state().rootGraph = value
+    state().rootGraph.value = value
   },
   get rootGraphOrUndefined() {
-    return state().rootGraph
+    return state().rootGraph.value
   },
   set rootGraphOrUndefined(value: RealComfyApp['rootGraphOrUndefined']) {
-    state().rootGraph = value
+    state().rootGraph.value = value
   },
   get graph(): RealComfyApp['rootGraphOrUndefined'] {
-    return state().rootGraph
+    return state().rootGraph.value
   },
   set graph(value: RealComfyApp['graph']) {
-    state().rootGraph = value
+    state().rootGraph.value = value
   },
   get isGraphReady() {
-    return state().rootGraph !== undefined
+    return state().rootGraph.value !== undefined
   },
+  createRootGraph: vi.fn(() => new LGraph()),
+  enqueueGraphLoad: vi.fn(<T>(operation: () => Promise<T>) => operation()),
+  activateRootGraph: vi.fn((graph: LGraph) => {
+    state().rootGraph.value = graph
+    state().canvas.setGraph(graph)
+  }),
   get nodeOutputs() {
     return state().nodeOutputs
   },
@@ -330,10 +360,6 @@ export const ComfyApp = {
     state().clipspace.clipspace_return_node = value
   }
 }
-
-export const sanitizeNodeName = vi.fn<typeof realSanitizeNodeName>(() => {
-  assert.fail('Configure sanitizeNodeName for this test')
-})
 
 export const ANIM_PREVIEW_WIDGET: typeof realAnimationWidget =
   '$$comfy_animation_preview'

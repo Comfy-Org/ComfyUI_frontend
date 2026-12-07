@@ -1,19 +1,23 @@
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type {
+  LGraph,
+  LGraphNode,
+  Subgraph
+} from '@comfyorg/graph-model/entityRegistry'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetRefusalReport } from '@/lib/litegraph/src/node/widgetsView'
 import { refuseAmbiguousNodeWidgets } from '@/lib/litegraph/src/node/widgetsView'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import { getWidgetIds } from '@/lib/litegraph/src/utils/widget'
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { RefusedWidget } from '@/types/widgetId'
+import { useWidgetComponents } from '@/stores/widgetComponents'
+import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
 
 import { registerNodeState, unregisterNodeState } from './nodeShellState'
 
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { NodeId } from '@/types/nodeId'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
 import type { UUID } from '@/utils/uuid'
 
 const REFUSAL_TEARDOWN_ERROR_TYPE = 'failure_tearing_down_refused_widget'
@@ -99,6 +103,7 @@ export function attachNodeToStores(
     )
   }
 
+  useWidgetComponents().adoptNode(graph.rootGraph.id, node.id, node.properties)
   refuseAmbiguousNodeWidgets(node, (report) =>
     reportWidgetRefusal(node, report)
   )
@@ -142,6 +147,7 @@ export function detachNodeFromStores(
   mode: WidgetDetachMode = 'keep-values'
 ): void {
   const rootGraphId = graph.rootGraph.id
+  useWidgetComponents().detachNode(rootGraphId, node.id, node.properties)
   unregisterNodeState(node)
   useWidgetValueStore().releaseNodeWidgets(rootGraphId, node.id, {
     discardValues: mode === 'discard-values'

@@ -1,0 +1,190 @@
+import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { authCredentialOf } from '@comfyorg/api-client/authCredential'
+import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
+import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/stores/authStore'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+
+type AgentRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
+
+function credentialValue(header: AuthHeader): string {
+  return 'X-API-KEY' in header
+    ? header['X-API-KEY']
+    : header.Authorization.slice('Bearer '.length)
+}
+
+let lastAgentCredential: string | null = null
+
+/**
+ * The most recent credential a local (non-cloud) agent request actually
+ * attached, kept so an account switch can snapshot the outgoing account's
+ * value before anything else overwrites it. See `agentOwnerHandoff.ts`.
+ */
+export function peekLastAgentCredential(): string | null {
+  return lastAgentCredential
+}
+
+function isApiKeySession(): boolean {
+  const authStore = useAuthStore()
+  return (
+    !isDesktopHostSignedIn() &&
+    !authStore.currentUser &&
+    !authStore.sessionOnlyUser &&
+    useApiKeyAuthStore().isAuthenticated
+  )
+}
+
+async function agentAuthHeader(): Promise<AuthHeader | null> {
+  if (isApiKeySession()) return useApiKeyAuthStore().getAuthHeader()
+  const authStore = useAuthStore()
+  if (!authStore.isAuthenticated) return null
+  return {
+    Authorization: `Bearer ${await authStore.getWorkspaceAuthTokenOrThrow()}`
+  }
+}
+
+/** Returns the credential for Agent-owned Global Settings rows. */
+export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
+  try {
+    if (isCloud) return await useAuthStore().getWorkspaceAuthHeader()
+    return await agentAuthHeader()
+  } catch {
+    return null
+  }
+}
+
+/** Which credential source Agent-owned Global Settings rows read from now. */
+export type AgentCredentialRail =
+  | 'desktop_host'
+  | 'web_session'
+  | 'api_key'
+  | 'workspace_token'
+  | 'signed_out'
+
+/**
+ * Names the source `agentSettingsAuthHeader` asks, so a missing credential can
+ * be reported with the rail that produced nothing.
+ */
+export function agentSettingsCredentialRail(): AgentCredentialRail {
+  if (isDesktopHostSignedIn()) return 'desktop_host'
+  if (isCloud) return 'workspace_token'
+  if (isApiKeySession()) return 'api_key'
+  if (!useAuthStore().isAuthenticated) return 'signed_out'
+  return webSessionRequests() ? 'web_session' : 'workspace_token'
+}
+
+export async function withAgentAuth(
+  init: AgentRequestInit
+): Promise<AgentRequestInit> {
+  if (isCloud) return init
+  const header = await agentAuthHeader()
+  if (!header) return init
+  const headers = new Headers(init.headers)
+  for (const [name, value] of Object.entries(header)) headers.set(name, value)
+  const attached = authCredentialOf(header)
+  lastAgentCredential = credentialValue(header)
+  return {
+    ...init,
+    headers,
+    redirect: 'error',
+    onAuthScheme: () => init.onAuthScheme?.('cloud-auth-header'),
+    onAuthCredential: () => init.onAuthCredential?.(attached)
+  }
+}
+
+export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
+  if (isCloud) return api.socketAuthParams()
+  const params = new URLSearchParams()
+  const header = await agentAuthHeader()
+  if (header) params.set('token', credentialValue(header))
+  return params
+}
+
+export function hasAgentCredential(): boolean {
+  // A stored key is only a credential once the store has validated it. Its header
+  // is readable the moment a key is on disk, while `isApiKeySession` additionally
+  // requires `isAuthenticated`, so accepting the header alone let the send path
+  // skip `ensureSignedIn` and then attach nothing: the turn left unauthenticated
+  // instead of asking the user to sign in.
+  const keys = useApiKeyAuthStore()
+  return (
+    useAuthStore().isAuthenticated ||
+    (keys.isAuthenticated && keys.getAuthHeader() !== null)
+  )
+}
+
+/**
+ * How long the sign-in gate waits for a stored key to finish validating before
+ * it asks the user to sign in instead. Matches `ANSWER_ASK_TIMEOUT_MS` in
+ * `agentRestClient`: a single POST that has not answered in this long is hung,
+ * not slow.
+ */
+const KEY_VALIDATION_TIMEOUT_MS = 15_000
+
+function devProxySuppliesCredential(): boolean {
+  return (
+    import.meta.env.MODE === 'development' &&
+    import.meta.env.VITE_DEV_AGENT_PROXY_CREDENTIAL === 'true'
+  )
+}
+
+/**
+ * The user credential, read only once any in-flight API-key validation has
+ * settled.
+ *
+ * A stored key is readable the moment it is on disk and `getUserAuthHeader`
+ * hands it back as-is, while `agentAuthHeader` attaches it only once the key
+ * store reports a session. Waiting makes the two agree: without it the gate
+ * reports a credential during validation, the sign-in dialog is skipped, and
+ * then nothing is attached. Waiting rather than refusing also keeps a valid
+ * stored key from being asked to sign in again over a window it is about to
+ * win. It resolves immediately when no validation is in flight.
+ *
+ * The wait is bounded. `whenValidated` is waiting on `createCustomer`, which
+ * goes through `fetchWithUnifiedRemint` with no signal and no timeout, so a
+ * validation that hangs would hang the send: no turn, no dialog, no feedback.
+ * Before this gate waited at all, a hung validation simply sent
+ * unauthenticated, so waiting without a bound would trade one failure for a
+ * worse one. On timeout we read the header anyway, and the `isApiKeySession`
+ * check below still refuses an unvalidated key, so the user is asked to sign in
+ * rather than left waiting.
+ */
+async function settledUserAuthHeader(): Promise<AuthHeader | null> {
+  let expiry: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      useApiKeyAuthStore().whenValidated(),
+      new Promise<void>((resolve) => {
+        expiry = setTimeout(resolve, KEY_VALIDATION_TIMEOUT_MS)
+      })
+    ])
+  } finally {
+    // The losing branch of a race stays pending; without this a send leaves a
+    // live timer behind on every turn.
+    if (expiry !== undefined) clearTimeout(expiry)
+  }
+  const header = await useAuthStore().getUserAuthHeader()
+  if (header && 'X-API-KEY' in header && !isApiKeySession()) return null
+  return header
+}
+
+export async function ensureSignedIn(): Promise<boolean> {
+  if (await settledUserAuthHeader()) return true
+  if (devProxySuppliesCredential()) return true
+  try {
+    if (!(await useAuthDialogs().showSignInDialog())) return false
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_opening_agent_sign_in_dialog',
+      level: 'warning'
+    })
+    return false
+  }
+  // The dialog may have stored a fresh key, whose validation is in flight.
+  return hasAgentCredential() || (await settledUserAuthHeader()) !== null
+}

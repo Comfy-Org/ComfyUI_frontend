@@ -1,17 +1,18 @@
-import type { LGraph } from './LGraph'
+import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
+
 import type {
   ISerialisedGroup,
   ISerialisedNode,
   SerialisableLLink
-} from './types/serialisation'
-import { toGroupId } from '@/types/groupId'
-import type { GroupId } from '@/types/groupId'
-import { toLinkId } from '@/types/linkId'
-import type { LinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
-import type { RerouteId } from '@/types/rerouteId'
+} from '@comfyorg/graph-model/serialisation'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { GroupId } from '@comfyorg/graph-model/groupId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 
 export interface LGraphState {
   /** Counter, not an id — brand at the point a group is constructed. */
@@ -39,10 +40,10 @@ export function createLGraphState(): LGraphState {
 
 export function collectReservedNodeIds(
   rootGraph: Pick<LGraph, 'nodes' | 'subgraphs'>,
-  rootNodes: ISerialisedNode[] = []
+  rootNodes?: ISerialisedNode[] | null
 ): Set<NodeId> {
   return new Set([
-    ...rootNodes.map((node) => toNodeId(node.id)),
+    ...(rootNodes ?? []).map((node) => toNodeId(node.id)),
     ...[rootGraph, ...rootGraph.subgraphs.values()].flatMap((owner) =>
       owner.nodes.map((node) => node.id)
     )
@@ -51,10 +52,10 @@ export function collectReservedNodeIds(
 
 export function collectReservedGroupIds(
   graph: Pick<LGraph, 'groups' | 'subgraphs'>,
-  serializedGroups: ISerialisedGroup[] = []
+  serializedGroups?: ISerialisedGroup[] | null
 ): Set<number> {
   return new Set<number>([
-    ...serializedGroups.map((group) => group.id),
+    ...(serializedGroups ?? []).map((group) => group.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) =>
       owner.groups.map((group) => group.id)
     )
@@ -63,10 +64,10 @@ export function collectReservedGroupIds(
 
 export function collectReservedLinkIds(
   graph: Pick<LGraph, 'links' | 'floatingLinks' | 'subgraphs'>,
-  serializedFloatingLinks: SerialisableLLink[] = []
+  serializedFloatingLinks?: SerialisableLLink[] | null
 ): Set<number> {
   return new Set([
-    ...serializedFloatingLinks.map((link) => link.id),
+    ...(serializedFloatingLinks ?? []).map((link) => link.id),
     ...[graph, ...graph.subgraphs.values()].flatMap((owner) => [
       ...owner.links.keys(),
       ...owner.floatingLinks.keys()

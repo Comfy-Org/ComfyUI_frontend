@@ -2,23 +2,25 @@ import type {
   BillingTelemetryEvent,
   CheckoutJourneyTelemetryEvent
 } from '@comfyorg/account-core/billing'
+import type { SsoTelemetryEvent } from '@comfyorg/account-core/telemetry'
 import type { CaptureResult, PostHog } from 'posthog-js'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import type { SubscriptionInfo } from '@/composables/billing/types'
-import { useBillingContext } from '@/composables/billing/useBillingContext'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import type {
   BootstrapCompleteMetadata,
+  CustomDeploymentTelemetryEvent,
   OnboardingTourStage,
-  RunButtonProperties
-} from '../../types'
-import { TelemetryEvents } from '../../types'
+  RunButtonProperties,
+  RunOnCloudTelemetryEvent
+} from '@comfyorg/telemetry/types'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 const hoisted = vi.hoisted(() => {
   const mockCapture = vi.fn()
@@ -46,8 +48,7 @@ const hoisted = vi.hoisted(() => {
     toolkit_node_names: ['LoadImage']
   }
   const refs = {
-    tier: null as unknown as Ref<SubscriptionInfo['tier']>,
-    remoteConfig: null as unknown as Ref<RemoteConfig>
+    tier: null as unknown as Ref<SubscriptionInfo['tier']>
   }
 
   return {
@@ -80,8 +81,6 @@ const hoisted = vi.hoisted(() => {
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
-
 vi.mock<unknown>(import('posthog-js'), () => hoisted.mockPosthog)
 
 vi.mock(import('@/platform/telemetry/utils/getExecutionContext'), () => ({
@@ -92,7 +91,7 @@ vi.mock(import('@/platform/telemetry/utils/getAgentPanelOpen'), () => ({
   getAgentPanelOpen: () => hoisted.agentPanelOpen
 }))
 
-vi.mock(import('@/composables/billing/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 import { PostHogTelemetryProvider } from './PostHogTelemetryProvider'
 
@@ -155,12 +154,16 @@ function setLocation(search: string): void {
   window.history.replaceState({}, '', `/${search}`)
 }
 
+function surveyIds(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => `survey-${index}`)
+}
+
+function trackSurveys(provider: PostHogTelemetryProvider, ids: string[]): void {
+  ids.forEach((surveyId) => provider.trackInAppSurvey('shown', { surveyId }))
+}
+
 describe('PostHogTelemetryProvider', () => {
   beforeEach(() => {
-    hoisted.refs.remoteConfig = remoteConfig
-    hoisted.refs.remoteConfig.value = {}
-    // Fresh tier ref per test: each provider registers an undisposed tier
-    // watch, so a shared ref would leak watchers across tests.
     hoisted.refs.tier = ref<SubscriptionInfo['tier']>(null)
     const billing = useBillingContext()
     billing.tier = computed(() => hoisted.refs.tier.value)
@@ -173,6 +176,30 @@ describe('PostHogTelemetryProvider', () => {
   afterEach(() => {
     setLocation('')
   })
+
+  it.for([
+    { outcome: 'opened', workspace_id: 'workspace-1' },
+    { outcome: 'not_found', workspace_id: 'workspace-1' },
+    { outcome: 'error', workspace_id: null },
+    {
+      outcome: 'out_of_sync',
+      reason: 'content_mismatch',
+      workspace_id: 'workspace-1'
+    }
+  ] as const)(
+    'records the workflow-id link result $outcome with no workflow name, path or id',
+    async (metadata) => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackWorkflowLinkOpened(metadata)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        'app:workflow_link_opened',
+        metadata
+      )
+    }
+  )
 
   describe('initialization', () => {
     it('disables itself when posthog_project_token is not provided', async () => {
@@ -202,12 +229,16 @@ describe('PostHogTelemetryProvider', () => {
     })
 
     it('applies posthog_config overrides from remote config', async () => {
-      hoisted.refs.remoteConfig.value = {
-        posthog_config: {
-          debug: true,
-          api_host: 'https://custom.host.com'
-        }
-      }
+      useRemoteConfigStore().acceptConfig(
+        {
+          posthog_project_token: 'phc_test_token',
+          posthog_config: {
+            debug: true,
+            api_host: 'https://custom.host.com'
+          }
+        },
+        false
+      )
       createProvider()
       await vi.dynamicImportSettled()
 
@@ -221,9 +252,13 @@ describe('PostHogTelemetryProvider', () => {
     })
 
     it("lets the server's person_profiles win over the client default", async () => {
-      hoisted.refs.remoteConfig.value = {
-        posthog_config: { person_profiles: 'always' }
-      }
+      useRemoteConfigStore().acceptConfig(
+        {
+          posthog_project_token: 'phc_test_token',
+          posthog_config: { person_profiles: 'always' }
+        },
+        false
+      )
       createProvider()
       await vi.dynamicImportSettled()
 
@@ -306,7 +341,7 @@ describe('PostHogTelemetryProvider', () => {
     })
   })
 
-  describe('platform axes (client / deployment)', () => {
+  describe('platform axes and frontend build', () => {
     afterEach(() => {
       delete window.__comfyDesktop2
     })
@@ -324,7 +359,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'web',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
 
@@ -345,7 +382,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'desktop',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
   })
@@ -470,7 +509,9 @@ describe('PostHogTelemetryProvider', () => {
             source_app: 'desktop',
             desktop_device_id: 'previous-device',
             client: 'web',
-            deployment: 'cloud'
+            deployment: 'cloud',
+            frontend_version: __COMFYUI_FRONTEND_VERSION__,
+            frontend_commit: __COMFYUI_FRONTEND_COMMIT__
           }
         }
       ])
@@ -535,6 +576,25 @@ describe('PostHogTelemetryProvider', () => {
   })
 
   describe('event tracking', () => {
+    it('bounds events queued before PostHog initializes', async () => {
+      const provider = createProvider()
+      const ids = surveyIds(102)
+
+      trackSurveys(provider, ids)
+      await vi.dynamicImportSettled()
+
+      expect(hoisted.mockCapture).toHaveBeenCalledTimes(100)
+      expect(
+        hoisted.mockCapture.mock.calls.map(
+          ([, properties]) => properties?.$survey_id
+        )
+      ).toEqual(ids.slice(0, 100))
+      expect(console.warn).toHaveBeenCalledOnce()
+      expect(console.warn).toHaveBeenCalledWith(
+        'PostHog pre-initialization event queue is full; dropping events'
+      )
+    })
+
     it('captures events after initialization', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -598,7 +658,12 @@ describe('PostHogTelemetryProvider', () => {
         save_error_shown: true
       })
       provider.trackAgentOnboardingShown()
-      provider.trackAgentOnboardingStep({ step: 4, action: 'finish' })
+      provider.trackAgentOnboardingStep({
+        step: 3,
+        card: 'history',
+        total: 3,
+        action: 'finish'
+      })
 
       expect(hoisted.mockCapture.mock.calls).toEqual([
         [TelemetryEvents.AGENT_CONSENT_SHOWN, { trigger: 'first_load' }],
@@ -607,7 +672,10 @@ describe('PostHogTelemetryProvider', () => {
           { decision: 'dismissed', save_error_shown: true }
         ],
         [TelemetryEvents.AGENT_ONBOARDING_SHOWN, {}],
-        [TelemetryEvents.AGENT_ONBOARDING_STEP, { step: 4, action: 'finish' }]
+        [
+          TelemetryEvents.AGENT_ONBOARDING_STEP,
+          { step: 3, card: 'history', total: 3, action: 'finish' }
+        ]
       ])
     })
 
@@ -618,12 +686,14 @@ describe('PostHogTelemetryProvider', () => {
       provider.trackAgentMessageSent({
         attachment_count: 1,
         node_tag_count: 2,
+        skill_count: 1,
         thread_id: 'thread-1',
         workflow_id: 'workflow-1',
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null
       })
 
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
@@ -631,12 +701,14 @@ describe('PostHogTelemetryProvider', () => {
         {
           attachment_count: 1,
           node_tag_count: 2,
+          skill_count: 1,
           thread_id: 'thread-1',
           workflow_id: 'workflow-1',
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null
         }
       )
     })
@@ -649,6 +721,7 @@ describe('PostHogTelemetryProvider', () => {
         prompt_id: 'slot_3',
         prompt_index: 2,
         prompt_count: 5,
+        visible_prompt_count: 5,
         prompt_text_hash: 'deadbeef',
         locale: 'en',
         click_id: 'click-1',
@@ -661,6 +734,7 @@ describe('PostHogTelemetryProvider', () => {
           prompt_id: 'slot_3',
           prompt_index: 2,
           prompt_count: 5,
+          visible_prompt_count: 5,
           prompt_text_hash: 'deadbeef',
           locale: 'en',
           click_id: 'click-1',
@@ -702,6 +776,24 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures credit-usage experiment exposure with the PostHog arm', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackAgentCreditUsageExposure({
+        variant: 'treatment',
+        '$feature/agent-credit-usage-summary': 'treatment'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_CREDIT_USAGE_EXPOSURE,
+        {
+          variant: 'treatment',
+          '$feature/agent-credit-usage-summary': 'treatment'
+        }
+      )
+    })
+
     it('captures link dedup drop events with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -715,6 +807,48 @@ describe('PostHogTelemetryProvider', () => {
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
         TelemetryEvents.LINK_DEDUP_DROP,
         { droppedLinkId: 7, survivorLinkId: 3, target: '12:0' }
+      )
+    })
+
+    it('captures version update surface impressions with metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackVersionUpdateSurfaceShown({
+        surface: 'whats_new_popup',
+        release_version: '1.2.0',
+        current_version: '1.1.0',
+        attention: 'high'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN,
+        {
+          surface: 'whats_new_popup',
+          release_version: '1.2.0',
+          current_version: '1.1.0',
+          attention: 'high'
+        }
+      )
+    })
+
+    it('captures version update surface resolutions with metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackVersionUpdateSurfaceResolved({
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        action: 'update_clicked'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED,
+        {
+          surface: 'release_toast',
+          release_version: '1.2.0',
+          action: 'update_clicked'
+        }
       )
     })
 
@@ -785,6 +919,96 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it.for<SsoTelemetryEvent>([
+      {
+        name: 'app:sso_continue_clicked',
+        properties: { surface: 'cloud_signup', flow_id: 'flow-1' }
+      },
+      {
+        name: 'app:sso_sign_in_completed',
+        properties: { surface: 'cloud_login', flow_id: 'flow-1' }
+      },
+      {
+        name: 'app:sso_workspace_landed',
+        properties: {
+          surface: 'cloud_login',
+          flow_id: 'flow-1',
+          landed_in_default_workspace: true
+        }
+      }
+    ])('captures the SSO event $name as is', async (event) => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackSsoEvent(event)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        event.name,
+        event.properties
+      )
+    })
+
+    it('captures the Run on Cloud deploy setup dialog shown from the errors panel as is', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const event: RunOnCloudTelemetryEvent = {
+        name: 'app:run_on_cloud_dialog_shown',
+        properties: { state: 'deploy_setup', source: 'errors_panel' }
+      }
+
+      provider.trackRunOnCloudEvent(event)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        'app:run_on_cloud_dialog_shown',
+        { state: 'deploy_setup', source: 'errors_panel' }
+      )
+    })
+
+    it('captures a custom deployment Dialog opened under the server event family', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const event: CustomDeploymentTelemetryEvent = {
+        name: 'platform:editor_deploy_opened',
+        properties: {
+          entry: 'run_on_row',
+          step: 'new',
+          workspace_id: 'ws-1',
+          deployment_id: null
+        }
+      }
+
+      provider.trackCustomDeploymentEvent(event)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        'platform:editor_deploy_opened',
+        {
+          entry: 'run_on_row',
+          step: 'new',
+          workspace_id: 'ws-1',
+          deployment_id: null
+        }
+      )
+    })
+
+    it('captures reply media load failures', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const metadata = {
+        media_kind: 'video',
+        url_type: 'api_view',
+        resource_kind: 'temp',
+        environment: 'cloud',
+        status: 404
+      } as const
+      provider.trackAgentReplyMediaLoadFailed(metadata)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+        metadata
+      )
+    })
+
     it('captures image load failures', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -797,6 +1021,32 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it.for([
+      ['completed', TelemetryEvents.ASSET_DOWNLOAD_COMPLETED],
+      ['failed', TelemetryEvents.ASSET_DOWNLOAD_FAILED]
+    ] as const)(
+      'captures a %s asset download',
+      async ([outcome, eventName]) => {
+        const provider = createProvider()
+        await vi.dynamicImportSettled()
+        const metadata = {
+          outcome,
+          phase: 'headers',
+          auth_credential: 'session-cookie',
+          route: 'view',
+          media_kind: 'video',
+          surface: 'node_preview',
+          duration_ms: 80,
+          page_age_ms: 9000,
+          online: true
+        } as const
+
+        provider.trackAssetDownload(metadata)
+
+        expect(hoisted.mockCapture).toHaveBeenCalledWith(eventName, metadata)
+      }
+    )
+
     it('captures the startup breakdown so it is explorable alongside Datadog', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -805,6 +1055,9 @@ describe('PostHogTelemetryProvider', () => {
         total_ms: 5200,
         outcome: 'timed_out',
         phase_count: 1,
+        untraced_ms: 2700,
+        hidden_ms: 0,
+        visible_ms: 5200,
         phases: { 'auth-gate/user-store': 2500 },
         pending: ['bootstrap/object-info']
       } satisfies BootstrapCompleteMetadata
@@ -987,34 +1240,102 @@ describe('PostHogTelemetryProvider', () => {
             thread_id: 'thread-1',
             workflow_id: 'workflow-2',
             prev_workflow_id: 'workflow-1',
-            bind_source: 'selector_chip'
+            bind_source: 'active_tab'
           }),
         properties: {
           thread_id: 'thread-1',
           workflow_id: 'workflow-2',
           prev_workflow_id: 'workflow-1',
-          bind_source: 'selector_chip'
+          bind_source: 'active_tab'
         }
       },
       {
         event: TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN,
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentRunApprovalShown({
+            ask_id: 'ask-1',
             turn_id: 'turn-1',
             workflow_id: null
           }),
-        properties: { turn_id: 'turn-1', workflow_id: null }
+        properties: { ask_id: 'ask-1', turn_id: 'turn-1', workflow_id: null }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
+          }),
+        properties: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }
       },
       {
         event: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentRunApprovalResolved({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1',
             decision: 'open_workflow',
             time_to_decide_ms: 500
           }),
         properties: {
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
           decision: 'open_workflow',
           time_to_decide_ms: 500
+        }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunApprovalAnswerFailed({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1'
+          }),
+        properties: { ask_id: 'ask-1', turn_id: 'turn-1' }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunApprovalRecoveryAttempted({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1',
+            cause: 'reconnect'
+          }),
+        properties: { ask_id: 'ask-1', turn_id: 'turn-1', cause: 'reconnect' }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunApprovalRecoveryOutcome({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1',
+            cause: 'reconnect',
+            outcome: 'restored'
+          }),
+        properties: {
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
+          cause: 'reconnect',
+          outcome: 'restored'
         }
       },
       {
@@ -1027,6 +1348,18 @@ describe('PostHogTelemetryProvider', () => {
         properties: { from: 'ask_approval', to: 'auto' }
       },
       {
+        event: TelemetryEvents.AGENT_SKILL_SELECTED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentSkillSelected({ source: 'slash_picker' }),
+        properties: { source: 'slash_picker' }
+      },
+      {
+        event: TelemetryEvents.AGENT_SKILL_SAVED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentSkillSaved({ mode: 'add', outcome: 'rejected' }),
+        properties: { mode: 'add', outcome: 'rejected' }
+      },
+      {
         event: TelemetryEvents.AGENT_THREAD_STARTED,
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentThreadStarted({ source: 'first_open' }),
@@ -1037,6 +1370,12 @@ describe('PostHogTelemetryProvider', () => {
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentConsentNotOffered({ reason: 'tour_active' }),
         properties: { reason: 'tour_active' }
+      },
+      {
+        event: TelemetryEvents.AGENT_PANEL_RENDER_STALLED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentPanelRenderStalled({ stage: 'dock_unresolved' }),
+        properties: { stage: 'dock_unresolved' }
       },
       {
         event: TelemetryEvents.AGENT_CONSENT_OFFER_EXITED,
@@ -1076,9 +1415,45 @@ describe('PostHogTelemetryProvider', () => {
             step: 2
           }),
         properties: { reason: 'target_missing', step: 2 }
+      },
+      {
+        event: TelemetryEvents.AGENT_TARGET_UNAVAILABLE,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentTargetUnavailable({
+            cause: 'restore_not_listed',
+            workflow_id: 'wf-1',
+            startup_tab_restore_settled: false
+          }),
+        properties: {
+          cause: 'restore_not_listed',
+          workflow_id: 'wf-1',
+          startup_tab_restore_settled: false
+        }
+      },
+      {
+        event: TelemetryEvents.AGENT_SEND_GATED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentSendGated({
+            gate: 'consent',
+            outcome: 'dropped',
+            reason: 'dismissed',
+            client_message_id: 'client-message-1',
+            held_ms: 1200,
+            thread_id: null,
+            client_session_id: 'client-session-1'
+          }),
+        properties: {
+          gate: 'consent',
+          outcome: 'dropped',
+          reason: 'dismissed',
+          client_message_id: 'client-message-1',
+          held_ms: 1200,
+          thread_id: null,
+          client_session_id: 'client-session-1'
+        }
       }
     ])(
-      'captures $event with its properties',
+      'captures $event with its properties $properties',
       async ({ event, track, properties }) => {
         const provider = createProvider()
         await vi.dynamicImportSettled()
@@ -1110,6 +1485,12 @@ describe('PostHogTelemetryProvider', () => {
             surface: 'refused_send'
           }),
         properties: { cta: 'add_credits', surface: 'refused_send' }
+      },
+      {
+        event: TelemetryEvents.AGENT_CREDIT_TRANSITION_NOTICE,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentCreditTransitionNotice({ action: 'shown' }),
+        properties: { action: 'shown' }
       }
     ])('captures $event', async ({ event, track, properties }) => {
       const provider = createProvider()
@@ -1397,6 +1778,43 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures prompt editor experiment events with the arm', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const opened = {
+        surface: 'panel' as const,
+        trigger: 'expand_button' as const,
+        '$feature/prompt-editor-surface': 'panel' as const
+      }
+      const closed = {
+        ...opened,
+        end_reason: 'close' as const,
+        duration_ms: 1200,
+        input_count: 4,
+        node_switch_count: 2
+      }
+
+      provider.trackPromptEditorExposure({
+        variant: 'panel',
+        '$feature/prompt-editor-surface': 'panel'
+      })
+      provider.trackPromptEditorOpened(opened)
+      provider.trackPromptEditorClosed(closed)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_EXPOSURE,
+        { variant: 'panel', '$feature/prompt-editor-surface': 'panel' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_OPENED,
+        opened
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_CLOSED,
+        closed
+      )
+    })
+
     it('captures begin_checkout with intent metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -1638,6 +2056,27 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures a pagehide prompt editor close with an immediate sendBeacon send', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const closed = {
+        surface: 'panel',
+        trigger: 'expand_button',
+        end_reason: 'pagehide',
+        duration_ms: 5000,
+        input_count: 2,
+        node_switch_count: 1
+      } as const
+
+      provider.trackPromptEditorClosed(closed)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_CLOSED,
+        closed,
+        { transport: 'sendBeacon', send_instantly: true }
+      )
+    })
+
     it('drops a pagehide agent panel close before PostHog has initialized', async () => {
       const provider = createProvider()
 
@@ -1844,6 +2283,8 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.properties).toEqual({
         client: 'web',
         deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
         source_app: 'desktop',
         desktop_device_id: 'device-abc'
       })
@@ -2030,13 +2471,40 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.$set_once).toHaveProperty('plan', 'free')
     })
 
+    it('strips the retired starter prompt flag while preserving other flags', async () => {
+      createProvider()
+      await vi.dynamicImportSettled()
+
+      const result = runBeforeSend({
+        uuid: 'test',
+        event: TelemetryEvents.AGENT_MESSAGE_SENT,
+        properties: {
+          '$feature/agent-starter-prompt-set': 'test',
+          '$feature/another-experiment': 'control'
+        }
+      })
+      assert.exists(result)
+
+      expect(result.properties).not.toHaveProperty(
+        '$feature/agent-starter-prompt-set'
+      )
+      expect(result.properties).toHaveProperty(
+        '$feature/another-experiment',
+        'control'
+      )
+    })
+
     it('remoteConfig.posthog_config cannot override before_send (PII stripping)', async () => {
       const remoteBefore_send = vi.fn()
-      hoisted.refs.remoteConfig.value = {
-        posthog_config: {
-          before_send: remoteBefore_send
-        }
-      }
+      useRemoteConfigStore().acceptConfig(
+        {
+          posthog_project_token: 'phc_test_token',
+          posthog_config: {
+            before_send: remoteBefore_send
+          }
+        },
+        false
+      )
 
       createProvider()
       await vi.dynamicImportSettled()

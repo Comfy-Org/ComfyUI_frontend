@@ -66,7 +66,7 @@ export function tokenize(text: string): string[] {
     for (const part of word.split(/[-_]/)) {
       if (part) tokens.add(part)
     }
-    const version = word.match(/^([a-z][a-z.]*?)(\d+(?:\.\d+)*)$/)
+    const version = word.match(/^([a-z][a-z.]*)(\d+(?:\.\d+)*)$/)
     if (version) {
       tokens.add(version[1].replace(/\.$/, ''))
       tokens.add(version[2])
@@ -120,16 +120,21 @@ const ACRONYMS: Record<string, string> = {
   cn: 'controlnet'
 }
 
+function ownValue(record: Record<string, string>, key: string) {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 export function expandAbbreviation(token: string): string | null {
   const lower = token.trim().toLowerCase()
-  if (ACRONYMS[lower]) return ACRONYMS[lower]
+  const acronym = ownValue(ACRONYMS, lower)
+  if (acronym) return acronym
 
   const match = lower.match(/^([a-z]+)2([a-z]+)$/)
   if (!match) return null
-  const left = MODALITY_STEMS[match[1]]
-  const right = MODALITY_STEMS[match[2]]
+  const left = ownValue(MODALITY_STEMS, match[1])
+  const right = ownValue(MODALITY_STEMS, match[2])
   if (!left || !right) return null
-  if (left === right) return SAME_MODALITY_EDIT[left] ?? left
+  if (left === right) return ownValue(SAME_MODALITY_EDIT, left) ?? left
   return `${left} ${right}`
 }
 

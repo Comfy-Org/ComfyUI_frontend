@@ -25,12 +25,12 @@ import PromoCodeEntry from '@/components/fullPage/summary/PromoCodeEntry.vue'
 import { useFullPageCheckout } from '@/composables/useFullPageCheckout'
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { useBillingWebStripeKey } from '@/config/stripeKey'
-import { useBillingWebSession } from '@/session/billingWebSession'
+import { useBilledScope } from '@/session/billingWebAuth'
 import { reportReturnClicked } from '@/telemetry/webReturnTelemetry'
 
 const { t, locale } = useI18n()
 const { coded } = useHostedCopy()
-const { session } = useBillingWebSession()
+const session = useBilledScope()
 const stripeKey = useBillingWebStripeKey()
 const {
   page,
@@ -191,10 +191,7 @@ function viewPlans() {
     @retry="retryLoad"
     @view-plans="viewPlans"
   />
-  <main
-    v-else
-    class="dark-theme fixed inset-0 overflow-auto bg-secondary-background font-inter"
-  >
+  <main v-else class="fixed inset-0 overflow-auto bg-secondary font-inter">
     <h1 class="sr-only">{{ t('hosted.title.checkout') }}</h1>
     <div class="flex min-h-full flex-col lg:flex-row">
       <CheckoutSummaryColumn

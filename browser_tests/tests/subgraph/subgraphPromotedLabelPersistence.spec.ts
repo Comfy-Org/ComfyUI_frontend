@@ -37,7 +37,9 @@ for (const renderer of [
 
         await test.step('Rename and clear the promoted label', async () => {
           await host.select()
-          await comfyPage.menu.propertiesPanel.open()
+          await comfyPage.menu.propertiesPanel.open(
+            comfyPage.menu.propertiesPanel.toggleButton
+          )
           await comfyPage.menu.propertiesPanel.renameParameterLabel(
             'text',
             'Temporary promoted label'

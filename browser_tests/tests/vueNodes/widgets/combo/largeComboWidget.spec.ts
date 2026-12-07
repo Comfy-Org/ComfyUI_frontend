@@ -9,6 +9,7 @@ import {
   largeLoraComboTest as test,
   loraCombo
 } from '@e2e/fixtures/largeLoraComboFixture'
+import { holdAnimationFrames } from '@e2e/fixtures/utils/timing'
 
 test.describe(
   'Vue combo widget with 10k options',
@@ -21,8 +22,15 @@ test.describe(
     test('renders only a window of the options, also while searching', async ({
       comfyPage
     }) => {
-      const combo = loraCombo(comfyPage, 'LoRA first')
+      const combo = loraCombo(comfyPage, 'LoRA deep')
       await combo.open()
+      await expect
+        .poll(async () =>
+          Number(await combo.options.first().getAttribute('aria-setsize'))
+        )
+        .toBeGreaterThan(700)
+      await expect.poll(() => combo.options.count()).toBeLessThan(100)
+      await combo.searchInput.fill('.safetensors')
 
       await expect(combo.options.first()).toHaveAttribute(
         'aria-setsize',
@@ -45,7 +53,7 @@ test.describe(
       await combo.open()
 
       const selected = combo.menu.getByRole('option', {
-        name: DEEP_LORA,
+        name: 'zz_deep_target_v1.safetensors',
         exact: true,
         selected: true
       })
@@ -71,16 +79,20 @@ test.describe(
       await test.step('clicking a match selects it', async () => {
         await combo.options.getByText(target, { exact: true }).click()
         await expect(combo.menu).toBeHidden()
-        await expect(combo.trigger).toHaveText(target)
+        await expect(combo.trigger).toHaveText('hatsune_miku_v3')
         await expect.poll(() => widget.getValue()).toBe(target)
       })
 
       await test.step('reopening reveals the selection', async () => {
         await combo.open()
         await expect(
-          combo.menu.getByRole('option', { name: target, selected: true })
+          combo.menu.getByRole('option', {
+            name: 'hatsune_miku_v3.safetensors',
+            selected: true
+          })
         ).toBeInViewport()
-        await combo.close()
+        await combo.searchInput.press('Escape')
+        await expect(combo.menu).toBeHidden()
       })
 
       await test.step('undo restores the previous value', async () => {
@@ -99,6 +111,7 @@ test.describe(
       const option = (name: string) =>
         combo.menu.getByRole('option', { name, exact: true })
       await combo.open()
+      await combo.searchInput.fill('.safetensors')
 
       await test.step('End highlights the last option', async () => {
         await comfyPage.page.keyboard.press('End')
@@ -118,6 +131,58 @@ test.describe(
         await comfyPage.page.keyboard.press('Enter')
         await expect.poll(() => widget.getValue()).toBe(LORA_NAMES[1])
       })
+    })
+
+    for (const { title, nodeId } of [
+      { title: 'LoRA first', nodeId: 2 },
+      { title: 'LoRA deep', nodeId: 1 }
+    ]) {
+      test(`arrow keys typed before a late frame still move the search highlight (${title})`, async ({
+        comfyPage
+      }) => {
+        const combo = loraCombo(comfyPage, title)
+        const widget = await (
+          await comfyPage.nodeOps.getNodeRefById(nodeId)
+        ).getWidgetByName('lora_name')
+        await combo.open()
+
+        const releaseFrames = await holdAnimationFrames(comfyPage.page)
+        await combo.searchInput.pressSequentially('miku')
+        await expect(combo.options).toHaveText(SEARCH_HITS)
+        await comfyPage.page.keyboard.press('ArrowDown')
+        await comfyPage.page.keyboard.press('ArrowDown')
+        await releaseFrames()
+        await expect(
+          combo.menu.getByRole('option', { name: SEARCH_HITS[2], exact: true })
+        ).toHaveAttribute('data-highlighted')
+
+        await comfyPage.page.keyboard.press('Enter')
+        await expect.poll(() => widget.getValue()).toBe(SEARCH_HITS[2])
+      })
+    }
+
+    test('arrow keys typed before a late frame move from the revealed selection', async ({
+      comfyPage
+    }) => {
+      const combo = loraCombo(comfyPage, 'LoRA deep')
+      const widget = await (
+        await comfyPage.nodeOps.getNodeRefById(1)
+      ).getWidgetByName('lora_name')
+
+      const releaseFrames = await holdAnimationFrames(comfyPage.page)
+      await combo.open()
+      await comfyPage.page.keyboard.press('ArrowUp')
+      const previousLora = LORA_NAMES[LORA_NAMES.indexOf(DEEP_LORA) - 1]
+      await releaseFrames()
+      await expect(
+        combo.menu.getByRole('option', {
+          name: previousLora.slice(previousLora.lastIndexOf('/') + 1),
+          exact: true
+        })
+      ).toHaveAttribute('data-highlighted')
+
+      await comfyPage.page.keyboard.press('Enter')
+      await expect.poll(() => widget.getValue()).toBe(previousLora)
     })
 
     test('a very long name keeps the popup inside the viewport', async ({

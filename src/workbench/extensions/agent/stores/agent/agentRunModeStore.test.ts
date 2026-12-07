@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { api } from '@/scripts/api'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
 import { useAgentComposerStore } from './agentComposerStore'
 import { useAgentRunModeStore } from './agentRunModeStore'
@@ -34,6 +34,29 @@ describe('agentRunModeStore', () => {
 
     expect(store.mode).toBe('ask_approval')
     expect(store.creditLimit).toBeNull()
+  })
+
+  it('reports a user save but not a load from the server', async () => {
+    vi.mocked(api.fetchApi)
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'auto', credit_limit: null })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { mode: 'auto', credit_limit: null })
+      )
+    const store = useAgentRunModeStore()
+    const saved = vi.fn()
+    store.onUserSaved(saved)
+
+    await store.load()
+    expect(store.mode).toBe('auto')
+    expect(saved).not.toHaveBeenCalled()
+
+    await store.save('auto', null)
+    expect(saved).toHaveBeenCalledExactlyOnceWith({
+      mode: 'auto',
+      credit_limit: null
+    })
   })
 
   it('migrates a legacy preference when loading gets 404', async () => {
@@ -167,6 +190,7 @@ describe('agentRunModeStore', () => {
 
     const first = store.save('auto_limited', 20)
     const second = store.save('auto', null)
+    await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledTimes(2))
     resolveSecond(jsonResponse(200, { mode: 'auto', credit_limit: null }))
     await second
     resolveFirst(jsonResponse(200, { mode: 'auto_limited', credit_limit: 20 }))
@@ -196,6 +220,7 @@ describe('agentRunModeStore', () => {
 
     const first = store.save('auto_limited', 20)
     const second = store.save('auto', null)
+    await vi.waitFor(() => expect(api.fetchApi).toHaveBeenCalledTimes(2))
 
     resolveSecond(jsonResponse(500, { error: 'boom' }))
     await expect(second).rejects.toThrow()
@@ -267,7 +292,7 @@ describe('agentRunModeStore', () => {
     ['auto_limited', 0],
     ['auto_limited', 1.5]
   ] as const)(
-    'rejects an invalid mode and credit-limit pairing before sending',
+    'rejects mode %s with credit limit %s before sending',
     async ([mode, creditLimit]) => {
       const store = useAgentRunModeStore()
 
@@ -294,13 +319,13 @@ describe('agentRunModeStore', () => {
     const save = store.save('ask_approval', null)
     await nextTick()
 
-    expect(vi.mocked(api.fetchApi)).not.toHaveBeenCalled()
+    expect(api.fetchApi).not.toHaveBeenCalled()
     expect(store.mode).toBe('auto')
 
     releaseSend()
     await save
 
-    expect(vi.mocked(api.fetchApi)).toHaveBeenCalledWith(
+    expect(api.fetchApi).toHaveBeenCalledWith(
       '/agent/run-mode',
       expect.objectContaining({ method: 'PUT' })
     )
@@ -315,26 +340,21 @@ describe('agentRunModeStore', () => {
       jsonResponse(200, { mode: 'auto', credit_limit: null })
     )
     const composer = useAgentComposerStore()
-    composer.startSubmission({
-      prompt: composer.prompt,
-      attachments: [],
-      nodes: [],
-      target: createMockLoadedWorkflow({ path: 'workflows/target.json' })
-    })
+    composer.startGateHold('cm-1')
     const sendGate = useAgentSendGateStore()
     const releaseSend = sendGate.begin()
     const store = useAgentRunModeStore()
 
-    composer.invalidateSubmission()
+    composer.cancelGateHold()
     const save = store.save('auto', null)
     await nextTick()
 
-    expect(vi.mocked(api.fetchApi)).not.toHaveBeenCalled()
+    expect(api.fetchApi).not.toHaveBeenCalled()
 
     releaseSend()
     await save
 
-    expect(vi.mocked(api.fetchApi)).toHaveBeenCalledOnce()
+    expect(api.fetchApi).toHaveBeenCalledOnce()
   })
 
   // A send is only bounded as far as its response HEADERS, so a stalled body

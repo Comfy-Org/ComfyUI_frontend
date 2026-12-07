@@ -13,21 +13,22 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { app } from '@/scripts/app'
-import { ChangeTracker } from '@/scripts/changeTracker'
+import { useApp } from '@/scripts/appInstance'
+import type { ComfyApp } from '@/types/comfy'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   getWidgetIdForNode,
   resolveNode,
   resolveNodeWidget
 } from '@/utils/litegraphUtil'
-import { parseNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
-import type { WidgetId } from '@/types/widgetId'
-import { isWidgetId, parseWidgetId } from '@/types/widgetId'
-import type { ViewMode } from '@/utils/appMode'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isWidgetId, parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ViewMode } from '@comfyorg/graph-model/appMode'
 
 function findWidgetByEntityId(
   rootGraph: LGraph,
@@ -82,6 +83,7 @@ export const useAppModeStore = defineStore('appMode', () => {
     // Nodes are not reactive, so trigger recomputation when workflow changes
     void workflowStore.activeWorkflow
     void mode.value
+    const app = useApp()
     return app.isGraphReady && app.rootGraph.nodes.length > 0
   })
 
@@ -91,6 +93,7 @@ export const useAppModeStore = defineStore('appMode', () => {
   } {
     const rawInputs = data?.inputs ?? []
     const rawOutputs = data?.outputs ?? []
+    const app = useApp()
     const rootGraph = app.isGraphReady ? app.rootGraph : undefined
     if (!rootGraph) {
       return {
@@ -108,7 +111,7 @@ export const useAppModeStore = defineStore('appMode', () => {
       outputs: rawOutputs.flatMap((nodeId) => {
         const parsedNodeId = parseNodeId(nodeId)
         if (!parsedNodeId) return []
-        return ChangeTracker.isLoadingGraph || resolveNode(parsedNodeId)
+        return isGraphLoading(rootGraph) || resolveNode(parsedNodeId)
           ? [parsedNodeId]
           : []
       })
@@ -125,7 +128,7 @@ export const useAppModeStore = defineStore('appMode', () => {
 
   function upgradeAndValidateInput(
     input: LinearInput,
-    rootGraph: NonNullable<typeof app.rootGraph>
+    rootGraph: ComfyApp['rootGraph']
   ): LinearInput | null {
     const [storedId, widgetName, config] = input
 
@@ -188,9 +191,13 @@ export const useAppModeStore = defineStore('appMode', () => {
     resolvedInputs: LinearInput[],
     resolvedOutputs: NodeId[]
   ) {
-    if (ChangeTracker.isLoadingGraph) return
-
-    if (!app.isGraphReady || !app.rootGraph.nodes.length) return
+    const app = useApp()
+    if (
+      !app.isGraphReady ||
+      isGraphLoading(app.rootGraph) ||
+      !app.rootGraph.nodes.length
+    )
+      return
 
     const hadConfig = !!(data?.inputs?.length || data?.outputs?.length)
     if (!hadConfig || resolvedInputs.length || resolvedOutputs.length) return
@@ -222,27 +229,34 @@ export const useAppModeStore = defineStore('appMode', () => {
   }
 
   useEventListener(
-    () => (app.isGraphReady ? app.rootGraph.events : undefined),
+    () => {
+      const app = useApp()
+      return app.isGraphReady ? app.rootGraph.events : undefined
+    },
     'configured',
     resetSelectedToWorkflow
   )
+
+  function writeLinearData(inputs: LinearInput[], outputs: NodeId[]) {
+    const app = useApp()
+    if (!app.isGraphReady || isGraphLoading(app.rootGraph)) return
+    app.rootGraph.extra.linearData = {
+      inputs: inputs.map(([id, name, config]): LinearInput =>
+        config
+          ? [id, name, JSON.parse(JSON.stringify(config)) as InputWidgetConfig]
+          : [id, name]
+      ),
+      outputs: [...outputs]
+    }
+    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+  }
 
   watch(
     () =>
       isBuilderMode.value
         ? { inputs: selectedInputs.value, outputs: selectedOutputs.value }
         : null,
-    (data) => {
-      if (!data || ChangeTracker.isLoadingGraph) return
-      if (!app.isGraphReady) return
-      const graph = app.rootGraph
-      const extra = graph.extra
-      extra.linearData = {
-        inputs: [...data.inputs],
-        outputs: [...data.outputs]
-      }
-      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-    },
+    (data) => data && writeLinearData(data.inputs, data.outputs),
     { deep: true }
   )
 
@@ -309,6 +323,8 @@ export const useAppModeStore = defineStore('appMode', () => {
     if (index === -1) return
     const [id, type, options] = selectedInputs.value[index]
     selectedInputs.value.splice(index, 1, [id, type, { ...options, ...config }])
+    if (!isBuilderMode.value)
+      writeLinearData(selectedInputs.value, selectedOutputs.value)
   }
 
   return {

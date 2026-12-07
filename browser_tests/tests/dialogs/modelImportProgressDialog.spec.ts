@@ -1,12 +1,13 @@
 import { mergeTests } from '@playwright/test'
 
-import type { TaskResponse } from '@/platform/tasks/services/taskService'
+import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import {
   comfyPageFixture,
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import { modelImportProgressFixture } from '@e2e/fixtures/modelImportProgressFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const test = mergeTests(comfyPageFixture, modelImportProgressFixture)
 
@@ -84,7 +85,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
 
@@ -104,7 +105,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'failed',
         error: 'Source server error'
       })
@@ -119,7 +120,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_id: 'asset-pm-1302',
         bytes_total: 1000,
         bytes_downloaded: 1000,
-        progress: 100,
+        progress: 1,
         status: 'completed'
       })
       await comfyPage.nextFrame()
@@ -136,7 +137,8 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       .getByTestId(TestIds.toast.panel)
       .filter({ hasText: 'All downloads completed' })
 
-    await expect(toast).toHaveScreenshot(
+    await expectElementScreenshot(
+      toast,
       'model-import-progress-toast-recovered-completed.png',
       { mask: [toast.locator('.timestamp')] }
     )
@@ -155,7 +157,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
       await comfyPage.assets.dispatchDownload({
@@ -163,7 +165,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'failed',
         error: 'Source server error'
       })
@@ -219,7 +221,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
     })
@@ -229,7 +231,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       .filter({ hasText: assetName })
     await expect(toast).toBeVisible()
 
-    await test.step('cancel through user-visible controls', async () => {
+    await test.step('cancel from the keyboard and keep focus in the toast', async () => {
       await toast.getByRole('button', { name: 'Expand' }).click()
       await expect(
         toast.getByRole('button', { name: 'Collapse' })
@@ -238,7 +240,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         name: 'Cancel Download'
       })
       await expect(cancelButton).toBeVisible()
-      await cancelButton.click()
+      await cancelButton.press('Enter')
 
       const response = await cancellationResponse
       expect(response.status()).toBe(204)
@@ -246,6 +248,9 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         toast.getByText('Cancelled', { exact: true }).first()
       ).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
+      await expect(
+        toast.getByRole('button', { name: 'Collapse' })
+      ).toBeFocused()
     })
 
     await test.step('keep the terminal backend state rendered', async () => {
@@ -254,7 +259,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'cancelled'
       })
 
@@ -271,16 +276,11 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
   test('a cancelled download whose task row is purged can still be dismissed', async ({
     comfyPage
   }) => {
-    // The store waits a real 10s before its first reconciliation, and this
-    // case has to observe that reconciliation rather than fake the clock: the
-    // toast does not render at all under an installed clock.
     test.setTimeout(60_000)
 
     const { page } = comfyPage
     const taskId = '1396cc07-bab2-4f12-9b54-741f83f9224d'
     const assetName = 'purged-model.safetensors'
-    // The backend accepts the cancellation, then purges the task row, so no
-    // terminal WS message and no successful poll will ever arrive.
     await page.route(`**/tasks/${taskId}`, async (route) => {
       if (route.request().method() === 'DELETE') {
         await route.fulfill({ status: 204 })
@@ -299,7 +299,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
 
@@ -360,7 +360,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       asset_name: assetName,
       bytes_total: 1000,
       bytes_downloaded: 200,
-      progress: 20,
+      progress: 0.2,
       status: 'running'
     })
 
@@ -400,7 +400,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       asset_name: assetName,
       bytes_total: 1000,
       bytes_downloaded: 750,
-      progress: 75,
+      progress: 0.75,
       status: 'running'
     })
     await expect(toast).toBeHidden()
@@ -438,7 +438,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'failed',
         error: 'Source server error'
       })

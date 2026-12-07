@@ -1,18 +1,589 @@
 import { cloneDeep } from 'es-toolkit'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@/scripts/app'))
 
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@/schemas/nodeDefSchema'
+import type {
+  ExportedSubgraphInstance,
+  IContextMenuValue
+} from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode
+} from '@/lib/litegraph/src/litegraph'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { prepareNodeConstruction } from '@/lib/litegraph/src/nodeConstruction'
+import {
+  createTestRootGraph,
+  createTestSubgraphData
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
+import {
+  createMockCanvasRenderingContext2D,
+  stubCanvasGetContext
+} from '@/utils/__tests__/canvasTestUtils'
 
 const enMessages = cloneDeep(i18n.global.getLocaleMessage('en'))
 const zhMessages = cloneDeep(i18n.global.getLocaleMessage('zh'))
+
+function createNodeDefV1(
+  overrides: Partial<ComfyNodeDefV1> = {}
+): ComfyNodeDefV1 {
+  return {
+    name: 'TestNode',
+    display_name: 'Test Node',
+    category: 'test',
+    python_module: 'test',
+    description: 'Test node',
+    output: ['IMAGE'],
+    output_is_list: [false],
+    output_name: ['IMAGE'],
+    output_node: false,
+    input: { required: {} },
+    ...overrides
+  }
+}
+
+function subgraphInstanceData(type: string): ExportedSubgraphInstance {
+  return {
+    id: -1,
+    type,
+    pos: [0, 0],
+    size: [100, 100],
+    inputs: [],
+    outputs: [],
+    flags: {},
+    order: 0,
+    mode: 0
+  }
+}
+
+describe('useLitegraphService().registerNodeDef preview ownership', () => {
+  it('opts generated nodes and their subclasses into default output previews', async () => {
+    const nodeName = 'TestDefaultPreviewOwnership'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({ name: nodeName })
+    )
+    const NodeType = LiteGraph.registered_node_types[nodeName]
+    assert.exists(NodeType)
+    class DerivedNode extends NodeType {}
+
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+    const derived = new DerivedNode(nodeName)
+
+    expect([node.hideOutputImages, derived.hideOutputImages]).toEqual([
+      false,
+      false
+    ])
+  })
+})
+
+describe('useLitegraphService().registerSubgraphNodeDef ownership', () => {
+  it('binds a colliding subgraph type to the graph receiving the node', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000123'
+    const visibleGraph = createTestRootGraph()
+    const backgroundGraph = createTestRootGraph()
+    const visibleSubgraph = visibleGraph.createSubgraph(
+      createTestSubgraphData({
+        id: subgraphId,
+        name: 'Visible definition',
+        inputs: [{ id: 'visible-slot', name: 'visibleSlot', type: 'STRING' }]
+      })
+    )
+    const backgroundSubgraph = backgroundGraph.createSubgraph(
+      createTestSubgraphData({
+        id: subgraphId,
+        name: 'Background definition',
+        inputs: [{ id: 'background-slot', name: 'backgroundSlot', type: 'INT' }]
+      })
+    )
+    const visibleNodeDef = createNodeDefV1({
+      name: subgraphId,
+      display_name: 'Visible subgraph',
+      input: { required: { visibleOnly: ['STRING', {}] } }
+    })
+    const backgroundNodeDef = createNodeDefV1({
+      name: subgraphId,
+      display_name: 'Background subgraph',
+      input: { required: { backgroundOnly: ['INT', {}] } }
+    })
+    const visibleInstanceData = {
+      ...subgraphInstanceData(subgraphId),
+      properties: { definitionOwner: 'visible' }
+    }
+    const backgroundInstanceData = {
+      ...subgraphInstanceData(subgraphId),
+      properties: { definitionOwner: 'background' }
+    }
+    Reflect.set(app, 'rootGraph', visibleGraph)
+    useLitegraphService().registerSubgraphNodeDef(
+      visibleNodeDef,
+      visibleSubgraph,
+      visibleInstanceData
+    )
+    useLitegraphService().registerSubgraphNodeDef(
+      backgroundNodeDef,
+      backgroundSubgraph,
+      backgroundInstanceData
+    )
+
+    const node = LiteGraph.createNode(subgraphId)
+    assert.instanceOf(node, SubgraphNode)
+    visibleGraph.add(node)
+
+    expect(node.subgraph).toBe(visibleSubgraph)
+    expect(node.inputs.map(({ name }) => name)).toEqual([
+      'visibleSlot',
+      'visibleOnly'
+    ])
+    expect(node.constructor.nodeData?.display_name).toBe('Visible subgraph')
+    expect(node.properties.definitionOwner).toBe('visible')
+
+    const backgroundNode = LiteGraph.createNode(subgraphId, undefined, {
+      targetGraph: backgroundGraph
+    })
+    assert.instanceOf(backgroundNode, SubgraphNode)
+    backgroundGraph.add(backgroundNode)
+
+    expect(backgroundNode.subgraph).toBe(backgroundSubgraph)
+    expect(backgroundNode.inputs.map(({ name }) => name)).toEqual([
+      'backgroundSlot',
+      'backgroundOnly'
+    ])
+    expect(backgroundNode.constructor.nodeData?.display_name).toBe(
+      'Background subgraph'
+    )
+    expect(backgroundNode.properties.definitionOwner).toBe('background')
+    expect(Object.hasOwn(backgroundNode, 'targetGraph')).toBe(false)
+
+    Reflect.set(app, 'rootGraph', backgroundGraph)
+    const explicitVisibleNode = LiteGraph.createNode(subgraphId, undefined, {
+      targetGraph: visibleGraph
+    })
+    assert.instanceOf(explicitVisibleNode, SubgraphNode)
+    expect(explicitVisibleNode.subgraph).toBe(visibleSubgraph)
+    expect(explicitVisibleNode.inputs.map(({ name }) => name)).toEqual([
+      'visibleSlot',
+      'visibleOnly'
+    ])
+    expect(explicitVisibleNode.constructor.nodeData?.display_name).toBe(
+      'Visible subgraph'
+    )
+    expect(
+      useNodeDefStore().fromLGraphNode(explicitVisibleNode)?.display_name
+    ).toBe('Visible subgraph')
+
+    Reflect.set(app, 'rootGraph', visibleGraph)
+    const backgroundClone = backgroundNode.clone()
+    assert.instanceOf(backgroundClone, SubgraphNode)
+    expect(backgroundClone.subgraph).toBe(backgroundSubgraph)
+
+    const restoredGraph = createTestRootGraph()
+    restoredGraph.configure(backgroundGraph.serialize())
+    const restoredNode = restoredGraph.nodes[0]
+    assert.instanceOf(restoredNode, SubgraphNode)
+
+    expect(restoredNode.subgraph.rootGraph).toBe(restoredGraph)
+    expect(restoredNode.subgraph.name).toBe('Background definition')
+  })
+
+  it('executes a title-only extension constructor and override for explicit A while B is active', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000125'
+    const visibleGraph = createTestRootGraph()
+    const backgroundGraph = createTestRootGraph()
+    const visibleSubgraph = visibleGraph.createSubgraph(
+      createTestSubgraphData({ id: subgraphId, name: 'Visible definition' })
+    )
+    const backgroundSubgraph = backgroundGraph.createSubgraph(
+      createTestSubgraphData({ id: subgraphId, name: 'Background definition' })
+    )
+    Reflect.set(app, 'rootGraph', visibleGraph)
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({
+        name: subgraphId,
+        display_name: 'Owner A',
+        output: [],
+        output_name: [],
+        output_is_list: []
+      }),
+      visibleSubgraph,
+      subgraphInstanceData(subgraphId)
+    )
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({
+        name: subgraphId,
+        display_name: 'Owner B',
+        output: [],
+        output_name: [],
+        output_is_list: []
+      }),
+      backgroundSubgraph,
+      subgraphInstanceData(subgraphId)
+    )
+    const Registered = LiteGraph.registered_node_types[subgraphId]
+    assert.exists(Registered)
+    const constructorTitles: string[] = []
+    const constructorOutputs: string[][] = []
+    class DerivedSubgraphNode extends Registered {
+      constructor(title: string) {
+        super(title)
+        constructorTitles.push(title)
+        this.properties.extensionOwner = this.graph?.id
+        visibleSubgraph.addOutput('extensionResult', 'MASK')
+        constructorOutputs.push(this.outputs.map(({ name }) => name))
+      }
+
+      override getTitle() {
+        return `Extension: ${super.getTitle()}`
+      }
+    }
+    LiteGraph.registerNodeType(subgraphId, DerivedSubgraphNode)
+    Reflect.set(app, 'rootGraph', backgroundGraph)
+
+    const node = LiteGraph.createNode(subgraphId, 'Explicit A', {
+      targetGraph: visibleGraph
+    })
+
+    assert.instanceOf(node, SubgraphNode)
+    expect(node).toBeInstanceOf(DerivedSubgraphNode)
+    expect(constructorTitles).toEqual(['Explicit A'])
+    expect(constructorOutputs).toEqual([['extensionResult']])
+    expect(visibleGraph.nodes).not.toContain(node)
+    expect(node.getTitle()).toBe('Extension: Owner B')
+    expect(node.properties.extensionOwner).toBe(visibleGraph.id)
+    expect(node.graph).toBe(visibleGraph)
+    expect(node.subgraph).toBe(visibleSubgraph)
+    expect(useNodeDefStore().fromLGraphNode(node)?.display_name).toBe('Owner A')
+  })
+
+  it('preserves outer ownership across nested factory construction and an inner constructor failure', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000126'
+    const innerType = 'TestNestedOwnedSubgraph'
+    const throwingType = 'TestThrowingNestedOwnedSubgraph'
+    const graphA = createTestRootGraph()
+    const graphB = createTestRootGraph()
+    const subgraphA = graphA.createSubgraph(
+      createTestSubgraphData({ id: subgraphId, name: 'A definition' })
+    )
+    const subgraphB = graphB.createSubgraph(
+      createTestSubgraphData({ id: subgraphId, name: 'B definition' })
+    )
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({ name: subgraphId }),
+      subgraphA,
+      subgraphInstanceData(subgraphId)
+    )
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({ name: subgraphId }),
+      subgraphB,
+      subgraphInstanceData(subgraphId)
+    )
+    const Registered = LiteGraph.registered_node_types[subgraphId]
+    assert.exists(Registered)
+    const nestedNodes: ReturnType<typeof LiteGraph.createNode>[] = []
+    const failedInnerDefinitions: SubgraphNode['subgraph'][] = []
+    class InnerSubgraphNode extends Registered {}
+    class ThrowingSubgraphNode extends Registered {
+      constructor(title: string) {
+        super(title)
+        assert.instanceOf(this, SubgraphNode)
+        failedInnerDefinitions.push(this.subgraph)
+        throw new Error('Nested constructor failed')
+      }
+    }
+    class OuterSubgraphNode extends Registered {
+      constructor(title: string) {
+        nestedNodes.push(
+          LiteGraph.createNode(innerType, 'Inner B', { targetGraph: graphB })
+        )
+        nestedNodes.push(
+          LiteGraph.createNode(throwingType, 'Throwing B', {
+            targetGraph: graphB
+          })
+        )
+        super(title)
+      }
+    }
+    LiteGraph.registerNodeType(innerType, InnerSubgraphNode)
+    LiteGraph.registerNodeType(throwingType, ThrowingSubgraphNode)
+    LiteGraph.registerNodeType(subgraphId, OuterSubgraphNode)
+    Reflect.set(app, 'rootGraph', graphB)
+
+    const outer = LiteGraph.createNode(subgraphId, 'Outer A', {
+      targetGraph: graphA
+    })
+    const subsequent = LiteGraph.createNode(innerType, 'Subsequent A', {
+      targetGraph: graphA
+    })
+    const direct = new InnerSubgraphNode('Active B')
+
+    assert.instanceOf(outer, SubgraphNode)
+    expect(outer).toBeInstanceOf(OuterSubgraphNode)
+    expect(outer.subgraph).toBe(subgraphA)
+    expect(outer.graph).toBe(graphA)
+    const [inner, failed] = nestedNodes
+    assert.instanceOf(inner, SubgraphNode)
+    expect(inner.subgraph).toBe(subgraphB)
+    expect(inner.graph).toBe(graphB)
+    expect(failed).toBeNull()
+    expect(failedInnerDefinitions).toEqual([subgraphB])
+    expect(console.error).toHaveBeenCalledWith(
+      new Error('Nested constructor failed')
+    )
+    assert.instanceOf(subsequent, SubgraphNode)
+    expect(subsequent.subgraph).toBe(subgraphA)
+    expect(subsequent.graph).toBe(graphA)
+    assert.instanceOf(direct, SubgraphNode)
+    expect(direct.subgraph).toBe(subgraphB)
+    expect(direct.graph).toBe(graphB)
+  })
+
+  it.for(['constructor', 'onNodeCreated'] as const)(
+    'stops updating a host abandoned during %s without cancelling its sibling',
+    (failurePhase) => {
+      const subgraphId = '00000000-0000-4000-8000-000000000127'
+      const graph = createTestRootGraph()
+      const definition = graph.createSubgraph(
+        createTestSubgraphData({
+          id: subgraphId,
+          inputs: [{ id: 'value', name: 'value', type: 'INT' }]
+        })
+      )
+      useLitegraphService().registerSubgraphNodeDef(
+        createNodeDefV1({ name: subgraphId, output: [] }),
+        definition,
+        subgraphInstanceData(subgraphId)
+      )
+      const Registered = LiteGraph.registered_node_types[subgraphId]
+      assert.exists(Registered)
+      const abandonedNodes: SubgraphNode[] = []
+      const cause = new Error('Extension constructor failed after super')
+      class ThrowingExtension extends Registered {
+        constructor(title: string) {
+          super(title)
+          assert.instanceOf(this, SubgraphNode)
+          abandonedNodes.push(this)
+          if (failurePhase === 'constructor') throw cause
+        }
+
+        override onNodeCreated() {
+          if (failurePhase === 'onNodeCreated') throw cause
+        }
+      }
+      LiteGraph.registerNodeType(subgraphId, ThrowingExtension)
+      const prepared = prepareNodeConstruction(LiteGraph, {
+        type: subgraphId,
+        graph
+      })
+      assert(prepared.kind === 'ready')
+
+      expect(prepared.construct()).toEqual({
+        kind: 'failed',
+        phase: failurePhase,
+        cause
+      })
+      const [abandoned] = abandonedNodes
+      assert.exists(abandoned)
+      LiteGraph.registerNodeType(subgraphId, Registered)
+      const sibling = LiteGraph.createNode(subgraphId, undefined, {
+        targetGraph: graph
+      })
+      assert.instanceOf(sibling, SubgraphNode)
+      graph.add(sibling)
+
+      const abandonedInput = abandoned.inputs[0]
+      const replacedInput = sibling.inputs[0]
+      assert.exists(abandonedInput)
+      assert.exists(replacedInput)
+      sibling.configure(subgraphInstanceData(subgraphId))
+      const currentInput = sibling.inputs[0]
+      assert.exists(currentInput)
+      const definitionInput = definition.inputNode.slots[0]
+      assert.exists(definitionInput)
+      const interiorInput = new LGraphNode('Interior').addInput(
+        'value',
+        'INT',
+        {
+          shape: RenderShape.GRID
+        }
+      )
+      definitionInput.events.dispatch('input-connected', {
+        input: interiorInput
+      })
+      definition.addOutput('liveResult', 'MASK')
+
+      expect(currentInput.shape).toBe(RenderShape.GRID)
+      expect(replacedInput.shape).toBeUndefined()
+      expect(abandonedInput.shape).toBeUndefined()
+      expect(abandoned.outputs).toEqual([])
+      expect(sibling.outputs.map(({ name, type }) => ({ name, type }))).toEqual(
+        [{ name: 'liveResult', type: 'MASK' }]
+      )
+    }
+  )
+
+  it('refuses a prepared generated node when its owner schema is replaced under the same registered constructor', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000128'
+    const nodeCreated = vi.fn()
+    useExtensionStore().registerExtension({
+      name: 'TestStalePreparedSubgraph',
+      nodeCreated
+    })
+    const graph = createTestRootGraph()
+    const definition = graph.createSubgraph(
+      createTestSubgraphData({ id: subgraphId })
+    )
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({ name: subgraphId }),
+      definition,
+      subgraphInstanceData(subgraphId)
+    )
+    const Registered = LiteGraph.registered_node_types[subgraphId]
+    assert.exists(Registered)
+    const prepared = prepareNodeConstruction(LiteGraph, {
+      type: subgraphId,
+      graph
+    })
+    assert(prepared.kind === 'ready')
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({
+        name: subgraphId,
+        output: ['MASK'],
+        output_name: ['replacementResult']
+      }),
+      definition,
+      subgraphInstanceData(subgraphId)
+    )
+    LiteGraph.registerNodeType(subgraphId, Registered)
+
+    expect(prepared.construct()).toEqual({
+      kind: 'refused',
+      reason: 'stale-preparation',
+      type: subgraphId
+    })
+    expect(nodeCreated).not.toHaveBeenCalled()
+    const replacement = LiteGraph.createNode(subgraphId, undefined, {
+      targetGraph: graph
+    })
+    assert.instanceOf(replacement, SubgraphNode)
+    expect(nodeCreated).toHaveBeenCalledOnce()
+    expect(nodeCreated).toHaveBeenCalledWith(replacement, app)
+    expect(
+      replacement.outputs.map(({ name, type }) => ({ name, type }))
+    ).toEqual([{ name: 'replacementResult', type: 'MASK' }])
+  })
+
+  it('reports and refuses a subgraph type missing from the target graph', () => {
+    const subgraphId = '00000000-0000-4000-8000-000000000124'
+    const ownerGraph = createTestRootGraph()
+    const targetGraph = createTestRootGraph()
+    const subgraph = ownerGraph.createSubgraph(
+      createTestSubgraphData({ id: subgraphId })
+    )
+    useLitegraphService().registerSubgraphNodeDef(
+      createNodeDefV1({ name: subgraphId }),
+      subgraph,
+      subgraphInstanceData(subgraphId)
+    )
+
+    const node = LiteGraph.createNode(subgraphId, undefined, {
+      targetGraph
+    })
+    const repeated = LiteGraph.createNode(subgraphId, undefined, {
+      targetGraph
+    })
+
+    expect(node).toBeNull()
+    expect(repeated).toBeNull()
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      errorType: 'failure_creating_subgraph_node_target_missing',
+      surface: 'graph',
+      context: { subgraphId, rootGraphId: targetGraph.id },
+      sentryMode: 'once_per_page'
+    })
+
+    const Registered = LiteGraph.registered_node_types[subgraphId]
+    assert.exists(Registered)
+    Reflect.set(app, 'rootGraph', targetGraph)
+    expect(() => new Registered(subgraphId)).toThrow(
+      'Subgraph node type is missing from the target graph'
+    )
+  })
+
+  it('caps missing-target reports per root graph at 25 distinct definitions', () => {
+    const targetGraph = createTestRootGraph()
+    const subgraphIds = Array.from(
+      { length: 26 },
+      (_, i) => `00000000-0000-4000-9000-${i.toString().padStart(12, '0')}`
+    )
+    for (const subgraphId of subgraphIds) {
+      const ownerGraph = createTestRootGraph()
+      const subgraph = ownerGraph.createSubgraph(
+        createTestSubgraphData({ id: subgraphId })
+      )
+      useLitegraphService().registerSubgraphNodeDef(
+        createNodeDefV1({ name: subgraphId }),
+        subgraph,
+        subgraphInstanceData(subgraphId)
+      )
+      expect(
+        LiteGraph.createNode(subgraphId, undefined, { targetGraph })
+      ).toBeNull()
+    }
+
+    expect(reportError).toHaveBeenCalledTimes(25)
+  })
+})
+
+describe('useLitegraphService() subgraph construction before app startup', () => {
+  it.for([
+    {
+      path: 'title-only constructor',
+      subgraphId: '00000000-0000-4000-8000-000000000140',
+      construct: (type: string) => {
+        const NodeType = LiteGraph.registered_node_types[type]
+        assert.exists(NodeType)
+        return new NodeType('Startup')
+      }
+    },
+    {
+      path: 'createNode',
+      subgraphId: '00000000-0000-4000-8000-000000000141',
+      construct: (type: string) => LiteGraph.createNode(type)
+    }
+  ])(
+    'binds to the registration owner via $path',
+    ({ subgraphId, construct }) => {
+      const subgraph = createTestRootGraph().createSubgraph(
+        createTestSubgraphData({ id: subgraphId })
+      )
+      useLitegraphService().registerSubgraphNodeDef(
+        createNodeDefV1({ name: subgraphId }),
+        subgraph,
+        subgraphInstanceData(subgraphId)
+      )
+      Reflect.set(app, 'rootGraph', undefined)
+      Reflect.set(app, 'rootGraphOrUndefined', undefined)
+
+      const node = construct(subgraphId)
+
+      assert.instanceOf(node, SubgraphNode)
+      expect(node.subgraph).toBe(subgraph)
+    }
+  )
+})
 
 describe('useLitegraphService().getCanvasCenter', () => {
   it('returns origin when canvas is not yet initialised', () => {
@@ -40,6 +611,43 @@ describe('useLitegraphService().getCanvasCenter', () => {
       expect(useLitegraphService().getCanvasCenter()).toEqual(center)
     }
   )
+})
+
+describe('useLitegraphService().addNodeOnGraph', () => {
+  const nodeName = 'TestAddNodeOnGraph'
+  const nodeDef = createNodeDefV1({
+    name: nodeName,
+    display_name: 'Test Add Node On Graph'
+  })
+
+  let announced: string[]
+
+  beforeEach(async () => {
+    await useLitegraphService().registerNodeDef(nodeName, nodeDef)
+    announced = []
+    useExtensionStore().registerExtension({
+      name: 'Test.AddNodeOnGraph',
+      nodeCreated: (node) => void announced.push(node.title)
+    })
+  })
+
+  it('adds the node to the root graph and announces it', () => {
+    const rootGraph = app.rootGraph
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef)
+
+    expect(rootGraph.nodes).toContain(node)
+    expect(announced).toEqual([nodeDef.display_name])
+  })
+
+  it('does not construct or announce a node when there is no destination graph', () => {
+    Reflect.set(app, 'rootGraphOrUndefined', undefined)
+    const createNode = vi.spyOn(LiteGraph, 'createNode')
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(createNode).not.toHaveBeenCalled()
+    expect(announced).toEqual([])
+  })
 })
 
 describe('useLitegraphService().registerNodeDef slot text', () => {
@@ -220,5 +828,252 @@ describe('useLitegraphService().registerNodeDef custom widget metadata', () => {
     expect(widget?.options.advanced).toBe(true)
     expect(widget?.options.hidden).toBe(true)
     expect(widget?.hidden).toBe(true)
+  })
+})
+
+describe('canvas image context menu', () => {
+  it.for([
+    { state: 'selected', imageIndex: 0, overIndex: null },
+    { state: 'hovered', imageIndex: null, overIndex: 0 }
+  ])(
+    'offers image actions for the $state image at index zero',
+    async (state) => {
+      const nodeName = 'TestFirstImageMenu'
+      await useLitegraphService().registerNodeDef(
+        nodeName,
+        createNodeDefV1({ name: nodeName })
+      )
+      const node = LiteGraph.createNode(nodeName)
+      assert.exists(node)
+      const image = document.createElement('img')
+      image.src = 'http://localhost/view?filename=first.png'
+      node.imgs = [image]
+      node.imageIndex = state.imageIndex
+      node.overIndex = state.overIndex
+      const options: (IContextMenuValue | null)[] = []
+
+      node.getExtraMenuOptions?.(app.canvas, options)
+
+      expect(options).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ content: 'Open Image' }),
+          expect.objectContaining({ content: 'Copy Image' }),
+          expect.objectContaining({ content: 'Save Image' })
+        ])
+      )
+    }
+  )
+})
+
+describe('canvas Copy Image action', () => {
+  it('preserves original bounds when clipboard requires PNG conversion', async () => {
+    const nodeName = 'TestOriginalImageCopy'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({ name: nodeName })
+    )
+    const node = LiteGraph.createNode(nodeName)
+    assert.exists(node)
+    const display = document.createElement('img')
+    display.src = 'blob:display-copy'
+    display.dataset.fullSrc = 'http://localhost/view?filename=original.webp'
+    display.width = 1024
+    display.height = 512
+    node.imgs = [display]
+    node.imageIndex = 0
+    const original = document.createElement('img')
+    original.width = 4096
+    original.height = 2048
+    vi.spyOn(original, 'decode').mockResolvedValue(undefined)
+    vi.stubGlobal('createImageBitmap', undefined)
+    vi.spyOn(globalThis, 'Image').mockImplementation(function () {
+      return original
+    })
+    const context = createMockCanvasRenderingContext2D()
+    stubCanvasGetContext(context)
+    let bounds: number[] = []
+    const png = new Blob(['original pixels'], { type: 'image/png' })
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+      function (this: HTMLCanvasElement, callback) {
+        bounds = [this.width, this.height]
+        callback(png)
+      }
+    )
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(new Blob(['original'], { type: 'image/webp' }))
+    )
+    const write = vi
+      .spyOn(navigator.clipboard, 'write')
+      .mockResolvedValue(undefined)
+    const options: (IContextMenuValue | null)[] = []
+    node.getExtraMenuOptions?.(app.canvas, options)
+    const copy = options.find((option) => option?.content === 'Copy Image')
+    assert.exists(copy?.callback)
+
+    await copy.callback.call(document.createElement('div'))
+
+    expect(fetch).toHaveBeenCalledWith(
+      new URL('http://localhost/view?filename=original.webp')
+    )
+    expect(bounds).toEqual([4096, 2048])
+    expect(write).toHaveBeenCalledOnce()
+    const copied = await write.mock.calls[0][0][0].getType('image/png')
+    expect(await copied.text()).toBe('original pixels')
+  })
+})
+
+describe('automatic value control opt-out for custom nodes', () => {
+  it('keeps the seed and other widget values when a workflow reloads', async () => {
+    const nodeName = 'TestCustomNodeWithoutValueControl'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({
+        name: nodeName,
+        python_module: 'custom_nodes.test',
+        input: {
+          required: {
+            seed: ['INT', { default: 0, control_after_generate: false }],
+            steps: ['INT', { default: 20 }]
+          }
+        }
+      })
+    )
+    const node = LiteGraph.createNode(nodeName)!
+    expect(node.widgets?.map(({ name }) => name)).toEqual(['seed', 'steps'])
+    node.widgets![0].value = 12345
+    node.widgets![1].value = 30
+
+    const saved = node.serialize()
+    expect(saved.widgets_values).toEqual([12345, 30])
+
+    const reloaded = LiteGraph.createNode(nodeName)!
+    reloaded.configure(saved)
+    expect(reloaded.widgets?.map(({ name, value }) => [name, value])).toEqual([
+      ['seed', 12345],
+      ['steps', 30]
+    ])
+  })
+})
+
+describe('addInputs ordering with forceInput', () => {
+  it('preserves declaration order when forceInput is in the middle', async () => {
+    const nodeDef = createNodeDefV1({
+      name: 'ForceInputMiddle',
+      input: {
+        required: {
+          seed: ['INT', { default: 0 }],
+          image: ['IMAGE', {}],
+          steps: ['INT', { default: 20 }]
+        }
+      },
+      input_order: { required: ['seed', 'image', 'steps'] }
+    })
+
+    await useLitegraphService().registerNodeDef('ForceInputMiddle', nodeDef)
+    const node = LiteGraph.createNode('ForceInputMiddle')!
+
+    expect(node.inputs.map((input) => input.name)).toEqual([
+      'seed',
+      'image',
+      'steps'
+    ])
+  })
+
+  it('preserves order with forceInput INT between widget inputs', async () => {
+    const nodeDef = createNodeDefV1({
+      name: 'ForceInputBetween',
+      input: {
+        required: {
+          cfg: ['FLOAT', { default: 7 }],
+          forced_seed: ['INT', { default: 0, forceInput: true }],
+          steps: ['INT', { default: 20 }]
+        }
+      },
+      input_order: { required: ['cfg', 'forced_seed', 'steps'] }
+    })
+
+    await useLitegraphService().registerNodeDef('ForceInputBetween', nodeDef)
+    const node = LiteGraph.createNode('ForceInputBetween')!
+
+    expect(node.inputs.map((input) => input.name)).toEqual([
+      'cfg',
+      'forced_seed',
+      'steps'
+    ])
+  })
+
+  it('preserves order with multiple interspersed forceInput inputs', async () => {
+    const nodeDef = createNodeDefV1({
+      name: 'MultiForceInput',
+      input: {
+        required: {
+          width: ['INT', { default: 512 }],
+          model: ['MODEL', {}],
+          height: ['INT', { default: 512 }],
+          clip: ['CLIP', {}],
+          steps: ['INT', { default: 20 }]
+        }
+      },
+      input_order: {
+        required: ['width', 'model', 'height', 'clip', 'steps']
+      }
+    })
+
+    await useLitegraphService().registerNodeDef('MultiForceInput', nodeDef)
+    const node = LiteGraph.createNode('MultiForceInput')!
+
+    expect(node.inputs.map((input) => input.name)).toEqual([
+      'width',
+      'model',
+      'height',
+      'clip',
+      'steps'
+    ])
+  })
+
+  it('keeps all-widget input order unchanged', async () => {
+    const nodeDef = createNodeDefV1({
+      name: 'AllWidgets',
+      input: {
+        required: {
+          seed: ['INT', { default: 0 }],
+          cfg: ['FLOAT', { default: 7 }],
+          steps: ['INT', { default: 20 }]
+        }
+      },
+      input_order: { required: ['seed', 'cfg', 'steps'] }
+    })
+
+    await useLitegraphService().registerNodeDef('AllWidgets', nodeDef)
+    const node = LiteGraph.createNode('AllWidgets')!
+
+    expect(node.inputs.map((input) => input.name)).toEqual([
+      'seed',
+      'cfg',
+      'steps'
+    ])
+  })
+
+  it('keeps all-socket input order unchanged', async () => {
+    const nodeDef = createNodeDefV1({
+      name: 'AllSockets',
+      input: {
+        required: {
+          model: ['MODEL', {}],
+          clip: ['CLIP', {}],
+          vae: ['VAE', {}]
+        }
+      },
+      input_order: { required: ['model', 'clip', 'vae'] }
+    })
+
+    await useLitegraphService().registerNodeDef('AllSockets', nodeDef)
+    const node = LiteGraph.createNode('AllSockets')!
+
+    expect(node.inputs.map((input) => input.name)).toEqual([
+      'model',
+      'clip',
+      'vae'
+    ])
   })
 })
