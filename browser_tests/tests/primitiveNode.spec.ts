@@ -9,7 +9,7 @@ import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
-test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
+test.describe('Primitive Node renderers', { tag: ['@node'] }, () => {
   for (const renderer of [
     { name: 'LiteGraph', tag: '@ui' },
     { name: 'Vue', tag: ['@ui', '@vue-nodes'] }
@@ -33,13 +33,13 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
           const input = comfyPage.vueNodes
             .getNodeLocator(primitive.id)
             .getByRole('spinbutton')
-          await input.fill('222')
+          await input.fill('333')
           await input.press('Tab')
         } else {
           await primitiveWidget.click()
-          await comfyPage.nodeOps.fillLegacyWidgetDialog('222')
+          await comfyPage.nodeOps.fillLegacyWidgetDialog('333')
         }
-        expect(await primitiveWidget.getValue()).toBe(222)
+        expect(await primitiveWidget.getValue()).toBe(333)
         await expect
           .poll(() =>
             comfyPage.page.evaluate(
@@ -65,8 +65,8 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
           )
           .toEqual({
             hasWidget: true,
-            sourceValue: 222,
-            widgetValue: 222,
+            sourceValue: 333,
+            widgetValue: 333,
             socketLink: expect.any(Number)
           })
 
@@ -80,7 +80,7 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
         }, toNodeId(2))
         expect(disconnected).toBe(true)
         await comfyPage.nextFrame()
-        await expect.poll(() => seed.getValue()).toBe(222)
+        await expect.poll(() => seed.getValue()).toBe(333)
         await expect
           .poll(() =>
             comfyPage.page.evaluate((nodeId) => {
@@ -99,7 +99,9 @@ test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
       })
     })
   }
+})
 
+test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
   test('Can load with correct size', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('primitive/primitive_node')
     await expectRegionScreenshot(

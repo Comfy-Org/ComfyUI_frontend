@@ -119,6 +119,7 @@ interface DuplicatedSubgraphScenario {
   instances: [SubgraphNode, SubgraphNode]
   links: [LLink, LLink]
   reroutes: [Reroute, Reroute]
+  seedValues: [number, number]
 }
 
 function buildScenario(): DuplicatedSubgraphScenario {
@@ -126,8 +127,9 @@ function buildScenario(): DuplicatedSubgraphScenario {
   registerTestSubgraphNodeTypes(rootGraph)
   const definition = createSharedDefinition(rootGraph)
 
-  const original = instantiate(definition, rootGraph, 111)
-  const copy = instantiate(definition, rootGraph, 222)
+  const seedValues: [number, number] = [111, 222]
+  const original = instantiate(definition, rootGraph, seedValues[0])
+  const copy = instantiate(definition, rootGraph, seedValues[1])
 
   const producer = new LGraphNodeClass('Producer')
   producer.addOutput('out', 'number')
@@ -153,7 +155,8 @@ function buildScenario(): DuplicatedSubgraphScenario {
     producer,
     instances: [original, copy],
     links: [originalLink, copyLink],
-    reroutes: [originalReroute, copyReroute]
+    reroutes: [originalReroute, copyReroute],
+    seedValues
   }
 }
 
@@ -167,7 +170,7 @@ function expectSurvivorUndamaged(
   const survivor = scenario.instances[survivorIndex]
   const survivorLink = scenario.links[survivorIndex]
   const survivorReroute = scenario.reroutes[survivorIndex]
-  const survivorValue = [111, 222][survivorIndex]
+  const survivorValue = scenario.seedValues[survivorIndex]
   const survivorWidgetId = promotedId(survivor)
 
   rootGraph.remove(removed)
@@ -187,20 +190,20 @@ function expectSurvivorUndamaged(
 
   const serializedSurvivor = survivor.serialize()
   useWidgetValueStore().clearNode(rootGraph.id, survivor.id)
-  const reloadedSurvivor = new SubgraphNode(
+  const roundTrippedSurvivor = new SubgraphNode(
     rootGraph,
     definition,
     serializedSurvivor
   )
-  reloadedSurvivor.configure(serializedSurvivor)
+  roundTrippedSurvivor.configure(serializedSurvivor)
 
-  expect(promotedValueOf(reloadedSurvivor)).toBe(survivorValue)
-  const reloadedWidgetId = promotedId(reloadedSurvivor)
-  if (!reloadedWidgetId)
-    throw new Error('expected a reloaded promoted widget id')
-  expect(useWidgetValueStore().setValue(reloadedWidgetId, 333)).toBe(true)
-  expect(promotedValueOf(reloadedSurvivor)).toBe(333)
-  expect(reloadedSurvivor.serialize().widgets_values).toEqual([333])
+  expect(promotedValueOf(roundTrippedSurvivor)).toBe(survivorValue)
+  const roundTrippedWidgetId = promotedId(roundTrippedSurvivor)
+  if (!roundTrippedWidgetId)
+    throw new Error('expected a round-tripped promoted widget id')
+  expect(useWidgetValueStore().setValue(roundTrippedWidgetId, 333)).toBe(true)
+  expect(promotedValueOf(roundTrippedSurvivor)).toBe(333)
+  expect(roundTrippedSurvivor.serialize().widgets_values).toEqual([333])
 
   rootGraph.remove(survivor)
   expect(rootGraph.subgraphs.has(definition.id)).toBe(false)
@@ -211,11 +214,11 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     resetSubgraphFixtureState()
   })
 
-  it('deleting the original leaves the copy addressing its own state', () => {
+  it('deleting the original leaves the copy undamaged and its edited value surviving a serialize round-trip', () => {
     expectSurvivorUndamaged(buildScenario(), 0)
   })
 
-  it('deleting the copy leaves the original addressing its own state', () => {
+  it('deleting the copy leaves the original undamaged and its edited value surviving a serialize round-trip', () => {
     expectSurvivorUndamaged(buildScenario(), 1)
   })
 
