@@ -2035,9 +2035,7 @@ describe('DeploymentSwitcher', () => {
       await openList(user)
 
       await waitFor(() =>
-        expect(rowsIn('Compatible deployments')).toEqual([
-          `deployment-row-${D2}`
-        ])
+        expect(rowsIn('Compatible builds')).toEqual([`deployment-row-${D2}`])
       )
       expect(
         mockWorkspaceApi.checkDeploymentCompatibility
@@ -2046,7 +2044,7 @@ describe('DeploymentSwitcher', () => {
         'Power Lora Loader (rgthree)'
       ])
       expect(rowsIn('Running on')).toEqual(['deployment-row-cloud'])
-      expect(rowsIn('Incompatible deployments')).toEqual([
+      expect(rowsIn('Incompatible builds')).toEqual([
         `deployment-row-${D1}`,
         `deployment-row-${D9}`
       ])
@@ -2109,7 +2107,7 @@ describe('DeploymentSwitcher', () => {
         cloud: { missing_node_types: [] }
       })
       await waitFor(() =>
-        expect(rowsIn('Incompatible deployments')).toEqual([
+        expect(rowsIn('Incompatible builds')).toEqual([
           `deployment-row-${D1}`,
           `deployment-row-${D9}`
         ])
@@ -2135,7 +2133,7 @@ describe('DeploymentSwitcher', () => {
 
       expect(rowsIn('Run on')).toHaveLength(4)
       expect(
-        screen.queryByRole('group', { name: 'Compatible deployments' })
+        screen.queryByRole('group', { name: 'Compatible builds' })
       ).toBeNull()
     })
   })
