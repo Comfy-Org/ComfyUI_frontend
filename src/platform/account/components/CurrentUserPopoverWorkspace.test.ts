@@ -23,6 +23,7 @@ import type {
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
@@ -371,7 +372,6 @@ describe('CurrentUserPopoverWorkspace', () => {
 
   describe('create project entry', () => {
     it('is offered next to the workspace selector when projects are on', async () => {
-      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
       renderComponent()
 
       expect(
@@ -379,19 +379,20 @@ describe('CurrentUserPopoverWorkspace', () => {
       ).toBeInTheDocument()
     })
 
-    it('is absent, without asking the server, when projects are off', async () => {
-      vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+    it('is absent when the server says projects are off', async () => {
+      vi.mocked(projectsApi.list).mockRejectedValueOnce(
+        new WorkspaceApiError('refused', 403, 'projects_not_available')
+      )
       renderComponent()
 
       await screen.findByTestId('workspace-switcher-trigger')
+      await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
       expect(
         screen.queryByRole('button', { name: 'Project' })
       ).not.toBeInTheDocument()
-      expect(projectsApi.list).not.toHaveBeenCalled()
     })
 
     it('is absent when only account actions are shown', () => {
-      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
       renderComponent('personal', true)
 
       expect(

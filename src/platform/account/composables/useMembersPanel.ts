@@ -295,7 +295,7 @@ export function useMembersPanel() {
   }
 
   function canSetWorkspaceAdmin(member: WorkspaceMember): boolean {
-    return flags.projectsEnabled && member.canGrantWorkspaceAdmin === true
+    return member.canGrantWorkspaceAdmin === true
   }
 
   function isCurrentUser(member: WorkspaceMember): boolean {

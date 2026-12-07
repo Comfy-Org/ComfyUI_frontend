@@ -1,9 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   listProjectsAtLimit,
   listProjectsByRole
@@ -14,8 +15,8 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
-vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 const i18n = createI18n({
   legacy: false,
@@ -34,26 +35,33 @@ async function renderButton(list = listProjectsByRole.owner) {
 }
 
 beforeEach(() => {
-  vi.mocked(useFeatureFlags().flags).projectsEnabled = true
   vi.mocked(useDialogStore().showDialog).mockImplementation(() => {
     throw new Error('showDialog must be stubbed per test')
   })
 })
 
 describe('CreateProjectButton', () => {
-  it('loads the quota when projects is turned on after mount', async () => {
-    const flags = vi.mocked(useFeatureFlags().flags)
-    flags.projectsEnabled = false
+  it('asks the server on mount and shows the button when projects are available', async () => {
     vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
     render(CreateProjectButton, { global: { plugins: [i18n] } })
-    expect(projectsApi.list).not.toHaveBeenCalled()
-
-    flags.projectsEnabled = true
 
     expect(
       await screen.findByRole('button', { name: 'projects.newProject' })
     ).toBeTruthy()
-    expect(projectsApi.list).toHaveBeenCalled()
+    expect(projectsApi.list).toHaveBeenCalledOnce()
+  })
+
+  it('stays hidden, without reporting an error, when the server says projects are not available', async () => {
+    vi.mocked(projectsApi.list).mockRejectedValue(
+      new WorkspaceApiError('refused', 403, 'projects_not_available')
+    )
+    render(CreateProjectButton, { global: { plugins: [i18n] } })
+
+    await waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('button', { name: 'projects.newProject' })
+    ).not.toBeInTheDocument()
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('opens the create form when the plan allows another project', async () => {
@@ -120,15 +128,6 @@ describe('CreateProjectButton', () => {
 
   it('is hidden for someone who cannot create projects', async () => {
     await renderButton(listProjectsByRole.runner)
-
-    expect(
-      screen.queryByRole('button', { name: 'projects.newProject' })
-    ).not.toBeInTheDocument()
-  })
-
-  it('is hidden when projects are turned off', async () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
-    await renderButton()
 
     expect(
       screen.queryByRole('button', { name: 'projects.newProject' })
