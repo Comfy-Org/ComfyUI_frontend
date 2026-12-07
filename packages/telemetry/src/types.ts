@@ -857,7 +857,7 @@ export type CustomDeploymentOfferBasis =
 
 export type CustomDeploymentSwitchTarget = 'comfy_cloud' | 'deployment'
 
-export type CustomDeploymentFailedStep = 'build' | 'deploy'
+export type CustomDeploymentFailedStep = 'build' | 'deploy' | 'unknown'
 
 export type CustomDeploymentSwitchVia =
   | 'run_on'

@@ -1083,6 +1083,23 @@ describe('following a build after the dialog closes', () => {
     ])
   })
 
+  it('reports a failure once when the same build start is replayed after it', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed'
+    }
+
+    receive(failure, frame)
+    receive(started, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', failed: 'build' })
+    ])
+  })
+
   it('offers Reload and Later when the editor runs on the updated deployment', () => {
     const { frame } = startBuild()
     Object.assign(useDeploymentPickStore(), { bootDeployment: RUNNING })
@@ -1765,7 +1782,7 @@ describe('following a build after the dialog closes', () => {
   })
 
   it.for([
-    { sent: [], step: 'build' },
+    { sent: [], step: 'unknown' },
     {
       sent: [{ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' }],
       step: 'deploy'

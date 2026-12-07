@@ -485,7 +485,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       id,
       { failed: message.type, reason: message.reason },
       viewDetails(failed, 'deployments'),
-      failed.stage === 'deploying' ? 'deploy' : 'build'
+      failed.stage === 'deploying' ? 'deploy' : 'unknown'
     )
   }
 
@@ -864,7 +864,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
-    trackedFailures.delete(message.releaseId)
     const keptRunning = parkRunningBuild(message.releaseId)
     cancelFinishGrace()
     isLimitShown.value = false
@@ -875,7 +874,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       startFollowing(message, running, currentOwner())
     )
     buildSessionId.value = session.value?.id ?? null
-    if (isNew) trackDeploymentCreateClicked(build.value)
+    if (isNew) {
+      trackedFailures.delete(message.releaseId)
+      trackDeploymentCreateClicked(build.value)
+    }
     keepBuild(build.value)
     keepForBrowser(build.value)
     const notice = nextBuildNotice()
