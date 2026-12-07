@@ -118,6 +118,10 @@ describe('followedUpdateOf', () => {
     {
       when: 'it builds from an unknown release',
       build: { ...update, previousReleaseId: null, previousVersion: null }
+    },
+    {
+      when: 'the listing still shows an older release than the one it started from',
+      build: { ...update, previousReleaseId: 'rel-0', previousVersion: 0 }
     }
   ])('follows an update to a ready deployment while $when', ({ build }) => {
     expect(followedUpdateOf(build, deployment)).toBe(build)
@@ -156,8 +160,13 @@ describe('followedUpdateOf', () => {
       listed: { ...deployment, release_id: 'rel-2', release_version: undefined }
     },
     {
-      when: 'the deployment moved to another release since the update started',
+      when: 'a newer update replaced it',
       build: update,
+      listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
+    },
+    {
+      when: 'a newer update replaced one that started from an unknown release',
+      build: { ...update, previousReleaseId: null, previousVersion: null },
       listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
     }
   ])('follows no update when $when', ({ build, listed }) => {

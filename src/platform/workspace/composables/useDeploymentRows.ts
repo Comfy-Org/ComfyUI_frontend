@@ -24,7 +24,10 @@ import {
   deploymentRowReason
 } from '@/platform/workspace/deploymentStartState'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { isInFlight } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import {
+  isInFlight,
+  isSupersededUpdate
+} from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { recommendedDeploymentId } from '@/platform/workspace/recommendedDeployment'
@@ -118,8 +121,7 @@ export function followedUpdateOf(
     build.deploymentId !== deployment.deployment_id ||
     deploymentStatusTone(deployment.status) !== 'ready' ||
     deployment.release_id === build.releaseId ||
-    (build.previousReleaseId !== null &&
-      build.previousReleaseId !== deployment.release_id)
+    isSupersededUpdate(build, deployment)
   ) {
     return null
   }
@@ -378,7 +380,8 @@ export function useDeploymentRows() {
     build: FollowedBuild
   ): Pick<DeploymentRow, 'detail' | 'tooltip'> {
     const detail =
-      deployment.release_version === undefined
+      deployment.release_version === undefined ||
+      deployment.release_version === build.version
         ? t('deploymentSwitcher.updatingTo', { next: build.version })
         : t('deploymentSwitcher.updatingVersion', {
             version: deployment.release_version,

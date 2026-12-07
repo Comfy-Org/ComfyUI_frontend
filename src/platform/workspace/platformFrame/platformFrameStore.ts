@@ -37,6 +37,7 @@ import {
   isOwnedBy,
   isReadyNewsFor,
   isStale,
+  isSupersededUpdate,
   keepBuild,
   keepForBrowser,
   keepResolvedForBrowser,
@@ -531,17 +532,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (followed.kind === 'update') return isSupersededUpdate(followed, listed)
     return (
       listed.status === 'stopped' || listed.release_id !== followed.releaseId
-    )
-  }
-
-  function isSupersededUpdate(
-    update: FollowedBuild,
-    listed: WorkspaceDeployment
-  ): boolean {
-    return (
-      listed.release_id !== update.releaseId &&
-      listed.release_version !== undefined &&
-      listed.release_version > update.version
     )
   }
 
