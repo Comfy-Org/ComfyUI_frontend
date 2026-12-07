@@ -334,6 +334,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       if (canView) return
       latestBillingReadIds.balance++
       balanceData.value = null
+      lastBalanceReadFailed.value = false
       isLoading.value = false
     }
   )

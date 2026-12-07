@@ -333,6 +333,24 @@ describe('useWorkspaceBilling', () => {
       expect(billing.isLoading.value).toBe(false)
     })
 
+    it('clears an earlier failed read once the capabilities hide the balance', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockRejectedValue(new Error('offline'))
+
+      const billing = setupBilling()
+      await billing.fetchBalance().catch(() => undefined)
+      expect(billing.balanceReadFailed.value).toBe(true)
+      canView.value = false
+      await nextTick()
+
+      expect(billing.balanceReadFailed.value).toBe(false)
+    })
+
     it('drops a balance it already holds when the capabilities hide it', async () => {
       const canView = ref(true)
       Object.assign(useBillingCapabilities(), {
