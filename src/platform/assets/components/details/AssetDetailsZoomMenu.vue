@@ -4,11 +4,21 @@
       <Button
         variant="secondary"
         :disabled
-        class="min-w-20 shrink-0 justify-between tabular-nums"
+        class="shrink-0 justify-between tabular-nums"
         :aria-label="$t('assetDetails.zoomLevel', { level: label })"
         data-testid="asset-details-zoom"
       >
-        {{ label }}
+        <span class="grid justify-items-start">
+          <span class="col-start-1 row-start-1">{{ label }}</span>
+          <span
+            v-for="widest in reserved"
+            :key="widest"
+            class="invisible col-start-1 row-start-1"
+            aria-hidden="true"
+          >
+            {{ widest }}
+          </span>
+        </span>
         <i class="icon-[lucide--chevron-down]" />
       </Button>
     </template>
@@ -26,6 +36,8 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import { MAX_IMAGE_ZOOM } from '@/platform/assets/composables/useImageZoom'
 
 const ZOOM_LEVELS = [0.5, 1, 2]
 
@@ -48,6 +60,10 @@ const percent = computed(
 const label = computed(() =>
   scale === null ? t('assetDetails.fit') : percent.value.format(scale)
 )
+const reserved = computed(() => [
+  t('assetDetails.fit'),
+  percent.value.format(MAX_IMAGE_ZOOM)
+])
 const choice = computed(() => (scale === null ? 'fit' : String(scale)))
 const options = computed(() => [
   { value: 'fit', label: t('assetDetails.fit') },

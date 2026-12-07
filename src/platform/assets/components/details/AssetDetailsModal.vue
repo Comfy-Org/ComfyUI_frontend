@@ -56,7 +56,7 @@
         </div>
 
         <footer class="flex items-center gap-3">
-          <div class="w-50 shrink-0" />
+          <div class="shrink-0" :style="{ width: `${toolsWidth}px` }" />
           <div class="flex min-w-0 flex-1 justify-center">
             <AssetDetailsFilmstrip
               :assets
@@ -64,25 +64,25 @@
               @select="emit('select', $event)"
             />
           </div>
-          <div class="flex w-50 shrink-0 justify-end gap-2">
-            <Button
-              v-if="hasControls"
-              variant="secondary"
-              class="min-w-0"
-              data-testid="asset-details-controls"
-              :title="$t('assetDetails.controls')"
-              @click="emit('openControls', asset)"
-            >
-              <i class="icon-[lucide--sliders-horizontal]" />
-              <span class="truncate">{{ $t('assetDetails.controls') }}</span>
-            </Button>
-            <AssetDetailsZoomMenu
-              v-if="zoomable?.zoomAvailable"
-              :scale="zoomable.scale"
-              :disabled="!zoomable.zoomReady"
-              @fit="zoomable.fit()"
-              @zoom-to="zoomable.zoomTo($event)"
-            />
+          <div ref="tools" class="flex shrink-0 justify-end gap-2">
+            <AssetDetailsToolSlot :shown="hasControls">
+              <Button
+                variant="secondary"
+                data-testid="asset-details-controls"
+                @click="emit('openControls', asset)"
+              >
+                <i class="icon-[lucide--sliders-horizontal]" />
+                {{ $t('assetDetails.controls') }}
+              </Button>
+            </AssetDetailsToolSlot>
+            <AssetDetailsToolSlot :shown="zoomShown">
+              <AssetDetailsZoomMenu
+                :scale="zoomable?.scale ?? null"
+                :disabled="!zoomable?.zoomReady"
+                @fit="zoomable?.fit()"
+                @zoom-to="zoomable?.zoomTo($event)"
+              />
+            </AssetDetailsToolSlot>
           </div>
         </footer>
       </DialogContent>
@@ -100,6 +100,7 @@ import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useElementSize } from '@vueuse/core'
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
 
@@ -108,6 +109,7 @@ import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
 import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
+import AssetDetailsToolSlot from '@/platform/assets/components/details/AssetDetailsToolSlot.vue'
 import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDetailsZoomMenu.vue'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
@@ -164,6 +166,11 @@ const hasControls = computed(
 const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
   'zoomable'
 )
+
+const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
+
+const tools = useTemplateRef<HTMLElement>('tools')
+const { width: toolsWidth } = useElementSize(tools)
 
 function onOpenChange(open: boolean) {
   if (!open) emit('close')
