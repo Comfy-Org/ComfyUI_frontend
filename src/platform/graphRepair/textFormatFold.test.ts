@@ -1,4 +1,11 @@
-import { assert, beforeEach, describe, expect, it } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished
+} from 'vitest'
 
 import {
   LGraph,
@@ -291,5 +298,25 @@ describe('applyGraphRewrite', () => {
     expect(formatNodes(graph)).toEqual([])
     expect(inputLink(graph, sink.id, 0)).toBe(consumerLink)
     expect(consumerLink?.origin_id).toBe(last.id)
+  })
+
+  it('refuses a rewrite when the graph cannot hold another node', () => {
+    const graph = new LGraph()
+    const node = concatenate(graph, 'a', 'b')
+    const [rewrite] = planExpressionFold(
+      graph,
+      graph.nodes,
+      textFormatFold
+    ).rewrites
+    const limit = LiteGraph.MAX_NUMBER_OF_NODES
+    onTestFinished(() => {
+      LiteGraph.MAX_NUMBER_OF_NODES = limit
+    })
+    LiteGraph.MAX_NUMBER_OF_NODES = graph.nodes.length
+
+    const applied = applyGraphRewrite(graph, rewrite)
+
+    expect(applied).toBe(false)
+    expect(graph.nodes).toEqual([node])
   })
 })

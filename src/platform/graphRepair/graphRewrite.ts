@@ -49,6 +49,12 @@ function dropsOutgoingLink(graph: LGraph, rewrite: GraphRewrite): boolean {
     })
 }
 
+function hasRoomFor(graph: LGraph, rewrite: GraphRewrite): boolean {
+  return (
+    graph.nodes.length + rewrite.add.length <= LiteGraph.MAX_NUMBER_OF_NODES
+  )
+}
+
 function createNodes(
   rewrite: GraphRewrite
 ): Map<string, LGraphNode> | undefined {
@@ -178,6 +184,7 @@ export function applyGraphRewrite(
 ): boolean {
   if (rewrite.remove.some((node) => node.graph !== graph)) return false
   if (dropsOutgoingLink(graph, rewrite)) return false
+  if (!hasRoomFor(graph, rewrite)) return false
   const created = createNodes(rewrite)
   const placed = created && placeLinks(rewrite, created)
   if (!created || !placed) return false
