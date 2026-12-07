@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   AGENT_RESERVED_BIT,
+  collectReservedGroupIds,
+  collectReservedLinkIds,
+  collectReservedNodeIds,
   createLGraphState,
+  findNextAvailableId,
   isReservedBitRangeNodeId,
   matchesReservedBitConvention,
   mintGroupId,
@@ -14,26 +18,100 @@ import {
   observeNodeId,
   observeRerouteId
 } from '@/lib/litegraph/src/idAllocation'
-import { toGroupId } from '@/types/groupId'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LLink
+} from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 describe('idAllocation', () => {
+  it('treats null serialized groups, floating links and nodes as empty', () => {
+    const emptyGraph = new LGraph()
+
+    expect(collectReservedNodeIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedGroupIds(emptyGraph, null)).toEqual(new Set())
+    expect(collectReservedLinkIds(emptyGraph, null)).toEqual(new Set())
+  })
+
+  it('loads a workflow with subgraph definitions and null reservation arrays', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraphData()
+    const workflow = JSON.parse(
+      JSON.stringify({
+        ...graph.serialize(),
+        definitions: { subgraphs: [subgraph] },
+        groups: null,
+        floatingLinks: null
+      })
+    )
+
+    graph.configure(workflow)
+
+    expect(graph.subgraphs.get(subgraph.id)?.name).toBe(subgraph.name)
+  })
+
+  it('keeps ids from the root graph and its subgraphs when serialized arrays are null', () => {
+    const graph = new LGraph()
+    const definition = createTestSubgraphData()
+    graph.configure({
+      ...graph.serialize(),
+      definitions: { subgraphs: [definition] }
+    })
+    const subgraph = graph.subgraphs.get(definition.id)!
+    const node = new LGraphNode('existing node')
+    node.id = toNodeId(5)
+    subgraph.add(node)
+    graph.add(new LGraphGroup('existing group', toGroupId(6)))
+    graph.links.set(
+      toLinkId(7),
+      new LLink(
+        toLinkId(7),
+        '*',
+        UNASSIGNED_NODE_ID,
+        -1,
+        UNASSIGNED_NODE_ID,
+        -1
+      )
+    )
+
+    expect(collectReservedNodeIds(graph, null)).toEqual(new Set([node.id]))
+    expect(collectReservedGroupIds(graph, null)).toEqual(new Set([6]))
+    expect(collectReservedLinkIds(graph, null)).toEqual(new Set([7]))
+  })
+
   it('mints increasing ids for each entity kind', () => {
     const state = createLGraphState()
+    const reservedIds = new Set<number>()
 
-    expect([mintNodeId(state), mintNodeId(state)]).toEqual(['1', '2'])
-    expect([mintGroupId(state), mintGroupId(state)]).toEqual([1, 2])
-    expect([mintLinkId(state), mintLinkId(state)]).toEqual([1, 2])
-    expect([mintRerouteId(state), mintRerouteId(state)]).toEqual([1, 2])
+    expect([
+      mintNodeId(state, 'sequential', reservedIds),
+      mintNodeId(state, 'sequential', reservedIds)
+    ]).toEqual(['1', '2'])
+    expect([
+      mintGroupId(state, reservedIds),
+      mintGroupId(state, reservedIds)
+    ]).toEqual([1, 2])
+    expect([
+      mintLinkId(state, reservedIds),
+      mintLinkId(state, reservedIds)
+    ]).toEqual([1, 2])
+    expect([
+      mintRerouteId(state, reservedIds),
+      mintRerouteId(state, reservedIds)
+    ]).toEqual([1, 2])
   })
 
   it("mints from a disjoint range in 'crdt-disjoint' mode, ignoring lastNodeId", () => {
     const state = createLGraphState()
     state.lastNodeId = 5
 
-    const id = BigInt(mintNodeId(state, 'crdt-disjoint'))
+    const id = BigInt(mintNodeId(state, 'crdt-disjoint', new Set()))
 
     expect(state.lastNodeId).toBe(5)
     // Bit 40 clear (never the agent's `2**40 | random52` range), bit 41 set.
@@ -68,6 +146,188 @@ describe('idAllocation', () => {
     observeNodeId(state, toNodeId('named'))
 
     expect(state.lastNodeId).toBe(12)
+  })
+
+  it.for([
+    {
+      name: 'node',
+      observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
+        observeNodeId(state, toNodeId(value)),
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        mintNodeId(state, 'sequential', new Set())
+    },
+    {
+      name: 'group',
+      observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
+        observeGroupId(state, toGroupId(value)),
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        mintGroupId(state, new Set())
+    },
+    {
+      name: 'link',
+      observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
+        observeLinkId(state, toLinkId(value)),
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        mintLinkId(state, new Set())
+    },
+    {
+      name: 'reroute',
+      observe: (state: ReturnType<typeof createLGraphState>, value: number) =>
+        observeRerouteId(state, toRerouteId(value)),
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        mintRerouteId(state, new Set())
+    }
+  ])(
+    'continues $name allocation above the former limit',
+    ({ observe, mint }) => {
+      const state = createLGraphState()
+      observe(state, 100_000_001)
+
+      expect(Number(mint(state))).toBe(100_000_002)
+    }
+  )
+
+  it.for([
+    {
+      name: 'node',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastNodeId = Number.MAX_SAFE_INTEGER
+      },
+      mint: (
+        state: ReturnType<typeof createLGraphState>,
+        reservedIds: ReadonlySet<number>
+      ) => mintNodeId(state, 'sequential', reservedIds)
+    },
+    {
+      name: 'group',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastGroupId = Number.MAX_SAFE_INTEGER
+      },
+      mint: mintGroupId
+    },
+    {
+      name: 'link',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastLinkId = toLinkId(Number.MAX_SAFE_INTEGER)
+      },
+      mint: mintLinkId
+    },
+    {
+      name: 'reroute',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastRerouteId = toRerouteId(Number.MAX_SAFE_INTEGER)
+      },
+      mint: mintRerouteId
+    }
+  ])(
+    'wraps $name allocation to an available safe ID',
+    ({ setCounter, mint }) => {
+      const state = createLGraphState()
+      setCounter(state)
+
+      expect(Number(mint(state, new Set([1])))).toBe(2)
+    }
+  )
+
+  it('checks the candidate after the last reserved ID', () => {
+    expect(findNextAvailableId(new Set([1, 2, 3]), 1)).toBe(4)
+  })
+
+  it('keeps searching past the reported set size', () => {
+    const occupiedIds = new Set([1])
+    vi.spyOn(occupiedIds, 'has')
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValue(false)
+
+    expect(findNextAvailableId(occupiedIds, 1)).toBe(3)
+  })
+
+  it('skips a reserved ID above a stale counter', () => {
+    const state = createLGraphState()
+    state.lastGroupId = 1
+
+    expect(mintGroupId(state, new Set([2]))).toBe(3)
+  })
+
+  it('checks an indexed reservation without collecting on the fast path', () => {
+    const state = createLGraphState()
+    state.lastGroupId = 1
+    let collections = 0
+    const reservedIds = {
+      has: (id: number) => id === 99,
+      collect: () => {
+        collections++
+        return new Set([99])
+      }
+    }
+
+    expect(mintGroupId(state, reservedIds)).toBe(2)
+    expect(collections).toBe(0)
+
+    state.lastGroupId = Number.MAX_SAFE_INTEGER
+    expect(mintGroupId(state, reservedIds)).toBe(1)
+    expect(collections).toBe(1)
+  })
+
+  it('skips an occupied indexed fast-path candidate', () => {
+    const state = createLGraphState()
+    state.lastGroupId = 1
+    const reservedIds = {
+      has: (id: number) => id === 2,
+      collect: () => new Set([2])
+    }
+
+    expect(mintGroupId(state, reservedIds)).toBe(3)
+  })
+
+  it.for([
+    {
+      name: 'node',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastNodeId = Number.MAX_SAFE_INTEGER
+      },
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        Number(mintNodeId(state, 'sequential', new Set()))
+    },
+    {
+      name: 'group',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastGroupId = Number.MAX_SAFE_INTEGER
+      },
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        Number(mintGroupId(state, new Set()))
+    },
+    {
+      name: 'link',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastLinkId = toLinkId(Number.MAX_SAFE_INTEGER)
+      },
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        Number(mintLinkId(state, new Set()))
+    },
+    {
+      name: 'reroute',
+      setCounter: (state: ReturnType<typeof createLGraphState>) => {
+        state.lastRerouteId = toRerouteId(Number.MAX_SAFE_INTEGER)
+      },
+      mint: (state: ReturnType<typeof createLGraphState>) =>
+        Number(mintRerouteId(state, new Set()))
+    }
+  ])('advances $name allocation after wrapping', ({ setCounter, mint }) => {
+    const state = createLGraphState()
+    setCounter(state)
+
+    expect([mint(state), mint(state)]).toEqual([1, 2])
+  })
+
+  it('wraps a reserved maximum candidate to the first available ID', () => {
+    expect(
+      findNextAvailableId(
+        new Set([Number.MAX_SAFE_INTEGER, 1]),
+        Number.MAX_SAFE_INTEGER
+      )
+    ).toBe(2)
   })
 
   describe('isReservedBitRangeNodeId', () => {

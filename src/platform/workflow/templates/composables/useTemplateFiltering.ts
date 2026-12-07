@@ -1,0 +1,327 @@
+import { watchDebounced } from '@vueuse/core'
+import { computed, ref, watch } from 'vue'
+import type { Ref } from 'vue'
+
+import {
+  createTemplateSearchIndex,
+  searchTemplates
+} from '@comfyorg/shared-frontend-utils/templateSearch'
+import {
+  RUNS_ON_COMFYUI,
+  RUNS_ON_EXTERNAL_API,
+  filterByAnySelected,
+  filterByRunsOn,
+  isTemplateVisibleForDistributions,
+  largestUsage,
+  sortTemplates
+} from '@comfyorg/shared-frontend-utils/templateFilters'
+import type {
+  TemplateBrowseSort,
+  TemplateSortMode
+} from '@comfyorg/shared-frontend-utils/templateFilters'
+import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
+import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
+import { debounce } from 'es-toolkit/compat'
+
+const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
+
+export function useTemplateFiltering<T extends TemplateInfo>(
+  templates: Ref<T[]> | T[]
+) {
+  const settingStore = useSettingStore()
+  const systemStatsStore = useSystemStatsStore()
+  const rankingStore = useTemplateRankingStore()
+
+  const searchQuery = ref('')
+  const selectedModels = ref<string[]>(
+    settingStore.get('Comfy.Templates.SelectedModels')
+  )
+  const selectedUseCases = ref<string[]>(
+    settingStore.get('Comfy.Templates.SelectedUseCases')
+  )
+  const selectedRunsOn = ref<string[]>(
+    settingStore.get('Comfy.Templates.SelectedRunsOn')
+  )
+  const sortBy = ref<TemplateBrowseSort>(
+    settingStore.get('Comfy.Templates.SortBy')
+  )
+
+  const templatesArray = computed(() => {
+    const templateData = 'value' in templates ? templates.value : templates
+    return Array.isArray(templateData) ? templateData : []
+  })
+
+  const distributions = computed<TemplateIncludeOnDistributionEnum[]>(() => {
+    switch (__DISTRIBUTION__) {
+      case 'cloud':
+        return [TemplateIncludeOnDistributionEnum.Cloud]
+      case 'localhost':
+        return [TemplateIncludeOnDistributionEnum.Local]
+      case 'desktop':
+      default:
+        if (systemStatsStore.systemStats?.system.os === 'darwin') {
+          return [
+            TemplateIncludeOnDistributionEnum.Desktop,
+            TemplateIncludeOnDistributionEnum.Mac
+          ]
+        }
+        return [
+          TemplateIncludeOnDistributionEnum.Desktop,
+          TemplateIncludeOnDistributionEnum.Windows
+        ]
+    }
+  })
+
+  const visibleTemplates = computed(() => {
+    return templatesArray.value.filter((t) =>
+      isTemplateVisibleForDistributions(t, distributions.value)
+    )
+  })
+
+  const searchIndex = computed(() =>
+    createTemplateSearchIndex(visibleTemplates.value)
+  )
+
+  const availableModels = computed(() => {
+    const modelSet = new Set<string>()
+    visibleTemplates.value.forEach((template) => {
+      if (Array.isArray(template.models)) {
+        template.models.forEach((model) => modelSet.add(model))
+      }
+    })
+    return Array.from(modelSet).sort()
+  })
+
+  const availableUseCases = computed(() => {
+    const tagSet = new Set<string>()
+    visibleTemplates.value.forEach((template) => {
+      if (template.tags && Array.isArray(template.tags)) {
+        template.tags.forEach((tag) => tagSet.add(tag))
+      }
+    })
+    return Array.from(tagSet).sort()
+  })
+
+  const availableRunsOn = computed(() => [
+    RUNS_ON_COMFYUI,
+    RUNS_ON_EXTERNAL_API
+  ])
+
+  const activeModels = computed(() =>
+    selectedModels.value.filter((model) =>
+      availableModels.value.includes(model)
+    )
+  )
+
+  const activeUseCases = computed(() =>
+    selectedUseCases.value.filter((useCase) =>
+      availableUseCases.value.includes(useCase)
+    )
+  )
+
+  const inactiveModels = computed(() =>
+    selectedModels.value.filter(
+      (model) => !availableModels.value.includes(model)
+    )
+  )
+
+  const inactiveUseCases = computed(() =>
+    selectedUseCases.value.filter(
+      (useCase) => !availableUseCases.value.includes(useCase)
+    )
+  )
+
+  const hasActiveQuery = computed(() => searchQuery.value.trim().length > 0)
+  const searchSort = ref<TemplateSortMode>(SEARCH_DEFAULT_SORT)
+  watch(hasActiveQuery, (searching) => {
+    if (searching) searchSort.value = SEARCH_DEFAULT_SORT
+  })
+  const categorySort = ref<TemplateBrowseSort | null>(null)
+  const activeSort = computed(() =>
+    hasActiveQuery.value
+      ? searchSort.value
+      : (categorySort.value ?? sortBy.value)
+  )
+
+  const sortSelection = computed<TemplateSortMode>({
+    get: () => activeSort.value,
+    set: (value) => {
+      if (value === 'relevance' || hasActiveQuery.value) {
+        searchSort.value = value
+        return
+      }
+      categorySort.value = null
+      sortBy.value = value
+    }
+  })
+
+  const filteredBySearch = computed(() => {
+    if (!hasActiveQuery.value) {
+      return visibleTemplates.value
+    }
+
+    const templatesByName = new Map(
+      visibleTemplates.value.map((template) => [template.name, template])
+    )
+    return searchTemplates(searchIndex.value, searchQuery.value)
+      .map((name) => templatesByName.get(name))
+      .filter((template): template is T => template !== undefined)
+  })
+
+  const filteredByModels = computed(() =>
+    filterByAnySelected(
+      filteredBySearch.value,
+      activeModels.value,
+      (template) => template.models
+    )
+  )
+
+  const filteredByUseCases = computed(() =>
+    filterByAnySelected(
+      filteredByModels.value,
+      activeUseCases.value,
+      (template) => template.tags
+    )
+  )
+
+  const filteredByRunsOn = computed(() =>
+    filterByRunsOn(filteredByUseCases.value, selectedRunsOn.value)
+  )
+
+  watch(
+    filteredByRunsOn,
+    (templates) => {
+      rankingStore.largestUsageScore = largestUsage(templates)
+    },
+    { immediate: true }
+  )
+
+  const sortedTemplates = computed(() =>
+    sortTemplates(filteredByRunsOn.value, activeSort.value, (template) =>
+      rankingStore.computeDefaultScore(
+        template.date,
+        template.searchRank,
+        template.usage
+      )
+    )
+  )
+
+  const filteredTemplates = computed(() => sortedTemplates.value)
+
+  const resetFilters = () => {
+    searchQuery.value = ''
+    selectedModels.value = []
+    selectedUseCases.value = []
+    selectedRunsOn.value = []
+    sortBy.value = TEMPLATES_DEFAULT_SORT
+    searchSort.value = SEARCH_DEFAULT_SORT
+  }
+
+  const removeModelFilter = (model: string) => {
+    selectedModels.value = selectedModels.value.filter((m) => m !== model)
+  }
+
+  const removeUseCaseFilter = (tag: string) => {
+    selectedUseCases.value = selectedUseCases.value.filter((t) => t !== tag)
+  }
+
+  const removeRunsOnFilter = (runsOn: string) => {
+    selectedRunsOn.value = selectedRunsOn.value.filter((r) => r !== runsOn)
+  }
+
+  const filteredCount = computed(() => filteredTemplates.value.length)
+  const totalCount = computed(() => visibleTemplates.value.length)
+  useSearchQueryTracking('templates', searchQuery, filteredTemplates)
+
+  const debouncedTrackFilterChange = debounce(() => {
+    useTelemetry()?.trackTemplateFilterChanged({
+      search_query: searchQuery.value || undefined,
+      selected_models: selectedModels.value,
+      selected_use_cases: selectedUseCases.value,
+      selected_runs_on: selectedRunsOn.value,
+      sort_by: activeSort.value,
+      filtered_count: filteredCount.value,
+      total_count: totalCount.value
+    })
+  }, 500)
+
+  watch(
+    [searchQuery, selectedModels, selectedUseCases, selectedRunsOn, activeSort],
+    () => {
+      const hasActiveFilters =
+        searchQuery.value.trim() !== '' ||
+        selectedModels.value.length > 0 ||
+        selectedUseCases.value.length > 0 ||
+        selectedRunsOn.value.length > 0 ||
+        activeSort.value !== TEMPLATES_DEFAULT_SORT
+
+      if (hasActiveFilters) {
+        debouncedTrackFilterChange()
+      }
+    },
+    { deep: true }
+  )
+
+  watchDebounced(
+    selectedModels,
+    (newValue) => {
+      void settingStore.set('Comfy.Templates.SelectedModels', newValue)
+    },
+    { debounce: 500, deep: true }
+  )
+
+  watchDebounced(
+    selectedUseCases,
+    (newValue) => {
+      void settingStore.set('Comfy.Templates.SelectedUseCases', newValue)
+    },
+    { debounce: 500, deep: true }
+  )
+
+  watchDebounced(
+    selectedRunsOn,
+    (newValue) => {
+      void settingStore.set('Comfy.Templates.SelectedRunsOn', newValue)
+    },
+    { debounce: 500, deep: true }
+  )
+
+  watchDebounced(
+    sortBy,
+    (newValue) => {
+      void settingStore.set('Comfy.Templates.SortBy', newValue)
+    },
+    { debounce: 500 }
+  )
+
+  return {
+    searchQuery,
+    selectedModels,
+    selectedUseCases,
+    selectedRunsOn,
+    sortBy,
+    sortSelection,
+    categorySort,
+    hasActiveQuery,
+    activeModels,
+    activeUseCases,
+    inactiveModels,
+    inactiveUseCases,
+    filteredTemplates,
+    availableModels,
+    availableUseCases,
+    availableRunsOn,
+    filteredCount,
+    totalCount,
+    resetFilters,
+    removeModelFilter,
+    removeUseCaseFilter,
+    removeRunsOnFilter
+  }
+}

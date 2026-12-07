@@ -7,7 +7,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { extname } from 'node:path'
 import { parseArgs } from 'node:util'
 
-import { isMainModule } from './isMainModule'
+import { isMainModule } from '@comfyorg/ci/isMainModule'
 
 /** Extensions that must hold reviewable text. */
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set([

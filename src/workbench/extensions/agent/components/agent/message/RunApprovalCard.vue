@@ -1,17 +1,26 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue'
+import Card from '@comfyorg/design-system/card/Card'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 
-import type { RunApprovalPart } from '../../../services/agent/agentMessageParts'
-import { agentBoundWorkflowIdKey } from '../agentBoundWorkflowId'
+import { formatCreditsRangeValue } from '@comfyorg/shared-frontend-utils/nodePricing'
+
+import type { RunApprovalPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import {
+  agentBoundWorkflowActiveKey,
+  agentBoundWorkflowIdKey
+} from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
+import { useRunCostEstimate } from '@/workbench/extensions/agent/composables/useRunCostEstimate'
 
 const { part, answering = false } = defineProps<{
   part: RunApprovalPart
   answering?: boolean
 }>()
 const boundWorkflowId = inject(agentBoundWorkflowIdKey, ref(undefined))
+const boundWorkflowActive = inject(agentBoundWorkflowActiveKey, ref(false))
 const hideWorkflowName = computed(
   () => !!boundWorkflowId.value && part.workflowId === boundWorkflowId.value
 )
@@ -30,14 +39,59 @@ const workflowLabel = computed(
     part.workflowId?.trim() ||
     t('agent.runApproval.thisWorkflow')
 )
+
+const isEstimable = computed(
+  () => hideWorkflowName.value && boundWorkflowActive.value
+)
+const estimateState = useRunCostEstimate(isEstimable)
+
+const shownEstimate = computed(() => {
+  const state = estimateState.value
+  if (state.status !== 'available' || state.estimate.pricedCount === 0)
+    return null
+  return state.estimate
+})
+
+const costLine = computed(() => {
+  const estimate = shownEstimate.value
+  if (!estimate) return null
+  return t('agent.runApproval.estimateAtLeast', {
+    credits: formatCreditsRangeValue(estimate.minUsd, estimate.maxUsd)
+  })
+})
+
+let reportedEstimate = false
+watch(
+  shownEstimate,
+  (estimate) => {
+    if (!estimate || reportedEstimate) return
+    reportedEstimate = true
+    useTelemetry()?.trackAgentRunCostEstimateShown({
+      ask_id: part.askId,
+      workflow_id: part.workflowId ?? null,
+      min_credits: estimate.minCredits,
+      max_credits: estimate.maxCredits,
+      priced_count: estimate.pricedCount,
+      per_unit_count: estimate.perUnit.length,
+      unpriced_count: estimate.unpriced.length,
+      coverage: estimate.coverage,
+      is_lower_bound: estimate.isLowerBound,
+      approximate: estimate.approximate
+    })
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
-  <div
-    class="flex w-full flex-col gap-2 overflow-hidden rounded-lg border border-component-node-border bg-secondary-background p-4 shadow-interface"
+  <Card
+    surface="secondary"
+    data-testid="run-approval-card"
+    :data-cost-estimate="estimateState.status"
+    class="flex w-full flex-col gap-2 overflow-hidden p-4 shadow-md"
   >
     <div class="flex min-w-0 flex-col gap-0.5 text-sm/5">
-      <p class="m-0 text-base-foreground">
+      <p class="m-0">
         {{
           t(
             hideWorkflowName
@@ -73,6 +127,13 @@ const workflowLabel = computed(
           </span>
         </li>
       </ul>
+      <p
+        v-if="costLine"
+        class="m-0 text-muted-foreground"
+        data-testid="run-approval-cost"
+      >
+        {{ costLine }}
+      </p>
       <p class="m-0 text-muted-foreground">
         {{ t('agent.runApproval.question') }}
       </p>
@@ -98,5 +159,5 @@ const workflowLabel = computed(
         {{ t('agent.runApproval.run') }}
       </Button>
     </div>
-  </div>
+  </Card>
 </template>
