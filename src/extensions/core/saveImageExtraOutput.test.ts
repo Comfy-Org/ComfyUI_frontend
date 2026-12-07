@@ -31,7 +31,9 @@ async function createNodeWithFilenamePrefix(
   sampler.addWidget('number', 'seed', 12345, () => undefined, {})
   graph.add(sampler)
 
-  vi.mocked(useApp).mockReturnValue(fromPartial<ComfyApp>({ rootGraph: graph }))
+  vi.mocked(useApp).mockReturnValue(
+    fromPartial<ComfyApp>({ rootGraphOrUndefined: graph })
+  )
   const ext = saveImageExtraOutputExtension
 
   const nodeType = {

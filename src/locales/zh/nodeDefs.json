@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "使用 ByteDance Seed Audio 1.5，根据一个提示词生成语音、多说话人对话和带歌词的歌曲，并添加环境音、音效和音乐。可从片段中克隆最多 6 种声音、使用预设声音，或让角色图像选择声音。音频最长 6 分钟。",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "pitch_rate": {
+        "name": "音高调节",
+        "tooltip": "以半音为单位调整音高。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "请将要说或唱的确切文字写在引号内；模型会拒绝不含口语文字的提示词，因此仅含音效或音乐的提示词会失败。在引号外描述声音、情绪和音响。按插槽顺序将声音片段称为 @Audio1、@Audio2、...。如需指定时长，请使用 [0.0s:5.0s] 这样的时间戳，或说明其余时长填充什么内容（例如“音乐持续到结束”），否则模型可能会胡言乱语。最长 6 分钟。"
+      },
+      "reference_mode": {
+        "name": "参考模式"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      },
+      "speech_rate": {
+        "name": "语速",
+        "tooltip": "加快（正值）或减慢（负值）成品语音的速度。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "使用 ByteDance Seed Audio 1.5 将音频（2 秒至 6 分钟）分离为人声、音效和音乐。最适用于对话、电影和视频；歌曲经常会被 ByteDance 的内容过滤器拒绝。",
+    "display_name": "ByteDance Seed Audio 1.5 音轨分离",
+    "inputs": {
+      "audio": {
+        "name": "音频"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "人声",
+        "tooltip": null
+      },
+      "1": {
+        "name": "效果",
+        "tooltip": null
+      },
+      "2": {
+        "name": "音乐",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "使用 ByteDance Seed Audio 1.5 为视频配音：使语音与画面同步，并配以匹配的环境音、音效和音乐。可从片段中克隆最多 6 种声音，或使用预设声音。返回带有新音轨的视频、单独的音轨和字幕。",
+    "display_name": "ByteDance Seed Audio 1.5 视频转音频",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "pitch_rate": {
+        "name": "音高调节",
+        "tooltip": "以半音为单位调整音高。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "请将要说或唱的确切文字写在引号内；模型会拒绝不含口语文字的提示词，因此仅含音效或音乐的提示词会失败。在引号外描述声音、情绪和音响。按插槽顺序将声音片段称为 @Audio1、@Audio2、...。对于有人说话的视频，请写出该人所说的话；该人将保留自己的声音。音频时长与视频相同。"
+      },
+      "reference_mode": {
+        "name": "参考模式"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果都不具有确定性。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "4 秒至 6 分钟。大于 1920x1080 的视频会被缩小，输出视频将保持该尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "使用 ByteDance Seed Audio 1.5 将视频中的语音翻译为另一种语言，同时保留说话人的声音、背景音乐和音效。返回配音后的视频、新音轨，以及目标语言和原始语言的字幕。",
+    "display_name": "ByteDance Seed Audio 1.5 视频翻译",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "dialogue_enhancement": {
+        "name": "dialogue_enhancement",
+        "tooltip": "提高背景音乐之上的配音音量。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed 控制节点是否应重新运行；无论 seed 为何，结果均不具确定性。"
+      },
+      "target_language": {
+        "name": "目标语言"
+      },
+      "translation": {
+        "name": "翻译"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "4 秒至 6 分钟，且须包含可听见的语音。大于 1920x1080 的视频会被缩小，输出视频将保持该尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      },
+      "3": {
+        "name": "原始字幕",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "使用字节跳动的 Seed 2.0 模型生成文本回复。请提供文本提示，并可选地添加一张或多张图像或视频以实现多模态上下文。",
     "display_name": "字节跳动 Seed",
@@ -20192,11 +20342,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "仅当 `size` 为“自定义”时使用。（仅限 GPT Image 2）必须为 16 的倍数。"
+        "tooltip": "仅在 `size` 为“自定义”时使用。必须为 16 的倍数。"
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "仅当 `size` 为“自定义”时使用。（仅限 GPT Image 2）必须为 16 的倍数。"
+        "tooltip": "仅在 `size` 为“自定义”时使用。必须为 16 的倍数。"
       },
       "image": {
         "name": "参考图像",
@@ -20227,7 +20377,7 @@
       },
       "size": {
         "name": "尺寸",
-        "tooltip": "图像尺寸"
+        "tooltip": "图像尺寸。选择“自定义”以使用自定义宽度和高度。"
       }
     },
     "outputs": {
@@ -27795,6 +27945,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6：图像转模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "近似目标；结果可能有所不同。"
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry 仅返回无纹理网格，且仅提供 GLB 格式。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "image": {
+        "name": "图像",
+        "tooltip": "正视图。"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed 控制节点是否应重新运行；无论 seed 为何，结果均不具确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "金属度",
+        "tooltip": null
+      },
+      "4": {
+        "name": "法线",
+        "tooltip": null
+      },
+      "5": {
+        "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6：文本转模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "近似目标；结果可能有所不同。"
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "几何模式仅返回无纹理网格，且仅提供 GLB 格式。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "最多 1024 个字符。"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seed 控制节点是否应重新运行；无论 seed 为何，结果均不具确定性。"
+      },
+      "style": {
+        "name": "风格",
+        "tooltip": "qinghuaci 是青花瓷。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "使用腾讯的 Hy4 模型生成文本回复。提供文本提示词，并可选择提供一张或多张图像作为上下文。",
     "display_name": "腾讯 HY",
@@ -29416,7 +29697,7 @@
       },
       "face_limit": {
         "name": "面数限制",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准模式约 140 万面，精细模式约 200 万面）。Tripo 会将四边形网格的面数静默限制为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -29463,6 +29744,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -29493,7 +29778,7 @@
       },
       "face_limit": {
         "name": "面数上限",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准模式约 140 万面，精细模式约 200 万面）。Tripo 会将四边形网格的面数静默限制为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -29536,6 +29821,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -29636,7 +29925,7 @@
       },
       "face_limit": {
         "name": "面数限制",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准模式约 140 万面，精细模式约 200 万面）。Tripo 会将四边形网格的面数静默限制为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -29688,6 +29977,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30408,7 +30701,7 @@
       },
       "face_limit": {
         "name": "面数限制",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准模式约 140 万面，精细模式约 200 万面）。Tripo 会将四边形网格的面数静默限制为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "几何质量"
@@ -30455,6 +30748,10 @@
       },
       "texture_seed": {
         "name": "纹理种子"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30485,7 +30782,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面数。-1 让 Tripo 自适应选择（v3.x 标准模式约 140 万面，精细模式约 200 万面）。Tripo 会将四边形网格的面数静默限制为 150,000。"
+        "tooltip": "最大面数。-1 允许 Tripo 自适应选择（v3.1 约 140 万面，v3.5 约 190 万面；启用精细几何时分别为 200 万面和 470 万面）。Tripo 会将四边形网格静默限制为 150,000 面。"
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30528,6 +30825,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "生成前放大输入图像（对于文生模型，则放大生成的概念图像）。对约 256 px 以下的图像提升显著，超过此尺寸则提升很小。仅适用于 model_version v3.5-20261108。"
       }
     },
     "outputs": {

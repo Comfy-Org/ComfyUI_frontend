@@ -987,7 +987,7 @@ describe('Cloud button compatibility checks', () => {
     expect(await screen.findByTestId('cloud-button')).toBeInTheDocument()
   })
 
-  it('says nodes are missing and offers a Build when Cloud lacks a node pack', async () => {
+  it('names the missing nodes and offers a Build when Cloud lacks a node pack', async () => {
     vi.mocked(checkCloudCompatibility).mockResolvedValue({
       kind: 'missing',
       gaps: { nodePacks: ['ImpactWildcard'], models: [] }
@@ -998,10 +998,12 @@ describe('Cloud button compatibility checks', () => {
     await requestCloudCheck(user)
 
     expect(
-      await screen.findByText(
-        /^Comfy Cloud doesn’t have some of the nodes this workflow uses\./
-      )
+      await screen.findByRole('heading', {
+        name: 'Deploy a Build to run this on Comfy Cloud'
+      })
     ).toBeVisible()
+    expect(screen.getByText('1 missing node')).toBeVisible()
+    expect(screen.getByText('ImpactWildcard')).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'Deploy on Platform' })
     ).toBeVisible()

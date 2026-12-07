@@ -54,9 +54,14 @@ export const toTurnId = (value: string): TurnId => zTurnId.parse(value)
 
 export const zAgentTurnAccepted = zGeneratedAgentTurnAccepted
   .extend({
-    workflow_id: z.string().optional()
+    workflow_id: z.string().optional(),
+    model_selection: z
+      .record(z.string(), z.unknown())
+      .nullish()
+      .catch(undefined)
   })
   .passthrough()
+export type AgentTurnReceipt = z.infer<typeof zAgentTurnAccepted>
 export type AgentTurnAccepted = GeneratedAgentTurnAccepted & {
   workflow_id?: string
 }
@@ -283,6 +288,10 @@ const zAgentToolCallData = zGeneratedAgentToolCallData
   .extend({
     skill: zSkillName,
     download: zDownloadName,
+    download_bytes:
+      zGeneratedAgentToolCallData.shape.download_bytes.catch(undefined),
+    download_total_bytes:
+      zGeneratedAgentToolCallData.shape.download_total_bytes.catch(undefined),
     args: z.never().optional(),
     workflow_id: zGeneratedAgentToolCallData.shape.workflow_id.catch(undefined),
     op_ids: zGeneratedAgentToolCallData.shape.op_ids.catch(undefined),

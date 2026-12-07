@@ -33,8 +33,13 @@ export interface ToolPart {
   skill?: string
   /** The model file a bash `comfy model download` call fetches, named live. */
   download?: string
+  /** Bytes of that download received so far, while the call runs. */
+  downloadBytes?: number
+  /** The download's full size, once the server has said it. */
+  downloadTotalBytes?: number
   state: PartState
   ok?: boolean
+  runApprovalBlocked?: boolean
   durationMs?: number
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
   startedAtMs?: number

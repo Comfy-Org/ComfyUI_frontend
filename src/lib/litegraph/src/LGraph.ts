@@ -86,6 +86,7 @@ import type {
   ReservedIdIndex
 } from './idAllocation'
 import { isRootGraphDocBound } from './docBoundGraphs'
+import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import {
   collectingSeveredLinks,
   emitGraphIntent,
@@ -143,6 +144,7 @@ import {
   unregisterLinkTopology
 } from './LLink'
 import { LinkMap } from './LinkMap'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { MapProxyHandler } from './MapProxyHandler'
 import {
@@ -154,6 +156,7 @@ import {
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { CustomEventTarget } from './infrastructure/CustomEventTarget'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { graphNodeEvents } from './graphNodeEvents'
 import type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
 import type {
   DefaultConnectionColors,
@@ -198,6 +201,8 @@ import {
   mapSubgraphInputsAndLinks,
   mapSubgraphOutputsAndLinks,
   multiClone,
+  sortInputsWhenRelinked,
+  sortWidgetlessInputsFirst,
   splitPositionables
 } from './subgraph/subgraphUtils'
 import {
@@ -341,6 +346,7 @@ function groupIdReservations(rootGraph: LGraph): ReservedIdIndex {
 function fireNodeRemovalLifecycle(node: LGraphNode): void {
   const graph: LGraph | null = node.graph
   graph?.events.dispatch('node:before-removed', { node })
+  closeSubgraphNodeLifetime(node)
   node.onRemoved?.()
   clearNodeOwnedStoreState(node)
   graph?.onNodeRemoved?.(node)
@@ -352,7 +358,10 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
   try {
     for (const node of pending) fireNodeRemovalLifecycle(node)
   } finally {
-    for (const node of pending) nodesBeingRemoved.delete(node)
+    for (const node of pending) {
+      closeSubgraphNodeLifetime(node)
+      nodesBeingRemoved.delete(node)
+    }
   }
 }
 
@@ -382,6 +391,7 @@ function teardownOwnedGraphs(owner: LGraph): void {
       for (const node of graph._nodes) nodes.add(node)
     }
     for (const node of nodes) {
+      closeSubgraphNodeLifetime(node)
       const order = node.order
       detachNodeFromStores(owner, node, 'discard-values')
       node.graph = null
@@ -716,6 +726,15 @@ export class LGraph
    */
   constructor(o?: ISerialisedGraph | SerialisableGraph) {
     const linkStore = useLinkStore()
+    function findLink(scope: GraphScope, id: LinkId, floating: boolean) {
+      const topology = linkStore.getTopology(scope.rootGraphId, id)
+      if (
+        topology?.graphId !== scope.owningGraphId ||
+        isFloatingTopology(topology) !== floating
+      )
+        return undefined
+      return resolveLinkTopology(topology)
+    }
     /** @see MapProxyHandler */
     const links = new LinkMap(
       () =>
@@ -727,6 +746,7 @@ export class LGraph
           .filter((topology) => !isFloatingTopology(topology))
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
+      (scope, id) => findLink(scope, id, false),
       linkStore.getRevision,
       (link) => this._addLink(link),
       (id) => this._removeLink(id)
@@ -748,6 +768,7 @@ export class LGraph
           .filter(isFloatingTopology)
           .map(resolveLinkTopology)
           .filter((link): link is LLink => link !== undefined),
+      (scope, id) => findLink(scope, id, true),
       linkStore.getRevision,
       (link) => this.addFloatingLink(link),
       (id) => {
@@ -1276,6 +1297,7 @@ export class LGraph
     }
 
     emitGraphIntent({ type: 'add_node', graph: this, node })
+    graphNodeEvents.dispatch('node:attached', { node })
 
     // to chain actions
     return node
@@ -1337,7 +1359,6 @@ export class LGraph
   }
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
-    // sure? - almost sure is wrong
     this.beforeChange()
 
     this.events.dispatch('node:before-removed', { node })
@@ -1346,18 +1367,15 @@ export class LGraph
     const { inputs, outputs } = node
 
     collectingSeveredLinks(removedLinkIds, () => {
-      // disconnect inputs
       for (const [i] of inputs.entries()) {
         if (inputHasLink(this, node.id, i)) node.disconnectInput(i, true)
       }
 
-      // disconnect outputs
       for (const i of outputs.keys()) {
         if (outputHasLinks(this, node.id, i)) node.disconnectOutput(i)
       }
     })
 
-    // Floating links
     for (const link of this.floatingLinks.values()) {
       if (link.origin_id === node.id || link.target_id === node.id) {
         this.removeFloatingLink(link)
@@ -1369,6 +1387,7 @@ export class LGraph
     }
 
     try {
+      closeSubgraphNodeLifetime(node)
       node.onRemoved?.()
     } finally {
       const order = node.order
@@ -1406,11 +1425,9 @@ export class LGraph
     this.events.dispatch('node:removed', { node })
     emitGraphIntent({ type: 'remove_node', graph: this, node, removedLinkIds })
 
-    // close panels
     this.canvasAction((c) => c.checkPanels())
 
     this.setDirtyCanvas(true, true)
-    // sure? - almost sure is wrong
     this.afterChange()
     this.change()
 
@@ -2167,6 +2184,7 @@ export class LGraph
 
     // Create subgraph node object
     const subgraphNode = LiteGraph.createNode(subgraph.id, subgraph.name, {
+      targetGraph: this,
       outputs: structuredClone(outputs)
     })
     if (!subgraphNode) throw new Error('Failed to create subgraph node')
@@ -2302,6 +2320,7 @@ export class LGraph
       }
     }
 
+    sortWidgetlessInputsFirst(subgraph)
     subgraphNode._setConcreteSlots()
     subgraphNode.arrange()
 
@@ -2414,6 +2433,7 @@ export class LGraph
     const newLinks: (LinkPresentation & {
       oid: NodeId
       oslot: number
+      originInput?: SubgraphInput
       tid: NodeId
       tslot: number
       id: LinkId
@@ -2466,6 +2486,10 @@ export class LGraph
         continue
       }
       const originSlot = outerLink?.origin_slot ?? link.origin_slot
+      const originInput =
+        this instanceof Subgraph && outerLink?.origin_id === SUBGRAPH_INPUT_ID
+          ? this.inputs[originSlot]
+          : undefined
       const externalParentId = outerLink?.parentId
       if (link.target_id === SUBGRAPH_OUTPUT_ID) {
         for (const sublink of outputLinks(
@@ -2480,6 +2504,7 @@ export class LGraph
           newLinks.push({
             oid: originId,
             oslot: originSlot,
+            originInput,
             tid: sublink.target_id,
             tslot: sublink.target_slot,
             id: link.id,
@@ -2513,6 +2538,7 @@ export class LGraph
       newLinks.push({
         oid: originId,
         oslot: originSlot,
+        originInput,
         tid: targetId,
         tslot: link.target_slot,
         id: link.id,
@@ -2562,7 +2588,8 @@ export class LGraph
           console.error('Ignoring link to subgraph outside subgraph')
           continue
         }
-        if (newLink.tid === UNASSIGNED_NODE_ID) continue
+        const { originInput } = newLink
+        if (!originInput || newLink.tid === UNASSIGNED_NODE_ID) continue
         const tnode = this.getNodeById(newLink.tid)
         if (!tnode) continue
         const targetSlot = resolveUnpackedTargetInput(
@@ -2573,10 +2600,7 @@ export class LGraph
         created =
           targetSlot === -1
             ? null
-            : this.inputNode.slots[newLink.oslot].connect(
-                tnode.inputs[targetSlot],
-                tnode
-              )
+            : originInput.connect(tnode.inputs[targetSlot], tnode)
       } else if (newLink.tid == SUBGRAPH_OUTPUT_ID) {
         if (!(this instanceof Subgraph)) {
           console.error('Ignoring link to subgraph outside subgraph')
@@ -2962,7 +2986,9 @@ export class LGraph
 
           for (const n_info of effectiveNodesData) {
             // stored info
-            let node = LiteGraph.createNode(n_info.type, n_info.title)
+            let node = LiteGraph.createNode(n_info.type, n_info.title, {
+              targetGraph: this
+            })
             if (!node) {
               if (LiteGraph.debug)
                 console.warn('Node not found or has errors:', n_info.type)
@@ -3103,6 +3129,9 @@ export class LGraph
         }
 
         for (const node of this._nodes) node.updateComputedDisabled()
+        if (this.isRootGraph)
+          for (const subgraph of this._subgraphs.values())
+            sortWidgetlessInputsFirst(subgraph)
 
         this.onConfigure?.(extensionConfigureView(this, data))
         this.incrementVersion()
@@ -3261,6 +3290,7 @@ export class Subgraph
       this.inputs.length = 0
       for (const input of inputs) {
         const subgraphInput = new SubgraphInput(input, this.inputNode)
+        sortInputsWhenRelinked(subgraphInput)
         this.inputs.push(subgraphInput)
         this.events.dispatch('input-added', { input: subgraphInput })
       }
@@ -3323,9 +3353,11 @@ export class Subgraph
       },
       this.inputNode
     )
+    sortInputsWhenRelinked(input)
 
     this.inputs.push(input)
     this.events.dispatch('input-added', { input })
+    sortWidgetlessInputsFirst(this)
 
     return input
   }

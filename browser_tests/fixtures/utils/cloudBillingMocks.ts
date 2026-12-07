@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type {
+  BillingBalanceResponse,
   BillingCapabilitiesResponse,
   BillingStatusResponse
 } from '@comfyorg/ingest-types'
@@ -9,6 +10,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 interface MockBillingOptions {
   workspaceId?: string
+  billingBalance?: BillingBalanceResponse
   billingStatus?: BillingStatusResponse
   billingCapabilities?:
     | BillingCapabilitiesResponse
@@ -39,6 +41,7 @@ export async function mockBilling(
   page: Page,
   {
     workspaceId = 'ws-personal',
+    billingBalance = { amount_micros: 0, currency: 'usd' },
     billingStatus = DEFAULT_BILLING_STATUS,
     billingCapabilities = createBillingCapabilities(workspaceId),
     billingCapabilitiesStatus
@@ -56,7 +59,7 @@ export async function mockBilling(
     await r.fulfill(jsonRoute(await billingCapabilities))
   })
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(jsonRoute({ amount_micros: 0, currency: 'usd' }))
+    r.fulfill(jsonRoute(billingBalance))
   )
   await page.route('**/api/billing/plans', (r) =>
     r.fulfill(jsonRoute({ plans: [] }))

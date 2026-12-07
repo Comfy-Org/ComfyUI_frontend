@@ -66,6 +66,14 @@ const workflowExecutionIntent = {
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
+  it('sends a RUM action when a page session starts on the template catalog', () => {
+    new DatadogRumTelemetryProvider().trackCatalogTemplatesSessionStarted()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_session_started'
+    )
+  })
+
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },
@@ -373,6 +381,22 @@ describe('DatadogRumTelemetryProvider', () => {
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       event.name,
       event.properties
+    )
+  })
+
+  it('records reply media load failures as a custom action', () => {
+    const metadata = {
+      media_kind: 'video',
+      url_type: 'api_view',
+      resource_kind: 'temp',
+      environment: 'cloud',
+      status: 404
+    } as const
+    new DatadogRumTelemetryProvider().trackAgentReplyMediaLoadFailed(metadata)
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata
     )
   })
 
