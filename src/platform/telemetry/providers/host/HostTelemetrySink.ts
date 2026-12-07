@@ -268,10 +268,6 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.WORKFLOW_IMPORTED, metadata)
   }
 
-  trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
-    this.capture(TelemetryEvents.WORKFLOW_OPENED, metadata)
-  }
-
   trackWorkflowSaved(metadata: WorkflowSavedMetadata): void {
     this.capture(TelemetryEvents.WORKFLOW_SAVED, metadata)
   }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   LocalMcpTelemetryEvent,
-  RunOnCloudTelemetryEvent
+  RunOnCloudTelemetryEvent,TelemetryProvider
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
@@ -89,6 +89,19 @@ describe('HostTelemetrySink', () => {
         open_source: 'file_drop',
         share_id: 'share-id'
       }
+    )
+  })
+
+  it('sends one host event per workflow load', () => {
+    const sink: TelemetryProvider = new HostTelemetrySink()
+    const metadata = { missing_node_count: 0, missing_node_types: [] }
+
+    sink.trackWorkflowOpened?.(metadata)
+    sink.trackWorkflowImported?.(metadata)
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.WORKFLOW_IMPORTED,
+      metadata
     )
   })
 
