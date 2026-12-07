@@ -120,10 +120,12 @@
     :asset="assetDetails.asset.value"
     :assets="detailsAssets"
     :index="assetDetails.index.value"
+    :can-delete="canDeleteOpenAsset"
     @close="assetDetails.close"
     @step="assetDetails.step"
     @select="assetDetails.open"
     @open-controls="openDedicatedViewer"
+    @delete="deleteFromDetails"
   />
   <Menu
     :id="contextMenuId"
@@ -481,11 +483,28 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
-function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
+function canDeleteAsset(asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete =
+  return (
     shouldShowDeleteButton.value &&
     (assetType === 'output' || (assetType === 'input' && isCloud))
+  )
+}
+
+const canDeleteOpenAsset = computed(() => {
+  const open = assetDetails.asset.value
+  return open !== undefined && canDeleteAsset(open)
+})
+
+async function deleteFromDetails(asset: AssetItem) {
+  if (!(await deleteAssets(asset))) return
+  assetDetails.leave()
+  await refreshAssets()
+}
+
+function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
+  const assetType = getAssetType(asset.tags)
+  const canDelete = canDeleteAsset(asset)
   const selection = selectedAssets.value
   const isBulk = selection.length > 1 && isSelected(asset.id)
 

@@ -26,6 +26,8 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isLGraphNode } from '@/utils/litegraphUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 
 export function useAssetEditorActions() {
@@ -33,18 +35,11 @@ export function useAssetEditorActions() {
   const litegraphService = useLitegraphService()
   const nodeDefStore = useNodeDefStore()
 
-  function insertAssetLoader(asset: AssetItem, index = 0) {
-    const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
-    if (!nodeType || !widgetName) return { kind: 'unsupported' } as const
-
-    const center = litegraphService.getCanvasCenter()
-    const node = withNodeAddSource('programmatic', () =>
-      litegraphService.addNodeOnGraph(nodeDefStore.nodeDefsByName[nodeType], {
-        pos: [center[0] + index * 50, center[1] + index * 50]
-      })
-    )
-    if (!node) return { kind: 'failed' } as const
-
+  function setLoaderFile(
+    node: LGraphNode,
+    widgetName: string,
+    asset: AssetItem
+  ) {
     const assetType = isGeneratedTempOutput(asset)
       ? 'temp'
       : getAssetType(asset, 'input')
@@ -62,6 +57,42 @@ export function useAssetEditorActions() {
       widget.callback?.(annotated)
     }
     node.graph?.setDirtyCanvas(true, true)
+  }
+
+  function insertAssetLoader(asset: AssetItem, index = 0) {
+    const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
+    if (!nodeType || !widgetName) return { kind: 'unsupported' } as const
+
+    const center = litegraphService.getCanvasCenter()
+    const node = withNodeAddSource('programmatic', () =>
+      litegraphService.addNodeOnGraph(nodeDefStore.nodeDefsByName[nodeType], {
+        pos: [center[0] + index * 50, center[1] + index * 50]
+      })
+    )
+    if (!node) return { kind: 'failed' } as const
+
+    setLoaderFile(node, widgetName, asset)
+    return { kind: 'success', nodeType } as const
+  }
+
+  /** The selected node that loads this asset's file type, when exactly one is selected. */
+  function findSelectedLoader(asset: AssetItem): LGraphNode | undefined {
+    const { nodeType } = detectNodeTypeFromFilename(asset.name)
+    if (!nodeType) return undefined
+    const loaders = [...useApp().canvas.selectedItems]
+      .filter(isLGraphNode)
+      .filter((node) => node.type === nodeType)
+    return loaders.length === 1 ? loaders[0] : undefined
+  }
+
+  function loadAssetIntoSelectedNode(asset: AssetItem) {
+    const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
+    if (!nodeType || !widgetName) return { kind: 'unsupported' } as const
+    const node = findSelectedLoader(asset)
+    if (!node) return { kind: 'noTarget', nodeType } as const
+
+    setLoaderFile(node, widgetName, asset)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     return { kind: 'success', nodeType } as const
   }
 
@@ -102,7 +133,13 @@ export function useAssetEditorActions() {
     return await workflowActions.exportWorkflowAction(workflow, filename)
   }
 
-  return { insertAssetLoader, openAssetWorkflow, exportAssetWorkflow }
+  return {
+    insertAssetLoader,
+    findSelectedLoader,
+    loadAssetIntoSelectedNode,
+    openAssetWorkflow,
+    exportAssetWorkflow
+  }
 }
 
 export function reconcileDeletedAssetReferences(deletedVariants: Set<string>) {

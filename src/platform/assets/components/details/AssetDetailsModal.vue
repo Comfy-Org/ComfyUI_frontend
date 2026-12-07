@@ -74,6 +74,9 @@
         <AssetDetailsInfoPanel
           :asset
           :loaded-image-size="zoomable?.naturalSize ?? undefined"
+          :can-delete
+          @delete="emit('delete', $event)"
+          @leave="emit('close')"
         />
       </DialogContent>
     </DialogPortal>
@@ -130,12 +133,17 @@ const RESULT_VIEWERS = new Map<AssetViewerKind, Component>([
   ['text', ResultText]
 ])
 
-const { asset, assets } = defineProps<{
+const {
+  asset,
+  assets,
+  canDelete = false
+} = defineProps<{
   /** The open asset; the modal is closed while there is none. */
   asset: AssetItem | undefined
   /** The list the modal was opened from, in its current order. */
   assets: readonly AssetItem[]
   index: number
+  canDelete?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -143,6 +151,7 @@ const emit = defineEmits<{
   step: [direction: -1 | 1]
   select: [asset: AssetItem]
   openControls: [asset: AssetItem]
+  delete: [asset: AssetItem]
 }>()
 
 const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))

@@ -5,6 +5,7 @@ import { computed, shallowRef, toValue, watch } from 'vue'
 /**
  * Previous and next follow the list as it is now, not as it was on open.
  * A reload that empties the list keeps the open asset until it is back.
+ * `leave` moves off an asset that is going away, such as one just deleted.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -13,6 +14,7 @@ export function useAssetDetails(
   const openAsset = shallowRef<AssetItem | null>(null)
   let lastIndex = -1
   let heldThroughReload = false
+  let leaving = false
 
   const index = computed(() => {
     const open = openAsset.value
@@ -39,7 +41,7 @@ export function useAssetDetails(
       heldThroughReload = true
       return
     }
-    if (!heldThroughReload) openAsset.value = neighbor(toValue(assets))
+    if (!heldThroughReload || leaving) show(neighbor(toValue(assets)))
   })
 
   watch(
@@ -49,17 +51,34 @@ export function useAssetDetails(
     }
   )
 
+  function show(target: AssetItem | null) {
+    openAsset.value = target
+    heldThroughReload = false
+    leaving = false
+  }
+
   function open(target: AssetItem) {
     const at = toValue(assets).findIndex((item) => item.id === target.id)
     if (at === -1) return
     lastIndex = at
-    heldThroughReload = false
-    openAsset.value = target
+    show(target)
   }
 
   function close() {
-    openAsset.value = null
-    heldThroughReload = false
+    show(null)
+  }
+
+  function leave() {
+    const gone = openAsset.value
+    if (!gone) return
+    const list = toValue(assets)
+    if (list.length === 0) {
+      leaving = true
+      return
+    }
+    const others = list.filter((item) => item.id !== gone.id)
+    if (others.length === 0) close()
+    else open(others[Math.min(Math.max(lastIndex, 0), others.length - 1)])
   }
 
   function step(direction: -1 | 1) {
@@ -73,5 +92,5 @@ export function useAssetDetails(
     if (next >= 0 && next < list.length) open(list[next])
   }
 
-  return { asset, index, open, close, step }
+  return { asset, index, open, close, step, leave }
 }

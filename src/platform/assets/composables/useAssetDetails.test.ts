@@ -152,4 +152,47 @@ describe('useAssetDetails', () => {
 
     expect(details.asset.value).toBeUndefined()
   })
+
+  describe('leaving an asset that is going away', () => {
+    it('moves to the asset that will take its place', () => {
+      const details = useAssetDetails([a, b, c])
+      details.open(b)
+
+      details.leave()
+
+      expect(details.asset.value).toBe(c)
+    })
+
+    it('moves back when the asset was the last in the list', () => {
+      const details = useAssetDetails([a, b, c])
+      details.open(c)
+
+      details.leave()
+
+      expect(details.asset.value).toBe(b)
+    })
+
+    it('closes when it was the only asset', () => {
+      const details = useAssetDetails([a])
+      details.open(a)
+
+      details.leave()
+
+      expect(details.asset.value).toBeUndefined()
+    })
+
+    it('moves on once a reload that already emptied the list is back', async () => {
+      const assets = shallowRef([a, b, c])
+      const details = useAssetDetails(assets)
+      details.open(b)
+      assets.value = []
+      await nextTick()
+
+      details.leave()
+      assets.value = [a, c]
+      await nextTick()
+
+      expect(details.asset.value).toBe(c)
+    })
+  })
 })

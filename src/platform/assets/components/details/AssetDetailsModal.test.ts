@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+
+vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: false,
@@ -38,6 +41,7 @@ const i18n = createI18n({
           text: 'Text',
           video: 'Video'
         },
+        openAsWorkflow: 'Open as workflow',
         savedIn: 'Saved in',
         filmstrip: 'Assets in this list',
         fit: 'Fit',
@@ -222,6 +226,43 @@ describe('AssetDetailsModal', () => {
     expect(
       screen.queryByRole('button', { name: 'Controls' })
     ).not.toBeInTheDocument()
+  })
+
+  describe('open as workflow', () => {
+    const { openWorkflow } = useMediaAssetActions()
+
+    it('closes once the workflow opens', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(true)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+
+      expect(openWorkflow).toHaveBeenCalledWith(image)
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    })
+
+    it('stays open when the workflow cannot be opened', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(false)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+
+      await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalled())
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('is not offered for an import that cannot carry a workflow', async () => {
+      const open = asset('photo.jpg', { tags: ['input'] })
+      await renderModal(open, [open])
+
+      expect(
+        screen.queryByRole('button', { name: 'Open as workflow' })
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('info panel', () => {
