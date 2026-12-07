@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose } from 'vue'
+import { onScopeDispose, reactive, shallowRef } from 'vue'
+
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type {
   DownscaleRequest,
@@ -11,6 +13,23 @@ type DisplayImage = {
 } & Partial<NonNullable<DownscaleResponse['result']>>
 
 const MAX_CACHED_IMAGES = 128
+const MAX_REMEMBERED_SIZES = 512
+
+interface NodeImage {
+  readonly source: string
+  readonly pixels: number
+}
+
+interface ImageSize {
+  readonly width: number
+  readonly height: number
+}
+
+function imageSizeKey(url: string): string {
+  const parsed = new URL(url, location.href)
+  parsed.searchParams.delete('rand')
+  return parsed.href
+}
 
 export const useImagePreviewStore = defineStore('imagePreview', () => {
   const poolSize = Math.min(4, Math.max(1, navigator.hardwareConcurrency >> 1))
@@ -21,6 +40,9 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
   >()
   let workers: Worker[] | null | undefined
   let nextId = 0
+  const nodeImages = reactive(new Map<NodeId, NodeImage>())
+  const imageSizes = reactive(new Map<string, ImageSize>())
+  const budgetEvaluated = shallowRef<ReadonlyMap<NodeId, string>>(new Map())
 
   function canDownscaleImages(): boolean {
     return (
@@ -103,6 +125,38 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     return entry
   }
 
+  function peekDisplayImage(
+    source: string,
+    maxEdge: number
+  ): Promise<DisplayImage> | undefined {
+    return cache.get(`${maxEdge}:${source}`)
+  }
+
+  function reportNodeImage(nodeId: NodeId, image: NodeImage | undefined) {
+    if (image === undefined) nodeImages.delete(nodeId)
+    else nodeImages.set(nodeId, image)
+  }
+
+  function imageSizeOf(url: string): ImageSize | undefined {
+    return url ? imageSizes.get(imageSizeKey(url)) : undefined
+  }
+
+  function rememberImageSize(url: string, size: ImageSize) {
+    const key = imageSizeKey(url)
+    const known = imageSizes.get(key)
+    if (known?.width === size.width && known.height === size.height) return
+    imageSizes.delete(key)
+    imageSizes.set(key, size)
+    for (const oldest of imageSizes.keys()) {
+      if (imageSizes.size <= MAX_REMEMBERED_SIZES) break
+      imageSizes.delete(oldest)
+    }
+  }
+
+  function markBudgetEvaluated(images: ReadonlyMap<NodeId, string>) {
+    budgetEvaluated.value = images
+  }
+
   function evictOldest() {
     for (const key of cache.keys()) {
       if (cache.size <= MAX_CACHED_IMAGES) return
@@ -115,5 +169,14 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     cache.clear()
   })
 
-  return { getDisplayImage }
+  return {
+    getDisplayImage,
+    peekDisplayImage,
+    nodeImages,
+    reportNodeImage,
+    imageSizeOf,
+    rememberImageSize,
+    budgetEvaluated,
+    markBudgetEvaluated
+  }
 })

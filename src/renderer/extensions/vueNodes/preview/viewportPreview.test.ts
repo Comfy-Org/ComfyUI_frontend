@@ -1,7 +1,10 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { expect, it } from 'vitest'
 
-import { findViewportPreviewNode } from './viewportPreview'
+import {
+  findViewportPreviewNode,
+  selectFullResolutionNodes
+} from './viewportPreview'
 
 const viewport = { left: 0, top: 0, right: 120, bottom: 80 }
 
@@ -41,19 +44,85 @@ it.for([
     expected: toNodeId(2)
   },
   {
-    name: 'picks a node with exactly two-thirds exposed behind overlapping covers',
-    nodes: [
-      node(1, 10, 0, 30, 20),
-      node(2, 20, 0, 40, 20),
-      node(3, -60, 0, 87.5, 80)
-    ],
-    expected: toNodeId(3)
+    name: 'picks a node with exactly one third exposed behind a cover',
+    nodes: [node(1, 10, 0, 30, 20), node(2, -60, 0, 45, 80)],
+    expected: toNodeId(2)
   },
   {
-    name: 'rejects a node one pixel short of two-thirds after clipping and occlusion',
-    nodes: [node(1, 4, 7, 5, 8), node(2, -80, -60, 80, 80)],
+    name: 'rejects a node one pixel short of one third after clipping and occlusion',
+    nodes: [node(1, 4, 7, 5, 8), node(2, -80, -60, 40, 80)],
     expected: undefined
+  },
+  {
+    name: 'prefers the largest qualifying node over a smaller one in front',
+    nodes: [node(1, 0, 0, 45, 80), node(2, -10, 0, 130, 80)],
+    expected: toNodeId(2)
   }
 ])('$name', ({ nodes, expected }) => {
   expect(findViewportPreviewNode(nodes, viewport)).toBe(expected)
+})
+
+const MP = 1024 * 1024
+
+it.for([
+  {
+    name: 'promotes every visible node whose images fit the budget',
+    pixels: [
+      [1, 4 * MP],
+      [2, 4 * MP]
+    ],
+    expected: [1, 2]
+  },
+  {
+    name: 'keeps an image over 8 MP downscaled',
+    pixels: [
+      [1, 9 * MP],
+      [2, 4 * MP]
+    ],
+    expected: [2]
+  },
+  {
+    name: 'fills the 32 MP total with the larger node first',
+    pixels: [
+      [1, 8 * MP],
+      [2, 8 * MP],
+      [3, 8 * MP],
+      [4, 8 * MP],
+      [5, 1 * MP]
+    ],
+    expected: [2, 3, 4, 5]
+  },
+  {
+    name: 'leaves a node of unknown size downscaled',
+    pixels: [[2, 4 * MP]],
+    expected: [2]
+  }
+])('$name', ({ pixels, expected }) => {
+  const nodes = [
+    node(1, 0, 0, 20, 20),
+    node(2, 20, 0, 60, 40),
+    node(3, 60, 0, 90, 40),
+    node(4, 0, 40, 60, 80),
+    node(5, 60, 40, 120, 80)
+  ]
+  const imagePixels = new Map(
+    pixels.map(([id, value]) => [toNodeId(id), value] as const)
+  )
+  expect(selectFullResolutionNodes(nodes, viewport, imagePixels)).toEqual(
+    new Set(expected.map(toNodeId))
+  )
+})
+
+it('counts a node that fills the viewport against the budget', () => {
+  const imagePixels = new Map([
+    [toNodeId(1), 30 * MP],
+    [toNodeId(2), 4 * MP]
+  ])
+  expect(
+    selectFullResolutionNodes(
+      [node(1, 0, 0, 120, 70), node(2, 0, 70, 40, 80)],
+      viewport,
+      imagePixels
+    )
+  ).toEqual(new Set([toNodeId(1)]))
 })

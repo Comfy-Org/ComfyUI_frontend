@@ -1,6 +1,7 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { watchDebounced } from '@vueuse/core'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import {
   useCanvasViewportObserver,
@@ -16,7 +17,9 @@ import {
 } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
-import { findViewportPreviewNode } from './viewportPreview'
+import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+
+import { selectFullResolutionNodes } from './viewportPreview'
 
 export function useViewportPreview({
   canvasElement,
@@ -28,6 +31,8 @@ export function useViewportPreview({
   nodes: () => readonly NodeState[]
 }) {
   const canvasStore = useCanvasStore()
+  const imagePreviewStore = useImagePreviewStore()
+  const { nodeImages } = imagePreviewStore
   const { camera, screenToCanvas } = useTransformState()
   const viewportRevision = ref(0)
   const layoutRevision = layoutStore.getVersion()
@@ -36,7 +41,8 @@ export function useViewportPreview({
   )
   const preview = shallowRef<{
     graph: typeof canvasStore.currentGraph
-    id: ReturnType<typeof findViewportPreviewNode>
+    ids: ReadonlySet<NodeId>
+    evaluated: ReadonlyMap<NodeId, string>
   }>()
 
   useCanvasViewportObserver(
@@ -55,7 +61,8 @@ export function useViewportPreview({
         viewportRevision.value,
         camera.x,
         camera.y,
-        camera.z
+        camera.z,
+        [...nodeImages.values()]
       ],
     () => {
       const { rootGraphId, currentGraph: graph, canvas } = canvasStore
@@ -93,20 +100,36 @@ export function useViewportPreview({
       ).reverse()
       preview.value = {
         graph,
-        id: findViewportPreviewNode(frontToBack, {
-          left: topLeft.x,
-          top: topLeft.y,
-          right: bottomRight.x,
-          bottom: bottomRight.y
-        })
+        ids: selectFullResolutionNodes(
+          frontToBack,
+          {
+            left: topLeft.x,
+            top: topLeft.y,
+            right: bottomRight.x,
+            bottom: bottomRight.y
+          },
+          new Map(
+            [...nodeImages].map(([id, { pixels }]) => [id, pixels] as const)
+          )
+        ),
+        evaluated: new Map(
+          [...nodeImages].map(([id, { source }]) => [id, source] as const)
+        )
       }
     },
     { debounce: 150, maxWait: 300, immediate: true }
   )
 
+  watch(
+    preview,
+    (current) =>
+      imagePreviewStore.markBudgetEvaluated(current?.evaluated ?? new Map()),
+    { flush: 'post' }
+  )
+
   return computed(() =>
     enabled() && preview.value?.graph === canvasStore.currentGraph
-      ? preview.value.id
-      : undefined
+      ? preview.value.ids
+      : new Set<NodeId>()
   )
 }

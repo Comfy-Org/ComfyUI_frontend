@@ -17,11 +17,11 @@ function shownImage(image: Locator) {
   }))
 }
 
-const displayCopy = { source: 'display copy', width: 1024, height: 512 }
+const displayCopy = { source: 'display copy', width: 1024, height: 576 }
 const original = {
   source: expect.stringContaining(`filename=${FILENAME}`),
-  width: 2048,
-  height: 1024
+  width: 4096,
+  height: 2304
 }
 
 test.describe(
@@ -40,7 +40,7 @@ test.describe(
             image: {
               name: FILENAME,
               mimeType: 'image/png',
-              buffer: createLargePng(2048, 1024)
+              buffer: createLargePng(4096, 2304)
             },
             overwrite: 'true',
             type: 'input'
@@ -119,6 +119,50 @@ test.describe(
           comfyPage.contextMenu.menuItem('Always Show Full Resolution')
         ).toBeHidden()
       })
+    })
+
+    test('shows the original of an image within the pixel budget beside other nodes', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const filename = 'within_pixel_budget.png'
+      comfyFiles.deleteAfterTest({ filename, type: 'input' })
+      const upload = await comfyPage.page.request.post(
+        `${comfyPage.url}/api/upload/image`,
+        {
+          multipart: {
+            image: {
+              name: filename,
+              mimeType: 'image/png',
+              buffer: createLargePng(2048, 1024)
+            },
+            overwrite: 'true',
+            type: 'input'
+          }
+        }
+      )
+      expect(upload.ok()).toBe(true)
+      await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler', {
+        nodes: {
+          1: { pos: [90, 150], widgets_values: [filename, 'image'] },
+          2: { pos: [540, 150] }
+        }
+      })
+      const image = comfyPage.vueNodes
+        .getNodeByTitle('Load Image')
+        .getByTestId(TestIds.node.mainImage)
+      const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      await comfyPage.canvasOps.setScale(1)
+
+      await expect(sampler.header).toBeInViewport()
+      await expect
+        .poll(() => shownImage(image), { timeout: 15_000 })
+        .toEqual({
+          source: expect.stringContaining(`filename=${filename}`),
+          width: 2048,
+          height: 1024
+        })
+      expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(false)
     })
   }
 )

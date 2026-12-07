@@ -271,7 +271,8 @@ import {
   onBeforeUnmount,
   ref,
   useTemplateRef,
-  watch
+  watch,
+  watchEffect
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -295,6 +296,7 @@ import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { fitsImageBudget } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 import {
   IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
@@ -319,7 +321,14 @@ const {
 const { t } = useI18n()
 const maskEditor = useMaskEditor()
 const nodeOutputStore = useNodeOutputStore()
-const { getDisplayImage } = useImagePreviewStore()
+const imagePreviewStore = useImagePreviewStore()
+const {
+  getDisplayImage,
+  peekDisplayImage,
+  reportNodeImage,
+  imageSizeOf,
+  rememberImageSize
+} = imagePreviewStore
 const settingStore = useSettingStore()
 const { hasMultipleOutputs, showOutputsExportDialog } = useNodeOutputsExport()
 const toast = useToast()
@@ -380,16 +389,38 @@ const showFullResolution = computed(
 const currentImageUrl = computed(
   () => displayUrls.value[currentIndex.value] ?? ''
 )
+const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
+const loadedOriginal = ref<string>()
+const awaitingOriginal = computed(
+  () =>
+    showFullResolution.value && loadedOriginal.value !== currentImageKey.value
+)
+const downscalablePixels = computed(() => {
+  const size = imageSizeOf(currentImageUrl.value)
+  if (hasMultipleImages.value || isHdr.value || !size) return undefined
+  return Math.max(size.width, size.height) > DISPLAY_MAX_EDGE
+    ? size.width * size.height
+    : undefined
+})
+const awaitingBudget = computed(() => {
+  const pixels = downscalablePixels.value
+  return (
+    nodeId !== undefined &&
+    pixels !== undefined &&
+    fitsImageBudget(pixels) &&
+    imagePreviewStore.budgetEvaluated.get(nodeId) !== currentImageUrl.value
+  )
+})
 const displayImage = computedAsync(async () => {
   const source = currentImageUrl.value
-  if (
-    viewMode.value !== 'gallery' ||
-    !source ||
-    isHdr.value ||
-    showFullResolution.value
-  )
-    return undefined
-  return getDisplayImage(source, DISPLAY_MAX_EDGE)
+  if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
+  if (!showFullResolution.value)
+    return awaitingBudget.value
+      ? undefined
+      : getDisplayImage(source, DISPLAY_MAX_EDGE)
+  return awaitingOriginal.value
+    ? peekDisplayImage(source, DISPLAY_MAX_EDGE)
+    : undefined
 })
 const currentDisplayImage = computed(() =>
   displayImage.value?.source === currentImageUrl.value
@@ -397,20 +428,55 @@ const currentDisplayImage = computed(() =>
     : undefined
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
-const loadedOriginal = ref<string>()
-const mainImageSrc = computed(() =>
-  isHdr.value || showFullResolution.value
-    ? currentImageUrl.value
-    : ((currentDisplayImage.value?.blob
-        ? displayImageUrl.value
-        : currentDisplayImage.value?.source) ??
-      (loadedOriginal.value === imageKeys.value[currentIndex.value]
-        ? currentImageUrl.value
-        : undefined))
+const displayCopySrc = computed(() =>
+  currentDisplayImage.value?.blob
+    ? displayImageUrl.value
+    : currentDisplayImage.value?.source
 )
+const mainImageSrc = computed(() => {
+  if (isHdr.value) return currentImageUrl.value
+  if (showFullResolution.value)
+    return displayCopySrc.value ?? currentImageUrl.value
+  return (
+    displayCopySrc.value ??
+    (loadedOriginal.value === currentImageKey.value
+      ? currentImageUrl.value
+      : undefined)
+  )
+})
 const isDownscaled = computed(
   () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
+watch(isDownscaled, (downscaled) => {
+  if (downscaled) loadedOriginal.value = undefined
+})
+watch(
+  () =>
+    showFullResolution.value && isDownscaled.value
+      ? currentImageKey.value
+      : undefined,
+  async (key) => {
+    if (!key) return
+    await decodeImage(currentImageUrl.value)
+    if (showFullResolution.value && currentImageKey.value === key)
+      loadedOriginal.value = key
+  }
+)
+
+watchEffect((onCleanup) => {
+  const id = nodeId
+  const pixels = downscalablePixels.value
+  const source = currentImageUrl.value
+  if (id === undefined || pixels === undefined) return
+  reportNodeImage(id, { source, pixels })
+  onCleanup(() => reportNodeImage(id, undefined))
+})
+
+async function decodeImage(url: string) {
+  const image = new Image()
+  image.src = url
+  await image.decode().catch(() => undefined)
+}
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined
   return !!node && hasMultipleOutputs(node)
@@ -486,7 +552,7 @@ function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
   if (img.getAttribute('src') === currentImageUrl.value)
-    loadedOriginal.value = imageKeys.value[currentIndex.value]
+    loadedOriginal.value = currentImageKey.value
   stopDelayedLoader()
   showLoader.value = false
   imageError.value = false
@@ -494,7 +560,10 @@ function handleImageLoad(event: Event) {
     width: img.naturalWidth,
     height: img.naturalHeight
   }
-  if (width && height) actualDimensions.value = `${width} x ${height}`
+  if (width && height) {
+    actualDimensions.value = `${width} x ${height}`
+    rememberImageSize(currentImageUrl.value, { width, height })
+  }
 
   if (nodeId && !isUnmounted) {
     nodeOutputStore.syncLegacyNodeImgs(nodeId, img, currentIndex.value)
