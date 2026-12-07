@@ -21,6 +21,11 @@ function slug(text: string): string {
   return text.toLowerCase().replace(/\s+/g, '-')
 }
 
+/** Whether a sidebar key names a custom-node pack, whose templates always come from the local list. */
+export function isExtensionCategoryKey(key: string): boolean {
+  return key.startsWith('extension-')
+}
+
 /** The sidebar key of a category, for example `foundation-image`. */
 export function templateCategoryKey(group: string, title: string): string {
   return `${slug(group)}-${slug(title)}`
@@ -60,7 +65,7 @@ export function filterTemplatesByCategoryKey<T extends CategorizedTemplate>(
         slug(template.category) === basicsTitle
     )
   }
-  if (key.startsWith('extension-')) {
+  if (isExtensionCategoryKey(key)) {
     const moduleName = key.replace('extension-', '')
     return templates.filter((template) => template.sourceModule === moduleName)
   }

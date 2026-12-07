@@ -122,6 +122,7 @@
     "TelemetryEvents.SEARCH_QUERY": "app:search_query",
     "TelemetryEvents.NODE_ADDED": "app:node_added_to_workflow",
     "TelemetryEvents.TEMPLATE_FILTER_CHANGED": "app:template_filter_changed",
+    "TelemetryEvents.CATALOG_TEMPLATES_SESSION_STARTED": "app:catalog_templates_session_started",
     "TelemetryEvents.SETTING_CHANGED": "app:setting_changed",
     "TelemetryEvents.HELP_CENTER_OPENED": "app:help_center_opened",
     "TelemetryEvents.HELP_RESOURCE_CLICKED": "app:help_resource_clicked",
