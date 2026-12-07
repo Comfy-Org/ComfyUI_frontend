@@ -3,6 +3,7 @@ import { isEqual } from 'es-toolkit'
 import {
   computed,
   onScopeDispose,
+  ref,
   shallowReadonly,
   shallowRef,
   watch
@@ -10,7 +11,10 @@ import {
 import type { Ref } from 'vue'
 
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
-import { fetchCatalogTemplatePage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import {
+  fetchCatalogTemplatePage,
+  isSendableSearch
+} from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import type {
   CatalogFetchFailure,
   CatalogLocale,
@@ -71,6 +75,7 @@ export type TemplateQueryState =
 export type TemplateQueryEvent =
   | { type: 'query'; query: TemplateQuery }
   | { type: 'answer'; query: TemplateQuery; page: CatalogTemplatesPage }
+  | { type: 'unsendable'; query: TemplateQuery }
   | { type: 'load_more' }
   | { type: 'more_answer'; query: TemplateQuery; page: CatalogTemplatesPage }
   | {
@@ -131,6 +136,15 @@ export function nextTemplateQueryState(
         query: state.query,
         page: toPage(event.page)
       }
+    case 'unsendable': {
+      const shown = shownPage(state)
+      return {
+        mode: 'server',
+        status: 'ready',
+        query: event.query,
+        page: { ...shown, items: [], total: 0, nextCursor: undefined }
+      }
+    }
     case 'load_more':
       return state.status === 'ready' && state.page.nextCursor
         ? { ...state, status: 'loading_more' }
@@ -184,7 +198,8 @@ function endpointQuery(
 export function useTemplateQuery(
   filters: Ref<Omit<TemplateQuery, 'q'>>,
   searchText: Ref<string>,
-  locale: Ref<CatalogLocale>
+  locale: Ref<CatalogLocale>,
+  paused: Ref<boolean> = ref(false)
 ) {
   const source = useCatalogTemplateSource()
   const state = shallowRef<TemplateQueryState>(
@@ -238,17 +253,27 @@ export function useTemplateQuery(
 
   let lastRequest: { query: TemplateQuery; locale: CatalogLocale } | undefined
 
-  function runQuery(target: TemplateQuery) {
+  function followFallbackElsewhere() {
     if (state.value.mode === 'browser') return
+    controller?.abort()
+    state.value = { mode: 'browser', reason: 'fallback_elsewhere' }
+  }
+
+  function runQuery(target: TemplateQuery) {
+    if (state.value.mode === 'browser' || paused.value) return
     if (source.source() !== 'catalog') {
-      controller?.abort()
-      state.value = { mode: 'browser', reason: 'fallback_elsewhere' }
+      followFallbackElsewhere()
       return
     }
     const next = { query: target, locale: locale.value }
     if (isEqual(next, lastRequest)) return
     lastRequest = next
     pagesWithoutNewTemplates = 0
+    if (!isSendableSearch(target.q)) {
+      controller?.abort()
+      dispatch({ type: 'unsendable', query: target })
+      return
+    }
     dispatch({ type: 'query', query: target })
     void request(target, undefined, (page) => ({
       type: 'answer',
@@ -285,7 +310,8 @@ export function useTemplateQuery(
 
   function loadMore() {
     const before = state.value
-    if (before.mode !== 'server' || before.status !== 'ready') return
+    if (paused.value || before.mode !== 'server' || before.status !== 'ready')
+      return
     dispatch({ type: 'load_more' })
     if (state.value === before) return
     const sentCursor = before.page.nextCursor
@@ -297,6 +323,20 @@ export function useTemplateQuery(
   }
 
   watch([query, locale], () => runQuery(query.value), { immediate: true })
+  watch(
+    () => source.source(),
+    (current) => {
+      if (current !== 'catalog') followFallbackElsewhere()
+    }
+  )
+  watch(paused, (isPaused) => {
+    if (isPaused) {
+      controller?.abort()
+      lastRequest = undefined
+      return
+    }
+    runQuery(query.value)
+  })
   onScopeDispose(() => controller?.abort())
 
   return { state: shallowReadonly(state), loadMore }

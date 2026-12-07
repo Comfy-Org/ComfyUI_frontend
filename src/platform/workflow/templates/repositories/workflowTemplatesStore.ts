@@ -156,7 +156,16 @@ export const useWorkflowTemplatesStore = defineStore(
         new AbortController().signal
       )
       for (const name of missing) englishNamesInFlight.delete(name)
-      if (!result.ok) return
+      if (!result.ok) {
+        if (result.failure.reason !== 'aborted')
+          reportError(new Error('Catalog English template lookup failed'), {
+            errorType: 'failure_loading_catalog_english_templates',
+            surface: 'platform',
+            sentryMode: 'once_per_page',
+            tags: { reason: result.failure.reason }
+          })
+        return
+      }
       const next = new Map(englishCatalogTemplates.value)
       for (const item of result.value.items)
         next.set(item.name, toCatalogTemplateInfo(item))
@@ -572,7 +581,9 @@ export const useWorkflowTemplatesStore = defineStore(
       if (useStatic) staticIndexRequested = true
       else staticIndexSkipped = true
       const [coreResult, englishResult, logoIndexResult] = await Promise.all([
-        useStatic ? api.getCoreWorkflowTemplates(locale) : Promise.resolve([]),
+        useStatic
+          ? api.fetchCoreWorkflowTemplates(locale)
+          : Promise.resolve({ ok: true as const, templates: [] }),
         useStatic && isCloud && locale !== 'en'
           ? api.getCoreWorkflowTemplates('en')
           : Promise.resolve([]),
@@ -580,8 +591,14 @@ export const useWorkflowTemplatesStore = defineStore(
       ])
 
       if (useStatic) {
-        staticIndexRequested = coreResult.length > 0 || !staticIndexSkipped
-        coreTemplates.value = coreResult
+        if (!coreResult.ok)
+          console.error(
+            'Error loading core workflow templates:',
+            coreResult.error
+          )
+        const core = coreResult.ok ? coreResult.templates : []
+        staticIndexRequested = core.length > 0 || !staticIndexSkipped
+        coreTemplates.value = core
         englishTemplates.value = englishResult
       }
       logoIndex.value = logoIndexResult
@@ -591,6 +608,7 @@ export const useWorkflowTemplatesStore = defineStore(
       )
       const customNames = Object.values(customTemplates.value).flat()
       knownTemplateNames.value = new Set([...coreNames, ...customNames])
+      return coreResult
     }
 
     async function loadWorkflowTemplates() {
@@ -615,13 +633,12 @@ export const useWorkflowTemplatesStore = defineStore(
         return
       loadingStaticTemplates.value = true
       try {
-        await fetchCoreTemplates()
-      } catch (error) {
-        staticIndexRequested = false
-        reportError(error, {
-          errorType: 'failure_loading_static_templates',
-          surface: 'platform'
-        })
+        const core = await fetchCoreTemplates()
+        if (!core.ok)
+          reportError(core.error, {
+            errorType: 'failure_loading_static_templates',
+            surface: 'platform'
+          })
       } finally {
         loadingStaticTemplates.value = false
       }

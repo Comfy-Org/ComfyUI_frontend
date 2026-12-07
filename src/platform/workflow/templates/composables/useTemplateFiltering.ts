@@ -35,6 +35,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[],
   options: {
     catalogCounts?: () => { filtered: number; total: number } | undefined
+    countsReady?: Ref<boolean>
   } = {}
 ) {
   const settingStore = useSettingStore()
@@ -240,25 +241,41 @@ export function useTemplateFiltering<T extends TemplateInfo>(
 
   const filteredCount = computed(() => filteredTemplates.value.length)
   const totalCount = computed(() => visibleTemplates.value.length)
+  const reportedCount = computed(
+    () => options.catalogCounts?.()?.filtered ?? filteredCount.value
+  )
   useSearchQueryTracking(
     'templates',
     searchQuery,
-    filteredTemplates,
-    () => !options.catalogCounts?.()
+    computed(() => ({ length: reportedCount.value })),
+    options.countsReady
   )
 
-  const debouncedTrackFilterChange = debounce(() => {
+  let filterChangeWaiting = false
+  function trackFilterChange() {
     useTelemetry()?.trackTemplateFilterChanged({
       search_query: searchQuery.value || undefined,
       selected_models: selectedModels.value,
       selected_use_cases: selectedUseCases.value,
       selected_runs_on: selectedRunsOn.value,
       sort_by: activeSort.value,
-      filtered_count:
-        options.catalogCounts?.()?.filtered ?? filteredCount.value,
+      filtered_count: reportedCount.value,
       total_count: options.catalogCounts?.()?.total ?? totalCount.value
     })
+  }
+  const debouncedTrackFilterChange = debounce(() => {
+    if (options.countsReady?.value === false) {
+      filterChangeWaiting = true
+      return
+    }
+    trackFilterChange()
   }, 500)
+  if (options.countsReady)
+    watch(options.countsReady, (isReady) => {
+      if (!isReady || !filterChangeWaiting) return
+      filterChangeWaiting = false
+      trackFilterChange()
+    })
 
   watch(
     [searchQuery, selectedModels, selectedUseCases, selectedRunsOn, activeSort],

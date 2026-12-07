@@ -1442,6 +1442,32 @@ export class ComfyApi extends EventTarget {
     return await res.json()
   }
 
+  /** Reads the core template index as data: `ok: false` when neither the localized nor the English file loads. */
+  async fetchCoreWorkflowTemplates(
+    locale?: string
+  ): Promise<
+    { ok: true; templates: WorkflowTemplates[] } | { ok: false; error: unknown }
+  > {
+    const fileName =
+      locale && locale !== 'en' ? `index.${locale}.json` : 'index.json'
+    try {
+      const res = await axios.get(this.fileURL(`/templates/${fileName}`))
+      const contentType = String(res.headers['content-type'] ?? '')
+      return {
+        ok: true,
+        templates: contentType.includes('application/json') ? res.data : []
+      }
+    } catch (error) {
+      if (locale && locale !== 'en') {
+        console.warn(
+          `Localized templates for '${locale}' not found, falling back to English`
+        )
+        return this.fetchCoreWorkflowTemplates()
+      }
+      return { ok: false, error }
+    }
+  }
+
   /**
    * Gets the index of core workflow templates.
    * @param locale Optional locale code (e.g., 'en', 'fr', 'zh') to load localized templates
@@ -1449,23 +1475,10 @@ export class ComfyApi extends EventTarget {
   async getCoreWorkflowTemplates(
     locale?: string
   ): Promise<WorkflowTemplates[]> {
-    const fileName =
-      locale && locale !== 'en' ? `index.${locale}.json` : 'index.json'
-    try {
-      const res = await axios.get(this.fileURL(`/templates/${fileName}`))
-      const contentType = String(res.headers['content-type'] ?? '')
-      return contentType.includes('application/json') ? res.data : []
-    } catch (error) {
-      // Fallback to default English version if localized version doesn't exist
-      if (locale && locale !== 'en') {
-        console.warn(
-          `Localized templates for '${locale}' not found, falling back to English`
-        )
-        return this.getCoreWorkflowTemplates()
-      }
-      console.error('Error loading core workflow templates:', error)
-      return []
-    }
+    const result = await this.fetchCoreWorkflowTemplates(locale)
+    if (result.ok) return result.templates
+    console.error('Error loading core workflow templates:', result.error)
+    return []
   }
 
   /**

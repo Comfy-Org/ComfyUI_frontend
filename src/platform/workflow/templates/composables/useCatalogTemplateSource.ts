@@ -1,5 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { shallowRef } from 'vue'
+
 import { isCloud } from '@/platform/distribution/types'
 import {
   CATALOG_TEMPLATES_USAGE_SOURCE,
@@ -12,6 +14,7 @@ type TemplateSource = 'catalog' | 'static'
 
 let flagEnabled = false
 let sessionSource: TemplateSource | undefined
+const fallbacks = shallowRef(0)
 
 /** Follows the PostHog flag on Cloud. Start it before PostHog's first flag delivery. */
 export async function watchCatalogTemplatesFlag(): Promise<void> {
@@ -35,6 +38,7 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
 /** The template source for this page session: the first read fixes it, and an unknown flag means static. */
 export function useCatalogTemplateSource() {
   function source(): TemplateSource {
+    void fallbacks.value
     if (sessionSource) return sessionSource
     sessionSource = isCloud && flagEnabled ? 'catalog' : 'static'
     if (sessionSource === 'catalog')
@@ -51,6 +55,7 @@ export function useCatalogTemplateSource() {
       })
     }
     sessionSource = 'static'
+    fallbacks.value += 1
   }
 
   return {

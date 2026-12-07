@@ -480,7 +480,8 @@ import {
   onMounted,
   provide,
   ref,
-  watch
+  watch,
+  watchEffect
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -737,6 +738,8 @@ const typeFilteredTemplates = computed(() =>
 )
 
 // Template filtering with scope awareness
+const telemetryCountsReady = ref(true)
+
 const {
   searchQuery,
   selectedModels,
@@ -755,6 +758,7 @@ const {
   totalCount,
   resetFilters
 } = useTemplateFiltering(typeFilteredTemplates, {
+  countsReady: telemetryCountsReady,
   catalogCounts: () =>
     serverView.value && {
       filtered: serverView.value.total,
@@ -1733,6 +1737,11 @@ const isLoading = computed(
     workflowTemplatesStore.loadingStaticTemplates ||
     serverView.value?.firstLoad === true
 )
+
+watchEffect(() => {
+  telemetryCountsReady.value =
+    !isLoading.value && serverView.value?.refreshing !== true
+})
 
 whenever(
   () => !isLoading.value && workflowTemplatesStore.isLoaded,

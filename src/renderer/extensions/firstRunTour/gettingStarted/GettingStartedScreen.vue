@@ -197,21 +197,25 @@ const cards = computed(() =>
   )
 )
 
-async function loadCatalog() {
-  catalogFailed.value = false
-  await templatesStore.loadWorkflowTemplates()
+async function resolveCards() {
   await templatesStore.resolveTemplatesByName([
     ...CURATED_TEMPLATE_IDS,
     ...FALLBACK_TEMPLATE_IDS
   ])
   if (cards.value.length < CURATED_TEMPLATE_IDS.length)
     await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
+}
+
+async function loadCatalog() {
+  catalogFailed.value = false
+  await templatesStore.loadWorkflowTemplates()
+  await resolveCards()
   catalogFailed.value = !templatesStore.isLoaded
 }
 
 // Nothing else loads the catalog on this path, so load it (and take focus) on open.
 onMounted(() => {
-  if (!templatesStore.isLoaded) void loadCatalog()
+  void (templatesStore.isLoaded ? resolveCards() : loadCatalog())
   void nextTick(() => {
     if (!dialogOpen.value) screenRef.value?.focus()
   })

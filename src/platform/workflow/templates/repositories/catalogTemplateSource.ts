@@ -12,6 +12,11 @@ import {
 } from '@comfyorg/ingest-types/zod'
 import { api } from '@/scripts/api'
 
+/** Whether the endpoint accepts this search text; a longer one would be refused with 400. */
+export function isSendableSearch(q: string): boolean {
+  return zListCatalogTemplatesQuery.shape.q.safeParse(q).success
+}
+
 const TIMEOUT_MS = 5000
 const SURFACE = 'cloud_templates'
 

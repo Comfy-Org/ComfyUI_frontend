@@ -8,8 +8,7 @@ import type { SearchSurface } from '@comfyorg/telemetry/types'
 const DEBOUNCE_MS = 500
 const MAX_QUERY_CHARS = 100
 
-/** Sends one `app:search_query` for a finished search; an empty query sends nothing. */
-export function trackSearchQuery(
+function trackSearchQuery(
   surface: SearchSurface,
   query: string,
   resultCount: number
@@ -42,12 +41,27 @@ export function useSearchQueryTracking(
   surface: SearchSurface,
   query: Ref<string>,
   results: Ref<{ length: number }>,
-  enabled: () => boolean = () => true
+  ready?: Ref<boolean>
 ): void {
+  let waiting: string | undefined
   const fire = debounce((value: string) => {
-    if (enabled()) trackSearchQuery(surface, value, results.value.length)
+    if (ready && !ready.value) {
+      waiting = value
+      return
+    }
+    trackSearchQuery(surface, value, results.value.length)
   }, DEBOUNCE_MS)
 
-  watch(query, fire)
+  watch(query, (value) => {
+    waiting = undefined
+    fire(value)
+  })
+  if (ready)
+    watch(ready, (isReady) => {
+      if (!isReady || waiting === undefined) return
+      const value = waiting
+      waiting = undefined
+      trackSearchQuery(surface, value, results.value.length)
+    })
   onScopeDispose(() => fire.cancel())
 }

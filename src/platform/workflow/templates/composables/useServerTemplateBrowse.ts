@@ -15,7 +15,6 @@ import type { CatalogTemplatesPage } from '@/platform/workflow/templates/reposit
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
-import { trackSearchQuery } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { getCategoryIcon } from '@/utils/categoryUtil'
 import { isExtensionCategoryKey } from '@comfyorg/shared-frontend-utils/templateCategories'
 
@@ -71,44 +70,26 @@ export function useServerTemplateBrowse(input: {
   const extensionSelected = computed(() =>
     isExtensionCategoryKey(input.navItem.value ?? '')
   )
-  const filters = computed<Omit<TemplateQuery, 'q'>>((previous) =>
-    extensionSelected.value && previous
-      ? previous
-      : {
-          category: input.navItem.value ?? 'all',
-          isApp:
-            input.type.value === 'all'
-              ? undefined
-              : input.type.value === 'apps',
-          models: input.models.value,
-          tags: input.tags.value,
-          runsOn: input.runsOn.value,
-          sort: serverSort(input.sort.value)
-        }
-  )
+  const filters = computed<Omit<TemplateQuery, 'q'>>(() => ({
+    category: input.navItem.value ?? 'all',
+    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps',
+    models: input.models.value,
+    tags: input.tags.value,
+    runsOn: input.runsOn.value,
+    sort: serverSort(input.sort.value)
+  }))
   const locale = computed(() => toCatalogLocale(i18n.global.locale.value))
-  const search = computed<string>((previous) =>
-    extensionSelected.value && previous !== undefined
-      ? previous
-      : input.search.value
+  const { state, loadMore } = useTemplateQuery(
+    filters,
+    input.search,
+    locale,
+    extensionSelected
   )
-  const { state, loadMore } = useTemplateQuery(filters, search, locale)
 
   const page = computed(() => {
     const current = state.value
     if (current.mode === 'browser') return undefined
     return current.status === 'loading' ? current.shown : current.page
-  })
-
-  watch(state, (current, previous) => {
-    if (
-      current.mode === 'server' &&
-      current.status === 'ready' &&
-      previous.mode === 'server' &&
-      previous.status === 'loading' &&
-      current.query.q
-    )
-      trackSearchQuery('templates', current.query.q, current.page.total)
   })
 
   watch(page, (shown) => {
