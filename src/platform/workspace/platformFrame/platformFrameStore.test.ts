@@ -1083,6 +1083,24 @@ describe('following a build after the dialog closes', () => {
     ])
   })
 
+  it('reports a failure once when its start is replayed after another build started', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed'
+    }
+
+    receive(failure, frame)
+    receive({ ...started, buildId: 'b-3', releaseId: 'r-3' }, frame)
+    receive(started, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-2' })
+    ])
+  })
+
   it('reports a failure once when the same build start is replayed after it', () => {
     const { frame } = startBuild()
     const failure = {

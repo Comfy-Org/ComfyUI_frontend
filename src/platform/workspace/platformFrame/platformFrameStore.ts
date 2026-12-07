@@ -463,10 +463,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   ) {
     if (
       !failed.adopted &&
-      !trackedFailures.has(failed.releaseId) &&
+      !trackedFailures.has(failed.buildId) &&
       trackBuildFailed(failed, step)
     )
-      trackedFailures.add(failed.releaseId)
+      trackedFailures.add(failed.buildId)
     noticeBuildFailed(failed, id, failure, viewDetails)
   }
 
@@ -874,10 +874,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       startFollowing(message, running, currentOwner())
     )
     buildSessionId.value = session.value?.id ?? null
-    if (isNew) {
-      trackedFailures.delete(message.releaseId)
-      trackDeploymentCreateClicked(build.value)
-    }
+    if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     keepForBrowser(build.value)
     const notice = nextBuildNotice()
