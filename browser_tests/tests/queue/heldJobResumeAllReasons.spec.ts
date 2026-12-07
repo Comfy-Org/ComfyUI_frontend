@@ -58,6 +58,7 @@ test.describe(
   { tag: '@ui' },
   () => {
     test.use({
+      timezoneId: 'UTC',
       initialSettings: {
         'Comfy.Minimap.Visible': false,
         'Comfy.Queue.QPOV2': false
