@@ -1385,11 +1385,50 @@ describe('BillingTab', () => {
           )
           expect(note).toHaveTextContent(body)
           expect(
-            within(note).queryByRole('button', { name: 'Choose a plan' }) !==
-              null
+            within(note).queryByRole('link', { name: 'Choose a plan' }) !== null
           ).toBe(choosePlan)
         }
       )
+
+      it('links Choose a plan under the credit balance to the Plans page', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve'
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(
+          within(note).getByRole('link', { name: 'Choose a plan' })
+        ).toHaveAttribute(
+          'href',
+          expect.stringContaining(
+            'https://platform.test/profile/billing/plans?workspace=ws_1'
+          )
+        )
+      })
+
+      it('offers no Choose a plan under the credit balance when plans cannot open', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve',
+          canOpenPlans: false
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(note).toHaveTextContent(
+          'You need an active Cloud plan to run workflows on Cloud'
+        )
+        expect(
+          within(note).queryByRole('link', { name: 'Choose a plan' })
+        ).toBeNull()
+        expect(
+          within(note).queryByRole('button', { name: 'Choose a plan' })
+        ).toBeNull()
+      })
 
       it('shows Plan ended with Choose a plan as the white button on both the banner and the plan row', async () => {
         arrangeOnCloud(ended)

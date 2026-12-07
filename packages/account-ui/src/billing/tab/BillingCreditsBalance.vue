@@ -47,6 +47,7 @@
     <PlanRequiredCallout
       v-if="planCreditNote"
       :note="planCreditNote"
+      :callout-class="classes?.note"
       data-testid="billing-credits-plan-note"
       @choose-plan="emit('choosePlan')"
     />

@@ -19,8 +19,24 @@
         <span class="text-muted-foreground">{{ note.body }}</span>
       </div>
     </div>
+    <a
+      v-if="note.action && note.href"
+      :href="note.href"
+      target="_blank"
+      rel="noopener"
+      :class="
+        cn(
+          buttonVariants({ variant: 'secondary', size: 'sm' }),
+          'self-start no-underline'
+        )
+      "
+      data-testid="plan-required-choose-plan"
+      @click="emit('choosePlan')"
+    >
+      {{ note.action }}
+    </a>
     <CheckoutButton
-      v-if="note.action"
+      v-else-if="note.action"
       variant="secondary"
       size="sm"
       class="self-start"
@@ -33,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import CheckoutButton from './checkout/CheckoutButton.vue'
@@ -43,6 +60,8 @@ export interface PlanRequiredNote {
   readonly body: string
   /** Label for the Choose a plan button; omitted when the user can't pick one here. */
   readonly action?: string
+  /** Where Choose a plan goes when it is a link; without one it is a button that only emits. */
+  readonly href?: string
 }
 
 const { note, calloutClass } = defineProps<{

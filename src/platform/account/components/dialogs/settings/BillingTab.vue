@@ -304,7 +304,7 @@ const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()
 const { locale } = useI18n()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
-const planCreditNote = usePlanRequiredNote()
+const planRequiredNote = usePlanRequiredNote()
 const creditsCardCopy = useCreditsCardCopy()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const telemetry = useTelemetry()
@@ -392,7 +392,18 @@ const creditBannerAddCreditsVariant = computed(() =>
   planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value
 )
 
-const { button: plansButton, open: openPlans } = usePlatformPlansLink()
+const {
+  button: plansButton,
+  href: plansHref,
+  open: openPlans
+} = usePlatformPlansLink()
+const planCreditNote = computed(() => {
+  const note = planRequiredNote.value
+  if (!note?.action) return note
+  if (!capabilities.canOpenPlans.value)
+    return { title: note.title, body: note.body }
+  return plansHref.value ? { ...note, href: plansHref.value } : note
+})
 
 const CONTACT_SALES_BUTTON = {
   as: 'a',

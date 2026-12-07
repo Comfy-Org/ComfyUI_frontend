@@ -7256,6 +7256,7 @@
   },
   "addCreditsDialog": {
     "title": "Add credits",
+    "plansOpenFailed": "Couldn’t open plans. Try again.",
     "customAmountLabel": "Or enter an amount",
     "amountError": {
       "below_min": "Minimum is {amount}.",

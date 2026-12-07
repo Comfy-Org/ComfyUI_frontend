@@ -217,6 +217,29 @@ describe('BillingCreditsCard', () => {
     expect(onChoosePlan).toHaveBeenCalledOnce()
   })
 
+  it('renders Choose a plan as a link when the note carries one', async () => {
+    const { onChoosePlan } = renderCard(
+      { kind: 'noPlan', availableCents: 200 },
+      {
+        planCreditNote: {
+          title: 'You need a Cloud plan to run workflows on Cloud',
+          body: "Buying credits doesn't start a plan.",
+          action: 'Choose a plan',
+          href: 'https://platform.test/profile/billing/plans'
+        }
+      }
+    )
+
+    const link = screen.getByRole('link', { name: 'Choose a plan' })
+    expect(link.getAttribute('href')).toBe(
+      'https://platform.test/profile/billing/plans'
+    )
+    link.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(link)
+
+    expect(onChoosePlan).toHaveBeenCalledOnce()
+  })
+
   it('leaves out Choose a plan when the note has no action', () => {
     renderCard(
       { kind: 'noPlan', availableCents: 200 },

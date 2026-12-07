@@ -56,7 +56,7 @@ import type { watchForTopupBalanceUpdate } from '@/platform/billing/composables/
 import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import AddCreditsDialogContent from './AddCreditsDialogContent.vue'
@@ -76,6 +76,7 @@ const hoisted = vi.hoisted(() => ({
   handoffTabs: [] as (BillingTab | null)[],
   openPlatformBilling: vi.fn<() => Promise<void>>(async () => undefined),
   reopenTopUp: vi.fn<() => Promise<unknown>>(async () => undefined),
+  showSubscription: vi.fn<() => Promise<boolean>>(async () => true),
   cloudTabNavigate: vi.fn<(url: string) => void>(),
   paymentConfigured: true,
   planLine: undefined as AddCreditsPlanLine | undefined,
@@ -106,7 +107,6 @@ vi.mock(import('@/platform/billing/addCredits/autoTopUpActivation'), {
 })
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
-vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 vi.mock(import('@/platform/billing/composables/useBillingAutoTopUpCard'))
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
   platformLink: (path) => `https://platform.test${path}`
@@ -185,7 +185,7 @@ vi.mock(
     provideBillingDialogs: vi.fn(),
     useBillingDialogsAccess: () => ({
       showTopUpCreditsDialog: hoisted.reopenTopUp,
-      showSubscriptionRequiredDialog: vi.fn(),
+      showSubscriptionRequiredDialog: hoisted.showSubscription,
       showDowngradeToPersonalDialog: vi.fn()
     })
   })
@@ -1087,10 +1087,36 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
       await screen.findByRole('button', { name: 'Choose a plan' })
     )
 
+    await waitFor(() =>
+      expect(hoisted.showSubscription).toHaveBeenCalledWith({
+        reason: 'subscribe_to_run'
+      })
+    )
     expect(useDialogStore().isDialogOpen('top-up-credits')).toBe(false)
-    expect(
-      useSubscriptionPaywall().showSubscriptionDialog
-    ).toHaveBeenCalledWith({ reason: 'subscribe_to_run' })
+    expect(hoisted.reopenTopUp).not.toHaveBeenCalled()
+  })
+
+  it('shows an error and reopens Add credits when the plans dialog cannot open', async () => {
+    hoisted.planLine = 'no_plan'
+    hoisted.showSubscription.mockResolvedValueOnce(false)
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a plan' })
+    )
+
+    await waitFor(() =>
+      expect(hoisted.reopenTopUp).toHaveBeenCalledWith({
+        isInsufficientCredits: false,
+        source: undefined
+      })
+    )
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
+    )
   })
 
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {

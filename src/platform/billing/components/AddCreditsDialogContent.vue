@@ -48,6 +48,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 
 import { centsToCredits } from '@/base/credits/comfyCredits'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   addCreditsPendingTopup,
@@ -70,7 +71,6 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { useAddCreditsPlanLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
@@ -111,6 +111,7 @@ const translate: AddCreditsTranslate = (key, params = {}) =>
   t(`addCreditsDialog.${key}`, params)
 
 const dialogStore = useDialogStore()
+const toast = useToast()
 const { flags } = useFeatureFlags()
 const telemetry = useTelemetry()
 const workspaceIdentity = useWorkspaceIdentity()
@@ -122,7 +123,6 @@ const { payment: processingPayment } = useProcessingTopupPayment()
 const { topupOperation, createHostedCheckout, openTopupPurchase, quoteTopup } =
   useTopupOperation()
 const planLine = useAddCreditsPlanLine()
-const { showSubscriptionDialog } = useSubscriptionPaywall()
 
 const negativeBalanceCredits = computed(() => {
   const info = balance.value
@@ -410,9 +410,17 @@ function close() {
   dialogStore.closeDialog({ key: 'top-up-credits' })
 }
 
-function choosePlan() {
+async function choosePlan(): Promise<void> {
   close()
-  showSubscriptionDialog({ reason: 'subscribe_to_run' })
+  await nextTick()
+  const dialogs = useBillingDialogsAccess()
+  const opened = await dialogs.showSubscriptionRequiredDialog({
+    reason: 'subscribe_to_run'
+  })
+  if (!opened) {
+    toast.error(t('addCreditsDialog.plansOpenFailed'))
+    await dialogs.showTopUpCreditsDialog({ isInsufficientCredits, source })
+  }
 }
 
 function enterTopupJourney(): void {

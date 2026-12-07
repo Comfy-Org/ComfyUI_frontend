@@ -94,6 +94,23 @@ test.describe('Ended Cloud Billing plans', { tag: '@cloud' }, () => {
     )
   })
 
+  test('opens Plans from the plan callout under the credit balance', async ({
+    billing,
+    page
+  }) => {
+    const content = await billing.openPlanAndCreditsSettings('Billing')
+    const note = content.getByTestId('billing-credits-plan-note')
+    await expect(note).toContainText(
+      'You need an active Cloud plan to run workflows on Cloud'
+    )
+    const plans = await expectPlatformPlansOpened(page, () =>
+      note.getByRole('link', { name: 'Choose a plan' }).click()
+    )
+    expect(new URL(plans.url()).searchParams.get('workspace')).toBe(
+      TEAM_WORKSPACE.id
+    )
+  })
+
   test.describe('when Plans is only available to the original owner', () => {
     test.use({ endedPlan: 'team-other-owner' })
 
@@ -113,6 +130,11 @@ test.describe('Ended Cloud Billing plans', { tag: '@cloud' }, () => {
         content.getByText(
           'Resubscribe to run workflows and get shared credits again.'
         )
+      ).toHaveCount(0)
+      await expect(
+        content
+          .getByTestId('billing-credits-plan-note')
+          .getByText('Choose a plan')
       ).toHaveCount(0)
     })
   })
@@ -135,9 +157,14 @@ test.describe('Ended Cloud Billing plans', { tag: '@cloud' }, () => {
       await expect(
         content.getByText('Contact sales to start a new Enterprise plan.')
       ).toBeVisible()
-      await expect(content.getByTestId('billing-credits-plan-note')).toHaveText(
-        "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+      const note = content.getByTestId('billing-credits-plan-note')
+      await expect(note).toContainText(
+        'You need an active Cloud plan to run workflows on Cloud'
       )
+      await expect(note).toContainText(
+        "Buying credits doesn't restart your plan. Contact sales to renew it."
+      )
+      await expect(note.getByText('Choose a plan')).toHaveCount(0)
       await expect(content.getByText(/Your plan|Resubscribe/)).toHaveCount(0)
     })
 

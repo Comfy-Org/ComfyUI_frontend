@@ -29,7 +29,8 @@ const meta: Meta<typeof BillingCreditsCard> = {
     state: PLAN,
     addCreditsVariant: 'secondary',
     onRetry: fn(),
-    onAddCredits: fn()
+    onAddCredits: fn(),
+    onChoosePlan: fn()
   },
   argTypes: {
     addCreditsVariant: { control: 'select', options: ['secondary', 'inverted'] }

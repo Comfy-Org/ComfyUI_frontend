@@ -4,6 +4,7 @@ import type { AddCreditsWait } from './addCreditsRefusal'
 /** One English table every host translates by key; `{support}` marks where the support link renders. */
 export const ADD_CREDITS_COPY = {
   title: 'Add credits',
+  plansOpenFailed: 'Couldn’t open plans. Try again.',
   customAmountLabel: 'Or enter an amount',
   'amountError.below_min': 'Minimum is {amount}.',
   'amountError.above_max':
