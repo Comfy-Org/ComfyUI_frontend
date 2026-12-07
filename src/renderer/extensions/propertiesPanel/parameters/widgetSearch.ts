@@ -14,15 +14,25 @@ interface WidgetSearchText {
   nodeTitle?: string
 }
 
+function labelWithNodeTitle({
+  name,
+  label,
+  nodeTitle
+}: WidgetSearchText): string {
+  return nodeTitle ? `${label || name} ${nodeTitle}` : ''
+}
+
 const WIDGET_SEARCH_OPTIONS: IFuseOptions<WidgetSearchText> = {
   keys: [
     { name: 'name', weight: 0.4 },
     { name: 'label', weight: 0.3 },
     { name: 'value', weight: 0.3 },
     { name: 'nodeTitle', weight: 0.3 },
+    { name: 'labelWithNodeTitle', weight: 0.3, getFn: labelWithNodeTitle },
     { name: 'type', weight: 0.2 }
   ],
-  threshold: 0.3
+  threshold: 0.3,
+  ignoreLocation: true
 }
 
 /** Returns the entries whose search text fuzzily matches the query, in input order. */

@@ -444,14 +444,38 @@ export class CanvasHelper {
     })
   }
 
-  async isNodeInView(nodeId: NodeId): Promise<boolean> {
-    return this.page.evaluate((id) => {
-      const { canvas } = window.app!
-      const node = canvas.graph?.getNodeById(id)
-      if (!node) return false
-      canvas.ds.computeVisibleArea(canvas.viewport)
-      return canvas.ds.visible_area.overlaps(node.boundingRect)
-    }, nodeId)
+  /** Whether part of the node shows on the canvas outside the area `cover` overlays. */
+  async isNodeInView(nodeId: NodeId, cover: Locator): Promise<boolean> {
+    const covered = await cover.boundingBox()
+    return this.page.evaluate(
+      ({ id, covered }) => {
+        const { canvas } = window.app!
+        const node = canvas.graph?.getNodeById(id)
+        if (!node) return false
+        const [x, y, width, height] = node.boundingRect
+        const [left, top] = canvas.ds.convertOffsetToCanvas([x, y])
+        const [right, bottom] = canvas.ds.convertOffsetToCanvas([
+          x + width,
+          y + height
+        ])
+        const frame = canvas.canvas.getBoundingClientRect()
+        const shown = {
+          left: Math.max(left + frame.left, frame.left),
+          top: Math.max(top + frame.top, frame.top),
+          right: Math.min(right + frame.left, frame.right),
+          bottom: Math.min(bottom + frame.top, frame.bottom)
+        }
+        if (shown.left >= shown.right || shown.top >= shown.bottom) return false
+        return !(
+          covered &&
+          covered.x <= shown.left &&
+          covered.y <= shown.top &&
+          covered.x + covered.width >= shown.right &&
+          covered.y + covered.height >= shown.bottom
+        )
+      },
+      { id: nodeId, covered }
+    )
   }
 
   async waitForViewToSettle(): Promise<void> {

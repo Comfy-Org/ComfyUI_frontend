@@ -143,18 +143,28 @@ test.describe('Properties panel - Value controls', () => {
             .toBe(renderer.fixed)
         })
 
+        await test.step('Press Undo', async () => {
+          await comfyPage.keyboard.undo()
+          await expect(seedMode).toHaveText('Increment Value')
+          await expect(noiseSeedMode).toHaveText('Increment Value')
+          await expect
+            .poll(() => renderer.seedControlMode(comfyPage))
+            .toBe(renderer.incremented)
+        })
+
         await test.step('Click Locate noise_seed (RandomNoise)', async () => {
           const noise = await comfyPage.nodeOps.getNodeRefById(10)
           await expect
-            .poll(() => comfyPage.canvasOps.isNodeInView(noise.id), {
-              message: 'RandomNoise starts outside the visible canvas'
-            })
+            .poll(
+              () => comfyPage.canvasOps.isNodeInView(noise.id, panel.root),
+              { message: 'RandomNoise starts outside the visible canvas' }
+            )
             .toBe(false)
           await panel.root
             .getByRole('button', { name: 'Locate noise_seed (RandomNoise)' })
             .click()
           await expect
-            .poll(() => comfyPage.canvasOps.isNodeInView(noise.id))
+            .poll(() => comfyPage.canvasOps.isNodeInView(noise.id, panel.root))
             .toBe(true)
         })
       }
