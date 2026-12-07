@@ -1,6 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -17,8 +17,13 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      g: { close: 'Close', previous: 'Previous', next: 'Next' },
-      assetDetails: { filmstrip: 'Assets in this list' }
+      g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
+      assetDetails: {
+        filmstrip: 'Assets in this list',
+        fit: 'Fit',
+        zoom: 'Zoom',
+        zoomLevel: 'Zoom: {level}'
+      }
     }
   }
 })
@@ -61,10 +66,6 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
     global: {
       plugins: [i18n],
       stubs: {
-        ComfyImage: {
-          props: ['src', 'alt'],
-          template: '<img data-testid="image-viewer" :alt="alt" />'
-        },
         ResultVideo: {
           props: ['result'],
           template: '<video data-testid="video-viewer" tabindex="0" />'
@@ -93,7 +94,7 @@ describe('AssetDetailsModal', () => {
   })
 
   it.for([
-    { open: image, viewer: 'image-viewer' },
+    { open: image, viewer: 'asset-details-image' },
     { open: video, viewer: 'video-viewer' },
     { open: audio, viewer: 'audio-viewer' },
     { open: text, viewer: 'text-viewer' }
@@ -103,20 +104,29 @@ describe('AssetDetailsModal', () => {
     expect(screen.getByTestId(viewer)).toBeVisible()
   })
 
-  it('steps with the arrow buttons', async () => {
-    const { onStep } = await renderModal(video)
+  it('offers zoom for an image, starting at fit', async () => {
+    await renderModal(image)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
-
-    expect(onStep.mock.calls).toEqual([[1], [-1]])
+    expect(screen.getByRole('button', { name: 'Zoom: Fit' })).toBeVisible()
   })
 
-  it('disables the arrow that leads past either end of the list', async () => {
-    await renderModal(image, [image])
+  it('offers no zoom for other kinds of asset', async () => {
+    await renderModal(video)
 
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('says so when the image fails to load, and drops the zoom', async () => {
+    await renderModal(image)
+
+    await fireEvent.error(screen.getByTestId('asset-details-image'))
+
+    expect(screen.getByText('Image failed to load')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
   })
 
   it('steps with the arrow keys', async () => {

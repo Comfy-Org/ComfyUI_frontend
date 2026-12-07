@@ -5,7 +5,7 @@
       <DialogContent
         v-if="asset"
         maximized
-        class="gap-3 bg-[#090909] p-4 text-white"
+        class="gap-3 border-0 bg-[#090909] p-4 text-white"
         data-testid="asset-details-modal"
         @keydown="onKeydown"
       >
@@ -25,64 +25,96 @@
           </DialogClose>
         </header>
 
-        <div class="flex min-h-0 flex-1 items-center gap-2">
-          <Button
-            variant="secondary"
-            size="icon-lg"
-            class="rounded-full"
-            :disabled="index <= 0"
-            :aria-label="$t('g.previous')"
-            @click="emit('step', -1)"
-          >
-            <i class="icon-[lucide--chevron-left] size-6" />
-          </Button>
-
-          <div
-            class="flex size-full min-w-0 items-center justify-center [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full"
-            data-testid="asset-details-viewer"
-          >
-            <ComfyImage
-              v-if="viewer === 'image'"
+        <div
+          ref="viewport"
+          :class="
+            cn(
+              'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full',
+              zoomable && 'touch-none',
+              zoom.canPan.value &&
+                (zoom.dragging.value ? 'cursor-grabbing' : 'cursor-grab')
+            )
+          "
+          data-testid="asset-details-viewer"
+          @wheel="zoom.onWheel"
+          @pointerdown="zoom.onPointerDown"
+          @pointermove="zoom.onPointerMove"
+          @pointerup="zoom.onPointerUp"
+          @pointercancel="zoom.onPointerUp"
+          @dblclick="zoom.onDoubleClick"
+        >
+          <template v-if="viewer === 'image'">
+            <span v-if="imageFailed">{{ $t('g.imageFailedToLoad') }}</span>
+            <img
+              v-else
               :key="resultItemUrl(result)"
               :src="resultItemUrl(result)"
-              :contain="false"
               :alt="getAssetDisplayName(asset)"
-              class="size-auto max-h-full max-w-full object-contain"
+              :draggable="false"
+              :class="
+                imageStyle
+                  ? cn(
+                      'absolute top-0 left-0 max-w-none origin-top-left select-none',
+                      zoom.animate.value &&
+                        'transition-transform duration-200 ease-out motion-reduce:transition-none'
+                    )
+                  : 'max-h-full max-w-full object-contain'
+              "
+              :style="imageStyle"
+              data-testid="asset-details-image"
+              @load="onImageLoad"
+              @error="imageFailed = true"
             />
-            <ResultVideo
-              v-else-if="viewer === 'video'"
-              :key="resultItemUrl(result)"
-              :result
-            />
-            <ResultAudio
-              v-else-if="viewer === 'audio'"
-              :key="resultItemUrl(result)"
-              :result
-            />
-            <ResultText
-              v-else-if="viewer === 'text'"
-              :key="resultItemUrl(result)"
-              :result
-            />
-          </div>
-
-          <Button
-            variant="secondary"
-            size="icon-lg"
-            class="rounded-full"
-            :disabled="index >= assets.length - 1"
-            :aria-label="$t('g.next')"
-            @click="emit('step', 1)"
-          >
-            <i class="icon-[lucide--chevron-right] size-6" />
-          </Button>
+          </template>
+          <ResultVideo
+            v-else-if="viewer === 'video'"
+            :key="resultItemUrl(result)"
+            :result
+          />
+          <ResultAudio
+            v-else-if="viewer === 'audio'"
+            :key="resultItemUrl(result)"
+            :result
+          />
+          <ResultText
+            v-else-if="viewer === 'text'"
+            :key="resultItemUrl(result)"
+            :result
+          />
         </div>
 
-        <AssetDetailsFilmstrip
-          :assets
-          :index
-          @select="emit('select', $event)"
-        />
+        <footer class="flex items-center gap-3">
+          <AssetDetailsFilmstrip
+            class="flex-1"
+            :assets
+            :index
+            @select="emit('select', $event)"
+          />
+          <Menu
+            v-if="zoomable"
+            align="end"
+            :modal="false"
+            :label="$t('assetDetails.zoom')"
+          >
+            <template #trigger>
+              <Button
+                variant="secondary"
+                :disabled="!zoom.view.value"
+                class="min-w-20 justify-between tabular-nums"
+                :aria-label="$t('assetDetails.zoomLevel', { level: zoomLabel })"
+                data-testid="asset-details-zoom"
+              >
+                {{ zoomLabel }}
+                <i class="icon-[lucide--chevron-down]" />
+              </Button>
+            </template>
+            <MenuRadioGroup
+              :model-value="zoomChoice"
+              :options="zoomOptions"
+              @update:model-value="chooseZoom"
+            />
+          </Menu>
+        </footer>
       </DialogContent>
     </DialogPortal>
   </Dialog>
@@ -98,22 +130,28 @@ import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import { computed } from 'vue'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import ComfyImage from '@/components/common/ComfyImage.vue'
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
+import { useImageZoom } from '@/platform/assets/composables/useImageZoom'
 import {
   assetToResultItem,
   resolveAssetViewer
 } from '@/platform/assets/utils/assetViewer'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
-/** Where the arrow keys belong to the focused control, not to the modal. */
-const OWNS_ARROW_KEYS =
+/** Where the keys belong to the focused control, not to the modal. */
+const OWNS_KEYS =
   'video, audio, input, textarea, select, [role="slider"], [role="menu"]'
+
+const ZOOM_LEVELS = [0.5, 1, 2]
 
 const { asset, assets } = defineProps<{
   /** The open asset; the modal is closed while there is none. */
@@ -132,15 +170,78 @@ const emit = defineEmits<{
 const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
 const result = computed(() => assetToResultItem(asset!))
 
+const { t, locale } = useI18n()
+
+const viewport = useTemplateRef<HTMLElement>('viewport')
+const naturalSize = ref<{ width: number; height: number } | null>(null)
+const imageFailed = ref(false)
+const zoomable = computed(() => viewer.value === 'image' && !imageFailed.value)
+const zoom = useImageZoom(viewport, naturalSize, zoomable)
+
+watch(
+  () => asset?.id,
+  () => {
+    naturalSize.value = null
+    imageFailed.value = false
+    zoom.reset()
+  }
+)
+
+const imageStyle = computed(() => {
+  const view = zoom.view.value
+  const size = naturalSize.value
+  if (!view || !size) return undefined
+  return {
+    width: `${size.width}px`,
+    height: `${size.height}px`,
+    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
+  }
+})
+
+const percent = computed(
+  () => new Intl.NumberFormat(locale.value, { style: 'percent' })
+)
+const zoomLabel = computed(() =>
+  zoom.scale.value === null
+    ? t('assetDetails.fit')
+    : percent.value.format(zoom.scale.value)
+)
+const zoomChoice = computed(() =>
+  zoom.fitted.value ? 'fit' : String(zoom.scale.value)
+)
+const zoomOptions = computed(() => [
+  { value: 'fit', label: t('assetDetails.fit') },
+  ...ZOOM_LEVELS.map((level) => ({
+    value: String(level),
+    label: percent.value.format(level)
+  }))
+])
+
+function chooseZoom(choice: string) {
+  if (choice === 'fit') zoom.fit(true)
+  else zoom.zoomTo(Number(choice), undefined, true)
+}
+
+function onImageLoad(event: Event) {
+  if (!(event.target instanceof HTMLImageElement)) return
+  naturalSize.value = {
+    width: event.target.naturalWidth,
+    height: event.target.naturalHeight
+  }
+}
+
 function onOpenChange(open: boolean) {
   if (!open) emit('close')
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  if (event.target instanceof Element && event.target.closest(OWNS_ARROW_KEYS))
+  if (event.target instanceof Element && event.target.closest(OWNS_KEYS)) return
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault()
+    emit('step', event.key === 'ArrowLeft' ? -1 : 1)
     return
-  event.preventDefault()
-  emit('step', event.key === 'ArrowLeft' ? -1 : 1)
+  }
+  const hasModifier = event.ctrlKey || event.metaKey || event.altKey
+  if (!hasModifier && zoom.onKey(event.key)) event.preventDefault()
 }
 </script>
