@@ -24,7 +24,8 @@ interface Drag {
   start: ImageView
 }
 
-const MAX_ZOOM = 8
+/** The largest zoom an image reaches, as a ratio of its own size. */
+export const MAX_IMAGE_ZOOM = 8
 const MIN_ZOOM = 0.5
 const WHEEL_SPEED = 0.002
 const PINCH_SPEED = 0.01
@@ -142,7 +143,11 @@ export function useImageZoom(
       return
     }
     const floor = Math.min(fitScale.value, MIN_ZOOM)
-    zoomTo(clamp(next, floor, Math.max(MAX_ZOOM, fitScale.value)), at, smooth)
+    zoomTo(
+      clamp(next, floor, Math.max(MAX_IMAGE_ZOOM, fitScale.value)),
+      at,
+      smooth
+    )
   }
 
   function onWheel(event: WheelEvent) {

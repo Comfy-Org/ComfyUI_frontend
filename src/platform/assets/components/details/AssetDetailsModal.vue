@@ -60,7 +60,7 @@
         </div>
 
         <footer class="flex items-center gap-3">
-          <div class="w-50 shrink-0" />
+          <div class="shrink-0" :style="{ width: `${toolsWidth}px` }" />
           <div class="flex min-w-0 flex-1 justify-center">
             <AssetDetailsFilmstrip
               :assets
@@ -68,33 +68,15 @@
               @select="emit('select', $event)"
             />
           </div>
-          <div class="flex w-50 shrink-0 justify-end">
-            <Menu
-              v-if="zoomable"
-              align="end"
-              :modal="false"
-              :label="$t('assetDetails.zoom')"
-            >
-              <template #trigger>
-                <Button
-                  variant="secondary"
-                  :disabled="!zoom.view.value"
-                  class="min-w-20 justify-between tabular-nums"
-                  :aria-label="
-                    $t('assetDetails.zoomLevel', { level: zoomLabel })
-                  "
-                  data-testid="asset-details-zoom"
-                >
-                  {{ zoomLabel }}
-                  <i class="icon-[lucide--chevron-down]" />
-                </Button>
-              </template>
-              <MenuRadioGroup
-                :model-value="zoomChoice"
-                :options="zoomOptions"
-                @update:model-value="chooseZoom"
+          <div ref="tools" class="flex shrink-0 justify-end gap-2">
+            <AssetDetailsToolSlot :shown="zoomable">
+              <AssetDetailsZoomMenu
+                :scale="zoom.scale.value"
+                :disabled="!zoom.view.value"
+                @fit="zoom.fit(true)"
+                @zoom-to="zoom.zoomTo($event, undefined, true)"
               />
-            </Menu>
+            </AssetDetailsToolSlot>
           </div>
         </footer>
       </DialogContent>
@@ -112,17 +94,17 @@ import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useElementSize } from '@vueuse/core'
 import type { Component } from 'vue'
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
+import AssetDetailsToolSlot from '@/platform/assets/components/details/AssetDetailsToolSlot.vue'
+import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDetailsZoomMenu.vue'
 import { useImageZoom } from '@/platform/assets/composables/useImageZoom'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
@@ -133,8 +115,6 @@ import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const OWNS_KEYS =
   'video, audio, input, textarea, select, [role="slider"], [role="menu"]'
-
-const ZOOM_LEVELS = [0.5, 1, 2]
 
 const STEP_BY_KEY = new Map<string, -1 | 1>([
   ['ArrowLeft', -1],
@@ -164,8 +144,6 @@ const emit = defineEmits<{
 const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
 const result = computed(() => assetToResultItem(asset!))
 const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
-
-const { t, locale } = useI18n()
 
 const viewport = useTemplateRef<HTMLElement>('viewport')
 const naturalSize = ref<{ width: number; height: number } | null>(null)
@@ -212,29 +190,8 @@ const imageClass = computed(() =>
     : 'max-h-full max-w-full object-contain'
 )
 
-const percent = computed(
-  () => new Intl.NumberFormat(locale.value, { style: 'percent' })
-)
-const zoomLabel = computed(() =>
-  zoom.scale.value === null
-    ? t('assetDetails.fit')
-    : percent.value.format(zoom.scale.value)
-)
-const zoomChoice = computed(() =>
-  zoom.fitted.value ? 'fit' : String(zoom.scale.value)
-)
-const zoomOptions = computed(() => [
-  { value: 'fit', label: t('assetDetails.fit') },
-  ...ZOOM_LEVELS.map((level) => ({
-    value: String(level),
-    label: percent.value.format(level)
-  }))
-])
-
-function chooseZoom(choice: string) {
-  if (choice === 'fit') zoom.fit(true)
-  else zoom.zoomTo(Number(choice), undefined, true)
-}
+const tools = useTemplateRef<HTMLElement>('tools')
+const { width: toolsWidth } = useElementSize(tools)
 
 function onImageLoad(event: Event) {
   if (!(event.target instanceof HTMLImageElement)) return
