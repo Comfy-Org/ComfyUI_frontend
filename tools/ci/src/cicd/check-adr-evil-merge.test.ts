@@ -128,6 +128,25 @@ describe('check-adr-evil-merge', () => {
     expect(result.stderr).toContain('cannot inspect parent')
   })
 
+  it('refuses to report a pass when the diff cannot be inspected', ({
+    repo: { dir, git }
+  }) => {
+    write(dir, 'src/index.ts', 'export {}\n')
+    const base = commitAll(git, 'base')
+    git('checkout', '-b', 'feature')
+    write(dir, 'docs/adr/TOPIC-0008.md', '# adr\n')
+    commitAll(git, 'branch commit adds the ADR')
+    git('checkout', 'main')
+    write(dir, 'src/main-drift.ts', 'export {}\n')
+    const mainDrift = commitAll(git, 'main drifts independently')
+    git('merge', '--no-ff', '--no-edit', 'feature')
+    removeRootTree(dir, git, mainDrift)
+
+    const result = runScript(dir, base)
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('cannot inspect paths')
+  })
+
   it('does not flag a merge that only resolves conflicts in files both parents already have', ({
     repo: { dir, git }
   }) => {
