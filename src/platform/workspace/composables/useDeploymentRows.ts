@@ -117,7 +117,9 @@ export function followedUpdateOf(
     build.kind !== 'update' ||
     build.deploymentId !== deployment.deployment_id ||
     deploymentStatusTone(deployment.status) !== 'ready' ||
-    build.version === deployment.release_version
+    deployment.release_id === build.releaseId ||
+    (build.previousReleaseId !== null &&
+      build.previousReleaseId !== deployment.release_id)
   ) {
     return null
   }

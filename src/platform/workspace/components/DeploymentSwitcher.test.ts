@@ -2997,6 +2997,10 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     async (stage) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, {
+        releaseId: 'r-3',
+        previousReleaseId: 'r-2'
+      })
       const user = renderSwitcher()
       await openList(user)
 
@@ -3004,6 +3008,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       expect(updated).toHaveTextContent('Updating')
       expect(updated).not.toHaveTextContent('v2')
       expect(updated).not.toHaveTextContent('Not ready')
+      expect(updated).toBeEnabled()
     }
   )
 

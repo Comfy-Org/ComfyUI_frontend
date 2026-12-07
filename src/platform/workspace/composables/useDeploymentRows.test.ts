@@ -114,7 +114,11 @@ describe('followedUpdateOf', () => {
 
   it.for([
     { when: 'it builds', build: update },
-    { when: 'it deploys', build: { ...update, stage: 'deploying' as const } }
+    { when: 'it deploys', build: { ...update, stage: 'deploying' as const } },
+    {
+      when: 'it builds from an unknown release',
+      build: { ...update, previousReleaseId: null, previousVersion: null }
+    }
   ])('follows an update to a ready deployment while $when', ({ build }) => {
     expect(followedUpdateOf(build, deployment)).toBe(build)
   })
@@ -142,9 +146,19 @@ describe('followedUpdateOf', () => {
       listed: { ...deployment, status: 'starting' as const }
     },
     {
-      when: 'the deployment already runs the new version',
+      when: 'the deployment already runs the new release',
       build: update,
       listed: { ...deployment, release_id: 'rel-2', release_version: 2 }
+    },
+    {
+      when: 'the listing has no version but runs the new release',
+      build: update,
+      listed: { ...deployment, release_id: 'rel-2', release_version: undefined }
+    },
+    {
+      when: 'the deployment moved to another release since the update started',
+      build: update,
+      listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
     }
   ])('follows no update when $when', ({ build, listed }) => {
     expect(followedUpdateOf(build, listed)).toBeNull()
