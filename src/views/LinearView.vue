@@ -2,12 +2,12 @@
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   breakpointsTailwind,
-  unrefElement,
   useBreakpoints,
   useElementSize
 } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, useTemplateRef } from 'vue'
+import type { ComponentPublicInstance, ShallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import AppModeToolbar from '@/components/appMode/AppModeToolbar.vue'
@@ -53,6 +53,14 @@ const assetsPanelCoach = computed(() =>
 const sidebarOnLeft = computed(
   () => settingStore.get('Comfy.Sidebar.Location') === 'left'
 )
+const agentDockSide = computed<'left' | 'right'>(() =>
+  sidebarOnLeft.value ? 'right' : 'left'
+)
+const linearSections = computed(() =>
+  sidebarOnLeft.value
+    ? (['workspace', 'agent'] as const)
+    : (['agent', 'workspace'] as const)
+)
 const showLeftBuilder = computed(
   () => !sidebarOnLeft.value && isArrangeMode.value
 )
@@ -87,7 +95,30 @@ function sidePanelMinSize(isBuilder: boolean) {
   )
 }
 
-const workspaceRef = useTemplateRef('workspace')
+type TemplateRefValue = Element | ComponentPublicInstance | null
+type LinearControlsInstance = InstanceType<typeof LinearControls>
+
+function bindElementRef(target: ShallowRef<HTMLElement | null>) {
+  return (value: TemplateRefValue) => {
+    target.value = value instanceof HTMLElement ? value : null
+  }
+}
+
+function isLinearControlsInstance(
+  value: unknown
+): value is LinearControlsInstance {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'runButtonClick' in value &&
+    typeof value.runButtonClick === 'function' &&
+    'handleDragDrop' in value &&
+    typeof value.handleDragDrop === 'function'
+  )
+}
+
+const workspaceRef = shallowRef<HTMLElement | null>(null)
+const setWorkspaceRef = bindElementRef(workspaceRef)
 const { width: workspaceWidth } = useElementSize(workspaceRef)
 const availableSplitterWidth = computed(() =>
   Math.max(
@@ -127,9 +158,44 @@ const {
   () => window.innerWidth * 0.2
 )
 
-const bottomLeftRef = useTemplateRef('bottomLeftRef')
-const bottomRightRef = useTemplateRef('bottomRightRef')
-const linearWorkflowRef = useTemplateRef('linearWorkflowRef')
+type SplitterPanelInstance = NonNullable<typeof panelRefs.first.value>
+
+function isSplitterPanelInstance(
+  value: unknown
+): value is SplitterPanelInstance {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'getSize' in value &&
+    typeof value.getSize === 'function' &&
+    'resize' in value &&
+    typeof value.resize === 'function'
+  )
+}
+
+const setFirstPanelRef = (value: TemplateRefValue) => {
+  panelRefs.first.value = isSplitterPanelInstance(value) ? value : undefined
+}
+const setLastPanelRef = (value: TemplateRefValue) => {
+  panelRefs.last.value = isSplitterPanelInstance(value) ? value : undefined
+}
+
+const bottomLeftRef = shallowRef<HTMLElement | null>(null)
+const bottomRightRef = shallowRef<HTMLElement | null>(null)
+const setBottomLeftRef = bindElementRef(bottomLeftRef)
+const setBottomRightRef = bindElementRef(bottomRightRef)
+
+const leftLinearWorkflowRef = shallowRef<LinearControlsInstance | null>(null)
+const rightLinearWorkflowRef = shallowRef<LinearControlsInstance | null>(null)
+const setLeftLinearWorkflowRef = (value: TemplateRefValue) => {
+  leftLinearWorkflowRef.value = isLinearControlsInstance(value) ? value : null
+}
+const setRightLinearWorkflowRef = (value: TemplateRefValue) => {
+  rightLinearWorkflowRef.value = isLinearControlsInstance(value) ? value : null
+}
+const linearWorkflowRef = computed(
+  () => leftLinearWorkflowRef.value ?? rightLinearWorkflowRef.value
+)
 
 function dragDrop(e: DragEvent) {
   const { dataTransfer } = e
@@ -145,119 +211,128 @@ function dragDrop(e: DragEvent) {
       <WorkflowTabs />
     </div>
     <div class="flex min-h-0 flex-1 bg-secondary">
-      <div
-        ref="workspace"
-        data-testid="linear-workspace-column"
-        :class="
-          cn(
-            'flex min-w-0 flex-1 overflow-hidden',
-            sidebarOnLeft ? 'flex-row' : 'flex-row-reverse'
-          )
-        "
-      >
-        <SideToolbar
-          v-if="!isBuilderMode"
-          :visible-tab-ids="['assets', 'apps']"
-          force-connected
-          hide-workspace-toggles
-        />
-        <SplitterGroup
-          class="h-full flex-1 border-none bg-secondary"
-          @keydown.capture="onResizeStart"
-          @keyup="onResizeEnd"
-          @focusout="onResizeEnd"
+      <template v-for="section in linearSections" :key="section">
+        <div
+          v-if="section === 'workspace'"
+          :ref="setWorkspaceRef"
+          data-testid="linear-workspace-column"
+          :class="
+            cn(
+              'flex min-w-0 flex-1 overflow-hidden',
+              sidebarOnLeft ? 'flex-row' : 'flex-row-reverse'
+            )
+          "
         >
-          <SplitterPanel
-            v-if="leftPanelVisible"
-            id="linear-left-panel"
-            :ref="panelRefs.first"
-            data-testid="linear-left-panel"
-            :order="1"
-            :default-size="panelPercentages[0]"
-            :min-size="sidePanelMinSize(showLeftBuilder)"
-            class="arrange-panel min-w-78 overflow-hidden bg-background outline-none"
-          >
-            <AppBuilder v-if="showLeftBuilder" />
-            <div
-              v-else-if="sidebarOnLeft && activeTab"
-              v-coachmark="assetsPanelCoach"
-              class="size-full overflow-x-hidden border-r border-border/50"
-            >
-              <ExtensionSlot :extension="activeTab" />
-            </div>
-            <LinearControls
-              v-else-if="!isArrangeMode"
-              ref="linearWorkflowRef"
-              :toast-to="unrefElement(bottomLeftRef) ?? undefined"
-            />
-          </SplitterPanel>
-          <SplitterResizeHandle
-            v-if="leftPanelVisible"
-            @dragging="onResizeDragging($event, 'linear-left-panel')"
+          <SideToolbar
+            v-if="!isBuilderMode"
+            :visible-tab-ids="['assets', 'apps']"
+            force-connected
+            hide-workspace-toggles
           />
-          <SplitterPanel
-            id="linearCenterPanel"
-            v-coachmark="COACH_IDS.outputs"
-            :order="2"
-            data-testid="linear-center-panel"
-            :default-size="panelPercentages[1]"
-            :min-size="
-              availableSplitterWidth > 0
-                ? ((workspaceWidth * 0.2) / availableSplitterWidth) * 100
-                : 0
-            "
-            class="relative flex min-w-[20vw] flex-col gap-4 text-muted-foreground outline-none"
-            @drop="dragDrop"
+          <SplitterGroup
+            class="h-full flex-1 border-none bg-secondary"
+            @keydown.capture="onResizeStart"
+            @keyup="onResizeEnd"
+            @focusout="onResizeEnd"
           >
-            <LinearProgressBar
-              data-testid="linear-header-progress-bar"
-              class="absolute top-0 left-0 z-21 h-1 w-[calc(100%+16px)]"
-            />
-            <LinearPreview
-              :run-button-click="linearWorkflowRef?.runButtonClick"
-            />
-            <div class="absolute top-2 left-2 z-21">
-              <AppModeToolbar v-if="!isBuilderMode" />
-            </div>
-            <div ref="bottomLeftRef" class="absolute bottom-7 left-4 z-20" />
-            <div ref="bottomRightRef" class="absolute right-4 bottom-7 z-20" />
-          </SplitterPanel>
-          <SplitterResizeHandle
-            v-if="rightPanelVisible"
-            @dragging="onResizeDragging($event, 'linear-right-panel')"
-          />
-          <SplitterPanel
-            v-if="rightPanelVisible"
-            id="linear-right-panel"
-            :ref="panelRefs.last"
-            data-testid="linear-right-panel"
-            :order="3"
-            :default-size="panelPercentages[2]"
-            :min-size="sidePanelMinSize(showRightBuilder)"
-            class="arrange-panel min-w-78 overflow-hidden bg-background outline-none"
-          >
-            <AppBuilder v-if="showRightBuilder" />
-            <LinearControls
-              v-else-if="sidebarOnLeft && !isArrangeMode"
-              ref="linearWorkflowRef"
-              :toast-to="unrefElement(bottomRightRef) ?? undefined"
-            />
-            <div
-              v-else-if="activeTab"
-              v-coachmark="assetsPanelCoach"
-              class="h-full overflow-x-hidden border-l border-border/50"
+            <SplitterPanel
+              v-if="leftPanelVisible"
+              id="linear-left-panel"
+              :ref="setFirstPanelRef"
+              data-testid="linear-left-panel"
+              :order="1"
+              :default-size="panelPercentages[0]"
+              :min-size="sidePanelMinSize(showLeftBuilder)"
+              class="arrange-panel min-w-78 overflow-hidden bg-background outline-none"
             >
-              <ExtensionSlot :extension="activeTab" />
-            </div>
-          </SplitterPanel>
-        </SplitterGroup>
-      </div>
-      <!-- App mode hides the canvas, so the panel never meets bare graph. -->
-      <component
-        :is="DockedAgentPanel"
-        v-if="agentDocked"
-        :has-opaque-neighbor="true"
-      />
+              <AppBuilder v-if="showLeftBuilder" />
+              <div
+                v-else-if="sidebarOnLeft && activeTab"
+                v-coachmark="assetsPanelCoach"
+                class="size-full overflow-x-hidden border-r border-border/50"
+              >
+                <ExtensionSlot :extension="activeTab" />
+              </div>
+              <LinearControls
+                v-else-if="!isArrangeMode"
+                :ref="setLeftLinearWorkflowRef"
+                :toast-to="bottomLeftRef ?? undefined"
+              />
+            </SplitterPanel>
+            <SplitterResizeHandle
+              v-if="leftPanelVisible"
+              @dragging="onResizeDragging($event, 'linear-left-panel')"
+            />
+            <SplitterPanel
+              id="linearCenterPanel"
+              v-coachmark="COACH_IDS.outputs"
+              :order="2"
+              data-testid="linear-center-panel"
+              :default-size="panelPercentages[1]"
+              :min-size="
+                availableSplitterWidth > 0
+                  ? ((workspaceWidth * 0.2) / availableSplitterWidth) * 100
+                  : 0
+              "
+              class="relative flex min-w-[20vw] flex-col gap-4 text-muted-foreground outline-none"
+              @drop="dragDrop"
+            >
+              <LinearProgressBar
+                data-testid="linear-header-progress-bar"
+                class="absolute top-0 left-0 z-21 h-1 w-[calc(100%+16px)]"
+              />
+              <LinearPreview
+                :run-button-click="linearWorkflowRef?.runButtonClick"
+              />
+              <div class="absolute top-2 left-2 z-21">
+                <AppModeToolbar v-if="!isBuilderMode" />
+              </div>
+              <div
+                :ref="setBottomLeftRef"
+                class="absolute bottom-7 left-4 z-20"
+              />
+              <div
+                :ref="setBottomRightRef"
+                class="absolute right-4 bottom-7 z-20"
+              />
+            </SplitterPanel>
+            <SplitterResizeHandle
+              v-if="rightPanelVisible"
+              @dragging="onResizeDragging($event, 'linear-right-panel')"
+            />
+            <SplitterPanel
+              v-if="rightPanelVisible"
+              id="linear-right-panel"
+              :ref="setLastPanelRef"
+              data-testid="linear-right-panel"
+              :order="3"
+              :default-size="panelPercentages[2]"
+              :min-size="sidePanelMinSize(showRightBuilder)"
+              class="arrange-panel min-w-78 overflow-hidden bg-background outline-none"
+            >
+              <AppBuilder v-if="showRightBuilder" />
+              <LinearControls
+                v-else-if="sidebarOnLeft && !isArrangeMode"
+                :ref="setRightLinearWorkflowRef"
+                :toast-to="bottomRightRef ?? undefined"
+              />
+              <div
+                v-else-if="activeTab"
+                v-coachmark="assetsPanelCoach"
+                class="h-full overflow-x-hidden border-l border-border/50"
+              >
+                <ExtensionSlot :extension="activeTab" />
+              </div>
+            </SplitterPanel>
+          </SplitterGroup>
+        </div>
+        <component
+          :is="DockedAgentPanel"
+          v-else-if="agentDocked"
+          :dock-side="agentDockSide"
+          :has-opaque-neighbor="true"
+        />
+      </template>
     </div>
   </div>
 </template>

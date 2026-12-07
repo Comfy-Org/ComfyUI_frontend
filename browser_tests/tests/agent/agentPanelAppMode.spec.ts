@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { TestIds } from '@e2e/fixtures/selectors'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
@@ -122,5 +123,90 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
     await comfyPage.appMode.toggleAppMode()
     await expect(dockedPanel).toBeVisible()
     await expect.poll(storedOpenState).toBe('true')
+  })
+
+  test.describe('with sidebar on the right', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.Sidebar.Location': 'right'
+      }
+    })
+
+    test('places the agent leftmost, resize handle facing content, and rail outermost right in app mode', async ({
+      agentPanel,
+      comfyPage
+    }) => {
+      test.setTimeout(30_000)
+
+      const page = comfyPage.page
+      const rail = page.getByTestId(TestIds.sidebar.toolbar)
+
+      await expect(agentPanel.openButton).toBeVisible()
+      await agentPanel.open()
+      await comfyPage.appMode.toggleAppMode()
+
+      await expect(agentPanel.root).toHaveCount(1)
+      await expect(agentPanel.root).toBeVisible()
+      await expect(agentPanel.dockedPanel).toHaveAttribute(
+        'data-dock-side',
+        'left'
+      )
+      await expect(agentPanel.resizeHandle).toHaveAttribute(
+        'data-handle-side',
+        'right'
+      )
+      await expect(agentPanel.dockedPanelShell).toHaveCSS(
+        'border-right-width',
+        '1px'
+      )
+      await expect(agentPanel.dockedPanelShell).toHaveCSS(
+        'border-left-width',
+        '0px'
+      )
+
+      await expect(async () => {
+        const viewport = page.viewportSize()
+        expect(viewport).not.toBeNull()
+
+        const [agentBox, handleBox, centerBox, railBox] = await Promise.all([
+          agentPanel.dockedPanel.boundingBox(),
+          agentPanel.resizeHandle.boundingBox(),
+          comfyPage.appMode.centerPanel.boundingBox(),
+          rail.boundingBox()
+        ])
+
+        expect(agentBox).not.toBeNull()
+        expect(handleBox).not.toBeNull()
+        expect(centerBox).not.toBeNull()
+        expect(railBox).not.toBeNull()
+
+        expect(agentBox!.x).toBeLessThanOrEqual(1)
+        expect(agentBox!.x + agentBox!.width).toBeLessThanOrEqual(
+          centerBox!.x + 1
+        )
+        expect(
+          Math.abs(
+            handleBox!.x + handleBox!.width - (agentBox!.x + agentBox!.width)
+          )
+        ).toBeLessThanOrEqual(2)
+        expect(handleBox!.x + handleBox!.width).toBeLessThanOrEqual(
+          centerBox!.x + 1
+        )
+        expect(centerBox!.x + centerBox!.width).toBeLessThanOrEqual(
+          railBox!.x + 1
+        )
+        expect(railBox!.x + railBox!.width).toBeGreaterThanOrEqual(
+          viewport!.width - 1
+        )
+      }).toPass({ timeout: 5_000 })
+
+      await comfyPage.appMode.toggleAppMode()
+      await expect(agentPanel.root).toHaveCount(1)
+      await expect(agentPanel.root).toBeVisible()
+      await expect(agentPanel.dockedPanelShell).toHaveCSS(
+        'border-right-width',
+        '0px'
+      )
+    })
   })
 })

@@ -1,6 +1,7 @@
-import { render, screen, within } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import type { DetachedWindowAPI } from 'happy-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAppModeStore } from '@/stores/appModeStore'
@@ -56,9 +57,12 @@ function leafStub(testId: string) {
 
 const baseStubs = {
   DockedAgentPanel: {
-    props: { hasOpaqueNeighbor: Boolean },
+    props: {
+      hasOpaqueNeighbor: Boolean,
+      dockSide: { type: String, default: 'right' }
+    },
     template:
-      '<div data-testid="docked-agent-panel" :data-has-opaque-neighbor="String(hasOpaqueNeighbor)" />'
+      '<div data-testid="docked-agent-panel" :data-has-opaque-neighbor="String(hasOpaqueNeighbor)" :data-dock-side="dockSide"><input aria-label="Agent draft" /></div>'
   },
   MobileDisplay: leafStub('mobile-display'),
   AppBuilder: leafStub('app-builder'),
@@ -134,13 +138,73 @@ describe('LinearView', () => {
     expect(screen.getByTestId('linear-preview')).toBeInTheDocument()
   })
 
-  it('hosts the docked agent panel after the center content', () => {
-    renderView()
+  it.for([
+    {
+      sidebarLocation: 'left' as const,
+      expectedDockSide: 'right',
+      agentBeforeWorkspace: false
+    },
+    {
+      sidebarLocation: 'right' as const,
+      expectedDockSide: 'left',
+      agentBeforeWorkspace: true
+    }
+  ])(
+    'orders and docks the agent panel opposite the $sidebarLocation sidebar',
+    ({ sidebarLocation, expectedDockSide, agentBeforeWorkspace }) => {
+      renderView({ sidebarLocation })
 
-    expectRenderedBefore(
-      screen.getByTestId('linear-preview'),
-      screen.getByTestId('docked-agent-panel')
-    )
+      const workspace = screen.getByTestId('linear-workspace-column')
+      const preview = screen.getByTestId('linear-preview')
+      const agentPanel = screen.getByTestId('docked-agent-panel')
+
+      expect(agentPanel).toHaveAttribute('data-dock-side', expectedDockSide)
+      expect(agentPanel).toHaveAttribute('data-has-opaque-neighbor', 'true')
+      if (agentBeforeWorkspace) {
+        expectRenderedBefore(agentPanel, workspace)
+        expectRenderedBefore(agentPanel, preview)
+      } else {
+        expectRenderedBefore(workspace, agentPanel)
+        expectRenderedBefore(preview, agentPanel)
+      }
+    }
+  )
+
+  it('reorders the agent panel and flips dock-side without remounting when the sidebar flips', async () => {
+    renderView({
+      sidebarLocation: 'left',
+      activeTab: sampleTab,
+      hasOutputs: true
+    })
+
+    const initialWorkspace = screen.getByTestId('linear-workspace-column')
+    const initialPanel = screen.getByTestId('docked-agent-panel')
+    const agentDraft = screen.getByRole('textbox', { name: 'Agent draft' })
+
+    await fireEvent.update(agentDraft, 'keep app-mode draft')
+
+    expect(initialPanel).toHaveAttribute('data-dock-side', 'right')
+    expectRenderedBefore(initialWorkspace, initialPanel)
+
+    useSettingStore().settingValues['Comfy.Sidebar.Location'] = 'right'
+    await nextTick()
+
+    expect(screen.getByTestId('docked-agent-panel')).toBe(initialPanel)
+    expect(screen.getByTestId('linear-workspace-column')).toBe(initialWorkspace)
+    expect(agentDraft).toHaveValue('keep app-mode draft')
+    expect(initialPanel).toHaveAttribute('data-dock-side', 'left')
+    expect(initialPanel).toHaveAttribute('data-has-opaque-neighbor', 'true')
+    expectRenderedBefore(initialPanel, initialWorkspace)
+
+    useSettingStore().settingValues['Comfy.Sidebar.Location'] = 'left'
+    await nextTick()
+
+    expect(screen.getByTestId('docked-agent-panel')).toBe(initialPanel)
+    expect(screen.getByTestId('linear-workspace-column')).toBe(initialWorkspace)
+    expect(agentDraft).toHaveValue('keep app-mode draft')
+    expect(initialPanel).toHaveAttribute('data-dock-side', 'right')
+    expect(initialPanel).toHaveAttribute('data-has-opaque-neighbor', 'true')
+    expectRenderedBefore(initialWorkspace, initialPanel)
   })
 
   it('shows the toolbar and puts the active tab before the controls for a left sidebar', () => {
