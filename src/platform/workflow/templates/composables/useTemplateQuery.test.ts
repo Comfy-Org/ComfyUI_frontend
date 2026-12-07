@@ -16,19 +16,28 @@ import type {
 
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',
-  fallBackToStatic: vi.fn()
+  fallBackToStatic: vi.fn(),
+  fallBackElsewhere: () => {}
 }))
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useCatalogTemplateSource'),
-  () => ({
-    useCatalogTemplateSource: () => ({
-      source: () => mocks.source,
-      fallBackToStatic: mocks.fallBackToStatic,
-      endpointUrl: '/api/v1/catalog/templates',
-      usageSource: 'comfy-cloud'
-    })
-  })
+  async () => {
+    const { shallowRef } = await import('vue')
+    const fallbacks = shallowRef(0)
+    mocks.fallBackElsewhere = () => {
+      mocks.source = 'static'
+      fallbacks.value += 1
+    }
+    return {
+      useCatalogTemplateSource: () => ({
+        source: () => (fallbacks.value >= 0 ? mocks.source : mocks.source),
+        fallBackToStatic: mocks.fallBackToStatic,
+        endpointUrl: '/api/v1/catalog/templates',
+        usageSource: 'comfy-cloud'
+      })
+    }
+  }
 )
 
 function item(name: string): CatalogTemplatesPage['items'][number] {
@@ -509,5 +518,79 @@ describe('useTemplateQuery', () => {
         ? state.value.page.facets
         : undefined
     ).toBeDefined()
+  })
+
+  it.for(['a first page', 'a next page'] as const)(
+    'drops %s in flight and moves to the static list when another screen falls back',
+    async (pending) => {
+      const signals: AbortSignal[] = []
+      vi.mocked(fetch).mockImplementation(
+        (_input, init) =>
+          new Promise<Response>(() => {
+            if (init?.signal) signals.push(init.signal)
+          })
+      )
+      if (pending === 'a next page')
+        vi.mocked(fetch).mockResolvedValueOnce(
+          Response.json(answer(['a'], 'cursor-1'))
+        )
+      const { state, loadMore } = start()
+      await vi.advanceTimersByTimeAsync(0)
+      if (pending === 'a next page') loadMore()
+      await nextTick()
+
+      mocks.fallBackElsewhere()
+      await nextTick()
+
+      expect(signals.at(-1)?.aborted).toBe(true)
+      expect(state.value).toEqual({
+        mode: 'browser',
+        reason: 'fallback_elsewhere'
+      })
+      expect(mocks.fallBackToStatic).not.toHaveBeenCalled()
+    }
+  )
+
+  it('aborts and sends nothing while paused, then resumes from the current inputs', async () => {
+    const signals: AbortSignal[] = []
+    vi.mocked(fetch).mockImplementation(async (_input, init) => {
+      if (init?.signal) signals.push(init.signal)
+      return Response.json(answer(['a']))
+    })
+    const filters = ref<Omit<TemplateQuery, 'q'>>({
+      category: 'all',
+      models: [],
+      tags: [],
+      runsOn: [],
+      sort: 'popular'
+    })
+    const searchText = ref('')
+    const paused = ref(false)
+    scope = effectScope()
+    scope.run(() => useTemplateQuery(filters, searchText, ref('en'), paused))
+    vi.mocked(fetch).mockImplementationOnce(
+      (_input, init) =>
+        new Promise<Response>(() => {
+          if (init?.signal) signals.push(init.signal)
+        })
+    )
+    filters.value = { ...filters.value, category: 'foundation-video' }
+    await nextTick()
+
+    paused.value = true
+    await nextTick()
+    expect(signals.at(-1)?.aborted).toBe(true)
+    vi.mocked(fetch).mockClear()
+    searchText.value = 'flux'
+    filters.value = { ...filters.value, category: 'extension-my-pack' }
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetch).not.toHaveBeenCalled()
+
+    filters.value = { ...filters.value, category: 'foundation-image' }
+    paused.value = false
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(requestedQueries().at(-1)).toContain('category=foundation-image')
+    expect(requestedQueries().at(-1)).toContain('q=flux')
   })
 })

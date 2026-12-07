@@ -25,15 +25,28 @@ vi.mock(
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
-const apiMocks = vi.hoisted(() => ({
-  getCoreWorkflowTemplates: vi.fn(async (): Promise<unknown[]> => [])
-}))
+const apiMocks = vi.hoisted(() => {
+  const getCoreWorkflowTemplates = vi.fn(
+    async (_locale?: string): Promise<unknown[]> => []
+  )
+  return {
+    getCoreWorkflowTemplates,
+    fetchCoreWorkflowTemplates: vi.fn(
+      async (
+        locale?: string
+      ): Promise<
+        { ok: true; templates: unknown[] } | { ok: false; error: unknown }
+      > => ({ ok: true, templates: await getCoreWorkflowTemplates(locale) })
+    )
+  }
+})
 
 vi.mock<unknown>(import('@/scripts/api'), () => ({
   api: {
     fileURL: (route: string) => `https://cloud.example${route}`,
     getWorkflowTemplates: async () => ({}),
-    getCoreWorkflowTemplates: apiMocks.getCoreWorkflowTemplates
+    getCoreWorkflowTemplates: apiMocks.getCoreWorkflowTemplates,
+    fetchCoreWorkflowTemplates: apiMocks.fetchCoreWorkflowTemplates
   }
 }))
 
@@ -254,18 +267,22 @@ describe('workflowTemplatesStore templates by name', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('reports a static index load that throws, and tries again on the next open', async () => {
+  it('reports a static index request that does not load, and tries again on the next open', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockImplementation(async () => Response.json({}))
     const store = useWorkflowTemplatesStore()
     await store.loadWorkflowTemplates()
     sourceMocks.source = 'static'
-    apiMocks.getCoreWorkflowTemplates.mockRejectedValueOnce(new Error('down'))
+    const down = new Error('Network Error')
+    apiMocks.fetchCoreWorkflowTemplates.mockResolvedValueOnce({
+      ok: false,
+      error: down
+    })
 
     await store.loadStaticTemplates()
 
     expect(reportError).toHaveBeenCalledWith(
-      expect.any(Error),
+      down,
       expect.objectContaining({ errorType: 'failure_loading_static_templates' })
     )
     apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
