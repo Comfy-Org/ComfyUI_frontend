@@ -276,15 +276,19 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>]-<NNNN>-descriptive-title.md`: at mos
 - NEVER circumvent quality checks
 - NEVER add code comments. No `//` lines, no `/* */` blocks, no Vue or HTML
   `<!-- -->` comments, in source, tests, or stories.
-  - That includes JSDoc, even on an exported API.
-  - The only exception is a machine instruction with no prose after it:
+  - That includes JSDoc, except on an exported symbol in a file the
+    `@comfyorg/comfyui-frontend-types` entry reaches. Extension authors read
+    that JSDoc, so `comfy/no-comments` exempts it; keep it only for a contract
+    the name and type cannot show, and keep `@deprecated` replacement pointers
+    and `@internal` there (see ADR DEVEX-LINT-0132).
+  - The other exception is a machine instruction with no prose after it:
     `oxlint-disable-next-line`, `@ts-expect-error`, `fallow-ignore`,
     `@vitest-environment`, `@deprecated`, `// falls through`, and the others
     `comfy/no-comments` accepts. The suppression rules above govern them.
     A licence that must ship with copied code stays as a `/*!` comment;
     attribution goes in `THIRD_PARTY_NOTICES.md`.
   - `comfy/no-comments` (oxlint) and `template-comments/no-template-comments`
-    (ESLint) enforce this. The comments that remain are counted in
+    (ESLint) enforce this. The other comments that remain are counted in
     `oxlint-suppressions.json`; never raise those counts. Use the
     `delete-comment` skill to purge an area.
   - Rationale, history, ticket links, workarounds, TODOs, and "why" belong in
