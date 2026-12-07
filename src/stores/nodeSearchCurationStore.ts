@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { z } from 'zod'
@@ -26,7 +27,7 @@ const zNodeSearchCuration = z.object({
 })
 
 function normalizeQuery(query: string): string {
-  return query.trim().toLocaleLowerCase().replace(/\s+/g, ' ')
+  return query.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
 export const useNodeSearchCurationStore = defineStore(
@@ -34,8 +35,17 @@ export const useNodeSearchCurationStore = defineStore(
   () => {
     const curation = ref(zNodeSearchCuration.parse(shippedCuration))
 
-    function setCuration(raw: unknown) {
-      curation.value = zNodeSearchCuration.parse(raw)
+    function setCuration(raw: unknown): boolean {
+      const parsed = zNodeSearchCuration.safeParse(raw)
+      if (!parsed.success) {
+        reportError(parsed.error, {
+          errorType: 'invalid_node_search_curation',
+          surface: 'graph'
+        })
+        return false
+      }
+      curation.value = parsed.data
+      return true
     }
 
     function getTierShift(nodeName: string): number {

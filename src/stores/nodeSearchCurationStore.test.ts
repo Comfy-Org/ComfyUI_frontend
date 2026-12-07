@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it } from 'vitest'
 
 import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
@@ -19,15 +20,16 @@ describe('useNodeSearchCurationStore', () => {
 
   it('rejects invalid curation and keeps the previous one', () => {
     const store = useNodeSearchCurationStore()
-    store.setCuration({ nodes: { A: { tierShift: 1 } } })
+    expect(store.setCuration({ nodes: { A: { tierShift: 1 } } })).toBe(true)
 
-    expect(() =>
-      store.setCuration({ nodes: { A: { tierShift: 10 } } })
-    ).toThrow()
-    expect(() =>
-      store.setCuration({ nodes: { A: { tierShift: 1.5 } } })
-    ).toThrow()
+    expect(store.setCuration({ nodes: { A: { tierShift: 10 } } })).toBe(false)
+    expect(store.setCuration({ nodes: { A: { tierShift: 1.5 } } })).toBe(false)
     expect(store.getTierShift('A')).toBe(1)
+    expect(reportError).toHaveBeenCalledTimes(2)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'invalid_node_search_curation' })
+    )
   })
 
   it('matches pins on normalized queries', () => {
@@ -40,6 +42,7 @@ describe('useNodeSearchCurationStore', () => {
     })
 
     expect(store.getPinnedNodeNames('  gpt   IMAGE ')).toEqual(['B', 'A'])
+    expect(store.getPinnedNodeNames('GPT IMAGE')).toEqual(['B', 'A'])
     expect(store.getPinnedNodeNames('gpt')).toEqual([])
     expect(store.getPinnedNodeNames('')).toEqual([])
   })

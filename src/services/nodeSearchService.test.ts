@@ -330,6 +330,35 @@ describe('node search curation', () => {
     )
   })
 
+  it('keeps a wildcard-matching pin ahead of strict matches under a limit', () => {
+    useNodeSearchCurationStore().setCuration({
+      pins: [{ query: 'gpt image', nodes: ['AnyOutputNode'] }]
+    })
+    const overridesList: Partial<ComfyNodeDef>[] = [
+      { name: 'ImageNode', display_name: 'GPT Image', output: ['IMAGE'] },
+      { name: 'AnyOutputNode', display_name: 'Any Output', output: ['*'] }
+    ]
+    const service = new NodeSearchService(
+      overridesList.map(
+        (overrides) =>
+          new ComfyNodeDefImpl({
+            name: '',
+            display_name: '',
+            description: '',
+            python_module: 'nodes',
+            category: 'test',
+            output_node: false,
+            ...overrides
+          })
+      )
+    )
+    const imageOutput = { filterDef: service.outputTypeFilter, value: 'IMAGE' }
+
+    expect(
+      names(service.searchNode('gpt image', [imageOutput], { limit: 1 }))
+    ).toEqual(['AnyOutputNode'])
+  })
+
   it('ignores pinned nodes that are not available', () => {
     useNodeSearchCurationStore().setCuration({
       pins: [{ query: 'gpt image', nodes: ['NotInstalled'] }]

@@ -5,6 +5,20 @@ import { useNodeSearchCurationStore } from '@/stores/nodeSearchCurationStore'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
 
+function leadWithPins(
+  pinnedNames: string[],
+  nodes: ComfyNodeDefImpl[]
+): ComfyNodeDefImpl[] {
+  if (pinnedNames.length === 0) return nodes
+  const pinned = new Set(pinnedNames)
+  const byName = new Map(nodes.map((node) => [node.name, node]))
+  const leading = [...pinned].flatMap((name) => {
+    const node = byName.get(name)
+    return node ? [node] : []
+  })
+  return [...leading, ...nodes.filter((node) => !pinned.has(node.name))]
+}
+
 export class NodeSearchService {
   public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
   public readonly inputTypeFilter: FuseFilter<ComfyNodeDefImpl>
@@ -74,8 +88,9 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.applyPins(
-      query,
+    const pinnedNames = useNodeSearchCurationStore().getPinnedNodeNames(query)
+    const matchedNodes = this.admitPins(
+      pinnedNames,
       this.nodeFuseSearch.search(query)
     )
 
@@ -99,26 +114,19 @@ export class NodeSearchService {
       )
     }
 
-    return options?.limit ? results.slice(0, options.limit) : results
+    const ordered = leadWithPins(pinnedNames, results)
+    return options?.limit ? ordered.slice(0, options.limit) : ordered
   }
 
-  private applyPins(
-    query: string,
+  private admitPins(
+    pinnedNames: string[],
     matchedNodes: ComfyNodeDefImpl[]
   ): ComfyNodeDefImpl[] {
-    const pinnedNames = new Set(
-      useNodeSearchCurationStore().getPinnedNodeNames(query)
+    const matchedNames = new Set(matchedNodes.map((node) => node.name))
+    const unmatchedPins = this.nodeFuseSearch.data.filter(
+      (node) => pinnedNames.includes(node.name) && !matchedNames.has(node.name)
     )
-    if (pinnedNames.size === 0) return matchedNodes
-
-    const pinned = [...pinnedNames].flatMap((name) => {
-      const node = this.nodeFuseSearch.data.find((n) => n.name === name)
-      return node ? [node] : []
-    })
-    return [
-      ...pinned,
-      ...matchedNodes.filter((node) => !pinnedNames.has(node.name))
-    ]
+    return [...matchedNodes, ...unmatchedPins]
   }
 
   get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {
