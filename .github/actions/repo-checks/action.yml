@@ -11,7 +11,7 @@ runs:
   steps:
     - name: Check source text for raw NUL bytes
       shell: bash
-      run: pnpm exec tsx scripts/check-text-encoding.ts --all
+      run: pnpm exec tsx scripts/check-text-encoding.ts
 
     - name: Reject circular imports
       shell: bash

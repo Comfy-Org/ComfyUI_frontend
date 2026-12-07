@@ -2,7 +2,6 @@ import { isUtf8 } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { extname } from 'node:path'
-import { parseArgs } from 'node:util'
 
 import { isMainModule } from '@comfyorg/ci/isMainModule'
 
@@ -89,24 +88,6 @@ function gitTextPaths(args: readonly string[]): string[] {
     })
 }
 
-function readStagedBytes(path: string): Uint8Array {
-  return execFileSync('git', ['show', `:0:${path}`], {
-    maxBuffer: Number.MAX_SAFE_INTEGER,
-    stdio: 'pipe'
-  })
-}
-
-function stagedOffences(): NulByteOffence[] {
-  return gitTextPaths([
-    'diff',
-    '--cached',
-    '--name-only',
-    '--diff-filter=ACMRT'
-  ])
-    .map((path) => findNulByte(path, readStagedBytes(path)))
-    .filter((offence) => offence !== undefined)
-}
-
 function trackedOffences(): NulByteOffence[] {
   return gitTextPaths(['ls-files'])
     .filter((path) => statSync(path, { throwIfNoEntry: false })?.isFile())
@@ -116,10 +97,7 @@ function trackedOffences(): NulByteOffence[] {
 
 if (isMainModule(import.meta.url)) {
   try {
-    const { all } = parseArgs({
-      options: { all: { type: 'boolean', default: false } }
-    }).values
-    const offences = all ? trackedOffences() : stagedOffences()
+    const offences = trackedOffences()
     if (offences.length) {
       process.stderr.write(`${formatOffences(offences)}\n`)
       process.exit(1)

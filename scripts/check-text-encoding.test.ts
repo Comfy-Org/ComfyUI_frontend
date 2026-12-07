@@ -116,8 +116,8 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     writeFileSync(absolute, contents)
   }
 
-  function run(args: readonly string[] = [], env: NodeJS.ProcessEnv = {}) {
-    return spawnSync(tsxPath, [scriptPath, ...args], {
+  function run(env: NodeJS.ProcessEnv = {}) {
+    return spawnSync(tsxPath, [scriptPath], {
       cwd: repo,
       encoding: 'utf8',
       env: { ...gitEnv, ...env }
@@ -140,41 +140,15 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     git('add', '.')
 
     expect(run().status).toBe(0)
-    expect(run(['--all']).status).toBe(0)
   })
 
-  it('judges the staged bytes, not the worktree copy', () => {
-    write('src/a.ts', `const sep = '${NUL}'\n`)
-    git('add', 'src/a.ts')
-    write('src/a.ts', "const sep = '\\u0000'\n")
-
-    const { status, stderr } = run()
-
-    expect(status).toBe(1)
-    expect(stderr).toContain('byte 0x00')
-    expect(stderr).toContain('src/a.ts:1')
-  })
-
-  it('reads a staged path beginning with the index-stage syntax', () => {
-    write('0:a.ts', `const sep = '${NUL}'\n`)
-    write('a.ts', "const sep = '\\u0000'\n")
-    git('add', '0:a.ts', 'a.ts')
-
-    const { status, stderr } = run()
-
-    expect(status).toBe(1)
-    expect(stderr).toContain('byte 0x00')
-    expect(stderr).toContain('0:a.ts:1')
-  })
-
-  it('judges an unstaged NUL under --all but not in a commit', () => {
+  it('checks the current bytes of a tracked file', () => {
     write('src/a.ts', "const sep = '\\u0000'\n")
     git('add', 'src/a.ts')
     git('commit', '--quiet', '-m', 'clean')
     write('src/a.ts', `const sep = '${NUL}'\n`)
 
-    expect(run().status).toBe(0)
-    expect(run(['--all']).stderr).toContain('src/a.ts:1')
+    expect(run().stderr).toContain('src/a.ts:1')
   })
 
   it('passes deleted files: staged for removal, or gone from the worktree', () => {
@@ -186,32 +160,19 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     rmSync(join(repo, 'src/worktree-removal.ts'))
 
     expect(run()).toMatchObject({ status: 0, stderr: '' })
-    expect(run(['--all'])).toMatchObject({ status: 0, stderr: '' })
-  })
-
-  it('rejects an unknown flag rather than falling back to staged mode', () => {
-    expect(run(['--al']).status).toBe(1)
   })
 
   it('checks a non-ASCII path git would quote', () => {
     write('src/review-é.ts', `const sep = '${NUL}'\n`)
     git('add', '.')
 
-    const staged = run()
-    expect(staged.status).toBe(1)
-    expect(staged.stderr).toContain('byte 0x00')
-    expect(staged.stderr).toContain('src/review-é.ts:1')
-
-    const all = run(['--all'])
+    const all = run()
     expect(all.status).toBe(1)
     expect(all.stderr).toContain('byte 0x00')
     expect(all.stderr).toContain('src/review-é.ts:1')
   })
 
-  it.for([
-    { mode: 'staged', args: [] },
-    { mode: 'tracked', args: ['--all'] }
-  ])('reports an undecodable source path in $mode mode', ({ args }) => {
+  it('reports an undecodable source path', () => {
     const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
       cwd: repo,
       encoding: 'utf8',
@@ -224,7 +185,7 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
       input: Buffer.from(`100644 ${blob}\treview-é.ts${NUL}`, 'latin1')
     })
 
-    const result = run(args)
+    const result = run()
     expect(result.status).toBe(1)
     expect(result.stderr).toContain(
       'Source path is not valid UTF-8: "review-\\351.ts"'
@@ -235,39 +196,17 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     write('src/split\nname.ts', `const sep = '${NUL}'\n`)
     git('add', '.')
 
-    const staged = run()
-    expect(staged.status).toBe(1)
-    expect(staged.stderr).toContain('byte 0x00')
-    expect(staged.stderr).toContain('src/split\nname.ts:1')
-
-    const all = run(['--all'])
+    const all = run()
     expect(all.status).toBe(1)
     expect(all.stderr).toContain('byte 0x00')
     expect(all.stderr).toContain('src/split\nname.ts:1')
-  })
-
-  it('fails rather than skipping a staged blob git cannot read', () => {
-    write('src/a.ts', 'const a = 1\n')
-    git('add', 'src/a.ts')
-    const blob = execFileSync('git', ['rev-parse', ':0:src/a.ts'], {
-      cwd: repo,
-      encoding: 'utf8',
-      env: gitEnv
-    }).trim()
-    rmSync(join(repo, '.git', 'objects', blob.slice(0, 2), blob.slice(2)))
-
-    const { status, stderr } = run()
-
-    expect(status).toBe(1)
-    expect(stderr).toContain('bad object :0:src/a.ts')
   })
 
   it('fails outside a repository rather than passing vacuously', () => {
     rmSync(join(repo, '.git'), { recursive: true, force: true })
     const env = { GIT_CEILING_DIRECTORIES: dirname(repo) }
 
-    expect(run([], env).status).toBe(1)
-    const all = run(['--all'], env)
+    const all = run(env)
     expect(all.status).toBe(1)
     expect(all.stderr).toContain('not a git repository')
   })
