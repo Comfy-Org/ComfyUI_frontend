@@ -3,7 +3,6 @@ import {
   createTimeoutSignal
 } from '@comfyorg/api-client/abortSignal'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetInfo } from '@comfyorg/ingest-types'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
@@ -125,17 +124,6 @@ export function signUpPath(shareId: string): string {
   return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(sharePath(shareId)))}`
 }
 
-export function opensAsAppForGuest(
-  workflow: ComfyWorkflowJSON,
-  {
-    narrowScreen,
-    returningGuest = false
-  }: { narrowScreen: boolean; returningGuest?: boolean }
-): boolean {
-  if (!(isSignedOutPreview() || returningGuest) || !narrowScreen) return false
-  return (workflow.extra?.linearData?.outputs?.length ?? 0) > 0
-}
-
 function leaveGuestViewFor(path: (shareId: string) => string): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
@@ -151,6 +139,10 @@ export function leaveForSignUp(): boolean {
 
 export function leaveForSignedInShare(): boolean {
   return leaveGuestViewFor(sharePath)
+}
+
+export function guestReturnPending(): boolean {
+  return safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== null
 }
 
 export function takeGuestReturn(shareId: string): boolean {

@@ -28,6 +28,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { promptRenameWidget } from '@/utils/widgetUtil'
+import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 interface WidgetEntry {
   key: string
@@ -38,9 +39,16 @@ interface WidgetEntry {
   description?: string
 }
 
-const { mobile = false, builderMode = false } = defineProps<{
+const {
+  mobile = false,
+  builderMode = false,
+  inputs,
+  hideActions = false
+} = defineProps<{
   mobile?: boolean
   builderMode?: boolean
+  inputs?: LinearInput[]
+  hideActions?: boolean
 }>()
 
 const { t } = useI18n()
@@ -58,7 +66,9 @@ const { onPointerDown, onPointerUp } = useAppModeWidgetResizing(
 provide(HideLayoutFieldKey, true)
 provide(WidgetHeightKey, mobile ? 'h-10' : 'h-7')
 
-const resolvedInputs = useResolvedSelectedInputs()
+const resolvedInputs = useResolvedSelectedInputs(
+  inputs ? () => inputs : undefined
+)
 
 function ensureSelectedWidgetState(
   widgetId: WidgetId,
@@ -194,6 +204,7 @@ defineExpose({ handleDragDrop })
       </span>
       <div v-else class="flex-1" />
       <Menu
+        v-if="!hideActions"
         :class="cn('shrink-0', builderMode && 'pointer-events-auto')"
         :items="[
           {

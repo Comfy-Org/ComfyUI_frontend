@@ -194,6 +194,11 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
+import {
+  releaseSplash,
+  splashHeldForLanding
+} from '@/platform/cloud/signedOutPreview/landingSplash'
+import { whenLandingSettled } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -690,11 +695,19 @@ onMounted(async () => {
   } finally {
     if (!disposed) {
       workflowStore.markTabsRestored()
+      if (bootstrapOutcome !== 'completed') releaseSplash()
       finishStartup(bootstrapOutcome, startupError)
     }
   }
-  const sharedStatus =
-    await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
+  let sharedStatus: Awaited<
+    ReturnType<typeof workflowPersistence.loadSharedWorkflowFromUrlIfPresent>
+  >
+  try {
+    sharedStatus =
+      await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
+  } finally {
+    if (splashHeldForLanding()) void whenLandingSettled().then(releaseSplash)
+  }
 
   await runUrlActionLoaders()
 

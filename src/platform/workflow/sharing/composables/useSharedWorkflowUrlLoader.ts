@@ -1,5 +1,4 @@
 import { useToast } from '@/components/ui/toast/toastStore'
-import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -20,10 +19,11 @@ import { useWorkflowShareService } from '@/platform/workflow/sharing/services/wo
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 import {
   isSignedOutPreview,
-  opensAsAppForGuest,
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { releaseSplash } from '@/platform/cloud/signedOutPreview/landingSplash'
+import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -55,7 +55,6 @@ export function useSharedWorkflowUrlLoader() {
   const templateSelectorDialog = useWorkflowTemplateSelectorDialog()
   const { isLoggedIn } = useCurrentUser()
   const { mode, isAppMode, setMode } = useAppMode()
-  const narrowScreen = useBreakpoints(breakpointsTailwind).smaller('md')
   const SHARE_NAMESPACE = PRESERVED_QUERY_NAMESPACES.SHARE
 
   async function ensureShareQueryFromIntent() {
@@ -93,6 +92,7 @@ export function useSharedWorkflowUrlLoader() {
       })
     }
 
+    releaseSplash()
     return new Promise<DialogResult>((resolve) => {
       dialogService.showLayoutDialog({
         key: OPEN_SHARED_WORKFLOW_DIALOG_KEY,
@@ -226,10 +226,7 @@ export function useSharedWorkflowUrlLoader() {
         )
         if (
           loaded !== false &&
-          opensAsAppForGuest(payload.workflowJson, {
-            narrowScreen: narrowScreen.value,
-            returningGuest
-          })
+          openSharedAppLanding(payload, { returningGuest })
         )
           setMode('app')
       } catch (error) {

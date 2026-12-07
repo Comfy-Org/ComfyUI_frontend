@@ -24,6 +24,7 @@ import {
   createDevAgentConfig,
   devServerAgentRoutes
 } from './build/devAgentConfig.ts'
+import { devCatalogProxy } from './build/devCatalogProxy.ts'
 import { comfyAPIPlugin } from './build/plugins/comfyAPIPlugin.ts'
 import { vueDevtoolsKitStub } from './build/plugins/vueDevtoolsKitStub.ts'
 import {
@@ -454,6 +455,8 @@ export default defineConfig({
       ]
     },
     proxy: {
+      ...devCatalogProxy(process.env),
+
       '/internal': {
         target: DEV_SERVER_COMFYUI_URL,
         ...backendProxyConfig
