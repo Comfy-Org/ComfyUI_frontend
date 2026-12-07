@@ -3,6 +3,11 @@ import fs from 'node:fs'
 import type { TestInfo } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import {
+  autogrowBeforeGroupSlot,
+  linkInputsOnly,
+  toLegacyFormat
+} from '@e2e/fixtures/data/nodeTemplatesOlderInputLayouts'
 import { nodeTemplatesFixture as test } from '@e2e/fixtures/nodeTemplatesFixture'
 
 type NodeMode = 'vue' | 'litegraph'
@@ -87,6 +92,54 @@ test.describe('Node Templates', { tag: ['@canvas'] }, () => {
 
   test.describe('Litegraph nodes', () => {
     defineNodeTemplatesTests('litegraph')
+  })
+
+  test.describe('Templates saved under an older input layout', () => {
+    for (const { layout, items, target, expected } of [
+      {
+        layout: 'autogrow group without its own slot',
+        items: autogrowBeforeGroupSlot,
+        target: 'Template batch',
+        expected: {
+          'images.image0': 'First image',
+          'images.image1': 'Second image'
+        }
+      },
+      {
+        layout: 'link inputs only, before widget inputs',
+        items: linkInputsOnly,
+        target: 'Template sampler',
+        expected: {
+          model: 'Template checkpoint',
+          positive: 'Template prompt',
+          latent_image: 'Template latent'
+        }
+      },
+      {
+        layout: 'legacy format, link inputs only',
+        items: toLegacyFormat(linkInputsOnly),
+        target: 'Template sampler',
+        expected: {
+          model: 'Template checkpoint',
+          positive: 'Template prompt',
+          latent_image: 'Template latent'
+        }
+      }
+    ]) {
+      test.describe(layout, () => {
+        test.use({ storedTemplates: [{ name: layout, items }] })
+
+        test('reconnects every link to its named input', async ({
+          nodeTemplates
+        }) => {
+          await nodeTemplates.insertTemplate(layout)
+
+          await expect
+            .poll(() => nodeTemplates.linkedInputOrigins(target))
+            .toEqual(expected)
+        })
+      })
+    }
   })
 
   // Import/Export are dialog-only flows unaffected by node rendering mode;

@@ -12,6 +12,7 @@ import { api } from '@/scripts/api'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
+import { isCloud } from '@/platform/distribution/types'
 
 const BYTES_PER_MB = 1024 * 1024
 
@@ -157,7 +158,26 @@ export const useNodeImageUpload = (
     fileFilter,
     onReject: options.onReject,
     onDrop: handleUploadBatch,
-    onResultItemDrop: (item) => onUploadComplete([item])
+    async onResultItemDrop(item, uploadFromUri) {
+      if (isCloud && item.type === 'temp' && item.filename) {
+        const query = new URLSearchParams({
+          filename: item.filename,
+          subfolder: item.subfolder ?? '',
+          type: item.type
+        })
+        const response = await api
+          .fetchApi(`/view?${query}`)
+          .catch(() => undefined)
+        void response?.body?.cancel().catch(() => {})
+        if (response?.status === 404 || response?.status === 410) {
+          if (!(await uploadFromUri())) {
+            useToast().warning(t('toastMessages.assetDropFailed'))
+          }
+          return
+        }
+      }
+      onUploadComplete([item])
+    }
   })
 
   // Handle paste
