@@ -5,7 +5,7 @@
       <DialogContent
         v-if="asset"
         maximized
-        class="gap-3 border-0 bg-[#090909] p-4 text-white"
+        class="gap-3 border-0 bg-charcoal-950 p-4 text-white"
         data-testid="asset-details-modal"
         @keydown="onKeydown"
       >

@@ -6,44 +6,12 @@
     v-bind="$attrs"
   >
     <template #alt-title>
-      <div
-        v-if="isInFolderView"
-        class="flex w-full items-center justify-between gap-2"
-      >
-        <div class="flex min-w-0 flex-1 items-center gap-2">
-          <Button
-            :tooltip="$t('sideToolbar.backToAssets')"
-            tooltip-side="bottom"
-            variant="textonly"
-            size="icon"
-            type="button"
-            class="shrink-0"
-            :aria-label="$t('sideToolbar.backToAssets')"
-            @click="exitFolderView"
-          >
-            <i class="icon-[lucide--arrow-left]" />
-          </Button>
-          <span class="shrink-0 font-bold">
-            {{ $t('assetBrowser.jobId') }}:
-          </span>
-          <span class="min-w-0 truncate text-sm">{{ folderJobId }}</span>
-          <Button
-            :tooltip="$t('g.copyJobId')"
-            tooltip-side="bottom"
-            variant="textonly"
-            size="icon"
-            type="button"
-            class="shrink-0"
-            :aria-label="$t('g.copyJobId')"
-            @click="copyFolderJobId"
-          >
-            <i class="icon-[lucide--copy]" />
-          </Button>
-        </div>
-        <div class="shrink-0">
-          <span>{{ formattedExecutionTime }}</span>
-        </div>
-      </div>
+      <AssetsSidebarFolderHeader
+        v-if="folderJobId"
+        :job-id="folderJobId"
+        :execution-time-in-seconds="folderExecutionTime"
+        @back="exitFolderView"
+      />
     </template>
     <template #header>
       <div v-if="!isInFolderView" class="overflow-x-auto px-4 pt-2 pb-px">
@@ -100,9 +68,7 @@
         >
           <AssetsSidebarListView
             v-if="isListView"
-            :asset-items="
-              isInFolderView ? listViewAssetItems : pagedListViewAssets
-            "
+            :asset-items="shownListViewAssets"
             :is-selected
             :selectable-assets="listViewSelectableAssets"
             :is-stack-expanded="isListViewStackExpanded"
@@ -113,7 +79,7 @@
           />
           <div v-else class="size-full">
             <AssetsSidebarGridView
-              :assets="isInFolderView ? filteredAssets : pagedFilteredAssets"
+              :assets="shownGridAssets"
               :is-selected
               :show-output-count
               :get-output-count
@@ -183,6 +149,7 @@ import { useI18n } from 'vue-i18n'
 
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
+import AssetsSidebarFolderHeader from '@/platform/assets/components/sidebar/AssetsSidebarFolderHeader.vue'
 import AssetsSidebarGridView from '@/platform/assets/components/sidebar/AssetsSidebarGridView.vue'
 import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
@@ -190,7 +157,6 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
-import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
@@ -219,10 +185,9 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
-import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
-  resolveAssetViewer
+  isHostedInDetailsModal
 } from '@/platform/assets/utils/assetViewer'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
@@ -232,7 +197,6 @@ import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import {
-  formatDuration,
   getMediaTypeFromFilename,
   isPreviewableMediaType
 } from '@/utils/formatUtil'
@@ -303,6 +267,8 @@ const shouldShowDeleteButton = computed(
   () => activeTab.value !== 'input' || flags.assetDeletionEnabled
 )
 
+const toast = useToast()
+
 const showOutputCount = (item: AssetItem): boolean => {
   if (activeTab.value !== 'output' || isInFolderView.value) {
     return false
@@ -310,12 +276,6 @@ const showOutputCount = (item: AssetItem): boolean => {
   return getOutputCount(item) > 1
 }
 
-const formattedExecutionTime = computed(() => {
-  if (!folderExecutionTime.value) return ''
-  return formatDuration(folderExecutionTime.value * 1000)
-})
-
-const toast = useToast()
 const assetsStore = useAssetsStore()
 
 // Asset selection
@@ -404,11 +364,15 @@ const {
 } = useOutputStacks({
   assets: filteredAssets
 })
-const pagedListViewAssets = computed(
-  () => new WrappedList(currentAssets.value, () => listViewAssetItems.value)
+const shownListViewAssets = computed(() =>
+  isInFolderView.value
+    ? listViewAssetItems.value
+    : new WrappedList(currentAssets.value, () => listViewAssetItems.value)
 )
-const pagedFilteredAssets = computed(
-  () => new WrappedList(currentAssets.value, () => filteredAssets.value)
+const shownGridAssets = computed(() =>
+  isInFolderView.value
+    ? filteredAssets.value
+    : new WrappedList(currentAssets.value, () => filteredAssets.value)
 )
 
 const visibleAssets = computed(() => {
@@ -478,19 +442,8 @@ const galleryItems = computed<AugmentedResultItem[]>(() =>
   previewableVisibleAssets.value.map(assetToResultItem)
 )
 
-/** The viewers the details modal hosts; other types keep their own dialog. */
-const DETAILS_MODAL_VIEWERS: readonly AssetViewerKind[] = [
-  'image',
-  'video',
-  'audio',
-  'text'
-]
-
 function opensInDetailsModal(asset: AssetItem): boolean {
-  return (
-    flags.assetManagementEnabled &&
-    DETAILS_MODAL_VIEWERS.includes(resolveAssetViewer(asset))
-  )
+  return flags.assetManagementEnabled && isHostedInDetailsModal(asset)
 }
 
 const detailsAssets = computed(() =>
@@ -743,22 +696,6 @@ const handleDeselectAll = () => {
 const handleEmptySpaceClick = () => {
   if (hasSelection.value) {
     clearSelection()
-  }
-}
-
-const copyFolderJobId = async () => {
-  if (folderJobId.value) {
-    try {
-      await navigator.clipboard.writeText(folderJobId.value)
-      toast.success(t('mediaAsset.jobIdToast.copied'), {
-        description: t('mediaAsset.jobIdToast.jobIdCopied'),
-        duration: 2000
-      })
-    } catch (error) {
-      toast.error(t('mediaAsset.jobIdToast.error'), {
-        description: t('mediaAsset.jobIdToast.jobIdCopyFailed')
-      })
-    }
   }
 }
 

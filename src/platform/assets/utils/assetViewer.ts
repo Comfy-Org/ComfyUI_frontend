@@ -29,6 +29,18 @@ export function resolveAssetViewer(
   return mediaType
 }
 
+const DETAILS_MODAL_VIEWERS: readonly AssetViewerKind[] = [
+  'image',
+  'video',
+  'audio',
+  'text'
+]
+
+/** Whether the details modal shows this asset; other types keep their own dialog. */
+export function isHostedInDetailsModal(asset: Pick<AssetItem, 'name'>) {
+  return DETAILS_MODAL_VIEWERS.includes(resolveAssetViewer(asset))
+}
+
 /** The asset in the shape the queue's result viewers take. */
 export function assetToResultItem(asset: AssetItem): AugmentedResultItem {
   const mediaType = getMediaTypeFromFilename(asset.name)
