@@ -4596,7 +4596,7 @@
       "missingModels": "{count} missing model | {count} missing models",
       "more": "+{count} more",
       "showLess": "Show less",
-      "createCustomBuild": "Create a Custom Build",
+      "createCustomBuild": "Create Custom Build",
       "switchBody": "Comfy Cloud is missing these. Switch to a deployment that has them and keep working from there.",
       "switch": "Switch"
     },
@@ -4634,8 +4634,8 @@
     "linkWorkspaceRefused": "Couldn't switch to that workspace. You're still in {workspaceName}.",
     "lookupUnavailable": "Could not check which deployment this editor runs on.",
     "lookupUnavailableDetail": "The models shown are Comfy Cloud's. Reload to try again.",
-    "compatibleEnvironments": "Compatible environments",
-    "incompatibleEnvironments": "Incompatible environments",
+    "compatibleEnvironments": "Compatible deployments",
+    "incompatibleEnvironments": "Incompatible deployments",
     "missingNodesNamed": "{deployment} cannot run this workflow. It is missing {nodes}.",
     "notCheckedNamed": "Could not check whether {deployment} can run this workflow.",
     "reason": {
@@ -5827,6 +5827,8 @@
     "setUpCustomDeployment": "Set up a Custom Build",
     "addToBuild": "Add these to {build}, then deploy a new version.",
     "addToDeploymentBuild": "Add these to {deployment}'s build on Platform, then deploy a new version.",
+    "addModelsToBuild": "Add these models to {build}.",
+    "addModelsToDeploymentBuild": "Add these models to {deployment}'s build.",
     "editBuildOnPlatform": "Edit build on Platform",
     "addMissingItems": "Add missing items to Build",
     "buildingVersion": "Building v{version}",
