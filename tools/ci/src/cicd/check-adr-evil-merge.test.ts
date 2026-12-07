@@ -102,6 +102,8 @@ describe('check-adr-evil-merge', () => {
     expectSilentPass(runScript(dir, 'HEAD~2', mainDrift))
     const merge = git('rev-parse', 'HEAD').trim()
     expectSilentPass(runScript(dir, merge))
+    write(dir, 'src/after-merge.ts', 'export {}\n')
+    commitAll(git, 'ordinary commit after merge')
     const result = runScript(dir, mainDrift)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('docs/adr/TOPIC-0003-evil.md')
