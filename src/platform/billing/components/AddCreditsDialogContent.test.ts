@@ -56,6 +56,7 @@ import type { watchForTopupBalanceUpdate } from '@/platform/billing/composables/
 import type { issueLocalBillingHandoff } from '@/platform/billing/localBillingHandoff'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import AddCreditsDialogContent from './AddCreditsDialogContent.vue'
@@ -105,6 +106,7 @@ vi.mock(import('@/platform/billing/addCredits/autoTopUpActivation'), {
 })
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
+vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 vi.mock(import('@/platform/billing/composables/useBillingAutoTopUpCard'))
 vi.mock(import('@/platform/workspace/utils/platformLink'), () => ({
   platformLink: (path) => `https://platform.test${path}`
@@ -1073,6 +1075,23 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
       )
     }
   )
+
+  it('closes Add credits and opens the plans from Choose a plan', async () => {
+    hoisted.planLine = 'no_plan'
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a plan' })
+    )
+
+    expect(useDialogStore().isDialogOpen('top-up-credits')).toBe(false)
+    expect(
+      useSubscriptionPaywall().showSubscriptionDialog
+    ).toHaveBeenCalledWith({ reason: 'subscribe_to_run' })
+  })
 
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {
     hoisted.createHostedCheckout.mockResolvedValue({

@@ -82,8 +82,11 @@ export const AvailableUntil: Story = {
 export const NoPlan: Story = {
   args: {
     state: { kind: 'noPlan', availableCents: 200 },
-    planCreditNote:
-      "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud."
+    planCreditNote: {
+      title: 'You need a Cloud plan to run workflows on Cloud',
+      body: "Buying credits doesn't start a plan.",
+      action: 'Choose a plan'
+    }
   }
 }
 

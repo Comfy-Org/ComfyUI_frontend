@@ -1365,21 +1365,29 @@ describe('BillingTab', () => {
       it.for([
         {
           planKind: 'sales_managed',
-          note: "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+          body: "Buying credits doesn't restart your plan. Contact sales to renew it.",
+          choosePlan: false
         },
         {
           planKind: 'self_serve',
-          note: "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud."
+          body: "Buying credits doesn't restart your plan.",
+          choosePlan: true
         }
       ] as const)(
         'tells an ended $planKind workspace how its plan comes back under the credit balance',
-        ({ planKind, note }) => {
+        ({ planKind, body, choosePlan }) => {
           vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
           arrangeOnCloud({ ...ended, subscriptionState: 'ended', planKind })
 
+          const note = screen.getByTestId('billing-credits-plan-note')
+          expect(note.textContent.trim()).toMatch(
+            /^You need an active Cloud plan to run workflows on Cloud/
+          )
+          expect(note).toHaveTextContent(body)
           expect(
-            screen.getByTestId('billing-credits-plan-note').textContent.trim()
-          ).toBe(note)
+            within(note).queryByRole('button', { name: 'Choose a plan' }) !==
+              null
+          ).toBe(choosePlan)
         }
       )
 

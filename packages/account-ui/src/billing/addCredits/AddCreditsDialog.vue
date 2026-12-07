@@ -61,6 +61,7 @@
       @preset="pickPreset"
       @type="typeAmount"
       @continue="dialog.continueToCheckout"
+      @choose-plan="emit('choosePlan')"
     >
       <template #description><slot name="description" /></template>
       <template #autoTopUp>
@@ -225,6 +226,7 @@ const emit = defineEmits<{
   setUpAutoTopUp: []
   declineAutoTopUp: []
   openBilling: []
+  choosePlan: []
 }>()
 
 function linkTo<Url extends string | undefined>(

@@ -56,13 +56,13 @@
         }}
       </p>
     </div>
-    <p
-      v-if="planLine"
-      :class="cn('m-0 text-muted-foreground', ui.line)"
+    <PlanRequiredCallout
+      v-if="planNote"
+      :note="planNote"
+      :callout-class="ui.notice"
       data-testid="add-credits-plan-line"
-    >
-      {{ translate(`planLine.${planLine}`) }}
-    </p>
+      @choose-plan="emit('choosePlan')"
+    />
 
     <AddCreditsAmountField
       :input="customInput"
@@ -121,6 +121,7 @@ import { ADD_CREDITS_PRESETS_CENTS } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'
 import AddCreditsAmountField from './AddCreditsAmountField.vue'
 import AddCreditsAmountFooter from './AddCreditsAmountFooter.vue'
 import AddCreditsNotice from './AddCreditsNotice.vue'
@@ -159,9 +160,22 @@ const emit = defineEmits<{
   preset: [cents: number]
   type: [input: string]
   continue: []
+  choosePlan: []
 }>()
 
 const context = computed(() => ({ translate, format }))
+const planNote = computed(() =>
+  planLine === undefined
+    ? undefined
+    : {
+        title: translate(`planTitle.${planLine}`),
+        body: translate(`planLine.${planLine}`),
+        action:
+          planLine === 'ended_sales_managed'
+            ? undefined
+            : translate('choosePlan')
+      }
+)
 const selectedPreset = computed(() =>
   view.amount.kind === 'preset' ? String(view.amount.cents) : undefined
 )

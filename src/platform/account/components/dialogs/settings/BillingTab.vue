@@ -143,6 +143,7 @@
         :locale
         @retry="retryBalance"
         @add-credits="addCredits('credits_panel')"
+        @choose-plan="openPlans"
       />
       <BillingAutoTopUpCard
         v-if="autoTopUpSection.kind === 'card'"
@@ -242,7 +243,7 @@ import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBilli
 import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import { useTopupCheckoutBanner } from '@/platform/billing/composables/useTopupCheckoutBanner'
 import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
@@ -303,7 +304,7 @@ const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()
 const { locale } = useI18n()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
-const planCreditNote = useTopUpPlanCreditCopy()
+const planCreditNote = usePlanRequiredNote()
 const creditsCardCopy = useCreditsCardCopy()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const telemetry = useTelemetry()

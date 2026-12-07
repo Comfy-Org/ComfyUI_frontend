@@ -22,6 +22,7 @@
     @open-billing="autoTopUpChoice.open"
     @set-up-auto-top-up="autoTopUpOffer.open"
     @decline-auto-top-up="autoTopUpOffer.trackDeclined"
+    @choose-plan="choosePlan"
   >
     <template v-if="isInsufficientCredits" #description>
       <p class="m-0 text-muted-foreground">
@@ -69,6 +70,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { useAddCreditsPlanLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
@@ -120,6 +122,7 @@ const { payment: processingPayment } = useProcessingTopupPayment()
 const { topupOperation, createHostedCheckout, openTopupPurchase, quoteTopup } =
   useTopupOperation()
 const planLine = useAddCreditsPlanLine()
+const { showSubscriptionDialog } = useSubscriptionPaywall()
 
 const negativeBalanceCredits = computed(() => {
   const info = balance.value
@@ -405,6 +408,11 @@ function close() {
     usePendingTopup().clearPendingTopup()
   }
   dialogStore.closeDialog({ key: 'top-up-credits' })
+}
+
+function choosePlan() {
+  close()
+  showSubscriptionDialog({ reason: 'subscribe_to_run' })
 }
 
 function enterTopupJourney(): void {
