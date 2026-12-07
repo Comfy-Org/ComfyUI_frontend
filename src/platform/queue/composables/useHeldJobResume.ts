@@ -76,7 +76,7 @@ export function useHeldJobResume() {
   const savedResult = ref<{
     resumed: number
     heldIds: string[]
-    reasons: string[]
+    notResumed: BudgetHeldJobNotResumed[]
   } | null>(null)
   const lastResult = computed(() => {
     if (!savedResult.value) return null
@@ -85,7 +85,9 @@ export function useHeldJobResume() {
       resumed: savedResult.value.resumed,
       stillHeld: savedResult.value.heldIds.filter((id) => heldNow.has(id))
         .length,
-      reasons: savedResult.value.reasons
+      reasons: stillHeldReasons(
+        savedResult.value.notResumed.filter(({ job_id }) => heldNow.has(job_id))
+      )
     }
   })
 
@@ -172,7 +174,7 @@ export function useHeldJobResume() {
         savedResult.value = {
           resumed: outcome.resumed.length,
           heldIds: jobIds.filter((id) => !leftHold.has(id)),
-          reasons: stillHeldReasons(outcome.not_resumed)
+          notResumed: outcome.not_resumed
         }
         if (!outcome.ok) toast.error(t('queue.held.notMoved'))
       } else if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
