@@ -49,6 +49,20 @@ for (const { renderer, tag } of [
           return link && String(link.origin_id)
         })
       const named = { hidden: true, label: 'CLIP' }
+      const convertEntry = comfyPage.contextMenu.menuItem(
+        'Convert Set/Get Nodes to Named Links'
+      )
+      const clickEmptyCanvas = async (
+        pos: [number, number],
+        button: 'left' | 'right'
+      ) => {
+        const { x, y } = await comfyPage.canvasOps.canvasPosToClientPos(pos)
+        await comfyPage.page.mouse.click(x, y, { button })
+      }
+      const openCanvasMenu = async () => {
+        await clickEmptyCanvas([600, 600], 'right')
+        await expect(comfyPage.contextMenu.litegraphContextMenu).toBeVisible()
+      }
 
       await test.step('The workflow loads with its Set/Get nodes', async () => {
         await softExpect.poll(setGetNodes).toEqual({
@@ -58,9 +72,8 @@ for (const { renderer, tag } of [
       })
 
       await test.step('Converting replaces each pair with named links from the source output', async () => {
-        await comfyPage.command.executeCommand(
-          'Comfy.Canvas.ConvertSetGetNodesToNamedLinks'
-        )
+        await openCanvasMenu()
+        await convertEntry.click()
         await expect
           .poll(setGetNodes, {
             message: 'only the Get with no Set node stays'
@@ -95,6 +108,13 @@ for (const { renderer, tag } of [
         await softExpect
           .poll(() => comfyPage.workflow.getUndoQueueSize())
           .toBe(1)
+      })
+
+      await test.step('The canvas menu drops the entry once nothing is left to convert', async () => {
+        await openCanvasMenu()
+        await softExpect(convertEntry).toBeHidden()
+        await clickEmptyCanvas([100, 600], 'left')
+        await expect(comfyPage.contextMenu.litegraphContextMenu).toHaveCount(0)
       })
 
       await test.step('One undo restores every Set/Get node and its links', async () => {

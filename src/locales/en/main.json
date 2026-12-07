@@ -811,6 +811,7 @@
     "Edit Subgraph Widgets": "Edit Subgraph Widgets",
     "Convert to Subgraph": "Convert to Subgraph",
     "Convert to Named Links": "Convert to Named Links",
+    "Convert Set/Get Nodes to Named Links": "Convert Set/Get Nodes to Named Links",
     "Align Selected To": "Align Selected To",
     "Distribute Nodes": "Distribute Nodes",
     "Remove Bypass": "Remove Bypass",
