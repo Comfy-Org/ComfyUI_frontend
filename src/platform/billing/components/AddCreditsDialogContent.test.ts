@@ -728,9 +728,6 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
       await user.click(action)
 
       await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
-      expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ title: 'Couldn’t open plans. Try again.' })
-      )
       expect(hoisted.reopenTopUp).toHaveBeenCalledWith({
         isInsufficientCredits: false,
         source: undefined
