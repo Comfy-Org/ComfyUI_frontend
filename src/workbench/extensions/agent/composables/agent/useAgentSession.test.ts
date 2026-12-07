@@ -4311,6 +4311,55 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.sendDismissesAsk.value).toBe(true)
     })
 
+    it('keeps offering Send over cards when an ordinary refusal elsewhere outlasts a superseded card refusal', async () => {
+      const held = new Map<string, (history: AgentMessages) => void>()
+      const settledHistory: Record<string, AgentMessages> = {
+        'th-1': [
+          historyRow(1, 'user', 'turn-1', 'build it and run it'),
+          pendingApprovalRow(2, 'turn-1', 'msg-1', 'turn-1:call-1')
+        ],
+        'th-2': [
+          historyRow(1, 'user', 'turn-b', 'make a video', 'row-b1', 'th-2'),
+          {
+            ...pendingApprovalRow(2, 'turn-b', 'msg-b'),
+            thread_id: 'th-2'
+          }
+        ]
+      }
+      const getMessages = vi.fn((threadId: string) =>
+        held.has(threadId) || !(threadId in settledHistory)
+          ? Promise.resolve(settledHistory[threadId] ?? [])
+          : new Promise<AgentMessages>((resolve) => {
+              held.set(threadId, resolve)
+            })
+      )
+      const postMessage = refusedSend()
+        .mockResolvedValueOnce({ thread_id: 'th-2', message_id: 'msg-b' })
+        .mockRejectedValueOnce(
+          new AgentApiError('a turn is already in progress', 409, {
+            error: 'a turn is already in progress for this thread',
+            type: 'TURN_IN_PROGRESS',
+            active_message_id: 'msg-b'
+          })
+        )
+      const { session } = await parkedOnApproval({ postMessage, getMessages })
+
+      const sentX = sendOverCard(session, 'actually, do this instead')
+      await vi.waitFor(() => expect(held.has('th-1')).toBe(true))
+      session.newChat()
+      expect(await session.sendMessage('make a video')).toBe(true)
+      const sentY = session.sendMessage('and make it longer')
+      await vi.waitFor(() => expect(held.has('th-2')).toBe(true))
+      held.get('th-1')?.(settledHistory['th-1'])
+      expect(await sentX).toBe(false)
+      held.get('th-2')?.(settledHistory['th-2'])
+      expect(await sentY).toBe(false)
+      await session.loadThread('th-1')
+
+      expectCardOpen()
+      expect(session.sendDismissesAsk.value).toBe(true)
+    })
+
     it('reopens the card before a slow refusal reload answers', async () => {
       const { session, rest } = await parkedOnApproval({
         postMessage: refusedSend()
@@ -4688,7 +4737,6 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(await sendOverCard(session, 'actually, do this instead')).toBe(
         false
       )
-      await new Promise<void>((resolve) => setTimeout(resolve, 0))
 
       expect(useAgentConversationStore().activeTurnId).toBe('msg-3')
       expect(vi.mocked(rest.cancelMessage).mock.calls).toEqual([

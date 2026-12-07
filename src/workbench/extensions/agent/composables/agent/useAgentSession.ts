@@ -2808,7 +2808,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         loaded,
         conversationStore.activeTurnOwnsAsk
       )
-    if (!refusedOverCard) askSendRefused.value = refusedBefore
+    if (dismissedAskIds.length > 0 && !refusedOverCard)
+      askSendRefused.value = refusedBefore
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
       return { reattached }
