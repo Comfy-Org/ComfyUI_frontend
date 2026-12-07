@@ -39,10 +39,10 @@ import type { MenuOption, SubMenuOption } from '@/composables/graph/menuOption'
 const { options } = defineProps<{ options: MenuOption[] }>()
 
 function toMenuItems(entries: readonly SubMenuOption[]): MenuItem[] {
-  return entries.map(({ label, action, submenu }) =>
+  return entries.map(({ label, detail, action, submenu }) =>
     submenu
-      ? { label, items: toMenuItems(submenu) }
-      : { label, command: action }
+      ? { label, detail, items: toMenuItems(submenu) }
+      : { label, detail, command: action }
   )
 }
 </script>

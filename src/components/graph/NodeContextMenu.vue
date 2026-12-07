@@ -15,6 +15,12 @@
         <i v-else-if="item.icon" :class="item.icon" />
         <span class="flex-1">{{ item.label }}</span>
         <span
+          v-if="item.detail"
+          class="ml-4 text-xs text-nowrap text-muted-foreground"
+        >
+          {{ item.detail }}
+        </span>
+        <span
           v-if="item.shortcut"
           class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
         >

@@ -47,9 +47,10 @@ function createHost(events: string[] = []) {
 }
 
 function labels(entries: SubMenuOption[] = []): unknown[] {
-  return entries.map(({ label, submenu }) =>
-    submenu ? { [label]: labels(submenu) } : label
-  )
+  return entries.map(({ label, detail, submenu }) => {
+    const text = detail ? `${label} ${detail}` : label
+    return submenu ? { [text]: labels(submenu) } : text
+  })
 }
 
 function pickerLabels(
@@ -702,6 +703,13 @@ describe('named outputs', () => {
       'hideSlotLinks: Hide Links',
       'disconnectSlotLinks: Disconnect Links'
     ])
+    second.title = 'Conditioning text encoder for the model'
+    expect(
+      options(source, 'output')[0].submenu?.[0].submenu?.[0]
+    ).toMatchObject({
+      label: 'Conditioning text encoder for the model',
+      detail: `#${second.id}`
+    })
     expect(section(first, 'input').slice(0, 3)).toEqual([
       'goToSetter: Go to Setter',
       'showSlotLinks: Show Link',
