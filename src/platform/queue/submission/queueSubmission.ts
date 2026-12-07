@@ -735,8 +735,8 @@ export class QueueSubmission {
               ) {
                 const refusal = {
                   ...withCloudRefusalReason(promptError, error),
-                  ...(queuedCount > 0 && {
-                    batch_queued: queuedCount,
+                  ...(acceptedCount > 0 && {
+                    batch_queued: acceptedCount,
                     batch_requested: batchCount
                   })
                 }
