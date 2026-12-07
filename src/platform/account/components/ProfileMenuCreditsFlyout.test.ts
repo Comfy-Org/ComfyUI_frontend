@@ -11,6 +11,7 @@ import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useB
 import type { BillingContext } from '@/platform/billing/composables/types'
 import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
@@ -117,6 +118,24 @@ const textOf = (testId: string) =>
   screen.queryByTestId(testId)?.textContent.trim() ?? null
 
 describe('ProfileMenuCreditsFlyout', () => {
+  it('tells a member who may not see the balance why it is missing', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    renderFlyout({ balance: null })
+
+    expect(
+      screen.getByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText("Couldn't load your balance.")
+    ).not.toBeInTheDocument()
+  })
+
   it('explains the difference between the total and the plan and top-up pools', () => {
     renderFlyout({
       balance: {
