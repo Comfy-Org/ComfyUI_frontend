@@ -310,6 +310,29 @@ describe('useWorkspaceBilling', () => {
       expect(billing.balance.value).toBeNull()
     })
 
+    it('ignores a balance that arrives after the capabilities hid it', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      let answer: (balance: typeof positiveBalance) => void = () => {}
+      mockWorkspaceApi.getBillingBalance.mockReturnValue(
+        new Promise((resolve) => (answer = resolve))
+      )
+
+      const billing = setupBilling()
+      const inFlight = billing.fetchBalance()
+      canView.value = false
+      await nextTick()
+      answer(positiveBalance)
+      await inFlight
+
+      expect(billing.balance.value).toBeNull()
+      expect(billing.isLoading.value).toBe(false)
+    })
+
     it('drops a balance it already holds when the capabilities hide it', async () => {
       const canView = ref(true)
       Object.assign(useBillingCapabilities(), {
