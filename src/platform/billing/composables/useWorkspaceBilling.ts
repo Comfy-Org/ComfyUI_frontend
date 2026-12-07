@@ -112,6 +112,14 @@ function resumeModeFor(
   }
 }
 
+function isBalanceRefused(err: unknown): boolean {
+  return (
+    err instanceof WorkspaceApiError &&
+    err.status === 403 &&
+    err.code === 'FORBIDDEN'
+  )
+}
+
 /**
  * Whether a rejection means the subscription already holds the state the caller
  * asked for. The request did nothing, but the user's intent is satisfied, so
@@ -122,14 +130,6 @@ function resumeModeFor(
  * The 4xx check keeps a server fault that happens to echo one of these codes
  * from being swallowed as success.
  */
-function isBalanceRefused(err: unknown): boolean {
-  return (
-    err instanceof WorkspaceApiError &&
-    err.status === 403 &&
-    err.code === 'FORBIDDEN'
-  )
-}
-
 function isAlreadyInRequestedState(err: unknown, code: string): boolean {
   return (
     err instanceof WorkspaceApiError &&
@@ -441,6 +441,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     if (!capabilities.canViewWorkspaceUsage.value) {
       balanceData.value = null
       lastBalanceReadFailed.value = false
+      isLoading.value = false
       return
     }
     const rail: BillingReadRail | null = useBillingReadRail()

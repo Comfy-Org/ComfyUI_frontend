@@ -283,6 +283,25 @@ describe('useWorkspaceBilling', () => {
       expect(billing.error.value).toBeNull()
     })
 
+    it('stops loading when the capabilities hide a balance already in flight', async () => {
+      const canView = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', canView.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockReturnValue(new Promise(() => {}))
+
+      const billing = setupBilling()
+      void billing.fetchBalance()
+      expect(billing.isLoading.value).toBe(true)
+      canView.value = false
+      await billing.fetchBalance()
+
+      expect(billing.isLoading.value).toBe(false)
+      expect(billing.balance.value).toBeNull()
+    })
+
     it('still fails on a refused balance the capabilities allow', async () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(
