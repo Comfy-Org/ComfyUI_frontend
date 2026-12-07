@@ -105,11 +105,7 @@ const REASON_KEYS: Record<DeploymentRowReason, string> = {
   notReady: 'deploymentSwitcher.reason.notReady'
 }
 
-/**
- * The followed build that is updating this ready deployment to another
- * version. The deployment keeps serving its current version until the update
- * lands, so its row stays ready and pickable.
- */
+/** The followed update still building for this ready deployment, or null. */
 export function followedUpdateOf(
   build: FollowedBuild | null,
   deployment: WorkspaceDeployment
