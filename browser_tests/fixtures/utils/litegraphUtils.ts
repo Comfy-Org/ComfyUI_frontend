@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { SerialisableLLink } from '@comfyorg/graph-model/serialisation'
@@ -8,7 +9,6 @@ import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { ClipboardHelper } from '@e2e/fixtures/helpers/ClipboardHelper'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { KeyboardHelper } from '@e2e/fixtures/helpers/KeyboardHelper'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Position, Size } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
@@ -21,7 +21,10 @@ type ComfyPageHost = ComfyPageCore & {
   readonly contextMenu: ContextMenu
   readonly clipboard: ClipboardHelper
   readonly keyboard: KeyboardHelper
-  readonly vueNodes: VueNodeHelpers
+  readonly vueNodes: {
+    getNodeLocator(nodeId: string): Locator
+    selectNode(nodeId: string): Promise<void>
+  }
   readonly isVueNodes: boolean
 }
 
