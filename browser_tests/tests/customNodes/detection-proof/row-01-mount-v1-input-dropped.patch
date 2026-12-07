@@ -1,5 +1,5 @@
 diff --git a/src/services/litegraphService.ts b/src/services/litegraphService.ts
-index 6bb007d8e69..ddd7f0bc099 100644
+index 6bb007d8e6..3037256895 100644
 --- a/src/services/litegraphService.ts
 +++ b/src/services/litegraphService.ts
 @@ -445,7 +445,20 @@ export const useLitegraphService = () => {
@@ -16,7 +16,7 @@ index 6bb007d8e69..ddd7f0bc099 100644
 +    ).__COMFY_CUSTOM_NODE_DETECTION_PROOF_TIER__
 +    const detectionProof =
 +      detectionProofTier === 'S1' &&
-+      node.type === 'ImpactInt' &&
++      nodeDefinition(node)?.name === 'ImpactInt' &&
 +      !useSettingStore().get('Comfy.VueNodes.Enabled')
 +        ? orderedInputSpecs.slice(0, -1)
 +        : orderedInputSpecs
