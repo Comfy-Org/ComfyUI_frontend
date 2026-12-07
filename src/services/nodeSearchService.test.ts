@@ -360,6 +360,42 @@ describe('placeSupersededBelowReplacements', () => {
     }
   })
 
+  it('places a superseded exact match below its wildcard-matching replacement', () => {
+    const overridesList: Partial<ComfyNodeDef>[] = [
+      {
+        name: 'LegacyNode',
+        display_name: 'Legacy Node',
+        input: { required: { image: ['IMAGE'] } },
+        superseded_by: 'CurrentNode'
+      },
+      {
+        name: 'CurrentNode',
+        display_name: 'Legacy Node Current',
+        input: { required: { anything: ['*'] } }
+      }
+    ]
+    const defs = overridesList.map((overrides) => {
+      const def = new ComfyNodeDefImpl({
+        name: '',
+        display_name: '',
+        description: '',
+        python_module: 'nodes',
+        category: 'test',
+        output_node: false,
+        ...overrides
+      })
+      def['postProcessSearchScores'] = (s) => s
+      return def
+    })
+    const service = new NodeSearchService(defs)
+    const imageFilter = { filterDef: service.inputTypeFilter, value: 'IMAGE' }
+
+    expect(names(service.searchNode('legacy node', [imageFilter]))).toEqual([
+      'CurrentNode',
+      'LegacyNode'
+    ])
+  })
+
   it('does not push a superseded node past the limit when its replacement is cut', () => {
     const defs = [
       {

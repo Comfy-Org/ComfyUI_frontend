@@ -150,10 +150,10 @@ export class NodeSearchService {
     const limitedWildcard = limit
       ? wildcardMatches.slice(0, Math.max(0, limit - limitedExact.length))
       : wildcardMatches
-    return [
-      ...placeSupersededBelowReplacements(limitedExact),
-      ...placeSupersededBelowReplacements(limitedWildcard)
-    ]
+    return placeSupersededBelowReplacements([
+      ...limitedExact,
+      ...limitedWildcard
+    ])
   }
 
   get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {
