@@ -102,6 +102,22 @@ for (const { renderer, tag } of [
         await expectUndoSteps(9)
       })
 
+      await test.step('Connect to 2 Open Inputs gives every free clip input a getter in one undo step', async () => {
+        await linkVisibility.openSlotMenu(loaderTwo, 'output', 'CLIP')
+        await linkVisibility.chooseMenuPath('Connect to 2 Open Inputs')
+        await expectClipFrom(encodeThree, loaderTwo, getter('clip_the_second'))
+        await expectClipFrom(encodeFour, loaderTwo, getter('clip_the_second'))
+        await expectUndoSteps(10)
+        await comfyPage.keyboard.undo()
+        await softExpect
+          .poll(() => linkVisibility.getLinkInto(encodeThree, 'clip'))
+          .toBeUndefined()
+        await softExpect
+          .poll(() => linkVisibility.getLinkInto(encodeFour, 'clip'))
+          .toBeUndefined()
+        await expectUndoSteps(9)
+      })
+
       await test.step('Connect to Input links an output to free inputs', async () => {
         for (const [encoder, title] of [
           [encodeThree, 'CLIP Text Encode (Prompt) #6'],
@@ -112,6 +128,20 @@ for (const { renderer, tag } of [
           await expectClipFrom(encoder, loaderTwo, getter('clip_the_second'))
         }
         await expectUndoSteps(11)
+      })
+
+      await test.step('With every clip input linked, no output offers Connect to Open Inputs', async () => {
+        await linkVisibility.openSlotMenu(loaderTwo, 'output', 'CLIP')
+        await expect(
+          comfyPage.contextMenu.menuItem('Connect to Input')
+        ).toBeVisible()
+        await softExpect(
+          linkVisibility
+            .innermostMenuItems()
+            .filter({ hasText: /^Connect to \d+ Open Inputs?$/ })
+        ).toHaveCount(0)
+        await comfyPage.canvasOps.click({ x: 1000, y: 650 })
+        await comfyPage.contextMenu.waitForHidden()
       })
 
       await test.step('Retarget an input to the other named output', async () => {
