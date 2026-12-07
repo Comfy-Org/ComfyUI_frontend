@@ -27,6 +27,7 @@ vi.mock(import('@comfyorg/telemetry'))
 
 describe('bootstrapTracer', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
     rumInstalled.value = true
     const telemetry = sharedUseTelemetry()
     if (!telemetry) throw new Error('Expected telemetry mock')
