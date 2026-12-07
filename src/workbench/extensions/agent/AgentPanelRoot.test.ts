@@ -17188,6 +17188,40 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('counts a subscribe that ran out of retries as a silent, retryable workflow sync failure', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+
+    await renderAndSend('add a node')
+    telemetry.trackAgentError.mockClear()
+
+    vi.useFakeTimers()
+    try {
+      for (let attempt = 0; attempt < 7; attempt++) {
+        dispatchApiEvent('doc_subscribed', {
+          v: 1,
+          workflow_id: 'wf-42',
+          ok: false,
+          code: 'too_large',
+          message: 'the document catch-up exceeds this protocol frame size'
+        })
+        await vi.advanceTimersByTimeAsync(20_000)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(telemetry.trackAgentError).toHaveBeenCalledExactlyOnceWith({
+      error_class: 'workflow_sync_failed',
+      failure_stage: 'post_acceptance',
+      retryable: true,
+      turn_accepted: true,
+      ui_treatment: 'none',
+      sync_error_code: 'retry_exhausted',
+      sync_refusal_code: 'too_large'
+    })
+  })
+
   it('reports a refused subscribe as a workflow sync failure with its code, never the host message', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')

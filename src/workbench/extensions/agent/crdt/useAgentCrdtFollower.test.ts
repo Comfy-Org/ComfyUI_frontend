@@ -1239,6 +1239,37 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it('tells the consumer once when retries run out, with the last refusal code', () => {
+      const onSyncGaveUp = vi.fn()
+      const { unmount, retry } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
+      for (const delay of [500, 1_000, 2_000, 4_000, 8_000, 16_000]) {
+        dispatchFrame('doc_subscribed', {
+          ok: false,
+          workflow_id: 'wf-1',
+          code: 'too_large'
+        })
+        vi.advanceTimersByTime(delay)
+      }
+      dispatchFrame('doc_subscribed', {
+        ok: false,
+        workflow_id: 'wf-1',
+        code: 'too_large'
+      })
+
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'retry_exhausted',
+        refusalCode: 'too_large'
+      })
+
+      retry()
+      exhaustRetryBudget()
+
+      expect(onSyncGaveUp).toHaveBeenCalledOnce()
+      unmount()
+    })
+
     it('does not retry a permanent refusal that supersedes exhaustion', () => {
       const { unmount, status, retry } = mountFollower('wf-1')
       exhaustRetryBudget()

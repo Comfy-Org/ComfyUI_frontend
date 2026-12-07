@@ -1476,6 +1476,13 @@ const {
         retryable: false,
         syncErrorCode: workflowSyncErrorTelemetryCode(code)
       })
+    },
+    onSyncGaveUp({ reason, refusalCode }) {
+      trackAgentError('workflow_sync_failed', 'post_acceptance', 'none', {
+        retryable: true,
+        syncErrorCode: reason,
+        syncRefusalCode: refusalCode
+      })
     }
   },
   applierDeps: {

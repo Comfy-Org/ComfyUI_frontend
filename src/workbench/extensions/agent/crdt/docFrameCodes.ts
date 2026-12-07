@@ -1,3 +1,5 @@
+import type { AgentSyncRefusalCode } from '@comfyorg/telemetry/types'
+
 export const SERVER_DOC_FRAME_TYPES = [
   'doc_update',
   'doc_subscribed',
@@ -53,10 +55,24 @@ const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set(
   RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES
 )
 
-export type RetryableDocSubscribeRefusalTelemetryCode =
-  | RetryableDocSubscribeRefusalCode
-  | 'none'
-  | 'other'
+// Refusal codes a doc host sends that the lifecycle still retries like any
+// unknown code. Named here only so a give-up report says which one it was
+// instead of `other`.
+const OBSERVED_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set<
+  Exclude<
+    AgentSyncRefusalCode,
+    RetryableDocSubscribeRefusalCode | 'none' | 'other'
+  >
+>([
+  'conflict',
+  'forbidden',
+  'too_many',
+  'too_large',
+  'engine_mismatch',
+  'invalid_frame'
+])
+
+export type RetryableDocSubscribeRefusalTelemetryCode = AgentSyncRefusalCode
 
 function isRetryableDocSubscribeRefusalCode(
   code: string
@@ -64,11 +80,18 @@ function isRetryableDocSubscribeRefusalCode(
   return RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES.has(code)
 }
 
+function isTelemetryRefusalCode(code: string): code is AgentSyncRefusalCode {
+  return (
+    isRetryableDocSubscribeRefusalCode(code) ||
+    OBSERVED_DOC_SUBSCRIBE_REFUSAL_CODES.has(code)
+  )
+}
+
 export function retryableDocSubscribeRefusalTelemetryCode(
   code: string | undefined
 ): RetryableDocSubscribeRefusalTelemetryCode {
   if (code === undefined) return 'none'
-  return isRetryableDocSubscribeRefusalCode(code) ? code : 'other'
+  return isTelemetryRefusalCode(code) ? code : 'other'
 }
 
 export const STALE_SCHEMA_RESEED_REQUIRED = 'stale_schema_reseed_required'
