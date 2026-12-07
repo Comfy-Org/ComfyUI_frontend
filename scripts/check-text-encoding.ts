@@ -81,7 +81,7 @@ function gitTextPaths(args: readonly string[]): string[] {
       if (!isUtf8(bytes)) {
         const quotedPath = JSON.stringify(path).replace(
           /[\x7f-\xff]/g,
-          (byte) => `\\${byte.charCodeAt(0).toString(8).padStart(3, '0')}`
+          (byte) => `\\${byte.charCodeAt(0).toString(8)}`
         )
         throw new Error(`Source path is not valid UTF-8: ${quotedPath}`)
       }
