@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "İş akışlarını doğrula"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Büyük/küçük harf duyarsız sıralama",
+    "tooltip": "Yalnızca Nodes 2.0. Modeller gibi dosya listelerini, harf büyüklüğünden bağımsız olarak alfabetik sıralar; generate sonrası kontrol için de geçerlidir. Sunucunun bilinçli bir sırayla gönderdiği listeler bu sırayı korur."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modern Düğüm Tasarımı (Vue Düğümleri)",
     "tooltip": "Modern: Gelişmiş etkileşim, yerel tarayıcı özellikleri ve güncellenmiş görsel tasarıma sahip DOM tabanlı işleme. Klasik: Geleneksel tuval işleme."
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": " .safetensors ve .sft uzantılarını gizle",
     "tooltip": "Yalnızca Düğümler 2.0 için. Bu uzantıları kapalı model parçacıklarında gizleyin. Diğer uzantılar görünür kalır; açılır menü seçenekleri ve kaydedilen değerler tam dosya adlarını korur."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "İç içe değerlerin bulunduğu yolu göster",
+    "options": {
+      "Always": "Her zaman",
+      "Never": "Asla",
+      "When Locked": "Kilitliyken"
+    },
+    "tooltip": "Yalnızca Nodes 2.0. Kapalı model bileşenlerinde dosya adından önce klasör yolunu gösterir. \"Kilitliyken\", bunu yalnızca bileşen bir klasöre kilitliyken gösterir. Kilitliyken, kilitli klasör içindeki değerler ona göreli yolu; diğer değerler ise tam yolu gösterir."
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget kontrol modu",

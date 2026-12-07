@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Workflows validieren"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Sortierung ohne Berücksichtigung von Groß-/Kleinschreibung",
+    "tooltip": "Nur Nodes 2.0. Sortiert Dateilisten, beispielsweise Modelle, alphabetisch unabhängig von Groß-/Kleinschreibung, auch für die Steuerung nach der Generierung. Listen, die der Server in einer gezielten Reihenfolge sendet, behalten diese bei."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modernes Node-Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-basiertes Rendering mit verbesserter Interaktivität, nativen Browserfunktionen und aktualisiertem visuellen Design. Klassisch: Herkömmliches Canvas-Rendering."
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Erweiterungen .safetensors und .sft ausblenden",
     "tooltip": "Nur Nodes 2.0. Blenden Sie diese Erweiterungen in geschlossenen Modell-Widgets aus. Andere Erweiterungen bleiben sichtbar; Dropdown-Optionen und gespeicherte Werte behalten vollständige Dateinamen."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Übergeordneten Pfad für verschachtelte Werte anzeigen",
+    "options": {
+      "Always": "Immer",
+      "Never": "Nie",
+      "When Locked": "Bei Sperrung"
+    },
+    "tooltip": "Nur Nodes 2.0. Zeigt in geschlossenen Modell-Widgets den Ordnerpfad vor dem Dateinamen an. „Bei Sperrung“ zeigt ihn nur an, während das Widget auf einen Ordner gesperrt ist. Während der Sperrung zeigen Werte innerhalb des gesperrten Ordners den relativen Pfad dazu an; andere Werte zeigen den vollständigen Pfad an."
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget-Steuerungsmodus",

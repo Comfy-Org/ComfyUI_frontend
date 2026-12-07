@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Valider les flux de travail"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Tri insensible à la casse",
+    "tooltip": "Nœuds 2.0 uniquement. Trie les listes de fichiers, telles que les modèles, par ordre alphabétique, quelle que soit la casse, y compris pour le contrôle après génération. Les listes que le serveur envoie dans un ordre délibéré conservent cet ordre."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Design moderne des nœuds (nœuds Vue)",
     "tooltip": "Moderne : rendu basé sur DOM avec interactivité améliorée, fonctionnalités natives du navigateur et design visuel actualisé. Classique : rendu traditionnel sur toile."
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Masquer les extensions .safetensors et .sft",
     "tooltip": "Nœuds 2.0 uniquement. Masquer ces extensions dans les widgets de modèle fermés. Les autres extensions restent visibles ; les options des listes déroulantes et les valeurs enregistrées conservent les noms de fichiers complets."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Afficher le chemin du dossier parent pour les valeurs imbriquées",
+    "options": {
+      "Always": "Toujours",
+      "Never": "Jamais",
+      "When Locked": "Lorsqu’il est verrouillé"
+    },
+    "tooltip": "Nœuds 2.0 uniquement. Affiche le chemin du dossier avant le nom du fichier dans les widgets de modèle fermés. « Lorsqu’il est verrouillé » l’affiche uniquement lorsque le widget est verrouillé sur un dossier. Lorsqu’il est verrouillé, les valeurs du dossier verrouillé affichent le chemin relatif à celui-ci ; les autres valeurs affichent le chemin complet."
   },
   "Comfy_WidgetControlMode": {
     "name": "Mode de contrôle du widget",

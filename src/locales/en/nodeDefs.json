@@ -8146,6 +8146,97 @@
       }
     }
   },
+  "GeminiTextToDialog": {
+    "display_name": "Google Gemini Text to Dialog",
+    "description": "Turn a two-person script into one dialog track with Google's Gemini 3.8 TTS models. Write one line per turn as 'Name: text'.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite is faster and cheaper but can skip the end of long Chinese or Japanese text and misread long lists of numbers."
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "One line per turn as 'Name: text', using the speaker names below, up to 5,000 characters. 'Name (whispering): text' sets a style for that line. Lines without a name continue the previous turn."
+      },
+      "speaker_1_name": {
+        "name": "speaker_1_name"
+      },
+      "speaker_1_language": {
+        "name": "speaker_1_language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "speaker_1_style": {
+        "name": "speaker_1_style",
+        "tooltip": "Applied to all of this speaker's lines unless a line sets its own (style)."
+      },
+      "speaker_2_name": {
+        "name": "speaker_2_name"
+      },
+      "speaker_2_language": {
+        "name": "speaker_2_language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "speaker_2_style": {
+        "name": "speaker_2_style",
+        "tooltip": "Applied to all of this speaker's lines unless a line sets its own (style)."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "speaker_1_language_voice": {
+        "name": "voice"
+      },
+      "speaker_2_language_voice": {
+        "name": "voice"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "GeminiTextToSpeech": {
+    "display_name": "Google Gemini Text to Speech",
+    "description": "Turn text into speech with Google's Gemini 3.8 TTS models, in voices grouped by language and accent.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "Flash-Lite is faster and cheaper but can skip the end of long Chinese or Japanese text and misread long lists of numbers."
+      },
+      "text": {
+        "name": "text",
+        "tooltip": "Spoken word for word, up to 5,000 characters. Tags such as <laugh>, <sigh> or <short pause> are performed; directions like 'cheerfully' belong in style, otherwise they are read aloud."
+      },
+      "language": {
+        "name": "language",
+        "tooltip": "Any voice can speak other languages; this list groups voices by their native accent."
+      },
+      "style": {
+        "name": "style",
+        "tooltip": "How to speak, e.g. 'warm and calm' or 'whispering'. Leave empty for the voice's natural delivery."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "language_voice": {
+        "name": "voice"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "GeminiVideoOmni": {
     "display_name": "Google Gemini Omni (Video)",
     "description": "Generate a video with audio from a text prompt using Google's Gemini Omni Flash model. Optionally provide reference images and/or videos to guide or edit the result. Describe the desired length (3-10s) and aspect ratio (16:9 or 9:16) directly in the prompt.",
@@ -9013,6 +9104,165 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanImageToVideoApi": {
+    "display_name": "HappyWan Image to Video",
+    "description": "Generates a video that starts from a first frame, ends on a last frame, or both, using the HappyWan model.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "ratio"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "display_name": "HappyWan Reference to Video",
+    "description": "Generates a video from a text prompt and optional reference images, videos, and audio using the HappyWan model. Reference media can be combined freely and mentioned in the prompt as {'@'}Image1, {'@'}Video1, {'@'}Audio1.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "ratio"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "display_name": "HappyWan Video Edit",
+    "description": "Edits a video with text instructions and optional reference images, videos, and audio using the HappyWan model. The output keeps the length and shape of the input video.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "display_name": "HappyWan Video Extend",
+    "description": "Extends a video forward or backward using the HappyWan model. The output contains only the new part; join it with the original using Concatenate Video.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "duration"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "resolution"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_watermark": {
+        "name": "watermark"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
         "tooltip": null
       }
     }
@@ -10472,7 +10722,7 @@
     }
   },
   "ImageBlur": {
-    "display_name": "Blur Image",
+    "display_name": "Blur Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -10486,6 +10736,7 @@
     },
     "outputs": {
       "0": {
+        "name": "blurred",
         "tooltip": null
       }
     }
@@ -11025,7 +11276,7 @@
     }
   },
   "ImageSharpen": {
-    "display_name": "Sharpen Image",
+    "display_name": "Sharpen Image/Mask",
     "inputs": {
       "image": {
         "name": "image"
@@ -11042,6 +11293,7 @@
     },
     "outputs": {
       "0": {
+        "name": "sharpened",
         "tooltip": null
       }
     }
@@ -13840,6 +14092,43 @@
       }
     }
   },
+  "LtxApiVideoShotEdit": {
+    "display_name": "LTX Video Shot Edit",
+    "description": "Edit a shot from edited frames: LTX carries the change shown in the stills (recolor, remove, replace, add, relight, restyle) through the whole clip. Keeps the size, frame rate, frame count and audio.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "20 to 30 fps, up to 241 frames, at most 1920x1080 in either orientation."
+      },
+      "stills": {
+        "name": "stills",
+        "tooltip": "How many edited stills to pin to the clip. One at frame 0 is enough for a continuous shot; add one right after each cut and one where a pan reveals new content."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Describe the edit. The stills drive the result, so the default works when they show the edit."
+      },
+      "edit_strength": {
+        "name": "edit_strength",
+        "tooltip": "How firmly the edit holds across the clip. Below about 0.85 edits fade back toward the source; raise it when a relight or restyle fades."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed to determine if node should re-run; actual results are nondeterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "stills_frame_1": {
+        "name": "frame_1"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "LtxApiVideoUpscale": {
     "display_name": "LTX Video Upscale",
     "description": "Upscale a video to 1080p, 4K or 8K, keeping its aspect ratio, frame rate and audio.",
@@ -15705,7 +15994,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.1 or latest. Used only when ultra_mode is enabled."
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5, meshy-7.1 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -15912,7 +16201,11 @@
       },
       "ultra_mode": {
         "name": "ultra_mode",
-        "tooltip": "Run an extra refinement pass at 2048³ for higher-fidelity geometry with finer surface detail."
+        "tooltip": "Run an extra refinement pass for higher-fidelity geometry with finer surface detail."
+      },
+      "ultra_resolution": {
+        "name": "ultra_resolution",
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -16066,7 +16359,7 @@
       },
       "ultra_resolution": {
         "name": "ultra_resolution",
-        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.1 or latest. Used only when ultra_mode is enabled."
+        "tooltip": "Resolution of the ultra pass: 2k runs it at 2048³, 4k at 4096³ for the finest surface detail. 4k requires meshy-7.5, meshy-7.1 or latest. Used only when ultra_mode is enabled."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -16411,6 +16704,14 @@
       "split_conds_to_windows": {
         "name": "split_conds_to_windows",
         "tooltip": "Whether to split multiple conditionings (created by ConditionCombine) to each window based on region index."
+      },
+      "sequential_steps": {
+        "name": "sequential_steps",
+        "tooltip": "Steps sampled window by window before the joint finish, each window continuing from the end of the previous one. Keeps long text-to-video shots continuous and replaces FreeNoise; 0 samples every step jointly."
+      },
+      "carry_frames": {
+        "name": "carry_frames",
+        "tooltip": "Frames at the end of the previous window that each window keeps fixed during the sequential steps. Must be 17*n + 5; values at or above the overlap keep the whole overlap."
       }
     },
     "outputs": {
@@ -32843,6 +33144,34 @@
       },
       "control_after_generate": {
         "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleRemakeNode": {
+    "display_name": "Viggle Remake",
+    "description": "Replace people in a video with characters from images using Viggle Remake, keeping the video's motion, camera, timing and audio. Cost scales with the driving video's duration.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "The driving video, up to 100 MB: 5-16 s for normal and planner, 5-60 s for agent. The output is 24 fps."
+      },
+      "mode": {
+        "name": "mode",
+        "tooltip": "planner plans the edit first, about 736p. normal is the cheapest: 480p, one character, and it may restyle the scene. agent lets an AI agent run the whole edit, about 736p, and takes videos up to 60 s."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "mode_seed": {
+        "name": "seed"
+      },
+      "mode_targets": {
+        "name": "targets"
       }
     },
     "outputs": {

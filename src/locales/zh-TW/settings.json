@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "驗證工作流程"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "不區分大小寫排序",
+    "tooltip": "僅適用於節點 2.0。無論字母大小寫，皆依字母順序排序檔案清單（例如模型），也包含生成後控制的清單。伺服器以特定順序傳送的清單會維持原順序。"
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "現代節點設計 (Nodes 2.0)",
     "tooltip": "現代：基於 DOM 的渲染，具備增強的互動性、原生瀏覽器功能和更新的視覺設計。經典：傳統畫布渲染。"
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "隱藏 .safetensors 與 .sft 副檔名",
     "tooltip": "僅適用於 Nodes 2.0。在封閉式模型小工具中隱藏這些副檔名。其他副檔名仍會顯示；下拉式選單選項與已儲存的值會保留完整檔名。"
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "顯示巢狀值的所在路徑",
+    "options": {
+      "Always": "一律",
+      "Never": "永不",
+      "When Locked": "鎖定時"
+    },
+    "tooltip": "僅適用於節點 2.0。在關閉狀態的模型小工具中，於檔案名稱前顯示資料夾路徑。「鎖定時」僅會在小工具鎖定至資料夾時顯示。鎖定時，鎖定資料夾內的值會顯示相對於該資料夾的路徑；其他值則顯示完整路徑。"
   },
   "Comfy_WidgetControlMode": {
     "name": "元件控制模式",

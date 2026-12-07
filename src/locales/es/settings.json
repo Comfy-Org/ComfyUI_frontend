@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Validar flujos de trabajo"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordenación sin distinguir mayúsculas y minúsculas",
+    "tooltip": "Solo Nodes 2.0. Ordena alfabéticamente las listas de archivos, como los modelos, sin distinguir entre mayúsculas y minúsculas, incluso para el control después de generar. Las listas que el servidor envía en un orden deliberado lo conservan."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Diseño moderno de nodos (Nodos 2.0)",
     "tooltip": "Moderno: Renderizado basado en DOM con interactividad mejorada, funciones nativas del navegador y diseño visual actualizado. Clásico: Renderizado tradicional en lienzo."
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "Ocultar las extensiones .safetensors y .sft",
     "tooltip": "Solo para Nodes 2.0. Oculta estas extensiones en los widgets de modelo cerrados. Las demás extensiones permanecen visibles; las opciones de los menús desplegables y los valores guardados conservan los nombres de archivo completos."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostrar la ruta contenedora de los valores anidados",
+    "options": {
+      "Always": "Siempre",
+      "Never": "Nunca",
+      "When Locked": "Cuando está bloqueado"
+    },
+    "tooltip": "Solo Nodes 2.0. Muestra la ruta de la carpeta antes del nombre de archivo en los widgets de modelo cerrados. «Cuando está bloqueado» la muestra solo mientras el widget está bloqueado en una carpeta. Mientras está bloqueado, los valores dentro de la carpeta bloqueada muestran la ruta relativa a ella; los demás valores muestran la ruta completa."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modo de control del widget",

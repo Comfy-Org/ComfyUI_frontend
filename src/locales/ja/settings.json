@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "ワークフローを検証"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "大文字・小文字を区別しない並べ替え",
+    "tooltip": "Nodes 2.0 専用。モデルなどのファイルリストを、大文字・小文字に関係なくアルファベット順に並べ替えます。generate 後の control も対象です。サーバーが意図的な順序で送信するリストは、その順序を維持します。"
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "モダンノードデザイン（Vueノード）",
     "tooltip": "モダン：DOMベースのレンダリングで、操作性の向上、ネイティブブラウザ機能、最新のビジュアルデザインを実現。クラシック：従来のキャンバスレンダリング。"
@@ -463,6 +467,15 @@
   "Comfy_VueNodes_HideSafeModelExtensions": {
     "name": "モデルウィジェットで .safetensors と .sft 拡張子を非表示にする",
     "tooltip": "Nodes 2.0 のみ。閉じたモデルウィジェットでこれらの拡張子を非表示にします。他の拡張子は表示されたままです。ドロップダウンの選択肢と保存済みの値では完全なファイル名が維持されます。"
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "ネストされた値の含まれるパスを表示",
+    "options": {
+      "Always": "常に",
+      "Never": "表示しない",
+      "When Locked": "ロック時"
+    },
+    "tooltip": "Nodes 2.0 専用。閉じたモデルウィジェットで、ファイル名の前にフォルダーパスを表示します。\"ロック時\"では、ウィジェットがフォルダーにロックされている間のみ表示します。ロック中は、ロックされたフォルダー内の値にはそのフォルダーからの相対パスが表示され、その他の値には完全パスが表示されます。"
   },
   "Comfy_WidgetControlMode": {
     "name": "ウィジェット制御モード",

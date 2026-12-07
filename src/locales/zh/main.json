@@ -3,6 +3,8 @@
     "dockToTop": "停靠到顶部",
     "feedback": "反馈",
     "feedbackTooltip": "反馈",
+    "freeTierMaxDuration": "每次最多 @:subscription.maxDuration.free",
+    "freeTierMaxDurationHint": "每次运行会在 @:subscription.maxDuration.free 后停止，但仍会计为一次运行",
     "freeTierPartner": "合作节点需要付费套餐",
     "freeTierRuns": "剩余 {available} / {MAX_AVAILABLE} 次运行",
     "partnerRunGate": {
@@ -12,6 +14,10 @@
     "shareTooltip": "分享工作流"
   },
   "addCreditsDialog": {
+    "amountAboveMax": {
+      "body": "尚未扣款。请选择较小的金额，或联系支持团队以提高你的限额。",
+      "title": "此金额超过了你的工作区充值上限。"
+    },
     "amountError": {
       "above_max": "单次充值最高为 {amount}。请通过另一笔充值添加更多额度。",
       "below_min": "最低金额为 {amount}。",
@@ -186,16 +192,17 @@
     "canvasIsEmptyAfterTurn": "此画布为空——尚未向其中添加任何内容。这里还没有可运行、保存或导出的内容。",
     "canvasNotReadyForSend": "此标签页的画布尚未准备好，因此你的消息未发送。请稍后再试。",
     "chatOptions": "聊天选项",
-    "chooseWorkflow": "选择工作流",
     "close": "关闭",
     "coachBody": "描述你的想法，让它构建并运行工作流。它可以查看你的画布和文件。",
     "coachHistoryBody": "之前的聊天记录会保存在这里。打开一条记录以查看，或继续与智能体协作。",
     "coachHistoryTitle": "从上次中断处继续",
-    "coachHoldNotice": "完成或跳过引导教程后，你的消息将会发送。",
     "coachProgress": "{current} / {total}",
     "coachTitle": "认识你的 Comfy Agent",
     "coachWorkflowBody": "每个工作流标签页都有各自的聊天记录。切换标签页会切换到该标签页的聊天。",
     "coachWorkflowTitle": "智能体一次编辑一个工作流",
+    "comfySkills": "Comfy 技能",
+    "comfySkillsLoadError": "无法加载 Comfy 技能。请重试。",
+    "comfySkillsLoading": "正在加载 Comfy 技能…",
     "consent": {
       "accept": "开始使用 Comfy Agent",
       "agreeAndContinue": "同意并继续登录",
@@ -207,6 +214,7 @@
       "errorTitle": "无法启动 Comfy Agent",
       "loadError": "无法加载您的 Agent 偏好设置。请重试。",
       "loadErrorTitle": "无法加载你的智能体设置",
+      "paidBadge": "付费功能 · 使用积分",
       "readDocs": "阅读文档",
       "reject": "暂时跳过",
       "saveError": "无法保存您的偏好设置。请重试。",
@@ -218,6 +226,7 @@
     "copied": "已复制！",
     "copy": "复制",
     "copyMarkdown": "复制为 Markdown",
+    "copyTable": "复制表格",
     "copyUnavailable": "此版本只能复制当前对话",
     "creditTransitionNotice": "您已用完免费的智能体积分。后续智能体活动将使用您工作区的积分，其中可能包含付费积分。",
     "creditsUsed": "智能体已使用 {credits} 个额度 | 智能体已使用 {credits} 个额度",
@@ -235,6 +244,7 @@
       "retired": "此请求不再处于待处理状态。",
       "unconfirmed": "我们无法确认您的回答。请检查画布后再试。"
     },
+    "deleteFailed": "无法删除聊天",
     "deleteSkillMessage": "确定要删除“{name}”吗？此操作无法撤销。",
     "deleteSkillTitle": "删除技能",
     "diagnosticReport": {
@@ -273,6 +283,29 @@
     "entryButton": "智能代理",
     "entryFailed": "智能体不可用",
     "entryFailedReason": "ComfyUI 无法启动智能体：{reason}",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "此次下载为何失败？| 这些下载为何失败？"
+      },
+      "job_failure": {
+        "ask": "为什么会失败？",
+        "label": "失败的任务"
+      },
+      "model_search": {
+        "ask": "查找此模型并下载它。",
+        "askCloud": "查找我可以使用的相似模型。"
+      },
+      "node_search": {
+        "ask": "查找对应的节点包并安装它。",
+        "askCloud": "查找我可以在此处使用的替代方案。"
+      },
+      "template_search": {
+        "ask": "帮我查找或构建适用于此用途的工作流。"
+      },
+      "workflow_issues": {
+        "ask": "修复此问题。| 修复这些问题。"
+      }
+    },
     "entryStarting": "智能体正在启动…",
     "entryStartingReason": "ComfyUI 正在启动智能体：{reason}",
     "errorContext": {
@@ -280,8 +313,10 @@
       "noOriginWorkflow": "这些错误并非来自已打开的工作流，因此未附加任何内容。",
       "problemCount": "{count} 个问题 | {count} 个问题",
       "remove": "移除已附加的问题",
+      "reportUnavailable": "无法附加完整错误报告。智能助手将仅获取错误摘要。",
       "workflowChanged": "包含这些错误的工作流已不再打开，因此未附加任何内容。"
     },
+    "expandTable": "展开表格",
     "extensionChange": {
       "disabled": "已禁用节点包 {pack}",
       "enabled": "已启用节点包 {pack}",
@@ -290,6 +325,7 @@
     },
     "feedbackCaption": "分享反馈",
     "firstChatFreeNotice": "免费试用您的首次聊天！",
+    "fixIssuesPrompt": "修复此工作流中的 {count} 个问题 | 修复此工作流中的 {count} 个问题",
     "focusNode": "在画布上显示",
     "focusNodeLabel": "在画布上显示 {node}",
     "followedChatOpenFailed": "无法打开 {workflowName} 的聊天。",
@@ -310,12 +346,29 @@
     "latest": "最新",
     "loadFailed": "智能体面板加载失败。",
     "loadingWorkflowChats": "正在加载 {workflowName} 的聊天记录",
+    "lowAllowanceNotice": "你的免费智能助手额度即将用尽。除非你添加点数，否则你的下一个请求可能会中途停止。",
+    "lowAllowanceNoticeLabel": "免费智能助手额度即将用尽",
+    "lowAllowanceNoticeMember": "你的免费智能助手额度即将用尽。你的下一个请求可能会中途停止。",
     "malformedEvent": "智能体发送了此面板无法读取的事件",
     "manageSkills": "管理技能",
     "maximize": "最大化面板",
     "mention": "提及节点",
     "minimize": "最小化面板",
+    "model": "模型",
     "modelAuto": "自动",
+    "modelGroupModels": "模型",
+    "modelGroupRecommended": "推荐",
+    "modelOptionDefault": "默认",
+    "modelOptionDefaultDescription": "推荐，高智能",
+    "modelOptionFast": "快速",
+    "modelOptionFastDescription": "便宜 90%",
+    "modelRunControlTooltip": "模型和运行权限",
+    "modelRunModeAsk": "先询问",
+    "modelRunModeAskDescription": "批准每次工作流运行",
+    "modelRunModeAuto": "自动运行",
+    "modelRunModeAutoDescription": "无需询问即可运行工作流",
+    "modelSaveFailed": "无法保存模型选择。请重试。",
+    "modelSelectionDisabled": "当前无法选择模型。",
     "newChat": "新建对话",
     "newChatTitle": "未命名",
     "noNodesToMention": "此工作流中没有节点",
@@ -324,6 +377,38 @@
     "noSkillsHint": "添加一个技能，以教会智能体您不断重复的偏好。",
     "noSkillsYet": "尚无技能",
     "noWorkflowsToReference": "没有可引用的工作流",
+    "nodeAsk": {
+      "busy": "Comfy Agent 仍在工作。请在它完成后再发送你的问题。",
+      "button": "询问智能助手",
+      "examplePrompts": "示例提示词",
+      "examples": {
+        "animate": "将此内容制作成动画",
+        "buildAround": "围绕此内容构建工作流",
+        "combine": "将这些合并为一个工作流",
+        "describeResult": "描述这个结果",
+        "editImage": "编辑此图像",
+        "explainGroup": "解释这个组",
+        "explainSettings": "解释这些设置",
+        "fixError": "修复此错误",
+        "howConnect": "这些是如何连接的？",
+        "improvePrompt": "改进此提示词",
+        "looksOff": "为什么看起来不太对？",
+        "makeSharper": "让它更清晰",
+        "moreCinematic": "让它更具电影感",
+        "rightModel": "这个模型适合我吗？",
+        "shorten": "缩短它",
+        "suggestSettings": "建议更好的设置",
+        "upscale": "将此内容放大",
+        "whatCanIDo": "我可以用这个模型做什么？",
+        "whatDoesNode": "此节点有什么作用？",
+        "whatMissing": "我遗漏了什么？",
+        "whyFailing": "为什么会失败？"
+      },
+      "notSent": "你的问题未发送，因为聊天中已有一条草稿。",
+      "placeholder": "询问所选节点",
+      "send": "发送",
+      "workflowChanged": "包含这些节点的工作流已不再打开，因此未发送任何内容。"
+    },
     "nodeSelection": {
       "bannerSubtitle": "选择一个或多个节点作为参考添加",
       "bannerTitle": "提及画布中的节点",
@@ -436,9 +521,10 @@
     "runNoticeExpanded": "智能体可以修改您的工作流。请使用编辑器工具栏中的运行权限来控制它是否会在执行前询问。",
     "runPermissions": "运行权限",
     "runPermissionsDescription": "选择代理何时需要您的同意",
+    "savedWorkflowNotReadyForSend": "ComfyUI 无法识别此已保存的工作流。请稍后重试。",
     "savingWorkflow": "正在保存工作流",
+    "scrollableTable": "可滚动表格",
     "selectWorkflowForNodes": "请先选择一个工作流",
-    "selectWorkflowToGenerate": "选择要生成内容的工作流",
     "send": "发送",
     "sendBlockedByInvalidAttachments": "无法发送{count}个文件。请将其移除后再发送。",
     "sendBlockedByInvalidVideo": "{name}不是有效的视频。请将其移除后再发送。",
@@ -509,6 +595,7 @@
       }
     },
     "switchWorkflowForNodes": "切换到 {workflowName} 以添加节点。",
+    "table": "表格",
     "takeTour": "开始导览",
     "targetNavigationUnavailable": "此工作流目标已不可用。",
     "targetWorkflowOpenFailed": "无法打开目标工作流。",
@@ -518,6 +605,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "已下载 {file}",
     "toolDownloadingModel": "正在下载 {file}",
+    "toolDownloadingModelBytes": "正在下载 {file} ({size})",
+    "toolDownloadingModelPercent": "正在下载 {file} ({percent}%)",
     "toolFailed": "{tool} 失败",
     "toolFailedDownload": "下载 {file} 失败",
     "toolFailedSkill": "加载 {skill} 失败",
@@ -531,6 +620,7 @@
     "toolOutcomeUnknown": "{tool} — 结果未知",
     "toolRemovedNodePack": "已移除节点包",
     "toolRemovingNodePack": "正在移除节点包",
+    "toolRunApprovalBlocked": "由于无法验证批准，工作流运行已被阻止",
     "toolSavedPreference": "已保存偏好设置",
     "toolSavingPreference": "正在保存偏好设置",
     "toolSwitchedNodePack": "已切换节点包",
@@ -551,7 +641,6 @@
     "workedForMinutes": "已用时 {minutes} 分 {seconds} 秒",
     "workedForSeconds": "已用时 {seconds} 秒",
     "workedNotConfirmedOnCanvas": "画布上的更改未确认",
-    "workflowEditNotice": "智能体现在可以编辑 {workflow}。它一次只能处理 1 个工作流。",
     "workflowReferenceUnavailableReason": "此引用的工作流已不可用，或你无权访问它。",
     "workflowSyncFailedDetail": "此工作流使用不兼容的文档版本创建。你的画布未被更改。",
     "workflowSyncFailedDetailCatalogMismatch": "自代理上次查看以来，此工作流中的一个节点已发生变化。你的画布保持不变。你的下一条消息会发送你的画布，以便代理重建其工作流副本。",
@@ -559,11 +648,13 @@
     "workflowSyncFailedDetailStaleHost": "此页面的版本领先于智能体服务，因此智能体的更改暂时无法在此处显示。服务完成更新后，请重新加载页面以查看这些更改。",
     "workflowSyncFailedTitle": "此工作流无法同步",
     "workflows": "工作流",
-    "working": "正在处理..."
+    "working": "正在处理...",
+    "yourSkills": "你的技能"
   },
   "apiNodesSignInDialog": {
     "message": "合作伙伴节点在第三方服务上运行，并使用您账户中的积分。请登录以连接您的账户。",
     "partnerNodesInWorkflow": "此工作流中的合作伙伴节点",
+    "sessionRefreshed": "你的登录已刷新。请再次运行工作流。",
     "signIn": "登录",
     "title": "登录以运行合作伙伴节点",
     "tooltip": "合作伙伴节点在第三方服务上运行。它们使用积分，这是 Comfy 唯一的付费部分。",
@@ -585,6 +676,11 @@
     "ariaLabel": {
       "assetCard": "{name} - {type}资产",
       "loadingAsset": "正在加载资产"
+    },
+    "askAgent": {
+      "findAndDownload": "让智能助手查找并下载它",
+      "findSimilar": "让智能助手查找相似项",
+      "orAsk": "或者{askAgent}。"
     },
     "assetCollection": "资产合集",
     "assets": "资产",
@@ -1175,6 +1271,39 @@
     },
     "zoomLabel": "景别"
   },
+  "chat": {
+    "assistant": "助手",
+    "connectGenerator": "将 Generate Text.text 连接到 Chat.text。",
+    "connectInput": "将 Chat Input.text 连接到 Generate Text.prompt。",
+    "conversation": "对话",
+    "executionFailed": "对话运行失败。请查看工作流错误以了解详情。",
+    "generatedImage": "生成的图像",
+    "historyFailed": "无法加载对话历史记录。",
+    "image": "[图像]",
+    "keyboardHint": "按 Enter 发送 · 按 Shift+Enter 换行",
+    "loading": "正在加载历史记录…",
+    "message": "消息",
+    "messagePlaceholder": "消息…",
+    "oneTurn": "一次运行 = 一轮对话",
+    "queueFailed": "服务器未接受该工作流。",
+    "queueUnknown": "无法确认运行状态。再次尝试前，请使用“停止”进行检查。",
+    "renderingImage": "⏳ 正在渲染图像…",
+    "reset": "重置",
+    "resetFailed": "无法重置对话。",
+    "resetMessage": "这将删除 {filename} 的对话历史记录和已保存的模型状态。使用此文件名的其他工作流也会失去该状态。",
+    "resetTitle": "删除已保存的对话？",
+    "resetting": "正在重置…",
+    "resumeFailed": "无法重新连接到对话。",
+    "running": "正在运行…",
+    "send": "发送",
+    "sendFailed": "无法发送你的消息。请重试。",
+    "stop": "停止",
+    "stopFailed": "无法停止对话运行。",
+    "title": "聊天",
+    "useSend": "使用 Chat 节点中的“发送”来运行此对话。",
+    "you": "你",
+    "yourTurn": "轮到你了"
+  },
   "clipboard": {
     "errorMessage": "复制到剪贴板失败",
     "errorNotSupported": "您的浏览器不支持剪贴板API",
@@ -1459,7 +1588,9 @@
     "Expand Node": "展开节点",
     "Extensions": "扩展",
     "FavoriteWidget": "收藏组件",
+    "Hide Advanced": "隐藏高级选项",
     "Hide Link": "隐藏连线",
+    "Hide Links": "隐藏连线",
     "Horizontal": "水平",
     "Inputs": "输入",
     "Left": "左侧",
@@ -1472,6 +1603,7 @@
     "Open in Mask Editor": "用遮罩编辑器打开",
     "Outputs": "输出",
     "Paste": "粘贴",
+    "Paste (Clipspace)": "粘贴（Clipspace）",
     "Paste Image": "粘贴图像",
     "Pin": "固定",
     "Properties": "属性",
@@ -1488,8 +1620,8 @@
     "Search": "搜索",
     "Shape": "形状",
     "Shapes": "形状",
-    "Show Downscaled Preview": "显示降采样预览",
-    "Show Full Resolution": "显示完整分辨率",
+    "Show Advanced": "显示高级选项",
+    "Show Full Resolution": "始终显示完整分辨率",
     "Show Link": "显示连线",
     "Show Links": "显示连线",
     "Title": "标题",
@@ -1497,6 +1629,7 @@
     "UnfavoriteWidget": "取消收藏组件",
     "Unpack Subgraph": "解包子工作流",
     "Unpin": "取消固定",
+    "Use Automatic Preview": "使用自动预览",
     "Vertical": "竖直",
     "deprecated": "弃用",
     "new": "新"
@@ -1558,6 +1691,7 @@
     "topUp": {
       "addMoreCredits": "获取更多积分",
       "addMoreCreditsToRun": "获取更多积分来运行",
+      "amountAboveMax": "此金额超过了你的工作区充值限额。尚未扣费。请选择较小的金额，或联系支持以提高你的限额。",
       "amountToPayLabel": "支付金额（美元）",
       "autoTopUp": {
         "prompt": "积分余额不足？开启自动充值。",
@@ -1721,6 +1855,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "模型",
     "MODEL_PATCH": "模型补丁",
+    "MODEL_STATE": "MODEL_STATE",
     "MODEL_TASK_ID": "模型任务ID",
     "MOGE_GEOMETRY": "MOGE几何",
     "MOGE_MODEL": "MOGE模型",
@@ -1782,7 +1917,7 @@
   },
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
-    "compatibleEnvironments": "兼容的环境",
+    "compatibleEnvironments": "兼容的构建",
     "createCustomDeployment": "创建自定义构建",
     "currentTooltip": "正在 {deployment} 上运行",
     "customDeployment": {
@@ -1807,7 +1942,7 @@
     "failedToSetDefault": "无法更改工作区默认部署",
     "failedToSwitch": "无法切换",
     "fullLabel": "{build} · {deployment}",
-    "incompatibleEnvironments": "不兼容的环境",
+    "incompatibleEnvironments": "不兼容的构建",
     "labelWithDetail": "{label} · {detail}",
     "landed": "正在 {deployment} 上运行",
     "later": "稍后",
@@ -1819,6 +1954,7 @@
     "manageBuilds": "管理构建版本",
     "manageDeploymentsTooltip": "在开发者平台上管理您的构建及其部署。",
     "membersStartOn": "未自行选择的成员将从以下位置开始",
+    "minutesLeft": "约剩 {count} 分钟",
     "missingNodes": "缺少 {count} 个节点 | 缺少 {count} 个节点",
     "missingNodesAfterReason": "它无法运行此工作流。它缺少 {nodes}。",
     "missingNodesNamed": "{deployment} 无法运行此工作流。它缺少 {nodes}。",
@@ -1829,6 +1965,8 @@
     "notCheckedAfterReason": "无法检查它是否可以运行此工作流。",
     "notCheckedNamed": "无法检查 {deployment} 是否可以运行此工作流。",
     "notReadyTooltip": "正在 {deployment} 上运行。它尚未就绪，因此作业不会运行，直到它就绪。",
+    "openBuildOnPlatform": "在平台上打开 {deployment}",
+    "openShortcut": "按 O 键即可在平台上打开。",
     "pickFailed": "{deployment} 失败了，因此任务无法运行。请再次启动它，或选择一个已就绪的部署。",
     "pickGone": "你选择的部署已不存在。",
     "pickGoneDetail": "此浏览器现在在 Comfy Cloud 上运行。请再次选择一个部署以使用它。",
@@ -1869,6 +2007,7 @@
     "startOnPlatformLabel": "在开发者平台上启动 {deployment}",
     "status": {
       "building": "正在构建",
+      "deploying": "正在部署",
       "failed": "失败",
       "notReady": "未就绪",
       "provisioning": "正在启动",
@@ -1989,6 +2128,7 @@
         "toastTitleOne": "缺少媒体输入"
       },
       "missing_model": {
+        "displayMessageBuild": "这些模型不在{build}中。请将它们添加到其中，或打开节点并选择其中已有的模型。",
         "displayMessageCloud": "请导入模型，或打开节点进行替换。",
         "displayMessageDeployment": "这些模型不在 {deployment} 上。请将它们添加到该部署的构建中，或打开节点以选择该部署拥有的模型。",
         "displayMessageOss": "请下载模型，或打开节点进行替换。",
@@ -2006,6 +2146,7 @@
         "toastTitleOneOss": "{modelName} 缺失"
       },
       "missing_node": {
+        "displayMessageBuild": "这些节点不在{build}中。请将其节点包添加到其中，或替换这些节点。",
         "displayMessageCloud": "所需的自定义节点在云端不支持。请用支持的节点替换。",
         "displayMessageDeployment": "这些节点不在 {deployment} 上。请将其节点包添加到该部署的构建中，或替换这些节点。",
         "displayMessageOss": "请安装缺失的包以使用此工作流。",
@@ -2412,6 +2553,7 @@
     "defaultTitle": "发生错误",
     "executionFailedWhileDisconnected": "实时连接不可用时，任务执行失败。",
     "extensionFileHint": "这可能是由于以下脚本",
+    "jobWorkflowUnavailableForAgent": "无法打开此任务运行的工作流，因此代理无法查看它。",
     "loadWorkflowTitle": "由于重新加载工作流数据出错，加载被中止",
     "noStackTrace": "无可用堆栈跟踪",
     "promptExecutionError": "提示执行失败",
@@ -2420,6 +2562,7 @@
   },
   "errorOverlay": {
     "askAgent": "询问智能助手",
+    "checkingBuilds": "正在检查哪些构建可以运行此工作流",
     "createCustomBuild": "创建自定义构建",
     "missingMedia": "部分节点缺少所需输入",
     "missingModels": "缺少 {count} 个所需模型",
@@ -2498,6 +2641,7 @@
     "addNode": "添加节点...",
     "addNodeFilterCondition": "添加节点筛选条件",
     "agentCreated": "智能体创建",
+    "agentEditNotSent": "你的编辑尚未发送给智能体",
     "agentExtensionAdded": "你的智能体添加了 {name}",
     "agentExtensionDisableFailed": "无法禁用扩展。请重试。",
     "agentFinishedUnseen": "智能体已回复",
@@ -3031,6 +3175,7 @@
     "recentReleases": "最近发布"
   },
   "helpCenter": {
+    "askAgent": "询问智能助手",
     "clickToLearnMore": "点击了解更多 →",
     "desktopUserGuide": "桌面端用户指南",
     "docs": "文档",
@@ -4098,6 +4243,12 @@
       "title": "该工作流含有缺失节点"
     }
   },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "让 Agent 查找并下载它",
+      "findSimilar": "让 Agent 查找相似模型"
+    }
+  },
   "nightly": {
     "badge": {
       "label": "预览版",
@@ -4162,6 +4313,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "Vidu",
+    "Viggle": "Viggle",
     "Wan": "Wan万相",
     "WaveSpeed": "WaveSpeed",
     "ace": "ace",
@@ -4232,6 +4384,7 @@
     "mochi": "mochi",
     "model": "模型",
     "model specific": "模型专用",
+    "model_state": "model_state",
     "moss_image": "moss_image",
     "move": "move",
     "multigpu": "多GPU",
@@ -4343,6 +4496,16 @@
     "swapNodesTitle": "交换节点",
     "unknownNode": "未知",
     "willBeReplacedBy": "此节点将被替换为："
+  },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "Agent",
+      "findAlternative": "让 Agent 查找替代方案",
+      "findAlternativeDescription": "查找可完成相同任务的节点",
+      "findAndInstall": "让 Agent 查找并安装它",
+      "findAndInstallDescription": "查找节点包并安装"
+    },
+    "noMatch": "没有与“{query}”匹配的节点"
   },
   "nodeTemplates": {
     "enterName": "输入名称",
@@ -4553,7 +4716,8 @@
     "deploySetup": "将您的配置部署到 Comfy Cloud",
     "deploySetupDialog": {
       "body": "将你的本地设置作为构建部署到 Comfy Cloud，然后在 ComfyUI 中使用，或将其作为自动扩缩 API 调用。",
-      "missingNodesBody": "Comfy Cloud 没有此工作流使用的部分节点。将您的本地配置作为构建部署到 Comfy Cloud，然后在 ComfyUI 中使用它，或将其作为自动扩缩 API 调用。",
+      "missingBody": "构建会包含你的自定义节点和模型，因此此工作流可以直接运行。",
+      "missingTitle": "部署构建以在 Comfy Cloud 上运行此工作流",
       "platformTabBlocked": "工作流已保存。再次点击“在平台上部署”以继续。",
       "pointGpu": "在强大的云端 GPU 上运行",
       "pointNodes": "带上您的自定义节点和模型",
@@ -4682,6 +4846,20 @@
   },
   "platformFrame": {
     "buildFailed": "构建失败。{deployment} 未部署。",
+    "buildFailure": {
+      "comfyuiStart": "ComfyUI 未能使用这些自定义节点启动。",
+      "commitMissing": "某个自定义节点固定到了其仓库中不存在的提交。",
+      "dependencies": "无法同时安装这些自定义节点的依赖项。",
+      "download": "无法下载某个自定义节点或模型。",
+      "nodeTest": "某个自定义节点未通过测试。",
+      "packUnavailable": "无法获取 {pack}。",
+      "packageIndex": "Python 包索引暂时不可用。请在几分钟后重试。",
+      "repositoryNotFound": "找不到 {repository}。请检查地址，并确认该仓库为公开仓库。",
+      "repositoryPrivate": "某个自定义节点的 GitHub 仓库不存在或为私有仓库。",
+      "stopped": "构建已停止。",
+      "tooLong": "构建耗时过长，已停止。",
+      "versionNotFound": "{pack} 没有版本 {version}。"
+    },
     "buildStep": "第 {step} 步，共 {of} 步",
     "buildTakesMinutes": "这需要几分钟。您可以继续工作。",
     "building": "正在构建 {deployment}",
@@ -4694,7 +4872,7 @@
     "nothingChanged": "没有变化：{deployment} 仍运行 v{version}。",
     "nothingChangedNoVersion": "没有变化：{deployment} 仍按原样运行。",
     "openOnPlatform": "在平台中打开",
-    "preinstallTitle": "预安装模型以运行此工作流",
+    "preinstallTitle": "安装模型以运行此工作流",
     "readyNew": "{deployment} 已就绪",
     "readyUpdate": "{deployment} 现在运行 v{version}。",
     "readyUpdateReload": "{deployment} 现在运行 v{version}。重新加载以使用其节点。",
@@ -4726,6 +4904,9 @@
   },
   "progressToast": {
     "allDownloadsCompleted": "所有下载已完成",
+    "building": "正在构建",
+    "buildingStep": "正在构建第 {step} 步，共 {of} 步",
+    "deploying": "正在部署",
     "downloadingModel": "正在下载模型...",
     "downloadsFailed": "{count} 个下载失败",
     "failed": "失败",
@@ -4736,21 +4917,110 @@
     },
     "finished": "已完成",
     "importingModels": "正在导入模型",
+    "modelsInBuild": "{name} 已在你的构建中 | 你的构建中已有 {count} 个模型",
     "noImportsInQueue": "队列中没有 {filter}",
     "pending": "待处理",
     "progressCount": "{completed} / {total}",
+    "ready": "就绪",
     "taskUnavailable": "下载任务已不可用。",
     "uploadsInLibrary": "{name} 已在你的库中 | {count} 个模型已在你的库中"
+  },
+  "projects": {
+    "create": {
+      "created": "项目已创建",
+      "submit": "创建项目",
+      "title": "创建项目"
+    },
+    "edit": {
+      "saved": "项目已更新",
+      "submit": "保存",
+      "title": "编辑项目"
+    },
+    "errors": {
+      "invalidRequest": "请检查项目详情后重试。",
+      "nameTaken": "已存在同名项目。请选择其他名称。",
+      "notFound": "找不到此项目。它可能已被删除，或者你可能已失去访问权限。",
+      "notWorkspaceMember": "以下人员已不在此工作区中，已从列表中移除：{names}。请检查成员后重试。",
+      "notWorkspaceMemberUnknown": "部分所选人员已不在此工作区中。请检查成员后重试。",
+      "permissionDenied": "你没有在此工作区执行此操作的权限。",
+      "plansUnavailable": "无法打开套餐。请重试。",
+      "unknown": "出现问题。请重试。"
+    },
+    "form": {
+      "description": "描述",
+      "descriptionPlaceholder": "此项目用于什么？",
+      "members": "成员",
+      "name": "名称",
+      "namePlaceholder": "未命名",
+      "runOn": "运行于",
+      "runOnOwn": "仅限自有机器",
+      "runOnShared": "Comfy 云",
+      "workspace": "工作区"
+    },
+    "frozen": {
+      "manage": "管理套餐",
+      "message": "你可以查看你的工作内容，但在此项目被冻结期间无法编辑或运行。",
+      "title": "此项目为只读",
+      "workspaceMessage": "你的套餐不再包含项目，因此无法创建更多项目。升级后即可再次创建项目。",
+      "workspaceTitle": "项目为只读"
+    },
+    "limit": {
+      "message": "您的套餐包含一个项目。升级以创建更多项目。|您的套餐包含 {count} 个项目。升级以创建更多项目。",
+      "messageNoCount": "您的套餐项目数量已达上限。升级以创建更多项目。",
+      "notNow": "暂不",
+      "title": "您已达到项目数量上限",
+      "upgrade": "升级套餐"
+    },
+    "members": {
+      "clearSearch": "清除搜索",
+      "inviteRole": "受邀成员的角色",
+      "noMatches": "没有匹配的成员",
+      "owner": "所有者",
+      "remove": "移除 {name}",
+      "roleFor": "{name} 的角色",
+      "roles": {
+        "admin": "项目管理员",
+        "editor": "编辑者",
+        "viewer": "查看者"
+      },
+      "searchLabel": "搜索工作区成员",
+      "searchPlaceholder": "通过电子邮件邀请"
+    },
+    "newProject": "项目"
   },
   "queue": {
     "completedIn": "{duration} 后完成",
     "downloadedOfTotal": "{downloaded} / {total}",
     "downloadingModel": "正在下载 {name}",
     "downloadingModelOf": "正在下载 {name}（第 {index} 个，共 {count} 个）",
+    "failedToClearJobs": "无法清除任务。请重试。",
+    "held": {
+      "cardDescription": "即使提高预算或新月份开始，已暂停的任务也不会自行启动。准备好后请继续这些任务。",
+      "cardDescriptionNoResume": "已暂停的任务不会自行启动。请联系工作区所有者以继续这些任务。",
+      "cardTitle": "{n} 个任务已暂停 | {n} 个任务已暂停",
+      "checkUnavailable": "无法检查预算。请稍后重试。",
+      "deselectAll": "取消全选",
+      "dismiss": "关闭",
+      "noFreeSlot": "同时运行的任务过多。请在正在运行的任务完成后再次继续。",
+      "notMoved": "部分任务无法继续。请稍后重试。",
+      "resultResumed": "已继续 {n} 个任务。 | 已继续 {n} 个任务。",
+      "resultStillHeld": "{n} 仍处于暂停状态。 | {n} 仍处于暂停状态。",
+      "resume": "继续",
+      "resumeAll": "全部继续",
+      "resumeFailed": "无法继续任务。请稍后重试。",
+      "resumeSelected": "继续所选任务",
+      "select": "选择任务",
+      "selectedCount": "已选择 {count} 个",
+      "spendDenied": "此工作区目前无法使用积分。请检查其积分和账单，然后再次继续。",
+      "stillOnHold": "任务仍处于暂停状态"
+    },
+    "heldBudgetCheckUnavailable": "因无法检查预算而暂停",
+    "heldBudgetUsedUp": "预算已用完",
     "inQueue": "正在执行...",
     "initializingAlmostReady": "初始化中 - 即将完成",
     "jobAddedToQueue": "任务添加到队列",
     "jobDetails": {
+      "askAgent": "询问智能助手",
       "computeHoursUsed": "计算耗时",
       "errorMessage": "报错信息",
       "estimatedFinishIn": "预计完成于",
@@ -4782,6 +5052,7 @@
     },
     "jobMenu": {
       "addToCurrentWorkflow": "添加到当前工作流",
+      "askAgentAboutFailure": "向智能助手咨询此次失败",
       "cancelJob": "取消任务",
       "copyErrorMessage": "复制报错信息",
       "copyJobId": "复制任务ID",
@@ -4789,6 +5060,7 @@
       "download": "下载",
       "exportWorkflow": "导出工作流",
       "inspectAsset": "查看资产",
+      "noWorkflowData": "无法将此任务作为工作流打开。请稍后重试。",
       "openAsWorkflowNewTab": "在新标签页中读取工作流",
       "openWorkflowNewTab": "在新标签页中打开工作流",
       "removeJob": "移除任务",
@@ -4796,6 +5068,7 @@
     },
     "jobQueueing": "作业排队中",
     "onBuild": "{detail} · {build}",
+    "onHold": "已暂停",
     "toggleJobHistory": "切换任务历史"
   },
   "releaseToast": {
@@ -4809,16 +5082,21 @@
     "addFavorite": "收藏",
     "addMissingItems": "将缺失项添加到构建版本",
     "addMissingModelsToBuild": "将缺失的模型添加到构建中",
+    "addModelsToBuild": "将这些模型添加到{build}。",
+    "addModelsToDeploymentBuild": "将这些模型添加到{deployment}的构建中。",
+    "addToBuild": "将这些添加到{build}，然后部署新版本。",
     "addToDeploymentBuild": "将这些项添加到 Platform 上 {deployment} 的构建版本中，然后部署新版本。",
     "advancedInputs": "高级输入",
     "askAgent": "询问智能体",
     "askAgentAbout": "向智能体询问 {title}",
     "askAgentAboutAll": "就 {count} 个问题询问智能体 | 就全部 {count} 个问题询问智能体",
     "blockedLastRun": "上次运行已被阻止",
+    "buildingVersion": "正在构建 v{version}",
     "bypass": "忽略",
     "cloudLacksCustomNodes": "Comfy Cloud 没有这些自定义节点",
     "collapse": "收起",
     "color": "节点颜色",
+    "deployingVersion": "正在部署 v{version}",
     "editBuildOnPlatform": "在 Platform 上编辑构建",
     "editSubgraph": "编辑子图",
     "editTitle": "编辑标题",
@@ -5206,6 +5484,7 @@
     "Canvas": "画布",
     "Canvas Navigation": "画布导航",
     "ColorPalette": "色彩主题",
+    "Combo Widget": "组合控件",
     "Comfy": "Comfy",
     "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy桌面版",
@@ -5386,6 +5665,9 @@
     },
     "modelLibrary": "模型库",
     "modelLibraryLoadFailed": "模型加载失败。请检查服务器连接，并使用刷新重试。",
+    "modelLibraryTab": {
+      "noMatch": "没有与“{query}”匹配的模型"
+    },
     "newBlankWorkflow": "创建空白工作流",
     "noFilesFound": "未找到文件",
     "noFilesFoundMessage": "上传文件或生成内容以在此处查看",
@@ -5395,6 +5677,7 @@
     "nodeLibraryTab": {
       "allNodes": "全部节点",
       "blueprints": "蓝图",
+      "bookmarksStillSaving": "你的书签仍在保存中。请稍后再试。",
       "custom": "自定义",
       "essentials": "基础",
       "filterOptions": {
@@ -5513,6 +5796,7 @@
       "status": {
         "agentReplied": "智能体已回复",
         "agentWorking": "智能体正在工作",
+        "editNotSent": "编辑尚未发送给智能体",
         "runFailed": "运行失败",
         "runFinished": "运行完成",
         "unsavedChanges": "未保存的更改",
@@ -5820,12 +6104,51 @@
     "plansLink": {
       "blockedBody": "你的浏览器阻止了新标签页。请打开套餐页面以选择套餐。",
       "blockedTitle": "套餐页面未打开",
+      "budgetRefused": {
+        "apiKey": "你正在使用的 API 密钥已用完本月预算。它可以在 {resetDate} 后再次运行，或联系工作区所有者提高预算。",
+        "apiKeyNoDate": "你正在使用的 API 密钥已用完本月预算。请联系工作区所有者提高预算。",
+        "deployment": "此部署已用完本月预算，因此已暂停。请联系工作区所有者提高预算，然后再次启动它。",
+        "owner": {
+          "apiKey": "你正在使用的 API 密钥已用完预算：本月已使用 {limit} 积分中的 {spent}。提高预算即可立即运行，或等到 {resetDate}。",
+          "cannotRaise": {
+            "apiKey": "你正在使用的 API 密钥已用完预算：本月已使用 {limit} 积分中的 {spent}。它可以在 {resetDate} 后再次运行。",
+            "deployment": "此部署已用完预算：本月已使用 {limit} 积分中的 {spent}，因此已暂停。请在 {resetDate} 后再次启动它。",
+            "user": "你已用完预算：本月已使用 {limit} 积分中的 {spent}。你可以在 {resetDate} 后再次运行。",
+            "workspace": "此工作区已用完预算：本月已使用 {limit} 积分中的 {spent}。它可以在 {resetDate} 后再次运行。"
+          },
+          "creditsDontRaiseBudget": "购买积分不会提高预算。",
+          "deployment": "此部署已用完预算：本月已使用 {limit} 积分中的 {spent}，因此已暂停。提高预算后，再次启动该部署。",
+          "moreBudgets": "查看另外 {n} 个已达限额的预算 | 查看另外 {n} 个已达限额的预算",
+          "ofLimit": "共 {limit} 积分",
+          "raiseBudget": "提高预算",
+          "scope": {
+            "api_key": "API 密钥",
+            "deployment": "部署",
+            "member": "成员",
+            "workspace": "工作区"
+          },
+          "user": "你已用完预算：本月已使用 {limit} 积分中的 {spent}。提高预算即可立即运行，或等到 {resetDate}。",
+          "workspace": "此工作区已用完预算：本月已使用 {limit} 积分中的 {spent}。提高预算即可立即运行，或等到 {resetDate}。"
+        },
+        "runningJobsMayStop": "如果正在运行的任务需要更多此预算，也可能会停止。",
+        "unavailable": {
+          "body": "我们刚才无法检查预算。这是我们这边的问题，并非你的预算问题。",
+          "tryAgain": "重试",
+          "tryAgainIn": "{seconds} 秒后重试"
+        },
+        "user": "你已用完此工作区的本月预算。你可以在 {resetDate} 后再次运行，或联系工作区所有者提高预算。",
+        "userNoDate": "你已用完此工作区的本月预算。请联系工作区所有者提高预算。",
+        "workspace": "此工作区已用完本月预算。你可以在 {resetDate} 后再次运行，或联系工作区所有者提高预算。",
+        "workspaceNoDate": "此工作区已用完本月预算。请联系工作区所有者提高预算。"
+      },
       "checkoutUnfinishedBody": "打开“套餐”页面重试。您的浏览器阻止了自动打开该页面。",
       "checkoutUnfinishedTitle": "您的结账未完成",
       "choosePlan": "选择套餐",
       "openPlansPage": "打开套餐页面",
       "runRefusedEnded": "你的套餐已结束。重新订阅以继续在云端运行工作流。",
       "runRefusedFreeRunsUsed": "你已用完全部 {total} 次免费运行次数。订阅以继续在云端运行工作流。",
+      "runRefusedGoogleSignIn": "免费云端运行仅适用于使用 Google 登录的账户。请使用 Google 登录，或选择一个套餐以在云端运行工作流。",
+      "runRefusedGoogleSignInTitle": "免费运行需要使用 Google 登录",
       "runRefusedManualBlock": "此工作区已被封禁。请联系支持团队。",
       "runRefusedNoPlan": "在云端运行工作流需要套餐。",
       "runRefusedProjectCap": "此项目已达到支出限额。",
@@ -6135,6 +6458,7 @@
   },
   "templateWorkflows": {
     "allTemplates": "全部模板",
+    "askAgentForHelp": "向智能助手求助",
     "categories": "分类",
     "category": {
       "3D": "3D",
@@ -6160,17 +6484,21 @@
     },
     "clearAllFilters": "清除所有筛选器",
     "detail": {
+      "askAgentAboutFailure": "向智能助手咨询此次失败",
+      "askAgentAboutFailures": "向智能助手咨询这些失败",
       "backToTemplates": "返回 {category}",
       "breadcrumbLabel": "模板导航",
+      "cancelledShort": "已取消",
       "cloudUpsellDescription": "无需本地设置或下载，即可在云端 GPU 上运行。",
       "cloudUpsellTitle": "在 Comfy Cloud 中运行此模板",
       "descriptionLess": "显示更少",
       "descriptionMore": "显示更多",
       "downloadAssetsAndOpen": "下载资源并打开",
       "downloadAssetsAndOpenWithSize": "下载资源并打开（{size}）",
-      "downloadCancelled": "下载已取消",
-      "downloadFailed": "下载失败",
-      "downloadFailedHint": "无法完成下载。请使用“重试”再次尝试。",
+      "downloadCancelledNamed": "已取消下载 {model}",
+      "downloadFailedNamed": "{model} 下载失败",
+      "downloadFailedReason": "无法完成下载。",
+      "downloadFailedStatus": "下载失败",
       "downloadModel": "下载模型",
       "downloadModelNamed": "下载 {model}",
       "downloadPaused": "已暂停",
@@ -6181,6 +6509,7 @@
       "downloaded": "已下载",
       "downloading": "正在下载",
       "downloadingModel": "正在下载 {model}",
+      "downloadsFailed": "{count} 个下载失败 | {count} 个下载失败",
       "getItManually": "手动获取",
       "inputAssets": "输入资源",
       "inputMediaTypes": {
@@ -6190,12 +6519,15 @@
       },
       "installed": "已安装",
       "justOpen": "仅打开",
+      "modelDownloads": "模型下载",
       "models": "模型",
+      "moreFailureOptions": "{model} 的更多选项",
       "open": "打开",
       "openInCloud": "在云端打开",
       "partnerNodeDescription": "选择在本地或 Comfy Cloud 中运行此工作流。",
       "partnerNodeTitle": "此工作流使用合作伙伴节点",
       "requirements": "模板要求",
+      "retryAllDownloads": "全部重试",
       "retryDownload": "重试",
       "retryDownloadNamed": "重试下载 {model}",
       "unavailable": "不可用",
@@ -6215,6 +6547,7 @@
     "modelFilter": "模型筛选",
     "modelsSelected": "已选 {count} 个模型",
     "noResults": "未找到模板",
+    "noResultsAskAgent": "请尝试其他关键词，或{askAgent}",
     "noResultsHint": "请尝试调整搜索或筛选条件",
     "paidTemplate": {
       "badgeLabel": "合作伙伴 API",
@@ -6256,6 +6589,7 @@
   "toastMessages": {
     "a1111CoreNodesUnavailable": "无法加载工作流，因为此 ComfyUI 安装缺少核心节点。请检查后端是否已正确启动。",
     "a1111EmbeddingsUnavailable": "无法从服务器加载嵌入。工作流已导入，但嵌入名称保留为纯文本。",
+    "altDropHint": "提示：拖放时按住 Alt（Mac 上为 Option），可将文件添加为加载节点，而不是打开其工作流。",
     "assetDropFailed": "无法加载拖放的资源",
     "batchStoppedOnWorkflowChange": "已将请求的 {requested} 个任务中的 {queued} 个加入队列。由于你切换了工作流，剩余任务会运行错误的工作流，因此已停止。",
     "cannotCreateSubgraph": "无法创建子工作流",
@@ -6314,7 +6648,6 @@
     "missingMediaVerificationFailed": "无法验证缺失的媒体。部分输入可能不会显示在“问题”选项卡中。",
     "missingModelVerificationFailed": "无法验证缺失的模型。部分模型可能不会显示在“问题”选项卡中。",
     "modelLoadedSuccessfully": "3D模型加载成功",
-    "modelTooLargeToPreview": "模型过大，无法预览（最大 {maxSize} MB）",
     "modelsAndCacheCleared": "模型和执行缓存已清除。",
     "modelsUnloaded": "模型已卸载。",
     "no3dScene": "没有3D场景可以应用纹理",
@@ -6477,6 +6810,7 @@
     },
     "browseToLockFolder": "打开一个文件夹以将其锁定",
     "folderLocked": "已锁定到文件夹：{name}",
+    "goToFolder": "转到文件夹：{name}",
     "lockFolder": "锁定文件夹：{name}",
     "node2only": "仅限 Node 2.0",
     "precisionLimit": "已禁用增减操作：值超出 JavaScript 精度限制 (±2^53)",
@@ -6496,11 +6830,6 @@
       "resizeLeftCorner": "从左侧角落调整大小",
       "resizeRightCorner": "从右侧角落调整大小",
       "thumbnailSize": "缩略图大小",
-      "thumbnailSizes": {
-        "compact": "紧凑",
-        "large": "大",
-        "standard": "标准"
-      },
       "topResult": "最佳结果：{result}"
     },
     "valueControl": {
@@ -6517,6 +6846,8 @@
       },
       "increment": "递增值",
       "incrementDesc": "数值+1或切换到下一个选项",
+      "incrementWrap": "递增并循环",
+      "incrementWrapDesc": "选择下一个选项，最后一个之后返回第一个",
       "linkToGlobal": "连接到",
       "linkToGlobalDesc": "唯一值连接到全局值控制设置",
       "linkToGlobalSeed": "全局值",
@@ -6731,6 +7062,7 @@
         "availableUntil": "有效期至 {date}",
         "inUse": "当前使用中",
         "overdrawn": "你使用的积分比拥有的多 {count} 个。请添加积分以继续运行。|你使用的积分比拥有的多 {count} 个。请添加积分以继续运行。",
+        "pendingUsage": "已扣除近期运行的 {count} 积分 | 已扣除近期运行的 {count} 积分",
         "plan": "套餐",
         "planOfPool": "{total} 中的 {remaining}",
         "planTooltip": "套餐积分会优先于充值积分使用。",
@@ -6908,7 +7240,9 @@
         "cancelInvite": "取消邀请",
         "changeRole": "更改角色",
         "copyInviteLink": "复制邀请链接",
+        "makeWorkspaceAdmin": "设为工作区管理员",
         "removeMember": "移除成员",
+        "removeWorkspaceAdmin": "移除工作区管理员",
         "resendInvite": "重新发送邀请",
         "setCreditLimit": "设置积分上限"
       },
@@ -7063,6 +7397,17 @@
         "message": "工作区详情已保存。",
         "title": "工作区已更新"
       }
+    },
+    "workspaceAdminDialog": {
+      "error": "更新工作区管理员失败",
+      "grantConfirm": "设为工作区管理员",
+      "grantMessage": "工作区管理员可以查看每个项目中的输出并创建项目。他们无法更改账单或角色，也无法以所有者或其他工作区管理员的身份操作。",
+      "grantSuccess": "已添加工作区管理员",
+      "grantTitle": "要将 {name} 设为工作区管理员吗？",
+      "revokeConfirm": "移除工作区管理员",
+      "revokeMessage": "对方将成为成员，并保留对其所在项目的访问权限。",
+      "revokeSuccess": "已移除工作区管理员",
+      "revokeTitle": "要移除 {name} 的工作区管理员身份吗？"
     }
   },
   "workspaceSwitcher": {
@@ -7078,6 +7423,7 @@
     "personal": "个人",
     "roleMember": "成员",
     "roleOwner": "所有者",
+    "roleWorkspaceAdmin": "工作区管理员",
     "scopeCaption": "工作区仅影响您使用哪些积分。",
     "scopeTooltip": "使用合作伙伴节点的运行会消耗此工作区的积分。与 Cloud 不同，每个工作区都会保存到您常用的输出文件夹。",
     "searchPlaceholder": "搜索工作区...",

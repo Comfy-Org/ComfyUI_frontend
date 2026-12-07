@@ -3,6 +3,8 @@
     "dockToTop": "إلصق بالأعلى",
     "feedback": "ملاحظات",
     "feedbackTooltip": "إرسال ملاحظات",
+    "freeTierMaxDuration": "بحد أقصى @:subscription.maxDuration.free لكل مرة",
+    "freeTierMaxDurationHint": "يتوقف كل تشغيل بعد @:subscription.maxDuration.free ويظل محسوبًا كتشغيل",
     "freeTierPartner": "العُقد الشريكة تتطلب خطة مدفوعة",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} عمليات متبقية",
     "partnerRunGate": {
@@ -12,6 +14,10 @@
     "shareTooltip": "مشاركة سير العمل"
   },
   "addCreditsDialog": {
+    "amountAboveMax": {
+      "body": "لم يتم تحصيل أي مبلغ. اختر مبلغًا أصغر، أو تواصل مع الدعم لرفع الحد الخاص بك.",
+      "title": "هذا المبلغ يتجاوز حد إعادة الشحن لمساحة العمل الخاصة بك."
+    },
     "amountError": {
       "above_max": "أكبر شحن هو {amount}. أضف المزيد عبر شحن آخر.",
       "below_min": "الحد الأدنى هو {amount}.",
@@ -186,16 +192,17 @@
     "canvasIsEmptyAfterTurn": "هذه اللوحة فارغة — لم يُضف إليها شيء. لا يوجد هنا ما يمكن تشغيله أو حفظه أو تصديره بعد.",
     "canvasNotReadyForSend": "لوحة الرسم في علامة التبويب هذه ليست جاهزة بعد، لذا لم تُرسل رسالتك. حاول مجددًا بعد قليل.",
     "chatOptions": "خيارات المحادثة",
-    "chooseWorkflow": "اختر سير عمل",
     "close": "إغلاق",
     "coachBody": "صِف أفكارك واطلب منه إنشاء مهام سير العمل وتشغيلها. يمكنه رؤية لوحة الرسم والملفات الخاصة بك.",
     "coachHistoryBody": "تُحفظ المحادثات السابقة هنا. افتح إحداها لمراجعتها أو لمتابعة العمل مع الوكيل.",
     "coachHistoryTitle": "تابع من حيث توقفت",
-    "coachHoldNotice": "سيتم إرسال رسالتك عند إنهاء الجولة أو تخطيها.",
     "coachProgress": "{current} من {total}",
     "coachTitle": "تعرّف على وكيل Comfy",
     "coachWorkflowBody": "لكل علامة تبويب لسير العمل دردشاتها الخاصة. يؤدي التبديل بين علامات التبويب إلى التبديل إلى دردشة علامة التبويب تلك.",
     "coachWorkflowTitle": "يحرّر الوكيل سير عمل واحدًا في كل مرة",
+    "comfySkills": "مهارات Comfy",
+    "comfySkillsLoadError": "تعذّر تحميل مهارات Comfy. حاول مرة أخرى.",
+    "comfySkillsLoading": "جارٍ تحميل مهارات Comfy…",
     "consent": {
       "accept": "ابدأ استخدام Comfy Agent",
       "agreeAndContinue": "الموافقة ومتابعة تسجيل الدخول",
@@ -207,6 +214,7 @@
       "errorTitle": "تعذّر بدء تشغيل Comfy Agent",
       "loadError": "تعذر تحميل تفضيلات Agent الخاصة بك. حاول مرة أخرى.",
       "loadErrorTitle": "تعذّر تحميل إعدادات الوكيل الخاصة بك",
+      "paidBadge": "ميزة مدفوعة · تستخدم أرصدة",
       "readDocs": "قراءة الوثائق",
       "reject": "تخطي الآن",
       "saveError": "تعذر حفظ تفضيلاتك. حاول مرة أخرى.",
@@ -218,6 +226,7 @@
     "copied": "تم النسخ!",
     "copy": "نسخ",
     "copyMarkdown": "نسخ بصيغة markdown",
+    "copyTable": "نسخ الجدول",
     "copyUnavailable": "لا يمكن نسخ سوى المحادثة الحالية في هذا الإصدار",
     "creditTransitionNotice": "لقد استخدمت أرصدة الوكيل المجانية. تستخدم أنشطة الوكيل اللاحقة أرصدة مساحة العمل الخاصة بك، والتي قد تتضمن أرصدة مدفوعة.",
     "creditsUsed": "استخدم الوكيل {credits} رصيدًا | استخدم الوكيل {credits} أرصدة",
@@ -235,6 +244,7 @@
       "retired": "لم يعد هذا الطلب مفتوحًا هنا.",
       "unconfirmed": "تعذر علينا تأكيد إجابتك. تحقق من اللوحة قبل المحاولة مرة أخرى."
     },
+    "deleteFailed": "تعذّر حذف الدردشة",
     "deleteSkillMessage": "هل أنت متأكد من رغبتك في حذف \"{name}\"؟ لا يمكن التراجع عن هذا الإجراء.",
     "deleteSkillTitle": "حذف المهارة",
     "diagnosticReport": {
@@ -273,6 +283,29 @@
     "entryButton": "الوكيل",
     "entryFailed": "الوكيل غير متاح",
     "entryFailedReason": "تعذر على ComfyUI بدء الوكيل: {reason}",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "لماذا فشل هذا التنزيل؟ | لماذا فشلت عمليات التنزيل هذه؟"
+      },
+      "job_failure": {
+        "ask": "لماذا فشل هذا؟",
+        "label": "مهمة فاشلة"
+      },
+      "model_search": {
+        "ask": "اعثر على هذا النموذج ونزّله.",
+        "askCloud": "اعثر على نموذج مشابه يمكنني استخدامه."
+      },
+      "node_search": {
+        "ask": "اعثر على حزمة العقدة الخاصة بهذا وثبّتها.",
+        "askCloud": "اعثر على بديل يمكنني استخدامه هنا."
+      },
+      "template_search": {
+        "ask": "ساعدني في العثور على سير عمل لهذا أو إنشائه."
+      },
+      "workflow_issues": {
+        "ask": "حلّ هذه المشكلة. | حلّ هذه المشكلات."
+      }
+    },
     "entryStarting": "جارٍ بدء الوكيل…",
     "entryStartingReason": "يبدأ ComfyUI الوكيل: {reason}",
     "errorContext": {
@@ -280,8 +313,10 @@
       "noOriginWorkflow": "لم تأتِ هذه الأخطاء من سير العمل المفتوح، لذا لم يُرفق شيء.",
       "problemCount": "{count} مشكلة | {count} مشكلات",
       "remove": "إزالة المشكلة المرفقة",
+      "reportUnavailable": "تعذر إرفاق تقرير الخطأ الكامل. لن يتلقى الوكيل سوى ملخص الخطأ.",
       "workflowChanged": "لم يعد سير العمل الذي يحتوي على هذه الأخطاء مفتوحًا، لذا لم يتم إرفاق أي شيء."
     },
+    "expandTable": "توسيع الجدول",
     "extensionChange": {
       "disabled": "تم إيقاف حزمة العقد {pack}",
       "enabled": "تم تشغيل حزمة العقد {pack}",
@@ -290,6 +325,7 @@
     },
     "feedbackCaption": "مشاركة الملاحظات",
     "firstChatFreeNotice": "جرّب محادثتك الأولى مجانًا!",
+    "fixIssuesPrompt": "أصلح المشكلة {count} في سير العمل هذا | أصلح المشكلات {count} في سير العمل هذا",
     "focusNode": "إظهار على اللوحة",
     "focusNodeLabel": "إظهار {node} على اللوحة",
     "followedChatOpenFailed": "تعذر فتح الدردشة لـ {workflowName}.",
@@ -310,12 +346,29 @@
     "latest": "الأحدث",
     "loadFailed": "تعذر تحميل لوحة الوكيل.",
     "loadingWorkflowChats": "جارٍ تحميل الدردشات الخاصة بـ {workflowName}",
+    "lowAllowanceNotice": "رصيد الوكيل المجاني لديك أوشك على النفاد. قد يتوقف طلبك التالي في منتصفه ما لم تضف أرصدة.",
+    "lowAllowanceNoticeLabel": "رصيد الوكيل المجاني أوشك على النفاد",
+    "lowAllowanceNoticeMember": "رصيد الوكيل المجاني لديك أوشك على النفاد. قد يتوقف طلبك التالي في منتصفه.",
     "malformedEvent": "أرسل الوكيل حدثًا تعذّر على هذه اللوحة قراءته",
     "manageSkills": "إدارة المهارات",
     "maximize": "تكبير اللوحة",
     "mention": "الإشارة إلى عقدة",
     "minimize": "تصغير اللوحة",
+    "model": "النموذج",
     "modelAuto": "تلقائي",
+    "modelGroupModels": "النماذج",
+    "modelGroupRecommended": "موصى به",
+    "modelOptionDefault": "افتراضي",
+    "modelOptionDefaultDescription": "موصى به، ذكاء عالٍ",
+    "modelOptionFast": "سريع",
+    "modelOptionFastDescription": "أرخص بنسبة 90%",
+    "modelRunControlTooltip": "أذونات النموذج والتشغيل",
+    "modelRunModeAsk": "اسأل أولاً",
+    "modelRunModeAskDescription": "وافق على كل تشغيل لسير العمل",
+    "modelRunModeAuto": "تشغيل تلقائي",
+    "modelRunModeAutoDescription": "يشغّل مسارات العمل دون سؤال",
+    "modelSaveFailed": "تعذّر حفظ اختيار النموذج. يُرجى المحاولة مرة أخرى.",
+    "modelSelectionDisabled": "اختيار النموذج غير متاح حاليًا.",
     "newChat": "محادثة جديدة",
     "newChatTitle": "بلا عنوان",
     "noNodesToMention": "لا توجد عُقد في سير العمل هذا",
@@ -324,6 +377,38 @@
     "noSkillsHint": "أضف مهارة لتعليم الوكيل تفضيلًا تكرره باستمرار.",
     "noSkillsYet": "لا توجد مهارات بعد",
     "noWorkflowsToReference": "لا توجد مهام سير عمل متاحة للإشارة إليها",
+    "nodeAsk": {
+      "busy": "لا يزال Comfy Agent يعمل. أرسل سؤالك عند انتهائه.",
+      "button": "اسأل الوكيل",
+      "examplePrompts": "مطالبات نموذجية",
+      "examples": {
+        "animate": "حرّك هذا",
+        "buildAround": "أنشئ سير عمل حول هذا",
+        "combine": "ادمج هذه العناصر في سير عمل واحد",
+        "describeResult": "صِف هذه النتيجة",
+        "editImage": "حرّر هذه الصورة",
+        "explainGroup": "اشرح هذه المجموعة",
+        "explainSettings": "اشرح هذه الإعدادات",
+        "fixError": "أصلح هذا الخطأ",
+        "howConnect": "كيف تتصل هذه العناصر ببعضها؟",
+        "improvePrompt": "حسّن هذه المطالبة",
+        "looksOff": "لماذا يبدو غير طبيعي؟",
+        "makeSharper": "اجعله أكثر وضوحًا",
+        "moreCinematic": "اجعله أكثر سينمائية",
+        "rightModel": "هل هذا هو النموذج المناسب لي؟",
+        "shorten": "اختصره",
+        "suggestSettings": "اقترح إعدادات أفضل",
+        "upscale": "زد دقة هذا",
+        "whatCanIDo": "ما الذي يمكنني فعله بهذا النموذج؟",
+        "whatDoesNode": "ماذا تفعل هذه العقدة؟",
+        "whatMissing": "ما الذي ينقصني؟",
+        "whyFailing": "لماذا يفشل هذا؟"
+      },
+      "notSent": "لم يُرسَل سؤالك لأن لديك بالفعل مسودة في الدردشة.",
+      "placeholder": "اسأل عن العقد المحددة",
+      "send": "إرسال",
+      "workflowChanged": "لم يعد سير العمل الذي يحتوي على هذه العقد مفتوحًا، لذا لم يُرسل شيء."
+    },
     "nodeSelection": {
       "bannerSubtitle": "حدد عقدة واحدة أو عدة عقد لإضافتها كمرجع",
       "bannerTitle": "اذكر العُقد من الرسم البياني",
@@ -436,9 +521,10 @@
     "runNoticeExpanded": "يمكن للوكيل تعديل سير عملك. استخدم أذونات التشغيل في شريط أدوات المُنشئ للتحكم في ما إذا كان سيطلب الإذن قبل التنفيذ.",
     "runPermissions": "أذونات التشغيل",
     "runPermissionsDescription": "اختر متى يحتاج الوكيل إلى موافقتك",
+    "savedWorkflowNotReadyForSend": "تعذّر على ComfyUI تحديد سير العمل المحفوظ هذا. حاول مرة أخرى بعد لحظة.",
     "savingWorkflow": "جارٍ حفظ سير العمل",
+    "scrollableTable": "جدول قابل للتمرير",
     "selectWorkflowForNodes": "يرجى تحديد سير عمل أولاً",
-    "selectWorkflowToGenerate": "اختر سير عمل للإنشاء فيه",
     "send": "إرسال",
     "sendBlockedByInvalidAttachments": "لا يمكن إرسال {count} ملفات. أزِلها للإرسال.",
     "sendBlockedByInvalidVideo": "{name} ليس فيديو صالحًا. أزِله للإرسال.",
@@ -509,6 +595,7 @@
       }
     },
     "switchWorkflowForNodes": "انتقل إلى {workflowName} لإضافة عُقد.",
+    "table": "جدول",
     "takeTour": "ابدأ الجولة",
     "targetNavigationUnavailable": "لم يعد هدف سير العمل هذا متاحًا.",
     "targetWorkflowOpenFailed": "تعذّر فتح سير العمل المستهدف.",
@@ -518,6 +605,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "تم تنزيل {file}",
     "toolDownloadingModel": "جارٍ تنزيل {file}",
+    "toolDownloadingModelBytes": "جارٍ تنزيل {file} ({size})",
+    "toolDownloadingModelPercent": "جارٍ تنزيل {file} ({percent}%)",
     "toolFailed": "فشل {tool}",
     "toolFailedDownload": "فشل تنزيل {file}",
     "toolFailedSkill": "فشل تحميل {skill}",
@@ -531,6 +620,7 @@
     "toolOutcomeUnknown": "{tool} — النتيجة غير معروفة",
     "toolRemovedNodePack": "تمت إزالة حزمة عقد",
     "toolRemovingNodePack": "جارٍ إزالة حزمة عقد",
+    "toolRunApprovalBlocked": "تم حظر تشغيل سير العمل لأنه تعذّر التحقق من الموافقة",
     "toolSavedPreference": "حفظ تفضيلًا",
     "toolSavingPreference": "حفظ تفضيل",
     "toolSwitchedNodePack": "تم تبديل حزمة عقد",
@@ -551,7 +641,6 @@
     "workedForMinutes": "عمل لمدة {minutes} د {seconds} ث",
     "workedForSeconds": "عمل لمدة {seconds} ثوانٍ",
     "workedNotConfirmedOnCanvas": "لم يتم تأكيد التغييرات على لوحة العمل الخاصة بك",
-    "workflowEditNotice": "يمكن للوكيل الآن تعديل {workflow}. وهو يعمل على سير عمل واحد في كل مرة.",
     "workflowReferenceUnavailableReason": "سير العمل المشار إليه هذا لم يعد متاحًا أو ليس لديك صلاحية الوصول إليه.",
     "workflowSyncFailedDetail": "أُنشئ مخطط سير العمل هذا بإصدار مستند غير متوافق. لم يتم تغيير لوحتك.",
     "workflowSyncFailedDetailCatalogMismatch": "تغيّرت عقدة في سير العمل هذا منذ أن رآها الوكيل آخر مرة. لم يتم تغيير لوحة العمل الخاصة بك. سترسل رسالتك التالية لوحة العمل الخاصة بك كي يتمكن الوكيل من إعادة بناء نسخته من سير العمل.",
@@ -559,11 +648,13 @@
     "workflowSyncFailedDetailStaleHost": "هذه الصفحة أحدث من خدمة الوكيل، لذا لا يمكن عرض تغييرات الوكيل هنا بعد. أعد تحميل الصفحة بعد انتهاء الخدمة من التحديث لرؤيتها.",
     "workflowSyncFailedTitle": "لا يمكن مزامنة مخطط سير العمل هذا",
     "workflows": "سير العمل",
-    "working": "جارٍ العمل..."
+    "working": "جارٍ العمل...",
+    "yourSkills": "مهاراتك"
   },
   "apiNodesSignInDialog": {
     "message": "تعمل عُقد الشركاء على خدمات تابعة لجهات خارجية وتستخدم أرصدة من حسابك. يُرجى تسجيل الدخول لربط حسابك.",
     "partnerNodesInWorkflow": "عُقد الشركاء في سير العمل هذا",
+    "sessionRefreshed": "تم تحديث جلسة تسجيل دخولك. شغّل سير العمل مجددًا.",
     "signIn": "تسجيل الدخول",
     "title": "سجّل الدخول لتشغيل عُقد الشركاء",
     "tooltip": "تعمل عُقد الشركاء على خدمات تابعة لجهات خارجية. وهي تستخدم الأرصدة، الجزء الوحيد المدفوع في Comfy.",
@@ -585,6 +676,11 @@
     "ariaLabel": {
       "assetCard": "{name} - أصل {type}",
       "loadingAsset": "جاري تحميل الأصل"
+    },
+    "askAgent": {
+      "findAndDownload": "اطلب من الوكيل العثور عليه وتنزيله",
+      "findSimilar": "اطلب من الوكيل العثور على واحد مشابه",
+      "orAsk": "أو {askAgent}."
     },
     "assetCollection": "مجموعة الأصول",
     "assets": "الأصول",
@@ -1175,6 +1271,39 @@
     },
     "zoomLabel": "حجم اللقطة"
   },
+  "chat": {
+    "assistant": "المساعد",
+    "connectGenerator": "صِل Generate Text.text بـ Chat.text.",
+    "connectInput": "صِل Chat Input.text بـ Generate Text.prompt.",
+    "conversation": "المحادثة",
+    "executionFailed": "فشل تشغيل المحادثة. تحقق من أخطاء سير العمل لمعرفة التفاصيل.",
+    "generatedImage": "صورة مُنشأة",
+    "historyFailed": "تعذر تحميل سجل المحادثة.",
+    "image": "[صورة]",
+    "keyboardHint": "Enter للإرسال · Shift+Enter لسطر جديد",
+    "loading": "جارٍ تحميل السجل…",
+    "message": "رسالة",
+    "messagePlaceholder": "رسالة…",
+    "oneTurn": "كل تشغيل = دور واحد",
+    "queueFailed": "لم يقبل الخادم سير العمل.",
+    "queueUnknown": "تعذر تأكيد التشغيل. استخدم «إيقاف» للتحقق قبل المحاولة مجددًا.",
+    "renderingImage": "⏳ جارٍ تصيير الصورة…",
+    "reset": "إعادة تعيين",
+    "resetFailed": "تعذر إعادة تعيين المحادثة.",
+    "resetMessage": "سيؤدي هذا إلى حذف سجل المحادثة وحالة النموذج المحفوظة لـ {filename}. وستفقد أيضًا مهام سير العمل الأخرى التي تستخدم اسم الملف هذا تلك الحالة.",
+    "resetTitle": "حذف المحادثة المحفوظة؟",
+    "resetting": "جارٍ إعادة التعيين…",
+    "resumeFailed": "تعذر إعادة الاتصال بالمحادثة.",
+    "running": "جارٍ التشغيل…",
+    "send": "إرسال",
+    "sendFailed": "تعذر إرسال رسالتك. حاول مجددًا.",
+    "stop": "إيقاف",
+    "stopFailed": "تعذر إيقاف تشغيل المحادثة.",
+    "title": "الدردشة",
+    "useSend": "استخدم «إرسال» في عقدة الدردشة لتشغيل هذه المحادثة.",
+    "you": "أنت",
+    "yourTurn": "دورك"
+  },
   "clipboard": {
     "errorMessage": "فشل النسخ إلى الحافظة",
     "errorNotSupported": "API الحافظة غير مدعوم في متصفحك",
@@ -1459,7 +1588,9 @@
     "Expand Node": "توسيع العقدة",
     "Extensions": "الإضافات",
     "FavoriteWidget": "إضافة إلى المفضلة",
+    "Hide Advanced": "إخفاء الخيارات المتقدمة",
     "Hide Link": "إخفاء الرابط",
+    "Hide Links": "إخفاء الروابط",
     "Horizontal": "أفقي",
     "Inputs": "المدخلات",
     "Left": "يسار",
@@ -1472,6 +1603,7 @@
     "Open in Mask Editor": "افتح في محرر القناع",
     "Outputs": "المخرجات",
     "Paste": "لصق",
+    "Paste (Clipspace)": "لصق (مساحة clip)",
     "Paste Image": "لصق الصورة",
     "Pin": "تثبيت",
     "Properties": "الخصائص",
@@ -1488,8 +1620,8 @@
     "Search": "بحث",
     "Shape": "الشكل",
     "Shapes": "الأشكال",
-    "Show Downscaled Preview": "عرض معاينة مصغّرة",
-    "Show Full Resolution": "عرض الدقة الكاملة",
+    "Show Advanced": "إظهار الخيارات المتقدمة",
+    "Show Full Resolution": "إظهار الدقة الكاملة دائمًا",
     "Show Link": "إظهار الرابط",
     "Show Links": "إظهار الروابط",
     "Title": "العنوان",
@@ -1497,6 +1629,7 @@
     "UnfavoriteWidget": "إزالة من المفضلة",
     "Unpack Subgraph": "فك الرسم البياني الفرعي",
     "Unpin": "إلغاء التثبيت",
+    "Use Automatic Preview": "استخدام المعاينة التلقائية",
     "Vertical": "عمودي",
     "deprecated": "مهمل",
     "new": "جديد"
@@ -1558,6 +1691,7 @@
     "topUp": {
       "addMoreCredits": "إضافة المزيد من الرصيد",
       "addMoreCreditsToRun": "أضف المزيد من الرصيد للتشغيل",
+      "amountAboveMax": "هذا المبلغ يتجاوز حد إعادة الشحن لمساحة عملك. لم تُخصم أي رسوم. اختر مبلغًا أصغر، أو تواصل مع الدعم لرفع حدك.",
       "amountToPayLabel": "المبلغ المطلوب دفعه بالدولار",
       "autoTopUp": {
         "prompt": "هل بدأت أرصدتك تنفد؟ فعّل التعبئة التلقائية.",
@@ -1721,6 +1855,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "نموذج",
     "MODEL_PATCH": "ترقيع النموذج",
+    "MODEL_STATE": "MODEL_STATE",
     "MODEL_TASK_ID": "معرّف مهمة النموذج",
     "MOGE_GEOMETRY": "هندسة MOGE",
     "MOGE_MODEL": "نموذج MOGE",
@@ -1782,7 +1917,7 @@
   },
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
-    "compatibleEnvironments": "البيئات المتوافقة",
+    "compatibleEnvironments": "البنى المتوافقة",
     "createCustomDeployment": "إنشاء إصدار مخصص",
     "currentTooltip": "يعمل على {deployment}",
     "customDeployment": {
@@ -1807,7 +1942,7 @@
     "failedToSetDefault": "تعذر تغيير الإعداد الافتراضي لمساحة العمل",
     "failedToSwitch": "تعذر التبديل",
     "fullLabel": "{build} · {deployment}",
-    "incompatibleEnvironments": "البيئات غير المتوافقة",
+    "incompatibleEnvironments": "البنى غير المتوافقة",
     "labelWithDetail": "{label} · {detail}",
     "landed": "يعمل على {deployment}",
     "later": "لاحقًا",
@@ -1819,6 +1954,7 @@
     "manageBuilds": "إدارة عمليات البناء",
     "manageDeploymentsTooltip": "أدر عمليات البناء وعمليات نشرها على منصة المطورين.",
     "membersStartOn": "يبدأ الأعضاء الذين ليس لديهم اختيار خاص بهم على",
+    "minutesLeft": "~{count} دقيقة متبقية",
     "missingNodes": "العقدة {count} مفقودة | العقد {count} مفقودة",
     "missingNodesAfterReason": "لا يمكنه تشغيل سير العمل هذا. فهو يفتقد {nodes}.",
     "missingNodesNamed": "لا يمكن لـ {deployment} تشغيل سير العمل هذا. فهو يفتقد {nodes}.",
@@ -1829,6 +1965,8 @@
     "notCheckedAfterReason": "تعذر التحقق مما إذا كان يمكنه تشغيل سير العمل هذا.",
     "notCheckedNamed": "تعذر التحقق مما إذا كان {deployment} يمكنه تشغيل سير العمل هذا.",
     "notReadyTooltip": "يعمل على {deployment}. إنه غير جاهز، لذا لن تعمل المهام حتى يصبح جاهزًا.",
+    "openBuildOnPlatform": "فتح {deployment} على المنصة",
+    "openShortcut": "اضغط على O لفتحه على المنصة.",
     "pickFailed": "فشل {deployment}، لذا لن تعمل المهام. شغّله مجدداً، أو اختر نشراً جاهزاً.",
     "pickGone": "بيئة النشر التي اخترتها لم تعد موجودة.",
     "pickGoneDetail": "يعمل هذا المتصفح الآن على Comfy Cloud. اختر بيئة نشر مرة أخرى لاستخدام واحدة.",
@@ -1869,6 +2007,7 @@
     "startOnPlatformLabel": "بدء {deployment} على منصة المطورين",
     "status": {
       "building": "جارٍ الإنشاء",
+      "deploying": "جارٍ النشر",
       "failed": "فشل",
       "notReady": "غير جاهز",
       "provisioning": "جارٍ البدء",
@@ -1901,7 +2040,7 @@
     "versionChangedNoVersion": "يشغّل {deployment} الآن إصدارًا مختلفًا. أعد التحميل لاستخدام عُقده.",
     "workflowNeedsDeployment": {
       "createBody": "يضيف الإصدار المخصص ما ينقص Comfy Cloud، لكي يعمل سير العمل هذا ببساطة.",
-      "createCustomBuild": "إنشاء إصدار مخصص",
+      "createCustomBuild": "إنشاء بنية مخصصة",
       "createTitle": "أنشئ إصدارًا مخصصًا لتشغيل سير العمل هذا",
       "missingModels": "{count} نموذج مفقود | {count} نماذج مفقودة",
       "missingNodes": "{count} عقدة مفقودة | {count} عقد مفقودة",
@@ -1989,6 +2128,7 @@
         "toastTitleOne": "مدخل الوسائط مفقود"
       },
       "missing_model": {
+        "displayMessageBuild": "هذه النماذج ليست موجودة في {build}. أضفها إليه، أو افتح العقدة لاختيار نموذج موجود فيها.",
         "displayMessageCloud": "استورد نموذجًا أو افتح العقدة لاستبداله.",
         "displayMessageDeployment": "هذه النماذج غير موجودة على {deployment}. أضفها إلى إصداره، أو افتح العقدة لاختيار نموذج موجود عليه.",
         "displayMessageOss": "قم بتنزيل نموذج أو افتح العقدة لاستبداله.",
@@ -2006,6 +2146,7 @@
         "toastTitleOneOss": "{modelName} مفقود"
       },
       "missing_node": {
+        "displayMessageBuild": "هذه العُقد ليست موجودة في {build}. أضف حزمها إليه، أو استبدلها.",
         "displayMessageCloud": "العُقد المخصصة المطلوبة غير مدعومة على السحابة. استبدلها بعُقد مدعومة.",
         "displayMessageDeployment": "هذه العقد غير موجودة على {deployment}. أضف حزمها إلى إصداره، أو استبدلها.",
         "displayMessageOss": "قم بتثبيت الحزم المفقودة لاستخدام سير العمل هذا.",
@@ -2412,6 +2553,7 @@
     "defaultTitle": "حدث خطأ",
     "executionFailedWhileDisconnected": "فشلت المهمة بينما كان الاتصال المباشر غير متاح.",
     "extensionFileHint": "قد يكون السبب هو السكربت التالي",
+    "jobWorkflowUnavailableForAgent": "تعذر فتح سير العمل الذي شغّلته هذه المهمة، لذا لا يستطيع الوكيل الاطلاع عليه.",
     "loadWorkflowTitle": "تم إلغاء التحميل بسبب خطأ في إعادة تحميل بيانات سير العمل",
     "noStackTrace": "لا توجد تتبع للمكدس متاحة",
     "promptExecutionError": "فشل تنفيذ الطلب",
@@ -2420,6 +2562,7 @@
   },
   "errorOverlay": {
     "askAgent": "اسأل الوكيل",
+    "checkingBuilds": "جارٍ التحقق من البنيات التي يمكنها تشغيل سير العمل هذا",
     "createCustomBuild": "إنشاء إصدار مخصص",
     "missingMedia": "بعض العقد تفتقد إلى مدخلات مطلوبة",
     "missingModels": "{count} نموذج مطلوب مفقود | {count} نماذج مطلوبة مفقودة",
@@ -2498,6 +2641,7 @@
     "addNode": "إضافة عقدة...",
     "addNodeFilterCondition": "إضافة شرط لتصفية العقد",
     "agentCreated": "أنشأه الوكيل",
+    "agentEditNotSent": "لم يصل تعديلك إلى الوكيل بعد",
     "agentExtensionAdded": "أضاف وكيلك {name}",
     "agentExtensionDisableFailed": "تعذر تعطيل الإضافة. حاول مرة أخرى.",
     "agentFinishedUnseen": "ردّ الوكيل",
@@ -3031,6 +3175,7 @@
     "recentReleases": "الإصدارات الأخيرة"
   },
   "helpCenter": {
+    "askAgent": "اسأل الوكيل",
     "clickToLearnMore": "اضغط لتعرف المزيد →",
     "desktopUserGuide": "دليل مستخدم سطح المكتب",
     "docs": "الوثائق",
@@ -4098,6 +4243,12 @@
       "title": "سير العمل هذا يحتوي على عقد مفقودة"
     }
   },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "اطلب من الوكيل العثور عليه وتنزيله",
+      "findSimilar": "اطلب من الوكيل العثور على نموذج مشابه"
+    }
+  },
   "nightly": {
     "badge": {
       "label": "إصدار معاينة",
@@ -4162,6 +4313,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "فيدو",
+    "Viggle": "Viggle",
     "Wan": "وان",
     "WaveSpeed": "WaveSpeed",
     "ace": "ace",
@@ -4232,6 +4384,7 @@
     "mochi": "mochi",
     "model": "نموذج",
     "model specific": "نموذج محدد",
+    "model_state": "model_state",
     "moss_image": "moss_image",
     "move": "move",
     "multigpu": "تعدد وحدات معالجة الرسومات",
@@ -4343,6 +4496,16 @@
     "swapNodesTitle": "تبديل العقد",
     "unknownNode": "غير معروف",
     "willBeReplacedBy": "سيتم استبدال هذه العقدة بـ:"
+  },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "الوكيل",
+      "findAlternative": "اطلب من الوكيل العثور على بديل",
+      "findAlternativeDescription": "يعثر على عُقد تؤدي المهمة نفسها",
+      "findAndInstall": "اطلب من الوكيل العثور عليه وتثبيته",
+      "findAndInstallDescription": "يعثر على حزمة العُقد ويثبتها"
+    },
+    "noMatch": "لا توجد عُقد تطابق “{query}”"
   },
   "nodeTemplates": {
     "enterName": "أدخل الاسم",
@@ -4553,7 +4716,8 @@
     "deploySetup": "انشر إعداداتك على Comfy Cloud",
     "deploySetupDialog": {
       "body": "انشر إعدادك المحلي على Comfy Cloud كبنية، ثم استخدمه في ComfyUI أو استدعه كواجهة API ذات تحجيم تلقائي.",
-      "missingNodesBody": "لا تتوفر في Comfy Cloud بعض العُقد التي يستخدمها مسار العمل هذا. انشر إعدادك المحلي إلى Comfy Cloud كـ Build، ثم استخدمه في ComfyUI أو استدعه كواجهة API ذات تحجيم تلقائي.",
+      "missingBody": "تجلب البنية عقدك المخصصة ونماذجك، ليعمل سير العمل هذا فحسب.",
+      "missingTitle": "انشر بنية لتشغيل هذا على Comfy Cloud",
       "platformTabBlocked": "تم حفظ سير العمل. انقر على «النشر على المنصة» مرة أخرى للمتابعة.",
       "pointGpu": "شغّل على وحدات GPU سحابية قوية",
       "pointNodes": "أحضر العُقد والنماذج المخصصة لديك",
@@ -4682,6 +4846,20 @@
   },
   "platformFrame": {
     "buildFailed": "فشل الإنشاء. لم يتم نشر {deployment}.",
+    "buildFailure": {
+      "comfyuiStart": "لم يبدأ ComfyUI مع هذه العقد المخصصة.",
+      "commitMissing": "تم تثبيت عقدة مخصصة على التزام لا يحتويه مستودعها.",
+      "dependencies": "تعذر تثبيت تبعيات العقد المخصصة معًا.",
+      "download": "تعذر تنزيل عقدة مخصصة أو نموذج.",
+      "nodeTest": "أخفقت عقدة مخصصة في اختبارها.",
+      "packUnavailable": "تعذر جلب {pack}.",
+      "packageIndex": "كان فهرس حزم Python متعطلًا. حاول مجددًا بعد بضع دقائق.",
+      "repositoryNotFound": "تعذر العثور على {repository}. تحقق من العنوان ومن أن المستودع عام.",
+      "repositoryPrivate": "مستودع GitHub لعقدة مخصصة مفقود أو خاص.",
+      "stopped": "تم إيقاف البنية.",
+      "tooLong": "استغرقت البنية وقتًا طويلًا وتم إيقافها.",
+      "versionNotFound": "لا يحتوي {pack} على الإصدار {version}."
+    },
     "buildStep": "الخطوة {step} من {of}",
     "buildTakesMinutes": "يستغرق هذا بضع دقائق. يمكنك متابعة العمل.",
     "building": "جارٍ إنشاء {deployment}",
@@ -4694,7 +4872,7 @@
     "nothingChanged": "لم يتغير شيء: لا يزال {deployment} يعمل بالإصدار v{version}.",
     "nothingChangedNoVersion": "لم يتغير شيء: لا يزال {deployment} يعمل كما كان سابقًا.",
     "openOnPlatform": "فتح على المنصة",
-    "preinstallTitle": "ثبّت النماذج مسبقًا لتشغيل مسار العمل هذا",
+    "preinstallTitle": "ثبّت النماذج لتشغيل سير العمل هذا",
     "readyNew": "{deployment} جاهز",
     "readyUpdate": "يعمل {deployment} الآن بالإصدار v{version}.",
     "readyUpdateReload": "يعمل {deployment} الآن بالإصدار v{version}. أعد التحميل لاستخدام عُقده.",
@@ -4726,6 +4904,9 @@
   },
   "progressToast": {
     "allDownloadsCompleted": "اكتملت جميع التنزيلات",
+    "building": "جارٍ البناء",
+    "buildingStep": "جارٍ بناء {step} من {of}",
+    "deploying": "جارٍ النشر",
     "downloadingModel": "جاري تنزيل النموذج...",
     "downloadsFailed": "{count} فشل في التنزيل | {count} فشل في التنزيل",
     "failed": "فشل",
@@ -4736,21 +4917,110 @@
     },
     "finished": "انتهى",
     "importingModels": "جاري استيراد النماذج",
+    "modelsInBuild": "{name} موجود في بنيتك | {count} نماذج موجودة في بنيتك",
     "noImportsInQueue": "لا يوجد {filter} في قائمة الانتظار",
     "pending": "قيد الانتظار",
     "progressCount": "{completed} من {total}",
+    "ready": "جاهز",
     "taskUnavailable": "لم تعد مهمة التنزيل متاحة.",
     "uploadsInLibrary": "{name} موجود في مكتبتك | {count} نماذج موجودة في مكتبتك"
+  },
+  "projects": {
+    "create": {
+      "created": "تم إنشاء المشروع",
+      "submit": "إنشاء مشروع",
+      "title": "إنشاء مشروع"
+    },
+    "edit": {
+      "saved": "تم تحديث المشروع",
+      "submit": "حفظ",
+      "title": "تعديل المشروع"
+    },
+    "errors": {
+      "invalidRequest": "تحقق من تفاصيل المشروع وحاول مجددًا.",
+      "nameTaken": "يوجد بالفعل مشروع بهذا الاسم. اختر اسمًا آخر.",
+      "notFound": "تعذر العثور على هذا المشروع. ربما أُزيل، أو لم تعد تملك صلاحية الوصول إليه.",
+      "notWorkspaceMember": "لم يعد هؤلاء الأشخاص في مساحة العمل وقد أُزيلوا من القائمة: {names}. راجع الأعضاء وحاول مجددًا.",
+      "notWorkspaceMemberUnknown": "لم يعد بعض الأشخاص المحددين في مساحة العمل. راجع الأعضاء وحاول مجددًا.",
+      "permissionDenied": "ليس لديك إذن للقيام بذلك في مساحة العمل هذه.",
+      "plansUnavailable": "تعذر فتح الخطط. حاول مجددًا.",
+      "unknown": "حدث خطأ ما. حاول مجددًا."
+    },
+    "form": {
+      "description": "الوصف",
+      "descriptionPlaceholder": "لأي غرض هذا المشروع؟",
+      "members": "الأعضاء",
+      "name": "الاسم",
+      "namePlaceholder": "بلا عنوان",
+      "runOn": "التشغيل على",
+      "runOnOwn": "الأجهزة الخاصة فقط",
+      "runOnShared": "سحابة Comfy",
+      "workspace": "مساحة العمل"
+    },
+    "frozen": {
+      "manage": "إدارة الخطة",
+      "message": "يمكنك عرض عملك، لكن لا تتوفر إمكانية التحرير أو التشغيل ما دام هذا المشروع مجمّدًا.",
+      "title": "هذا المشروع للقراءة فقط",
+      "workspaceMessage": "لم تعد خطتك تتضمن مشاريع، لذلك لا يمكنك إنشاء المزيد. قم بترقية خطتك لإنشاء مشاريع مجددًا.",
+      "workspaceTitle": "المشاريع للقراءة فقط"
+    },
+    "limit": {
+      "message": "تتضمن خطتك مشروعًا واحدًا. قم بالترقية لإنشاء المزيد. | تتضمن خطتك {count} مشاريع. قم بالترقية لإنشاء المزيد.",
+      "messageNoCount": "تم الوصول إلى حدّ المشاريع في خطتك. قم بالترقية لإنشاء المزيد.",
+      "notNow": "ليس الآن",
+      "title": "لقد وصلت إلى حدّ المشاريع الخاص بك",
+      "upgrade": "ترقية الخطة"
+    },
+    "members": {
+      "clearSearch": "مسح البحث",
+      "inviteRole": "دور الأعضاء المدعوين",
+      "noMatches": "لا يوجد أعضاء مطابقون",
+      "owner": "المالك",
+      "remove": "إزالة {name}",
+      "roleFor": "دور {name}",
+      "roles": {
+        "admin": "مسؤول المشروع",
+        "editor": "محرر",
+        "viewer": "مشاهد"
+      },
+      "searchLabel": "البحث عن أعضاء مساحة العمل",
+      "searchPlaceholder": "دعوة عبر البريد الإلكتروني"
+    },
+    "newProject": "مشروع"
   },
   "queue": {
     "completedIn": "انتهى في {duration}",
     "downloadedOfTotal": "{downloaded} من {total}",
     "downloadingModel": "جارٍ تنزيل {name}",
     "downloadingModelOf": "جارٍ تنزيل {name} ({index} من {count})",
+    "failedToClearJobs": "تعذر مسح المهام. يرجى المحاولة مجددًا.",
+    "held": {
+      "cardDescription": "المهام المعلّقة لا تبدأ تلقائيًا، حتى بعد زيادة الميزانية أو بدء شهر جديد. استأنفها عندما تكون جاهزًا.",
+      "cardDescriptionNoResume": "المهام المعلّقة لا تبدأ تلقائيًا. تواصل مع مالك مساحة العمل لاستئنافها.",
+      "cardTitle": "{n} مهمة معلّقة | {n} مهام معلّقة",
+      "checkUnavailable": "تعذر التحقق من الميزانيات. حاول مجددًا بعد قليل.",
+      "deselectAll": "إلغاء تحديد الكل",
+      "dismiss": "تجاهل",
+      "noFreeSlot": "عدد كبير جدًا من المهام قيد التشغيل في الوقت نفسه. استأنف مجددًا عند انتهاء مهمة قيد التشغيل.",
+      "notMoved": "تعذر استئناف بعض المهام. حاول مجددًا بعد قليل.",
+      "resultResumed": "تم استئناف {n} مهمة. | تم استئناف {n} مهام.",
+      "resultStillHeld": "لا تزال {n} مهمة معلّقة. | لا تزال {n} مهام معلّقة.",
+      "resume": "استئناف",
+      "resumeAll": "استئناف الكل",
+      "resumeFailed": "تعذر استئناف المهام. حاول مجددًا بعد قليل.",
+      "resumeSelected": "استئناف المحدد",
+      "select": "اختيار مهمة",
+      "selectedCount": "تم تحديد {count}",
+      "spendDenied": "لا يمكن لمساحة العمل هذه إنفاق الأرصدة الآن. تحقّق من أرصدتها وفوترتها، ثم استأنفها مجددًا.",
+      "stillOnHold": "لا تزال المهام معلّقة"
+    },
+    "heldBudgetCheckUnavailable": "معلّق بسبب تعذر التحقق من الميزانيات",
+    "heldBudgetUsedUp": "تم استنفاد الميزانية",
     "inQueue": "في قائمة الانتظار...",
     "initializingAlmostReady": "جاري التهيئة - قريباً جاهز",
     "jobAddedToQueue": "تمت إضافة المهمة إلى قائمة الانتظار",
     "jobDetails": {
+      "askAgent": "اسأل الوكيل",
       "computeHoursUsed": "ساعات الحوسبة المستخدمة",
       "errorMessage": "رسالة الخطأ",
       "estimatedFinishIn": "من المتوقع أن ينتهي خلال",
@@ -4782,6 +5052,7 @@
     },
     "jobMenu": {
       "addToCurrentWorkflow": "إضافة إلى مسار العمل الحالي",
+      "askAgentAboutFailure": "اسأل الوكيل عن هذا الفشل",
       "cancelJob": "إلغاء المهمة",
       "copyErrorMessage": "نسخ رسالة الخطأ",
       "copyJobId": "نسخ معرف المهمة",
@@ -4789,6 +5060,7 @@
       "download": "تنزيل",
       "exportWorkflow": "تصدير مسار العمل",
       "inspectAsset": "فحص الأصل",
+      "noWorkflowData": "تعذر فتح هذه المهمة كسير عمل. حاول مجددًا بعد قليل.",
       "openAsWorkflowNewTab": "فتح كمسار عمل في تبويب جديد",
       "openWorkflowNewTab": "فتح مسار العمل في تبويب جديد",
       "removeJob": "إزالة المهمة",
@@ -4796,6 +5068,7 @@
     },
     "jobQueueing": "جارٍ إضافة العمل إلى قائمة الانتظار",
     "onBuild": "{detail} · {build}",
+    "onHold": "معلّق",
     "toggleJobHistory": "تبديل سجل المهام"
   },
   "releaseToast": {
@@ -4809,16 +5082,21 @@
     "addFavorite": "إضافة إلى المفضلة",
     "addMissingItems": "إضافة العناصر المفقودة إلى البناء",
     "addMissingModelsToBuild": "أضف النماذج المفقودة إلى البناء",
+    "addModelsToBuild": "أضف هذه النماذج إلى {build}.",
+    "addModelsToDeploymentBuild": "أضف هذه النماذج إلى بنية {deployment}.",
+    "addToBuild": "أضف هذه إلى {build}، ثم انشر إصدارًا جديدًا.",
     "addToDeploymentBuild": "أضف هذه العناصر إلى بناء {deployment} على Platform، ثم انشر إصدارًا جديدًا.",
     "advancedInputs": "مدخلات متقدمة",
     "askAgent": "اسأل الوكيل",
     "askAgentAbout": "اسأل الوكيل عن {title}",
     "askAgentAboutAll": "اسأل الوكيل عن مشكلة واحدة: {count} | اسأل الوكيل عن جميع المشكلات الـ{count}",
     "blockedLastRun": "تم حظر التشغيل الأخير",
+    "buildingVersion": "جارٍ بناء v{version}",
     "bypass": "تجاوز",
     "cloudLacksCustomNodes": "لا يحتوي Comfy Cloud على هذه العُقد المخصصة",
     "collapse": "طي",
     "color": "لون العقدة",
+    "deployingVersion": "جارٍ نشر v{version}",
     "editBuildOnPlatform": "تعديل الإصدار على Platform",
     "editSubgraph": "تعديل الرسم البياني الفرعي",
     "editTitle": "تعديل العنوان",
@@ -5206,6 +5484,7 @@
     "Canvas": "اللوحة",
     "Canvas Navigation": "التنقل في لوحة الرسم",
     "ColorPalette": "لوحة الألوان",
+    "Combo Widget": "أداة الاختيار المركّب",
     "Comfy": "كومفي",
     "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "كومفي-سطح المكتب",
@@ -5386,6 +5665,9 @@
     },
     "modelLibrary": "مكتبة النماذج",
     "modelLibraryLoadFailed": "فشل تحميل النماذج. تحقق من اتصال الخادم واستخدم التحديث لإعادة المحاولة.",
+    "modelLibraryTab": {
+      "noMatch": "لا توجد نماذج تطابق “{query}”"
+    },
     "newBlankWorkflow": "إنشاء سير عمل جديد فارغ",
     "noFilesFound": "لم يتم العثور على ملفات",
     "noFilesFoundMessage": "قم برفع الملفات أو إنشاء محتوى لرؤيتها هنا",
@@ -5395,6 +5677,7 @@
     "nodeLibraryTab": {
       "allNodes": "جميع العقد",
       "blueprints": "المخططات",
+      "bookmarksStillSaving": "لا تزال إشاراتك المرجعية قيد الحفظ. حاول مرة أخرى بعد لحظة.",
       "custom": "مخصص",
       "essentials": "الأساسيات",
       "filterOptions": {
@@ -5513,6 +5796,7 @@
       "status": {
         "agentReplied": "ردّ الوكيل",
         "agentWorking": "الوكيل يعمل",
+        "editNotSent": "لم يُرسل التعديل إلى الوكيل بعد",
         "runFailed": "فشل التشغيل",
         "runFinished": "اكتمل التشغيل",
         "unsavedChanges": "تغييرات غير محفوظة",
@@ -5820,12 +6104,51 @@
     "plansLink": {
       "blockedBody": "حظر متصفحك علامة التبويب الجديدة. افتح صفحة الخطط لاختيار خطة.",
       "blockedTitle": "لم تُفتح صفحة الخطط",
+      "budgetRefused": {
+        "apiKey": "مفتاح API الذي تستخدمه استنفد ميزانيته لهذا الشهر. يمكن تشغيله مجددًا في {resetDate}، أو تواصل مع مالك مساحة العمل لرفعها.",
+        "apiKeyNoDate": "مفتاح API الذي تستخدمه استنفد ميزانيته لهذا الشهر. تواصل مع مالك مساحة العمل لرفعها.",
+        "deployment": "استنفد هذا النشر ميزانيته لهذا الشهر، لذا فهو متوقف مؤقتًا. تواصل مع مالك مساحة العمل لرفع الميزانية، ثم ابدأه مجددًا.",
+        "owner": {
+          "apiKey": "مفتاح API الذي تستخدمه استنفد ميزانيته: {spent} من أصل {limit} من الرصيد هذا الشهر. ارفع الميزانية للتشغيل الآن، أو انتظر حتى {resetDate}.",
+          "cannotRaise": {
+            "apiKey": "مفتاح API الذي تستخدمه استنفد ميزانيته: {spent} من أصل {limit} من الرصيد هذا الشهر. يمكن تشغيله مجددًا في {resetDate}.",
+            "deployment": "استنفد هذا النشر ميزانيته: {spent} من أصل {limit} من الرصيد هذا الشهر، لذا فهو متوقف مؤقتًا. ابدأه مجددًا في {resetDate}.",
+            "user": "استنفدت ميزانيتك: {spent} من أصل {limit} من الرصيد هذا الشهر. يمكنك التشغيل مجددًا في {resetDate}.",
+            "workspace": "استخدمت مساحة العمل هذه ميزانيتها: {spent} من أصل {limit} من الرصيد هذا الشهر. يمكن تشغيلها مجددًا في {resetDate}."
+          },
+          "creditsDontRaiseBudget": "شراء الرصيد لا يرفع الميزانية.",
+          "deployment": "استنفد هذا النشر ميزانيته: {spent} من أصل {limit} من الرصيد هذا الشهر، لذا فهو متوقف مؤقتًا. ارفع الميزانية، ثم ابدأ النشر مجددًا.",
+          "moreBudgets": "عرض {n} ميزانية إضافية وصلت إلى حدها | عرض {n} ميزانيات إضافية وصلت إلى حدودها",
+          "ofLimit": "من أصل {limit} من الرصيد",
+          "raiseBudget": "رفع الميزانية",
+          "scope": {
+            "api_key": "مفتاح API",
+            "deployment": "النشر",
+            "member": "عضو",
+            "workspace": "مساحة العمل"
+          },
+          "user": "استنفدت ميزانيتك: {spent} من أصل {limit} من الرصيد هذا الشهر. ارفع الميزانية للتشغيل الآن، أو انتظر حتى {resetDate}.",
+          "workspace": "استخدمت مساحة العمل هذه ميزانيتها: {spent} من أصل {limit} من الرصيد هذا الشهر. ارفع الميزانية للتشغيل الآن، أو انتظر حتى {resetDate}."
+        },
+        "runningJobsMayStop": "قد تتوقف أيضًا المهام قيد التشغيل بالفعل إذا احتاجت إلى المزيد من هذه الميزانية.",
+        "unavailable": {
+          "body": "تعذر علينا التحقق من الميزانيات الآن. المشكلة من جانبنا، وليست في ميزانيتك.",
+          "tryAgain": "حاول مجددًا",
+          "tryAgainIn": "حاول مجددًا بعد {seconds} ثانية"
+        },
+        "user": "استنفدت ميزانيتك في مساحة العمل هذه لهذا الشهر. يمكنك التشغيل مجددًا في {resetDate}، أو تواصل مع مالك مساحة العمل لرفعها.",
+        "userNoDate": "استنفدت ميزانيتك في مساحة العمل هذه لهذا الشهر. تواصل مع مالك مساحة العمل لرفعها.",
+        "workspace": "استخدمت مساحة العمل هذه ميزانيتها لهذا الشهر. يمكنك التشغيل مجددًا في {resetDate}، أو تواصل مع مالك مساحة العمل لرفعها.",
+        "workspaceNoDate": "استخدمت مساحة العمل هذه ميزانيتها لهذا الشهر. تواصل مع مالك مساحة العمل لرفعها."
+      },
       "checkoutUnfinishedBody": "افتح صفحة الخطط للمحاولة مجددًا. منع متصفحك فتحها تلقائيًا.",
       "checkoutUnfinishedTitle": "لم يكتمل إتمام عملية الشراء",
       "choosePlan": "اختر خطة",
       "openPlansPage": "فتح صفحة الخطط",
       "runRefusedEnded": "انتهت خطتك. اشترك مجددًا لمواصلة تشغيل مهام سير العمل على Cloud.",
       "runRefusedFreeRunsUsed": "لقد استخدمت جميع عمليات التشغيل المجانية وعددها {total}. اشترك لمواصلة تشغيل مهام سير العمل على Cloud.",
+      "runRefusedGoogleSignIn": "تتوفر عمليات التشغيل المجانية على Cloud فقط للحسابات المسجّل دخولها باستخدام Google. سجّل الدخول باستخدام Google، أو اختر خطة لتشغيل سير العمل على Cloud.",
+      "runRefusedGoogleSignInTitle": "تتطلب عمليات التشغيل المجانية تسجيل الدخول عبر Google",
       "runRefusedManualBlock": "تم حظر مساحة العمل هذه. تواصل مع الدعم.",
       "runRefusedNoPlan": "يتطلب تشغيل مهام سير العمل على Cloud خطة.",
       "runRefusedProjectCap": "بلغ هذا المشروع حد الإنفاق الخاص به.",
@@ -6135,6 +6458,7 @@
   },
   "templateWorkflows": {
     "allTemplates": "جميع القوالب",
+    "askAgentForHelp": "اطلب المساعدة من الوكيل",
     "categories": "الفئات",
     "category": {
       "3D": "ثلاثي الأبعاد",
@@ -6160,17 +6484,21 @@
     },
     "clearAllFilters": "مسح جميع الفلاتر",
     "detail": {
+      "askAgentAboutFailure": "اسأل الوكيل عن هذا الفشل",
+      "askAgentAboutFailures": "اسأل الوكيل عن حالات الفشل هذه",
       "backToTemplates": "العودة إلى {category}",
       "breadcrumbLabel": "التنقل بين القوالب",
+      "cancelledShort": "أُلغي",
       "cloudUpsellDescription": "شغّل على وحدات معالجة الرسومات السحابية من دون إعداد محلي أو تنزيلات.",
       "cloudUpsellTitle": "تشغيل هذا القالب في Comfy Cloud",
       "descriptionLess": "إظهار أقل",
       "descriptionMore": "إظهار المزيد",
       "downloadAssetsAndOpen": "تنزيل الأصول وفتحها",
       "downloadAssetsAndOpenWithSize": "تنزيل الأصول وفتحها ({size})",
-      "downloadCancelled": "أُلغي التنزيل",
-      "downloadFailed": "فشل التنزيل",
-      "downloadFailedHint": "تعذر إكمال التنزيل. استخدم «إعادة المحاولة» للمحاولة مرة أخرى.",
+      "downloadCancelledNamed": "أُلغي تنزيل {model}",
+      "downloadFailedNamed": "فشل تنزيل {model}",
+      "downloadFailedReason": "تعذر إكمال التنزيل.",
+      "downloadFailedStatus": "فشل التنزيل",
       "downloadModel": "تنزيل النموذج",
       "downloadModelNamed": "تنزيل {model}",
       "downloadPaused": "متوقف مؤقتًا",
@@ -6181,6 +6509,7 @@
       "downloaded": "تم التنزيل",
       "downloading": "جارٍ التنزيل",
       "downloadingModel": "جارٍ تنزيل {model}",
+      "downloadsFailed": "فشلت عملية تنزيل {count} | فشل {count} من التنزيلات",
       "getItManually": "احصل عليه يدويًا",
       "inputAssets": "الأصول المُدخلة",
       "inputMediaTypes": {
@@ -6190,12 +6519,15 @@
       },
       "installed": "مثبّت",
       "justOpen": "فتح فقط",
+      "modelDownloads": "تنزيلات النماذج",
       "models": "النماذج",
+      "moreFailureOptions": "مزيد من الخيارات لـ {model}",
       "open": "فتح",
       "openInCloud": "فتح في السحابة",
       "partnerNodeDescription": "اختر ما إذا كنت تريد تشغيل سير العمل هذا محليًا أم في Comfy Cloud.",
       "partnerNodeTitle": "يستخدم سير العمل هذا عُقد الشركاء",
       "requirements": "متطلبات القالب",
+      "retryAllDownloads": "إعادة محاولة الكل",
       "retryDownload": "إعادة المحاولة",
       "retryDownloadNamed": "إعادة محاولة تنزيل {model}",
       "unavailable": "غير متاح",
@@ -6215,6 +6547,7 @@
     "modelFilter": "مرشح النماذج",
     "modelsSelected": "{count} نماذج",
     "noResults": "لم يتم العثور على قوالب",
+    "noResultsAskAgent": "جرّب كلمات أخرى، أو {askAgent}",
     "noResultsHint": "حاول تعديل البحث أو المرشحات",
     "paidTemplate": {
       "badgeLabel": "شريك API",
@@ -6256,6 +6589,7 @@
   "toastMessages": {
     "a1111CoreNodesUnavailable": "تعذر تحميل سير العمل لأن تثبيت ComfyUI هذا يفتقد إلى العقد الأساسية. تحقق من أن الواجهة الخلفية بدأت بشكل صحيح.",
     "a1111EmbeddingsUnavailable": "تعذر تحميل التضمينات من الخادم. تم استيراد سير العمل، لكن تُركت أسماء التضمينات كنص عادي.",
+    "altDropHint": "نصيحة: اضغط باستمرار على Alt ‏(Option على Mac) أثناء الإفلات لإضافة الملف كعقدة تحميل بدلًا من فتح سير عمله.",
     "assetDropFailed": "تعذر تحميل الأصل المُفلت",
     "batchStoppedOnWorkflowChange": "تمت إضافة {queued} من أصل {requested} إلى قائمة الانتظار. توقفت العملية لأنك بدّلت سير العمل، لذا كانت البقية ستشغّل سير العمل الخاطئ.",
     "cannotCreateSubgraph": "لا يمكن إنشاء مخطط فرعي",
@@ -6314,7 +6648,6 @@
     "missingMediaVerificationFailed": "فشل التحقق من الوسائط المفقودة. قد لا تظهر بعض المدخلات في علامة تبويب المشكلات.",
     "missingModelVerificationFailed": "فشل التحقق من النماذج المفقودة. قد لا تظهر بعض النماذج في علامة تبويب المشكلات.",
     "modelLoadedSuccessfully": "تم تحميل النموذج ثلاثي الأبعاد بنجاح",
-    "modelTooLargeToPreview": "النموذج كبير جدًا للمعاينة (الحد الأقصى {maxSize} MB)",
     "modelsAndCacheCleared": "تم مسح النماذج وذاكرة التخزين المؤقت للتنفيذ.",
     "modelsUnloaded": "تم إلغاء تحميل النماذج.",
     "no3dScene": "لا يوجد مشهد ثلاثي الأبعاد لتطبيق الخامة",
@@ -6477,6 +6810,7 @@
     },
     "browseToLockFolder": "افتح مجلدًا لقفله",
     "folderLocked": "مقفل على المجلد: {name}",
+    "goToFolder": "الانتقال إلى المجلد: {name}",
     "lockFolder": "قفل المجلد: {name}",
     "node2only": "فقط Node 2.0",
     "precisionLimit": "الزيادة/الإنقاص معطّلان: تتجاوز القيمة حد دقة JavaScript (±2^53)",
@@ -6496,11 +6830,6 @@
       "resizeLeftCorner": "تغيير الحجم من الزاوية اليسرى",
       "resizeRightCorner": "تغيير الحجم من الزاوية اليمنى",
       "thumbnailSize": "حجم الصورة المصغرة",
-      "thumbnailSizes": {
-        "compact": "مضغوط",
-        "large": "كبير",
-        "standard": "قياسي"
-      },
       "topResult": "أفضل نتيجة: {result}"
     },
     "valueControl": {
@@ -6517,6 +6846,8 @@
       },
       "increment": "زيادة القيمة",
       "incrementDesc": "يضيف 1 إلى القيمة أو يختار الخيار التالي",
+      "incrementWrap": "زيادة والتفاف",
+      "incrementWrapDesc": "يحدد الخيار التالي، ويعود إلى الأول بعد الأخير",
       "linkToGlobal": "ربط بـ",
       "linkToGlobalDesc": "قيمة فريدة مرتبطة بإعداد التحكم في القيمة العامة",
       "linkToGlobalSeed": "القيمة العامة",
@@ -6731,6 +7062,7 @@
         "availableUntil": "متاح حتى {date}",
         "inUse": "قيد الاستخدام الآن",
         "overdrawn": "استخدمت رصيدًا يزيد بمقدار {count} عما كان لديك. أضف أرصدة لمواصلة التشغيل. | استخدمت أرصدة تزيد بمقدار {count} عما كان لديك. أضف أرصدة لمواصلة التشغيل.",
+        "pendingUsage": "يخصم مسبقًا {count} رصيدًا من عمليات التشغيل الأخيرة | يخصم مسبقًا {count} أرصدة من عمليات التشغيل الأخيرة",
         "plan": "الخطة",
         "planOfPool": "{remaining} من {total}",
         "planTooltip": "تُستخدم أرصدة الخطة قبل أرصدة إعادة الشحن.",
@@ -6908,7 +7240,9 @@
         "cancelInvite": "إلغاء الدعوة",
         "changeRole": "تغيير الدور",
         "copyInviteLink": "نسخ رابط الدعوة",
+        "makeWorkspaceAdmin": "تعيين مشرف لمساحة العمل",
         "removeMember": "إزالة العضو",
+        "removeWorkspaceAdmin": "إزالة صلاحية مشرف مساحة العمل",
         "resendInvite": "إعادة إرسال الدعوة",
         "setCreditLimit": "تعيين حد الرصيد"
       },
@@ -7063,6 +7397,17 @@
         "message": "تم حفظ تفاصيل مساحة العمل.",
         "title": "تم تحديث مساحة العمل"
       }
+    },
+    "workspaceAdminDialog": {
+      "error": "تعذر تحديث مسؤول مساحة العمل",
+      "grantConfirm": "تعيين مسؤول عن مساحة العمل",
+      "grantMessage": "يمكن لمسؤولي مساحة العمل رؤية المخرجات في كل مشروع وإنشاء المشاريع. لا يمكنهم تغيير الفوترة أو الأدوار، أو التصرف نيابةً عن مالك أو مسؤول آخر عن مساحة العمل.",
+      "grantSuccess": "تمت إضافة مسؤول مساحة العمل",
+      "grantTitle": "هل تريد جعل {name} مسؤولًا عن مساحة العمل؟",
+      "revokeConfirm": "إزالة مسؤول مساحة العمل",
+      "revokeMessage": "سيصبح عضوًا وسيحتفظ بإمكانية الوصول إلى المشاريع التي ينتمي إليها.",
+      "revokeSuccess": "تمت إزالة مسؤول مساحة العمل",
+      "revokeTitle": "هل تريد إزالة {name} من منصب مسؤول مساحة العمل؟"
     }
   },
   "workspaceSwitcher": {
@@ -7078,6 +7423,7 @@
     "personal": "شخصي",
     "roleMember": "عضو",
     "roleOwner": "المالك",
+    "roleWorkspaceAdmin": "مسؤول مساحة العمل",
     "scopeCaption": "تؤثر مساحات العمل فقط في الأرصدة التي تستخدمها.",
     "scopeTooltip": "عمليات التشغيل التي تستخدم عقد الشركاء تنفق أرصدة من مساحة العمل هذه. بخلاف السحابة، تحفظ كل مساحة عمل في مجلد الإخراج المعتاد لديك.",
     "searchPlaceholder": "البحث في مساحات العمل...",
