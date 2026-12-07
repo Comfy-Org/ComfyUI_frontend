@@ -520,6 +520,53 @@ describe('useTemplateQuery', () => {
     ).toBeDefined()
   })
 
+  it.for<{
+    change: string
+    apply: (started: ReturnType<typeof start>) => void
+  }>([
+    {
+      change: 'category',
+      apply: ({ filters }) => {
+        filters.value = { ...filters.value, category: 'foundation-video' }
+      }
+    },
+    {
+      change: 'type',
+      apply: ({ filters }) => {
+        filters.value = { ...filters.value, isApp: true }
+      }
+    },
+    {
+      change: 'language',
+      apply: ({ locale }) => {
+        locale.value = 'ja'
+      }
+    }
+  ])(
+    'drops the shown counts and menus when the $change changes during a search longer than the endpoint accepts',
+    async ({ apply }) => {
+      vi.mocked(fetch).mockResolvedValue(
+        Response.json({ ...answer(['a']), scope_total: 9 })
+      )
+      const started = start()
+      await vi.advanceTimersByTimeAsync(0)
+      vi.mocked(fetch).mockClear()
+
+      started.searchText.value = 'x'.repeat(201)
+      await vi.advanceTimersByTimeAsync(1000)
+      apply(started)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(fetch).not.toHaveBeenCalled()
+      expect(started.state.value).toEqual(
+        expect.objectContaining({
+          status: 'ready',
+          page: { items: [], total: 0 }
+        })
+      )
+    }
+  )
+
   it.for(['a first page', 'a next page'] as const)(
     'drops %s in flight and moves to the static list when another screen falls back',
     async (pending) => {

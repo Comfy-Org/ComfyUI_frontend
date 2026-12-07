@@ -219,6 +219,38 @@ describe('GettingStartedScreen', () => {
       )
     })
 
+    it('keeps the skeletons while it resolves cards for a loaded catalog that has none yet', async () => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = true
+      Object.assign(store, { enhancedTemplates: [], catalogTemplateList: [] })
+      let finishLookup = () => {}
+      vi.mocked(store.resolveTemplatesByName).mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishLookup = resolve
+        })
+      )
+
+      await renderScreen()
+
+      expect(
+        screen.getAllByTestId(/^getting-started-card-skeleton-/)
+      ).toHaveLength(CURATED_TEMPLATE_IDS.length)
+
+      Object.assign(store, {
+        enhancedTemplates: CURATED_TEMPLATE_IDS.map((name) => ({ name }))
+      })
+      finishLookup()
+
+      expect(
+        await screen.findAllByTestId(
+          new RegExp(`^getting-started-card-${CURATED_TEMPLATE_IDS[0]}$`)
+        )
+      ).toHaveLength(1)
+      expect(
+        screen.queryAllByTestId(/^getting-started-card-skeleton-/)
+      ).toHaveLength(0)
+    })
+
     it('keeps curated templates ahead of the ones it backfills', async () => {
       Object.assign(useWorkflowTemplatesStore(), {
         enhancedTemplates: [

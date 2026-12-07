@@ -4,6 +4,7 @@ import type { EffectScope } from 'vue'
 
 import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
+import { i18n } from '@/i18n'
 import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
@@ -89,7 +90,8 @@ describe('useServerTemplateBrowse', () => {
       type?: TemplateTypeFilter
       sort?: TemplateSortMode
       navItem?: string
-    } = {}
+    } = {},
+    telemetry: Parameters<typeof useServerTemplateBrowse>[1] = {}
   ) {
     const input = {
       navItem: ref<string | null>(changes.navItem ?? 'foundation-image'),
@@ -101,7 +103,7 @@ describe('useServerTemplateBrowse', () => {
       sort: ref<TemplateSortMode>(changes.sort ?? 'popular')
     }
     scope = effectScope()
-    const browse = scope.run(() => useServerTemplateBrowse(input))
+    const browse = scope.run(() => useServerTemplateBrowse(input, telemetry))
     if (!browse) throw new Error('useServerTemplateBrowse returned nothing')
     return { ...browse, input }
   }
@@ -239,6 +241,122 @@ describe('useServerTemplateBrowse', () => {
       sourceModule: 'default'
     })
     expect(store.getLogoUrl('OpenAI')).toContain('/api/v1/catalog/media/logo/1')
+  })
+
+  describe('telemetry', () => {
+    function answerFor(
+      delays: Record<string, number>,
+      totals: Record<string, number>
+    ) {
+      vi.mocked(fetch).mockImplementation(async (request) => {
+        const q =
+          new URL(String(request), 'https://x').searchParams.get('q') ?? ''
+        await new Promise((resolve) => setTimeout(resolve, delays[q] ?? 0))
+        return Response.json({ ...firstPage, total: totals[q] ?? 2 })
+      })
+    }
+
+    it('reports a search with its own answer when an older answer arrives during the new search debounce', async () => {
+      answerFor({ flux: 450, wan: 50 }, { flux: 3, wan: 5 })
+      const onAnswer = vi.fn()
+      const { input } = start({}, { onAnswer })
+      await vi.advanceTimersByTimeAsync(0)
+
+      input.search.value = 'flux'
+      await vi.advanceTimersByTimeAsync(600)
+      input.search.value = 'wan'
+      await vi.advanceTimersByTimeAsync(150)
+      expect(onAnswer).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(onAnswer).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          q: 'wan',
+          total: 5,
+          scopeTotal: 9,
+          searchChanged: true
+        })
+      )
+    })
+
+    it('reports a filter change without a search change, with the answer that matches it', async () => {
+      const onAnswer = vi.fn()
+      const { input } = start({}, { onAnswer })
+      await vi.advanceTimersByTimeAsync(0)
+
+      input.models.value = ['Flux']
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(onAnswer).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          models: ['Flux'],
+          total: 2,
+          searchChanged: false
+        })
+      )
+    })
+
+    it('reports no catalog answer for a search made while a pack is selected', async () => {
+      const onAnswer = vi.fn()
+      const { input } = start({}, { onAnswer })
+      await vi.advanceTimersByTimeAsync(0)
+      input.navItem.value = 'extension-my-pack'
+      await vi.advanceTimersByTimeAsync(0)
+
+      input.search.value = 'flux'
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(onAnswer).not.toHaveBeenCalled()
+    })
+
+    it('reports nothing again for a next page or a language change', async () => {
+      const onAnswer = vi.fn()
+      const { input, loadMore } = start({}, { onAnswer })
+      await vi.advanceTimersByTimeAsync(0)
+      input.search.value = 'flux'
+      await vi.advanceTimersByTimeAsync(1000)
+      onAnswer.mockClear()
+
+      loadMore()
+      await vi.advanceTimersByTimeAsync(1000)
+      i18n.global.locale.value = 'ja'
+      await vi.advanceTimersByTimeAsync(1000)
+      i18n.global.locale.value = 'en'
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(onAnswer).not.toHaveBeenCalled()
+    })
+
+    it.for<{ when: string; failAfterMs: number; handedOver: boolean }>([
+      { when: 'after the search settled', failAfterMs: 2000, handedOver: true },
+      { when: 'before the search settled', failAfterMs: 0, handedOver: false }
+    ])(
+      'hands an unanswered search to the static list only when the catalog fails $when',
+      async ({ failAfterMs, handedOver }) => {
+        vi.mocked(fetch).mockImplementation(async (request) => {
+          const q = new URL(String(request), 'https://x').searchParams.get('q')
+          if (!q) return Response.json(firstPage)
+          await new Promise((resolve) => setTimeout(resolve, failAfterMs))
+          return new Response('', { status: 503 })
+        })
+        vi.spyOn(
+          useWorkflowTemplatesStore(),
+          'loadStaticTemplates'
+        ).mockResolvedValue(undefined)
+        const onAnswer = vi.fn()
+        const onUnansweredFallback = vi.fn()
+        const { input } = start({}, { onAnswer, onUnansweredFallback })
+        await vi.advanceTimersByTimeAsync(0)
+
+        input.search.value = 'flux'
+        await vi.advanceTimersByTimeAsync(3000)
+
+        expect(onAnswer).not.toHaveBeenCalled()
+        expect(onUnansweredFallback.mock.calls).toEqual(
+          handedOver ? [[{ searchChanged: true }]] : []
+        )
+      }
+    )
   })
 
   it('loads the static list when the catalog fails', async () => {

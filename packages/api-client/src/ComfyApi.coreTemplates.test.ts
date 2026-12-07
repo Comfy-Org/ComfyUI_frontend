@@ -41,6 +41,33 @@ describe('ComfyApi core template index', () => {
     })
   })
 
+  it('returns a failure outcome when the index is not JSON', async () => {
+    vi.spyOn(axios, 'get').mockResolvedValue({
+      data: '<!doctype html>',
+      headers: { 'content-type': 'text/html' }
+    })
+
+    expect(await createApi().fetchCoreWorkflowTemplates()).toMatchObject({
+      ok: false
+    })
+  })
+
+  it('falls back to the English index when the localized one is not JSON', async () => {
+    const get = vi
+      .spyOn(axios, 'get')
+      .mockResolvedValueOnce({
+        data: '<!doctype html>',
+        headers: { 'content-type': 'text/html' }
+      })
+      .mockResolvedValueOnce(jsonResponse(index))
+
+    expect(await createApi().fetchCoreWorkflowTemplates('ja')).toEqual({
+      ok: true,
+      templates: index
+    })
+    expect(get).toHaveBeenLastCalledWith('/templates/index.json')
+  })
+
   it('keeps the old empty list for callers of getCoreWorkflowTemplates', async () => {
     vi.spyOn(axios, 'get').mockRejectedValue(new Error('Network Error'))
 
