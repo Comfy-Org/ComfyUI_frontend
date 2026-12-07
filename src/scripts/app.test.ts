@@ -8,6 +8,7 @@ import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
@@ -46,6 +47,7 @@ import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphCanvas,
+  LGraphEventMode,
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
@@ -111,7 +113,7 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
-import { isCloud } from '@/platform/distribution/types'
+import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
@@ -178,17 +180,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true
 })
 
-const distribution = vi.hoisted(() => ({
-  isCloud: undefined as boolean | undefined
-}))
-vi.mock(import('@/platform/distribution/types'), () => ({
-  DISTRIBUTION: __DISTRIBUTION__,
-  isDesktop: __DISTRIBUTION__ === 'desktop',
-  isNightly: __IS_NIGHTLY__,
-  get isCloud() {
-    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
-  }
-}))
+vi.mock(import('@/platform/distribution/types'), { spy: true })
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -218,6 +210,7 @@ vi.mock(import('@/scripts/metadata/parser'), () => ({
 
 vi.mock(import('@/platform/assets/integration/assetDrop'), { spy: true })
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
+vi.mock(import('@/platform/workspace/runNeedsCustomBuild'), { spy: true })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
@@ -821,6 +814,50 @@ describe('ComfyApp', () => {
       const [migrated] = reload.mock.calls[0]
       expect(migrated?.nodes.map((node) => node.type)).not.toContain('Reroute')
       expect(useToast().toasts).toEqual([])
+    })
+
+    it('reports the dropped file kind and Alt state on workflow_opened', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const trackWorkflowOpened = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
+        openSource: 'file_drop',
+        fileDrop: { fileKind: 'video', altHeld: false }
+      })
+
+      expect(trackWorkflowOpened).toHaveBeenCalledWith(
+        expect.objectContaining({
+          open_source: 'file_drop',
+          file_kind: 'video',
+          alt_held: false
+        })
+      )
+    })
+
+    it('omits drop detail from workflow_opened for other open sources', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const trackWorkflowOpened = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackWorkflowOpened })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
+        openSource: 'file_button'
+      })
+
+      expect(trackWorkflowOpened).toHaveBeenCalledOnce()
+      const [payload] = trackWorkflowOpened.mock.calls[0]
+      expect(payload).not.toHaveProperty('file_kind')
+      expect(payload).not.toHaveProperty('alt_held')
     })
 
     it('replaces canvas ownership after preparing the outgoing workflow', async () => {
@@ -3366,6 +3403,9 @@ describe('ComfyApp', () => {
         }),
         expect.objectContaining({ partialExecutionTargets: undefined })
       )
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.lastCall![2]
+      expect(sendsNode('5')).toBe(true)
+      expect(sendsNode('2')).toBe(false)
 
       await expect(
         app.queuePrompt(0, 1, {
@@ -3373,6 +3413,104 @@ describe('ComfyApp', () => {
         })
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends no job when the workflow needs a Custom Build', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+      const post = vi.spyOn(api, 'queuePrompt')
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(false)
+      expect(heldForCustomBuild).toHaveBeenCalledExactlyOnceWith(
+        { trigger_source: 'button' },
+        undefined,
+        expect.any(Function)
+      )
+      expect(app.graphToPrompt).not.toHaveBeenCalled()
+      expect(api.dispatchCustomEvent).not.toHaveBeenCalledWith(
+        'promptQueueing',
+        expect.anything()
+      )
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('decides the Custom Build hold before queueing from the active nodes', async () => {
+      const graph = new LGraph()
+      const active = new LGraphNode('active')
+      const muted = new LGraphNode('muted')
+      graph.add(active)
+      graph.add(muted)
+      muted.mode = LGraphEventMode.NEVER
+      prepareEmptyPromptQueue(app, graph)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.calls[0][2]
+      expect(sendsNode(String(active.id))).toBe(true)
+      expect(sendsNode(String(muted.id))).toBe(false)
+      expect(sendsNode('99')).toBe(false)
+      expect(sendsNode(undefined)).toBe(true)
+    })
+
+    it('leaves the Custom Build hold until after Chat pruning when the workflow has Chat', async () => {
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const graph = new LGraph()
+      const chat = new LGraphNode('Chat')
+      chat.type = 'Chat'
+      const other = new LGraphNode('other')
+      graph.add(chat)
+      graph.add(other)
+      prepareEmptyPromptQueue(app, graph)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.calls[0][2]
+      expect(sendsNode(String(other.id))).toBe(false)
+      expect(sendsNode(undefined)).toBe(false)
+    })
+
+    it('decides the Custom Build hold before queueing when the Chat node is muted', async () => {
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const graph = new LGraph()
+      const chat = new LGraphNode('Chat')
+      chat.type = 'Chat'
+      const other = new LGraphNode('other')
+      graph.add(chat)
+      graph.add(other)
+      chat.mode = LGraphEventMode.NEVER
+      prepareEmptyPromptQueue(app, graph)
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job' })
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+
+      const sendsNode = vi.mocked(heldForCustomBuild).mock.calls[0][2]
+      expect(sendsNode(String(other.id))).toBe(true)
     })
 
     it('keeps an unrelated custom Chat output in an ordinary run', async () => {
@@ -3991,58 +4129,54 @@ describe('ComfyApp', () => {
       expect(showDialog).toHaveBeenCalledOnce()
     })
 
-    it.skipIf(isCloud)(
-      'uses a workspace initialized while local authentication is pending',
-      async () => {
-        prepareEmptyPromptQueue()
-        Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: null
-        })
-        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
-          async () => {
-            Object.assign(useTeamWorkspaceStore(), {
-              activeWorkspaceId: 'workspace-a'
-            })
-            return 'workspace-token'
-          }
-        )
-        const queuePrompt = vi
-          .spyOn(api, 'queuePrompt')
-          .mockImplementation(() => {
-            expect(api.authToken).toBe('workspace-token')
-            return Promise.resolve({ prompt_id: 'job-1' })
+    it('uses a workspace initialized while local authentication is pending', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(false)
+      prepareEmptyPromptQueue()
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: null
+      })
+      vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
+        async () => {
+          Object.assign(useTeamWorkspaceStore(), {
+            activeWorkspaceId: 'workspace-a'
           })
-
-        await expect(app.queuePrompt(0)).resolves.toBe(true)
-
-        expect(queuePrompt).toHaveBeenCalledOnce()
-      }
-    )
-
-    it.skipIf(!isCloud)(
-      'does not submit when a cloud workspace appears during authentication',
-      async () => {
-        prepareEmptyPromptQueue()
-        Object.assign(useTeamWorkspaceStore(), {
-          activeWorkspaceId: null
+          return 'workspace-token'
+        }
+      )
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockImplementation(() => {
+          expect(api.authToken).toBe('workspace-token')
+          return Promise.resolve({ prompt_id: 'job-1' })
         })
-        vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
-          async () => {
-            Object.assign(useTeamWorkspaceStore(), {
-              activeWorkspaceId: 'workspace-a'
-            })
-            return 'firebase-token'
-          }
-        )
-        const queuePrompt = vi.spyOn(api, 'queuePrompt')
-        const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
 
-        await expect(app.queuePrompt(0)).resolves.toBe(false)
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
 
-        expect(queuePrompt).not.toHaveBeenCalled()
-        expect(showDialog).toHaveBeenCalledOnce()
-      }
-    )
+      expect(queuePrompt).toHaveBeenCalledOnce()
+    })
+
+    it('does not submit when a cloud workspace appears during authentication', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: null
+      })
+      vi.mocked(useAuthStore().getWorkspaceAuthToken).mockImplementationOnce(
+        async () => {
+          Object.assign(useTeamWorkspaceStore(), {
+            activeWorkspaceId: 'workspace-a'
+          })
+          return 'firebase-token'
+        }
+      )
+      const queuePrompt = vi.spyOn(api, 'queuePrompt')
+      const showDialog = vi.spyOn(useDialogStore(), 'showDialog')
+
+      await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+      expect(queuePrompt).not.toHaveBeenCalled()
+      expect(showDialog).toHaveBeenCalledOnce()
+    })
 
     it('does not submit when the workspace changes during authentication', async () => {
       prepareEmptyPromptQueue()
@@ -4605,10 +4739,7 @@ describe('ComfyApp', () => {
     ])(
       'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
       async ({ cloud, enabled, reason }) => {
-        distribution.isCloud = cloud
-        onTestFinished(() => {
-          distribution.isCloud = undefined
-        })
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(cloud)
         prepareEmptyPromptQueue()
         useRemoteConfigStore().acceptConfig(
           { billing_new_ux_enabled: enabled },
@@ -5205,11 +5336,8 @@ describe('ComfyApp', () => {
         },
         status = 402
       ) {
-        distribution.isCloud = onCloud
+        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(onCloud)
         vi.mocked(useBillingCapabilities).mockClear()
-        onTestFinished(() => {
-          distribution.isCloud = undefined
-        })
         useRemoteConfigStore().acceptConfig(
           {
             billing_new_ux_enabled: newUxEnabled,
@@ -8257,6 +8385,58 @@ describe('ComfyApp', () => {
       expect(createNode).not.toHaveBeenCalled()
     })
 
+    it.for([
+      { name: 'workflow.json', type: 'application/json', fileKind: 'json' },
+      { name: 'workflow.json', type: '', fileKind: 'json' },
+      { name: 'ComfyUI_00001_.png', type: 'image/png', fileKind: 'image' },
+      { name: 'clip.mp4', type: 'video/mp4', fileKind: 'video' },
+      { name: 'song.flac', type: 'audio/flac', fileKind: 'audio' },
+      { name: 'model.glb', type: 'model/gltf-binary', fileKind: 'other' }
+    ])(
+      'tags a dropped $name ($type) workflow open as $fileKind',
+      async ({ name, type, fileKind }) => {
+        vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+          workflow: createWorkflowGraphData()
+        })
+        const loadGraphData = vi
+          .spyOn(app, 'loadGraphData')
+          .mockResolvedValue(true)
+
+        await app.handleFile(createTestFile(name, type), 'file_drop', {
+          altHeld: true
+        })
+
+        expect(loadGraphData).toHaveBeenCalledWith(
+          expect.anything(),
+          true,
+          true,
+          expect.any(String),
+          expect.objectContaining({
+            openSource: 'file_drop',
+            fileDrop: { fileKind, altHeld: true }
+          })
+        )
+      }
+    )
+
+    it('adds no drop detail when the workflow did not come from a drop', async () => {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        workflow: createWorkflowGraphData()
+      })
+      const loadGraphData = vi
+        .spyOn(app, 'loadGraphData')
+        .mockResolvedValue(true)
+
+      await app.handleFile(
+        createTestFile('workflow.json', 'application/json'),
+        'file_button'
+      )
+
+      const options = loadGraphData.mock.calls[0]?.[4]
+      expect(options).toMatchObject({ openSource: 'file_button' })
+      expect(options).not.toHaveProperty('fileDrop')
+    })
+
     it('should alert the user when loading an embedded API prompt fails', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
         prompt: { '1': { class_type: 'KSampler', inputs: {} } },
@@ -8771,6 +8951,22 @@ describe('ComfyApp', () => {
           expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
         )
         expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('passes the Alt state of the drop to the file handler', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('workflow.json', 'application/json')
+        ])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+
+        document.dispatchEvent(createDropEvent({ altKey: true }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        expect(handleFile).toHaveBeenCalledWith(
+          expect.any(File),
+          'file_drop',
+          expect.objectContaining({ altHeld: true })
+        )
       })
 
       it('retires the hint once the user Alt-drops', async () => {

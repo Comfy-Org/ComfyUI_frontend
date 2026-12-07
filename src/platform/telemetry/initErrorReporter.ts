@@ -11,5 +11,6 @@ configureErrorReporter({
   isSentryEnabled,
   isCloud: () => isCloud,
   isHostTelemetryEnabled,
-  getDesktopTelemetry: () => window.__comfyDesktop2?.Telemetry
+  getDesktopTelemetry: () => window.__comfyDesktop2?.Telemetry,
+  frontendVersion: __COMFYUI_FRONTEND_VERSION__
 })

@@ -58,6 +58,7 @@ const statusByPath = computed(() => {
         awaitingApproval: tabActivity.awaitingApprovalPaths.has(workflow.path),
         agentWorking: tabActivity.editingPaths.has(workflow.path),
         agentReplied: tabActivity.unseenModifiedPaths.has(workflow.path),
+        editWaiting: tabActivity.waitingEditPaths.has(workflow.path),
         workflowStatus: isActive
           ? undefined
           : executionStore.getWorkflowStatus(workflow)

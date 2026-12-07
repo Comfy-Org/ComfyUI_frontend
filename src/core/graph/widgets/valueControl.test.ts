@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
+
 import { computeNextControlledValue } from './valueControl'
 
 const makeNumberWidget = (
@@ -71,6 +73,27 @@ describe('computeNextControlledValue (number)', () => {
 })
 
 describe('computeNextControlledValue (combo)', () => {
+  it.for([
+    { vueNodes: true, caseInsensitive: true, expected: 'Beta.pt' },
+    { vueNodes: true, caseInsensitive: false, expected: 'alpha.pt' },
+    { vueNodes: false, caseInsensitive: true, expected: 'alpha.pt' }
+  ])(
+    'increments alpha.pt to $expected with Nodes 2.0 $vueNodes and case-insensitive sorting $caseInsensitive',
+    ({ vueNodes, caseInsensitive, expected }) => {
+      const settings = useSettingStore()
+      settings.settingValues['Comfy.VueNodes.Enabled'] = vueNodes
+      settings.settingValues['Comfy.VueNodes.CaseInsensitiveModelSort'] =
+        caseInsensitive
+      const widget = makeComboWidget('alpha.pt', [
+        'Beta.pt',
+        'Zeta.pt',
+        'alpha.pt'
+      ])
+
+      expect(computeNextControlledValue(widget, 'increment')).toBe(expected)
+    }
+  )
+
   it('increments a zero-valued numeric combo to the next option', () => {
     const widget = makeComboWidget(0, [0, 1, 2])
 

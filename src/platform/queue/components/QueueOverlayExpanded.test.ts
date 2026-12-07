@@ -73,7 +73,10 @@ const secondJob = { ...testJob, id: 'job-2', title: 'Job 2' }
 
 const JobAssetsListStub = defineComponent({
   name: 'JobAssetsList',
-  props: { heldJobActions: { type: Boolean, default: false } },
+  props: {
+    heldJobActions: { type: Boolean, default: false },
+    reserveSelectionBarSpace: { type: Boolean, default: false }
+  },
   setup(_, { emit }) {
     return {
       testJob,
@@ -94,6 +97,7 @@ const JobAssetsListStub = defineComponent({
       class="job-assets-list-stub"
       data-testid="job-assets-list-stub"
       :data-held-job-actions="String(heldJobActions)"
+      :data-reserve-selection-bar-space="String(reserveSelectionBarSpace)"
     >
       <button data-testid="stub-cancel" @click="triggerCancel()" />
       <button data-testid="stub-delete" @click="triggerDelete()" />
@@ -258,6 +262,17 @@ describe('QueueOverlayExpanded', () => {
       expect(
         screen.queryByRole('button', { name: 'Resume selected' })
       ).not.toBeInTheDocument()
+    })
+
+    it('makes the list leave room for the selection bar only while it is shown', async () => {
+      const user = renderWithSelection()
+      const list = screen.getByTestId('job-assets-list-stub')
+
+      expect(list).toHaveAttribute('data-reserve-selection-bar-space', 'false')
+      await user.click(screen.getByTestId('stub-select-held'))
+      expect(list).toHaveAttribute('data-reserve-selection-bar-space', 'true')
+      await user.click(screen.getByRole('button', { name: 'Deselect all' }))
+      expect(list).toHaveAttribute('data-reserve-selection-bar-space', 'false')
     })
 
     it('resumes the selected rows that are still resumable and clears the selection', async () => {

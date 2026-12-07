@@ -2,6 +2,7 @@ import { countBy } from 'es-toolkit'
 import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
+import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useComboStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useComboStepping'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
@@ -38,9 +39,15 @@ export function useComboOptions(
   const searchQuery = ref('')
   const directory = ref<string[]>([])
   const revision = ref(0)
+  const summarizeFilename = computed(
+    () => config.filenameSummary() && !options.value?.getOptionLabel
+  )
   const normalized = computed(() => {
     void revision.value
-    return resolveOptions(options.value)
+    const resolved = resolveOptions(options.value)
+    return settings.get('Comfy.VueNodes.CaseInsensitiveModelSort')
+      ? sortFilenamesCaseInsensitive(resolved, (option) => option.value)
+      : resolved
   })
   const dynamicOptions = computed(
     () => typeof options.value?.values === 'function'
@@ -62,9 +69,13 @@ export function useComboOptions(
   const selectedOption = computed(() =>
     normalized.value.find((option) => option.value === selectedValue.value)
   )
-  const summarizeFilename = computed(
-    () => config.filenameSummary() && !options.value?.getOptionLabel
-  )
+  const showContainingPath = computed(() => {
+    const mode = settings.get('Comfy.VueNodes.ShowNestedValuePath')
+    return (
+      mode === 'Always' ||
+      (mode === 'When Locked' && Boolean(config.lockedDirectory.value))
+    )
+  })
   const selection = computed(() => {
     const option = selectedOption.value
     const invalid =
@@ -72,17 +83,10 @@ export function useComboOptions(
       Boolean(selectedValue.value) &&
       !option
     const label = option ? option.label : invalid ? String(value.value) : ''
-    const summary = summarizeFilename.value
-      ? label.split(/[/\\]/).at(-1)
-      : label
     return {
       option,
       invalid,
-      summary:
-        summarizeFilename.value &&
-        settings.get('Comfy.VueNodes.HideSafeModelExtensions')
-          ? summary?.replace(/^(.+)\.(?:safetensors|sft)$/i, '$1')
-          : summary
+      summary: summarizeFilename.value ? summarizeModelLabel(label) : label
     }
   })
   const longestLabel = computed(() =>
@@ -142,6 +146,14 @@ export function useComboOptions(
   )
   function refreshOptions() {
     revision.value++
+  }
+  function summarizeModelLabel(label: string) {
+    const summary = showContainingPath.value
+      ? pathWithinLock(label, config.lockedDirectory.value)
+      : label.split(/[/\\]/).at(-1)
+    return settings.get('Comfy.VueNodes.HideSafeModelExtensions')
+      ? summary?.replace(/^(.+)\.(?:safetensors|sft)$/i, '$1')
+      : summary
   }
 
   return {
@@ -212,6 +224,12 @@ function fileParts(value: string) {
   return /[/\\][^/\\]+\.[a-z][a-z0-9]{0,15}$/i.test(value)
     ? value.split(/[/\\]/).filter(Boolean)
     : undefined
+}
+
+function pathWithinLock(value: string, lock: string[] | undefined) {
+  return lock && isInDirectory(value, lock)
+    ? fileParts(value)?.slice(lock.length).join(value.match(/[/\\]/)?.[0])
+    : value
 }
 
 function isInDirectory(value: string, path: string[]) {
