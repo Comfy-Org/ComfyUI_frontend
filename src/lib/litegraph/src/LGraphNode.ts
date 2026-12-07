@@ -2679,6 +2679,7 @@ export class LGraphNode
     const { inputs, outputs } = this
 
     for (const [i, input] of inputs.entries()) {
+      if (isHiddenAutogrowGroupInput(this, input)) continue
       const pos = this.getInputPos(i)
       if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, 20, 20)) {
         return { input, slot: i, link_pos: pos }

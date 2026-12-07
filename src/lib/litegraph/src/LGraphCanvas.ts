@@ -7,7 +7,10 @@ import type {
   InsertResult as ClipboardPasteResult
 } from '@/core/graph/clipboard/graphTransfer'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
-import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import {
+  isHiddenAutogrowGroupInput,
+  setSubgraphInputDragType
+} from '@/lib/litegraph/src/node/autogrowGroupInput'
 import type {
   ContextMenu,
   LGraph,
@@ -1317,7 +1320,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     // @deprecated Workaround: Keep until connecting_links is removed.
     this.linkConnector.events.addEventListener('reset', () => {
-      setSubgraphInputDragType(undefined)
+      this._updateSubgraphInputDragType(undefined)
       // Only stop link-drag autoPan; ghost placement manages its own.
       if (this.state.ghostNodeId == null) {
         this._autoPan?.stop()
@@ -2547,6 +2550,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.dirty_bgcanvas = true
   }
 
+  private _updateSubgraphInputDragType(type: ISlotType | undefined): void {
+    if (!setSubgraphInputDragType(type)) return
+
+    for (const node of this.graph?._nodes ?? []) {
+      if (!node.comfyDynamic?.autogrow) continue
+      node._widgetSlotsDirty = true
+      if (type !== undefined && !LiteGraph.vueNodesMode)
+        node.expandToFitContent()
+    }
+    this.setDirty(true, true)
+  }
+
   private _linkConnectorDrop(): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
@@ -3255,6 +3270,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
+        if (isHiddenAutogrowGroupInput(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3526,6 +3542,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       // search for inputs
       for (const [i, input] of inputs.entries()) {
+        if (isHiddenAutogrowGroupInput(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(
@@ -3693,7 +3710,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const firstLink: RenderLink | undefined = linkConnector.renderLinks.at(0)
     const isSubgraphIOLink =
       linkConnector.isConnecting && firstLink?.isIoNodeLink
-    setSubgraphInputDragType(
+    this._updateSubgraphInputDragType(
       isSubgraphIOLink && linkConnector.state.connectingTo === 'input'
         ? firstLink.fromSlot.type
         : undefined

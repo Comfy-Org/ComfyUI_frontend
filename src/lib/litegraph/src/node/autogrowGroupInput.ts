@@ -9,8 +9,10 @@ import { inputHasLink } from '@/lib/litegraph/src/node/slotLinks'
 /** Type of the subgraph input link being dragged onto node inputs, if any. */
 const dragType = shallowRef<ISlotType>()
 
-export function setSubgraphInputDragType(type: ISlotType | undefined) {
+export function setSubgraphInputDragType(type: ISlotType | undefined): boolean {
+  if (dragType.value === type) return false
   dragType.value = type
+  return true
 }
 
 /**
