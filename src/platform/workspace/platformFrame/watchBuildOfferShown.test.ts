@@ -1,6 +1,5 @@
-import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick, shallowRef } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { trackBuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
@@ -26,11 +25,6 @@ function showOn(shown: () => BuildOfferShown | null) {
   scope.run(() => watchBuildOfferShown(shown))
   return scope
 }
-
-beforeEach(() => {
-  setActivePinia(createPinia())
-  vi.mocked(trackBuildOfferShown).mockClear()
-})
 
 describe(watchBuildOfferShown, () => {
   it('counts one drop once when both the toast and the dialog show its offer', () => {
