@@ -95,6 +95,14 @@ export interface UnifiedAuthRefreshMetadata {
   retry_count?: number
 }
 
+export interface AgentReplyMediaLoadFailureMetadata {
+  media_kind: 'image' | 'video' | 'audio'
+  url_type: 'api_view' | 'external' | 'other'
+  resource_kind?: 'output' | 'temp' | 'input'
+  environment: 'cloud' | 'desktop' | 'local'
+  status?: number
+}
+
 /**
  * One failed image preview. An `<img>` error event reports no status, so
  * everything past `source` is reconstructed by `describeImageLoadFailure()`:
@@ -404,6 +412,10 @@ export interface ExecutionErrorMetadata {
   nodeId?: string
   nodeType?: string
   error?: string
+  /** Python exception class from the execution_error message. */
+  exceptionType?: string
+  /** Error catalog id the runtime matcher resolves; 'execution_failed' when no rule matches. */
+  catalogId?: string
 }
 
 export interface WorkflowExecutionContext {
@@ -829,6 +841,7 @@ export type CustomDeploymentEntry =
   | 'preinstall'
   | 'errors_panel'
   | 'issues_toast'
+  | 'run_button'
 
 export type CustomDeploymentStep =
   | 'new'
@@ -838,6 +851,28 @@ export type CustomDeploymentStep =
   | 'preinstall'
 
 export type CustomDeploymentLink = 'build_on_platform' | 'manage_deployments'
+
+export type CustomDeploymentOfferSurface = 'dialog' | 'issues_toast'
+
+export type CustomDeploymentOfferKind = 'create' | 'switch'
+
+export type CustomDeploymentOfferBasis =
+  | 'check'
+  | 'editor_missing_list'
+  | 'no_builds'
+
+export type CustomDeploymentSwitchVia =
+  | 'run_on'
+  | 'build_offer'
+  | 'issues_panel'
+  | 'build_ready'
+
+interface CustomDeploymentOfferProperties {
+  readonly surface: CustomDeploymentOfferSurface
+  readonly offer: CustomDeploymentOfferKind
+  readonly basis: CustomDeploymentOfferBasis
+  readonly workspace_id: string | null
+}
 
 export type CustomDeploymentTelemetryEvent =
   | {
@@ -864,6 +899,22 @@ export type CustomDeploymentTelemetryEvent =
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_LINK_CLICKED
       readonly properties: {
         readonly kind: CustomDeploymentLink
+        readonly workspace_id: string | null
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_SHOWN
+      readonly properties: CustomDeploymentOfferProperties
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_OFFER_CLICKED
+      readonly properties: CustomDeploymentOfferProperties
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED
+      readonly properties: {
+        readonly via: CustomDeploymentSwitchVia
+        readonly deployment_id: string | null
         readonly workspace_id: string | null
       }
     }
@@ -1376,7 +1427,17 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_id: AgentStarterPromptId | null
   /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
+  /** Canvas stale cause at dispatch. Null means no stale cause was reported. */
+  canvas_stale_cause: AgentSendCanvasStaleCause | null
 }
+/** Stale causes reported by the Agent follower. */
+export type AgentSendCanvasStaleCause =
+  | 'doc_reset'
+  | 'schema_error'
+  | 'doc_gap'
+  | 'socket_closed'
+  | 'tab_inactive'
+  | 'projection_failed'
 /** Where a node reference was added from: the `@` picker or the + menu's Nodes picking mode. */
 export type AgentNodeTagSource = 'mention_picker' | 'plus_menu'
 export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
@@ -1492,6 +1553,22 @@ export interface AgentRunApprovalShownMetadata extends Record<string, unknown> {
   turn_id: string
   workflow_id: string | null
 }
+/** The cost line a run approval card showed, for estimate-vs-charge comparison. */
+export interface AgentRunCostEstimateShownMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  workflow_id: string | null
+  min_credits: number
+  max_credits: number
+  priced_count: number
+  per_unit_count: number
+  unpriced_count: number
+  coverage: 'complete' | 'partial' | 'none'
+  is_lower_bound: boolean
+  approximate: boolean
+}
 export type AgentRunApprovalDecision = 'run' | 'cancel' | 'open_workflow'
 export interface AgentRunApprovalResolvedMetadata extends Record<
   string,
@@ -1564,6 +1641,14 @@ export type AgentErrorClass =
   | 'thread_list_load_failed'
   | 'workflow_open_failed'
   | 'workflow_sync_failed'
+  | 'chat_open_failed'
+
+/** Why following a workflow tab ended on the "Couldn't open the chat" screen. */
+export type AgentChatOpenFailureReason =
+  | 'workflow_lookup_failed'
+  | 'chat_load_failed'
+  | 'history_incomplete'
+  | 'chat_unconfirmed'
 
 /** Why an agent workflow sync failed; codes outside this set are `other`. */
 export type AgentWorkflowSyncErrorCode =
@@ -1618,6 +1703,8 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_error?: AgentRequestErrorName
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
+  chat_open_failure_reason?: AgentChatOpenFailureReason
 }
 
 /**
@@ -1977,6 +2064,9 @@ export interface TelemetryProvider {
   trackWebSessionEvent?(event: WebSessionTelemetryEvent): void
   trackSsoEvent?(event: SsoTelemetryEvent): void
   trackImageLoadFailed?(metadata: ImageLoadFailureMetadata): void
+  trackAgentReplyMediaLoadFailed?(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
@@ -2140,6 +2230,9 @@ export interface TelemetryProvider {
   trackAgentWorkflowBound?(metadata: AgentWorkflowBoundMetadata): void
   trackAgentTargetUnavailable?(metadata: AgentTargetUnavailableMetadata): void
   trackAgentRunApprovalShown?(metadata: AgentRunApprovalShownMetadata): void
+  trackAgentRunCostEstimateShown?(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void
   trackAgentRunApprovalResolved?(
     metadata: AgentRunApprovalResolvedMetadata
   ): void
@@ -2218,6 +2311,7 @@ export const TelemetryEvents = {
   SSO_SIGN_IN_COMPLETED: SSO_TELEMETRY_EVENT.signInCompleted,
   SSO_WORKSPACE_LANDED: SSO_TELEMETRY_EVENT.workspaceLanded,
   IMAGE_LOAD_FAILED: 'app:image_load_failed',
+  AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
@@ -2328,7 +2422,7 @@ export const TelemetryEvents = {
   AGENT_MESSAGE_FEEDBACK: 'app:agent_message_feedback',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
   NEW_TAB_SCREEN_SHOWN: 'app:new_tab_screen_shown',
-  NEW_TAB_ACTION: 'app:new_tab_action',
+  NEW_TAB_ACTION: 'app:new_tab_action_taken',
   AGENT_PANEL_CLOSED: 'app:agent_panel_closed',
   AGENT_PANEL_RENDER_STALLED: 'app:agent_panel_render_stalled',
   AGENT_ENTRY_BUTTON_CLICKED: 'app:agent_entry_button_clicked',
@@ -2354,6 +2448,7 @@ export const TelemetryEvents = {
   AGENT_WORKFLOW_BOUND: 'app:agent_workflow_bound',
   AGENT_TARGET_UNAVAILABLE: 'app:agent_target_unavailable',
   AGENT_RUN_APPROVAL_SHOWN: 'app:agent_run_approval_shown',
+  AGENT_RUN_COST_ESTIMATE_SHOWN: 'app:agent_run_cost_estimate_shown',
   AGENT_RUN_APPROVAL_RESOLVED: 'app:agent_run_approval_resolved',
   AGENT_RUN_APPROVAL_ANSWER_FAILED: 'app:agent_run_approval_answer_failed',
   AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED:
@@ -2405,6 +2500,9 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_DIALOG_OPENED: 'platform:editor_deploy_opened',
   CUSTOM_DEPLOYMENT_CREATE_CLICKED: 'platform:deployment_create_clicked',
   CUSTOM_DEPLOYMENT_LINK_CLICKED: 'platform:deployment_link_clicked',
+  CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
+  CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
+  CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
@@ -2468,6 +2566,7 @@ export type TelemetryEventProperties =
   | WebSessionTelemetryEvent['properties']
   | SsoTelemetryEvent['properties']
   | ImageLoadFailureMetadata
+  | AgentReplyMediaLoadFailureMetadata
   | AssetDownloadMetadata
   | BootstrapCompleteMetadata
   | SurveyResponses

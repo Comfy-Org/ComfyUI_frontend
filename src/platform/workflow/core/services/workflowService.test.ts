@@ -606,7 +606,13 @@ describe('useWorkflowService', () => {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
     })
 
@@ -643,7 +649,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: false },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -664,7 +676,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: true },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -692,7 +710,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(current),
         { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(activeWorkflow.activeState).toEqual(current)
       expect(tracker.undoQueue).toEqual([saved])
@@ -4453,6 +4477,31 @@ describe('useWorkflowService', () => {
       })
 
       let current: LoadedComfyWorkflow
+
+      it('creates a separate workflow when a URL drop matches the active path', async () => {
+        current = createModeTestWorkflow({ path: 'workflows/repeat.json' })
+        const separate = createModeTestWorkflow({
+          path: 'workflows/repeat (2).json'
+        })
+        vi.mocked(workflowStore.createNewTemporary).mockReturnValue(separate)
+        vi.mocked(workflowStore.openWorkflow).mockResolvedValue(separate)
+        const data = makeWorkflowData()
+
+        await useWorkflowService().afterLoadNewGraph(
+          'repeat',
+          data,
+          app.rootGraph,
+          undefined,
+          true
+        )
+
+        expect(workflowStore.createNewTemporary).toHaveBeenCalledWith(
+          'repeat.json',
+          data
+        )
+        expect(workflowStore.openWorkflow).toHaveBeenCalledWith(separate)
+        expect(current.changeTracker.reset).not.toHaveBeenCalled()
+      })
 
       it('falls back to the fresh load mode when the initial state is missing', async () => {
         current = createModeTestWorkflow({ path: 'workflows/repeat.json' })

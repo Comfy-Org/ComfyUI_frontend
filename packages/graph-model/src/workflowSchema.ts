@@ -7,7 +7,7 @@ import type {
 } from './serialisation'
 import { isWidgetValue } from './widgets'
 import type { TWidgetValue } from './widgets'
-import { parseLinkId, toLinkId } from './linkId'
+import { canonicalLinkIdPattern, parseLinkId, toLinkId } from './linkId'
 import type { LinkPresentation } from './linkPresentation'
 import type { NodeProperty } from './nodeProperty'
 import { toRerouteId } from './rerouteId'
@@ -32,10 +32,22 @@ const zNodeInputName = z.string()
  * stores, share types) without changing structural typing.
  */
 export type WorkflowId = string
+const PARSE_INT_SPACES = [
+  0x09, 0x0b, 0x0c, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
+  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000, 0xfeff
+]
+  .map((codePoint) => String.fromCodePoint(codePoint))
+  .join('')
+
+const parseIntPrefixPattern = new RegExp(
+  `^[\\n\\r${PARSE_INT_SPACES}]*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])`
+)
+
 const zSlotIndex = z.union([
   z.number().int(),
   z
     .string()
+    .regex(parseIntPrefixPattern, 'Invalid number')
     .transform((val) => parseInt(val))
     .refine((val) => !isNaN(val), {
       message: 'Invalid number'
@@ -168,7 +180,7 @@ const zFlags = z
 
 const repoLikeIdPattern = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$/
 const githubUsernamePattern = /^(?!-)(?!.*--)[a-zA-Z0-9-]+(?<!-)$/
-const gitHashPattern = /^[0-9a-f]{4,40}$/i
+const gitHashPattern = /^[0-9a-fA-F]{4,40}$/
 const semverPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+([\da-z-]+(?:\.[\da-z-]+)*))?$/
 
@@ -194,10 +206,13 @@ const zGithubUsername = z
   .max(39)
   .regex(githubUsernamePattern, 'Invalid GitHub username/org')
 
-// Auxiliary ID identifies node packs not installed via the Comfy Node Registry
 const zAuxId = z
   .string()
-  .regex(/^[^/]+\/[^/]+$/, "Invalid format. Must be 'github-user/repo-name'")
+  .regex(/^[^/]{1,39}\/[^/]{1,100}$/, 'Invalid aux_id length')
+  .regex(
+    /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$/,
+    "Invalid format. Must be 'github-user/repo-name'"
+  )
   .transform((id) => id.split('/'))
   .refine(
     ([username, repo]) =>
@@ -223,10 +238,14 @@ const zSemVer = z.string().superRefine((val: string, ctx) => {
     })
   }
 })
+const versionInputPattern = new RegExp(
+  `^v?(?:${semverPattern.source.slice(1, -1)}|${gitHashPattern.source.slice(1, -1)})$`
+)
 const zVersion = z.union([
   z
     .string()
-    .transform((ver) => ver.replace(/^v/, '')) // Strip leading 'v'
+    .regex(versionInputPattern, 'Invalid node pack version')
+    .transform((ver) => ver.replace(/^v/, ''))
     .pipe(z.union([zSemVer, zGitHash])),
   z.literal('unknown')
 ])
@@ -375,9 +394,12 @@ const zExtra = z
     linkExtensions: z.array(zComfyLinkExtension).optional(),
     linkPresentation: z
       .record(
-        z.string().refine((value) => parseLinkId(value) !== undefined, {
-          message: 'Expected a canonical integer link ID'
-        }),
+        z
+          .string()
+          .regex(canonicalLinkIdPattern)
+          .refine((value) => parseLinkId(value) !== undefined, {
+            message: 'Expected a canonical integer link ID'
+          }),
         zComfyLinkPresentation
       )
       .optional(),
