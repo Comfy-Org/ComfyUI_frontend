@@ -126,6 +126,7 @@ import type { BuildStage } from '@/platform/workspace/platformFrame/platformFram
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 const { onTeamPlan = false } = defineProps<{
@@ -307,6 +308,7 @@ async function confirmSwitchTo(
 }
 
 async function choose(deploymentId: string | null) {
+  trackDeploymentSwitchClicked('run_on', deploymentId)
   if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
@@ -317,6 +319,7 @@ async function choose(deploymentId: string | null) {
 
 async function follow(deploymentId: string) {
   const reloads = deploymentId !== pickedDeployment.value?.deployment_id
+  if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
   if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = deploymentId
   report(
@@ -327,6 +330,7 @@ async function follow(deploymentId: string) {
 
 async function changeDefault(deploymentId: string | null) {
   const reloads = store.defaultMovesThisBrowser(deploymentId)
+  if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
   if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = null
   report(

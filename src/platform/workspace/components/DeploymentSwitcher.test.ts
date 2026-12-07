@@ -37,6 +37,7 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -420,7 +421,10 @@ describe('DeploymentSwitcher', () => {
     await waitFor(() =>
       expect(useDeploymentPickStore().state.phase).toBe('hidden')
     )
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(screen.queryByTestId('deployment-switcher')).toBeNull()
   })
 
@@ -1316,6 +1320,27 @@ describe('DeploymentSwitcher', () => {
       follow: 'workspace'
     })
     expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D2
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  })
+
+  it('counts a Run on switch when an owner moves the default this browser follows', async () => {
+    asOwner()
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
+    const user = renderSwitcher()
+    await openList(user)
+    await openDefaultMenu(user)
+
+    await user.click(screen.getByTestId(`default-row-${D1}`))
+
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D1
+    )
     await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
@@ -2010,9 +2035,7 @@ describe('DeploymentSwitcher', () => {
       await openList(user)
 
       await waitFor(() =>
-        expect(rowsIn('Compatible environments')).toEqual([
-          `deployment-row-${D2}`
-        ])
+        expect(rowsIn('Compatible builds')).toEqual([`deployment-row-${D2}`])
       )
       expect(
         mockWorkspaceApi.checkDeploymentCompatibility
@@ -2021,7 +2044,7 @@ describe('DeploymentSwitcher', () => {
         'Power Lora Loader (rgthree)'
       ])
       expect(rowsIn('Running on')).toEqual(['deployment-row-cloud'])
-      expect(rowsIn('Incompatible environments')).toEqual([
+      expect(rowsIn('Incompatible builds')).toEqual([
         `deployment-row-${D1}`,
         `deployment-row-${D9}`
       ])
@@ -2084,7 +2107,7 @@ describe('DeploymentSwitcher', () => {
         cloud: { missing_node_types: [] }
       })
       await waitFor(() =>
-        expect(rowsIn('Incompatible environments')).toEqual([
+        expect(rowsIn('Incompatible builds')).toEqual([
           `deployment-row-${D1}`,
           `deployment-row-${D9}`
         ])
@@ -2110,7 +2133,7 @@ describe('DeploymentSwitcher', () => {
 
       expect(rowsIn('Run on')).toHaveLength(4)
       expect(
-        screen.queryByRole('group', { name: 'Compatible environments' })
+        screen.queryByRole('group', { name: 'Compatible builds' })
       ).toBeNull()
     })
   })
@@ -2283,7 +2306,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     await waitFor(() =>
       expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
         'ws-1',
-        [D1]
+        { startedDeploymentIds: [D1], refusedDeploymentIds: [] }
       )
     )
   })
@@ -2914,16 +2937,22 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   it.for([
     {
       stage: 'building',
+      when: 'at step 3 of 5',
       progress: { step: 3, of: 5 },
-      left: '~6 min left'
+      left: '~8 min left'
     },
-    { stage: 'building', progress: null, left: null },
-    { stage: 'deploying', progress: null, left: null }
+    {
+      stage: 'building',
+      when: 'before any step reports',
+      progress: null,
+      left: '~8 min left'
+    },
+    { stage: 'deploying', when: 'after the build', progress: null, left: null }
   ] as const)(
-    'shows a rough time left in place of the deployment name while $stage: $left',
+    'shows a rough time left in place of the deployment name while $stage $when: $left',
     async ({ stage, progress, left }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
-      following(stage, progress && { ...progress, at: Date.now() }, {
+      following(stage, progress, {
         startedAt: Date.now() - 4 * 60_000
       })
       const user = renderSwitcher()

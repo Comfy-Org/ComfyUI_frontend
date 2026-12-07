@@ -12,9 +12,9 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
 
 const { markdown, assets = [] } = defineProps<{
   markdown: string
@@ -38,7 +38,7 @@ function setVote(next: 'up' | 'down'): void {
 
 function copyPlainText(): void {
   const doc = new DOMParser().parseFromString(
-    renderMarkdownToHtml(markdown),
+    renderAgentMarkdownToHtml(markdown),
     'text/html'
   )
   void copyToClipboard(doc.body.textContent?.trim() ?? '')

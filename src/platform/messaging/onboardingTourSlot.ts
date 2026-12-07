@@ -4,7 +4,7 @@ import type { WatchSource } from 'vue'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { AttemptTracker } from './messageLifecycle'
+import type { AttemptTracker, LifecycleResult } from './messageLifecycle'
 import {
   claimPushedSlot,
   createStorageBudgetStore,
@@ -57,14 +57,23 @@ export function holdPushedSlotDuringTours(
 ): () => void {
   let run: TourRun | null = null
 
+  function reportLifecycleFailure(result?: LifecycleResult | null) {
+    if (!result || !('cause' in result)) return result
+    reportError(result.cause, {
+      surface: 'platform',
+      errorType: 'error_recording_onboarding_tour_lifecycle',
+      level: 'warning'
+    })
+    return null
+  }
+
   function start(tour: string) {
     const current: TourRun = { tour, shown: false, ended: false }
     run = current
     const messageId = tourMessageId(tour)
-    current.attemptId = deps.tracker?.begin(
-      { id: messageId, version: 1 },
-      deps.now()
-    ).attemptId
+    current.attemptId = reportLifecycleFailure(
+      deps.tracker?.begin({ id: messageId, version: 1 }, deps.now())
+    )?.attemptId
     claim(current, messageId)
   }
 
@@ -106,7 +115,9 @@ export function holdPushedSlotDuringTours(
     reason?: string
   ) {
     if (current.attemptId)
-      deps.tracker?.record(current.attemptId, kind, deps.now(), reason)
+      reportLifecycleFailure(
+        deps.tracker?.record(current.attemptId, kind, deps.now(), reason)
+      )
   }
 
   function end(current: TourRun, cause: 'tour_changed' | 'stopped') {

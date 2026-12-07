@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { resetImageFailureProbesForTest } from '@/platform/telemetry/imageFailureDiagnostics'
 
 import ResultVideo from './ResultVideo.vue'
+
+vi.mock(import('@comfyorg/telemetry'))
 
 function setVhsAdvancedPreviews(enabled: boolean) {
   const extensionStore = useExtensionStore()
@@ -147,5 +151,43 @@ describe('ResultVideo', () => {
     await fireEvent.error(source)
 
     expect(source.getAttribute('src')).toBe(before)
+  })
+
+  describe('load failure telemetry', () => {
+    beforeEach(() => {
+      resetImageFailureProbesForTest()
+      vi.mocked(fetch).mockImplementation(
+        async () => new Response(null, { status: 404 })
+      )
+    })
+
+    it('reports a failed VHS preview once, then the failed fallback', async () => {
+      setVhsAdvancedPreviews(true)
+      stubLoad()
+
+      const source = renderVideo(agentOutput)
+      await fireEvent.error(source)
+      await fireEvent.error(screen.getByTestId('result-video'))
+      await fireEvent.error(source)
+
+      const track = vi.mocked(useTelemetry()!.trackImageLoadFailed)
+      await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(2))
+      expect(track).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          source: 'lightbox_video',
+          vhs_preview: true
+        })
+      )
+      expect(track).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          source: 'lightbox_video',
+          vhs_preview: false,
+          resource_kind: 'output',
+          status: 404
+        })
+      )
+    })
   })
 })
