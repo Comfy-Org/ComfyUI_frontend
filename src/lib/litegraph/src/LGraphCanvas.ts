@@ -7,6 +7,7 @@ import type {
   InsertResult as ClipboardPasteResult
 } from '@/core/graph/clipboard/graphTransfer'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+import { wireMayCross } from '@/lib/litegraph/src/canvas/wireCulling'
 import type {
   ContextMenu,
   LGraph,
@@ -6076,12 +6077,22 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const link = graph.getLink(topology.id)
           if (!input || !link) continue
 
+          const start_node = graph.getNodeById(link.origin_id)
+          if (start_node == null) continue
+          if (
+            link.parentId == null &&
+            !hiddenLinkLayouts.has(link.id) &&
+            !wireMayCross(
+              margin_area,
+              start_node.boundingRect,
+              node.boundingRect
+            )
+          )
+            continue
+
           const endPos: Point = LiteGraph.vueNodesMode
             ? getSlotPosition(node, inputSlot, true)
             : node.getInputPos(inputSlot)
-
-          const start_node = graph.getNodeById(link.origin_id)
-          if (start_node == null) continue
 
           const outputId = link.origin_slot
           const startPos: Point =
