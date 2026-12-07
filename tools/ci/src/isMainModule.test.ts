@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -12,7 +18,7 @@ describe('isMainModule', () => {
   let directory: string
 
   beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'is-main-module-'))
+    directory = realpathSync(mkdtempSync(join(tmpdir(), 'is-main-module-')))
     writeFileSync(join(directory, 'entry.ts'), '')
     writeFileSync(join(directory, 'other.ts'), '')
   })
@@ -26,17 +32,14 @@ describe('isMainModule', () => {
     ['entry.ts', true],
     ['other.ts', false],
     ['missing.ts', false]
-  ] as const)(
-    'returns %s as the entry point only if it matches',
-    ([file, matches]) => {
-      const entry = join(directory, file)
-      process.argv = [process.execPath, entry]
+  ] as const)('%s is the entry point: %s', ([file, matches]) => {
+    const entry = join(directory, file)
+    process.argv = [process.execPath, entry]
 
-      expect(
-        isMainModule(pathToFileURL(join(directory, 'entry.ts')).href)
-      ).toBe(matches)
-    }
-  )
+    expect(isMainModule(pathToFileURL(join(directory, 'entry.ts')).href)).toBe(
+      matches
+    )
+  })
 
   it.skipIf(process.platform === 'win32')(
     'recognizes a symlink to the entry point',
