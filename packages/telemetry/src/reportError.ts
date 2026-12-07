@@ -30,6 +30,7 @@ export interface ErrorReporterDependencies {
   isCloud: () => boolean
   isHostTelemetryEnabled: () => boolean
   getDesktopTelemetry: () => unknown
+  frontendVersion?: string
 }
 let dependencies: ErrorReporterDependencies | undefined
 
@@ -127,7 +128,10 @@ function dispatchToDesktop(
         ...tags,
         error_type: errorType,
         surface,
-        ...(level ? { level } : {})
+        ...(level ? { level } : {}),
+        ...(dependencies?.frontendVersion
+          ? { frontend_version: dependencies.frontendVersion }
+          : {})
       }
     )
     return true

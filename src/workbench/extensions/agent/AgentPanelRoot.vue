@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   entryPointAskDistribution,
@@ -21,6 +22,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   toRaw,
   watch
 } from 'vue'
@@ -32,8 +34,12 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  buildErrorReportFile,
+  produceErrorReport
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
-  AgentCoachReleaseReason,
   AgentErrorMetadata,
   AgentMessageSentMetadata,
   AgentPaywallSurface,
@@ -112,6 +118,12 @@ import {
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
+import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
+import {
+  AGENT_LOW_ALLOWANCE_CENTS,
+  isAgentAllowanceLow
+} from './agentLowAllowance'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -181,7 +193,6 @@ import { useAutoModeRunApprovals } from './composables/agent/useAutoModeRunAppro
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
 import { queuedNodesFor } from './stores/agent/promptQueueState'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
-import type { CoachHoldEnd } from './composables/agent/useAgentSendGates'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import {
   agentRequestFailureFingerprint,
@@ -207,7 +218,8 @@ import {
   UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
-  toAgentPaywallReason
+  toAgentPaywallReason,
+  toAgentPaywallRemediation
 } from './services/agent/agentPaywallPresentation'
 import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { CanvasConfirmation } from './services/agent/agentEventTransport'
@@ -256,6 +268,12 @@ const { proactiveAssignment } = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
+const errorReportToAttach = shallowRef<{
+  produce: AgentErrorReportProducer
+  context: AgentErrorContext
+  chipId: string
+  isCurrent: () => boolean
+} | null>(null)
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -277,7 +295,10 @@ const {
   type: billingType,
   billingStatus,
   canAccessSubscriptionFeatures,
-  fetchStatus: refreshBillingStatus
+  balance: billingBalance,
+  fetchStatus: refreshBillingStatus,
+  fetchStatusFresh: refreshFreshBillingStatus,
+  fetchBalance: refreshBillingBalance
 } = useBillingContext()
 const conversationStore = useAgentConversationStore()
 const history = useAgentChatHistoryStore()
@@ -799,77 +820,14 @@ const sendGates = useAgentSendGates(
     agentPanelStore.heldSendGate = gate
   }
 )
-const coachCompletionWaiters = new Set<(proceed: boolean) => void>()
-let coachReleaseRevoked = false
-function releaseCoachCompletionWaiters(
-  holdEnd: CoachHoldEnd,
-  proceed = true
-): void {
-  sendGates.end({ gate: 'coach', ...holdEnd })
-  for (const resolve of coachCompletionWaiters) resolve(proceed)
-  coachCompletionWaiters.clear()
-}
-const coachReleaseReasons = {
-  finish: 'finished',
-  skip: 'skipped',
-  elsewhere: 'elsewhere'
-} as const satisfies Record<string, AgentCoachReleaseReason>
-
-function onCoachFinished(action: keyof typeof coachReleaseReasons): void {
-  releaseCoachCompletionWaiters({
-    outcome: 'released',
-    reason: coachReleaseReasons[action]
-  })
-}
 watch(
-  [consentAccepted, onboardingKey, coachDeferredBy, consentIdentity],
-  ([accepted, key, reason, identity], previous) => {
+  [consentAccepted, onboardingKey, coachDeferredBy],
+  ([accepted, key, reason]) => {
     if (accepted && key && !hasSeenCoach(key)) trackCoachDeferral(key, reason)
-    if (!accepted)
-      releaseCoachCompletionWaiters({
-        outcome: 'dropped',
-        reason: 'consent_cleared'
-      })
-    else if (identity !== previous[3])
-      releaseCoachCompletionWaiters({
-        outcome: 'dropped',
-        reason: 'identity_changed'
-      })
-    else if (reason !== null)
-      releaseCoachCompletionWaiters({
-        outcome: 'released',
-        reason: `deferred_${reason}`
-      })
   },
   { immediate: true }
 )
 const coachRef = ref<InstanceType<typeof OnboardingCoach>>()
-const sendHeldByCoach = ref(false)
-
-async function waitForCoachCompletion(
-  clientMessageId: string
-): Promise<boolean> {
-  const key = onboardingKey.value
-  if (!key || hasSeenCoach(key)) return true
-  await nextTick()
-  if (
-    key !== onboardingKey.value ||
-    !consentAccepted.value ||
-    coachDeferredBy.value !== null ||
-    !coachRef.value
-  )
-    return true
-  sendHeldByCoach.value = true
-  sendGates.hold('coach', clientMessageId)
-  try {
-    const proceed = await new Promise<boolean>((resolve) =>
-      coachCompletionWaiters.add(resolve)
-    )
-    return proceed && !coachReleaseRevoked
-  } finally {
-    sendHeldByCoach.value = false
-  }
-}
 
 function restartCoach(): void {
   // Take-the-tour stays clickable while the coach is deferred by App Mode, and
@@ -1246,7 +1204,10 @@ function reportDispatchedSend(
   pendingTelemetry.delete(clientMessageId)
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
-    workflow_id: workflowId
+    workflow_id: workflowId,
+    canvas_stale_cause: canvasMissedDocumentFrames(workflowId ?? undefined)
+      ? crdtStatus.value.canvasStaleCause
+      : null
   })
 }
 
@@ -1562,7 +1523,9 @@ const docOpMinter = retainDocOpMinterForPage(docTransport, {
   },
   getGraph: () =>
     useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
-  boundRootGraphId
+  boundRootGraphId,
+  tabPathForWorkflow: (workflowId) => bindingStore.tabPathFor(workflowId),
+  showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths)
 })
 watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
   docOpMinter.deliverHeldRestores()
@@ -1733,11 +1696,29 @@ const canvasEmptyAfterTurn = computed(
     boundCanvasNodeCount.value === 0
 )
 
-function refreshAgentBillingStatus(): void {
-  void refreshBillingStatus().catch((error: unknown) => {
+async function refreshAgentBillingAfterTurn(): Promise<void> {
+  const identity = billingIdentity.value
+  const hadFreeAllowance = freeUseGrantActive.value
+  const statusAdopted = await refreshFreshBillingStatus?.({
+    fresh: true
+  }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
       errorType: 'error_refreshing_agent_billing_status'
+    })
+    return false
+  })
+  // When the status read fails or is superseded, use the pre-read grant to
+  // decide whether to refresh the balance for this workspace.
+  if (identity !== billingIdentity.value) return
+  const shouldReadBalance = statusAdopted
+    ? freeUseGrantActive.value && subscription.value?.hasFunds === false
+    : hadFreeAllowance
+  if (!shouldReadBalance) return
+  await refreshBillingBalance({ fresh: true }).catch((error: unknown) => {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'error_refreshing_agent_billing_balance'
     })
   })
 }
@@ -1762,7 +1743,7 @@ watch(
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      if (billingType.value === 'workspace') refreshAgentBillingStatus()
+      if (billingType.value === 'workspace') void refreshAgentBillingAfterTurn()
     }
   },
   { immediate: true, flush: 'sync' }
@@ -2175,24 +2156,8 @@ useAutoModeRunApprovals({
 void refreshCloudWorkflowIds()
 onBeforeUnmount(() => {
   runPanelTeardown({
-    releaseCoachCompletionWaiters: () => {
-      const deferredBy = coachDeferredBy.value
-      if (deferredBy !== null && agentPanelStore.isVisible)
-        releaseCoachCompletionWaiters({
-          outcome: 'released',
-          reason: `deferred_${deferredBy}`
-        })
-      else {
-        coachReleaseRevoked = true
-        releaseCoachCompletionWaiters(
-          { outcome: 'dropped', reason: 'panel_closed' },
-          false
-        )
-      }
-    },
     invalidateConsentHeldSubmission: () => {
       if (
-        !sendHeldByCoach.value &&
         (coachDeferredBy.value === null || !agentPanelStore.isVisible) &&
         composerStore.gateHold?.id === consentHeldSubmissionId
       ) {
@@ -2247,8 +2212,61 @@ const freeUseGrantActive = computed(
     subscription.value.agentScopedHasFunds === true
 )
 
+/**
+ * The free Agent allowance is still drawable but below one typical turn, and
+ * no shared credits back it, so the next request may be refused partway.
+ */
+const agentAllowanceLow = computed(
+  () =>
+    consentAccepted.value &&
+    billingType.value === 'workspace' &&
+    capabilityReadSettled.value &&
+    freeUseGrantActive.value &&
+    subscription.value?.hasFunds === false &&
+    isAgentAllowanceLow(billingBalance.value?.agentScopedBalanceCents)
+)
+const showLowAllowanceNotice = computed(
+  () =>
+    agentAllowanceLow.value &&
+    !agentPanelStore.dismissedLowAllowanceIdentities.has(
+      billingIdentity.value
+    ) &&
+    !unresolvedPaywallPending.value &&
+    !showStandingPaywall.value
+)
+watch(
+  [billingIdentity, () => billingBalance.value?.agentScopedBalanceCents],
+  ([identity, cents]) => {
+    if (cents === undefined || cents < AGENT_LOW_ALLOWANCE_CENTS) return
+    agentPanelStore.dismissedLowAllowanceIdentities.delete(identity)
+    agentPanelStore.reportedLowAllowanceIdentities.delete(identity)
+  },
+  { immediate: true }
+)
+const lowAllowanceRemediation = computed(() =>
+  toAgentPaywallRemediation(paywallPresentation.value)
+)
+function onDismissLowAllowanceNotice(): void {
+  agentPanelStore.dismissedLowAllowanceIdentities.add(billingIdentity.value)
+}
+function onLowAllowanceNoticeShown(): void {
+  if (agentPanelStore.reportedLowAllowanceIdentities.has(billingIdentity.value))
+    return
+  const telemetry = useTelemetry()
+  if (!telemetry) return
+  agentPanelStore.reportedLowAllowanceIdentities.add(billingIdentity.value)
+  telemetry.trackAgentPaywallShown({
+    reason: snapshotAuthoritative.value
+      ? toAgentPaywallReason(paywallPresentation.value)
+      : 'unknown',
+    surface: 'low_allowance'
+  })
+}
+
 const freeUsePlacement = computed(() =>
-  !freeUseGrantActive.value || unresolvedPaywallPending.value
+  !freeUseGrantActive.value ||
+  unresolvedPaywallPending.value ||
+  agentAllowanceLow.value
     ? 'control'
     : freeUseVariant.value
 )
@@ -2462,6 +2480,13 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
       provisionalTitles.value.delete(conversationStore.activeBlankChatId)
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
   },
+  trackChatOpenFailed: (reason) =>
+    trackAgentError(
+      'chat_open_failed',
+      'pre_acceptance',
+      agentPanelStore.view.screen === 'chat' ? 'inline_notice' : 'none',
+      { chatOpenFailureReason: reason }
+    ),
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -2610,20 +2635,20 @@ function warnNoOriginWorkflow(): void {
 async function openChatForErroredWorkflow(
   workflow: ComfyWorkflow,
   run: number
-): Promise<boolean> {
+): Promise<number | null> {
   await followTab(workflow)
-  if (run !== errorAttachRun) return false
+  if (run !== errorAttachRun) return null
   if (workflowStore.activeWorkflow?.path !== workflow.path) {
     warnWorkflowChanged()
-    return false
+    return null
   }
-  if (selectedTarget.value?.path === workflow.path) return true
+  if (selectedTarget.value?.path === workflow.path) return run
   if (showsRememberedChatOf(workflow)) {
     agentPanelStore.setWorkflowTarget(workflow)
-    return true
+    return run
   }
   onNewChat('new_chat_button')
-  return true
+  return errorAttachRun
 }
 
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
@@ -2635,7 +2660,10 @@ function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
   )
 }
 
-async function attachErrorContext(context: AgentErrorContext): Promise<void> {
+async function attachErrorContext(
+  context: AgentErrorContext,
+  report: AgentErrorReportProducer | null
+): Promise<void> {
   const workflow = workflowStore.activeWorkflow
   if (
     context.workflowPath !== undefined &&
@@ -2645,10 +2673,14 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
     else warnWorkflowChanged()
     return
   }
-  const run = ++errorAttachRun
-  if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
+  let run = ++errorAttachRun
+  if (workflow) {
+    const opened = await openChatForErroredWorkflow(workflow, run)
+    if (opened === null) return
+    run = opened
+  }
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(
+  const chipId = composerStore.setErrorContext(
     context,
     context.entryPoint
       ? t(
@@ -2660,14 +2692,27 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
         )
       : undefined
   )
+  if (!report) return
+  const scope = chatDrafts.uploadScope()
+  errorReportToAttach.value = {
+    produce: report,
+    context,
+    chipId,
+    isCurrent: () =>
+      run === errorAttachRun &&
+      composerStore.errorChipId === chipId &&
+      chatDrafts.uploadScope() === scope
+  }
 }
 
 watch(
   () => agentPanelStore.pendingErrorContext,
   (context) => {
     if (!context) return
+    const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
-    void attachErrorContext(context)
+    agentPanelStore.pendingErrorReport = null
+    void attachErrorContext(context, report)
   },
   { immediate: true }
 )
@@ -2756,7 +2801,6 @@ async function consentAllowsSubmission(
   clientMessageId: string
 ): Promise<boolean> {
   let hasConsent = false
-  let coachReleased = false
   let acceptedIdentity: string | null = null
   consentHeldSubmissionId = submissionId
   try {
@@ -2764,8 +2808,6 @@ async function consentAllowsSubmission(
       hasConsent = true
       acceptedIdentity = consentIdentity.value
     })
-    if (hasConsent)
-      coachReleased = await waitForCoachCompletion(clientMessageId)
   } finally {
     if (consentHeldSubmissionId === submissionId)
       consentHeldSubmissionId = undefined
@@ -2773,7 +2815,6 @@ async function consentAllowsSubmission(
   return (
     composerStore.gateHold?.id === submissionId &&
     hasConsent &&
-    coachReleased &&
     consentAccepted.value &&
     consentIdentity.value === acceptedIdentity
   )
@@ -2822,7 +2863,8 @@ function recordSendTelemetry(
     client_message_id: meta.clientMessageId,
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
-    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
+    canvas_stale_cause: null
   })
 }
 
@@ -3095,7 +3137,8 @@ function buildRetryMetadata(
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
-    starter_prompt_click_id: starter ? starter.clickId : null
+    starter_prompt_click_id: starter ? starter.clickId : null,
+    canvas_stale_cause: null
   }
 }
 
@@ -3302,11 +3345,6 @@ async function drainNodeAskQueue(): Promise<void> {
 function onStop(method: AgentStopMethod): void {
   if (gateHoldOnCurrentChat.value) {
     const cancelled = composerStore.cancelGateHold()
-    if (sendHeldByCoach.value)
-      releaseCoachCompletionWaiters(
-        { outcome: 'released', reason: 'elsewhere' },
-        false
-      )
     if (cancelled !== null)
       withdrawSubmission(
         cancelled.clientMessageId,
@@ -3799,6 +3837,65 @@ watch(
   attachment.forgetUploads
 )
 
+async function attachErrorReportFile(
+  file: File,
+  chipId: string
+): Promise<boolean> {
+  const attachmentId = await attachment.addFile(file)
+  if (!attachmentId) return false
+  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
+  return true
+}
+
+watch(
+  errorReportToAttach,
+  async (pending) => {
+    if (!pending) return
+    errorReportToAttach.value = null
+    const markUnavailable = () => {
+      if (pending.isCurrent())
+        composerStore.markErrorReportMissing(pending.chipId)
+    }
+    try {
+      const outcome = await produceErrorReport(pending.produce)
+      if (outcome.status === 'timed_out') {
+        reportError('Error report not ready in time', {
+          surface: 'agent',
+          errorType: 'agent_error_report_timeout',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      const { report } = outcome
+      if (!pending.isCurrent() || report.status === 'not_needed') return
+      if (report.status === 'unavailable') {
+        markUnavailable()
+        return
+      }
+      const file = buildErrorReportFile(report.text, pending.context)
+      if (!file) {
+        reportError('Error report too large or empty to attach', {
+          surface: 'agent',
+          errorType: 'agent_error_report_unattachable',
+          level: 'warning'
+        })
+        markUnavailable()
+        return
+      }
+      if (!(await attachErrorReportFile(file, pending.chipId)))
+        markUnavailable()
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_error_report_attachment_failure'
+      })
+      markUnavailable()
+    }
+  },
+  { immediate: true }
+)
+
 watch(
   () => workspaceStore.activeWorkspaceId,
   (nextWorkspaceId) => {
@@ -4153,11 +4250,22 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <AgentErrorReportUnavailableNotice
+          :visible="composerStore.errorReportMissing"
+        />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
           data-testid="agent-credit-transition-notice"
           @shown="onCreditTransitionNoticeShown"
           @dismiss="onDismissCreditTransitionNotice"
+        />
+        <AgentLowAllowanceNotice
+          :visible="showLowAllowanceNotice"
+          data-testid="agent-low-allowance-notice"
+          :remediation="lowAllowanceRemediation"
+          @action="onPaywallAction($event, 'low_allowance')"
+          @shown="onLowAllowanceNoticeShown"
+          @dismiss="onDismissLowAllowanceNotice"
         />
       </template>
     </AgentPanel>
@@ -4178,14 +4286,6 @@ watch(
       ref="coachRef"
       :steps="coachSteps"
       :storage-key="onboardingKey"
-      :hold-notice="sendHeldByCoach ? t('agent.coachHoldNotice') : undefined"
-      @finished="onCoachFinished"
-      @stalled="
-        releaseCoachCompletionWaiters({
-          outcome: 'released',
-          reason: 'stalled'
-        })
-      "
     />
   </div>
 </template>

@@ -6,7 +6,10 @@ import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformF
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import {
+  trackBuildOfferClicked,
+  trackBuildOfferShown,
   trackDeploymentCreateClicked,
+  trackDeploymentSwitchClicked,
   trackDeploymentDialogOpened,
   trackDeploymentLinkClicked,
   trackDeploymentLinkOpened
@@ -150,7 +153,55 @@ describe('custom deployment funnel events', () => {
     trackDeploymentDialogOpened('pencil', { step: 'update' }, 'ws-1')
     trackDeploymentCreateClicked(BUILD)
     trackDeploymentLinkClicked('manage_deployments')
+    trackBuildOfferShown({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'check'
+    })
+    trackDeploymentSwitchClicked('run_on', null)
 
     expect(sent()).toEqual([])
+  })
+
+  it('sends the Custom Build offer shown and clicked with its surface, offer and basis', () => {
+    const offer = {
+      surface: 'issues_toast',
+      offer: 'create',
+      basis: 'editor_missing_list'
+    } as const
+
+    trackBuildOfferShown(offer)
+    trackBuildOfferClicked(offer)
+
+    expect(sent()).toEqual([
+      {
+        name: 'platform:editor_build_offer_shown',
+        properties: { ...offer, workspace_id: 'ws-1' }
+      },
+      {
+        name: 'platform:editor_build_offer_clicked',
+        properties: { ...offer, workspace_id: 'ws-1' }
+      }
+    ])
+  })
+
+  it('sends a deployment switch with where it was picked, Comfy Cloud as a null deployment', () => {
+    trackDeploymentSwitchClicked('build_offer', 'dep-1')
+    trackDeploymentSwitchClicked('run_on', null)
+
+    expect(sent()).toEqual([
+      {
+        name: 'platform:editor_deployment_switch_clicked',
+        properties: {
+          via: 'build_offer',
+          deployment_id: 'dep-1',
+          workspace_id: 'ws-1'
+        }
+      },
+      {
+        name: 'platform:editor_deployment_switch_clicked',
+        properties: { via: 'run_on', deployment_id: null, workspace_id: 'ws-1' }
+      }
+    ])
   })
 })

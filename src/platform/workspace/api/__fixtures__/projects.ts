@@ -47,6 +47,10 @@ function project(
   permissions: ProjectPermissions,
   extras: Partial<Project> = {}
 ): Project {
+  const editable =
+    extras.writable !== false &&
+    !extras.is_default &&
+    permissions.project === 'write'
   return {
     id,
     name,
@@ -57,6 +61,11 @@ function project(
     create_time: NOW,
     update_time: NOW,
     permissions,
+    capabilities: {
+      can_edit: editable,
+      can_change_run_on:
+        editable && permissions['project.deployments'] === 'write'
+    },
     ...(extras.is_default ? {} : { member_count: 3 }),
     ...extras
   }

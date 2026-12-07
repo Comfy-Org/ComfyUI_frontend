@@ -42,10 +42,10 @@ const ALL_OFF: LocalCloudFlags = {
   autoTopUpAtCheckout: false
 }
 
-async function readServedFlags(): Promise<LocalCloudFlags> {
+async function readServedFlags(): Promise<LocalCloudFlags | null> {
   try {
     const token = await useAuthStore().getIdToken()
-    if (!token) return ALL_OFF
+    if (!token) return null
     const response = await fetch(
       new URL('/api/features', getComfyCloudBaseUrl()),
       {
@@ -57,7 +57,7 @@ async function readServedFlags(): Promise<LocalCloudFlags> {
         signal: createTimeoutSignal(READ_TIMEOUT_MS)
       }
     )
-    if (!response.ok) return ALL_OFF
+    if (!response.ok) return null
     const served: unknown = await response.json()
     return {
       localBillingWeb: zLocalBillingWeb.safeParse(served).success,
@@ -65,11 +65,11 @@ async function readServedFlags(): Promise<LocalCloudFlags> {
       autoTopUpAtCheckout: zAutoTopUpAtCheckout.safeParse(served).success
     }
   } catch {
-    return ALL_OFF
+    return null
   }
 }
 
-async function readLocalCloudFlags(): Promise<LocalCloudFlags> {
+async function readLocalCloudFlags(): Promise<LocalCloudFlags | null> {
   const override = getDevOverride<boolean>('local_billing_web')
   if (typeof override === 'boolean')
     return { ...ALL_OFF, localBillingWeb: override }
@@ -95,7 +95,7 @@ export const useLocalBillingWebFlagStore = defineStore(
     async function reread(): Promise<void> {
       const current = ++generation
       const flags = await readLocalCloudFlags()
-      if (current === generation) apply(flags)
+      if (flags && current === generation) apply(flags)
     }
 
     if (!isCloud) {
