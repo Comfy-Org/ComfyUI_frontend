@@ -1518,6 +1518,42 @@ describe('useNodeReplacement', () => {
       expect(graph.updateExecutionOrder).toHaveBeenCalledOnce()
     })
 
+    it('counts the replaced nodes, not their types, when one node of the type fails', () => {
+      const placeholders = [1, 2, 3].map((id) =>
+        createPlaceholderNode(id, 'OldNode')
+      )
+      const graph = createMockGraph(placeholders)
+      placeholders.forEach((placeholder) => (placeholder.graph = graph))
+      Object.assign(app, { rootGraph: graph })
+      vi.mocked(LiteGraph.createNode)
+        .mockReturnValueOnce(createNewNode())
+        .mockReturnValueOnce(null)
+        .mockReturnValueOnce(createNewNode())
+
+      const replacement: NodeReplacement = {
+        new_node_id: 'NewNode',
+        old_node_id: 'OldNode',
+        old_widget_ids: null,
+        input_mapping: null,
+        output_mapping: null
+      }
+
+      useNodeReplacement().replaceGroup({
+        type: 'OldNode',
+        nodeTypes: ['1', '2', '3'].map((id) =>
+          makeMissingNodeType('OldNode', replacement, id)
+        )
+      })
+
+      expect(useToast().success).toHaveBeenCalledWith('g.success', {
+        description: 'nodeReplacement.replacedNodes:2',
+        duration: 3000
+      })
+      expect(useToast().error).toHaveBeenCalledWith('g.error', {
+        description: 'nodeReplacement.replaceFailed'
+      })
+    })
+
     it('keeps store-only missing types that never reached the cache', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])

@@ -502,7 +502,6 @@ export function useNodeReplacement() {
   /** Replaces each selected node, found by its execution id, and returns the ids it replaced. */
   function replaceNodesInPlace(selectedTypes: MissingNodeType[]): string[] {
     const replacedNodeIds: string[] = []
-    const replacedTypes = new Set<string>()
     let replacementFailed = false
     const graph = useApp().rootGraph
 
@@ -525,7 +524,6 @@ export function useNodeReplacement() {
               {
                 nodeId,
                 node,
-                type: selected.type,
                 replacement: selected.replacement
               }
             ]
@@ -533,7 +531,7 @@ export function useNodeReplacement() {
       })
 
       const outcomes = new Map<LGraphNode, boolean>()
-      for (const { nodeId, node, type, replacement } of targets) {
+      for (const { nodeId, node, replacement } of targets) {
         const replaced =
           outcomes.get(node) ?? replacePlaceholder(node, replacement)
         outcomes.set(node, replaced)
@@ -542,14 +540,14 @@ export function useNodeReplacement() {
           continue
         }
         replacedNodeIds.push(nodeId)
-        replacedTypes.add(type)
       }
 
-      if (replacedTypes.size > 0) {
+      if (replacedNodeIds.length > 0) {
         toast.success(t('g.success'), {
-          description: t('nodeReplacement.replacedAllNodes', {
-            count: replacedTypes.size
-          }),
+          description: t(
+            'nodeReplacement.replacedNodes',
+            replacedNodeIds.length
+          ),
           duration: 3000
         })
       }

@@ -4336,7 +4336,6 @@
     "replaceWarning": "Esto modificará permanentemente el flujo de trabajo. Guarda una copia primero si no estás seguro.",
     "replaceable": "Reemplazable",
     "replaced": "Reemplazado",
-    "replacedAllNodes": "Reemplazados {count} tipo(s) de nodo",
     "replacedNode": "Nodo reemplazado: {nodeType}",
     "selectAll": "Seleccionar todo",
     "skipForNow": "Omitir por ahora",
