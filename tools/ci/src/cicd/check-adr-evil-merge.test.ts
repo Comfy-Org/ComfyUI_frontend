@@ -1,34 +1,10 @@
-import { execFileSync, spawnSync } from 'node:child_process'
-import fs from 'node:fs'
-import os from 'node:os'
+import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect } from 'vitest'
+
+import { GIT_ENV, it, write } from './adrGitTestFixture'
 
 const SCRIPT = path.join(import.meta.dirname, 'check-adr-evil-merge.sh')
-const temporaryDirectories: string[] = []
-
-const GIT_ENV = {
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_SYSTEM: '/dev/null'
-}
-
-function tempGitRepo(): { dir: string; git: (...args: string[]) => string } {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adr-evil-merge-'))
-  temporaryDirectories.push(dir)
-  const env = { ...process.env, ...GIT_ENV }
-  const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: dir, encoding: 'utf8', env })
-  git('init', '--initial-branch=main')
-  git('config', 'user.email', 'ci@example.com')
-  git('config', 'user.name', 'CI')
-  return { dir, git }
-}
-
-function write(dir: string, rel: string, contents: string): void {
-  const filePath = path.join(dir, rel)
-  fs.mkdirSync(path.dirname(filePath), { recursive: true })
-  fs.writeFileSync(filePath, contents)
-}
 
 function commitAll(
   git: (...args: string[]) => string,
@@ -47,12 +23,6 @@ function runScript(dir: string, base: string, head = 'HEAD') {
   })
 }
 
-afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) {
-    fs.rmSync(directory, { recursive: true, force: true })
-  }
-})
-
 describe('check-adr-evil-merge', () => {
   function expectSilentPass(result: ReturnType<typeof runScript>): void {
     expect({ status: result.status, stderr: result.stderr }).toEqual({
@@ -62,8 +32,7 @@ describe('check-adr-evil-merge', () => {
     expect(result.stdout).toBe('')
   }
 
-  it('passes when the range has no merge commits', () => {
-    const { dir, git } = tempGitRepo()
+  it('passes when the range has no merge commits', ({ repo: { dir, git } }) => {
     write(dir, 'docs/adr/TOPIC-0001.md', '# adr\n')
     const base = commitAll(git, 'base')
     write(dir, 'src/index.ts', 'export {}\n')
@@ -74,8 +43,7 @@ describe('check-adr-evil-merge', () => {
 
   it.for(['TOPIC-0002.md', 'TOPIC-0002-café.md'])(
     'passes when the merge integrates an existing ADR named %s',
-    (filename) => {
-      const { dir, git } = tempGitRepo()
+    (filename, { repo: { dir, git } }) => {
       write(dir, 'src/index.ts', 'export {}\n')
       const base = commitAll(git, 'base')
       git('checkout', '-b', 'feature')
@@ -88,8 +56,9 @@ describe('check-adr-evil-merge', () => {
     }
   )
 
-  it('accepts an ADR inherited from the third parent', () => {
-    const { dir, git } = tempGitRepo()
+  it('accepts an ADR inherited from the third parent', ({
+    repo: { dir, git }
+  }) => {
     write(dir, 'src/index.ts', 'export {}\n')
     const base = commitAll(git, 'base')
     git('checkout', '-b', 'feature')
@@ -104,8 +73,9 @@ describe('check-adr-evil-merge', () => {
     expectSilentPass(runScript(dir, base))
   })
 
-  it('fails when a merge commit introduces a docs/adr file present in neither parent', () => {
-    const { dir, git } = tempGitRepo()
+  it('fails when a merge commit introduces a docs/adr file present in neither parent', ({
+    repo: { dir, git }
+  }) => {
     write(dir, 'src/index.ts', 'export {}\n')
     commitAll(git, 'base')
     git('checkout', '-b', 'feature')
@@ -127,8 +97,9 @@ describe('check-adr-evil-merge', () => {
     expect(result.stderr).toContain('docs/adr/TOPIC-0003-evil.md')
   })
 
-  it('does not flag a merge that only resolves conflicts in files both parents already have', () => {
-    const { dir, git } = tempGitRepo()
+  it('does not flag a merge that only resolves conflicts in files both parents already have', ({
+    repo: { dir, git }
+  }) => {
     write(dir, 'docs/adr/TOPIC-0004.md', '# adr\n')
     commitAll(git, 'base')
     git('checkout', '-b', 'feature')
@@ -145,8 +116,9 @@ describe('check-adr-evil-merge', () => {
     expectSilentPass(runScript(dir, mainEdit))
   })
 
-  it('is a no-op when the base is the all-zero new-branch sentinel', () => {
-    const { dir, git } = tempGitRepo()
+  it('is a no-op when the base is the all-zero new-branch sentinel', ({
+    repo: { dir, git }
+  }) => {
     write(dir, 'docs/adr/TOPIC-0005.md', '# adr\n')
     commitAll(git, 'base')
 
@@ -155,8 +127,7 @@ describe('check-adr-evil-merge', () => {
 
   it.for(['docs/adr/diagram.svg', 'docs/adr/TOPIC-0001/companion.md'])(
     'ignores merge-added companion assets at %s',
-    (filename) => {
-      const { dir, git } = tempGitRepo()
+    (filename, { repo: { dir, git } }) => {
       write(dir, 'src/index.ts', 'export {}\n')
       commitAll(git, 'base')
       git('checkout', '-b', 'feature')
@@ -174,8 +145,9 @@ describe('check-adr-evil-merge', () => {
     }
   )
 
-  it('refuses to report a pass when the range cannot be resolved', () => {
-    const { dir, git } = tempGitRepo()
+  it('refuses to report a pass when the range cannot be resolved', ({
+    repo: { dir, git }
+  }) => {
     write(dir, 'docs/adr/TOPIC-0006.md', '# adr\n')
     commitAll(git, 'base')
 
