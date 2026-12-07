@@ -280,10 +280,13 @@ export function useTemplateWorkflows() {
     const fetched = await fetchTemplateJson(id, sourceModule, signal)
     throwIfAborted(signal)
     if (!fetched) return null
-    const template = workflowTemplatesStore.enhancedTemplates.find(
-      (template) =>
-        template.name === id && template.sourceModule === sourceModule
-    )
+    const template =
+      sourceModule === 'default'
+        ? workflowTemplatesStore.getDefaultTemplate(id)
+        : workflowTemplatesStore.enhancedTemplates.find(
+            (template) =>
+              template.name === id && template.sourceModule === sourceModule
+          )
     return { ...fetched, template }
   }
 
@@ -489,10 +492,7 @@ export function useTemplateWorkflows() {
     const catalogUrl =
       sourceModule === 'default'
         ? catalogMediaUrl(
-            workflowTemplatesStore.enhancedTemplates.find(
-              (template) =>
-                template.name === id && template.sourceModule === 'default'
-            )?.workflowUrl
+            workflowTemplatesStore.getDefaultTemplate(id)?.workflowUrl
           )
         : undefined
     if (catalogUrl) {

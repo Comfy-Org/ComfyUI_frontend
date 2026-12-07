@@ -42,7 +42,14 @@ export function useCatalogTemplateSource() {
     return sessionSource
   }
 
-  function fallBackToStatic(): void {
+  function fallBackToStatic(reason: string, httpStatus?: number): void {
+    if (sessionSource === 'catalog') {
+      reportError(new Error('Catalog templates fell back to the static list'), {
+        errorType: 'catalog_templates_fallback',
+        surface: 'platform',
+        tags: { reason, http_status: httpStatus }
+      })
+    }
     sessionSource = 'static'
   }
 

@@ -7,7 +7,8 @@ import {
 import type { ListCatalogTemplatesData } from '@comfyorg/ingest-types'
 import {
   zCatalogTemplatesFullList,
-  zCatalogTemplatesPage
+  zCatalogTemplatesPage,
+  zListCatalogTemplatesQuery
 } from '@comfyorg/ingest-types/zod'
 import { api } from '@/scripts/api'
 
@@ -22,18 +23,24 @@ export function catalogTemplatesEndpoint(): string {
 
 type EndpointQuery = ListCatalogTemplatesData['query']
 
-type CatalogTemplateQuery = Omit<
+export type CatalogTemplateQuery = Omit<
   EndpointQuery,
   'surface' | 'view' | 'locale' | 'comfyui_version' | 'distribution'
 >
 
-type CatalogLocale = NonNullable<EndpointQuery['locale']>
+export type CatalogLocale = NonNullable<EndpointQuery['locale']>
 
-type CatalogFetchFailure =
+/** The app locale as the endpoint accepts it; English for a locale it does not list. */
+export function toCatalogLocale(locale: string): CatalogLocale {
+  const parsed = zListCatalogTemplatesQuery.shape.locale.safeParse(locale)
+  return parsed.success ? parsed.data : 'en'
+}
+
+export type CatalogFetchFailure =
   | { reason: 'timeout' | 'offline' | 'parse' | 'aborted' }
   | { reason: 'http'; status: number }
 
-type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
+export type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
 type CatalogTemplatesFullList = z.output<typeof zCatalogTemplatesFullList>
 
 type CatalogFetchResult<T> =
