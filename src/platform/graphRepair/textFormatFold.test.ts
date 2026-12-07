@@ -13,6 +13,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLitegraphService } from '@/services/litegraphService'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
@@ -384,6 +385,70 @@ describe('folding Concatenate Text chains into Format Text', () => {
           { node: second, reason: 'cycle' }
         ])
       )
+    }
+  )
+
+  it.for([
+    {
+      reason: 'locked',
+      blocked: () => {
+        const graph = new LGraph()
+        const node = concatenate(graph, 'a', 'b')
+        node.removable = false
+        return { graph, node }
+      }
+    },
+    {
+      reason: 'floatingLink',
+      blocked: () => {
+        const graph = new LGraph()
+        const node = concatenate(graph, 'a', 'b')
+        const sink = textSink(graph)
+        const link = node.connect(0, sink, 0)
+        assert.exists(link)
+        graph.createReroute([0, 0], link)
+        sink.disconnectInput(0, true)
+        return { graph, node }
+      }
+    },
+    {
+      reason: 'subgraphIO',
+      blocked: () => {
+        const graph = createTestSubgraph({
+          inputs: [{ name: 'text', type: 'STRING' }]
+        })
+        const node = concatenate(graph, 'a', 'b')
+        graph.inputNode.slots[0].connect(node.inputs[0], node)
+        return { graph, node }
+      }
+    },
+    {
+      reason: 'virtualSource',
+      blocked: () => {
+        const graph = new LGraph()
+        const source = textSource(graph, 'Primitive')
+        source.isVirtualNode = true
+        return { graph, node: concatenate(graph, source, 'b') }
+      }
+    },
+    {
+      reason: 'unsupportedValue',
+      blocked: () => {
+        const graph = new LGraph()
+        const node = concatenate(graph, 'a', 'b')
+        node.widgets![0].value = 7
+        return { graph, node }
+      }
+    }
+  ])(
+    'leaves a node unchanged and reports it as $reason',
+    ({ reason, blocked }) => {
+      const { graph, node } = blocked()
+
+      const { plan } = foldAll(graph)
+
+      expect(plan.rewrites).toEqual([])
+      expect(plan.skipped).toEqual([{ node, reason }])
     }
   )
 })
