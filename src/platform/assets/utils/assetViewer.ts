@@ -33,7 +33,9 @@ const DETAILS_MODAL_VIEWERS: readonly AssetViewerKind[] = [
   'image',
   'video',
   'audio',
-  'text'
+  'text',
+  'hdr',
+  '3d'
 ]
 
 /** Whether the details modal shows this asset; other types keep their own dialog. */

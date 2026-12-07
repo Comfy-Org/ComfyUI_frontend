@@ -19,6 +19,7 @@ const i18n = createI18n({
     en: {
       g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
       assetDetails: {
+        controls: 'Controls',
         filmstrip: 'Assets in this list',
         fit: 'Fit',
         zoom: 'Zoom',
@@ -50,10 +51,16 @@ const viewerStub = (testId: string) => ({
   template: `<div data-testid="${testId}">{{ result.filename }}</div>`
 })
 
+const previewStub = (testId: string) => ({
+  props: ['src'],
+  template: `<div data-testid="${testId}">{{ src }}</div>`
+})
+
 async function renderModal(open: AssetItem | undefined, list = assets) {
   const onClose = vi.fn()
   const onStep = vi.fn()
   const onSelect = vi.fn()
+  const onOpenControls = vi.fn()
   render(AssetDetailsModal, {
     props: {
       asset: open,
@@ -61,7 +68,8 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
       index: open ? list.indexOf(open) : -1,
       onClose,
       onStep,
-      onSelect
+      onSelect,
+      onOpenControls
     },
     global: {
       plugins: [i18n],
@@ -71,13 +79,15 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
           template: '<video data-testid="video-viewer" tabindex="0" />'
         },
         ResultAudio: viewerStub('audio-viewer'),
-        ResultText: viewerStub('text-viewer')
+        ResultText: viewerStub('text-viewer'),
+        AssetDetailsHdrPreview: previewStub('hdr-preview'),
+        AssetDetails3dPreview: previewStub('model-preview')
       }
     }
   })
   // The dialog's portal mounts its content one tick after the dialog opens.
   if (open) await screen.findByRole('dialog')
-  return { onClose, onStep, onSelect }
+  return { onClose, onStep, onSelect, onOpenControls }
 }
 
 describe('AssetDetailsModal', () => {
@@ -167,5 +177,30 @@ describe('AssetDetailsModal', () => {
     await userEvent.click(filmstrip.getByRole('button', { name: 'voice.flac' }))
 
     expect(onSelect).toHaveBeenCalledWith(audio)
+  })
+
+  it.for([
+    { name: 'sky.exr', preview: 'hdr-preview' },
+    { name: 'model.glb', preview: 'model-preview' }
+  ])(
+    'previews $name and opens its viewer from Controls',
+    async ({ name, preview }) => {
+      const open = asset(name)
+      const { onOpenControls } = await renderModal(open, [image, open])
+
+      expect(await screen.findByTestId(preview)).toHaveTextContent(name)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Controls' }))
+
+      expect(onOpenControls).toHaveBeenCalledWith(open)
+    }
+  )
+
+  it('offers no Controls for an image', async () => {
+    await renderModal(image)
+
+    expect(
+      screen.queryByRole('button', { name: 'Controls' })
+    ).not.toBeInTheDocument()
   })
 })

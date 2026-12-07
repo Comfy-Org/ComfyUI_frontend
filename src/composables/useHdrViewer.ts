@@ -106,6 +106,8 @@ export function useHdrViewer() {
   const stats = ref<ImageStats | null>(null)
   const histograms = shallowRef<ChannelHistograms | null>(null)
   const pixel = ref<PixelReadout | null>(null)
+  const fitted = ref(true)
+  const pixelScale = ref<number | null>(null)
 
   const histogram = computed<Uint32Array | null>(() => {
     const channelHistograms = histograms.value
@@ -173,14 +175,38 @@ export function useHdrViewer() {
     camera.updateProjectionMatrix()
   }
 
+  function syncPixelScale() {
+    if (!camera || !imageHeight) return
+    pixelScale.value = (containerSize().height * camera.zoom) / imageHeight
+  }
+
+  function setCameraZoom(zoom: number) {
+    if (!camera) return
+    camera.zoom = THREE.MathUtils.clamp(zoom, MIN_ZOOM, MAX_ZOOM)
+    camera.updateProjectionMatrix()
+    syncPixelScale()
+    requestRender()
+  }
+
   function fitView() {
     if (!camera) return
     const { width, height } = containerSize()
     const containerAspect = width / height
-    camera.zoom = Math.min(1, containerAspect / imageAspect)
     camera.position.set(0, 0, 1)
-    camera.updateProjectionMatrix()
-    requestRender()
+    fitted.value = true
+    setCameraZoom(Math.min(1, containerAspect / imageAspect))
+  }
+
+  function zoomBy(factor: number) {
+    if (!camera) return
+    fitted.value = false
+    setCameraZoom(camera.zoom * factor)
+  }
+
+  function zoomToPixelScale(scale: number) {
+    if (!camera || !imageHeight) return
+    fitted.value = false
+    setCameraZoom((scale * imageHeight) / containerSize().height)
   }
 
   function applyUniforms() {
@@ -319,15 +345,7 @@ export function useHdrViewer() {
   function onWheel(event: WheelEvent) {
     if (!camera) return
     event.preventDefault()
-    const factor = Math.exp(-event.deltaY * 0.001)
-    const nextZoom = THREE.MathUtils.clamp(
-      camera.zoom * factor,
-      MIN_ZOOM,
-      MAX_ZOOM
-    )
-    camera.zoom = nextZoom
-    camera.updateProjectionMatrix()
-    requestRender()
+    zoomBy(Math.exp(-event.deltaY * 0.001))
   }
 
   let dragStart: (Point2D & { camX: number; camY: number }) | null = null
@@ -442,9 +460,13 @@ export function useHdrViewer() {
     stats,
     histogram,
     pixel,
+    fitted,
+    pixelScale,
     mount,
     dispose,
     fitView,
+    zoomBy,
+    zoomToPixelScale,
     normalizeExposure
   }
 }

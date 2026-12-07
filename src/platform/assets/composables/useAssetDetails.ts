@@ -1,50 +1,76 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { MaybeRefOrGetter } from 'vue'
-import { computed, ref, toValue, watch } from 'vue'
+import { computed, shallowRef, toValue, watch } from 'vue'
 
-/** Previous and next follow the list as it is now, not as it was on open. */
+/**
+ * Previous and next follow the list as it is now, not as it was on open.
+ * A reload that empties the list keeps the open asset until it is back.
+ */
 export function useAssetDetails(
-  assets: MaybeRefOrGetter<readonly AssetItem[]>
+  assets: MaybeRefOrGetter<readonly AssetItem[]>,
+  isLoading: MaybeRefOrGetter<boolean> = false
 ) {
-  const openAssetId = ref<string | null>(null)
+  const openAsset = shallowRef<AssetItem | null>(null)
   let lastIndex = -1
+  let heldThroughReload = false
 
-  const index = computed(() =>
-    openAssetId.value === null
-      ? -1
-      : toValue(assets).findIndex((asset) => asset.id === openAssetId.value)
-  )
-  const asset = computed<AssetItem | undefined>(
-    () => toValue(assets)[index.value]
+  const index = computed(() => {
+    const open = openAsset.value
+    return open ? toValue(assets).findIndex((item) => item.id === open.id) : -1
+  })
+  const asset = computed<AssetItem | undefined>(() =>
+    index.value === -1
+      ? (openAsset.value ?? undefined)
+      : toValue(assets)[index.value]
   )
 
-  watch(index, (current) => {
-    if (openAssetId.value === null) return
+  function neighbor(list: readonly AssetItem[]) {
+    return list[Math.min(Math.max(lastIndex, 0), list.length - 1)]
+  }
+
+  watch([index, () => toValue(assets).length], ([current, length]) => {
+    if (!openAsset.value) return
     if (current !== -1) {
       lastIndex = current
+      heldThroughReload = false
       return
     }
-    // The open asset left the list, for example it was deleted: show the one
-    // that took its place, or close when nothing is left.
-    const list = toValue(assets)
-    openAssetId.value = list.length
-      ? list[Math.min(lastIndex, list.length - 1)].id
-      : null
+    if (length === 0) {
+      heldThroughReload = true
+      return
+    }
+    if (!heldThroughReload) openAsset.value = neighbor(toValue(assets))
   })
 
+  watch(
+    () => toValue(isLoading),
+    (loading) => {
+      if (!loading && openAsset.value && toValue(assets).length === 0) close()
+    }
+  )
+
   function open(target: AssetItem) {
-    lastIndex = toValue(assets).findIndex((item) => item.id === target.id)
-    openAssetId.value = lastIndex === -1 ? null : target.id
+    const at = toValue(assets).findIndex((item) => item.id === target.id)
+    if (at === -1) return
+    lastIndex = at
+    heldThroughReload = false
+    openAsset.value = target
   }
 
   function close() {
-    openAssetId.value = null
+    openAsset.value = null
+    heldThroughReload = false
   }
 
   function step(direction: -1 | 1) {
     const list = toValue(assets)
+    if (!openAsset.value || list.length === 0) return
+    if (index.value === -1) {
+      open(neighbor(list))
+      return
+    }
     const next = index.value + direction
-    if (index.value !== -1 && next >= 0 && next < list.length) open(list[next])
+    if (next >= 0 && next < list.length) open(list[next])
   }
 
   return { asset, index, open, close, step }

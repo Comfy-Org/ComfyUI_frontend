@@ -123,6 +123,7 @@
     @close="assetDetails.close"
     @step="assetDetails.step"
     @select="assetDetails.open"
+    @open-controls="openDedicatedViewer"
   />
   <Menu
     :id="contextMenuId"
@@ -449,7 +450,7 @@ function opensInDetailsModal(asset: AssetItem): boolean {
 const detailsAssets = computed(() =>
   visibleAssets.value.filter(opensInDetailsModal)
 )
-const assetDetails = useAssetDetails(detailsAssets)
+const assetDetails = useAssetDetails(detailsAssets, loading)
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
@@ -606,33 +607,34 @@ const handleBulkExportWorkflow = async (assets: AssetItem[]) => {
   clearSelection()
 }
 
+function openDedicatedViewer(asset: AssetItem): boolean {
+  if (isHdrImageFilename(asset.name)) {
+    openHdrViewer(getAssetViewUrl(asset))
+    return true
+  }
+  if (getMediaTypeFromFilename(asset.name) !== '3D') return false
+  useDialogStore().showDialog({
+    key: 'asset-3d-viewer',
+    title: getAssetDisplayName(asset),
+    component: Load3dViewerContent,
+    props: {
+      modelUrl: getAssetViewUrl(asset)
+    },
+    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
+  })
+  return true
+}
+
 const handleZoomClick = (asset: AssetItem) => {
   if (opensInDetailsModal(asset)) {
     assetDetails.open(asset)
     return
   }
 
-  if (isHdrImageFilename(asset.name)) {
-    openHdrViewer(getAssetViewUrl(asset))
-    return
-  }
+  if (openDedicatedViewer(asset)) return
 
   const mediaType = getMediaTypeFromFilename(asset.name)
   if (!isPreviewableMediaType(mediaType)) {
-    return
-  }
-
-  if (mediaType === '3D') {
-    const dialogStore = useDialogStore()
-    dialogStore.showDialog({
-      key: 'asset-3d-viewer',
-      title: getAssetDisplayName(asset),
-      component: Load3dViewerContent,
-      props: {
-        modelUrl: getAssetViewUrl(asset)
-      },
-      dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
-    })
     return
   }
 

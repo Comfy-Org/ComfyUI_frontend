@@ -1,6 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { describe, expect, it } from 'vitest'
-import { nextTick, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 
@@ -93,15 +93,53 @@ describe('useAssetDetails', () => {
     expect(details.asset.value).toBe(b)
   })
 
-  it('closes when the last asset is removed', async () => {
-    const list = shallowRef([a])
+  it('keeps the open asset while the list reloads and picks it up again', async () => {
+    const list = shallowRef([a, b, c])
     const details = useAssetDetails(list)
-    details.open(a)
+    details.open(b)
     await nextTick()
 
     list.value = []
     await nextTick()
+    expect(details.asset.value).toBe(b)
+    expect(details.index.value).toBe(-1)
 
+    list.value = [a, b, c]
+    await nextTick()
+    expect(details.asset.value).toBe(b)
+    expect(details.index.value).toBe(1)
+  })
+
+  it('stays on the open asset when a reload does not reach it', async () => {
+    const list = shallowRef([a, b, c])
+    const details = useAssetDetails(list)
+    details.open(c)
+    await nextTick()
+
+    list.value = []
+    await nextTick()
+    list.value = [a]
+    await nextTick()
+    expect(details.asset.value).toBe(c)
+
+    details.step(-1)
+    expect(details.asset.value).toBe(a)
+  })
+
+  it('closes when a reload ends with nothing left', async () => {
+    const list = shallowRef([a])
+    const loading = ref(false)
+    const details = useAssetDetails(list, loading)
+    details.open(a)
+    await nextTick()
+
+    list.value = []
+    loading.value = true
+    await nextTick()
+    expect(details.asset.value).toBe(a)
+
+    loading.value = false
+    await nextTick()
     expect(details.asset.value).toBeUndefined()
     expect(details.index.value).toBe(-1)
   })
