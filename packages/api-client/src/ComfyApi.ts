@@ -22,7 +22,7 @@ import { get } from 'es-toolkit/compat'
 import { trimEnd } from 'es-toolkit'
 import { ref } from 'vue'
 
-import { combineAbortSignals } from './abortSignal'
+import { awaitWithAbort, combineAbortSignals } from './abortSignal'
 import defaultClientFeatureFlags from './clientFeatureFlags.json' with { type: 'json' }
 import type { ApiAuthProvider, AuthTokenRequest } from './apiAuthProvider'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
@@ -101,6 +101,13 @@ import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
+const QUEUE_POLL_INTERVAL_MS = 1_000
+const QUEUE_POLL_REQUEST_TIMEOUT_MS = 10_000
+
+interface QueuePoll {
+  timerId: ReturnType<typeof setTimeout> | null
+  attemptController: AbortController | null
+}
 
 interface QueuePromptRequestBody {
   client_id: string
@@ -526,6 +533,7 @@ export class ComfyApi extends EventTarget {
   private consecutiveFailedConnects = 0
   private lastServerCloseReason: string | undefined
   private revokedSocketEnded = false
+  private queuePoll: QueuePoll | null = null
 
   private authProvider: ApiAuthProvider = anonymousApiAuthProvider
 
@@ -1029,19 +1037,73 @@ export class ComfyApi extends EventTarget {
     return super.dispatchEvent(event)
   }
 
-  /**
-   * Poll status  for colab and other things that don't support websockets.
-   */
-  private _pollQueue() {
-    setInterval(async () => {
-      try {
-        const resp = await this.fetchApi('/prompt')
-        const status = (await resp.json()) as StatusWsMessageStatus
-        this.dispatchCustomEvent('status', status)
-      } catch {
-        this.dispatchCustomEvent('status', null)
+  private startQueuePolling(): void {
+    if (this.queuePoll) return
+    const poll: QueuePoll = { timerId: null, attemptController: null }
+    this.queuePoll = poll
+    this.scheduleQueuePoll(poll)
+  }
+
+  private stopQueuePolling(): void {
+    const poll = this.queuePoll
+    if (!poll) return
+    this.queuePoll = null
+    if (poll.timerId !== null) clearTimeout(poll.timerId)
+    poll.attemptController?.abort()
+  }
+
+  private scheduleQueuePoll(poll: QueuePoll): void {
+    poll.timerId = setTimeout(() => {
+      poll.timerId = null
+      void this.pollQueueOnce(poll)
+    }, QUEUE_POLL_INTERVAL_MS)
+  }
+
+  private async fetchQueueStatus(
+    signal: AbortSignal
+  ): Promise<StatusWsMessageStatus | null> {
+    const response = await this.fetchApi('/prompt', {
+      signal,
+      timeoutMs: null,
+      skipStatusRetry: true
+    })
+    if (signal.aborted || !response.ok) {
+      if (response.body && !response.body.locked) {
+        void response.body.cancel().catch(() => undefined)
       }
-    }, 1000)
+      return null
+    }
+    return (await awaitWithAbort(
+      response.json(),
+      signal
+    )) as StatusWsMessageStatus
+  }
+
+  private async pollQueueOnce(poll: QueuePoll): Promise<void> {
+    if (this.queuePoll !== poll) return
+    const controller = new AbortController()
+    poll.attemptController = controller
+    const timeoutId = setTimeout(() => {
+      controller.abort(new DOMException('Queue poll timeout', 'TimeoutError'))
+    }, QUEUE_POLL_REQUEST_TIMEOUT_MS)
+
+    let status: StatusWsMessageStatus | null
+    try {
+      status = await awaitWithAbort(
+        this.fetchQueueStatus(controller.signal),
+        controller.signal
+      )
+    } catch {
+      status = null
+    } finally {
+      clearTimeout(timeoutId)
+      poll.attemptController = null
+      controller.abort()
+    }
+
+    if (this.queuePoll !== poll) return
+    this.dispatchCustomEvent('status', status)
+    if (this.queuePoll === poll) this.scheduleQueuePoll(poll)
   }
 
   /** False when the web session is on and no one is signed in to open it. */
@@ -1073,7 +1135,10 @@ export class ComfyApi extends EventTarget {
     if (this.socket) {
       return
     }
-    if (!isReconnect) this.socketRetryDelayMs = 1_000
+    if (!isReconnect) {
+      this.stopQueuePolling()
+      this.socketRetryDelayMs = 1_000
+    }
     const generation = ++this.socketGeneration
 
     let opened = false
@@ -1109,7 +1174,10 @@ export class ComfyApi extends EventTarget {
       }
       return
     }
-    if (!authenticated) return
+    if (!authenticated) {
+      if (generation === this.socketGeneration) this.stopQueuePolling()
+      return
+    }
 
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
     const baseUrl = `${protocol}://${this.api_host}${this.api_base}/ws`
@@ -1132,6 +1200,7 @@ export class ComfyApi extends EventTarget {
     socket.addEventListener('open', () => {
       if (this.socket !== socket) return
       opened = true
+      this.stopQueuePolling()
       this.socketRetryDelayMs = 1_000
       this.consecutiveFailedConnects = 0
       this.lastServerCloseReason = undefined
@@ -1153,7 +1222,7 @@ export class ComfyApi extends EventTarget {
       if (this.socket !== socket) return
       socket.close()
       if (!sessionRequests && !isReconnect && !opened) {
-        this._pollQueue()
+        this.startQueuePolling()
       }
     })
 
@@ -1400,26 +1469,19 @@ export class ComfyApi extends EventTarget {
   }
 
   private async replaceSocket(): Promise<void> {
+    this.stopQueuePolling()
     const previous = this.socket
-    // serverFeatureFlags deliberately keeps the previous map (resetSocket drops
-    // only `agent`): clearing it would downgrade every serverSupportsFeature()
-    // caller until the next delivery.
     this.serverFeatureFlagsSettled.value = false
     this.consecutiveFailedConnects = 0
     this.lastServerCloseReason = undefined
-    // Detach before closing so the previous socket's close handler sees it is
-    // no longer the active socket and does not start a competing reconnect.
     this.socket = null
     if (previous && previous.readyState !== WebSocket.CLOSED) {
       try {
         previous.close()
       } catch {
-        // Already-terminating socket; nothing to clean up.
+        return this.createSocket()
       }
     }
-    // createSocket() bumps the generation; any overlapping reset or reconnect
-    // that is still awaiting its token will see it lost the race and bail,
-    // leaving this the sole owner of the reconnected socket.
     await this.createSocket()
   }
 
