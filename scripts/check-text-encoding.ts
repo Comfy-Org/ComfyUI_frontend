@@ -70,6 +70,7 @@ export function formatOffences(offences: readonly NulByteOffence[]): string {
 function gitTextPaths(args: readonly string[]): string[] {
   const out = execFileSync('git', [...args, '-z'], {
     encoding: 'latin1',
+    maxBuffer: Number.MAX_SAFE_INTEGER,
     stdio: 'pipe'
   })
   return out
@@ -78,9 +79,11 @@ function gitTextPaths(args: readonly string[]): string[] {
     .map((path) => {
       const bytes = Buffer.from(path, 'latin1')
       if (!isUtf8(bytes)) {
-        throw new Error(
-          `Source path is not valid UTF-8: ${JSON.stringify(path)}`
+        const quotedPath = JSON.stringify(path).replace(
+          /[\x7f-\xff]/g,
+          (byte) => `\\${byte.charCodeAt(0).toString(8).padStart(3, '0')}`
         )
+        throw new Error(`Source path is not valid UTF-8: ${quotedPath}`)
       }
       return bytes.toString('utf8')
     })

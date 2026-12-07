@@ -232,7 +232,10 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     expect(result.stderr).toContain('src/a.ts:1')
   })
 
-  it('reports an undecodable source path in both modes', () => {
+  it.for([
+    { mode: 'staged', args: [] },
+    { mode: 'tracked', args: ['--all'] }
+  ])('reports an undecodable source path in $mode mode', ({ args }) => {
     const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], {
       cwd: repo,
       encoding: 'utf8',
@@ -245,11 +248,11 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
       input: Buffer.from(`100644 ${blob}\treview-é.ts${NUL}`, 'latin1')
     })
 
-    for (const args of [[], ['--all']]) {
-      const result = run(args)
-      expect(result.status).toBe(1)
-      expect(result.stderr).toContain('Source path is not valid UTF-8')
-    }
+    const result = run(args)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(
+      'Source path is not valid UTF-8: "review-\\351.ts"'
+    )
   })
 
   it('checks a path containing a newline', () => {
