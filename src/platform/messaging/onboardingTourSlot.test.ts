@@ -44,7 +44,9 @@ function setup(initialTour: string | null = null) {
   let id = 0
   const tracker = createAttemptTracker(
     { installId: 'install-1' },
-    (event) => events.push(event),
+    (event) => {
+      events.push(event)
+    },
     () => `id-${++id}`
   )
   const stop = holdPushedSlotDuringTours(
@@ -223,7 +225,9 @@ describe('holdPushedSlotDuringTours', () => {
         store,
         today: () => DAY,
         now: () => 1,
-        tracker: createAttemptTracker({ installId: 'i' }, (e) => events.push(e))
+        tracker: createAttemptTracker({ installId: 'i' }, (e) => {
+          events.push(e)
+        })
       }
     )
     await settle()
