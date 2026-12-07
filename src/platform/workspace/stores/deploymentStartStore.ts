@@ -70,27 +70,45 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     (deployments) => dispatch({ type: 'listed', deployments })
   )
 
+  const startAskedAt = new Map<string, number>()
+
+  function lastStartAskedAt(deploymentId: string): number | null {
+    return startAskedAt.get(deploymentId) ?? null
+  }
+
+  function forgetStartAsk(deploymentId: string, askedBefore?: number) {
+    if (askedBefore === undefined) startAskedAt.delete(deploymentId)
+    else startAskedAt.set(deploymentId, askedBefore)
+  }
+
   async function start(deploymentId: string): Promise<void> {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
+    const askedBefore = startAskedAt.get(deploymentId)
+    startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
+    let answered: string
     try {
-      await workspaceApi.startDeployment(workspaceId, deploymentId)
+      answered = (await workspaceApi.startDeployment(workspaceId, deploymentId))
+        .status
     } catch (err) {
       if (isUnanswered(err)) {
         reportError(err, {
           surface: 'workspace',
           errorType: 'error_starting_deployment'
         })
+      } else {
+        forgetStartAsk(deploymentId, askedBefore)
       }
       dispatch({ type: 'refused', deploymentId, ...refusalOf(err) })
       return
     }
     pickStore.followStart(deploymentId)
+    pickStore.holdStarted(deploymentId, answered)
     await pickStore.load()
     dispatch({ type: 'taken', deploymentId })
   }
 
-  return { starts, start }
+  return { starts, start, lastStartAskedAt }
 })

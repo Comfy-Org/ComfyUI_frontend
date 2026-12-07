@@ -480,8 +480,8 @@ export function useTemplateWorkflows() {
       if (response.status >= 500) return 'try_static'
       if (!response.ok) return { ok: false }
       return { ok: true, json: await response.json() }
-    } catch (error) {
-      if (signal.aborted) throw error
+    } catch {
+      throwIfAborted(signal)
       return 'try_static'
     }
   }

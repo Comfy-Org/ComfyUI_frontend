@@ -31,12 +31,14 @@ import type {
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -174,6 +176,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     this.dispatch((provider) => provider.trackImageLoadFailed?.(metadata))
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentReplyMediaLoadFailed?.(metadata)
+    )
   }
 
   trackAssetDownload(metadata: AssetDownloadMetadata): void {
@@ -609,6 +619,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.dispatch((provider) => provider.trackAgentRunApprovalShown?.(metadata))
+  }
+
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentRunCostEstimateShown?.(metadata)
+    )
   }
 
   trackAgentRunApprovalResolved(

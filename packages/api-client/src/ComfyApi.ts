@@ -248,6 +248,10 @@ interface BackendApiCalls {
   'assets.seed.completed': AssetSeedCompletedWsMessage
 }
 
+function isAgentStreamMessageType(type: string): boolean {
+  return type.startsWith('agent_')
+}
+
 /** Dictionary of all api calls */
 interface ApiCalls extends BackendApiCalls, FrontendApiCalls {
   'cm-task-started': ManagerComponents['schemas']['MessageTaskStarted']
@@ -1332,7 +1336,10 @@ export class ComfyApi extends EventTarget {
                 super.dispatchEvent(
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
-              } else if (!this.reportedUnknownMessageTypes.has(msg.type)) {
+              } else if (
+                !isAgentStreamMessageType(msg.type) &&
+                !this.reportedUnknownMessageTypes.has(msg.type)
+              ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
                 console.error(`Unknown message type ${msg.type}`)
               }
