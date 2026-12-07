@@ -26,7 +26,7 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
     })
   } catch (error) {
     reportError(error, {
-      errorType: 'catalog_templates_flag_watch_failure',
+      errorType: 'failure_watching_catalog_templates_flag',
       surface: 'platform'
     })
   }

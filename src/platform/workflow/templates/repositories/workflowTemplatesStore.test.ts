@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
@@ -19,6 +22,8 @@ vi.mock(
     })
   })
 )
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const apiMocks = vi.hoisted(() => ({
   getCoreWorkflowTemplates: vi.fn(async (): Promise<unknown[]> => [])
@@ -194,6 +199,79 @@ describe('workflowTemplatesStore templates by name', () => {
       503
     )
   })
+
+  it('loads the static index after a name lookup moves the session to it', async () => {
+    sourceMocks.source = 'catalog'
+    sourceMocks.fallBackToStatic.mockImplementation(() => {
+      sourceMocks.source = 'static'
+    })
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? new Response('', { status: 503 })
+        : Response.json({})
+    )
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
+    const store = useWorkflowTemplatesStore()
+    await store.loadWorkflowTemplates()
+
+    await store.resolveTemplatesByName(['static-one'])
+
+    expect(apiMocks.getCoreWorkflowTemplates).toHaveBeenCalled()
+    expect(store.isKnownTemplateName('static-one')).toBe(true)
+  })
+
+  it('lists popular catalog templates for screens that need a backfill', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItemEn] })
+    )
+    const store = useWorkflowTemplatesStore()
+
+    await store.resolvePopularTemplates(5)
+
+    const params = new URL(
+      String(vi.mocked(fetch).mock.calls[0]?.[0]),
+      'https://x'
+    ).searchParams
+    expect(params.get('category')).toBe('popular')
+    expect(params.get('sort')).toBe('popular')
+    expect(params.get('limit')).toBe('5')
+    expect(store.catalogTemplateList.map(({ name }) => name)).toEqual([
+      'catalog-only'
+    ])
+  })
+
+  it('forgets catalog templates of the old language when the language changes', async () => {
+    sourceMocks.source = 'catalog'
+    const store = useWorkflowTemplatesStore()
+    store.rememberCatalogTemplates([catalogItemEn])
+    expect(store.getTemplateByName('catalog-only')).toBeDefined()
+
+    i18n.global.locale.value = 'ja'
+    await nextTick()
+
+    expect(store.getTemplateByName('catalog-only')).toBeUndefined()
+    i18n.global.locale.value = 'en'
+  })
+
+  it('reports a static index load that throws, and tries again on the next open', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockImplementation(async () => Response.json({}))
+    const store = useWorkflowTemplatesStore()
+    await store.loadWorkflowTemplates()
+    sourceMocks.source = 'static'
+    apiMocks.getCoreWorkflowTemplates.mockRejectedValueOnce(new Error('down'))
+
+    await store.loadStaticTemplates()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'failure_loading_static_templates' })
+    )
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
+    await store.loadStaticTemplates()
+    expect(store.isKnownTemplateName('static-one')).toBe(true)
+  })
 })
 
 describe('workflowTemplatesStore in catalog mode', () => {
@@ -271,6 +349,18 @@ describe('workflowTemplatesStore in catalog mode', () => {
 
     expect(apiMocks.getCoreWorkflowTemplates).toHaveBeenCalledOnce()
     expect(store.isKnownTemplateName('static-one')).toBe(true)
+  })
+
+  it('fetches an empty static index only once when the session never used the catalog', async () => {
+    sourceMocks.source = 'static'
+    vi.mocked(fetch).mockImplementation(async () => Response.json({}))
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue([])
+    const store = useWorkflowTemplatesStore()
+
+    await store.loadWorkflowTemplates()
+    await store.loadWorkflowTemplates()
+
+    expect(apiMocks.getCoreWorkflowTemplates).toHaveBeenCalledOnce()
   })
 
   it('tries the static index again on the next open after a load that returned nothing', async () => {

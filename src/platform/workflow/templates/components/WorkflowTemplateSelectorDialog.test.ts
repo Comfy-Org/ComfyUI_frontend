@@ -419,6 +419,11 @@ const catalogItem = {
   category: { key: 'foundation-image', title: 'Image' }
 }
 
+async function settleMicrotasks() {
+  for (let turn = 0; turn < 10; turn++) await Promise.resolve()
+  await nextTick()
+}
+
 function catalogCalls(): string[] {
   return vi
     .mocked(fetch)
@@ -561,14 +566,15 @@ describe('template source', () => {
         ? answer.promise
         : Response.json({})
     )
+    const templatesLoad = deferred<void>()
+    vi.mocked(
+      useWorkflowTemplatesStore().loadWorkflowTemplates
+    ).mockReturnValue(templatesLoad.promise)
     renderPicker()
     await waitFor(() => expect(catalogCalls()).toHaveLength(1))
-    await vi.waitFor(() =>
-      expect(
-        useWorkflowTemplatesStore().loadWorkflowTemplates
-      ).toHaveBeenCalled()
-    )
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    templatesLoad.resolve()
+    await templatesLoad.promise
+    await settleMicrotasks()
 
     expect(screen.queryByText('No templates found')).toBeNull()
 

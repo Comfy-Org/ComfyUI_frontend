@@ -32,7 +32,10 @@ import { debounce } from 'es-toolkit/compat'
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
 
 export function useTemplateFiltering<T extends TemplateInfo>(
-  templates: Ref<T[]> | T[]
+  templates: Ref<T[]> | T[],
+  options: {
+    catalogCounts?: () => { filtered: number; total: number } | undefined
+  } = {}
 ) {
   const settingStore = useSettingStore()
   const systemStatsStore = useSystemStatsStore()
@@ -237,7 +240,12 @@ export function useTemplateFiltering<T extends TemplateInfo>(
 
   const filteredCount = computed(() => filteredTemplates.value.length)
   const totalCount = computed(() => visibleTemplates.value.length)
-  useSearchQueryTracking('templates', searchQuery, filteredTemplates)
+  useSearchQueryTracking(
+    'templates',
+    searchQuery,
+    filteredTemplates,
+    () => !options.catalogCounts?.()
+  )
 
   const debouncedTrackFilterChange = debounce(() => {
     useTelemetry()?.trackTemplateFilterChanged({
@@ -246,8 +254,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       selected_use_cases: selectedUseCases.value,
       selected_runs_on: selectedRunsOn.value,
       sort_by: activeSort.value,
-      filtered_count: filteredCount.value,
-      total_count: totalCount.value
+      filtered_count:
+        options.catalogCounts?.()?.filtered ?? filteredCount.value,
+      total_count: options.catalogCounts?.()?.total ?? totalCount.value
     })
   }, 500)
 

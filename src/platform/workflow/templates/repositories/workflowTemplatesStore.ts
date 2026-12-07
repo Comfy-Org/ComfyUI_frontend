@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
@@ -162,6 +163,33 @@ export const useWorkflowTemplatesStore = defineStore(
       englishCatalogTemplates.value = next
     }
 
+    const catalogTemplateList = computed(() =>
+      useCatalogTemplateSource().source() === 'catalog'
+        ? [...catalogTemplates.value.values()]
+        : []
+    )
+
+    async function resolvePopularTemplates(limit: number) {
+      const source = useCatalogTemplateSource()
+      if (source.source() !== 'catalog') return
+      const locale = i18n.global.locale.value
+      const result = await fetchCatalogTemplatePage(
+        { category: 'popular', sort: 'popular', limit },
+        toCatalogLocale(locale),
+        new AbortController().signal
+      )
+      if (result.ok) {
+        if (i18n.global.locale.value === locale)
+          rememberCatalogTemplates(result.value.items)
+        return
+      }
+      source.fallBackToStatic(
+        result.failure.reason,
+        result.failure.reason === 'http' ? result.failure.status : undefined
+      )
+      await loadStaticTemplates()
+    }
+
     async function resolveTemplatesByName(names: readonly string[]) {
       const source = useCatalogTemplateSource()
       const missing = [...new Set(names)].filter(
@@ -169,17 +197,22 @@ export const useWorkflowTemplatesStore = defineStore(
           name.length <= MAX_NAME_LENGTH && !catalogTemplates.value.has(name)
       )
       if (missing.length === 0 || source.source() !== 'catalog') return
+      const locale = i18n.global.locale.value
       const result = await fetchCatalogTemplatePage(
         { name: missing.slice(0, MAX_NAMES_PER_REQUEST) },
-        toCatalogLocale(i18n.global.locale.value),
+        toCatalogLocale(locale),
         new AbortController().signal
       )
-      if (result.ok) rememberCatalogTemplates(result.value.items)
-      else
-        source.fallBackToStatic(
-          result.failure.reason,
-          result.failure.reason === 'http' ? result.failure.status : undefined
-        )
+      if (result.ok) {
+        if (i18n.global.locale.value === locale)
+          rememberCatalogTemplates(result.value.items)
+        return
+      }
+      source.fallBackToStatic(
+        result.failure.reason,
+        result.failure.reason === 'http' ? result.failure.status : undefined
+      )
+      await loadStaticTemplates()
     }
 
     const categoryFilters = computed(() =>
@@ -519,6 +552,7 @@ export const useWorkflowTemplatesStore = defineStore(
     })
 
     let staticIndexRequested = false
+    let staticIndexSkipped = false
     const loadingStaticTemplates = ref(false)
 
     function resolveCategoryId(
@@ -536,6 +570,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const locale = i18n.global.locale.value
       const useStatic = useCatalogTemplateSource().source() === 'static'
       if (useStatic) staticIndexRequested = true
+      else staticIndexSkipped = true
       const [coreResult, englishResult, logoIndexResult] = await Promise.all([
         useStatic ? api.getCoreWorkflowTemplates(locale) : Promise.resolve([]),
         useStatic && isCloud && locale !== 'en'
@@ -545,7 +580,7 @@ export const useWorkflowTemplatesStore = defineStore(
       ])
 
       if (useStatic) {
-        staticIndexRequested = coreResult.length > 0
+        staticIndexRequested = coreResult.length > 0 || !staticIndexSkipped
         coreTemplates.value = coreResult
         englishTemplates.value = englishResult
       }
@@ -583,7 +618,10 @@ export const useWorkflowTemplatesStore = defineStore(
         await fetchCoreTemplates()
       } catch (error) {
         staticIndexRequested = false
-        console.error('Error loading the static template list:', error)
+        reportError(error, {
+          errorType: 'failure_loading_static_templates',
+          surface: 'platform'
+        })
       } finally {
         loadingStaticTemplates.value = false
       }
@@ -592,6 +630,7 @@ export const useWorkflowTemplatesStore = defineStore(
     watch(
       () => i18n.global.locale.value,
       async () => {
+        catalogTemplates.value = new Map()
         if (!isLoaded.value) return
         try {
           await fetchCoreTemplates()
@@ -698,6 +737,8 @@ export const useWorkflowTemplatesStore = defineStore(
       isKnownTemplateName,
       rememberCatalogTemplates,
       resolveTemplatesByName,
+      resolvePopularTemplates,
+      catalogTemplateList,
       resolveEnglishTemplates,
       loadStaticTemplates,
       loadingStaticTemplates

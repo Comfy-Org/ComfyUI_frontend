@@ -152,6 +152,10 @@ beforeEach(() => {
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
 
+async function settleMicrotasks() {
+  for (let turn = 0; turn < 50; turn++) await Promise.resolve()
+}
+
 describe('useTemplateWorkflows', () => {
   let mockWorkflowTemplatesStore: MockWorkflowTemplatesStore
 
@@ -796,6 +800,41 @@ describe('useTemplateWorkflows', () => {
       ])
     })
 
+    it('opens a template only after its English record is in, so a run reports English metadata', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      let englishIn: () => void = () => {}
+      vi.mocked(
+        mockWorkflowTemplatesStore.resolveEnglishTemplates
+      ).mockReturnValue(
+        new Promise<void>((resolve) => {
+          englishIn = resolve
+        })
+      )
+      vi.mocked(fetch).mockImplementation(async () =>
+        Response.json(loadableWorkflow)
+      )
+      let opened = false
+      const load = loader
+        .loadWorkflowTemplate('template1', 'default')
+        .then((result) => {
+          opened = true
+          return result
+        })
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+      await settleMicrotasks()
+
+      expect(opened).toBe(false)
+      englishIn()
+      expect(await load).toBe('loaded')
+      expect(
+        mockWorkflowTemplatesStore.resolveEnglishTemplates
+      ).toHaveBeenCalledWith(['template1'])
+    })
+
     it('tries the static graph once when the catalog takes too long', async () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
@@ -805,15 +844,21 @@ describe('useTemplateWorkflows', () => {
       const timeout = new AbortController()
       vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
       vi.mocked(fetch)
-        .mockImplementationOnce(async (_input, init) => {
-          timeout.abort()
-          throw init?.signal?.reason
-        })
+        .mockImplementationOnce(
+          (_input, init) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(init.signal?.reason)
+              )
+            })
+        )
         .mockImplementation(async () => Response.json(loadableWorkflow))
 
-      expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        'loaded'
-      )
+      const load = loader.loadWorkflowTemplate('template1', 'default')
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+      timeout.abort()
+
+      expect(await load).toBe('loaded')
       expect(fetchedUrls()).toEqual([
         `mock-file-url${catalogGraph}`,
         'mock-file-url/templates/template1.json'

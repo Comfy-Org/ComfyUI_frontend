@@ -461,4 +461,31 @@ describe('useTemplateQuery', () => {
       expect(mocks.fallBackToStatic).not.toHaveBeenCalled()
     }
   )
+
+  it('sends the default sort when Relevance arrives before the search text', async () => {
+    const { filters } = start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    filters.value = { ...filters.value, sort: 'relevance' }
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(requestedQueries().at(-1)).toContain('sort=default')
+    expect(requestedQueries().at(-1)).not.toContain('sort=relevance')
+  })
+
+  it('stops asking the catalog after another screen moves the session to the static list', async () => {
+    const { state, filters } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.mocked(fetch).mockClear()
+
+    mocks.source = 'static'
+    filters.value = { ...filters.value, category: 'foundation-video' }
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(state.value).toEqual({
+      mode: 'browser',
+      reason: 'fallback_elsewhere'
+    })
+  })
 })

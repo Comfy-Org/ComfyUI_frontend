@@ -172,6 +172,35 @@ describe('GettingStartedScreen', () => {
       ).toHaveLength(CURATED_TEMPLATE_IDS.length)
     })
 
+    it('asks the catalog for popular templates when it has none of the pinned ones', async () => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+      Object.assign(store, { enhancedTemplates: [], catalogTemplateList: [] })
+      vi.mocked(store.loadWorkflowTemplates).mockImplementation(async () => {
+        store.isLoaded = true
+      })
+      vi.mocked(store.resolvePopularTemplates).mockImplementation(async () => {
+        Object.assign(store, {
+          catalogTemplateList: [
+            { name: 'popular-a' },
+            { name: 'popular-b' },
+            { name: 'popular-c' },
+            { name: 'popular-d' },
+            { name: 'popular-e' }
+          ]
+        })
+      })
+
+      await renderScreen()
+
+      expect(
+        await screen.findAllByTestId(/^getting-started-card-popular-/)
+      ).toHaveLength(CURATED_TEMPLATE_IDS.length)
+      expect(store.resolvePopularTemplates).toHaveBeenCalledWith(
+        CURATED_TEMPLATE_IDS.length
+      )
+    })
+
     it('keeps curated templates ahead of the ones it backfills', async () => {
       Object.assign(useWorkflowTemplatesStore(), {
         enhancedTemplates: [

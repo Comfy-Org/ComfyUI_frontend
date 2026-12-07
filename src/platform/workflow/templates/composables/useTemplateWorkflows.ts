@@ -277,11 +277,14 @@ export function useTemplateWorkflows() {
     sourceModule: string,
     signal: AbortSignal
   ) {
+    const english =
+      sourceModule === 'default'
+        ? workflowTemplatesStore.resolveEnglishTemplates([id])
+        : undefined
     const fetched = await fetchTemplateJson(id, sourceModule, signal)
+    await english
     throwIfAborted(signal)
     if (!fetched) return null
-    if (sourceModule === 'default')
-      void workflowTemplatesStore.resolveEnglishTemplates([id])
     const template =
       sourceModule === 'default'
         ? workflowTemplatesStore.getDefaultTemplate(id)

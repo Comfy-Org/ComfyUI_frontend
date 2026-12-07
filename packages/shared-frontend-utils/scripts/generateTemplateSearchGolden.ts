@@ -50,6 +50,11 @@ if (collation.locale !== COLLATION_LOCALE) {
 const corpusDir = values.corpus
 const outDir = values.out
 const now = Date.parse(values.now)
+if (!Number.isFinite(now)) {
+  throw new Error(
+    `--now ${values.now} is not a valid ISO time, for example 2026-12-01T00:00:00Z`
+  )
+}
 
 interface GoldenCase {
   locale: string
@@ -113,13 +118,13 @@ function browseCases(
   const filters: Partial<GoldenQuery>[] = [
     ...mostUsed(corpus, 'models').map((model) => ({ model: [model] })),
     ...mostUsed(corpus, 'tags').map((tag) => ({ tag: [tag] })),
-    { model: [modelA, modelB] },
-    { model: [modelA], tag: [tagA] },
+    ...(modelA && modelB ? [{ model: [modelA, modelB] }] : []),
+    ...(modelA && tagA ? [{ model: [modelA], tag: [tagA] }] : []),
     { runs_on: ['ComfyUI'] },
     { runs_on: ['External or Remote API'] },
     { is_app: true },
     { is_app: false },
-    { is_app: true, tag: [tagA] }
+    ...(tagA ? [{ is_app: true, tag: [tagA] }] : [])
   ]
   return [
     ...sidebarKeys(english).flatMap((category) =>

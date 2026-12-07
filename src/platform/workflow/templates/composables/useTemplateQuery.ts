@@ -43,6 +43,7 @@ export interface TemplatePage {
 
 type FallbackReason =
   | 'flag_off'
+  | 'fallback_elsewhere'
   | Exclude<CatalogFetchFailure['reason'], 'aborted'>
   | 'empty'
 
@@ -74,7 +75,7 @@ export type TemplateQueryEvent =
   | { type: 'more_answer'; query: TemplateQuery; page: CatalogTemplatesPage }
   | {
       type: 'failed'
-      reason: Exclude<FallbackReason, 'flag_off'>
+      reason: Exclude<FallbackReason, 'flag_off' | 'fallback_elsewhere'>
       httpStatus?: number
     }
 
@@ -165,14 +166,15 @@ function endpointQuery(
   query: TemplateQuery,
   cursor?: string
 ): CatalogTemplateQuery {
+  const q = query.q.trim() || undefined
   return {
-    q: query.q.trim() || undefined,
+    q,
     category: query.category,
     is_app: query.isApp,
     model: query.models,
     tag: query.tags,
     runs_on: query.runsOn,
-    sort: query.sort,
+    sort: query.sort === 'relevance' && !q ? 'default' : query.sort,
     limit: PAGE_SIZE,
     cursor
   }
@@ -238,6 +240,11 @@ export function useTemplateQuery(
 
   function runQuery(target: TemplateQuery) {
     if (state.value.mode === 'browser') return
+    if (source.source() !== 'catalog') {
+      controller?.abort()
+      state.value = { mode: 'browser', reason: 'fallback_elsewhere' }
+      return
+    }
     const next = { query: target, locale: locale.value }
     if (isEqual(next, lastRequest)) return
     lastRequest = next

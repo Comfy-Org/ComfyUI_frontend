@@ -188,7 +188,8 @@ const cards = computed(() =>
       [
         ...resolveTemplates(CURATED_TEMPLATE_IDS),
         ...resolveTemplates(FALLBACK_TEMPLATE_IDS),
-        ...templatesStore.enhancedTemplates
+        ...templatesStore.enhancedTemplates,
+        ...templatesStore.catalogTemplateList
       ],
       (template) => template.name
     ),
@@ -203,6 +204,8 @@ async function loadCatalog() {
     ...CURATED_TEMPLATE_IDS,
     ...FALLBACK_TEMPLATE_IDS
   ])
+  if (cards.value.length < CURATED_TEMPLATE_IDS.length)
+    await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
   catalogFailed.value = !templatesStore.isLoaded
 }
 

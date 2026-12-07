@@ -62,6 +62,18 @@ describe('useSearchQueryTracking', () => {
     })
   })
 
+  it('sends nothing while the caller turns tracking off', async () => {
+    const query = ref('')
+    const scope = effectScope()
+    scope.run(() => {
+      useSearchQueryTracking('templates', query, ref(['a']), () => false)
+    })
+    scopes.push(scope)
+    query.value = 'flux'
+    await vi.advanceTimersByTimeAsync(500)
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
+  })
+
   it('skips empty queries', async () => {
     const query = ref('seed')
     const results = ref<string[]>(['a', 'b'])

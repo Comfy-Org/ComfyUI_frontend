@@ -9,7 +9,12 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',
-  fallBackToStatic: vi.fn()
+  fallBackToStatic: vi.fn(),
+  trackSearchQuery: vi.fn()
+}))
+
+vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
+  useTelemetry: () => ({ trackSearchQuery: mocks.trackSearchQuery })
 }))
 
 vi.mock(
@@ -215,6 +220,35 @@ describe('useServerTemplateBrowse', () => {
 
     expect(view.value).toBeUndefined()
     expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('sends no catalog query while a pack is selected, even when the search changes', async () => {
+    const { input } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    input.navItem.value = 'extension-my-pack'
+    await vi.advanceTimersByTimeAsync(0)
+    vi.mocked(fetch).mockClear()
+
+    input.search.value = 'flux'
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("reports a catalog search with the answer's total once the answer is in", async () => {
+    const { input } = start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    input.search.value = 'flux'
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(mocks.trackSearchQuery).toHaveBeenCalledExactlyOnceWith({
+      surface: 'templates',
+      query: 'flux',
+      query_length: 4,
+      result_count: 2,
+      has_results: true
+    })
   })
 
   it('keeps every answer by name and uses its logos', async () => {

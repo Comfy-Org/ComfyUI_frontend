@@ -158,7 +158,12 @@
     <template #content>
       <!-- No Results State (only show when loaded and no results) -->
       <div
-        v-if="!activeDetail && !isLoading && shownTemplates.length === 0"
+        v-if="
+          !activeDetail &&
+          !isLoading &&
+          !serverView?.refreshing &&
+          shownTemplates.length === 0
+        "
         class="flex h-64 flex-col items-center justify-center px-6 text-muted-foreground"
       >
         <i class="mb-4 icon-[lucide--search] size-12 opacity-50" />
@@ -749,7 +754,13 @@ const {
   filteredCount,
   totalCount,
   resetFilters
-} = useTemplateFiltering(typeFilteredTemplates)
+} = useTemplateFiltering(typeFilteredTemplates, {
+  catalogCounts: () =>
+    serverView.value && {
+      filtered: serverView.value.total,
+      total: serverView.value.scopeTotal
+    }
+})
 
 /**
  * Raw search input bound to the search box. The actual `searchQuery` consumed
