@@ -1111,6 +1111,28 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     )
   })
 
+  it('keeps Add credits closed when the workspace changes while opening plans', async () => {
+    hoisted.planLine = 'no_plan'
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    let resolvePlans!: (opened: boolean) => void
+    hoisted.showSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePlans = resolve
+      })
+    )
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(await screen.findByTestId('add-credits-choose-plan'))
+    await waitFor(() => expect(hoisted.showSubscription).toHaveBeenCalledOnce())
+
+    const releaseSwitch = switchWorkspaceInThisTab()
+    resolvePlans(false)
+    await releaseSwitch()
+    expect(hoisted.reopenTopUp).not.toHaveBeenCalled()
+  })
+
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {
     hoisted.createHostedCheckout.mockResolvedValue({
       url: CHECKOUT_URL,

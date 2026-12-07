@@ -412,13 +412,18 @@ function close() {
 }
 
 async function choosePlan(): Promise<void> {
+  const generation = workspaceIdentity.workspaceTransitionGeneration
   close()
   await nextTick()
+  if (generation !== workspaceIdentity.workspaceTransitionGeneration) return
   const dialogs = useBillingDialogsAccess()
   const opened = await dialogs.showSubscriptionRequiredDialog({
     reason: 'subscription_required'
   })
-  if (!opened) {
+  if (
+    !opened &&
+    generation === workspaceIdentity.workspaceTransitionGeneration
+  ) {
     toast.error(t('addCreditsDialog.plansOpenFailed'))
     await dialogs.showTopUpCreditsDialog({ isInsufficientCredits, source })
   }
