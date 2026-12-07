@@ -23,9 +23,6 @@ export const ROUNDTRIP_VALUE_ALLOWED_INDICES_VUE: Record<
   },
   'WhatDreamsCost-ComfyUI': {
     LTXDirector: '3,4,5,7'
-  },
-  'comfyui-sam3': {
-    SAM3VideoSegmentation: '1,2'
   }
 }
 
