@@ -3,8 +3,10 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   inputLink,
   inputLinkId,
@@ -25,7 +27,7 @@ import type {
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { sanitizeNodeName } from '@/scripts/app'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { useApp } from '@/scripts/appInstance'
 import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useWidgetComponents } from '@/stores/widgetComponents'
@@ -54,7 +56,8 @@ function findMatchingType(
   const nodeType = node.type
   for (const selected of selectedTypes) {
     if (typeof selected !== 'object' || !selected.isReplaceable) continue
-    if (sanitizeNodeName(selected.type) === nodeType) return selected
+    if (stripUnsafeNodeNameCharacters(selected.type) === nodeType)
+      return selected
   }
   return undefined
 }
@@ -461,6 +464,7 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 
@@ -479,7 +483,9 @@ function replacePlaceholder(
   const idx = nodeGraph._nodes.indexOf(node)
   if (idx === -1) return false
 
-  const newNode = LiteGraph.createNode(replacement.new_node_id)
+  const newNode = LiteGraph.createNode(replacement.new_node_id, undefined, {
+    targetGraph: nodeGraph
+  })
   if (!newNode) return false
 
   const hasMapping =
@@ -521,13 +527,13 @@ export function useNodeReplacement() {
     const targetTypes = new Set([
       ...selectedTypes.map((t) => (typeof t === 'string' ? t : t.type)),
       ...selectedTypes.map((t) =>
-        sanitizeNodeName(typeof t === 'string' ? t : t.type)
+        stripUnsafeNodeNameCharacters(typeof t === 'string' ? t : t.type)
       )
     ])
 
     try {
       const placeholders = collectAllNodes(graph, (n) => {
-        if (!n.last_serialization && !n.constructor.nodeData?.deprecated)
+        if (!n.last_serialization && !nodeDefinition(n)?.deprecated)
           return false
         const originalType = n.last_serialization?.type || n.type
         return !!originalType && targetTypes.has(originalType)

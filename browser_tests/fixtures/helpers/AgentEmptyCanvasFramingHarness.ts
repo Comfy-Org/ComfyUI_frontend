@@ -193,10 +193,38 @@ class AgentEmptyCanvasFramingHarness {
     )
   }
 
+  async insertTemplateWhileAway(
+    whileAway: () => Promise<void>,
+    { finishTurn = true }: { finishTurn?: boolean } = {}
+  ): Promise<void> {
+    this.send(
+      this.stampEvent({
+        type: 'agent_active_tab',
+        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME }
+      })
+    )
+    await this.hostSocket.waitForSubscribe()
+    await this.emptyTheCanvas()
+    await whileAway()
+    this.send(this.host.apply(templateAddNodeOps()))
+    if (finishTurn) this.finishTurn()
+  }
+
+  finishTurn(): void {
+    this.send(
+      this.stampEvent({
+        type: 'agent_message_done',
+        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      })
+    )
+  }
+
   private async emptyTheCanvas(): Promise<void> {
     await this.page.evaluate(() => {
       const app = window.app!
+      const { id } = app.graph
       app.graph.clear()
+      app.graph.id = id
       app.canvas.ds.offset[0] = 0
       app.canvas.ds.offset[1] = 0
       app.canvas.ds.scale = 1

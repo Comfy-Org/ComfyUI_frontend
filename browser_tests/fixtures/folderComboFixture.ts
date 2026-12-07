@@ -14,6 +14,7 @@ export const folderComboTest = comfyPageFixture.extend<{
         'v1-5-pruned-emaonly-fp16.safetensors',
         'studio/models/portrait.safetensors',
         'studio/models/landscape.safetensors',
+        'studio/models/sdxl/portrait.safetensors',
         'archive/portrait.safetensors'
       ])
     )

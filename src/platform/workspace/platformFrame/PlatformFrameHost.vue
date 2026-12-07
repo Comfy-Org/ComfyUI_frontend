@@ -14,7 +14,7 @@
         :class="
           cn(
             'overflow-hidden',
-            isLimitShown
+            isLimitShown || followsBuild
               ? [
                   // fallow-ignore-next-line css-token-drift
                   'max-h-[min(64rem,calc(100dvh-3rem))]',
@@ -141,7 +141,8 @@ const fitsContentHeight = computed(
   () =>
     isLimitShown.value ||
     isPreinstall.value ||
-    (session.value?.request.step === 'update' && !followsBuild.value)
+    followsBuild.value ||
+    session.value?.request.step === 'update'
 )
 const PREINSTALL_OPENING_HEIGHT = '12rem'
 const fittedHeight = computed(() => {
@@ -149,7 +150,9 @@ const fittedHeight = computed(() => {
   if (contentHeight.value !== null)
     return { height: `${contentHeight.value}px` }
   const opensSmall =
-    isPreinstall.value && !isLimitShown.value && !isSignedOut.value
+    (isPreinstall.value || followsBuild.value) &&
+    !isLimitShown.value &&
+    !isSignedOut.value
   return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
 })
 const title = computed(() =>
