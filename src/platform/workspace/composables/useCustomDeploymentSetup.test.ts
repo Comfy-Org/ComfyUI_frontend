@@ -93,6 +93,20 @@ describe('useCustomDeploymentSetup', () => {
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
 
+  it('opens the Custom Build frame when no existing deployment runs the workflow', () => {
+    loadDeployments(['production'])
+    offer.value = { kind: 'none' }
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+
+    useCustomDeploymentSetup().setUp()
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      NEW_DEPLOYMENT_FOR_WORKFLOW,
+      'errors_panel'
+    )
+    expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
+  })
+
   it('uses up the page’s automatic offer when it opens the frame', () => {
     loadDeployments([])
     vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
