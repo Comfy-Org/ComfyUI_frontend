@@ -1,5 +1,6 @@
 import type { MessageVariants } from '@comfyorg/design-system/lib/message/message.variants'
 import type { components } from '@/types/comfyRegistryTypes'
+import { deriveStatusFlags } from '@/platform/customNodes/manager/utils/conflictUtils'
 
 type PackVersionStatus = components['schemas']['NodeVersionStatus']
 type PackStatus = components['schemas']['NodeStatus']
@@ -23,17 +24,6 @@ const STATUS_PRESENTATION: Record<PackStatusType, PackStatusPresentation> = {
   NodeVersionStatusBanned: { label: 'banned', severity: 'error' }
 }
 
-// A security status is why the pack conflicts, so it outranks 'conflicting'.
-const SECURITY_STATUSES = new Set<PackStatusType>([
-  'NodeStatusBanned',
-  'NodeVersionStatusBanned',
-  'NodeVersionStatusFlagged'
-])
-
-function isSecurityStatus(statusType: PackStatusType): boolean {
-  return SECURITY_STATUSES.has(statusType)
-}
-
 const UNKNOWN_PRESENTATION: PackStatusPresentation = {
   label: 'unknown',
   severity: 'secondary'
@@ -50,16 +40,24 @@ export function resolvePackStatusPresentation({
 }): PackStatusPresentation {
   if (importFailed) return { label: 'importFailed', severity: 'error' }
 
-  // STATUS_PRESENTATION is exhaustive over the current enums, but the status
-  // arrives from the registry, so a value added server-side reaches here first.
   const presentation =
     statusType in STATUS_PRESENTATION
       ? STATUS_PRESENTATION[statusType]
       : UNKNOWN_PRESENTATION
 
-  if (isSecurityStatus(statusType)) return presentation
+  if (deriveStatusFlags(statusType).isBanned) return presentation
 
   if (hasCompatibilityIssues) return { label: 'conflicting', severity: 'error' }
 
   return presentation
+}
+
+export function isVerifiedVersion({
+  status,
+  hasConflict
+}: {
+  status: PackStatusType | undefined
+  hasConflict: boolean
+}): boolean {
+  return status === 'NodeVersionStatusActive' && !hasConflict
 }

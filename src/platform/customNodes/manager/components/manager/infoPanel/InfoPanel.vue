@@ -56,13 +56,26 @@
           <span class="text-muted-foreground">{{ item.value }}</span>
         </ModelInfoField>
         <ModelInfoField :label="t('g.status')">
-          <PackStatusMessage
-            :has-import-failed="importFailed"
-            :status-type="
-              nodePack.status as components['schemas']['NodeVersionStatus']
-            "
-            :has-compatibility-issues="hasCompatibilityIssues"
-          />
+          <div class="flex items-center gap-2">
+            <PackStatusMessage
+              :has-import-failed="importFailed"
+              :status-type="
+                nodePack.status as components['schemas']['NodeVersionStatus']
+              "
+              :has-compatibility-issues="hasCompatibilityIssues"
+            />
+            <Tooltip v-if="isShownVersionVerified">
+              <TooltipTrigger as-child>
+                <VerifiedIcon
+                  role="img"
+                  :aria-label="t('manager.status.verified')"
+                />
+              </TooltipTrigger>
+              <TooltipContent>{{
+                t('manager.status.verifiedTooltip')
+              }}</TooltipContent>
+            </Tooltip>
+          </div>
         </ModelInfoField>
         <ModelInfoField :label="t('manager.version')">
           <PackVersionBadge :node-pack="nodePack" :is-selected="true" />
@@ -103,12 +116,17 @@
 </template>
 
 <script setup lang="ts">
-import { whenever } from '@vueuse/core'
+import { computedAsync, whenever } from '@vueuse/core'
 import { computed, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
+import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { components } from '@/types/comfyRegistryTypes'
 import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
@@ -134,6 +152,7 @@ import type {
   ConflictDetectionResult
 } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 import { ImportFailedKey } from '@/platform/customNodes/manager/types/importFailedTypes'
+import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 
 interface InfoItem {
   key: string
@@ -199,6 +218,50 @@ const conflictResult = computed((): ConflictDetectionResult | null => {
 
 const hasCompatibilityIssues = computed(() => {
   return conflictResult.value?.has_conflict
+})
+
+const registryService = useComfyRegistryService()
+
+const shownVersion = computed(() =>
+  nodePack.id
+    ? (managerStore.getInstalledPackVersion(nodePack.id) ??
+      nodePack.latest_version?.version)
+    : undefined
+)
+
+const shownVersionStatus = computedAsync(async (onCancel) => {
+  const packId = nodePack.id
+  const version = shownVersion.value
+  if (!packId || !version) return undefined
+
+  const latest = nodePack.latest_version
+  if (version === latest?.version && latest.status) {
+    return { packId, version, status: latest.status }
+  }
+
+  const controller = new AbortController()
+  onCancel(() => controller.abort())
+  const fetched = await registryService.getPackByVersion(
+    packId,
+    version,
+    controller.signal
+  )
+  return { packId, version, status: fetched?.status }
+})
+
+const isShownVersionVerified = computed(() => {
+  const shown = shownVersionStatus.value
+  if (
+    !shown ||
+    shown.packId !== nodePack.id ||
+    shown.version !== shownVersion.value
+  ) {
+    return false
+  }
+  return isVerifiedVersion({
+    status: shown.status,
+    hasConflict: hasCompatibilityIssues.value === true
+  })
 })
 
 const packageId = computed(() => nodePack.id || '')

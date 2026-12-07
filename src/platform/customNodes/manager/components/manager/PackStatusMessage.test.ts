@@ -27,10 +27,6 @@ describe('PackStatusMessage', () => {
   it('renders flagged and banned differently', async () => {
     const { rerender } = renderStatus('NodeVersionStatusFlagged')
 
-    // The regression this component was written for. Asserted directly rather
-    // than left to a reader diffing two snapshots, because "these two files
-    // happen to differ" is not the same claim as "these two states are
-    // distinguishable to a user".
     expect(screen.getByRole('alert')).toHaveTextContent('Flagged')
     expect(screen.getByRole('alert')).toHaveClass('bg-warning/15')
 
@@ -40,20 +36,14 @@ describe('PackStatusMessage', () => {
     expect(screen.getByRole('alert')).toHaveClass('bg-destructive/10')
   })
 
-  it('shows the security status rather than "conflicting" when both apply', () => {
-    // A flagged pack usually ALSO trips compatibility detection, and the old
-    // code let 'conflicting' win -- which is why flagged packs read as a
-    // generic conflict and users had no way to learn a scan had found
-    // something. The security status is the reason for the conflict, so it
-    // outranks it.
-    renderStatus('NodeVersionStatusFlagged', {
+  it('shows "banned" rather than "conflicting" for a banned pack with issues', () => {
+    renderStatus('NodeStatusBanned', {
       hasCompatibilityIssues: true
     })
     const alert = screen.getByRole('alert')
 
-    expect(alert).toHaveTextContent('Flagged')
+    expect(alert).toHaveTextContent('Banned')
     expect(alert).not.toHaveTextContent('Conflicting')
-    expect(alert).toHaveClass('bg-warning/15')
   })
 
   it('still shows "conflicting" for a non-security status with issues', () => {
@@ -67,8 +57,6 @@ describe('PackStatusMessage', () => {
   })
 
   it('lets an import failure outrank every status', () => {
-    // Import failure is observed locally and is the only one of these the user
-    // can act on immediately, so it wins even over banned.
     renderStatus('NodeVersionStatusBanned', {
       importFailed: true
     })

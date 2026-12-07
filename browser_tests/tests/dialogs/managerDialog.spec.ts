@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test'
 import { mergeTests } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
@@ -434,17 +435,15 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         has: comfyPage.page.getByRole('listbox')
       })
       const latest = versions.getByRole('option', {
-        name: 'Latest stable (2.0.0)',
+        name: `${enMessages.manager.status.verified} Latest stable (2.0.0)`,
         exact: true
       })
-      // A flagged version now carries a conflict, so the warning icon's label
-      // joins the option's accessible name ahead of the version label.
       const flagged = versions.getByRole('option', {
-        name: /Latest \(2\.1\.0\)/
+        name: 'Latest (2.1.0)',
+        exact: true
       })
       await expect(latest).toHaveAttribute('aria-selected', 'true')
-      await expect(latest.getByText('Flagged')).toHaveCount(0)
-      await expect(flagged.getByText('Flagged')).toBeVisible()
+      await expect(flagged.getByRole('img')).toHaveCount(0)
       await flagged.click()
 
       const taskRequestPromise = comfyPage.page.waitForRequest(

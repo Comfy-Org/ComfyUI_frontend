@@ -324,6 +324,38 @@ describe('useConflictDetection', () => {
       })
     })
 
+    it('does not report an installed Flagged version as a conflict', async () => {
+      mockInstalledPacks.isReady.value = true
+      mockInstalledPacksWithVersions.value = [
+        { id: 'flagged-pack', version: '1.1.0' }
+      ]
+      vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
+        node_versions: [
+          {
+            status: 'success',
+            identifier: { node_id: 'flagged-pack', version: '1.1.0' },
+            node_version: {
+              node_id: 'flagged-pack',
+              version: '1.1.0',
+              status: 'NodeVersionStatusFlagged'
+            }
+          }
+        ]
+      })
+
+      const { runFullConflictAnalysis, hasConflicts } = useConflictDetection()
+      const result = await runFullConflictAnalysis()
+
+      expect(result.results).toEqual([
+        expect.objectContaining({
+          package_id: 'flagged-pack',
+          has_conflict: false,
+          conflicts: []
+        })
+      ])
+      expect(hasConflicts.value).toBe(false)
+    })
+
     it('should detect import failures', async () => {
       mockInstalledPacks.isReady.value = true
       mockInstalledPacksWithVersions.value = [
@@ -391,18 +423,12 @@ describe('useConflictDetection', () => {
       expect(types).not.toContain('banned')
     })
 
-    it('flags a flagged conflict for a NodeVersion with NodeVersionStatusFlagged', () => {
+    it('reports no conflict for a NodeVersion with NodeVersionStatusFlagged', () => {
       const { checkNodeCompatibility } = useConflictDetection()
-      const { conflicts, hasConflict } = checkNodeCompatibility({
-        status: 'NodeVersionStatusFlagged'
-      })
 
-      const types = conflicts.map((c) => c.type)
-      expect(types).toContain('flagged')
-      expect(types).not.toContain('banned')
-      // hasConflict is what swaps the version dropdown's green VerifiedIcon for
-      // a warning triangle, so a flagged version must not read as verified.
-      expect(hasConflict).toBe(true)
+      expect(
+        checkNodeCompatibility({ status: 'NodeVersionStatusFlagged' })
+      ).toEqual({ hasConflict: false, conflicts: [] })
     })
 
     it('forwards supported_os/supported_accelerators to the systemCompatibility checks', () => {

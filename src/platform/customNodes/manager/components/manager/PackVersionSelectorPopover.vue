@@ -50,13 +50,21 @@
               </TooltipTrigger>
               <TooltipContent>{{ option.conflictMessage }}</TooltipContent>
             </Tooltip>
-            <VerifiedIcon v-else :size="20" class="relative right-0.5" />
+            <Tooltip v-else-if="option.isVerified">
+              <TooltipTrigger as-child>
+                <VerifiedIcon
+                  :size="20"
+                  class="relative right-0.5"
+                  role="img"
+                  :aria-label="$t('manager.status.verified')"
+                />
+              </TooltipTrigger>
+              <TooltipContent>{{
+                $t('manager.status.verifiedTooltip')
+              }}</TooltipContent>
+            </Tooltip>
+            <div v-else class="w-4"></div>
             <span>{{ option.label }}</span>
-            <PackStatusMessage
-              v-if="option.isFlagged"
-              status-type="NodeVersionStatusFlagged"
-              class="shrink-0"
-            />
           </div>
           <ListboxItemIndicator as-child>
             <i class="icon-[lucide--check] text-primary" />
@@ -111,11 +119,11 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { components } from '@/types/comfyRegistryTypes'
-import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import { getJoinedConflictMessages } from '@/platform/customNodes/manager/utils/conflictMessageUtil'
+import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 import {
   getLatestVersion,
   versionStatusFilters
@@ -357,10 +365,10 @@ const processedVersionOptions = computed(() => {
     const compatibility = getVersionCompatibility(option.value)
     return {
       ...option,
-      isFlagged:
-        option.value !== 'latest' &&
-        option.value !== 'nightly' &&
-        getVersionData(option.value).status === 'NodeVersionStatusFlagged',
+      isVerified: isVerifiedVersion({
+        status: getVersionData(option.value).status,
+        hasConflict: compatibility.hasConflict
+      }),
       hasConflict: compatibility.hasConflict,
       conflictMessage: compatibility.conflictMessage,
       isDisabled:

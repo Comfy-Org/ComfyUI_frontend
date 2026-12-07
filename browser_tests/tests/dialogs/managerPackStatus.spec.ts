@@ -1,42 +1,27 @@
+import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AlgoliaNodePack } from '@/types/algoliaTypes'
+import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type { components as RegistryComponents } from '@comfyorg/registry-types'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
+import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 
 type RegistryNodePack = RegistryComponents['schemas']['Node']
 type RegistryNodeVersion = RegistryComponents['schemas']['NodeVersion']
 
-/**
- * Black-box coverage for the flagged-vs-banned distinction.
- *
- * Flagged and banned mean different things -- flagged is "the scanner raised
- * findings and nobody has adjudicated them", banned is "a human reviewed this
- * and rejected it" -- and the UI used to render them identically: both red,
- * both labelled "Conflicting". Worse, a flagged version in the version
- * dropdown got the green verified checkmark, which asserts the opposite of
- * what is true.
- *
- * The unit and component tests pin the label/severity mapping. What only a
- * browser can answer is whether that mapping survives the trip through the
- * real info panel to something a user can see, which is what this asserts.
- *
- * The version dropdown's flagged icon is deliberately NOT tested here. It
- * lives in a PrimeVue Popover that no other browser test drives, and it is
- * already covered where it holds better: PackVersionSelectorPopover.test.ts
- * covers conflict -> warning triangle and no-conflict -> verified icon,
- * useConflictDetection.test.ts covers flagged status -> flagged conflict, and
- * "hands the latest version its status" in the former joins the two.
- *
- * Separate file rather than added to managerDialog.spec.ts: that file is being
- * edited concurrently by ComfyUI_frontend#18083 on the same feature.
- */
-
 const FLAGGED_PACK_ID = 'flagged-pack'
 const BANNED_PACK_ID = 'banned-pack'
+const VERIFIED_PACK_ID = 'verified-pack'
+const VERIFIED = enMessages.manager.status.verified
+const VERIFIED_TOOLTIP = enMessages.manager.status.verifiedTooltip
+const CONFLICT_WARNING =
+  'This package may have compatibility issues with your current environment'
 
 const FLAGGED_PACK: RegistryNodePack = {
   id: FLAGGED_PACK_ID,
@@ -60,19 +45,47 @@ const BANNED_PACK: RegistryNodePack = {
   repository: 'https://github.com/test/banned-pack'
 }
 
-const FLAGGED_PACK_VERSIONS: RegistryNodeVersion[] = [
-  { version: '1.0.0', status: 'NodeVersionStatusActive' },
-  { version: '1.1.0', status: 'NodeVersionStatusFlagged' }
+const VERIFIED_PACK: RegistryNodePack = {
+  id: VERIFIED_PACK_ID,
+  name: 'Verified Pack',
+  description: 'A pack installed at a release that passed review',
+  downloads: 300,
+  status: 'NodeStatusActive',
+  publisher: { id: 'verified-publisher', name: 'Verified Publisher' },
+  latest_version: { version: '2.0.0', status: 'NodeVersionStatusFlagged' },
+  repository: 'https://github.com/test/verified-pack'
+}
+
+const VERIFIED_PACK_INSTALLED_VERSION: RegistryNodeVersion = {
+  node_id: VERIFIED_PACK_ID,
+  version: '1.0.0',
+  status: 'NodeVersionStatusActive'
+}
+
+const INSTALLED_VERSIONS: RegistryNodeVersion[] = [
+  VERIFIED_PACK_INSTALLED_VERSION,
+  {
+    node_id: FLAGGED_PACK_ID,
+    version: '1.1.0',
+    status: 'NodeVersionStatusFlagged'
+  },
+  {
+    node_id: BANNED_PACK_ID,
+    version: '0.9.0',
+    status: 'NodeVersionStatusBanned'
+  }
 ]
 
-const MOCK_INSTALLED_PACKS = {
-  [FLAGGED_PACK_ID]: {
-    ver: '1.0.0',
-    cnr_id: FLAGGED_PACK_ID,
-    enabled: true,
-    aux_id: null
+const MOCK_INSTALLED_PACKS: ManagerComponents['schemas']['InstalledPacksResponse'] =
+  {
+    [FLAGGED_PACK_ID]: { ver: '1.1.0', cnr_id: FLAGGED_PACK_ID, enabled: true },
+    [BANNED_PACK_ID]: { ver: '0.9.0', cnr_id: BANNED_PACK_ID, enabled: true },
+    [VERIFIED_PACK_ID]: {
+      ver: '1.0.0',
+      cnr_id: VERIFIED_PACK_ID,
+      enabled: true
+    }
   }
-}
 
 function algoliaHit(pack: RegistryNodePack): Partial<AlgoliaNodePack> {
   return {
@@ -83,6 +96,7 @@ function algoliaHit(pack: RegistryNodePack): Partial<AlgoliaNodePack> {
     publisher_id: pack.publisher?.id,
     total_install: pack.downloads,
     latest_version: pack.latest_version?.version,
+    latest_version_status: pack.latest_version?.status,
     status: pack.status,
     comfy_nodes: []
   }
@@ -91,8 +105,12 @@ function algoliaHit(pack: RegistryNodePack): Partial<AlgoliaNodePack> {
 const MOCK_ALGOLIA_RESPONSE = {
   results: [
     {
-      hits: [algoliaHit(FLAGGED_PACK), algoliaHit(BANNED_PACK)],
-      nbHits: 2,
+      hits: [
+        algoliaHit(FLAGGED_PACK),
+        algoliaHit(BANNED_PACK),
+        algoliaHit(VERIFIED_PACK)
+      ],
+      nbHits: 3,
       page: 0,
       nbPages: 1,
       hitsPerPage: 20
@@ -101,9 +119,9 @@ const MOCK_ALGOLIA_RESPONSE = {
 }
 
 test.describe('Manager pack status', { tag: '@ui' }, () => {
-  test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.page.route('**/system_stats**', async (route) => {
-      await route.fulfill({
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/system_stats**', (route) =>
+      route.fulfill({
         json: {
           ...mockSystemStats,
           system: {
@@ -112,129 +130,148 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
           }
         }
       })
-    })
-
-    await comfyPage.page.route('**/v2/customnode/installed**', (route) =>
+    )
+    await page.route('**/v2/customnode/installed**', (route) =>
       route.fulfill({ json: MOCK_INSTALLED_PACKS })
     )
-    await comfyPage.page.route('**/v2/manager/queue/status**', (route) =>
+    await page.route('**/v2/manager/queue/status**', (route) =>
       route.fulfill({
         json: {
-          history: {},
-          running_queue: [],
-          pending_queue: [],
-          installed_packs: {}
-        }
+          total_count: 0,
+          done_count: 0,
+          in_progress_count: 0,
+          pending_count: 0,
+          is_processing: false
+        } satisfies ManagerComponents['schemas']['QueueStatus']
       })
     )
-    await comfyPage.page.route('**/v2/manager/queue/history**', (route) =>
+    await page.route('**/v2/manager/queue/history**', (route) =>
       route.fulfill({ json: {} })
     )
-    await comfyPage.page.route('**/v2/customnode/getmappings**', (route) =>
+    await page.route('**/v2/customnode/getmappings**', (route) =>
       route.fulfill({ json: {} })
     )
-    await comfyPage.page.route('**/v2/customnode/import_fail_info**', (route) =>
+    await page.route('**/v2/customnode/import_fail_info**', (route) =>
       route.fulfill({ json: {} })
     )
-
-    await comfyPage.page.route('**/*.algolia.net/**', (route) =>
+    await page.route('**/*.algolia.net/**', (route) =>
       route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
     )
-    await comfyPage.page.route('**/*.algolianet.com/**', (route) =>
+    await page.route('**/*.algolianet.com/**', (route) =>
       route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
     )
 
     const registryListResponse = {
-      total: 2,
-      nodes: [FLAGGED_PACK, BANNED_PACK],
+      total: 3,
+      nodes: [FLAGGED_PACK, BANNED_PACK, VERIFIED_PACK],
       page: 1,
       limit: 64,
       totalPages: 1
     }
-    await comfyPage.page.route('**/api.comfy.org/nodes/search**', (route) =>
+    await page.route('**/api.comfy.org/nodes/search**', (route) =>
       route.fulfill({ json: registryListResponse })
     )
-    await comfyPage.page.route(
+    await page.route(
       (url) => url.hostname === 'api.comfy.org' && url.pathname === '/nodes',
       (route) => route.fulfill({ json: registryListResponse })
     )
-    await comfyPage.page.route(
-      `**/api.comfy.org/nodes/${FLAGGED_PACK_ID}`,
-      (route) => route.fulfill({ json: FLAGGED_PACK })
+    await page.route(`**/api.comfy.org/nodes/${FLAGGED_PACK_ID}`, (route) =>
+      route.fulfill({ json: FLAGGED_PACK })
     )
-    await comfyPage.page.route(
-      `**/api.comfy.org/nodes/${BANNED_PACK_ID}`,
-      (route) => route.fulfill({ json: BANNED_PACK })
+    await page.route(`**/api.comfy.org/nodes/${BANNED_PACK_ID}`, (route) =>
+      route.fulfill({ json: BANNED_PACK })
     )
-    await comfyPage.page.route(
-      `**/api.comfy.org/nodes/${FLAGGED_PACK_ID}/versions**`,
-      (route) => route.fulfill({ json: FLAGGED_PACK_VERSIONS })
+    await page.route(`**/api.comfy.org/nodes/${VERIFIED_PACK_ID}`, (route) =>
+      route.fulfill({ json: VERIFIED_PACK })
     )
-    await comfyPage.page.route('**/bulk/nodes/versions**', (route) =>
-      route.fulfill({ json: { node_versions: [] } })
+    await page.route(
+      `**/api.comfy.org/nodes/${VERIFIED_PACK_ID}/versions/1.0.0`,
+      (route) => route.fulfill({ json: VERIFIED_PACK_INSTALLED_VERSION })
     )
-    // Opening the info panel fetches the node list for the displayed version.
-    // The suite fails any unmocked external request, so this has to cover both
-    // packs rather than just the one a given test opens.
-    await comfyPage.page.route(
+    await page.route('**/bulk/nodes/versions**', (route) =>
+      route.fulfill({
+        json: {
+          node_versions: INSTALLED_VERSIONS.map((nodeVersion) => ({
+            status: 'success',
+            identifier: {
+              node_id: nodeVersion.node_id ?? '',
+              version: nodeVersion.version ?? ''
+            },
+            node_version: nodeVersion
+          }))
+        } satisfies RegistryComponents['schemas']['BulkNodeVersionsResponse']
+      })
+    )
+    await page.route(
       '**/api.comfy.org/nodes/*/versions/*/comfy-nodes**',
       (route) =>
         route.fulfill({ json: { comfy_nodes: [], totalNumberOfPages: 0 } })
     )
 
-    // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- mirrors managerDialog.spec.ts, tracked by evfail-23
-    await comfyPage.setup()
-
-    // Seed manager feature flags AFTER setup so the WebSocket feature_flags
-    // payload cannot overwrite them. See managerDialog.spec.ts for the
-    // canonical pattern.
-    await comfyPage.page.evaluate(() => {
-      const api = window.app!.api
-      api.serverFeatureFlags.value = {
-        ...api.serverFeatureFlags.value,
-        extension: {
-          manager: { supports_v4: true, supports_csrf_post: true }
-        }
+    await new FeatureFlagHelper(page).seedServerFlags({
+      extension: {
+        manager: { supports_v4: true, supports_csrf_post: true }
       }
     })
   })
 
-  /**
-   * Returns the info panel, not the whole dialog. The pack grid stays mounted
-   * behind the panel and renders its own status badges and version buttons, so
-   * a dialog-scoped locator matches the grid as well and either goes ambiguous
-   * or asserts against the wrong pack.
-   */
-  async function openInfoPanel(comfyPage: ComfyPage, packName: string) {
+  async function openManager(comfyPage: ComfyPage) {
     await comfyPage.command.executeCommand('Comfy.OpenManagerDialog')
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await dialog.getByText(packName).first().click()
+    return dialog
+  }
 
-    const panel = comfyPage.page.getByRole('complementary')
-    await expect(panel).toBeVisible()
+  async function showPackInfo(dialog: Locator, packName: string) {
+    await dialog.getByText(packName, { exact: true }).first().click()
+    const panel = dialog.getByRole('complementary')
+    await expect(panel.getByText(packName, { exact: true })).toBeVisible()
     return panel
   }
 
   test('a banned pack says "Banned", not "Conflicting"', async ({
     comfyPage
   }) => {
-    const panel = await openInfoPanel(comfyPage, 'Banned Pack')
+    const dialog = await openManager(comfyPage)
+    const panel = await showPackInfo(dialog, 'Banned Pack')
 
-    // The status badge renders with role=alert.
-    // Targeting the badge itself rather than the panel's text matters: a banned
-    // pack also trips compatibility detection, so the word "Conflicting" does
-    // legitimately appear elsewhere in the panel. The claim under test is
-    // narrower -- that the STATUS field reports the adjudicated decision, which
-    // it previously never did, rendering the generic label instead.
     const statusBadge = panel.getByRole('alert')
     await expect(statusBadge).toHaveText(/Banned/)
     await expect(statusBadge).not.toHaveText(/Conflicting/)
-
-    // Severity, not just wording: banned is an adjudicated rejection and has
-    // to read as an error rather than the warning flagged gets. This is the
-    // half a text assertion cannot see, and the half that made the two states
-    // indistinguishable on screen.
     await expect(statusBadge).toHaveClass(/bg-destructive\/10/)
+  })
+
+  test('an installed Flagged version reads Active and raises no conflict', async ({
+    comfyPage
+  }) => {
+    const dialog = await openManager(comfyPage)
+    const bannedPanel = await showPackInfo(dialog, 'Banned Pack')
+    await expect(
+      bannedPanel.getByRole('button', { name: CONFLICT_WARNING })
+    ).toBeVisible()
+
+    const panel = await showPackInfo(dialog, 'Flagged Pack')
+
+    await expect(panel.getByRole('alert')).toHaveText('Active')
+    await expect(
+      panel.getByRole('button', { name: CONFLICT_WARNING })
+    ).toHaveCount(0)
+    await expect(
+      panel.getByRole('switch', { name: 'Enable or disable pack' })
+    ).toBeEnabled()
+    await expect(panel.getByRole('img', { name: VERIFIED })).toHaveCount(0)
+  })
+
+  test('marks the installed Active version verified while the latest is Flagged', async ({
+    comfyPage
+  }) => {
+    const dialog = await openManager(comfyPage)
+    const panel = await showPackInfo(dialog, 'Verified Pack')
+
+    await panel.getByRole('img', { name: VERIFIED }).hover()
+
+    await expect(
+      new Tooltip(comfyPage.page).named(VERIFIED_TOOLTIP)
+    ).toBeVisible()
   })
 })

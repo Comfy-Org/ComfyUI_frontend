@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PackStatusType } from '@/platform/customNodes/manager/utils/packStatusPresentation'
-import { resolvePackStatusPresentation } from '@/platform/customNodes/manager/utils/packStatusPresentation'
+import {
+  isVerifiedVersion,
+  resolvePackStatusPresentation
+} from '@/platform/customNodes/manager/utils/packStatusPresentation'
 
 describe('resolvePackStatusPresentation', () => {
   it.for([
@@ -32,30 +35,29 @@ describe('resolvePackStatusPresentation', () => {
     expect(banned.severity).toBe('error')
   })
 
-  it.for([
-    ['NodeVersionStatusFlagged', 'flagged', 'warning'],
-    ['NodeVersionStatusBanned', 'banned', 'error'],
-    ['NodeStatusBanned', 'banned', 'error']
-  ] as const)(
+  it.for(['NodeVersionStatusBanned', 'NodeStatusBanned'] as const)(
     'keeps the %s presentation when compatibility issues are also present',
-    ([statusType, label, severity]) => {
+    (statusType) => {
       expect(
         resolvePackStatusPresentation({
           statusType,
           hasCompatibilityIssues: true
         })
-      ).toEqual({ label, severity })
+      ).toEqual({ label: 'banned', severity: 'error' })
     }
   )
 
-  it('falls back to the generic conflicting label for a non-security status', () => {
-    expect(
-      resolvePackStatusPresentation({
-        statusType: 'NodeVersionStatusActive',
-        hasCompatibilityIssues: true
-      })
-    ).toEqual({ label: 'conflicting', severity: 'error' })
-  })
+  it.for(['NodeVersionStatusActive', 'NodeVersionStatusFlagged'] as const)(
+    'presents %s with compatibility issues as conflicting',
+    (statusType) => {
+      expect(
+        resolvePackStatusPresentation({
+          statusType,
+          hasCompatibilityIssues: true
+        })
+      ).toEqual({ label: 'conflicting', severity: 'error' })
+    }
+  )
 
   it('lets an import failure outrank every status', () => {
     expect(
@@ -74,4 +76,22 @@ describe('resolvePackStatusPresentation', () => {
       })
     ).toEqual({ label: 'unknown', severity: 'secondary' })
   })
+})
+
+describe('isVerifiedVersion', () => {
+  it.for([
+    ['NodeVersionStatusActive', false, true],
+    ['NodeVersionStatusActive', true, false],
+    ['NodeVersionStatusFlagged', false, false],
+    ['NodeVersionStatusPending', false, false],
+    ['NodeVersionStatusBanned', false, false],
+    ['NodeVersionStatusDeleted', false, false],
+    ['NodeStatusActive', false, false],
+    [undefined, false, false]
+  ] as const)(
+    'treats %s with hasConflict %s as verified: %s',
+    ([status, hasConflict, verified]) => {
+      expect(isVerifiedVersion({ status, hasConflict })).toBe(verified)
+    }
+  )
 })
