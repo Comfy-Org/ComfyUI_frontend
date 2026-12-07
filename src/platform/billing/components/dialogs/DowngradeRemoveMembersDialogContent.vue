@@ -91,9 +91,12 @@ const isLoading = ref(false)
 // these props in place with corrected values; the typed acknowledgment was
 // for the PRIOR amount/status and must not silently carry forward to a
 // charge the user never actually saw.
-watch([() => requiresReactivation, () => chargeCents], () => {
-  typedValue.value = ''
-})
+watch(
+  [() => requiresReactivation, () => chargeCents, () => projectChange],
+  () => {
+    typedValue.value = ''
+  }
+)
 
 const isConfirmed = computed(() => typedValue.value === phrase)
 

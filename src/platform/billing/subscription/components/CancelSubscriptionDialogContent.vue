@@ -18,7 +18,7 @@
           })
         }}
       </p>
-      <ProjectChangeNotice :change="cancelProjectChange" />
+      <ProjectChangeNotice :change="freshProjectChange" />
       <ul class="m-0 grid list-none grid-cols-2 gap-2 p-0">
         <li
           v-for="feature in lostFeatures"
@@ -115,7 +115,11 @@ const { canCancel } = useBillingCapabilities()
 const { permissions } = useBillingUI()
 const { planName, creditGrant } = useCancellationPlan()
 const telemetry = useTelemetry()
-const { cancelProjectChange } = useBillingPlans()
+const { cancelProjectChange, fetchPlans, error: plansError } = useBillingPlans()
+const plansRefreshed = ref(false)
+const freshProjectChange = computed(() =>
+  plansRefreshed.value ? cancelProjectChange.value : undefined
+)
 
 const isLoading = ref(false)
 const didCancelSucceed = ref(false)
@@ -139,6 +143,11 @@ function cancellationMetadata() {
 }
 
 onMounted(() => {
+  void fetchPlans()
+    .then(() => {
+      plansRefreshed.value = !plansError.value
+    })
+    .catch(() => undefined)
   if (flowAlreadyOpened) return
   telemetry?.trackSubscriptionCancellation(
     'flow_opened',

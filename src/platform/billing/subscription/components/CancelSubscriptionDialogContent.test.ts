@@ -94,12 +94,18 @@ vi.mock(import('@comfyorg/telemetry'))
 const mockCancelProjectChange = vi.hoisted(() => ({
   value: undefined as PlanProjectChange | undefined
 }))
+const mockPlans = vi.hoisted(() => ({
+  fetchPlans: vi.fn(async () => undefined),
+  error: null as string | null
+}))
 
 vi.mock<unknown>(
   import('@/platform/billing/subscription/composables/useBillingPlans'),
   () => ({
     useBillingPlans: () => ({
-      cancelProjectChange: computed(() => mockCancelProjectChange.value)
+      cancelProjectChange: computed(() => mockCancelProjectChange.value),
+      fetchPlans: mockPlans.fetchPlans,
+      error: computed(() => mockPlans.error)
     })
   })
 )
@@ -148,16 +154,33 @@ describe('CancelSubscriptionDialogContent', () => {
     mockCanManageSubscriptionLifecycle.value = true
     mockDistributionTypes.isCloud = true
     mockCancelProjectChange.value = undefined
+    mockPlans.error = null
+    mockPlans.fetchPlans.mockClear()
   })
 
   describe('project change notice', () => {
-    it('names the projects that freeze when the plan ends', () => {
+    it('reloads plans and names the projects that freeze when the plan ends', async () => {
       mockCancelProjectChange.value = {
         freezes_projects: [{ id: 'p1', name: 'Marketing' }],
         over_project_limit: false
       }
       renderComponent()
-      expect(screen.getByText('Marketing')).toBeInTheDocument()
+      expect(await screen.findByText('Marketing')).toBeInTheDocument()
+      expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
+    })
+
+    it('shows no project list when the plans could not be reloaded', async () => {
+      mockCancelProjectChange.value = {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+      mockPlans.error = 'Failed to fetch plans'
+      renderComponent()
+      await vi.waitFor(() =>
+        expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
+      )
+      await Promise.resolve()
+      expect(screen.queryByText('Marketing')).toBeNull()
     })
 
     it('shows nothing about projects when the server reports no change', () => {
