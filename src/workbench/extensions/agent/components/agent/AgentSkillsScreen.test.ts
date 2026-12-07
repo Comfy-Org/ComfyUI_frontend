@@ -349,9 +349,21 @@ describe('AgentSkillsScreen', () => {
       }
     )
 
-    it('shows the server message on one line, keeps the input and allows another try', async () => {
+    it('updates the live body byte count without showing a limit number', async () => {
+      const { user } = mount()
+      await openLandscapeForm(user)
+
+      const instructions = screen.getByRole('textbox', { name: 'Instructions' })
+      expect(instructions).toHaveAccessibleDescription('12 bytes')
+
+      await replaceField(user, 'Instructions', 'Keep the horizon level')
+
+      expect(instructions).toHaveAccessibleDescription('22 bytes')
+    })
+
+    it('shows a 400 refusal on one line without the 409 framing, keeps the input and allows another try', async () => {
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
-        new SkillPacksApiError('Instructions are too long', 400)
+        new SkillPacksApiError('body is 10241 bytes; the limit is 10240', 400)
       )
       const { user } = mount()
       await openLandscapeForm(user)
@@ -359,9 +371,9 @@ describe('AgentSkillsScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Instructions are too long'
-      )
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('body is 10241 bytes; the limit is 10240')
+      expect(alert).not.toHaveTextContent("This change can't be saved")
       expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
         'Updated instructions'
       )
@@ -392,7 +404,7 @@ describe('AgentSkillsScreen', () => {
       )
     })
 
-    it('explains the limit with the server message and keeps the input', async () => {
+    it('shows a neutral refusal title, the verbatim server message, and hint on 409 while keeping the input', async () => {
       vi.mocked(publishSkillPack).mockRejectedValueOnce(
         new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409)
       )
@@ -403,10 +415,10 @@ describe('AgentSkillsScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
       const alert = await screen.findByRole('alert')
-      expect(alert).toHaveTextContent('You are at your limit')
+      expect(alert).toHaveTextContent("This change can't be saved")
       expect(alert).toHaveTextContent('total size 25601 exceeds 25600 by 1')
       expect(alert).toHaveTextContent(
-        'Remove a skill to make room for this one.'
+        'Shorten it, or delete another skill to make room.'
       )
       expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue(
         'Keep the horizon level'
