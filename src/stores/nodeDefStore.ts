@@ -13,7 +13,10 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { NodeSearchService } from '@/services/nodeSearchService'
+import {
+  NodeSearchService,
+  placeSupersededBelowReplacements
+} from '@/services/nodeSearchService'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import type { TreeNode } from '@/types/treeExplorerTypes'
 import { buildTree } from '@/utils/treeUtil'
@@ -379,12 +382,14 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
 
   const nodeFrequencyStore = useNodeFrequencyStore()
   const topNodeDefs = computed<ComfyNodeDefImpl[]>(() =>
-    nodeFrequencyStore.nodeNamesByFrequency
-      .flatMap((nodeName) => {
-        const nodeDef = getNodeDefByName(nodeName)
-        return nodeDef ? [nodeDef] : []
-      })
-      .slice(0, TOP_NODE_DEF_LIMIT)
+    placeSupersededBelowReplacements(
+      nodeFrequencyStore.nodeNamesByFrequency
+        .flatMap((nodeName) => {
+          const nodeDef = getNodeDefByName(nodeName)
+          return nodeDef ? [nodeDef] : []
+        })
+        .slice(0, TOP_NODE_DEF_LIMIT)
+    )
   )
 
   return {
