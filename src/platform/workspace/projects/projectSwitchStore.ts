@@ -27,6 +27,19 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     }
   }
 
+  async function holdBlankTab(): Promise<ComfyWorkflow | null> {
+    await workflowService.loadBlankWorkflow()
+    return workflowStore.activeWorkflow
+  }
+
+  async function closeTabs(workflows: ComfyWorkflow[]): Promise<void> {
+    const open = workflows.filter(
+      (workflow) =>
+        workflowStore.isOpen(workflow) && !workflowStore.isActive(workflow)
+    )
+    await workflowService.closeWorkflows(open, { warnIfUnsaved: false })
+  }
+
   async function openTabStrip({ paths, activePath }: TabStrip) {
     const restorable = paths.filter(
       (path) => workflowStore.getWorkflowByPath(path) !== null
@@ -34,17 +47,9 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     const first = workflowStore.getWorkflowByPath(
       activePath ?? restorable.at(0) ?? ''
     )
-    if (first) await workflowService.openWorkflow(first)
-    else await workflowService.loadBlankWorkflow()
+    if (!first || !(await workflowService.openWorkflow(first))) return false
     workflowStore.openWorkflowsInBackground({ left: restorable })
-  }
-
-  async function closeLeftBehind(leaving: ComfyWorkflow[]): Promise<void> {
-    const leftBehind = leaving.filter(
-      (workflow) =>
-        workflowStore.isOpen(workflow) && !workflowStore.isActive(workflow)
-    )
-    await workflowService.closeWorkflows(leftBehind, { warnIfUnsaved: false })
+    return true
   }
 
   /** Makes a project active, keeping each project's open tabs; false if the user stayed. */
@@ -64,11 +69,13 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       tabStrips.set(from.id, currentTabStrip())
       projectsStore.select(to.id)
       await workflowStore.syncWorkflows()
-      const arriving = tabStrips.get(to.id) ?? { paths: [] }
-      await openTabStrip(arriving)
-      await closeLeftBehind(
-        leaving.filter(({ path }) => !arriving.paths.includes(path))
+      const holding = await holdBlankTab()
+      await closeTabs(leaving)
+      if (
+        (await openTabStrip(tabStrips.get(to.id) ?? { paths: [] })) &&
+        holding
       )
+        await closeTabs([holding])
       return true
     } finally {
       isSwitching.value = false

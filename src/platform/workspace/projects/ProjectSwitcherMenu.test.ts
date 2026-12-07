@@ -1,6 +1,9 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+
+import Menu from '@comfyorg/design-system/menu/Menu'
 
 import { i18n } from '@/i18n'
 import { listProjectsAtLimit } from '@/platform/workspace/api/__fixtures__/projects'
@@ -8,55 +11,84 @@ import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMe
 
 const projects = listProjectsAtLimit.projects
 
-function renderMenu(activeProjectId = 'proj-studio') {
-  const user = userEvent.setup()
-  const { emitted } = render(ProjectSwitcherMenu, {
-    props: { projects, activeProjectId },
-    global: { plugins: [i18n] }
-  })
-  return { user, emitted }
+async function renderMenu(activeProjectId = 'proj-studio') {
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  const onSelect = vi.fn()
+  render(
+    () =>
+      h(
+        Menu,
+        { open: true, modal: false },
+        {
+          trigger: () => h('button', 'Open'),
+          default: () =>
+            h(ProjectSwitcherMenu, { projects, activeProjectId, onSelect })
+        }
+      ),
+    { global: { plugins: [i18n] } }
+  )
+  await screen.findByRole('textbox')
+  return { user, onSelect }
 }
 
 describe('ProjectSwitcherMenu', () => {
-  it('names the default project "Project" and marks it Default', () => {
-    renderMenu()
+  it('names the default project "Project" and marks it Default', async () => {
+    await renderMenu()
 
-    const defaultRow = screen.getByRole('button', { name: /^Project/ })
-    expect(defaultRow).toHaveTextContent('ProjectDefault')
-    expect(screen.queryByRole('button', { name: /Default$/ })).toBe(defaultRow)
+    expect(
+      screen.getByRole('menuitemradio', { name: /^Project/ })
+    ).toHaveTextContent('ProjectDefault')
+    expect(
+      screen.getByRole('menuitemradio', { name: /^Studio/ })
+    ).not.toHaveTextContent('Default')
   })
 
-  it('marks only the active project as current', () => {
-    renderMenu()
+  it('checks only the active project', async () => {
+    await renderMenu()
 
-    expect(screen.getByRole('button', { current: true })).toHaveTextContent(
-      'Studio'
-    )
+    expect(
+      screen.getByRole('menuitemradio', { checked: true })
+    ).toHaveTextContent('Studio')
+    expect(
+      screen.getAllByRole('menuitemradio', { checked: false })
+    ).toHaveLength(2)
   })
 
   it('narrows the list to projects that match the search', async () => {
-    const { user } = renderMenu()
+    const { user } = await renderMenu()
 
     await user.type(screen.getByRole('textbox'), 'arch')
 
     expect(
-      screen.getAllByRole('button').map((row) => row.textContent.trim())
+      screen.getAllByRole('menuitemradio').map((row) => row.textContent.trim())
     ).toEqual(['Archived campaign'])
   })
 
   it('says when no project matches the search', async () => {
-    const { user } = renderMenu()
+    const { user } = await renderMenu()
 
     await user.type(screen.getByRole('textbox'), 'zzz')
 
     expect(screen.getByText('No projects match “zzz”.')).toBeInTheDocument()
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument()
   })
 
   it('asks for the project the user picks', async () => {
-    const { user, emitted } = renderMenu()
+    const { user, onSelect } = await renderMenu()
 
-    await user.click(screen.getByRole('button', { name: /^Project/ }))
+    await user.click(screen.getByRole('menuitemradio', { name: /^Project/ }))
 
-    expect(emitted('select')).toEqual([['proj-default']])
+    expect(onSelect).toHaveBeenCalledWith('proj-default')
+  })
+
+  it('moves from the search to the projects with the arrow keys', async () => {
+    const { user } = await renderMenu()
+
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('{ArrowDown}')
+
+    expect(
+      screen.getByRole('menuitemradio', { name: /^Project/ })
+    ).toHaveFocus()
   })
 })

@@ -3,7 +3,10 @@ import { union } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  currentProjectId,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -16,16 +19,23 @@ vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
-const BLANK = 'workflows/Unsaved Workflow.json'
-
 const tabs = {
   open: [] as string[],
   active: undefined as string | undefined,
-  files: new Set<string>()
+  files: new Set<string>(),
+  loadedFrom: new Map<string, string>(),
+  blanks: 0
+}
+
+function isBlank(path: string) {
+  return path.startsWith('workflows/Unsaved Workflow')
 }
 
 function workflowAt(path: string) {
-  return fromPartial<LoadedComfyWorkflow>({ path })
+  return fromPartial<LoadedComfyWorkflow>({
+    path,
+    isTemporary: isBlank(path)
+  })
 }
 
 function showTabs() {
@@ -36,6 +46,8 @@ function showTabs() {
 }
 
 function activate(path: string) {
+  if (!tabs.loadedFrom.has(path))
+    tabs.loadedFrom.set(path, currentProjectId() ?? 'proj-default')
   if (!tabs.open.includes(path)) tabs.open.push(path)
   tabs.active = path
   showTabs()
@@ -43,9 +55,15 @@ function activate(path: string) {
 
 function openTabs(paths: string[], active: string) {
   paths.forEach((path) => tabs.files.add(path))
-  tabs.open = [...paths]
-  tabs.active = active
-  showTabs()
+  tabs.open = []
+  paths.forEach(activate)
+  activate(active)
+}
+
+function close(path: string) {
+  tabs.open = tabs.open.filter((open) => open !== path)
+  tabs.loadedFrom.delete(path)
+  if (isBlank(path)) tabs.files.delete(path)
 }
 
 function fakeWorkflowTabs() {
@@ -74,14 +92,14 @@ function fakeWorkflowTabs() {
     }
   )
   vi.mocked(workflowService.loadBlankWorkflow).mockImplementation(async () => {
-    tabs.files.add(BLANK)
-    activate(BLANK)
+    const path = `workflows/Unsaved Workflow (${++tabs.blanks}).json`
+    tabs.files.add(path)
+    activate(path)
     return true
   })
   vi.mocked(workflowService.closeWorkflows).mockImplementation(
     async (workflows) => {
-      const closing = workflows.map(({ path }) => path)
-      tabs.open = tabs.open.filter((path) => !closing.includes(path))
+      workflows.forEach(({ path }) => close(path))
       showTabs()
     }
   )
@@ -97,6 +115,7 @@ beforeEach(() => {
   vi.mocked(useFeatureFlags().flags).projectsEnabled = true
   vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
   tabs.files.clear()
+  tabs.loadedFrom.clear()
   fakeWorkflowTabs()
   openTabs(['workflows/a.json', 'workflows/b.json'], 'workflows/b.json')
 })
@@ -108,14 +127,15 @@ describe('useProjectSwitchStore', () => {
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
 
     expect(useProjectsStore().selectedProject?.id).toBe('proj-studio')
-    expect(tabs.open).toEqual([BLANK])
-    expect(tabs.active).toBe(BLANK)
+    expect(tabs.open).toHaveLength(1)
+    expect(tabs.active).toBe(tabs.open[0])
+    expect(isBlank(tabs.active ?? '')).toBe(true)
   })
 
   it('brings back the tabs of a project when the user returns to it', async () => {
     const projectSwitch = await loadedSwitch()
     await projectSwitch.switchTo('proj-studio')
-    openTabs([BLANK, 'workflows/studio.json'], 'workflows/studio.json')
+    openTabs(['workflows/studio.json'], 'workflows/studio.json')
 
     await projectSwitch.switchTo('proj-default')
 
@@ -124,8 +144,42 @@ describe('useProjectSwitchStore', () => {
 
     await projectSwitch.switchTo('proj-studio')
 
-    expect(tabs.open).toEqual([BLANK, 'workflows/studio.json'])
+    expect(tabs.open).toEqual(['workflows/studio.json'])
     expect(tabs.active).toBe('workflows/studio.json')
+  })
+
+  it('does not bring back a blank tab that closed on the switch', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+    tabs.files.add('workflows/studio.json')
+    activate('workflows/studio.json')
+
+    await projectSwitch.switchTo('proj-default')
+    await projectSwitch.switchTo('proj-studio')
+
+    expect(tabs.open).toEqual(['workflows/studio.json'])
+  })
+
+  it('reloads a file that both projects have from the project it returns to', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+    openTabs(['workflows/b.json'], 'workflows/b.json')
+    expect(tabs.loadedFrom.get('workflows/b.json')).toBe('proj-studio')
+
+    await projectSwitch.switchTo('proj-default')
+
+    expect(tabs.loadedFrom.get('workflows/b.json')).toBe('proj-default')
+  })
+
+  it('keeps a blank tab when the tab of the project fails to open', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(false)
+
+    await projectSwitch.switchTo('proj-default')
+
+    expect(tabs.open).toHaveLength(1)
+    expect(isBlank(tabs.active ?? '')).toBe(true)
   })
 
   it('stays in the project when the user cancels the unsaved-work prompt', async () => {

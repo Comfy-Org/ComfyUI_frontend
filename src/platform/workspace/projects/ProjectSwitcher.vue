@@ -4,8 +4,14 @@
     class="flex shrink-0 items-center gap-1 pl-1"
     data-testid="project-switcher"
   >
-    <PopoverRoot v-model:open="isOpen">
-      <PopoverTrigger as-child>
+    <Menu
+      v-model:open="isOpen"
+      :modal="false"
+      :side-offset="4"
+      class="w-64"
+      @open-auto-focus="focusSearch"
+    >
+      <template #trigger>
         <Button
           variant="textonly"
           size="unset"
@@ -32,32 +38,26 @@
             aria-hidden="true"
           />
         </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        :side-offset="4"
-        class="w-64 rounded-lg p-1"
-      >
-        <ProjectSwitcherMenu
-          :projects="projectsStore.projects"
-          :active-project-id="current.id"
-          :can-create="projectsStore.createEntry !== 'hidden'"
-          :disabled="projectSwitch.isSwitching"
-          @select="choose"
-          @create="create"
-        />
-      </PopoverContent>
-    </PopoverRoot>
+      </template>
+      <ProjectSwitcherMenu
+        ref="menu"
+        :projects="projectsStore.projects"
+        :active-project-id="current.id"
+        :can-create="projectsStore.createEntry !== 'hidden'"
+        :disabled="projectSwitch.isSwitching"
+        @select="choose"
+        @create="create"
+      />
+    </Menu>
     <div class="h-5 w-px bg-border/50" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
@@ -73,6 +73,7 @@ const { showCreateProjectDialog } = useProjectDialogs()
 const { flags } = useFeatureFlags()
 
 const isOpen = ref(false)
+const menu = useTemplateRef('menu')
 const current = computed(() =>
   flags.projectsEnabled ? projectsStore.selectedProject : undefined
 )
@@ -83,13 +84,16 @@ watch(
   { immediate: true }
 )
 
+function focusSearch(event: Event) {
+  event.preventDefault()
+  menu.value?.focusSearch()
+}
+
 async function choose(projectId: string) {
-  isOpen.value = false
   await projectSwitch.switchTo(projectId)
 }
 
 function create() {
-  isOpen.value = false
   void showCreateProjectDialog()
 }
 </script>
