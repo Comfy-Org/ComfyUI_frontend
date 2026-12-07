@@ -461,12 +461,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     viewDetails: () => void,
     step: CustomDeploymentFailedStep
   ) {
+    const failureKey = `${failed.buildId}/${failed.releaseId}`
     if (
       !failed.adopted &&
-      !trackedFailures.has(failed.buildId) &&
+      !trackedFailures.has(failureKey) &&
       trackBuildFailed(failed, step)
     )
-      trackedFailures.add(failed.buildId)
+      trackedFailures.add(failureKey)
     noticeBuildFailed(failed, id, failure, viewDetails)
   }
 
