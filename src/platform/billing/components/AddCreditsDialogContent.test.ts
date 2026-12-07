@@ -1094,6 +1094,19 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     expect(screen.queryByTestId('add-credits-dialog')).not.toBeInTheDocument()
   })
 
+  it('reopens Add credits when the plans dialog cannot open', async () => {
+    hoisted.planLine = 'no_plan'
+    hoisted.showSubscription.mockResolvedValueOnce(false)
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    const { user } = renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    await user.click(await screen.findByTestId('add-credits-choose-plan'))
+
+    await waitFor(() => expect(hoisted.reopenTopUp).toHaveBeenCalledOnce())
+  })
+
   it('does not count closing the dialog on the opened checkout as abandoning it', async () => {
     hoisted.createHostedCheckout.mockResolvedValue({
       url: CHECKOUT_URL,

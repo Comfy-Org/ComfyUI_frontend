@@ -412,9 +412,13 @@ function close() {
 async function choosePlan(): Promise<void> {
   close()
   await nextTick()
-  await useBillingDialogsAccess().showSubscriptionRequiredDialog({
+  const dialogs = useBillingDialogsAccess()
+  const opened = await dialogs.showSubscriptionRequiredDialog({
     reason: 'subscription_required'
   })
+  // The plans dialog reports its own failure; bring Add credits back so the user is not left with nothing.
+  if (!opened)
+    await dialogs.showTopUpCreditsDialog({ isInsufficientCredits, source })
 }
 
 function enterTopupJourney(): void {
