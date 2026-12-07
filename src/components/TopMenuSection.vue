@@ -298,6 +298,13 @@ const queueUIStore = useQueueUIStore()
 const { isOverlayExpanded: isQueueOverlayExpanded } = storeToRefs(queueUIStore)
 const { shouldShowRedDot: shouldShowConflictRedDot } =
   useConflictAcknowledgment()
+// Bounded below by the 152px top-menu width at 1100px (sidebar + properties +
+// agent open) and above by the 321px Pixel 5 mobile-empty-canvas golden.
+// Measured single-row docked action-bar widths (350-430px en, 479-519px ja,
+// 487-604px at 20px root font) all exceed 321px, so raising this past 320px
+// would wrap mobile baselines. Do not replace with a container query:
+// container-type makes this wrapper the containing block for the fixed,
+// undocked ComfyActionbar.
 const NARROW_TOP_MENU_MAX_WIDTH = 300
 const topMenuRef = ref<HTMLElement>()
 const topMenuWidth = ref(0)
