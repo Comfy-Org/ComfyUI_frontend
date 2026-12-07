@@ -3611,6 +3611,8 @@
         "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
         "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
         "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget.",
+        "batchQueued": "{queued} of {n} run queued. | {queued} of {n} runs queued.",
+        "batchNotRun": "{n} didn't run.",
         "owner": {
           "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. Raise the budget to run now, or wait until {resetDate}.",
           "user": "You've used your budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",

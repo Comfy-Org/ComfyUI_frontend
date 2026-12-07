@@ -21,6 +21,26 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
     })
   })
 
+  it.for([
+    [7, 10, "7 of 10 runs queued. 3 didn't run."],
+    [1, 2, "1 of 2 runs queued. 1 didn't run."]
+  ] as const)(
+    'puts how much of a batch ran above the refusal when %i of %i runs queued',
+    ([queued, requested, line]) => {
+      const partialBatchRefusal = {
+        ...budgetCapError,
+        batch_queued: queued,
+        batch_requested: requested
+      }
+      expect(
+        resolvePromptErrorMessage(partialBatchRefusal, { isCloud: true })
+          .displayMessage
+      ).toBe(
+        `${line}\nThis workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.`
+      )
+    }
+  )
+
   it('keeps the deployment sentence free of a reset date', () => {
     const deploymentCapError = { ...budgetCapError, budget_cap: 'deployment' }
     expect(
