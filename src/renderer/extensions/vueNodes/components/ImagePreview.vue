@@ -326,6 +326,7 @@ const {
   getDisplayImage,
   peekDisplayImage,
   reportNodeImage,
+  releaseNodeImage,
   imageSizeOf,
   rememberImageSize
 } = imagePreviewStore
@@ -404,23 +405,29 @@ const downscalablePixels = computed(() => {
 })
 const awaitingBudget = computed(() => {
   const pixels = downscalablePixels.value
+  if (nodeId === undefined || pixels === undefined || !fitsImageBudget(pixels))
+    return false
+  const registered = imagePreviewStore.nodeImages.get(nodeId)?.source
   return (
-    nodeId !== undefined &&
-    pixels !== undefined &&
-    fitsImageBudget(pixels) &&
+    (registered === undefined || registered === currentImageUrl.value) &&
     imagePreviewStore.budgetEvaluated.get(nodeId) !== currentImageUrl.value
   )
 })
+let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
   const source = currentImageUrl.value
   if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
-  if (!showFullResolution.value)
-    return awaitingBudget.value
-      ? undefined
-      : getDisplayImage(source, DISPLAY_MAX_EDGE)
-  return awaitingOriginal.value
-    ? peekDisplayImage(source, DISPLAY_MAX_EDGE)
-    : undefined
+  if (!showFullResolution.value) {
+    if (awaitingBudget.value && !peekDisplayImage(source, DISPLAY_MAX_EDGE))
+      return undefined
+    lastDisplayImage = await getDisplayImage(source, DISPLAY_MAX_EDGE)
+    return lastDisplayImage
+  }
+  if (!awaitingOriginal.value) return undefined
+  return (
+    (await peekDisplayImage(source, DISPLAY_MAX_EDGE)) ??
+    (lastDisplayImage?.source === source ? lastDisplayImage : undefined)
+  )
 })
 const currentDisplayImage = computed(() =>
   displayImage.value?.source === currentImageUrl.value
@@ -457,8 +464,8 @@ watch(
       : undefined,
   async (key) => {
     if (!key) return
-    await decodeImage(currentImageUrl.value)
-    if (showFullResolution.value && currentImageKey.value === key)
+    const decoded = await decodeImage(currentImageUrl.value)
+    if (decoded && showFullResolution.value && currentImageKey.value === key)
       loadedOriginal.value = key
   }
 )
@@ -469,13 +476,16 @@ watchEffect((onCleanup) => {
   const source = currentImageUrl.value
   if (id === undefined || pixels === undefined) return
   reportNodeImage(id, { source, pixels })
-  onCleanup(() => reportNodeImage(id, undefined))
+  onCleanup(() => releaseNodeImage(id, source))
 })
 
-async function decodeImage(url: string) {
+async function decodeImage(url: string): Promise<boolean> {
   const image = new Image()
   image.src = url
-  await image.decode().catch(() => undefined)
+  return image.decode().then(
+    () => true,
+    () => false
+  )
 }
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined

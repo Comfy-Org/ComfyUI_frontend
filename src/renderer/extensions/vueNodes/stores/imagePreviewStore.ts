@@ -132,9 +132,12 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     return cache.get(`${maxEdge}:${source}`)
   }
 
-  function reportNodeImage(nodeId: NodeId, image: NodeImage | undefined) {
-    if (image === undefined) nodeImages.delete(nodeId)
-    else nodeImages.set(nodeId, image)
+  function reportNodeImage(nodeId: NodeId, image: NodeImage) {
+    nodeImages.set(nodeId, image)
+  }
+
+  function releaseNodeImage(nodeId: NodeId, source: string) {
+    if (nodeImages.get(nodeId)?.source === source) nodeImages.delete(nodeId)
   }
 
   function imageSizeOf(url: string): ImageSize | undefined {
@@ -174,6 +177,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     peekDisplayImage,
     nodeImages,
     reportNodeImage,
+    releaseNodeImage,
     imageSizeOf,
     rememberImageSize,
     budgetEvaluated,
