@@ -5,86 +5,76 @@
       <DialogContent
         v-if="asset"
         maximized
-        class="gap-3 border-0 bg-charcoal-950 p-4 text-white"
+        class="flex-row gap-2 border-0 bg-charcoal-950 p-2 text-white"
         data-testid="asset-details-modal"
         @keydown="onKeydown"
       >
-        <header class="flex items-center gap-2">
-          <DialogTitle class="flex-1 truncate text-white">
-            {{ getAssetDisplayName(asset) }}
-          </DialogTitle>
-          <DialogClose>
-            <Button
-              size="icon"
-              variant="muted-textonly"
-              class="text-white"
-              :aria-label="$t('g.close')"
-            >
-              <i class="icon-[lucide--x]" />
-            </Button>
-          </DialogClose>
-        </header>
-
-        <div
-          class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full"
-          data-testid="asset-details-viewer"
-        >
-          <AssetDetailsImage
-            v-if="viewer === 'image'"
-            ref="zoomable"
-            :key="asset.id"
-            :src="resultItemUrl(result)"
-            :alt="getAssetDisplayName(asset)"
-          />
-          <AssetDetailsHdrPreview
-            v-else-if="viewer === 'hdr'"
-            ref="zoomable"
-            :key="asset.id"
-            :src="getAssetViewUrl(asset)"
-          />
-          <AssetDetails3dPreview
-            v-else-if="viewer === '3d'"
-            :key="asset.id"
-            :src="getAssetViewUrl(asset)"
-          />
-          <component
-            :is="resultViewer"
-            v-else-if="resultViewer"
-            :key="asset.id"
-            :result
-          />
-        </div>
-
-        <footer class="flex items-center gap-3">
-          <div class="shrink-0" :style="{ width: `${toolsWidth}px` }" />
-          <div class="flex min-w-0 flex-1 justify-center">
-            <AssetDetailsFilmstrip
-              :assets
-              :index
-              @select="emit('select', $event)"
+        <div class="flex min-w-0 flex-1 flex-col gap-3 px-4 pt-6 pb-3">
+          <div
+            class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full"
+            data-testid="asset-details-viewer"
+          >
+            <AssetDetailsImage
+              v-if="viewer === 'image'"
+              ref="zoomable"
+              :key="asset.id"
+              :src="resultItemUrl(result)"
+              :alt="getAssetDisplayName(asset)"
+            />
+            <AssetDetailsHdrPreview
+              v-else-if="viewer === 'hdr'"
+              ref="zoomable"
+              :key="asset.id"
+              :src="getAssetViewUrl(asset)"
+            />
+            <AssetDetails3dPreview
+              v-else-if="viewer === '3d'"
+              :key="asset.id"
+              :src="getAssetViewUrl(asset)"
+            />
+            <component
+              :is="resultViewer"
+              v-else-if="resultViewer"
+              :key="asset.id"
+              :result
             />
           </div>
-          <div ref="tools" class="flex shrink-0 justify-end gap-2">
-            <AssetDetailsToolSlot :shown="hasControls">
-              <Button
-                variant="secondary"
-                data-testid="asset-details-controls"
-                @click="emit('openControls', asset)"
-              >
-                <i class="icon-[lucide--sliders-horizontal]" />
-                {{ $t('assetDetails.controls') }}
-              </Button>
-            </AssetDetailsToolSlot>
-            <AssetDetailsToolSlot :shown="zoomShown">
-              <AssetDetailsZoomMenu
-                :scale="zoomable?.scale ?? null"
-                :disabled="!zoomable?.zoomReady"
-                @fit="zoomable?.fit()"
-                @zoom-to="zoomable?.zoomTo($event)"
+
+          <footer class="flex items-center gap-3">
+            <div class="shrink-0" :style="{ width: `${toolsWidth}px` }" />
+            <div class="flex min-w-0 flex-1 justify-center">
+              <AssetDetailsFilmstrip
+                :assets
+                :index
+                @select="emit('select', $event)"
               />
-            </AssetDetailsToolSlot>
-          </div>
-        </footer>
+            </div>
+            <div ref="tools" class="flex shrink-0 justify-end gap-2">
+              <AssetDetailsToolSlot :shown="hasControls">
+                <Button
+                  variant="secondary"
+                  data-testid="asset-details-controls"
+                  @click="emit('openControls', asset)"
+                >
+                  <i class="icon-[lucide--sliders-horizontal]" />
+                  {{ $t('assetDetails.controls') }}
+                </Button>
+              </AssetDetailsToolSlot>
+              <AssetDetailsToolSlot :shown="zoomShown">
+                <AssetDetailsZoomMenu
+                  :scale="zoomable?.scale ?? null"
+                  :disabled="!zoomable?.zoomReady"
+                  @fit="zoomable?.fit()"
+                  @zoom-to="zoomable?.zoomTo($event)"
+                />
+              </AssetDetailsToolSlot>
+            </div>
+          </footer>
+        </div>
+        <AssetDetailsInfoPanel
+          :asset
+          :loaded-image-size="zoomable?.naturalSize ?? undefined"
+        />
       </DialogContent>
     </DialogPortal>
   </Dialog>
@@ -95,11 +85,9 @@ import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { useElementSize } from '@vueuse/core'
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
@@ -108,6 +96,7 @@ import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
+import AssetDetailsInfoPanel from '@/platform/assets/components/details/AssetDetailsInfoPanel.vue'
 import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
 import AssetDetailsToolSlot from '@/platform/assets/components/details/AssetDetailsToolSlot.vue'
 import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDetailsZoomMenu.vue'

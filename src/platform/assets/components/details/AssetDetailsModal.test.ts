@@ -17,9 +17,28 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
+      sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
       g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
       assetDetails: {
+        assetDetails: 'Asset details',
         controls: 'Controls',
+        createdOn: 'Created {date}',
+        dateCreated: 'Date created',
+        details: 'Details',
+        duration: 'Duration',
+        fileFacts: 'File facts',
+        fps: '{fps} fps',
+        frameRate: 'Frame rate',
+        frames: 'Frames',
+        kind: {
+          audio: 'Audio',
+          file: 'File',
+          image: 'Image',
+          model: '3D model',
+          text: 'Text',
+          video: 'Video'
+        },
+        savedIn: 'Saved in',
         filmstrip: 'Assets in this list',
         fit: 'Fit',
         zoom: 'Zoom',
@@ -29,14 +48,15 @@ const i18n = createI18n({
   }
 })
 
-function asset(name: string): AssetItem {
+function asset(name: string, fields: Partial<AssetItem> = {}): AssetItem {
   return {
     id: name,
     name,
     tags: ['output'],
     preview_url: `/thumb/${name}`,
-    created_at: '2026-01-01T00:00:00Z',
-    updated_at: '2026-01-01T00:00:00Z'
+    created_at: '2026-01-01T12:00:00',
+    updated_at: '2026-01-01T12:00:00',
+    ...fields
   }
 }
 
@@ -202,5 +222,115 @@ describe('AssetDetailsModal', () => {
     expect(
       screen.queryByRole('button', { name: 'Controls' })
     ).not.toBeInTheDocument()
+  })
+
+  describe('info panel', () => {
+    function info() {
+      return within(screen.getByTestId('asset-details-info'))
+    }
+
+    function facts() {
+      return within(info().getByRole('list', { name: 'File facts' }))
+        .getAllByRole('listitem')
+        .map((fact) => fact.textContent.trim())
+    }
+
+    function rows() {
+      const terms = info().queryAllByRole('term')
+      const values = info().queryAllByRole('definition')
+      return terms.map((term, i) => [term.textContent, values[i].textContent])
+    }
+
+    /** Core sends UTC times without a zone, so the test's own zone must not matter. */
+    function utcNoon(second?: '2-digit') {
+      return new Intl.DateTimeFormat('en', {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        second
+      }).format(Date.UTC(2026, 0, 1, 12))
+    }
+
+    it('shows the kind, when it was made and the file facts', async () => {
+      const open = asset('photo.png', {
+        size: 2048,
+        metadata: { width: 1024, height: 768 }
+      })
+      await renderModal(open, [open])
+
+      expect(
+        info().getByText(`Image · Created ${utcNoon('2-digit')}`)
+      ).toBeVisible()
+      expect(facts()).toEqual(['PNG', '1024 × 768', '2 KB'])
+      expect(rows()).toEqual([['Date created', utcNoon()]])
+    })
+
+    it('reads the size from the loaded image when the record has none', async () => {
+      const open = asset('photo.png')
+      await renderModal(open, [open])
+      const picture = screen.getByTestId('asset-details-image')
+      Object.defineProperties(picture, {
+        naturalWidth: { value: 640 },
+        naturalHeight: { value: 480 }
+      })
+
+      await fireEvent.load(picture)
+
+      expect(facts()).toEqual(['PNG', '640 × 480'])
+    })
+
+    it('shows duration, frame rate and frame count for a video', async () => {
+      const open = asset('clip.mp4', {
+        metadata: { duration: 63, fps: 23.976, frame_count: 1510 }
+      })
+      await renderModal(open, [open])
+
+      expect(rows().slice(1)).toEqual([
+        ['Duration', '1:03'],
+        ['Frame rate', '23.98 fps'],
+        ['Frames', '1,510']
+      ])
+    })
+
+    it('leaves out what the asset does not have', async () => {
+      const open = asset('voice.flac', { size: 0 })
+      await renderModal(open, [open])
+
+      expect(facts()).toEqual(['FLAC'])
+      expect(rows()).toHaveLength(1)
+    })
+
+    it.for([
+      {
+        name: 'generated into the output root',
+        fields: { preview_url: '/view?filename=a.png' },
+        folder: 'output',
+        source: 'Generated'
+      },
+      {
+        name: 'generated into a subfolder',
+        fields: { preview_url: '/view?filename=a.png&subfolder=portraits' },
+        folder: 'output/portraits',
+        source: 'Generated'
+      },
+      {
+        name: 'imported',
+        fields: { tags: ['input'] },
+        folder: 'input',
+        source: 'Imported'
+      }
+    ])(
+      'says where an asset $name is saved',
+      async ({ fields, folder, source }) => {
+        const open = asset('a.png', fields)
+        await renderModal(open, [open])
+        const savedIn = within(info().getByRole('region', { name: 'Saved in' }))
+
+        expect(savedIn.getByText(folder)).toBeVisible()
+        expect(savedIn.getByText(source)).toBeVisible()
+      }
+    )
   })
 })

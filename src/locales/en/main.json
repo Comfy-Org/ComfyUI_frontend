@@ -5348,9 +5348,27 @@
     }
   },
   "assetDetails": {
+    "assetDetails": "Asset details",
     "controls": "Controls",
+    "createdOn": "Created {date}",
+    "dateCreated": "Date created",
+    "details": "Details",
+    "duration": "Duration",
+    "fileFacts": "File facts",
     "filmstrip": "Assets in this list",
     "fit": "Fit",
+    "fps": "{fps} fps",
+    "frameRate": "Frame rate",
+    "frames": "Frames",
+    "kind": {
+      "audio": "Audio",
+      "file": "File",
+      "image": "Image",
+      "model": "3D model",
+      "text": "Text",
+      "video": "Video"
+    },
+    "savedIn": "Saved in",
     "zoom": "Zoom",
     "zoomLevel": "Zoom: {level}"
   },

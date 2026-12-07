@@ -82,6 +82,7 @@ function onLoad(event: Event) {
 }
 
 defineExpose({
+  naturalSize,
   zoomAvailable: computed(() => !failed.value),
   zoomReady: computed(() => zoom.view.value !== null),
   fitted: zoom.fitted,
