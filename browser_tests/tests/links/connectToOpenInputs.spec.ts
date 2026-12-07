@@ -25,7 +25,7 @@ for (const { renderer, tag } of [
         )
 
       const vaeLoader =
-        await test.step('Add a Load VAE node from the search box', () =>
+        await test.step('Add Load VAE from the search box', () =>
           comfyPage.searchBoxV2.addNodeAndGetId('Load VAE', {
             position: { x: 150, y: 300 }
           }))
@@ -38,7 +38,7 @@ for (const { renderer, tag } of [
 
       const undoStepsBefore = await comfyPage.workflow.getUndoQueueSize()
 
-      await test.step('Connect to 3 Open Inputs links its VAE to every encoder', async () => {
+      await test.step('Connect to 3 Open Inputs links the VAE to every VAE Encode', async () => {
         await linkVisibility.openSlotMenu(toNodeId(vaeLoader), 'output', 'VAE')
         await linkVisibility.chooseMenuPath('Connect to 3 Open Inputs')
         await expect
@@ -49,16 +49,72 @@ for (const { renderer, tag } of [
           .toBe((undoStepsBefore ?? 0) + 1)
       })
 
-      await test.step('One undo disconnects every encoder', async () => {
+      await test.step('One undo removes all three links', async () => {
         await comfyPage.keyboard.undo()
         await expect.poll(vaeInputs).toEqual([undefined, undefined, undefined])
       })
 
-      await test.step('Redo connects them again', async () => {
+      await test.step('Redo brings them back', async () => {
         await comfyPage.keyboard.redo()
         await expect
           .poll(vaeInputs)
           .toEqual([fromVaeLoader, fromVaeLoader, fromVaeLoader])
+      })
+    }
+  )
+
+  test(
+    `connects a named Load VAE output to every VAE Encode missing a VAE as hidden getters in ${renderer}`,
+    { tag },
+    async ({ comfyPage, linkVisibility }) => {
+      await comfyPage.workflow.loadWorkflow('links/vae_encode_open_inputs')
+
+      const vaeInputs = () =>
+        Promise.all(
+          encoders.map((encoder) => linkVisibility.getLinkInto(encoder, 'vae'))
+        )
+
+      const vaeLoader =
+        await test.step('Add Load VAE from the search box', () =>
+          comfyPage.searchBoxV2.addNodeAndGetId('Load VAE', {
+            position: { x: 150, y: 300 }
+          }))
+
+      const vaeGetter = {
+        originId: vaeLoader,
+        originSlot: 0,
+        presentation: { hidden: true, label: 'sdxl vae' }
+      }
+
+      await test.step('Name Output on the VAE output names it sdxl vae', async () => {
+        await linkVisibility.nameOutput(toNodeId(vaeLoader), 'VAE', 'sdxl vae')
+        await expect
+          .poll(() => linkVisibility.getOutputNames(toNodeId(vaeLoader)))
+          .toEqual({ VAE: [{ name: 'sdxl vae', label: 'sdxl vae' }] })
+      })
+
+      const undoStepsBefore = await comfyPage.workflow.getUndoQueueSize()
+
+      await test.step('Connect to 3 Open Inputs adds a hidden sdxl vae getter to every VAE Encode', async () => {
+        await linkVisibility.openSlotMenu(toNodeId(vaeLoader), 'output', 'VAE')
+        await linkVisibility.chooseMenuPath('Connect to 3 Open Inputs')
+        await expect.poll(vaeInputs).toEqual([vaeGetter, vaeGetter, vaeGetter])
+        await expect
+          .poll(() => comfyPage.workflow.getUndoQueueSize())
+          .toBe((undoStepsBefore ?? 0) + 1)
+      })
+
+      await test.step('One undo removes the getters and keeps the name', async () => {
+        await comfyPage.keyboard.undo()
+        await expect.poll(vaeInputs).toEqual([undefined, undefined, undefined])
+        await expect
+          .poll(() => linkVisibility.getOutputNames(toNodeId(vaeLoader)))
+          .toEqual({ VAE: [{ name: 'sdxl vae', label: 'sdxl vae' }] })
+      })
+
+      await test.step('Redo brings the getters back', async () => {
+        await comfyPage.keyboard.redo()
+        await expect.poll(vaeInputs).toEqual([vaeGetter, vaeGetter, vaeGetter])
       })
     }
   )
