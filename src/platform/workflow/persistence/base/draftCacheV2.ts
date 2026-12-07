@@ -45,18 +45,12 @@ export function adoptContendedSlot(
   const storedOwner = storedByKey[storedKey]
   const cachedKey = resolveDraftKey(cached, path)
   if (storedOwner?.path === path && storedKey !== cachedKey) {
-    const replacement = storedByKey[cachedKey]
-    const index = replacement
-      ? {
-          ...cached,
-          order: cached.order.includes(cachedKey)
-            ? cached.order
-            : [...cached.order, cachedKey],
-          entries: { ...cached.entries, [cachedKey]: replacement }
-        }
-      : cached.entries[cachedKey]?.path === path
-        ? removeKeys(cached, [cachedKey])
-        : cached
+    const index = reconcilePreviousSlot(
+      cached,
+      cachedKey,
+      path,
+      storedByKey[cachedKey]
+    )
     return {
       ...index,
       order: touchOrder(index.order, storedKey),
@@ -71,14 +65,34 @@ export function adoptContendedSlot(
     const owner = storedByKey[draftKey]
     if (!owner || owner.path === path) return index
 
-    index = {
-      v: 2,
-      updatedAt: Date.now(),
-      order: index.order.includes(draftKey)
-        ? index.order
-        : [...index.order, draftKey],
-      entries: { ...index.entries, [draftKey]: owner }
-    }
+    index = retainSlotOwner(
+      { ...index, updatedAt: Date.now() },
+      draftKey,
+      owner
+    )
+  }
+}
+
+function reconcilePreviousSlot(
+  index: DraftIndexV2,
+  key: string,
+  path: string,
+  owner: DraftEntryMeta | undefined
+): DraftIndexV2 {
+  if (owner) return retainSlotOwner(index, key, owner)
+  if (index.entries[key]?.path === path) return removeKeys(index, [key])
+  return index
+}
+
+function retainSlotOwner(
+  index: DraftIndexV2,
+  key: string,
+  owner: DraftEntryMeta
+): DraftIndexV2 {
+  return {
+    ...index,
+    order: index.order.includes(key) ? index.order : [...index.order, key],
+    entries: { ...index.entries, [key]: owner }
   }
 }
 

@@ -165,6 +165,29 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
+  function buildDraftPayload(
+    workspaceId: string,
+    path: string,
+    draftId: string,
+    data: string,
+    updatedAt: number,
+    protect: boolean,
+    previousPayload: DraftPayloadV2 | null
+  ): DraftPayloadV2 {
+    const lineage =
+      lineageByDraft.get(draftId) ??
+      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
+      previousPayload?.lineage
+    return {
+      data,
+      updatedAt,
+      ...(lineage && { lineage }),
+      ...((protect || previousPayload?.protectedFromEviction) && {
+        protectedFromEviction: true
+      })
+    }
+  }
+
   function saveDraft(
     path: string,
     data: string,
@@ -186,18 +209,15 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       rekeyLineage(workspaceId, resolveDraftKey(cached, path), draftKey)
     const draftId = lineageKey(workspaceId, draftKey)
     const previousPayload = readPayload(workspaceId, draftKey)
-    const lineage =
-      lineageByDraft.get(draftId) ??
-      pendingLineageByPath.get(lineageKey(workspaceId, path)) ??
-      previousPayload?.lineage
-    const payload: DraftPayloadV2 = {
+    const payload = buildDraftPayload(
+      workspaceId,
+      path,
+      draftId,
       data,
       updatedAt,
-      ...(lineage && { lineage }),
-      ...((!evict || previousPayload?.protectedFromEviction) && {
-        protectedFromEviction: true
-      })
-    }
+      !evict,
+      previousPayload
+    )
 
     let baseIndex = index
     let evictedDrafts = 0
