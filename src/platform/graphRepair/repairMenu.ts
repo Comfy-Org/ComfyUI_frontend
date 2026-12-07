@@ -8,6 +8,7 @@ import {
   canvasRerouteRepair,
   nodeRerouteRepair
 } from '@/platform/graphRepair/rerouteNodeRepair'
+import { canvasSetGetRepair } from '@/platform/graphRepair/setGetRepair'
 
 /** An eligible repair action for one menu invocation. */
 export interface RepairMenuItem {
@@ -36,7 +37,10 @@ export function getNodeRepairItems(
 export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly) return []
-  return compact([canvasRerouteRepair(graph)])
+  return compact([
+    canvasRerouteRepair(graph),
+    canvasSetGetRepair(canvas, graph)
+  ])
 }
 
 /** A divider, a Repair heading and the items for a LiteGraph menu; empty when there is nothing to repair. */

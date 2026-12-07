@@ -77,6 +77,10 @@ for (const { renderer, tag } of [
 
       await test.step('Converting replaces each pair with named links from the source output', async () => {
         await openCanvasMenu()
+        await softExpect(
+          comfyPage.contextMenu.menuItem('Repair'),
+          'the entry sits in the Repair section'
+        ).toBeVisible()
         await convertEntry.click()
         await expect
           .poll(setGetNodes, {

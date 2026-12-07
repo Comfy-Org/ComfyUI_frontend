@@ -811,7 +811,6 @@
     "Edit Subgraph Widgets": "Edit Subgraph Widgets",
     "Convert to Subgraph": "Convert to Subgraph",
     "Convert to Named Links": "Convert to Named Links",
-    "Convert Set/Get Nodes to Named Links": "Convert Set/Get Nodes to Named Links",
     "Align Selected To": "Align Selected To",
     "Distribute Nodes": "Distribute Nodes",
     "Remove Bypass": "Remove Bypass",
@@ -5734,6 +5733,9 @@
       "description": "This workflow uses custom nodes you haven't installed yet.",
       "replacementInstruction": "Install these nodes to run this workflow, or replace them with installed alternatives. Missing nodes are highlighted in red on the canvas."
     }
+  },
+  "setGetConversion": {
+    "convertAll": "Convert Set/Get Nodes to Named Links"
   },
   "rerouteConversion": {
     "title": "Reroute nodes",
