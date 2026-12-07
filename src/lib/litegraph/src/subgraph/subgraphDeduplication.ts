@@ -225,6 +225,13 @@ function deduplicateClonedSubgraphNodeIds(
 ): void {
   const usedNodeIdKeys = new Set(reservedNodeIdKeys)
   const usedNodeIds = collectNumericNodeIds(reservedNodeIdKeys)
+  // Wrapped sequential allocation must skip IDs owned by nodes we haven't visited yet.
+  for (const subgraph of clonedSubgraphs) {
+    for (const node of subgraph.nodes ?? []) {
+      const numericId = numericSerializedNodeId(node.id)
+      if (numericId !== null) usedNodeIds.add(numericId)
+    }
+  }
   const subgraphIdSet = new Set(clonedSubgraphs.map((sg) => sg.id))
   const remapBySubgraph = new Map<string, Map<NodeId, SerializedNodeId>>()
 
@@ -315,7 +322,6 @@ function remapNodeIds(
     } else {
       usedNodeIdKeys.add(key)
       if (numericId !== null) {
-        usedNodeIds.add(numericId)
         observeNodeId(state, toNodeId(numericId))
       }
     }
