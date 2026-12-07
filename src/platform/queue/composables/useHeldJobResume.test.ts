@@ -218,15 +218,18 @@ describe('useHeldJobResume', () => {
 
     await resumeJobs(['held-1'], 'row')
 
-    expect(showOwnerBudgetRefusalDialog).toHaveBeenCalledWith({
-      reason: 'workspace_cap_exceeded',
-      cap: 'workspace',
-      scopeKind: 'workspace',
-      spentCredits: 5000,
-      limitCredits: 5000,
-      resetsAt: '2027-01-01T12:00:00Z',
-      otherBudgets: []
-    })
+    expect(showOwnerBudgetRefusalDialog).toHaveBeenCalledWith(
+      {
+        reason: 'workspace_cap_exceeded',
+        cap: 'workspace',
+        scopeKind: 'workspace',
+        spentCredits: 5000,
+        limitCredits: 5000,
+        resetsAt: '2027-01-01T12:00:00Z',
+        otherBudgets: []
+      },
+      { heldJob: true }
+    )
     expect(useToast().toasts).toEqual([])
   })
 
