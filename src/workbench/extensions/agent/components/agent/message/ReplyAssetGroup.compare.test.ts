@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { i18n } from '@/i18n'
+import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession'
 import { api } from '@/scripts/api'
 import {
   AGENT_TURN_COMPARE_PAIRS,
@@ -18,6 +22,7 @@ import ReplyAssetGroup from './ReplyAssetGroup.vue'
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
+vi.mock(import('@/platform/workspace/ports/workspaceSession'), { spy: true })
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: vi.fn()
 }))
@@ -104,6 +109,49 @@ describe('ReplyAssetGroup compare pairs', () => {
     )
     expect(screen.getAllByTestId('reply-image-preview')).toHaveLength(1)
   })
+
+  it.for([
+    { type: 'team', explicitScope: true, compares: true },
+    { type: 'team', explicitScope: false, compares: false },
+    { type: 'personal', explicitScope: false, compares: true }
+  ] as const)(
+    'renders the comparison according to $type workspace policy (explicit scope: $explicitScope)',
+    ({ type, explicitScope, compares }) => {
+      vi.mocked(useWorkspaceSession).mockReturnValue(
+        fromPartial<ReturnType<typeof useWorkspaceSession>>({
+          currentWorkspace: {
+            id: 'ws-7',
+            name: 'Workspace',
+            type,
+            role: 'owner'
+          }
+        })
+      )
+      onTestFinished(
+        provideWebSessionRequests(
+          fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' })
+        )
+      )
+      const result = explicitScope
+        ? asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7')
+        : upscaled
+
+      renderGroup([result], { pairs: [pair] })
+
+      if (compares) {
+        expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
+          'src',
+          '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7'
+        )
+      } else {
+        expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+        expect(screen.getByTestId('reply-image-preview')).toHaveAttribute(
+          'src',
+          upscaled.url
+        )
+      }
+    }
+  )
 
   it('renders exactly as today when the turn declared no pairs', () => {
     const fetchApi = vi.spyOn(api, 'fetchApi')
