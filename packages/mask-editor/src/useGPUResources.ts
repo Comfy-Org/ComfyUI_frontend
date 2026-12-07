@@ -45,7 +45,8 @@ export function useGPUResources() {
 
   const isRecreatingTextures = ref(false)
 
-  let isReadbackInFlight = false
+  let readbackQueue: Promise<unknown> = Promise.resolve()
+  let pendingReadbacks = 0
   let hasPendingMaskColorSync = false
 
   // ── Watchers ────────────────────────────────────────────────────────────────
@@ -68,7 +69,7 @@ export function useGPUResources() {
     () => store.maskColorSyncTrigger,
     async () => {
       if (isSavingHistory.value) return
-      if (isReadbackInFlight) {
+      if (pendingReadbacks > 0) {
         hasPendingMaskColorSync = true
         return
       }
@@ -427,10 +428,30 @@ export function useGPUResources() {
     /* c8 ignore stop */
   }
 
-  async function copyGpuToCanvas(): Promise<{
-    maskData: ImageData
-    rgbData: ImageData
-  }> {
+  type ReadbackResult = { maskData: ImageData; rgbData: ImageData }
+
+  // Readbacks share one set of staging buffers, so they run one at a time.
+  // A recolour requested while any readback is pending is applied once, after
+  // the last one settles (also when it fails), so the upload sees every stroke
+  // that was committed in the meantime.
+  function copyGpuToCanvas(): Promise<ReadbackResult> {
+    const rect = dirtyRect.value
+    pendingReadbacks++
+    const result = readbackQueue.then(() => readbackToCanvas(rect))
+    readbackQueue = result.catch(() => {})
+    return result.finally(async () => {
+      pendingReadbacks--
+      if (pendingReadbacks > 0 || !hasPendingMaskColorSync) return
+      hasPendingMaskColorSync = false
+      try {
+        await syncGPUFromCanvas()
+      } catch (error) {
+        console.warn('Failed to re-upload mask colour after readback:', error)
+      }
+    })
+  }
+
+  async function readbackToCanvas(rect: DirtyRect): Promise<ReadbackResult> {
     if (
       !device ||
       !maskTexture ||
@@ -469,15 +490,10 @@ export function useGPUResources() {
     )
     device.queue.submit([encoder.finish()])
 
-    isReadbackInFlight = true
-    try {
-      await Promise.all([
-        readbackStagingMask!.mapAsync(GPUMapMode.READ),
-        readbackStagingRgb!.mapAsync(GPUMapMode.READ)
-      ])
-    } finally {
-      isReadbackInFlight = false
-    }
+    await Promise.all([
+      readbackStagingMask!.mapAsync(GPUMapMode.READ),
+      readbackStagingRgb!.mapAsync(GPUMapMode.READ)
+    ])
 
     const maskDataArr = new Uint8ClampedArray(
       readbackStagingMask!.getMappedRange().slice(0)
@@ -499,14 +515,9 @@ export function useGPUResources() {
     const maskImageData = new ImageData(maskDataArr, width, height)
     const rgbImageData = new ImageData(rgbDataArr, width, height)
 
-    const { dx, dy, dw, dh } = clampDirtyRect(dirtyRect.value, width, height)
+    const { dx, dy, dw, dh } = clampDirtyRect(rect, width, height)
     store.maskCtx.putImageData(maskImageData, 0, 0, dx, dy, dw, dh)
     store.rgbCtx.putImageData(rgbImageData, 0, 0, dx, dy, dw, dh)
-
-    if (hasPendingMaskColorSync) {
-      hasPendingMaskColorSync = false
-      await syncGPUFromCanvas()
-    }
 
     return { maskData: maskImageData, rgbData: rgbImageData }
     /* c8 ignore stop */

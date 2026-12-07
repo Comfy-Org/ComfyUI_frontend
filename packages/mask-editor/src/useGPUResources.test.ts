@@ -313,7 +313,9 @@ type MaskTextureWrite = {
 }
 
 async function uploadInitialMask(alpha: number): Promise<{
+  failReadback: () => void
   finishReadback: () => void
+  mapCalls: () => number
   maskPixels: Uint8ClampedArray
   maskTexture: object
   resources: ReturnType<typeof setup>
@@ -349,15 +351,27 @@ async function uploadInitialMask(alpha: number): Promise<{
   const writes: MaskTextureWrite[] = []
   const maskTexture = { createView: vi.fn(), destroy: vi.fn() }
   const rgbTexture = { createView: vi.fn(), destroy: vi.fn() }
-  let finishReadback = () => {}
-  const readbackFinished = new Promise<void>((resolve) => {
-    finishReadback = resolve
-  })
+  const pendingMaps: {
+    reject: (reason: Error) => void
+    resolve: () => void
+  }[] = []
+  let mapCallCount = 0
+  const settleMaps = (settle: (map: (typeof pendingMaps)[number]) => void) =>
+    pendingMaps.splice(0).forEach(settle)
+  const finishReadback = () => settleMaps((map) => map.resolve())
+  const failReadback = () =>
+    settleMaps((map) => map.reject(new Error('mapAsync failed')))
   const device = {
     createBuffer: vi.fn(() => ({
       destroy: vi.fn(),
       getMappedRange: vi.fn(() => filledMaskPixels(0, 0, 0, 255).buffer),
-      mapAsync: vi.fn(() => readbackFinished),
+      mapAsync: vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            mapCallCount++
+            pendingMaps.push({ reject, resolve })
+          })
+      ),
       unmap: vi.fn()
     })),
     createCommandEncoder: vi.fn(() => ({
@@ -406,7 +420,15 @@ async function uploadInitialMask(alpha: number): Promise<{
 
   const resources = setup()
   await resources.initGPUResources()
-  return { finishReadback, maskPixels, maskTexture, resources, writes }
+  return {
+    failReadback,
+    finishReadback,
+    mapCalls: () => mapCallCount,
+    maskPixels,
+    maskTexture,
+    resources,
+    writes
+  }
 }
 
 function maskUploads(
@@ -486,5 +508,66 @@ describe('mask blend GPU texture', () => {
     expect(Array.from(maskData.data)).toEqual(white)
     expect(Array.from(maskPixels)).toEqual(white)
     expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(white)
+  })
+
+  it('applies a deferred recolour even when the GPU readback fails', async () => {
+    const { failReadback, maskPixels, maskTexture, resources, writes } =
+      await uploadInitialMask(255)
+    const uploadsBefore = maskUploads(writes, maskTexture).length
+
+    const readback = resources.copyGpuToCanvas()
+    const outcome = readback.then(
+      () => 'resolved',
+      (error: Error) => error.message
+    )
+    mockStore.maskBlendMode = MaskBlendMode.White
+    await useCanvasManager().updateMaskColor()
+    await nextTick()
+    expect(maskUploads(writes, maskTexture)).toHaveLength(uploadsBefore)
+
+    failReadback()
+
+    expect(await outcome).toBe('mapAsync failed')
+    const uploaded = maskUploads(writes, maskTexture)
+    expect(uploaded).toHaveLength(uploadsBefore + 1)
+    expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(
+      Array.from(maskPixels)
+    )
+  })
+
+  it('runs overlapping readbacks one at a time and uploads the recolour once after the last', async () => {
+    const {
+      finishReadback,
+      mapCalls,
+      maskPixels,
+      maskTexture,
+      resources,
+      writes
+    } = await uploadInitialMask(255)
+    const uploadsBefore = maskUploads(writes, maskTexture).length
+
+    const first = resources.copyGpuToCanvas()
+    const second = resources.copyGpuToCanvas()
+    await nextTick()
+    expect(mapCalls()).toBe(2)
+
+    mockStore.maskBlendMode = MaskBlendMode.White
+    await useCanvasManager().updateMaskColor()
+    await nextTick()
+
+    finishReadback()
+    await first
+    await nextTick()
+    expect(mapCalls()).toBe(4)
+    expect(maskUploads(writes, maskTexture)).toHaveLength(uploadsBefore)
+
+    finishReadback()
+    await second
+
+    const uploaded = maskUploads(writes, maskTexture)
+    expect(uploaded).toHaveLength(uploadsBefore + 1)
+    expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(
+      Array.from(maskPixels)
+    )
   })
 })
