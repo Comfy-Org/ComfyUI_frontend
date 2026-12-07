@@ -19,6 +19,7 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import {
   trackDeploymentCreateClicked,
   trackDeploymentDialogOpened,
+  trackBuildFailed,
   trackDeploymentSwitchClicked
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
@@ -449,6 +450,19 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return listedWithTone(current, 'failed')
   }
 
+  function tellFailed(
+    failed: FollowedBuild,
+    id: ToastId,
+    failure: { failed: 'build-failed' | 'deploy-failed'; reason: string },
+    viewDetails: () => void
+  ) {
+    trackBuildFailed(
+      failed,
+      failure.failed === 'build-failed' ? 'build' : 'deploy'
+    )
+    noticeBuildFailed(failed, id, failure, viewDetails)
+  }
+
   function tellListedFailure(failed: FollowedBuild, id: ToastId) {
     markTold(failed)
     const message = {
@@ -459,7 +473,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     reportFailure(failed, message)
     reflectInBuildModels(failed, message)
-    noticeBuildFailed(
+    tellFailed(
       failed,
       id,
       { failed: message.type, reason: message.reason },
@@ -474,7 +488,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       releaseId: stale.releaseId,
       reason: ''
     })
-    noticeBuildFailed(
+    tellFailed(
       stale,
       id,
       { failed: 'build-failed', reason: '' },
@@ -996,7 +1010,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type !== 'build-failed' && message.type !== 'deploy-failed')
       return
     if (current.stage !== 'failed') reportFailure(next, message)
-    noticeBuildFailed(
+    tellFailed(
       next,
       id,
       { failed: message.type, reason: message.reason },

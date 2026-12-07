@@ -1,6 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   CustomDeploymentEntry,
+  CustomDeploymentFailedStep,
   CustomDeploymentLink,
   CustomDeploymentOfferBasis,
   CustomDeploymentOfferKind,
@@ -105,8 +106,32 @@ export function trackDeploymentSwitchClicked(
     name: 'platform:editor_deployment_switch_clicked',
     properties: {
       via,
+      to: deploymentId === null ? 'comfy_cloud' : 'deployment',
       deployment_id: deploymentId,
       workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
+    }
+  })
+}
+
+const failedReleases = new Set<string>()
+
+/** Sends Build failed once per release in this tab, when the editor tells the user a followed build or its deploy failed. */
+export function trackBuildFailed(
+  build: FollowedBuild,
+  failed: CustomDeploymentFailedStep
+) {
+  if (failedReleases.has(build.releaseId)) return
+  failedReleases.add(build.releaseId)
+  send({
+    name: 'platform:editor_build_failed',
+    properties: {
+      kind: build.kind,
+      failed,
+      workspace_id: build.workspaceId,
+      deployment_id: build.deploymentId,
+      release_id: build.releaseId,
+      build_id: build.buildId,
+      version: build.version
     }
   })
 }

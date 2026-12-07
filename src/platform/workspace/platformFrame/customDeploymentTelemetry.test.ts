@@ -6,6 +6,7 @@ import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformF
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import {
+  trackBuildFailed,
   trackBuildOfferClicked,
   trackBuildOfferShown,
   trackDeploymentCreateClicked,
@@ -185,7 +186,7 @@ describe('custom deployment funnel events', () => {
     ])
   })
 
-  it('sends a deployment switch with where it was picked, Comfy Cloud as a null deployment', () => {
+  it('sends a deployment switch with where it was picked, and Comfy Cloud as its own target with a null deployment', () => {
     trackDeploymentSwitchClicked('build_offer', 'dep-1')
     trackDeploymentSwitchClicked('run_on', null)
 
@@ -194,13 +195,55 @@ describe('custom deployment funnel events', () => {
         name: 'platform:editor_deployment_switch_clicked',
         properties: {
           via: 'build_offer',
+          to: 'deployment',
           deployment_id: 'dep-1',
           workspace_id: 'ws-1'
         }
       },
       {
         name: 'platform:editor_deployment_switch_clicked',
-        properties: { via: 'run_on', deployment_id: null, workspace_id: 'ws-1' }
+        properties: {
+          via: 'run_on',
+          to: 'comfy_cloud',
+          deployment_id: null,
+          workspace_id: 'ws-1'
+        }
+      }
+    ])
+  })
+
+  it('sends Build failed once per release with the failed step and the ids that join it to the builder events', () => {
+    trackBuildFailed({ ...BUILD, releaseId: 'r-failed' }, 'build')
+    trackBuildFailed({ ...BUILD, releaseId: 'r-failed' }, 'deploy')
+    trackBuildFailed(
+      { ...BUILD, kind: 'update', releaseId: 'r-next', version: 2 },
+      'deploy'
+    )
+
+    expect(sent()).toEqual([
+      {
+        name: 'platform:editor_build_failed',
+        properties: {
+          kind: 'new',
+          failed: 'build',
+          workspace_id: 'ws-1',
+          deployment_id: 'dep-1',
+          release_id: 'r-failed',
+          build_id: 'b-1',
+          version: 1
+        }
+      },
+      {
+        name: 'platform:editor_build_failed',
+        properties: {
+          kind: 'update',
+          failed: 'deploy',
+          workspace_id: 'ws-1',
+          deployment_id: 'dep-1',
+          release_id: 'r-next',
+          build_id: 'b-1',
+          version: 2
+        }
       }
     ])
   })

@@ -855,6 +855,10 @@ export type CustomDeploymentOfferBasis =
   | 'editor_missing_list'
   | 'no_builds'
 
+export type CustomDeploymentSwitchTarget = 'comfy_cloud' | 'deployment'
+
+export type CustomDeploymentFailedStep = 'build' | 'deploy'
+
 export type CustomDeploymentSwitchVia =
   | 'run_on'
   | 'build_offer'
@@ -908,8 +912,21 @@ export type CustomDeploymentTelemetryEvent =
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED
       readonly properties: {
         readonly via: CustomDeploymentSwitchVia
+        readonly to: CustomDeploymentSwitchTarget
         readonly deployment_id: string | null
         readonly workspace_id: string | null
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_BUILD_FAILED
+      readonly properties: {
+        readonly kind: 'new' | 'update'
+        readonly failed: CustomDeploymentFailedStep
+        readonly workspace_id: string | null
+        readonly deployment_id: string
+        readonly release_id: string
+        readonly build_id: string
+        readonly version: number
       }
     }
 
@@ -2457,6 +2474,7 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
   CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
   CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
+  CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const
