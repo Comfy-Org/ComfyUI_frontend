@@ -38,7 +38,12 @@ function emptyDrafts(): SkillDrafts {
 }
 
 function hasLegacyNewSkillDraft(raw: unknown): boolean {
-  return typeof raw === 'object' && raw !== null && 'newSkill' in raw
+  return (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'newSkill' in raw &&
+    raw.newSkill !== null
+  )
 }
 
 function writeDrafts(scope: string, drafts: SkillDrafts): void {
@@ -46,7 +51,10 @@ function writeDrafts(scope: string, drafts: SkillDrafts): void {
   const saved =
     Object.keys(drafts.edits).length === 0
       ? safeLocalStorage.remove(key).ok
-      : safeLocalStorage.setItem(key, JSON.stringify(drafts)) === 'ok'
+      : safeLocalStorage.setItem(
+          key,
+          JSON.stringify({ newSkill: null, edits: drafts.edits })
+        ) === 'ok'
   if (!saved) console.warn('Failed to persist the skill draft')
 }
 

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { prepareWorkflowLogoutTransition } from '@/platform/workflow/persistence/base/storageIO'
@@ -8,6 +9,17 @@ import { useSkillDraftStore } from './skillDraftStore'
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
+
+const zPreviousBuildDraftFields = z.object({
+  name: z.string(),
+  description: z.string(),
+  body: z.string()
+})
+
+const zPreviousBuildDrafts = z.object({
+  newSkill: zPreviousBuildDraftFields.nullable(),
+  edits: z.record(z.string(), zPreviousBuildDraftFields)
+})
 
 const PORTRAIT = {
   name: 'portrait',
@@ -39,6 +51,7 @@ describe('skillDraftStore', () => {
     localStorage.setItem(
       StorageKeys.agentSkillDrafts(scope),
       JSON.stringify({
+        newSkill: null,
         edits: {
           'skill:portrait': { ...PORTRAIT, body: 'Edited in another window' }
         }
@@ -185,6 +198,72 @@ describe('skillDraftStore', () => {
     expect(localStorage.getItem(key)).toBeNull()
   })
 
+  it('persists edit drafts in the previous build format with newSkill set to null', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+
+    drafts.setDraft(scope, 'portrait', PORTRAIT)
+
+    const stored = localStorage.getItem(StorageKeys.agentSkillDrafts(scope))
+    assert.exists(stored)
+    expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
+      newSkill: null,
+      edits: { 'skill:portrait': PORTRAIT }
+    })
+  })
+
+  it('keeps existing edits from the previous build format when saving another edit draft', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+    const key = StorageKeys.agentSkillDrafts(scope)
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        newSkill: null,
+        edits: { 'skill:landscape': LANDSCAPE }
+      })
+    )
+
+    drafts.setDraft(scope, 'portrait', PORTRAIT)
+
+    expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
+    const stored = localStorage.getItem(key)
+    assert.exists(stored)
+    expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
+      newSkill: null,
+      edits: {
+        'skill:landscape': LANDSCAPE,
+        'skill:portrait': PORTRAIT
+      }
+    })
+  })
+
+  it('does not rewrite storage on load when newSkill is already null', () => {
+    const skills = useSkillPacksStore()
+    const drafts = useSkillDraftStore()
+    const scope = skills.scope
+    const key = StorageKeys.agentSkillDrafts(scope)
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        newSkill: null,
+        edits: { 'skill:landscape': LANDSCAPE }
+      })
+    )
+    const setItem = vi.spyOn(localStorage, 'setItem')
+    const removeItem = vi.spyOn(localStorage, 'removeItem')
+
+    skills.scope = 'another-account'
+    skills.scope = scope
+
+    expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
+    expect(setItem).not.toHaveBeenCalled()
+    expect(removeItem).not.toHaveBeenCalled()
+  })
+
   it('prunes a persisted new-skill draft on load while keeping edit drafts intact', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
@@ -193,20 +272,21 @@ describe('skillDraftStore', () => {
     localStorage.setItem(
       key,
       JSON.stringify({
-        newSkill: PORTRAIT,
-        edits: { 'skill:landscape': LANDSCAPE }
+        newSkill: { name: 'x', description: 'y', body: 'z' },
+        edits: { 'skill:portrait': PORTRAIT }
       })
     )
 
     skills.scope = 'another-account'
     skills.scope = scope
 
-    expect(drafts.editDraftFor('landscape')).toEqual(LANDSCAPE)
-    expect(drafts.editDraftFor('portrait')).toBeUndefined()
+    expect(drafts.editDraftFor('portrait')).toEqual(PORTRAIT)
+    expect(drafts.editDraftFor('x')).toBeUndefined()
     const stored = localStorage.getItem(key)
-    expect(stored).not.toBeNull()
-    expect(JSON.parse(stored!)).toEqual({
-      edits: { 'skill:landscape': LANDSCAPE }
+    assert.exists(stored)
+    expect(zPreviousBuildDrafts.parse(JSON.parse(stored))).toEqual({
+      newSkill: null,
+      edits: { 'skill:portrait': PORTRAIT }
     })
   })
 
