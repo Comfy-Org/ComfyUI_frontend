@@ -2481,6 +2481,13 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
       provisionalTitles.value.delete(conversationStore.activeBlankChatId)
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
   },
+  trackChatOpenFailed: (reason) =>
+    trackAgentError(
+      'chat_open_failed',
+      'pre_acceptance',
+      agentPanelStore.view.screen === 'chat' ? 'inline_notice' : 'none',
+      { chatOpenFailureReason: reason }
+    ),
   restoreThreadWorkflow,
   adoptWorkflowTarget: adoptFollowedWorkflow,
   adoptRestoredWorkflowTab
@@ -3840,6 +3847,16 @@ watch(
   attachment.forgetUploads
 )
 
+async function attachErrorReportFile(
+  file: File,
+  chipId: string
+): Promise<boolean> {
+  const attachmentId = await attachment.addFile(file)
+  if (!attachmentId) return false
+  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
+  return true
+}
+
 watch(
   errorReportToAttach,
   async (pending) => {
@@ -3876,8 +3893,8 @@ watch(
         markUnavailable()
         return
       }
-      const attached = await attachment.addFiles([file])
-      if (!attached) markUnavailable()
+      if (!(await attachErrorReportFile(file, pending.chipId)))
+        markUnavailable()
     } catch (error) {
       reportError(error, {
         surface: 'agent',

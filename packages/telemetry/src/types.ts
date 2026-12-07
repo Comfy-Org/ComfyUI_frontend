@@ -1403,7 +1403,10 @@ export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
   /** Nodes this one action referenced: always 1 from the `@` picker, can be more from a box select. */
   node_count: number
 }
-export type AgentSkillSelectionSource = 'slash_picker' | 'add_menu'
+export type AgentSkillSelectionSource =
+  | 'slash_picker'
+  | 'add_menu'
+  | 'skills_button'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
 }
@@ -1599,6 +1602,14 @@ export type AgentErrorClass =
   | 'thread_list_load_failed'
   | 'workflow_open_failed'
   | 'workflow_sync_failed'
+  | 'chat_open_failed'
+
+/** Why following a workflow tab ended on the "Couldn't open the chat" screen. */
+export type AgentChatOpenFailureReason =
+  | 'workflow_lookup_failed'
+  | 'chat_load_failed'
+  | 'history_incomplete'
+  | 'chat_unconfirmed'
 
 /** Why an agent workflow sync failed; codes outside this set are `other`. */
 export type AgentWorkflowSyncErrorCode =
@@ -1653,6 +1664,8 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_error?: AgentRequestErrorName
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
+  chat_open_failure_reason?: AgentChatOpenFailureReason
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
   ComfyWorkflow,
   useWorkflowStore
@@ -345,7 +346,10 @@ export const useWorkflowService = () => {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        {
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: createDraftEvictionPolicy(workflowStore)
+        }
       )
 
       if (!saved) {
