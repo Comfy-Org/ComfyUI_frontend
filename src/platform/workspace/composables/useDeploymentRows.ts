@@ -103,6 +103,28 @@ const REASON_KEYS: Record<DeploymentRowReason, string> = {
 }
 
 /**
+ * The followed build that is updating this ready deployment to another
+ * version. The deployment keeps serving its current version until the update
+ * lands, so its row stays ready and pickable.
+ */
+export function followedUpdateOf(
+  build: FollowedBuild | null,
+  deployment: WorkspaceDeployment
+): FollowedBuild | null {
+  if (
+    !build ||
+    !isInFlight(build) ||
+    build.kind !== 'update' ||
+    build.deploymentId !== deployment.deployment_id ||
+    deploymentStatusTone(deployment.status) !== 'ready' ||
+    build.version === deployment.release_version
+  ) {
+    return null
+  }
+  return build
+}
+
+/**
  * Puts the picked row first in one Run on list or, once every row is marked
  * and the marks disagree, alone above the compatible and incompatible rows.
  */
@@ -276,6 +298,9 @@ export function useDeploymentRows() {
     })
     const isStarting = start?.phase === 'requested'
     const followedBuild = start ? null : followedBuildOf(deployment)
+    const followedUpdate = start
+      ? null
+      : followedUpdateOf(frames.build, deployment)
     const reason =
       deployment.deployment_id === pickedDeploymentId.value
         ? null
@@ -285,6 +310,9 @@ export function useDeploymentRows() {
     return {
       ...labels,
       ...(followedBuild ? buildLabels(label, followedBuild) : {}),
+      ...(followedUpdate
+        ? updateLabels(label, deployment, followedUpdate)
+        : {}),
       ...(isStarting
         ? {
             detail: t('deploymentSwitcher.status.starting'),
@@ -339,6 +367,28 @@ export function useDeploymentRows() {
         { escapeParameter: false }
       ),
       tone: 'pending'
+    }
+  }
+
+  function updateLabels(
+    label: string,
+    deployment: WorkspaceDeployment,
+    build: FollowedBuild
+  ): Pick<DeploymentRow, 'detail' | 'tooltip'> {
+    const detail =
+      deployment.release_version === undefined
+        ? t('deploymentSwitcher.updatingTo', { next: build.version })
+        : t('deploymentSwitcher.updatingVersion', {
+            version: deployment.release_version,
+            next: build.version
+          })
+    return {
+      detail: t('deploymentSwitcher.status.updating'),
+      tooltip: t(
+        'deploymentSwitcher.labelWithDetail',
+        { label, detail },
+        { escapeParameter: false }
+      )
     }
   }
 
