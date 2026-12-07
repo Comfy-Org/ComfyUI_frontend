@@ -4354,9 +4354,9 @@
       "grantTitle": "Make {name} a Workspace admin?",
       "grantMessage": "Workspace admins can see the outputs in every project and create projects. They can't change billing or roles, or act on an owner or another Workspace admin.",
       "grantConfirm": "Make Workspace admin",
-      "revokeTitle": "Remove {name} as Workspace admin?",
-      "revokeMessage": "They'll become an ordinary member. They keep the default project and the access their project roles give them.",
-      "revokeConfirm": "Remove Workspace admin",
+      "revokeTitle": "Remove {name} as workspace admin?",
+      "revokeMessage": "They'll become a member and keep access to the projects they're in.",
+      "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
       "error": "Failed to update Workspace admin"
