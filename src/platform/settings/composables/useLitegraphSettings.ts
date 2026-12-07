@@ -1,6 +1,7 @@
 import { watch, watchEffect } from 'vue'
 
 import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
+import { releaseNodeBitmaps } from '@/lib/litegraph/src/canvas/nodeBitmaps'
 import {
   CanvasPointer,
   LGraphNode,
@@ -117,6 +118,34 @@ export const useLitegraphSettings = () => {
     const { canvas } = canvasStore
     if (canvas) canvas.maximumFps = maximumFps
   })
+
+  watch(
+    [
+      () => settingStore.get('LiteGraph.Canvas.CssBackdrop'),
+      () => canvasStore.canvas
+    ],
+    ([cssBackdrop, canvas]) => {
+      if (canvas) {
+        canvas.cssBackdrop = cssBackdrop
+        canvas.setDirty(true, true)
+      }
+    },
+    { immediate: true }
+  )
+
+  watch(
+    [
+      () => settingStore.get('LiteGraph.Canvas.NodeBitmaps'),
+      () => canvasStore.canvas
+    ],
+    ([nodeBitmaps, canvas]) => {
+      if (!canvas) return
+      canvas.nodeBitmaps = nodeBitmaps
+      if (!nodeBitmaps) releaseNodeBitmaps(canvas)
+      canvas.setDirty(true, false)
+    },
+    { immediate: true }
+  )
 
   watchEffect(() => {
     const dragZoomEnabled = settingStore.get('Comfy.Graph.CtrlShiftZoom')
