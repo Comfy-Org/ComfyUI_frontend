@@ -16,6 +16,7 @@
         :can-delete
         :has-workflow
         @delete="emit('delete', $event)"
+        @open-workflow="openAsWorkflow"
         @leave="emit('leave')"
       />
       <DialogClose>

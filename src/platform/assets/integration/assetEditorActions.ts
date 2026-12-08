@@ -84,11 +84,13 @@ export function useAssetEditorActions() {
     return !isLinked && !!node.widgets?.some((w) => w.name === widgetName)
   }
 
-  /** The selected node that loads this asset's file type, when exactly one is selected and its file is not set by a link. */
+  /** The selected node that loads this asset's file type, when the canvas can be edited, exactly one is selected and its file is not set by a link. */
   function findSelectedLoader(asset: AssetItem): LGraphNode | undefined {
     const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
     if (!nodeType || !widgetName) return undefined
-    const loaders = [...useApp().canvas.selectedItems]
+    const { canvas } = useApp()
+    if (canvas.read_only) return undefined
+    const loaders = [...canvas.selectedItems]
       .filter(isLGraphNode)
       .filter((node) => node.type === nodeType && takesFile(node, widgetName))
     return loaders.length === 1 ? loaders[0] : undefined

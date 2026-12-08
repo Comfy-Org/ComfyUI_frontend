@@ -38,6 +38,7 @@ const {
 
 const emit = defineEmits<{
   delete: [asset: AssetItem]
+  openWorkflow: []
   /** An action changed the canvas, which the modal covers. */
   leave: []
 }>()
@@ -47,7 +48,6 @@ const {
   downloadAssets,
   addWorkflow,
   addToSelectedNode,
-  openWorkflow,
   exportWorkflow,
   copyFileName
 } = useMediaAssetActions()
@@ -91,7 +91,7 @@ const items = computed<MenuItem[]>(() => [
     label: t('mediaAsset.actions.openWorkflow'),
     icon: 'icon-[comfy--workflow]',
     visible: hasWorkflow,
-    command: () => thenLeave(openWorkflow(asset))
+    command: () => emit('openWorkflow')
   },
   {
     label: t('mediaAsset.actions.exportWorkflow'),

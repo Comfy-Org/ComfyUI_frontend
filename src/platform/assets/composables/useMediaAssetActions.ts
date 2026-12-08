@@ -328,7 +328,10 @@ export function useMediaAssetActions() {
     }
   }
 
-  async function deleteAssets(input: AssetItem[] | AssetItem) {
+  /** How much of the request was deleted, or false when nothing was. */
+  async function deleteAssets(
+    input: AssetItem[] | AssetItem
+  ): Promise<'complete' | 'partial' | false> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
       if (!flags.assetsEnabled) {
@@ -475,7 +478,8 @@ export function useMediaAssetActions() {
       description: resultMessages.join('\n'),
       duration: outcome === 'success' ? 2000 : 5000
     })
-    return outcome !== 'error'
+    if (outcome === 'error') return false
+    return outcome === 'success' ? 'complete' : 'partial'
   }
 
   return {

@@ -62,12 +62,20 @@ async function openMenu(
 ) {
   const onDelete = vi.fn()
   const onLeave = vi.fn()
+  const onOpenWorkflow = vi.fn()
   render(AssetDetailsActionsMenu, {
-    props: { asset: open, canDelete, hasWorkflow, onDelete, onLeave },
+    props: {
+      asset: open,
+      canDelete,
+      hasWorkflow,
+      onDelete,
+      onLeave,
+      onOpenWorkflow
+    },
     global: { plugins: [i18n] }
   })
   await userEvent.click(screen.getByRole('button', { name: 'More options' }))
-  return { onDelete, onLeave }
+  return { onDelete, onLeave, onOpenWorkflow }
 }
 
 function itemNames() {
@@ -81,7 +89,6 @@ describe('AssetDetailsActionsMenu', () => {
     selectedLoader.found = false
     vi.mocked(actions.addWorkflow).mockResolvedValue(true)
     vi.mocked(actions.addToSelectedNode).mockReturnValue(true)
-    vi.mocked(actions.openWorkflow).mockResolvedValue(true)
   })
 
   it('offers every action for a generated image', async () => {
@@ -125,28 +132,14 @@ describe('AssetDetailsActionsMenu', () => {
     expect(onLeave).not.toHaveBeenCalled()
   })
 
-  it('leaves once the workflow opens', async () => {
-    const open = asset('photo.png')
-    const { onLeave } = await openMenu(open)
+  it('asks to open the workflow', async () => {
+    const { onOpenWorkflow } = await openMenu(asset('photo.png'))
 
     await userEvent.click(
       screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
     )
 
-    expect(actions.openWorkflow).toHaveBeenCalledWith(open)
-    await vi.waitFor(() => expect(onLeave).toHaveBeenCalledOnce())
-  })
-
-  it('stays when the workflow cannot be opened', async () => {
-    vi.mocked(actions.openWorkflow).mockResolvedValue(false)
-    const { onLeave } = await openMenu(asset('photo.png'))
-
-    await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
-    )
-
-    await vi.waitFor(() => expect(actions.openWorkflow).toHaveBeenCalled())
-    expect(onLeave).not.toHaveBeenCalled()
+    expect(onOpenWorkflow).toHaveBeenCalledOnce()
   })
 
   it('copies the file name', async () => {

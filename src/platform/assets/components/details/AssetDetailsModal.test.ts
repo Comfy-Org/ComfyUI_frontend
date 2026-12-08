@@ -24,6 +24,12 @@ const i18n = createI18n({
     en: {
       sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
       g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
+      mediaAsset: {
+        actions: {
+          moreOptions: 'More options',
+          openWorkflow: 'Open as workflow in new tab'
+        }
+      },
       assetDetails: {
         assetDetails: 'Asset details',
         controls: 'Controls',
@@ -344,6 +350,43 @@ describe('AssetDetailsModal', () => {
       )
 
       expect(openWorkflow).toHaveBeenCalledWith(image)
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+    })
+
+    it('opens the workflow once when the menu asks while the button is pending', async () => {
+      let finish: (opened: boolean) => void = () => {}
+      vi.mocked(openWorkflow).mockClear()
+      vi.mocked(openWorkflow).mockReturnValue(
+        new Promise((resolve) => (finish = resolve))
+      )
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      )
+      finish(true)
+
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+      expect(openWorkflow).toHaveBeenCalledOnce()
+    })
+
+    it('closes once the menu opens the workflow', async () => {
+      vi.mocked(openWorkflow).mockResolvedValue(true)
+      const { onClose } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More options' })
+      )
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      )
+
       await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     })
 
