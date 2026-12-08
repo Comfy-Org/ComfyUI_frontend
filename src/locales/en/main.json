@@ -4089,6 +4089,11 @@
           "title": "Your plan"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.",
+        "dismiss": "Dismiss",
+        "title": "Members will stop seeing the credit balance"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Your credits are being added. You won't be charged again.",

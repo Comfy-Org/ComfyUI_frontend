@@ -6,6 +6,7 @@ import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import axios, { AxiosError, AxiosHeaders } from 'axios'
@@ -2109,7 +2110,7 @@ describe('useBillingCapabilities on the SDK rail', () => {
 describe('useBillingCapabilities capability gates', () => {
   type Capabilities = BillingCapabilitiesResponse['capabilities']
 
-  let response: BillingCapabilitiesResponse
+  let response: BillingCapabilitiesRead
   let scope: EffectScope | null = null
 
   beforeEach(() => {
@@ -2178,6 +2179,27 @@ describe('useBillingCapabilities capability gates', () => {
 
       expect(billingCapabilities.canViewAutoTopUpMemberNotice.value).toBe(
         notice
+      )
+    }
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: false }
+  ])(
+    'exposes canViewProjectsOwnerNotice as $expected when can_view_projects_owner_notice is $served',
+    async ({ served, expected }) => {
+      if (served === undefined) {
+        delete response.capabilities.can_view_projects_owner_notice
+      } else {
+        response.capabilities.can_view_projects_owner_notice = served
+      }
+
+      const billingCapabilities = await mount()
+
+      expect(billingCapabilities.canViewProjectsOwnerNotice.value).toBe(
+        expected
       )
     }
   )

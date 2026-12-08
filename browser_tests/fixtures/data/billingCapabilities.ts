@@ -5,9 +5,13 @@ import type {
 
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
+type BillingCapabilitiesOverrides = Partial<BillingCapabilities> & {
+  can_view_projects_owner_notice?: boolean
+}
+
 export function createBillingCapabilities(
   workspaceId: string,
-  overrides: Partial<BillingCapabilities> = {}
+  overrides: BillingCapabilitiesOverrides = {}
 ): BillingCapabilitiesResponse {
   return {
     auto_top_up_enabled: false,
@@ -65,7 +69,7 @@ export function createBillingCapabilities(
  */
 export function createWorkspaceBillingCapabilities(
   ws: WorkspaceWithRole,
-  overrides: Partial<BillingCapabilities> = {}
+  overrides: BillingCapabilitiesOverrides = {}
 ): BillingCapabilitiesResponse {
   const isOwner = ws.role === 'owner'
   return createBillingCapabilities(ws.id, {
