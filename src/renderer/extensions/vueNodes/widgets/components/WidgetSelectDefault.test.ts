@@ -417,6 +417,24 @@ describe('WidgetSelectDefault', () => {
     }
   )
 
+  it('lists an option flat when getOptionPath throws for it', async () => {
+    const { user } = renderComponent(
+      createWidget(['KSampler.scheduler', 'Broken.input'], {
+        getOptionPath: (value: string) => {
+          if (value === 'Broken.input') throw new Error('broken')
+          return ['Comfy Core', 'KSampler', 'scheduler']
+        }
+      }),
+      'Broken.input'
+    )
+    await openDropdown(user)
+    expect(optionLabels()).toEqual(['Comfy Core', 'Broken.input'])
+    expect(console.error).toHaveBeenCalledWith(
+      '[WidgetSelectDefault] Failed to map option path',
+      expect.any(Error)
+    )
+  })
+
   it('browses folders from getOptionPath and opens at the selected option', async () => {
     const paths: Record<string, string[]> = {
       'KSampler.scheduler': ['Comfy Core', 'KSampler', 'scheduler'],

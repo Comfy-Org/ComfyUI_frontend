@@ -202,8 +202,14 @@ function resolveOptions(options: IWidgetOptions | undefined): ComboOption[] {
 }
 
 function optionPath(value: string, options: IWidgetOptions | undefined) {
-  if (options?.getOptionPath) return options.getOptionPath(value)
-  return options?.getOptionLabel ? undefined : fileParts(value)
+  if (!options?.getOptionPath)
+    return options?.getOptionLabel ? undefined : fileParts(value)
+  try {
+    return options.getOptionPath(value)
+  } catch (error) {
+    console.error('[WidgetSelectDefault] Failed to map option path', error)
+    return undefined
+  }
 }
 
 function toWidgetValue(value: unknown): NonNullable<WidgetValue> {
