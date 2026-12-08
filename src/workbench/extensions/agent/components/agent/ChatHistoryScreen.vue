@@ -235,7 +235,7 @@ function onMenuCloseAutoFocus(event: Event): void {
           >
             {{ t('agent.workflows') }}
           </h3>
-          <div class="space-y-3.5">
+          <div class="space-y-2">
             <ChatHistoryWorkflowGroup
               v-for="group in groups.workflows"
               :key="group.key"
