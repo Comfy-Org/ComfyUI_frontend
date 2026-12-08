@@ -373,7 +373,8 @@ export function allSubgraphDefinitions(
  * than one node (schema §5.3), counting nodes typed by the definition's name
  * as well as its id. A rejected op aborts the rest of its batch, so a caller
  * mints an interior route only when this holds. The interior node must also
- * be in the document under the same id, or the op would silently do nothing.
+ * be in the document under the same id, unique across the document, or the
+ * op could miss it or hit another node.
  */
 export function docRoutesInteriorThroughHost(
   doc: Y.Doc,
@@ -396,6 +397,11 @@ export function docRoutesInteriorThroughHost(
   if (!(definition instanceof Y.Map)) return false
   const interiorTypes = readSubgraphInteriorTypes(doc)
   if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
+  // The live graph remaps an interior id that collides with another node's
+  // id, so only an id unique across the document names the same node live.
+  if (nodes.has(interiorNodeId)) return false
+  for (const [otherId, types] of interiorTypes)
+    if (otherId !== definitionId && types.has(interiorNodeId)) return false
   const name = plain(definition.get('name'))
   const aliases = new Set<unknown>([definitionId])
   if (typeof name === 'string' && name.length > 0) aliases.add(name)

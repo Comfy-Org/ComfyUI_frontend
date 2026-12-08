@@ -721,6 +721,18 @@ describe('docRoutesInteriorThroughHost', () => {
     )
   })
 
+  it('refuses an interior id that a root node also uses', () => {
+    const { definition, doc } = seedHosts(1)
+    const clash = new Y.Map<unknown>()
+    clash.set('id', 2)
+    clash.set('type', 'dummy')
+    doc.getMap<unknown>('nodes').set('2', clash)
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
+      false
+    )
+  })
+
   it('refuses a host with a non-legacy incarnation', () => {
     const { definition, doc } = seedHosts(1)
     const host = doc.getMap<unknown>('nodes').get('10')
