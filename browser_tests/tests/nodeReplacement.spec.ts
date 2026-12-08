@@ -343,11 +343,13 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
 
         await test.step('Undo restores both originals in one step', async () => {
           await comfyPage.keyboard.undo()
-          const saved = await comfyPage.workflow.getExportedWorkflow()
-          expect(saved.nodes.map((node) => node.type)).toEqual([
-            'E2E_Slider',
-            'E2E_Slider'
-          ])
+          await expect
+            .poll(async () =>
+              (await comfyPage.workflow.getExportedWorkflow()).nodes.map(
+                (node) => node.type
+              )
+            )
+            .toEqual(['E2E_Slider', 'E2E_Slider'])
         })
       }
     )
