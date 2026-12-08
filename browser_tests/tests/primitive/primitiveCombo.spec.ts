@@ -162,7 +162,7 @@ test.describe(
 
       await test.step('Dropping on scheduler links sampler_name instead', async () => {
         await scheduler.hover()
-        await comfyMouse.up()
+        await comfyMouse.drop()
         await expect
           .poll(() =>
             comfyPage.page.evaluate(async () => {
