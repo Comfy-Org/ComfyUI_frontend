@@ -10,7 +10,7 @@
     :data-slot-type="slotData.type"
     :class="
       cn(
-        'lg-slot lg-slot--input group m-0 flex items-center rounded-r-lg',
+        'lg-slot lg-slot--input group m-0 flex items-center rounded-r-lg pl-(--node-slot-inset) group-data-collapsed/node:pl-0',
         'cursor-crosshair',
         !props.dotOnly && 'h-5',
         effectiveDotOnly ? 'lg-slot--dot-only' : 'pr-2',
@@ -24,6 +24,7 @@
     "
     @pointerenter="revealLinks"
     @pointerleave="unrevealLinks"
+    @contextmenu="onContextMenu"
   >
     <SlotConnectionDot
       :slot-key
@@ -77,6 +78,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
+import { useSlotContextMenu } from '@/renderer/extensions/vueNodes/composables/useSlotContextMenu'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -125,6 +127,12 @@ const { toastErrorHandler } = useErrorHandling()
 
 const { getInputSlotTooltip } = useNodeTooltips(() => props.nodeType || '')
 const tooltipText = computed(() => getInputSlotTooltip(props.slotData))
+
+const { onContextMenu } = useSlotContextMenu({
+  nodeId: props.nodeId,
+  index: props.index,
+  direction: 'input'
+})
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,

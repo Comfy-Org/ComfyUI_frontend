@@ -19,10 +19,9 @@
       >
         <div
           :data-testid="row.testId"
-          :data-widget-name="row.widget.simplified.name"
-          :data-autogrow-group="row.autogrowGroup"
+          :data-widget-name="row.widget.name"
           :data-part="row.part"
-          :data-widget-type="row.widget.simplified.type"
+          :data-widget-type="row.widget.type"
           :data-linked="row.linked"
           :data-content-key="row.rowContentKey"
           :style="row.style"
@@ -31,8 +30,7 @@
               'group relative mr-3 grid grid-cols-[min-content_minmax(0,1fr)] items-stretch',
               row.flexClass,
               rowSpacingClass(row.showsControl),
-              rowEdgeClass(sectionIndex, rowIndex),
-              row.highlightClass
+              rowEdgeClass(sectionIndex, rowIndex)
             )
           "
         >
@@ -43,10 +41,10 @@
           >
             <InputSlot
               v-if="row.widget.slotMetadata"
-              :key="`widget-slot-${row.widget.simplified.name}-${row.widget.slotMetadata.index}`"
+              :key="`widget-slot-${row.widget.name}-${row.widget.slotMetadata.index}`"
               :slot-data="{
-                name: row.widget.simplified.name,
-                label: row.widget.simplified.label,
+                name: row.widget.name,
+                label: row.widget.label,
                 type: row.widget.slotMetadata.type,
                 shape: row.widget.slotMetadata.shape,
                 boundingRect: [0, 0, 0, 0]
@@ -55,8 +53,7 @@
               :has-error="row.widget.hasError"
               :index="row.widget.slotMetadata.index"
               :connected="row.widget.slotMetadata.linked"
-              :compatible="row.inHoveredGroup"
-              :socketless="row.widget.simplified.spec?.socketless"
+              :socketless="row.widget.spec?.socketless"
               :standalone="row.standalone"
               :dot-only="row.showsControl"
             />
@@ -64,7 +61,7 @@
           <AppInput
             v-if="row.showsControl"
             :widget-id="row.widget.widgetId"
-            :name="row.widget.simplified.name"
+            :name="row.widget.name"
             :enable="row.selectable"
           >
             <div
@@ -75,9 +72,9 @@
             >
               <component
                 :is="row.widget.vueComponent"
-                :model-value="row.widget.simplified.value"
-                :widget="row.widget.simplified"
+                :model-value="row.widget.value"
                 :widget-id="row.widget.widgetId"
+                :display-label="row.displayLabel"
                 :node-id
                 :node-type
                 :node-title
@@ -92,13 +89,12 @@
           </AppInput>
           <GrowableRegionHandle
             v-if="row.growable"
-            :name="row.widget.simplified.name"
+            :name="row.widget.name"
             :label="
               $t(
                 'g.resizeWidgetHeight',
                 {
-                  name:
-                    row.widget.simplified.label || row.widget.simplified.name
+                  name: row.widget.label || row.widget.name
                 },
                 { escapeParameter: false }
               )
@@ -119,6 +115,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   shallowRef,
   useTemplateRef,
   watch
@@ -127,12 +124,7 @@ import type { FunctionalComponent } from 'vue'
 
 import { useResizeObserver } from '@vueuse/core'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
-import {
-  autogrowIoInputDragType,
-  hoveredAutogrowGroup
-} from '@/renderer/core/canvas/links/autogrowGroupDropState'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
   growableRegionsKey,
@@ -145,6 +137,7 @@ import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/Widg
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { cn } from '@comfyorg/tailwind-utils'
+import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
 import InputSlot from './InputSlot.vue'
@@ -158,11 +151,12 @@ const isConvertedWidgetType = (type: string) =>
   type === 'converted-widget' || type.startsWith('converted-widget:')
 
 const growableRegions = inject(growableRegionsKey, undefined)
+provide(AdvancedWidgetRingKey, true)
 
 function rowSpacingClass(showsControl: boolean) {
   return showsControl
     ? 'lg-node-widget my-[calc((var(--node-widget-gap)-var(--spacing))/2)]'
-    : '-my-0.5'
+    : '-my-(--node-socket-row-overlap)'
 }
 
 function rowEdgeClass(sectionIndex: number, rowIndex: number) {
@@ -186,6 +180,7 @@ function rowSizing(
       growable,
       sizing,
       userHeight: undefined,
+      fills: false,
       flexClass: 'flex-none',
       style: { minHeight },
       controlClass: 'grid min-w-0 grid-cols-1 self-center'
@@ -198,6 +193,7 @@ function rowSizing(
     sizing,
     userHeight,
     floorHeight: sizing && minRowHeight(sizing),
+    fills,
     maxHeight,
     flexClass: fills ? 'grow shrink-0' : 'flex-none',
     style: fills
@@ -228,25 +224,6 @@ const {
 
 const body =
   syncLayout && nodeId ? inject(vueNodeBodyKey, undefined) : undefined
-const hoveredGroupName = computed(() => {
-  const hovered = hoveredAutogrowGroup.value
-  return hovered && hovered.nodeId === nodeId ? hovered.groupName : undefined
-})
-
-function revealedAutogrowGroup(widget: WidgetGridItem) {
-  const slot = widget.slotMetadata
-  if (widget.inputRole !== 'autogrowGroup' || !slot) return undefined
-  const dragType = autogrowIoInputDragType.value
-  const accepts =
-    dragType !== undefined && LiteGraph.isValidConnection(dragType, slot.type)
-  return slot.linked || accepts ? widget.simplified.name : undefined
-}
-
-function isInHoveredGroup(name: string) {
-  const group = hoveredGroupName.value
-  return !!group && (name === group || name.startsWith(`${group}.`))
-}
-
 const socketRow = {
   showsControl: false,
   part: 'socket-row',
@@ -266,16 +243,14 @@ const rowKinds = {
   convertedSocket: { ...socketRow, standalone: false }
 }
 
-function rowKind(widget: WidgetGridItem, autogrowGroup?: string) {
+function rowKind(widget: WidgetGridItem) {
   const { slotMetadata, suppressedByConnection } = widget
-  if (isConvertedWidgetType(widget.simplified.type)) {
+  if (isConvertedWidgetType(widget.type)) {
     if (!slotMetadata) return undefined
     return suppressedByConnection ? 'socket' : 'convertedSocket'
   }
-  if (widget.visible)
-    return widget.inputRole === 'socket' ? 'socket' : 'control'
-  const revealed = suppressedByConnection || autogrowGroup
-  return revealed && slotMetadata ? 'socket' : undefined
+  if (widget.visible) return 'control'
+  return suppressedByConnection && slotMetadata ? 'socket' : undefined
 }
 
 type RawRow = (typeof rawRows.value)[number]
@@ -367,45 +342,34 @@ function fillWithLastLegacyRow(rows: typeof rawRows.value) {
 
 const rawRows = computed(() =>
   processedWidgets.flatMap((widget) => {
-    const autogrowGroup = revealedAutogrowGroup(widget)
-    const kind = rowKind(widget, autogrowGroup)
+    const kind = rowKind(widget)
     if (!kind) return []
     const { showsControl } = rowKinds[kind]
     const sizing = showsControl ? widget.sizing : undefined
-    const inHoveredGroup = isInHoveredGroup(widget.simplified.name)
     return [
       {
         ...rowKinds[kind],
         widget,
-        selectable: canSelectInputs && !widget.simplified.options?.disabled,
+        selectable: canSelectInputs && !widget.disabled,
         linked: !showsControl && widget.suppressedByConnection ? '' : undefined,
         ...rowSizing(
-          widget.simplified.name,
-          showsControl && shouldExpand(widget.simplified.type, sizing),
+          widget.name,
+          showsControl && shouldExpand(widget.type, sizing),
           sizing
-        ),
-        autogrowGroup,
-        inHoveredGroup,
-        highlightClass: inHoveredGroup && 'rounded-sm ring-1 ring-primary'
+        )
       }
     ]
   })
 )
 
-function withShortFieldLabel(
+function shortFieldLabel(
   widget: WidgetGridItem,
   groupName: string,
   groupLabel?: string
 ) {
   const field =
-    widget.simplified.spec?.display_name ??
-    widget.simplified.name.slice(groupName.length + 1)
-  return widget.simplified.label === `${groupLabel} ${field}`
-    ? {
-        ...widget,
-        simplified: { ...widget.simplified, displayLabel: field }
-      }
-    : widget
+    widget.spec?.display_name ?? widget.name.slice(groupName.length + 1)
+  return widget.label === `${groupLabel} ${field}` ? field : undefined
 }
 
 const sections = computed(() => {
@@ -415,10 +379,10 @@ const sections = computed(() => {
     name?: string
     label?: string
     role?: 'group'
-    rows: typeof renderedRows.value
+    rows: ((typeof renderedRows.value)[number] & { displayLabel?: string })[]
   }[] = []
   for (const row of renderedRows.value) {
-    const { name, type, label } = row.widget.simplified
+    const { name, type, label } = row.widget
     if (type === 'dynamic_group_row') {
       result.push({
         key: row.widget.renderKey,
@@ -441,7 +405,7 @@ const sections = computed(() => {
     }
     section.rows.push({
       ...row,
-      widget: withShortFieldLabel(row.widget, section.name, section.label)
+      displayLabel: shortFieldLabel(row.widget, section.name, section.label)
     })
   }
   return result
@@ -471,7 +435,7 @@ async function restoreRowFocus(name: string) {
 }
 
 const expands = computed(
-  () => renderedRows.value.some((row) => row.growable) || undefined
+  () => renderedRows.value.some((row) => row.fills) || undefined
 )
 
 const layoutKey = computed(() =>

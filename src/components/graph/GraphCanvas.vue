@@ -15,13 +15,14 @@
       @pointerdown.capture="forwardPointerDownPanEvent"
       @pointerup.capture="forwardPointerUpPanEvent"
       @pointermove.capture="forwardPointerMovePanEvent"
-      @keydown.space="forwardSpaceKeyEvent"
+      @keydown="forwardKeyDownToCanvas"
     >
       <LGraphNode
         v-for="nodeData in allNodes"
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
+        :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -199,6 +200,7 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
@@ -375,6 +377,15 @@ const allNodes = computed((): NodeState[] => {
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
+
+const viewportPreviewNode = useViewportPreview({
+  canvasElement: () => canvasRef.value,
+  enabled: () =>
+    shouldRenderVueNodes.value &&
+    settingStore.get('Comfy.Node.DownscaleImagePreviews'),
+  nodes: () => allNodes.value
+})
+
 function onLinkOverlayReady(el: HTMLCanvasElement) {
   if (!canvasStore.canvas) return
   canvasStore.canvas.overlayCanvas = el
@@ -741,15 +752,13 @@ function forwardPointerUpPanEvent(e: PointerEvent) {
   forwardPanEvent(e, isMiddleButtonEvent)
 }
 
-function forwardSpaceKeyEvent(e: KeyboardEvent) {
+function forwardKeyDownToCanvas(e: KeyboardEvent) {
   const target = e.target
   if (
-    !layoutStore.isDraggingVueNodes.value ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    target instanceof HTMLButtonElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
+    e.defaultPrevented ||
+    (target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.closest('input, textarea, select, button, video, audio')))
   )
     return
 

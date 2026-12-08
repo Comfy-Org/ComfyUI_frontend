@@ -75,25 +75,30 @@ function resourceProblem(
   return { ...problem, nodeId: String(references[0].nodeId), nodeType }
 }
 
+function missingModelProblem(
+  model: MissingModelGroup['models'][number],
+  directory: string | null
+): AgentErrorProblem {
+  const suffix = directory ? ` in ${directory}` : ''
+  const [only] = model.referencingNodes
+  const nodeType =
+    model.referencingNodes.length === 1 &&
+    String(only.nodeId) === String(model.representative.nodeId)
+      ? model.representative.nodeType
+      : undefined
+  return resourceProblem(
+    'missing_model',
+    `Missing model "${model.name}"${suffix}`,
+    model.referencingNodes,
+    nodeType
+  )
+}
+
 function missingModelProblems(
   groups: MissingModelGroup[]
 ): AgentErrorProblem[] {
   return groups.flatMap((group) =>
-    group.models.map((model) => {
-      const directory = group.directory ? ` in ${group.directory}` : ''
-      const [only] = model.referencingNodes
-      const nodeType =
-        model.referencingNodes.length === 1 &&
-        String(only.nodeId) === String(model.representative.nodeId)
-          ? model.representative.nodeType
-          : undefined
-      return resourceProblem(
-        'missing_model',
-        `Missing model "${model.name}"${directory}`,
-        model.referencingNodes,
-        nodeType
-      )
-    })
+    group.models.map((model) => missingModelProblem(model, group.directory))
   )
 }
 
@@ -239,5 +244,20 @@ export function buildMissingPackErrorContext(
     workflowName: options.workflowName,
     packId: pack.packId,
     reason: pack.packId === null ? 'not_in_registry' : 'manager_unavailable'
+  }
+}
+
+export function buildMissingModelErrorContext(
+  model: MissingModelGroup['models'][number],
+  directory: string | null,
+  options: BuildOptions = {}
+): AgentErrorContext {
+  return {
+    scope: 'card',
+    count: 1,
+    problems: [missingModelProblem(model, directory)],
+    label: model.name,
+    severity: 'warning',
+    workflowName: options.workflowName
   }
 }

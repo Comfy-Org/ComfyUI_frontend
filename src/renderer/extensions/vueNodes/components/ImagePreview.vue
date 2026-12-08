@@ -74,7 +74,7 @@
           {{ $t('g.imageFailedToLoad') }}
         </p>
         <p class="mt-1 text-xs">
-          {{ items[currentIndex].filename }}
+          {{ currentItem?.filename }}
         </p>
       </div>
       <!-- Loading State -->
@@ -289,8 +289,8 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { isHdrResult } from '@/utils/resultItem'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -363,8 +363,11 @@ const imageKeys = computed(() =>
 const gridUrls = computed(() =>
   items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
 )
+const currentItem = computed<AugmentedResultItem | undefined>(
+  () => items[currentIndex.value]
+)
 const isHdr = computed(
-  () => items.length > 0 && isHdrResult(items[currentIndex.value])
+  () => currentItem.value !== undefined && isHdrResult(currentItem.value)
 )
 const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>
@@ -394,15 +397,19 @@ const currentDisplayImage = computed(() =>
     : undefined
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
+const loadedOriginal = ref<string>()
 const mainImageSrc = computed(() =>
   isHdr.value || showFullResolution.value
     ? currentImageUrl.value
-    : currentDisplayImage.value?.blob
-      ? displayImageUrl.value
-      : currentDisplayImage.value?.source
+    : ((currentDisplayImage.value?.blob
+        ? displayImageUrl.value
+        : currentDisplayImage.value?.source) ??
+      (loadedOriginal.value === imageKeys.value[currentIndex.value]
+        ? currentImageUrl.value
+        : undefined))
 )
 const isDownscaled = computed(
-  () => !showFullResolution.value && !!currentDisplayImage.value?.blob
+  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined
@@ -478,6 +485,8 @@ onBeforeUnmount(() => {
 function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
+  if (img.getAttribute('src') === currentImageUrl.value)
+    loadedOriginal.value = imageKeys.value[currentIndex.value]
   stopDelayedLoader()
   showLoader.value = false
   imageError.value = false

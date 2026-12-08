@@ -1,11 +1,14 @@
 import type { ResolvedErrorMessage, RunErrorMessageSource } from './types'
 
-import { promptRefusalMessageKey } from './accountPreconditionRouting'
+import {
+  budgetCapRefusalMessage,
+  promptRefusalMessageKey
+} from './accountPreconditionRouting'
 import type { ErrorResolveContext } from './catalogI18n'
 import { translateCatalogMessage } from './catalogI18n'
 import { resolveRuntimeCatalogCopy } from './runtimeErrorCopy'
 import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
-import { st, t } from '@/i18n'
+import { i18n, st, t } from '@/i18n'
 
 // Resolves prompt-level errors and non-node-scoped failures before falling
 // back to prompt-specific catalog keys.
@@ -32,10 +35,47 @@ function getPromptExceptionMessage(
     : message
 }
 
+/** A budget reset date as a short local date, such as "Dec 15". */
+export function formatResetDate(resetsAt: string): string {
+  return new Date(resetsAt).toLocaleDateString(i18n.global.locale.value, {
+    month: 'short',
+    day: 'numeric'
+  })
+}
+
+function partialBatchLine(
+  error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error']
+): string | undefined {
+  if (!('batch_queued' in error) || !('batch_requested' in error))
+    return undefined
+  const { batch_queued: queued, batch_requested: requested } = error
+  if (typeof queued !== 'number' || typeof requested !== 'number')
+    return undefined
+  return `${t('subscription.plansLink.budgetRefused.batchQueued', { queued, n: requested }, requested)} ${t('subscription.plansLink.budgetRefused.batchNotRun', { n: requested - queued })}`
+}
+
 export function resolvePromptErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
   context: ErrorResolveContext
 ): ResolvedErrorMessage {
+  const budgetCapMessage = context.isCloud
+    ? budgetCapRefusalMessage(error)
+    : undefined
+  if (budgetCapMessage) {
+    const resetDate =
+      budgetCapMessage.resetsAt === undefined
+        ? undefined
+        : formatResetDate(budgetCapMessage.resetsAt)
+    const refusal = `${t(budgetCapMessage.key, { resetDate })} ${t('subscription.plansLink.budgetRefused.runningJobsMayStop')}`
+    const batchLine = partialBatchLine(error)
+    return {
+      displayTitle: t('subscription.plansLink.runRefusedTitle'),
+      displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal,
+      toastUnclamped: true,
+      ...(batchLine && { toastTitle: batchLine, toastMessage: refusal })
+    }
+  }
+
   const refusalMessageKey = context.isCloud
     ? promptRefusalMessageKey(error)
     : undefined
