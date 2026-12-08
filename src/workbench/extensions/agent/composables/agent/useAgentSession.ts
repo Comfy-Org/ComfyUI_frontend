@@ -159,10 +159,7 @@ export interface AgentSessionDeps {
   ) => void
   onBlankTurnAccepted?: (ack: AgentTurnReceipt, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
-  /**
-   * Fired right before a turn POST is sent, with the exact workflow id and
-   * canvas draft carried on that request (`undefined` when no draft is sent).
-   */
+  /** Fired right before a turn POST is sent, with the exact workflow id and draft on that request. */
   onTurnDispatched?: (
     clientMessageId: string | undefined,
     workflowId: string | null,

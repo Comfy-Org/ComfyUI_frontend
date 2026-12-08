@@ -20016,8 +20016,6 @@ describe('AgentPanelRoot workflow binding', () => {
         ok: true,
         seq: 1
       })
-      // The Agent's nodes are on the live graph, but the tab's serialized
-      // state was never refreshed from it.
       Object.assign(tab, {
         activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
       })
@@ -20035,6 +20033,17 @@ describe('AgentPanelRoot workflow binding', () => {
           canvas_live_node_count: 3,
           canvas_cleared_since_last_send: false
         })
+      )
+    })
+
+    it('does not report a clear that nodes were added back after', async () => {
+      await bindAndSettle()
+      ws.emit('graphChanged', { nodes: [] })
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
       )
     })
 

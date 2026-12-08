@@ -1199,20 +1199,16 @@ function rootNodeCount(content: Record<string, unknown>): number | null {
   return Array.isArray(nodes) ? nodes.length : null
 }
 
-function liveCanvasNodeCount(workflowId: string | null): number | null {
+function liveCanvasNodeCount(
+  target: ComfyWorkflow | null | undefined
+): number | null {
   const active = workflowStore.activeWorkflow
-  if (!active || !useApp().isGraphReady) return null
-  const target =
-    workflowId === null ? originWorkflow() : boundOrOpenWorkflowFor(workflowId)
-  if (target?.path !== active.path) return null
+  if (!target || target.path !== active?.path || !useApp().isGraphReady)
+    return null
   return useApp().rootGraphOrUndefined?.nodes.length ?? null
 }
 
-// Set when a recorded edit (graphChanged) leaves the bound tab with no nodes.
-// Agent projections do not emit graphChanged, so this marks a user clear,
-// delete or undo. A send reports it and starts over, so an empty draft right
-// after a deliberate clear is not counted as a lost canvas.
-let canvasClearedSinceLastSend = false
+let emptiedByEditTabPath: string | null = null
 
 function reportDispatchedSend(
   clientMessageId: string | undefined,
@@ -1223,8 +1219,9 @@ function reportDispatchedSend(
   const metadata = pendingTelemetry.get(clientMessageId)
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
-  const cleared = canvasClearedSinceLastSend
-  canvasClearedSinceLastSend = false
+  const target = workflowId === null ? null : boundOrOpenWorkflowFor(workflowId)
+  const cleared = !!target && emptiedByEditTabPath === target.path
+  emptiedByEditTabPath = null
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
     workflow_id: workflowId,
@@ -1232,7 +1229,7 @@ function reportDispatchedSend(
       ? crdtStatus.value.canvasStaleCause
       : null,
     canvas_node_count: draft ? rootNodeCount(draft.content) : null,
-    canvas_live_node_count: liveCanvasNodeCount(workflowId),
+    canvas_live_node_count: liveCanvasNodeCount(target),
     canvas_cleared_since_last_send: cleared
   })
 }
@@ -1680,10 +1677,11 @@ useEventListener(
   api,
   'graphChanged',
   (event: CustomEvent<ComfyWorkflowJSON>) => {
-    if (!isBoundWorkflowActive.value) return
     const count = event.detail.nodes?.length ?? 0
-    if (count === 0) canvasClearedSinceLastSend = true
-    boundCanvasNodeCount.value = count
+    const path = workflowStore.activeWorkflow?.path ?? null
+    if (count === 0) emptiedByEditTabPath = path
+    else if (emptiedByEditTabPath === path) emptiedByEditTabPath = null
+    if (isBoundWorkflowActive.value) boundCanvasNodeCount.value = count
   }
 )
 
