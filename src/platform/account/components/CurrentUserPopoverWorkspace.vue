@@ -275,7 +275,7 @@ import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwi
 import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   canDesktopHostSwitchWorkspace,
   isDesktopHostSignedIn
