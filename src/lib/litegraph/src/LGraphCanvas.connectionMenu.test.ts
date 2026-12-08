@@ -73,3 +73,35 @@ describe('LGraphCanvas.showConnectionMenu slot defaults', () => {
     }
   )
 })
+
+describe('LGraphCanvas.showSearchBox', () => {
+  it.for([
+    { preferLinkReroutes: false, listed: true },
+    { preferLinkReroutes: true, listed: false }
+  ])(
+    'lists a skip_list node type: $listed when preferring link reroutes is $preferLinkReroutes',
+    ({ preferLinkReroutes, listed }) => {
+      onTestFinished(() => {
+        LiteGraph.prefer_link_reroutes = false
+        document.querySelector('.litegraph.litesearchbox')?.remove()
+      })
+      LiteGraph.registerNodeType(HiddenFromLists.type, HiddenFromLists)
+      LiteGraph.registerNodeType(IntSource.type, IntSource)
+      LiteGraph.prefer_link_reroutes = preferLinkReroutes
+      const canvas = createCanvas(new LGraph())
+
+      const dialog = canvas.showSearchBox(null, {
+        slot_from: null,
+        show_all_on_open: true,
+        show_all_if_empty: true,
+        do_type_filter: false
+      })
+
+      const types = [
+        ...dialog.querySelectorAll<HTMLElement>('.lite-search-item')
+      ].map((item) => item.dataset['type'])
+      expect(types).toContain(IntSource.type)
+      expect(types.includes(HiddenFromLists.type)).toBe(listed)
+    }
+  )
+})
