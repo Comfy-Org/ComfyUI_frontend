@@ -1478,10 +1478,12 @@ const {
       })
     },
     onSyncGaveUp({ reason, refusalCode }) {
+      const showsRetryNotice =
+        agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat'
       trackAgentError(
         'workflow_sync_failed',
         'post_acceptance',
-        'inline_notice',
+        showsRetryNotice ? 'inline_notice' : 'none',
         {
           retryable: true,
           syncErrorCode: reason,
