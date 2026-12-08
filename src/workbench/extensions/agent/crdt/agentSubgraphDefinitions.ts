@@ -383,36 +383,63 @@ export function docRoutesInteriorThroughHost(
   interiorNodeId: string
 ): boolean {
   const nodes = nodesMap(doc)
-  const host = nodes.get(hostId)
-  if (!(host instanceof Y.Map)) return false
-  if (plain(host.get('type')) !== definitionId) return false
-  const incarnation = plain(host.get(NODE_INCARNATION_KEY))
-  if (
-    typeof incarnation === 'string' &&
-    incarnation.length > 0 &&
-    incarnation !== LEGACY_NODE_INCARNATION
-  )
-    return false
+  if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return false
   const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!isUniqueInteriorId(nodes, interiorTypes, definitionId, interiorNodeId))
+    return false
+  return (
+    definitionInstanceCount(nodes, interiorTypes, definitionId, definition) ===
+    1
+  )
+}
+
+function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
+  if (!(host instanceof Y.Map)) return false
+  if (plain(host.get('type')) !== definitionId) return false
+  const incarnation = plain(host.get(NODE_INCARNATION_KEY))
+  return (
+    typeof incarnation !== 'string' ||
+    incarnation.length === 0 ||
+    incarnation === LEGACY_NODE_INCARNATION
+  )
+}
+
+/**
+ * The live graph remaps an interior id that collides with another node's id,
+ * so only an id unique across the document names the same node live.
+ */
+function isUniqueInteriorId(
+  nodes: ReturnType<typeof nodesMap>,
+  interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  definitionId: string,
+  interiorNodeId: string
+): boolean {
   if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
-  // The live graph remaps an interior id that collides with another node's
-  // id, so only an id unique across the document names the same node live.
   if (nodes.has(interiorNodeId)) return false
   for (const [otherId, types] of interiorTypes)
     if (otherId !== definitionId && types.has(interiorNodeId)) return false
+  return true
+}
+
+/** Nodes typed by the definition's id or its name, as the applier counts them. */
+function definitionInstanceCount(
+  nodes: ReturnType<typeof nodesMap>,
+  interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  definitionId: string,
+  definition: Y.Map<unknown>
+): number {
   const name = plain(definition.get('name'))
   const aliases = new Set<unknown>([definitionId])
   if (typeof name === 'string' && name.length > 0) aliases.add(name)
   let instances = 0
   nodes.forEach((node) => {
-    if (node instanceof Y.Map && aliases.has(plain(node.get('type'))))
-      instances++
+    if (aliases.has(plain(node.get('type')))) instances++
   })
   for (const types of interiorTypes.values())
     for (const type of types.values()) if (aliases.has(type)) instances++
-  return instances === 1
+  return instances
 }
 
 export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {
