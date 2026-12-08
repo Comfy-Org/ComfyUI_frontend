@@ -119,24 +119,21 @@ for (const renderer of PACK_RENDERERS) {
         await countQueueCalls(comfyPage)
         const id = await mxWorkflow('mxSeed')
         expect(await widgetValues(comfyPage, id)).toMatchObject({ X: 0 })
-        const type = String(await nodeValue(comfyPage, id, ['type']))
-        const clicks = type.endsWith(' (Compat)') ? 1 : 2
 
-        if (clicks === 2) {
-          await clickTitleButton(comfyPage, id, 'New seed')
-          await expect
-            .poll(() => queueCalls(comfyPage))
-            .toEqual({ queuePrompt: 1, interrupt: 1 })
-          expect(
-            await nodeValue(comfyPage, id, ['properties', 'seed']),
-            'the first click after load re-runs the saved seed'
-          ).toBe(0)
-        }
+        await clickTitleButton(comfyPage, id, 'New seed')
+        await expect
+          .poll(() => queueCalls(comfyPage))
+          .toEqual({ queuePrompt: 1, interrupt: 1 })
+        expect(
+          await nodeValue(comfyPage, id, ['properties', 'seed']),
+          'the first click after load re-runs the saved seed'
+        ).toBe(0)
+        await comfyPage.canvasOps.clickEmptySpace()
         await clickTitleButton(comfyPage, id, 'New seed')
 
         await expect
           .poll(() => queueCalls(comfyPage))
-          .toEqual({ queuePrompt: clicks, interrupt: clicks })
+          .toEqual({ queuePrompt: 2, interrupt: 2 })
         const seed = await nodeValue(comfyPage, id, ['properties', 'seed'])
         expect(seed, 'new seed').not.toBe(0)
         expect(await widgetValues(comfyPage, id)).toMatchObject({ X: seed })
