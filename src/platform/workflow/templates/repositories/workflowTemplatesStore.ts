@@ -675,7 +675,10 @@ export const useWorkflowTemplatesStore = defineStore(
     }
 
     function getLogoUrl(provider: string): string {
-      const catalogLogo = catalogMediaUrl(catalogLogoUrls.value[provider])
+      const catalogLogo =
+        useCatalogTemplateSource().source() === 'catalog'
+          ? catalogMediaUrl(catalogLogoUrls.value[provider])
+          : undefined
       if (catalogLogo) return catalogLogo
       const logoPath = logoIndex.value[provider]
       if (!logoPath) return ''

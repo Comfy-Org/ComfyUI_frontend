@@ -480,8 +480,7 @@ export function useTemplateWorkflows() {
           createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
         ])
       })
-      if (response.status >= 500) return 'try_static'
-      if (!response.ok) return { ok: false }
+      if (!response.ok) return 'try_static'
       return { ok: true, json: await response.json() }
     } catch {
       throwIfAborted(signal)
