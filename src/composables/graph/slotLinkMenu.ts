@@ -387,15 +387,24 @@ function namedLinkOptions(
         makeSetter(host, graph, holder, ref)
       )
     ),
-    picker(
-      'removeOutputName',
-      t('contextMenu.Remove Name'),
-      'icon-[lucide--tag-x]',
-      removeNamePicker(graph, ref, (named) =>
-        removeOutputName(host, graph, named)
+    singleOrPicker(
+      picker(
+        'removeOutputName',
+        t('contextMenu.Remove Name'),
+        'icon-[lucide--tag-x]',
+        removeNamePicker(graph, ref, (named) =>
+          removeOutputName(host, graph, named)
+        )
       )
     )
   ]
+}
+
+function singleOrPicker(option: MenuOption): MenuOption {
+  const entries = option.submenu ?? []
+  if (entries.length !== 1) return option
+  const { id, label, icon } = option
+  return { id, label, icon, action: entries[0].action }
 }
 
 function toCanvasMenu(

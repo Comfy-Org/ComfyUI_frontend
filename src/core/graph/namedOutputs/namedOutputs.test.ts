@@ -302,6 +302,32 @@ describe('named outputs', () => {
     expect(events).toEqual(['before', 'after'])
   })
 
+  it('offers Remove Name as a picker for several names and as a direct action for one', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'], 'Loader')
+    const host = createHost()
+    const output = { node: source, slot: 0 }
+    const removeOption = () =>
+      getSlotLinkOptions(
+        host,
+        graph,
+        { ...output, direction: 'output' },
+        { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+      ).find(({ id }) => id === 'removeOutputName')
+    for (const name of ['alpha', 'beta'])
+      setOutputName(host, graph, output, name)
+    const several = labels(removeOption()?.submenu)
+    removeOption()
+      ?.submenu?.find(({ label }) => label === 'alpha')
+      ?.action?.()
+
+    const single = removeOption()
+    single?.action?.()
+
+    expect([several, single?.submenu]).toEqual([['alpha', 'beta'], undefined])
+    expect(getOutputLabels(graph, output)).toEqual([])
+  })
+
   it('groups outputs labelled alike under the label, one entry per output, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
