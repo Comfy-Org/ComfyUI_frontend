@@ -21,13 +21,13 @@ function chosenBy(
   return (node: LGraphNode) => {
     const slot = node.inputs.findIndex((input) => input.name === widgetName)
     if (slot !== -1 && node.graph && inputLink(node.graph, node.id, slot))
-      return undefined
+      return 'linkedOperation'
     const choice = node.widgets?.find(
       (widget) => widget.name === widgetName
     )?.value
     return typeof choice === 'string' && Object.hasOwn(expressions, choice)
       ? result(expressions[choice])
-      : undefined
+      : 'unsupportedOperation'
   }
 }
 
