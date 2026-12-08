@@ -10,7 +10,7 @@ import { filterOutputNodes } from '@/utils/nodeFilterUtil'
  * Composable for handling node information and utility operations
  */
 export function useSelectedNodeActions() {
-  const { getSelectedNodes, toggleSelectedNodesMode } =
+  const { getSelectedNodes, getSelectedNodesShallow, toggleSelectedNodesMode } =
     useSelectedLiteGraphItems()
   const commandStore = useCommandStore()
   const workflowStore = useWorkflowStore()
@@ -19,7 +19,7 @@ export function useSelectedNodeActions() {
     const changeTracker = workflowStore.activeWorkflow?.changeTracker
     changeTracker?.beforeChange()
     try {
-      for (const node of getSelectedNodes())
+      for (const node of getSelectedNodesShallow())
         if (!fitNodeHeight(node.id))
           node.setSize([node.size[0], node.computeSize()[1]])
     } finally {

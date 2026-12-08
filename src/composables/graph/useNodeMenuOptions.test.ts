@@ -88,3 +88,27 @@ describe('useNodeMenuOptions.getBypassOption', () => {
     ).toBe('contextMenu.Bypass')
   })
 })
+
+describe('useNodeMenuOptions.getNodeVisualOptions', () => {
+  it.for([
+    { name: 'offers', collapsed: false, pinned: false, offered: true },
+    { name: 'hides', collapsed: true, pinned: false, offered: false },
+    { name: 'hides', collapsed: false, pinned: true, offered: false }
+  ])(
+    '$name Fit Height when collapsed is $collapsed and pinned is $pinned',
+    ({ collapsed, pinned, offered }) => {
+      let ids: (string | undefined)[] = []
+      const Wrapper = defineComponent({
+        setup() {
+          ids = useNodeMenuOptions()
+            .getNodeVisualOptions({ collapsed, pinned }, () => {})
+            .map((option) => option.id)
+          return () => null
+        }
+      })
+      render(Wrapper, { global: { plugins: [i18n] } })
+
+      expect(ids.includes('fitHeight')).toBe(offered)
+    }
+  )
+})
