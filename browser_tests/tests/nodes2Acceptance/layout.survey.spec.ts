@@ -22,6 +22,7 @@ import {
 } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import type { SelectedType } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import { typesOnNodes2 } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
+import { keepMixlabOffNodeDrawHooks } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { layoutSurveyTest as test } from '@e2e/fixtures/nodes2LayoutSurveyFixture'
 
 const MAX_PROBED_WIDGETS = 6
@@ -173,6 +174,7 @@ test.describe(
       test(`${pack.directory} collects layout and response comparisons`, async ({
         comfyPage
       }) => {
+        await keepMixlabOffNodeDrawHooks(comfyPage)
         const allTypes = await packNodeTypes(
           comfyPage,
           pack.directory,
