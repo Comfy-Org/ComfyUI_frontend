@@ -236,7 +236,7 @@ function recordEnv(options: Options, catalogPath: string, secret: string) {
   return {
     ...env,
     AGENT_BIND_ADDR: '127.0.0.1',
-    AGENT_COMFY_URL: options.comfyUrl,
+    AGENT_COMFY_URL: options.target === 'local' ? options.comfyUrl : '',
     AGENT_CRDT_MODE: 'on',
     AGENT_ENGINE: options.engine,
     AGENT_M2M_SECRET: secret,
