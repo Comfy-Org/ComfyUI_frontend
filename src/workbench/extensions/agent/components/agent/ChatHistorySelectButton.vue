@@ -44,6 +44,7 @@ const errorId = useId()
       :class="
         cn(
           'min-w-0 justify-start gap-2 text-left text-xs font-normal hover:bg-transparent',
+          failed ? 'pt-2 pb-1' : 'py-2',
           subtitle ? 'items-start' : 'items-center',
           muted
             ? 'text-muted-foreground'
@@ -88,7 +89,7 @@ const errorId = useId()
       v-if="failed"
       :id="errorId"
       role="alert"
-      class="pl-6 text-xs whitespace-normal text-destructive"
+      class="pb-2 pl-6 text-xs whitespace-normal text-destructive"
       >{{ t('agent.historyOpenFailed') }}</span
     >
   </div>

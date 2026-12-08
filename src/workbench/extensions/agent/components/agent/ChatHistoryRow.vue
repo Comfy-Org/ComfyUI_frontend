@@ -87,8 +87,12 @@ function onRenameBlur(event: FocusEvent): void {
   <div
     :class="
       cn(
-        'group relative flex min-w-0 gap-2 rounded-sm px-2 hover:bg-accent',
-        showWorkflowName ? 'items-start py-1.5' : 'items-center py-1',
+        'group relative flex min-h-8 min-w-0 gap-2 rounded-sm px-2 hover:bg-accent',
+        renaming
+          ? 'items-center py-1'
+          : showWorkflowName
+            ? 'items-start'
+            : 'items-center',
         item.isCurrent && !renaming && 'bg-foreground/7 hover:bg-foreground/11'
       )
     "
@@ -128,7 +132,7 @@ function onRenameBlur(event: FocusEvent): void {
         :class="
           cn(
             'shrink-0 text-xs text-muted-foreground tabular-nums group-focus-within:hidden group-hover:hidden pointer-coarse:hidden',
-            showWorkflowName && 'mt-0.5',
+            showWorkflowName && 'pt-2',
             menuOpen && 'hidden'
           )
         "
@@ -138,8 +142,7 @@ function onRenameBlur(event: FocusEvent): void {
       <div
         :class="
           cn(
-            'absolute right-1 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
-            showWorkflowName ? 'top-1.5' : 'top-1/2 -translate-y-1/2',
+            'absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
             menuOpen && 'opacity-100'
           )
         "
