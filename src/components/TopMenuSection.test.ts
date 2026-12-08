@@ -1105,5 +1105,34 @@ describe('TopMenuSection', () => {
         }
       }
     )
+
+    it('drops the narrow action bar height cap during node picking so the hidden bar collapses to zero height', async () => {
+      const pinia = getActivePinia()!
+      const canvasStore = useCanvasStore(pinia)
+      createWrapper({ pinia })
+
+      const actionbars = screen.getByTestId('top-menu-actionbars')
+      expect(actionbars).toHaveClass(
+        'max-h-24',
+        'group-data-narrow/topmenu:max-h-48'
+      )
+      expect(actionbars).not.toHaveClass('max-h-0')
+
+      canvasStore.isPickingNodes = true
+      await nextTick()
+
+      expect(actionbars).toHaveClass('max-h-0')
+      expect(actionbars).not.toHaveClass('max-h-24')
+      expect(actionbars).not.toHaveClass('group-data-narrow/topmenu:max-h-48')
+
+      canvasStore.isPickingNodes = false
+      await nextTick()
+
+      expect(actionbars).toHaveClass(
+        'max-h-24',
+        'group-data-narrow/topmenu:max-h-48'
+      )
+      expect(actionbars).not.toHaveClass('max-h-0')
+    })
   })
 })

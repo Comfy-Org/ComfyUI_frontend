@@ -33,9 +33,10 @@
           :aria-hidden="isActionBarsHidden"
           :class="
             cn(
-              'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-h-48 group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
-              isActionBarsHidden &&
-                'max-h-0 translate-x-8 overflow-hidden opacity-0'
+              'flex items-start gap-2 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
+              isActionBarsHidden
+                ? 'max-h-0 translate-x-8 overflow-hidden opacity-0'
+                : 'max-h-24 group-data-narrow/topmenu:max-h-48'
             )
           "
         >
