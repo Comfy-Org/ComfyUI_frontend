@@ -65,7 +65,7 @@ describe('hitAreaOf', () => {
     expected: ReturnType<typeof hitAreaOf>
   }>([
     {
-      area: 'a full square on a corner when the padding has room for it',
+      area: 'a full corner square when padding allows',
       edges: { x: 'end', y: 'end' },
       padding: 20,
       expected: {
@@ -77,7 +77,7 @@ describe('hitAreaOf', () => {
       }
     },
     {
-      area: 'only the padding inside both edges of the top-left corner',
+      area: 'the top-left corner, cut to its padding',
       edges: { x: 'start', y: 'start' },
       padding: 2,
       expected: {
@@ -89,7 +89,7 @@ describe('hitAreaOf', () => {
       }
     },
     {
-      area: 'only the padding inside both edges of the top-right corner',
+      area: 'the top-right corner, cut to its padding',
       edges: { x: 'end', y: 'start' },
       padding: 2,
       expected: {
@@ -101,7 +101,7 @@ describe('hitAreaOf', () => {
       }
     },
     {
-      area: 'nothing inside the frame when there is no padding',
+      area: 'nothing inside the frame without padding',
       edges: { x: 'start', y: 'end' },
       padding: 0,
       expected: {
