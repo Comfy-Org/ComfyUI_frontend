@@ -83,4 +83,21 @@ describe('useProjectSelectionEffects', () => {
     expect(useAssetsStore().invalidateAll).not.toHaveBeenCalled()
     expect(useQueueStore().update).not.toHaveBeenCalled()
   })
+
+  it('skips loading projects while activeWorkspaceId is null and loads once when a workspace arrives', async () => {
+    scope.stop()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(projectsApi.list).mockClear()
+
+    scope = effectScope()
+    scope.run(() => useProjectSelectionEffects())
+    await nextTick()
+
+    expect(projectsApi.list).not.toHaveBeenCalled()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
+    await vi.waitFor(() => {
+      expect(projectsApi.list).toHaveBeenCalledOnce()
+    })
+  })
 })

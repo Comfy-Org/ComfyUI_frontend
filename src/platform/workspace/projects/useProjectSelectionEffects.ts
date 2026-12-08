@@ -18,8 +18,8 @@ export function useProjectSelectionEffects(): void {
 
   watch(
     () => workspaceStore.activeWorkspaceId,
-    () => {
-      void projectsStore.load()
+    (workspaceId) => {
+      if (workspaceId) void projectsStore.load()
     },
     { immediate: true }
   )
