@@ -43,10 +43,20 @@ export type WidgetAugmentation = {
 } & (
   | {
       kind: 'text-completion'
-      /** Characters after which a query starts; defaults to `,;` and newline. */
+      /**
+       * Non-empty string of characters whose last occurrence before the caret
+       * starts the query; defaults to `,;` and newline.
+       */
       delimiters?: string
-      /** Query length, in code points, at which `suggest` is asked; defaults to 2. */
+      /**
+       * Positive integer: the code points a query needs before `suggest` is
+       * asked; defaults to 2.
+       */
       minQueryLength?: number
+      /**
+       * Suggests replacements for the query. A string shows and inserts
+       * itself; an item shows `label` and inserts `insert`.
+       */
       suggest: (
         query: string,
         options: { widget: WidgetAugmentationTarget; textAfter: string }

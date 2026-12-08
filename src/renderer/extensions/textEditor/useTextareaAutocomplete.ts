@@ -3,9 +3,8 @@ import { useEventListener, useResizeObserver } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 
+import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
-
-export type TextareaCompletion = { label: string; insert: string; from: number }
 
 function caretRectangle(element: HTMLTextAreaElement): DOMRect {
   const mirror = document.createElement('div')
@@ -71,7 +70,7 @@ export function useTextareaAutocomplete({
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
   enabled: () => boolean
-  suggest: (value: string, caret: number) => TextareaCompletion[]
+  suggest: (text: string, caret: number) => TextareaCompletion[]
 }) {
   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
   const query = shallowRef<{
