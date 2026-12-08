@@ -128,7 +128,9 @@ for (const { renderer, tag } of [
         await softExpect(
           comfyPage.toast.withText('Converted 5 Set/Get nodes to named links'),
           'a toast reports the conversion and why Get_missing stayed'
-        ).toContainText('no Set node in its graph or the graph above (1)')
+        ).toContainText(
+          'no Set node in its graph or in every graph that uses its subgraph (1)'
+        )
       })
 
       await test.step('The canvas menu drops the entry once nothing is left to convert', async () => {
