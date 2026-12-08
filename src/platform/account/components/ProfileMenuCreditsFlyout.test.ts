@@ -226,6 +226,16 @@ describe('ProfileMenuCreditsFlyout', () => {
     ).toBeTruthy()
   })
 
+  it('hides a held balance while the capabilities are unknown', () => {
+    Object.assign(useBillingCapabilities(), {
+      hasResolvedCapabilities: computed(() => false)
+    })
+    renderFlyout()
+
+    expect(textOf('credits-breakdown-plan')).not.toBe('2,110 of 8,440')
+    expect(textOf('credits-breakdown-top-up')).not.toBe('211')
+  })
+
   it('keeps the year on a yearly plan', () => {
     renderFlyout({
       grant: { state: 'amount', credits: 101280, period: 'ANNUAL' }

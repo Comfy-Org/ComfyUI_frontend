@@ -2293,6 +2293,17 @@ describe('BillingTab', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('shows neither the balance nor the hidden note until the capability is known', () => {
+      arrange({ canViewWorkspaceUsage: false, capabilitiesResolved: false })
+
+      expect(
+        screen.queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+    })
+
     it('shows the balance to someone who may see it', () => {
       arrange()
 
