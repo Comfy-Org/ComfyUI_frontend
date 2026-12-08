@@ -201,16 +201,23 @@ export function useHdrViewer() {
     setCameraZoom(fitZoom())
   }
 
-  function zoomBy(factor: number) {
+  function leaveFit(zoom: number) {
     if (!camera) return
-    fitted.value = false
-    setCameraZoom(camera.zoom * factor)
+    const before = camera.zoom
+    setCameraZoom(zoom)
+    if (camera.zoom !== before) fitted.value = false
+  }
+
+  function zoomForPixelScale(scale: number) {
+    return (scale * imageHeight) / containerSize().height
+  }
+
+  function zoomBy(factor: number) {
+    if (camera) leaveFit(camera.zoom * factor)
   }
 
   function zoomToPixelScale(scale: number) {
-    if (!camera || !imageHeight) return
-    fitted.value = false
-    setCameraZoom((scale * imageHeight) / containerSize().height)
+    if (imageHeight) leaveFit(zoomForPixelScale(scale))
   }
 
   function applyUniforms() {
@@ -273,7 +280,8 @@ export function useHdrViewer() {
     renderer.setSize(width, height, false)
     updateProjection()
     if (fitted.value) fitView()
-    else syncPixelScale()
+    else if (pixelScale.value !== null)
+      setCameraZoom(zoomForPixelScale(pixelScale.value))
     requestRender()
   }
 
@@ -376,7 +384,8 @@ export function useHdrViewer() {
       dragStart.camX - (event.clientX - dragStart.x) * worldPerPixel
     camera.position.y =
       dragStart.camY + (event.clientY - dragStart.y) * worldPerPixel
-    fitted.value = false
+    if (event.clientX !== dragStart.x || event.clientY !== dragStart.y)
+      fitted.value = false
     requestRender()
   }
 

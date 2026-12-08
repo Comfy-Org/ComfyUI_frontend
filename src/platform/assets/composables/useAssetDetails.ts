@@ -35,6 +35,7 @@ export function useAssetDetails(
       if (current !== -1) {
         lastIndex = current
         heldThroughReload = false
+        openAsset.value = toValue(assets)[current]
         return
       }
       if (loading) {

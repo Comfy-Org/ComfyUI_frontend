@@ -144,6 +144,25 @@ describe('useAssetDetails', () => {
       expect(details.index.value).toBe(-1)
     })
 
+    it('keeps the latest record of an asset the reload does not reach', async () => {
+      const list = shallowRef([a, b, c])
+      const loading = ref(false)
+      const details = useAssetDetails(list, loading)
+      details.open(c)
+      const renamed = { ...c, name: 'renamed.png' }
+      list.value = [a, b, renamed]
+      await nextTick()
+
+      list.value = []
+      loading.value = true
+      await nextTick()
+      list.value = [a]
+      loading.value = false
+      await nextTick()
+
+      expect(details.asset.value).toBe(renamed)
+    })
+
     it('closes when the reload ends with nothing left', async () => {
       const { details, finish } = await reloading(a)
 
