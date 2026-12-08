@@ -313,12 +313,12 @@ describe('BaseWorkflowsSidebarTab', () => {
       )
     }
 
-    const savedWorkflow = (isTemporary = false) =>
+    const savedWorkflow = ({ isTemporary = false, isModified = false } = {}) =>
       fromPartial<ComfyWorkflow>({
         path: 'workflows/source.json',
         key: 'source.json',
         filename: 'source',
-        isModified: false,
+        isModified,
         isPersisted: true,
         isTemporary,
         suffix: 'json',
@@ -353,11 +353,16 @@ describe('BaseWorkflowsSidebarTab', () => {
     })
 
     it.for([
-      { case: 'off Cloud', cloud: false, temporary: false },
-      { case: 'for an unsaved workflow', cloud: true, temporary: true }
-    ])('is not offered $case', async ({ cloud, temporary }) => {
+      { case: 'off Cloud', cloud: false, state: {} },
+      { case: 'for a new workflow', cloud: true, state: { isTemporary: true } },
+      {
+        case: 'while it has unsaved edits',
+        cloud: true,
+        state: { isModified: true }
+      }
+    ])('is not offered $case', async ({ cloud, state }) => {
       distribution.isCloud = cloud
-      const labels = (await menuFor(savedWorkflow(temporary))).map(
+      const labels = (await menuFor(savedWorkflow(state))).map(
         ({ label }) => label
       )
 

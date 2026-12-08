@@ -44,20 +44,28 @@ describe('mirrorNameOf', () => {
     { key: 'portraits/relight.json', name: 'portraits/relight' },
     { key: 'scene.app.json', name: 'scene.app' },
     { key: '.json', name: undefined },
+    { key: 'portraits/.json', name: undefined },
+    { key: 'portraits/...json', name: undefined },
     { key: 'notes.txt', name: undefined }
   ])('maps $key to $name', ({ key, name }) => {
     expect(mirrorNameOf(key)).toBe(name)
   })
 })
 
+function page(rows: WorkflowResponse[], hasMore = false) {
+  return fromPartial<Awaited<ReturnType<typeof ingestApiClient.get>>>({
+    data: { data: rows, pagination: { has_more: hasMore } }
+  })
+}
+
 describe('workflowCopyApi.findMirror', () => {
   it('returns only an exact name match, looked up in the default project', async () => {
     setSelectedProjectId('proj-studio')
-    const get = vi.spyOn(ingestApiClient, 'get').mockResolvedValue(
-      fromPartial({
-        data: { data: [row('wf-1', 'relight v2'), row('wf-2', 'relight')] }
-      })
-    )
+    const get = vi
+      .spyOn(ingestApiClient, 'get')
+      .mockResolvedValue(
+        page([row('wf-1', 'relight v2'), row('wf-2', 'relight')])
+      )
 
     expect(await workflowCopyApi.findMirror('relight')).toEqual(
       row('wf-2', 'relight')
@@ -66,14 +74,42 @@ describe('workflowCopyApi.findMirror', () => {
       expect.stringContaining('/workflows'),
       expect.objectContaining({
         headers: { Authorization: 'Bearer token' },
-        params: { name: 'relight', limit: 100 }
+        params: { name: 'relight', limit: 100, offset: 0 }
       })
+    )
+    expect(get.mock.calls[0][1]).not.toHaveProperty('adapter')
+  })
+
+  it('pages past substring matches to find the exact one', async () => {
+    const get = vi
+      .spyOn(ingestApiClient, 'get')
+      .mockResolvedValueOnce(page([row('wf-1', 'relight v2')], true))
+      .mockResolvedValueOnce(page([row('wf-2', 'relight')]))
+
+    expect(await workflowCopyApi.findMirror('relight')).toEqual(
+      row('wf-2', 'relight')
+    )
+    expect(get.mock.calls[1][1]).toMatchObject({
+      params: { name: 'relight', limit: 100, offset: 100 }
+    })
+  })
+
+  it('ignores a same-name row that already lives in a project', async () => {
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue(
+      page([
+        { ...row('wf-9', 'relight'), project_id: 'proj-brand' },
+        row('wf-2', 'relight')
+      ])
+    )
+
+    expect(await workflowCopyApi.findMirror('relight')).toEqual(
+      row('wf-2', 'relight')
     )
   })
 
   it('finds nothing when no row has exactly that name', async () => {
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue(
-      fromPartial({ data: { data: [row('wf-1', 'relight v2')] } })
+      page([row('wf-1', 'relight v2')])
     )
 
     expect(await workflowCopyApi.findMirror('relight')).toBeUndefined()
@@ -82,6 +118,7 @@ describe('workflowCopyApi.findMirror', () => {
 
 describe('workflowCopyApi.fork', () => {
   it('forks the latest version into the destination project', async () => {
+    setSelectedProjectId('proj-studio')
     const post = vi
       .spyOn(ingestApiClient, 'post')
       .mockResolvedValue(fromPartial({ data: row('wf-9', 'relight') }))
@@ -98,5 +135,6 @@ describe('workflowCopyApi.fork', () => {
         }
       })
     )
+    expect(post.mock.calls[0][2]).not.toHaveProperty('adapter')
   })
 })
