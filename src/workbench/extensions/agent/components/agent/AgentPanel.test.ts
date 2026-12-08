@@ -1529,7 +1529,7 @@ describe('AgentPanel turn wait notice', () => {
     expect(within(stack).getByRole('status')).toHaveTextContent(
       'Your agents are all busy. This starts when one of them finishes.'
     )
-    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toEqual([['queue a follow-up', []]])
   })

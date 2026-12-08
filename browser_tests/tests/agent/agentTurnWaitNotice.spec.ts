@@ -39,7 +39,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
 
     await test.step('Send stays enabled while waiting and queues a follow-up', async () => {
       await tabChats.panel.composer.fill('Follow-up while waiting')
-      await expect(tabChats.panel.stopButton).toHaveCount(0)
+      await expect(tabChats.panel.stopButton).toBeVisible()
       await expect(tabChats.panel.sendButton).toBeEnabled()
       await tabChats.panel.sendButton.click()
       await expect(
