@@ -494,6 +494,27 @@ describe('Bypass node output resolution', () => {
     expect(resolved).toBeDefined()
     expect(resolved?.node).toBe(upstreamDto)
   })
+
+  it.for(['*', ''])(
+    'resolves to nothing for a bypassed node with no inputs (target type %j)',
+    (type) => {
+      const graph = new LGraph()
+      const bypassedNode = new LGraphNode('Bypassed loader')
+      bypassedNode.addOutput('out', 'IMAGE')
+      bypassedNode.mode = LGraphEventMode.BYPASS
+      graph.add(bypassedNode)
+
+      const bypassedDto = new ExecutableNodeDTO(
+        bypassedNode,
+        [],
+        new Map(),
+        undefined
+      )
+
+      expect(bypassedDto.resolveOutput(0, type, new Set())).toBeUndefined()
+      expect(console.warn).toHaveBeenCalledOnce()
+    }
+  )
 })
 
 describe('ALWAYS mode node output resolution', () => {
