@@ -14,6 +14,7 @@ const config: KnipConfig = {
         'src/platform/nodeApi/v4/publishedModule.ts',
         'src/scripts/ui/menu/index.ts',
         'src/types/index.ts',
+        'src/platform/extApi/types.ts',
         'src/storybook/mocks/**/*.ts',
         'src/platform/queue/testing/**/*.ts',
         'tools/oxlint-plugins/comfyIngestTypes.ts',

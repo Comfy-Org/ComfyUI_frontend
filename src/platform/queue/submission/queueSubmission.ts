@@ -29,6 +29,7 @@ import { useAccountPreconditionDialog } from '@/platform/billing/subscription/co
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
 import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
+import type { AcceptedPrompt } from '@/platform/nodeApi/nodeApiHost'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
@@ -244,6 +245,7 @@ export class QueueSubmission {
         } = this.queueItems.pop()!
         let queuedCount = 0
         let acceptedCount = 0
+        const acceptedPrompts: AcceptedPrompt[] = []
         const workflowExecutionIntent: WorkflowExecutionIntent = {
           trigger_source: normalizeExecutionTriggerSource(
             workflowQueueIntent?.trigger_source
@@ -363,8 +365,13 @@ export class QueueSubmission {
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
-            if (!res.prompt_id) {
-              useNodeApiHost().queue.promptRejected()
+            if (res.prompt_id) {
+              acceptedPrompts.push({
+                promptId: res.prompt_id,
+                nodeCount: Object.keys(p.output).length
+              })
+            } else {
+              useNodeApiHost().queue.promptRejected(queueingGraph.id)
               telemetry?.trackExecutionOutcome({
                 startTime,
                 endTime: responseReceivedAt,
@@ -400,13 +407,6 @@ export class QueueSubmission {
                 error
               })
             }
-            if (res.prompt_id) {
-              useNodeApiHost().queue.promptSubmitted(
-                requestId,
-                res.prompt_id,
-                Object.keys(p.output).length
-              )
-            }
             if (executionErrorStore.hasNodeError) {
               if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
                 executionErrorStore.showErrorOverlay()
@@ -427,7 +427,6 @@ export class QueueSubmission {
             })
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
-              useNodeApiHost().queue.promptRejected()
             }
             if (handledReleaseChange(error)) {
               queueResultOverride = false
@@ -437,6 +436,7 @@ export class QueueSubmission {
             if (ownerRefusal) {
               showOwnerBudgetRefusalDialog(ownerRefusal)
               console.error(error)
+              useNodeApiHost().queue.promptRejected(queueingGraph.id)
               break
             }
             const hasPromptNodeErrors =
@@ -475,6 +475,7 @@ export class QueueSubmission {
               )
               if (opened) {
                 console.error(error)
+                useNodeApiHost().queue.promptRejected(queueingGraph.id)
                 break
               }
             }
@@ -515,6 +516,7 @@ export class QueueSubmission {
               })
             }
             console.error(error)
+            useNodeApiHost().queue.promptRejected(queueingGraph.id)
 
             if (error instanceof PromptExecutionError) {
               const nodeErrors = error.response.node_errors
@@ -561,6 +563,14 @@ export class QueueSubmission {
               queued: acceptedCount,
               requested: batchCount
             })
+          )
+        }
+
+        if (acceptedPrompts.length > 0) {
+          useNodeApiHost().queue.promptsAccepted(
+            queueingGraph.id,
+            requestId,
+            acceptedPrompts
           )
         }
 

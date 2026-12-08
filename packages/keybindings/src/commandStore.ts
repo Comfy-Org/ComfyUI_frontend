@@ -105,6 +105,10 @@ export function defineCommandStore(
       }
     }
 
+    const unregisterCommand = (commandId: string) => {
+      delete commandsById.value[commandId]
+    }
+
     const getCommand = (command: string) => {
       return commandsById.value[command]
     }
@@ -170,6 +174,7 @@ export function defineCommandStore(
       getCommand,
       registerCommand,
       registerCommands,
+      unregisterCommand,
       isRegistered,
       setInteractionMode,
       loadExtensionCommands,

@@ -10,6 +10,19 @@ export async function registerCoreBottomPanelTabs() {
     bottomPanelStore.registerBottomPanelTab(tab)
   }
 
+  if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
+    try {
+      const { useExtApiDevTab } =
+        await import('@/components/bottomPanel/tabs/extApiDev/useExtApiDevTab')
+      bottomPanelStore.registerBottomPanelTab(useExtApiDevTab())
+    } catch (error) {
+      reportError(error, {
+        errorType: 'error_loading_ext_api_dev_tab',
+        surface: 'platform'
+      })
+    }
+  }
+
   if (__DISTRIBUTION__ === 'cloud') return
 
   try {

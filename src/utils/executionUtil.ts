@@ -1,12 +1,18 @@
 import type {
   ExecutableLGraphNode,
   ExecutionId,
-  LGraph
+  LGraph,
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
   LGraphEventMode
 } from '@/lib/litegraph/src/litegraph'
+import {
+  resolveExtLegacyVirtualNode,
+  runExtPromptWidgetTransforms
+} from '@/platform/extApi/registryAccess'
+import type { JsonValue } from '@/platform/extApi/types'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -15,6 +21,17 @@ import type {
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
+
+class PromptTransformAbortError extends Error {
+  constructor(
+    readonly transformId: string,
+    readonly stage: string,
+    reason: string
+  ) {
+    super(`Prompt aborted by "${transformId}" (${stage}): ${reason}`)
+    this.name = 'PromptTransformAbortError'
+  }
+}
 
 type ExportedWidgetValueWrapper = {
   __type__?: unknown
@@ -99,6 +116,10 @@ export const graphToPrompt = async (
   workflow.extra.frontendVersion = __COMFYUI_FRONTEND_VERSION__
 
   const nodeDtoMap = new Map<ExecutionId, ExecutableLGraphNode>()
+  const dtoSourceNodeMap = new Map<
+    ExecutionId,
+    { readonly graph: LGraph; readonly node: LGraphNode }
+  >()
   for (const node of graph.computeExecutionOrder(false)) {
     const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
       node,
@@ -107,6 +128,7 @@ export const graphToPrompt = async (
     )
 
     nodeDtoMap.set(dto.id, dto)
+    dtoSourceNodeMap.set(dto.id, { graph: node.graph ?? graph, node })
 
     if (
       node.mode === LGraphEventMode.NEVER ||
@@ -133,6 +155,14 @@ export const graphToPrompt = async (
       continue
     }
 
+    const source = dtoSourceNodeMap.get(node.id)
+    const legacyResolution = source
+      ? resolveExtLegacyVirtualNode(source.graph, source.node)
+      : { omitFromPrompt: false, overrides: {} }
+    if (legacyResolution.omitFromPrompt) {
+      continue
+    }
+
     const inputs: ComfyApiWorkflow[string]['inputs'] = {}
     const { widgets } = node
 
@@ -143,9 +173,31 @@ export const graphToPrompt = async (
       for (const [i, widget] of widgets.entries()) {
         if (!widget.name || widget.options.serialize === false) continue
 
-        const widgetValue = widget.serializeValue
+        let widgetValue = widget.serializeValue
           ? await widget.serializeValue(node, i)
           : widget.value
+
+        if (source) {
+          const transformed = await runExtPromptWidgetTransforms(
+            source.graph,
+            source.node,
+            widget.name,
+            widgetValue as JsonValue
+          )
+          if (!transformed.ok) {
+            const reason =
+              transformed.cause instanceof Error
+                ? transformed.cause.message
+                : String(transformed.cause)
+            throw new PromptTransformAbortError(
+              transformed.failedTransformId,
+              transformed.stage,
+              reason
+            )
+          }
+          widgetValue = transformed.value
+        }
+
         // By default, Array values are reserved to represent node connections.
         // We need to wrap the array as an object to avoid the misinterpretation
         // of the array as a node connection.
@@ -158,6 +210,12 @@ export const graphToPrompt = async (
               ? { __value__: widgetValue }
               : widgetValue
       }
+    }
+
+    for (const [overrideKey, overrideValue] of Object.entries(
+      legacyResolution.overrides
+    )) {
+      inputs[overrideKey] = overrideValue
     }
 
     // Store all node links

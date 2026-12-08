@@ -3,6 +3,11 @@ import { computed } from 'vue'
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  evaluateExtNodePresentationForNode,
+  normalizeExtWidgetValue
+} from '@/platform/extApi/registryAccess'
+import type { JsonValue, WidgetStateDirective } from '@/platform/extApi/types'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type {
@@ -145,8 +150,12 @@ function resolveWidgetIds(
 
 interface WidgetProcessingContext {
   nodeData: NodeState
+  hostNode: LGraphNode | null
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
+  extWidgetDirectives: Readonly<
+    Record<string, WidgetStateDirective | undefined>
+  >
   nodeExecId: NodeExecutionId | null
   nodeErrors: Parameters<typeof hasWidgetError>[2]
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
@@ -220,6 +229,16 @@ function processWidget(
 
   const vueComponent = resolveWidgetComponent(type, renderState)
   const rendersTextarea = vueComponent === getComponent('textarea')
+  const extDirective = ctx.extWidgetDirectives[name]
+  const baseDisabled =
+    widgetState.disabled || slotInfo?.linked
+      ? true
+      : widgetState.options.disabled
+  const baseVisible = isWidgetVisible(
+    visibility,
+    ctx.showAdvanced,
+    slotInfo?.linked || slotInfo?.promoted
+  )
 
   return {
     handleContextMenu: widgetContextMenu(ctx, name),
@@ -240,20 +259,28 @@ function processWidget(
       return widgetState.value
     },
     label: widgetState.label,
-    disabled:
-      widgetState.disabled || slotInfo?.linked
-        ? true
-        : widgetState.options.disabled,
+    disabled: extDirective?.state === 'disabled' || baseDisabled,
     spec: widgetSpec(id, renderState, ctx.nodeData.type),
-    visible: isWidgetVisible(
-      visibility,
-      ctx.showAdvanced,
-      slotInfo?.linked || slotInfo?.promoted
-    ),
+    visible: extDirective?.state === 'hidden' ? false : baseVisible,
     suppressedByConnection: visibility?.suppression.byConnection ?? false,
-    updateHandler: (next) => setWidgetValue(id, next),
+    updateHandler: (next) => {
+      const normalized = ctx.hostNode?.graph
+        ? (normalizeExtWidgetValue(
+            ctx.hostNode.graph,
+            ctx.hostNode,
+            name,
+            next as JsonValue
+          ) as WidgetValue)
+        : next
+      setWidgetValue(id, normalized)
+    },
     get tooltipText() {
-      return tooltipText.value
+      const base = tooltipText.value
+      return extDirective?.reason
+        ? base
+          ? `${base} — ${extDirective.reason}`
+          : extDirective.reason
+        : base
     },
     slotMetadata: slotInfo
   }
@@ -293,10 +320,16 @@ export function computeProcessedWidgets({
     graphRef,
     nodeData.id
   )
+  const extWidgetDirectives = hostNode?.graph
+    ? (evaluateExtNodePresentationForNode(hostNode.graph, hostNode)?.widgets ??
+      {})
+    : {}
   const ctx: WidgetProcessingContext = {
     nodeData,
+    hostNode,
     showAdvanced,
     slotMetadata,
+    extWidgetDirectives,
     nodeExecId,
     nodeErrors: nodeExecId
       ? executionErrorStore.lastNodeErrors?.[nodeExecId]

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
+import { getExtCustomTypeColor } from '@/platform/extApi/registryAccess'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -14,9 +15,13 @@ const props = defineProps<{
   hasError?: boolean
   multi?: boolean
   slotKey?: SlotId
+  colorOverride?: string
+  shapeOverride?: 'circle' | 'box' | 'arrow' | 'grid'
 }>()
 
 const clipPath = computed(() => {
+  if (props.shapeOverride === 'box') return 'url(#square)'
+  if (props.shapeOverride === 'arrow') return 'url(#hollow)'
   switch (props.slotData?.shape) {
     case 6:
       return 'url(#square)'
@@ -29,16 +34,23 @@ const clipPath = computed(() => {
 
 const types = computed(() => {
   if (props.hasError) return ['var(--destructive)']
+  if (props.colorOverride) return [props.colorOverride]
   const fallback = 'var(--slot-fallback-color)'
   if (!props.slotData) return [getSlotColor(undefined, fallback)]
   if (props.slotData.type === '*') return ['']
   return `${props.slotData.type}`
     .split(',')
-    .map((type) => getSlotColor(type, fallback))
+    .map(
+      (type) =>
+        getExtCustomTypeColor(type.trim()) ?? getSlotColor(type, fallback)
+    )
     .slice(0, MAX_MULTITYPE_SLICES)
 })
 
-const isListShape = computed(() => props.slotData?.shape === RenderShape.GRID)
+const isListShape = computed(
+  () =>
+    props.shapeOverride === 'grid' || props.slotData?.shape === RenderShape.GRID
+)
 
 const slotClass = computed(() =>
   cn(
@@ -65,7 +77,11 @@ const slotClass = computed(() =>
     "
   >
     <div
-      v-if="types.length === 1 && (slotData?.shape == undefined || isListShape)"
+      v-if="
+        types.length === 1 &&
+        !clipPath &&
+        (slotData?.shape == undefined || isListShape)
+      "
       :data-slot-key="slotKey"
       :style="{ backgroundColor: types.length === 1 ? types[0] : undefined }"
       :class="slotClass"

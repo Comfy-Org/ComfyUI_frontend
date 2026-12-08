@@ -236,6 +236,7 @@
                   )
                 "
                 @select="handleOptionSelect($event, option)"
+                @pointerenter="handleOptionHover(option)"
               >
                 <i
                   v-if="option.kind === 'folder'"
@@ -243,6 +244,7 @@
                   aria-hidden="true"
                 />
                 <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+                <WidgetSelectAssetBadges :metadata="optionMetadata(option)" />
                 <i
                   v-if="option.kind === 'folder'"
                   class="icon-[lucide--chevron-right] text-muted-foreground"
@@ -259,6 +261,7 @@
               </ComboboxItem>
             </ComboboxVirtualizer>
           </div>
+          <WidgetSelectAssetPreview :metadata="hoveredMetadata" />
           <div
             v-if="browseOptions.length === 0"
             role="status"
@@ -290,12 +293,14 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import {
   resolveComboValues,
   useComboOptions
 } from '@/renderer/extensions/vueNodes/widgets/composables/useComboOptions'
 import type { ComboItem } from '@/renderer/extensions/vueNodes/widgets/composables/useComboOptions'
+import { useExtAssetMetadata } from '@/renderer/extensions/vueNodes/widgets/composables/useExtAssetMetadata'
 import { useRestoreFocusOnViewportPointer } from '@/renderer/extensions/vueNodes/widgets/composables/useRestoreFocusOnViewportPointer'
 import {
   widgetLabel,
@@ -313,10 +318,13 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
+import WidgetSelectAssetBadges from './WidgetSelectAssetBadges.vue'
+import WidgetSelectAssetPreview from './WidgetSelectAssetPreview.vue'
 
 interface Props {
   widgetId: WidgetId
   displayLabel?: string
+  nodeType?: string
   filenameSummary?: boolean
 }
 
@@ -324,7 +332,39 @@ type SelectWidgetOptions = IWidgetOptions & {
   filterPlaceholder?: string
 }
 
-const { widgetId, displayLabel, filenameSummary = false } = defineProps<Props>()
+const {
+  widgetId,
+  displayLabel,
+  nodeType,
+  filenameSummary = false
+} = defineProps<Props>()
+const modelToNodeStore = useModelToNodeStore()
+const assetFolder = computed(() =>
+  nodeType ? modelToNodeStore.getCategoryForNodeType(nodeType) : undefined
+)
+const assetMetadata = useExtAssetMetadata(() => assetFolder.value)
+function optionMetadata(option: ComboItem) {
+  return option.kind === 'value'
+    ? assetMetadata.getCached(option.value)
+    : undefined
+}
+function handleOptionHover(option: ComboItem) {
+  assetMetadata.onOptionHover(
+    option.kind === 'value' ? option.value : undefined
+  )
+}
+const hoveredMetadata = computed(() => {
+  const filename = assetMetadata.hoveredFilename.value
+  if (!filename) return undefined
+  const meta = assetMetadata.getCached(filename)
+  if (
+    !meta ||
+    (!meta.previewUrl && !meta.description && !meta.triggerWords?.length)
+  ) {
+    return undefined
+  }
+  return meta
+})
 const { t } = useI18n()
 const inputId = useId()
 const fieldLabel = computed(() => widgetLabel(widgetId) || widgetName(widgetId))

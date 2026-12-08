@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ButtonContribution } from '@/platform/nodeApi/v4/types'
+import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
+import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 
 function createApi() {
   return createComfyApi({ getGraph: () => null })
@@ -18,7 +20,7 @@ const button: ButtonContribution = {
 
 describe('top-bar badges', () => {
   it('shows each badge a pack adds, in the order added', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
 
     comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: '40%', label: 'GPU' })
     comfy.ui.addTopBarBadge({
@@ -28,14 +30,14 @@ describe('top-bar badges', () => {
       tooltip: 'Memory'
     })
 
-    expect(host.topbarBadges.value).toEqual([
+    expect(useTopbarBadgeStore().badges).toEqual([
       { text: '40%', label: 'GPU', variant: undefined, tooltip: undefined },
       { text: '2 GB', label: undefined, variant: 'warning', tooltip: 'Memory' }
     ])
   })
 
   it('updates only the fields given, keeping its place', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const gpu = comfy.ui.addTopBarBadge({
       id: 'MyPack.gpu',
       text: '40%',
@@ -46,7 +48,7 @@ describe('top-bar badges', () => {
     expect(gpu.update({ text: '55%' })).toBe(true)
 
     expect(
-      host.topbarBadges.value.map(({ text, label }) => [text, label])
+      useTopbarBadgeStore().badges.map(({ text, label }) => [text, label])
     ).toEqual([
       ['55%', 'GPU'],
       ['2 GB', undefined]
@@ -54,7 +56,7 @@ describe('top-bar badges', () => {
   })
 
   it('refuses an update that names an id or a field a badge does not have, and keeps the badge as it was', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const gpu = comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: '40%' })
 
     expect(() =>
@@ -71,11 +73,13 @@ describe('top-bar badges', () => {
         "update needs the fields to change of text, label, variant, tooltip only, not 'color'."
       )
     )
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['40%'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      '40%'
+    ])
   })
 
   it('refuses an update that is not a plain object', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const gpu = comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: '40%' })
 
     expect(() => gpu.update(Object.create({ text: '1%' }))).toThrow(
@@ -83,45 +87,55 @@ describe('top-bar badges', () => {
         'update needs the fields to change as a plain object, not an object.'
       )
     )
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['40%'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      '40%'
+    ])
   })
 
   it('removes only its own badge, and refuses an update afterwards', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const gpu = comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: '40%' })
     comfy.ui.addTopBarBadge({ id: 'MyPack.ram', text: '2 GB' })
 
     gpu.remove()
     gpu.remove()
 
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['2 GB'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      '2 GB'
+    ])
     expect(gpu.update({ text: '9%' })).toBe(false)
     expect(Reflect.apply(gpu.update, gpu, [{ color: 'red' }])).toBe(false)
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['2 GB'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      '2 GB'
+    ])
   })
 
   it('lets an id be used again once its badge is removed', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'old' }).remove()
 
     comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'new' })
 
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['new'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      'new'
+    ])
   })
 
   it('leaves a later badge under the same id when an old handle is removed again', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const old = comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'old' })
     old.remove()
     comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'new' })
 
     old.remove()
 
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['new'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      'new'
+    ])
   })
 
   it('refuses an id another badge has, and keeps the first', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'first' })
 
     expect(() =>
@@ -131,7 +145,9 @@ describe('top-bar badges', () => {
         "ui.addTopBarBadge needs an id nothing shown has, not 'MyPack.gpu'."
       )
     )
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['first'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      'first'
+    ])
   })
 
   it.for([
@@ -163,7 +179,7 @@ describe('top-bar badges', () => {
       needs: 'tooltip as a string'
     }
   ])('refuses $name, and shows nothing', ({ badge, needs }) => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
 
     expect(() =>
       Reflect.apply(comfy.ui.addTopBarBadge, comfy.ui, [badge])
@@ -175,11 +191,11 @@ describe('top-bar badges', () => {
         )
       })
     )
-    expect(host.topbarBadges.value).toEqual([])
+    expect(useTopbarBadgeStore().badges).toEqual([])
   })
 
   it('refuses an update with a field of the wrong type, and keeps the badge as it was', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const gpu = comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: '40%' })
 
     expect(() => Reflect.apply(gpu.update, gpu, [{ text: 5 }])).toThrow(
@@ -190,16 +206,18 @@ describe('top-bar badges', () => {
         "update needs the fields to change as a plain object, not '55%'."
       )
     )
-    expect(host.topbarBadges.value.map(({ text }) => text)).toEqual(['40%'])
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      '40%'
+    ])
   })
 })
 
 describe('action-bar buttons', () => {
   it('shows the button and runs the pack function on a click, with the click', () => {
     const run = vi.fn()
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     comfy.ui.addActionBarButton({ ...button, run })
-    const [shown] = host.actionBarButtons.value
+    const [shown] = useActionBarButtonStore().buttons
     const click = new MouseEvent('click')
 
     expect(shown).toMatchObject({
@@ -215,11 +233,11 @@ describe('action-bar buttons', () => {
 
   it('runs the function an update gave it', () => {
     const later = vi.fn()
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     const added = comfy.ui.addActionBarButton(button)
 
     added.update({ run: later, label: 'Close' })
-    const [shown] = host.actionBarButtons.value
+    const [shown] = useActionBarButtonStore().buttons
     shown.onClick()
 
     expect(shown.label).toBe('Close')
@@ -229,7 +247,7 @@ describe('action-bar buttons', () => {
 
   it('reports a run that throws, and does not pass the error to the host', () => {
     const broken = new Error('pack button failed')
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     comfy.ui.addActionBarButton({
       ...button,
       run: () => {
@@ -237,7 +255,7 @@ describe('action-bar buttons', () => {
       }
     })
 
-    host.actionBarButtons.value[0].onClick()
+    useActionBarButtonStore().buttons[0].onClick()
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       broken,
@@ -246,12 +264,12 @@ describe('action-bar buttons', () => {
   })
 
   it('keeps badges and buttons apart, so a badge id does not block a button', () => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
     comfy.ui.addTopBarBadge({ id: 'MyPack.open', text: 'x' })
 
     comfy.ui.addActionBarButton(button)
 
-    expect(host.actionBarButtons.value).toHaveLength(1)
+    expect(useActionBarButtonStore().buttons).toHaveLength(1)
   })
 
   it.for([
@@ -285,7 +303,7 @@ describe('action-bar buttons', () => {
       needs: 'a button as a plain object'
     }
   ])('refuses $name, and shows nothing', ({ value, needs }) => {
-    const { comfy, host } = createApi()
+    const { comfy } = createApi()
 
     expect(() =>
       Reflect.apply(comfy.ui.addActionBarButton, comfy.ui, [value])
@@ -296,6 +314,6 @@ describe('action-bar buttons', () => {
         )
       })
     )
-    expect(host.actionBarButtons.value).toEqual([])
+    expect(useActionBarButtonStore().buttons).toEqual([])
   })
 })

@@ -6,6 +6,7 @@ Extensions are the primary way to add functionality to ComfyUI. They can be cust
 
 ## Documentation Structure
 
+- **[Hybrid Extension API Guide (Preview)](./ext-api-hybrid/README.md)** - Narrative developer guide, architecture diagrams, rationales, **[12 Custom Node Recipes](./ext-api-hybrid/recipes.md)**, and **[1-Page Mental Model Cheat Sheet](./ext-api-hybrid/mental-model-cheat-sheet.md)** for the Proposal H hybrid runtime (`src/platform/extApi/`)
 - **[Development Guide](./development.md)** - How to develop extensions, including:
   - Extension architecture and terminology
   - How extensions load (backend vs frontend)

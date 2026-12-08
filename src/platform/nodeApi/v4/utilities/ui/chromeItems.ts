@@ -1,6 +1,3 @@
-import { computed, shallowRef } from 'vue'
-import type { ComputedRef } from 'vue'
-
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
 import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
@@ -9,6 +6,8 @@ import type {
   ButtonContribution,
   ChromeItemHandle
 } from '@/platform/nodeApi/v4/types'
+import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
+import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import type { ActionBarButton, TopbarBadge } from '@/types/comfy'
 
 import {
@@ -18,9 +17,13 @@ import {
   packObject
 } from '@/platform/nodeApi/v4/utilities/packArguments'
 
-interface ChromeSlot<TItem extends { readonly id: string }, THost> {
-  readonly shown: ComputedRef<readonly THost[]>
+interface ChromeSlot<TItem extends { readonly id: string }> {
   add(item: unknown): ChromeItemHandle<TItem>
+}
+
+interface ChromeShelf<THost> {
+  show(id: string, item: THost): void
+  hide(id: string): void
 }
 
 type ReadItem<TItem> = (value: unknown, member: string) => TItem
@@ -49,29 +52,31 @@ const BUTTON_FIELDS = {
   ...BUTTON_CHANGES
 } satisfies Record<keyof ButtonContribution, true>
 
-export function createBadgeSlot(): ChromeSlot<BadgeContribution, TopbarBadge> {
+export function createBadgeSlot(): ChromeSlot<BadgeContribution> {
   return createChromeSlot(
     'ui.addTopBarBadge',
     BADGE_CHANGES,
     readBadge,
-    (badge) => ({
+    (badge): TopbarBadge => ({
       text: badge.text,
       label: badge.label,
       variant: badge.variant,
       tooltip: badge.tooltip
-    })
+    }),
+    {
+      show: (id, badge) =>
+        useTopbarBadgeStore().registerDynamicBadge(id, badge),
+      hide: (id) => useTopbarBadgeStore().unregisterDynamicBadge(id)
+    }
   )
 }
 
-export function createButtonSlot(): ChromeSlot<
-  ButtonContribution,
-  ActionBarButton
-> {
+export function createButtonSlot(): ChromeSlot<ButtonContribution> {
   return createChromeSlot(
     'ui.addActionBarButton',
     BUTTON_CHANGES,
     readButton,
-    (button) => ({
+    (button): ActionBarButton => ({
       icon: button.icon,
       label: button.label,
       tooltip: button.tooltip,
@@ -79,7 +84,12 @@ export function createButtonSlot(): ChromeSlot<
         callListener('ui.addActionBarButton', () =>
           button.run(event instanceof MouseEvent ? event : undefined)
         )
-    })
+    }),
+    {
+      show: (id, button) =>
+        useActionBarButtonStore().registerDynamicButton(id, button),
+      hide: (id) => useActionBarButtonStore().unregisterDynamicButton(id)
+    }
   )
 }
 
@@ -87,26 +97,19 @@ function createChromeSlot<TItem extends { readonly id: string }, THost>(
   member: string,
   changeable: Readonly<Record<string, true>>,
   readItem: ReadItem<TItem>,
-  toHost: (item: TItem) => THost
-): ChromeSlot<TItem, THost> {
-  const entries = shallowRef<readonly { item: TItem; host: THost }[]>([])
-
-  function replace(id: string, item: TItem | undefined): void {
-    entries.value = item
-      ? entries.value.map((entry) =>
-          entry.item.id === id ? { item, host: toHost(item) } : entry
-        )
-      : entries.value.filter((entry) => entry.item.id !== id)
-  }
+  toHost: (item: TItem) => THost,
+  shelf: ChromeShelf<THost>
+): ChromeSlot<TItem> {
+  const shownIds = new Set<string>()
 
   return {
-    shown: computed(() => entries.value.map((entry) => entry.host)),
     add(value) {
       const item = readItem(value, member)
-      if (entries.value.some((entry) => entry.item.id === item.id)) {
+      if (shownIds.has(item.id)) {
         throw invalidArgument(member, 'an id nothing shown has', item.id)
       }
-      entries.value = [...entries.value, { item, host: toHost(item) }]
+      shownIds.add(item.id)
+      shelf.show(item.id, toHost(item))
       let current: TItem | undefined = item
       return Object.freeze({
         update(changes: unknown) {
@@ -118,13 +121,14 @@ function createChromeSlot<TItem extends { readonly id: string }, THost>(
             changeable
           )
           current = readItem({ ...current, ...given, id: item.id }, 'update')
-          replace(item.id, current)
+          shelf.show(item.id, toHost(current))
           return true
         },
         remove() {
           if (!current) return
           current = undefined
-          replace(item.id, undefined)
+          shownIds.delete(item.id)
+          shelf.hide(item.id)
         }
       })
     }

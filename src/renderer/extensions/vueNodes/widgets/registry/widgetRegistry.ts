@@ -369,12 +369,17 @@ for (const [type, def] of coreWidgetDefinitions) {
   }
 }
 
+import WidgetExtHost from '@/renderer/extensions/vueNodes/widgets/components/WidgetExtHost.vue'
+import { getExtWidgetType } from '@/platform/extApi/registryAccess'
+
 // Utility functions
 const getCanonicalType = (type: string): string => aliasMap.get(type) || type
 
 export const getComponent = (type: string): Component | null => {
   const canonicalType = getCanonicalType(type)
-  return widgets.get(canonicalType)?.component || null
+  const core = widgets.get(canonicalType)?.component
+  if (core) return core
+  return getExtWidgetType(type) ? WidgetExtHost : null
 }
 
 export const isEssential = (type: string): boolean => {
@@ -403,6 +408,8 @@ const EXPANDING_TYPES = [
 
 export function shouldExpand(type: string, sizing?: WidgetSizing): boolean {
   if (sizing) return sizing.kind === 'growable'
+  const extWidget = getExtWidgetType(type)
+  if (extWidget) return extWidget.definition.sizing?.grow === true
   const canonicalType = getCanonicalType(type)
   return EXPANDING_TYPES.includes(
     canonicalType as (typeof EXPANDING_TYPES)[number]

@@ -1,5 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+
+import {
+  notifyExtQueueAfterRun,
+  notifyExtQueueRejected
+} from '@/platform/extApi/registryAccess'
 
 import type {
   ImportedWorkflow,
@@ -7,6 +11,12 @@ import type {
   VersionNotices
 } from './shared/versionHost'
 import { useComfyApiStore } from './v4/comfyApiStore'
+
+/** A prompt the backend accepted in one run call. */
+export interface AcceptedPrompt {
+  readonly promptId: string
+  readonly nodeCount: number
+}
 
 /** The host's one door into the node API: each call reaches every published version, oldest first. */
 export const useNodeApiHost = defineStore('nodeApiHost', () =>
@@ -35,19 +45,6 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
     workflowLoaded: () =>
       versions.map((version) => version.workflowLoaded()).includes(true),
     deliverPreview: toEach('deliverPreview'),
-    queue: {
-      promptSubmitted: (
-        ...submitted: Parameters<VersionHost['queue']['promptSubmitted']>
-      ) => {
-        for (const { queue } of versions) queue.promptSubmitted(...submitted)
-      },
-      promptRejected: () => {
-        for (const { queue } of versions) queue.promptRejected()
-      },
-      queueSettled: () => {
-        for (const { queue } of versions) queue.queueSettled()
-      }
-    },
     async importWorkflowFile<TFound extends object | undefined>(
       file: File,
       found: TFound
@@ -68,15 +65,31 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
           frontendExecution.omittedInputs(node)
         )
     }
-  } satisfies Omit<VersionHost, 'topbarBadges' | 'actionBarButtons'>
+  } satisfies Omit<VersionHost, 'queue'>
 
   return {
-    topbarBadges: computed(() =>
-      versions.flatMap((version) => version.topbarBadges)
-    ),
-    actionBarButtons: computed(() =>
-      versions.flatMap((version) => version.actionBarButtons)
-    ),
-    ...calls
+    ...calls,
+    queue: {
+      promptsAccepted(
+        graphId: string,
+        requestId: number,
+        prompts: readonly AcceptedPrompt[]
+      ) {
+        for (const { queue } of versions)
+          for (const { promptId, nodeCount } of prompts)
+            queue.promptSubmitted(requestId, promptId, nodeCount)
+        notifyExtQueueAfterRun(
+          graphId,
+          prompts.map(({ promptId }) => promptId)
+        )
+      },
+      promptRejected(graphId: string) {
+        for (const { queue } of versions) queue.promptRejected()
+        notifyExtQueueRejected(graphId)
+      },
+      queueSettled: () => {
+        for (const { queue } of versions) queue.queueSettled()
+      }
+    }
   }
 }

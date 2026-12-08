@@ -9,7 +9,7 @@ import { prompt } from './prompts'
 import { addSidebarTab } from './sidebarTabs'
 import { createViewportPanels } from './viewportPanels'
 
-/** The UI members, and the badges and buttons the host shows for them. */
+/** The UI members. */
 export function createUi(canvas: () => CanvasSource | undefined) {
   const badges = createBadgeSlot()
   const buttons = createButtonSlot()
@@ -23,9 +23,5 @@ export function createUi(canvas: () => CanvasSource | undefined) {
     mountViewportPanel: createViewportPanels(canvas),
     mountGraphOverlay: createGraphOverlays(canvas)
   }
-  return {
-    ui: Object.freeze(ui),
-    topbarBadges: badges.shown,
-    actionBarButtons: buttons.shown
-  }
+  return Object.freeze(ui)
 }
