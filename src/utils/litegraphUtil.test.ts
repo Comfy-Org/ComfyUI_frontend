@@ -395,7 +395,19 @@ describe('isVideoOutput', () => {
     expect(isVideoOutput(output)).toBe(false)
   })
 
-  it('reports video when animated outputs are not webp or png', () => {
+  it.for(['clip.webp', 'clip.png', 'clip.gif'])(
+    'reports an animated %s as an image, not video',
+    (filename) => {
+      expect(
+        isVideoOutput({
+          animated: [true],
+          images: [{ filename, type: 'output' }]
+        })
+      ).toBe(false)
+    }
+  )
+
+  it('reports video when animated outputs are not images', () => {
     expect(
       isVideoOutput({
         animated: [true],

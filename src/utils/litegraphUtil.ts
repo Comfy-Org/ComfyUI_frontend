@@ -33,6 +33,7 @@ import {
   ensureUniqueWidgetNames,
   widgetId
 } from '@comfyorg/graph-model/widgetId'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 type ImageNode = LGraphNode & { imgs: HTMLImageElement[] | undefined }
 type VideoNode = LGraphNode & {
@@ -63,20 +64,17 @@ export function isAnimatedOutput(
 }
 
 /**
- * Check if output data indicates video content (animated but not webp/png).
+ * Check if output data indicates video content (animated, and no file is an image).
  */
 export function isVideoOutput(
   output: ExecutedWsMessage['output'] | undefined
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
-  const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.webp')
+  return !output?.images?.some(
+    (img: ResultItem | null) =>
+      getMediaTypeFromFilename(img?.filename) === 'image'
   )
-  const isAnimatedPng = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.png')
-  )
-  return !isAnimatedWebp && !isAnimatedPng
 }
 
 export function isAudioNode(node: LGraphNode | undefined): boolean {
