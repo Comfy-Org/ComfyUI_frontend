@@ -32,13 +32,13 @@ function chosenBy(
 }
 
 function fromPack(
-  pack: string,
+  packs: readonly string[],
   templates: Readonly<Record<string, ExpressionTemplateSource>>
 ): Record<string, FoldableNodeType> {
   return Object.fromEntries(
     Object.entries(templates).map(([type, template]) => [
       type,
-      { pack, template }
+      { packs, template }
     ])
   )
 }
@@ -61,7 +61,7 @@ const stepsAndPowers = {
   Cube: '{a} * {a} * {a}'
 }
 
-const comfyuiVarious = fromPack('comfyui-various', {
+const comfyuiVarious = fromPack(['comfyui-various'], {
   JWIntegerToFloat: float('float({value})'),
   JWIntegerAdd: int('{a} + {b}'),
   JWIntegerSub: int('{a} - {b}'),
@@ -84,7 +84,7 @@ const comfyuiVarious = fromPack('comfyui-various', {
   JWFloatMax: float('max({a}, {b})')
 })
 
-const comfyMath = fromPack('comfymath', {
+const comfyMath = fromPack(['comfymath', 'customnodecomfymath'], {
   CM_IntUnaryOperation: chosenBy('op', int, {
     ...stepsAndPowers,
     Not: '~{a}'
