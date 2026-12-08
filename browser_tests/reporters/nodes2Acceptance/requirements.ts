@@ -629,6 +629,8 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Slider and Slider 2D',
+    punted:
+      "NC-02, Vue nodes don't deliver onMouseUp to a node that captured the press; raised with Alex/Austin (api-gaps.md)",
     causes: ['NC-01', 'NC-02'],
     nodeTypes: ['mxSlider', 'mxSlider2D'],
     priority: 'SHOULD',

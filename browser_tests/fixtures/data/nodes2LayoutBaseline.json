@@ -580,8 +580,8 @@
       "pack": "ComfyUI-mxToolkit",
       "type": "mxSlider",
       "kind": "differentResponse",
-      "status": "broken",
-      "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
+      "status": "by-design",
+      "summary": "punted: NC-02, Vue nodes don't deliver onMouseUp to a node that captured the press; raised with Alex/Austin (api-gaps.md)",
       "ticket": null,
       "causes": ["NC-01", "NC-02"]
     },
@@ -598,8 +598,8 @@
       "pack": "ComfyUI-mxToolkit",
       "type": "mxSlider2D",
       "kind": "differentResponse",
-      "status": "broken",
-      "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
+      "status": "by-design",
+      "summary": "punted: NC-02, Vue nodes don't deliver onMouseUp to a node that captured the press; raised with Alex/Austin (api-gaps.md)",
       "ticket": null,
       "causes": ["NC-01", "NC-02"]
     },
