@@ -105,8 +105,8 @@ describe('Repair menu items', () => {
   ] as const)('offers $expected for $type', ({ type, expected }) => {
     useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    const slider = (name: string, module: string) =>
-      class extends LGraphNode {
+    function slider(name: string, module: string) {
+      return class extends LGraphNode {
         static override nodeData = new ComfyNodeDefImpl({
           name,
           display_name: name,
@@ -120,6 +120,7 @@ describe('Repair menu items', () => {
           output_node: false
         })
       }
+    }
     const classes = {
       mxSlider: slider('mxSlider', 'custom_nodes.ComfyUI-mxToolkit'),
       'mxSlider (Compat)': slider(
