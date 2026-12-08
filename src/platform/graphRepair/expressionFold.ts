@@ -26,7 +26,7 @@ export interface ExpressionTemplate {
 
 export type ExpressionTemplateSource =
   | ExpressionTemplate
-  | ((node: LGraphNode) => ExpressionTemplate | undefined)
+  | ((node: LGraphNode) => ExpressionTemplate | ExpressionFoldSkipReason)
 
 export interface FoldableNodeType {
   /** The folders under custom_nodes a pack that defines the type installs to; omitted for a core node. */
@@ -60,6 +60,7 @@ export type ExpressionFoldSkipReason =
   | 'subgraphIO'
   | 'virtualSource'
   | 'unsupportedOperation'
+  | 'linkedOperation'
   | 'unsupportedSource'
   | 'unsupportedValue'
   | 'noLinkedInput'
@@ -167,19 +168,26 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     return packs === undefined || isInstalledFrom(node, packs)
   }
 
-  function templateOf(node: LGraphNode): ExpressionTemplate | undefined {
-    if (!covers(node)) return undefined
+  function templateOrReason(
+    node: LGraphNode
+  ): ExpressionTemplate | ExpressionFoldSkipReason {
     const { template } = templates[node.type]
     return typeof template === 'function' ? template(node) : template
+  }
+
+  function templateOf(node: LGraphNode): ExpressionTemplate | undefined {
+    if (!covers(node)) return undefined
+    const template = templateOrReason(node)
+    return typeof template === 'string' ? undefined : template
   }
 
   function skipReasonOf(
     node: LGraphNode
   ): ExpressionFoldSkipReason | undefined {
-    return (
-      skipReason(graph, node) ??
-      (templateOf(node) ? undefined : 'unsupportedOperation')
-    )
+    const reason = skipReason(graph, node)
+    if (reason) return reason
+    const template = templateOrReason(node)
+    return typeof template === 'string' ? template : undefined
   }
 
   function foldableTemplate(node: LGraphNode): ExpressionTemplate | undefined {

@@ -5355,6 +5355,7 @@
       "subgraphIO": "connects to a subgraph input or output",
       "virtualSource": "fed by a frontend-only node",
       "unsupportedOperation": "uses an operation Math Expression does not have",
+      "linkedOperation": "has its operation set by a link",
       "unsupportedSource": "fed by a type Math Expression cannot take",
       "unsupportedValue": "has a value Math Expression cannot hold",
       "noLinkedInput": "has no connected input",

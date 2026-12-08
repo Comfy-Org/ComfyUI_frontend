@@ -487,7 +487,7 @@ describe('folding pack math nodes into Math Expression', () => {
         )
         return node
       },
-      reason: 'unsupportedOperation'
+      reason: 'linkedOperation'
     }
   ])('leaves a node that $name unchanged', ({ build, reason }) => {
     const graph = new LGraph()
