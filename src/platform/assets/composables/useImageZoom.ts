@@ -143,7 +143,7 @@ export function useImageZoom(
       fit(smooth)
       return
     }
-    const floor = Math.min(fitScale.value, MIN_ZOOM)
+    const floor = Math.min(fitScale.value, MIN_ZOOM, current.scale)
     zoomTo(
       clamp(next, floor, Math.max(MAX_IMAGE_ZOOM, fitScale.value)),
       at,

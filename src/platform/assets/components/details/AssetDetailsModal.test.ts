@@ -165,15 +165,17 @@ describe('AssetDetailsModal', () => {
     expect(onStep).toHaveBeenCalledWith(1)
   })
 
-  it('keeps the arrow keys it steps with from listeners outside the dialog', async () => {
+  it('keeps every arrow key from listeners outside the dialog', async () => {
     const onBodyKeydown = vi.fn()
     document.body.addEventListener('keydown', onBodyKeydown)
     onTestFinished(() =>
       document.body.removeEventListener('keydown', onBodyKeydown)
     )
-    await renderModal(image)
+    await renderModal(video)
 
-    await userEvent.keyboard('{ArrowRight}')
+    await userEvent.keyboard('{ArrowRight}{ArrowUp}{ArrowDown}')
+    screen.getByTestId('video-viewer').focus()
+    await userEvent.keyboard('{ArrowLeft}')
 
     expect(onBodyKeydown).not.toHaveBeenCalled()
   })

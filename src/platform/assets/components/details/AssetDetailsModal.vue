@@ -172,9 +172,9 @@ function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
 }
 
 watch(
-  () => asset?.id,
-  (id, previousId) => {
-    if (!id || !previousId) return
+  shownFile,
+  (file, previousFile) => {
+    if (!file || !previousFile) return
     const dialog = viewport.value?.closest<HTMLElement>('[role="dialog"]')
     if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
   },
@@ -238,12 +238,12 @@ function ownsKeys(target: EventTarget | null) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.key.startsWith('Arrow')) event.stopPropagation()
   if (ownsKeys(event.target)) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   const direction = STEP_BY_KEY.get(event.key)
   if (direction) {
     event.preventDefault()
-    event.stopPropagation()
     emit('step', direction)
     return
   }

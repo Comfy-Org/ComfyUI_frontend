@@ -183,6 +183,20 @@ describe('useImageZoom', () => {
     })
   })
 
+  it('does not zoom in on a zoom-out after the viewport grew past the chosen level', () => {
+    const width = ref(800)
+    const height = ref(600)
+    vi.mocked(useElementSize).mockReturnValue({ width, height, stop: () => {} })
+    const zoom = zoomOn(4000, 3000)
+    zoom.zoomTo(0.25)
+    width.value = 4000
+    height.value = 3000
+
+    zoom.onWheel(wheel(100, { clientX: 0, clientY: 0 }))
+
+    expect(zoom.scale.value).toBeLessThanOrEqual(0.25)
+  })
+
   it('limits how far one wheel event zooms', () => {
     const zoom = zoomOn(1600, 1200)
 
