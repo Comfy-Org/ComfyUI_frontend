@@ -369,6 +369,39 @@ describe('useWorkspaceBilling', () => {
       expect(billing.balance.value).toBeNull()
     })
 
+    it.for([
+      { answer: false, requests: 0 },
+      { answer: true, requests: 1 }
+    ])(
+      'waits for the capabilities before reading the balance (can view: $answer)',
+      async ({ answer, requests }) => {
+        const resolved = ref(false)
+        Object.assign(useBillingCapabilities(), {
+          hasResolvedCapabilities: computed(() => resolved.value),
+          canViewWorkspaceUsage: computed(() =>
+            receiveServerFact(
+              'can_view_workspace_usage',
+              resolved.value && answer
+            )
+          ),
+          initialize: vi.fn(async () => {
+            expect(mockWorkspaceApi.getBillingBalance).not.toHaveBeenCalled()
+            resolved.value = true
+          })
+        })
+        mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+        const billing = setupBilling()
+        await billing.fetchBalance()
+
+        expect(mockWorkspaceApi.getBillingBalance).toHaveBeenCalledTimes(
+          requests
+        )
+        expect(billing.balance.value === null).toBe(!answer)
+        expect(billing.isLoading.value).toBe(false)
+      }
+    )
+
     it('still fails on a refused balance the capabilities allow', async () => {
       mockWorkspaceApi.getBillingStatus.mockResolvedValue(activeStatus)
       mockWorkspaceApi.getBillingBalance.mockRejectedValue(

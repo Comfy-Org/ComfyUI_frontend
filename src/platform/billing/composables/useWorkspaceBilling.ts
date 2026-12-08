@@ -449,11 +449,21 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
     const capabilities = useBillingCapabilities()
-    if (!capabilities.canViewWorkspaceUsage.value) {
-      balanceData.value = null
-      lastBalanceReadFailed.value = false
-      isLoading.value = false
-      return
+    // Until capabilities answer, the fact reads false without being known, so
+    // wait for them rather than ask a member's balance first. If they never
+    // resolve, the read goes ahead and the server's refusal still decides.
+    if (!capabilities.hasResolvedCapabilities.value) {
+      isLoading.value = true
+      await capabilities.initialize()
+      if (isStaleBillingRead('balance', requestId, workspaceId)) return
+    }
+    if (capabilities.hasResolvedCapabilities.value) {
+      if (!capabilities.canViewWorkspaceUsage.value) {
+        balanceData.value = null
+        lastBalanceReadFailed.value = false
+        isLoading.value = false
+        return
+      }
     }
     const rail: BillingReadRail | null = useBillingReadRail()
     isLoading.value = true
@@ -474,10 +484,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       if (isBalanceRefused(err)) {
         await capabilities.refresh()
         if (isStaleBillingRead('balance', requestId, workspaceId)) return
-        if (!useBillingCapabilities().canViewWorkspaceUsage.value) {
-          balanceData.value = null
-          lastBalanceReadFailed.value = false
-          return
+        const refreshed = useBillingCapabilities()
+        if (refreshed.hasResolvedCapabilities.value) {
+          if (!refreshed.canViewWorkspaceUsage.value) {
+            balanceData.value = null
+            lastBalanceReadFailed.value = false
+            return
+          }
         }
       }
       lastBalanceReadFailed.value = true
