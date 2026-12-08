@@ -2,8 +2,8 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
@@ -25,7 +25,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import { useBillingCapabilities } from './useBillingCapabilities'
 import { describeServerFactGate } from '@/utils/__tests__/serverFactGate'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -89,6 +89,8 @@ function capabilitiesResponse(
       can_manage_partner_node_access: false,
       can_view_pending_invites: false,
       can_view_team_usage: false,
+      can_view_workspace_usage: false,
+      can_view_unallocated_usage: false,
       can_edit_workspace: false,
       can_manage_auto_top_up: false,
       can_view_auto_top_up: false,
@@ -1938,6 +1940,8 @@ describe('useBillingCapabilities on the SDK rail', () => {
           can_top_up: true,
           can_view_pending_invites: true,
           can_view_team_usage: false,
+          can_view_workspace_usage: false,
+          can_view_unallocated_usage: false,
           can_edit_workspace: false,
           can_manage_auto_top_up: false,
           can_view_auto_top_up: false,

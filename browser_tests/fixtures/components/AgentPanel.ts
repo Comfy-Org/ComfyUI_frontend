@@ -24,6 +24,7 @@ const HAND_OVER_TIMEOUT = 5_000
 export class AgentPanel {
   public readonly activityRows: Locator
   public readonly attachmentChips: Locator
+  public readonly reportAttachmentChips: Locator
   public readonly closeButton: Locator
   public readonly chatControls: Locator
   public readonly composer: Locator
@@ -53,6 +54,7 @@ export class AgentPanel {
   public readonly inlinePaywallCard: Locator
   public readonly loadFailedMessage: Locator
   public readonly loadRetryButton: Locator
+  public readonly lowAllowanceNotice: Locator
   public readonly newChatButton: Locator
   public readonly nodeSelectionBanner: Locator
   public readonly openButton: Locator
@@ -83,11 +85,15 @@ export class AgentPanel {
       .getByTestId(TestIds.agent.activityTrace)
       .getByRole('listitem')
     this.attachmentChips = this.root.getByTestId('agent-attachment-chip')
+    this.reportAttachmentChips = this.attachmentChips.and(
+      page.locator('[data-attachment-name$="-report.md"]')
+    )
     this.closeButton = this.root
-      .locator('header')
+      .locator('section > header')
+      .first()
       .getByRole('button', { name: enMessages.g.close, exact: true })
       .or(
-        this.root.locator('header').getByRole('button', {
+        this.root.locator('section > header').first().getByRole('button', {
           name: frMessages.g.close,
           exact: true
         })
@@ -151,6 +157,9 @@ export class AgentPanel {
     )
     this.loadRetryButton = this.dockedPanelShell.getByRole('button', {
       name: enMessages.g.retry
+    })
+    this.lowAllowanceNotice = this.composerStack.getByRole('status', {
+      name: enMessages.agent.lowAllowanceNoticeLabel
     })
     this.newChatButton = this.root.locator('header').getByRole('button', {
       name: enMessages.agent.newChat,

@@ -3,7 +3,10 @@ import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import { datadogRum } from '@datadog/browser-rum'
 import { once } from 'es-toolkit'
 
-import { COMFY_RUM_APPLICATION } from '@comfyorg/shared-frontend-utils/telemetry'
+import {
+  COMFY_RUM_APPLICATION,
+  COMFY_RUM_SESSION_PERSISTENCE
+} from '@comfyorg/shared-frontend-utils/telemetry'
 
 import { rumBeforeSend } from './datadogRumBeforeSend'
 import { trackUserManualRefresh } from './manualRefreshTracker'
@@ -56,6 +59,7 @@ async function initializeDatadogRum(env: string): Promise<void> {
     beforeSend: rumBeforeSend,
     sessionSampleRate: 100,
     sessionReplaySampleRate: 0,
+    sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE,
     trackFeatureFlagsForEvents: ['action', 'vital', 'long_task', 'resource'],
     allowedTracingUrls: [/^https:\/\/[^/]+\.comfy\.org/]
   })

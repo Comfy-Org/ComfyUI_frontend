@@ -30,8 +30,8 @@ const i18n = createI18n({
         'Paste Image': 'Paste Image',
         'Save Image': 'Save Image',
         'Download Images': 'Download Images',
-        'Show Full Resolution': 'Show Full Resolution',
-        'Show Downscaled Preview': 'Show Downscaled Preview'
+        'Show Full Resolution': 'Always Show Full Resolution',
+        'Use Automatic Preview': 'Use Automatic Preview'
       }
     }
   }
@@ -78,6 +78,15 @@ function createImageNode(
 
 describe('useImageMenuOptions', () => {
   describe('getImageMenuOptions', () => {
+    it('keeps preview-only image nodes editable', () => {
+      const node = createImageNode({ previewMediaType: 'image', imgs: [] })
+      const { getImageMenuOptions } = mountComposable()
+
+      expect(getImageMenuOptions(node).map((option) => option.id)).toContain(
+        'maskEditor'
+      )
+    })
+
     it('includes Paste Image option when node supports paste', () => {
       const node = createImageNode()
       const { getImageMenuOptions } = mountComposable()
@@ -330,14 +339,14 @@ describe('useImageMenuOptions', () => {
         vueNodes: true,
         images: 1,
         flags: {},
-        label: 'Show Full Resolution'
+        label: 'Always Show Full Resolution'
       },
       {
-        name: 'offers the downscaled preview once full resolution is on',
+        name: 'offers automatic previews once full resolution is pinned',
         vueNodes: true,
         images: 1,
         flags: { fullResolutionPreview: true },
-        label: 'Show Downscaled Preview'
+        label: 'Use Automatic Preview'
       },
       {
         name: 'is absent for a grid of images',
@@ -386,7 +395,7 @@ describe('useImageMenuOptions', () => {
       restored.configure(node.serialize())
 
       expect(getPreviewResolutionOption(restored)?.label).toBe(
-        'Show Downscaled Preview'
+        'Use Automatic Preview'
       )
       getPreviewResolutionOption(restored)?.action?.()
       expect(restored.serialize().flags).not.toHaveProperty(

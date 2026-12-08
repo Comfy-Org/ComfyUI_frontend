@@ -23,7 +23,7 @@ import {
   DEFAULT_POSTHOG_API_HOST
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
@@ -57,8 +57,13 @@ import type {
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentRunApprovalAnswerFailedMetadata,
+  AgentRunApprovalRecoveryAttemptedMetadata,
+  AgentRunApprovalRecoveryOutcomeMetadata,
+  AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -71,6 +76,7 @@ import type {
   AssetDownloadMetadata,
   AuthMetadata,
   ImageLoadFailureMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   BeginCheckoutMetadata,
@@ -118,7 +124,12 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
   UiButtonClickMetadata,
+  VersionUpdateSurfaceResolvedMetadata,
+  VersionUpdateSurfaceShownMetadata,
   WidgetFavoriteToggledMetadata,
+  PromptEditorClosedMetadata,
+  PromptEditorExposureMetadata,
+  PromptEditorOpenedMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowLinkOpenedMetadata,
@@ -178,6 +189,8 @@ function stampPlatformAxes(event: CaptureResult | null): CaptureResult | null {
   if (!event) return null
   event.properties.client = window.__comfyDesktop2 ? 'desktop' : 'web'
   event.properties.deployment = 'cloud'
+  event.properties.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  event.properties.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return event
 }
 
@@ -352,7 +365,9 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
     if (this.isInitialized && this.posthog) {
       try {
-        this.posthog.identify(userId, undefined, { first_auth_at: firstAuthAt })
+        this.posthog.identify(userId, undefined, {
+          first_auth_at: firstAuthAt
+        })
       } catch (error) {
         console.error('Failed to set PostHog first auth timestamp:', error)
       }
@@ -512,6 +527,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackSsoEvent(event: SsoTelemetryEvent): void {
     this.trackEvent(event.name, event.properties)
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
@@ -962,12 +983,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_WORKFLOW_APPLIED, metadata)
   }
 
-  // fallow-ignore-next-line unused-class-member
   trackAgentGraphProjection(metadata: AgentGraphProjectionMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_GRAPH_PROJECTION, metadata)
   }
 
-  // fallow-ignore-next-line unused-class-member
   trackAgentError(metadata: AgentErrorMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_ERROR, metadata)
   }
@@ -988,10 +1007,50 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
   }
 
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
+  }
+
   trackAgentRunApprovalResolved(
     metadata: AgentRunApprovalResolvedMetadata
   ): void {
     this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED, metadata)
+  }
+
+  trackAgentRunApprovalAnswerFailed(
+    metadata: AgentRunApprovalAnswerFailedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED, metadata)
+  }
+
+  trackAgentRunApprovalRecoveryAttempted(
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
+      metadata
+    )
+  }
+
+  trackAgentRunApprovalRecoveryOutcome(
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME,
+      metadata
+    )
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  trackAgentRunApprovalRecoverySkipped(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED,
+      metadata
+    )
   }
 
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
@@ -1026,8 +1085,36 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.WIDGET_FAVORITE_TOGGLED, metadata)
   }
 
+  trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {
+    this.trackEvent(TelemetryEvents.PROMPT_EDITOR_EXPOSURE, metadata)
+  }
+
+  trackPromptEditorOpened(metadata: PromptEditorOpenedMetadata): void {
+    this.trackEvent(TelemetryEvents.PROMPT_EDITOR_OPENED, metadata)
+  }
+
+  trackPromptEditorClosed(metadata: PromptEditorClosedMetadata): void {
+    if (metadata.end_reason === 'pagehide') {
+      this.captureOnTeardown(TelemetryEvents.PROMPT_EDITOR_CLOSED, metadata)
+      return
+    }
+    this.trackEvent(TelemetryEvents.PROMPT_EDITOR_CLOSED, metadata)
+  }
+
   trackLinkDedupDrop(metadata: LinkDedupDropMetadata): void {
     this.trackEvent(TelemetryEvents.LINK_DEDUP_DROP, metadata)
+  }
+
+  trackVersionUpdateSurfaceShown(
+    metadata: VersionUpdateSurfaceShownMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN, metadata)
+  }
+
+  trackVersionUpdateSurfaceResolved(
+    metadata: VersionUpdateSurfaceResolvedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(

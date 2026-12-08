@@ -29,6 +29,7 @@ import type {
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import {
   servedBillingNoticeAudience,
   servedEndingNoticeStartsAt
@@ -114,6 +115,7 @@ interface Scenario {
   canViewAutoTopUpMemberNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
+  canViewWorkspaceUsage?: boolean
   topUpDenial?: BillingTopUpDenial
   isPaused?: boolean
   billingStatus?: 'paid' | 'paused'
@@ -249,6 +251,12 @@ function arrange(scenario: Scenario = {}) {
         )
       ),
       canTopUp: computed(() => scenario.canTopUp ?? true),
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact(
+          'can_view_workspace_usage',
+          scenario.canViewWorkspaceUsage ?? true
+        )
+      ),
       topUpDenial: computed(() => scenario.topUpDenial),
       canManageAutoTopUp: computed(() =>
         receiveServerFact(
@@ -422,7 +430,10 @@ describe('BillingTab', () => {
       expect(banner).toHaveTextContent('Contact support so we can fix it.')
       expect(
         within(banner).getByRole('link', { name: 'Contact support' })
-      ).toHaveAttribute('href', 'https://comfy.org/contact/')
+      ).toHaveAttribute(
+        'href',
+        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_banner'
+      )
     })
 
     it('hides the parked banner when the fact is absent', () => {
@@ -687,7 +698,10 @@ describe('BillingTab', () => {
     arrange({ planKind: 'sales_managed', canOpenPlans: false })
 
     const link = screen.getByRole('link', { name: 'Contact sales' })
-    expect(link).toHaveAttribute('href', 'https://comfy.org/contact/')
+    expect(link).toHaveAttribute(
+      'href',
+      'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row'
+    )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')
     expect(link).toHaveClass('no-underline')
@@ -744,7 +758,10 @@ describe('BillingTab', () => {
       )
       expect(
         screen.getByRole('link', { name: 'Contact sales' })
-      ).toHaveAttribute('href', 'https://comfy.org/contact/')
+      ).toHaveAttribute(
+        'href',
+        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row'
+      )
     }
   )
 
@@ -927,7 +944,7 @@ describe('BillingTab', () => {
       within(footer).getByRole('link', { name: 'Partner Nodes pricing' })
     ).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/tutorials/partner-nodes/pricing'
+      'https://docs.comfy.org/tutorials/partner-nodes/pricing?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_settings'
     )
     await userEvent.click(
       within(footer).getByRole('button', { name: 'Message support' })
@@ -2261,6 +2278,32 @@ describe('BillingTab', () => {
     })
   })
 
+  describe('credit balance for members', () => {
+    it('shows a member the note instead of the balance', () => {
+      arrange({ canViewWorkspaceUsage: false })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(
+        within(credits).getByTestId('billing-credits-hidden')
+      ).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the credit balance.'
+      )
+      expect(
+        within(credits).queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the balance to someone who may see it', () => {
+      arrange()
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(within(credits).getByTestId('billing-credits-card')).toBeVisible()
+      expect(
+        within(credits).queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+    })
+  })
+
   describe('Auto top-up card', () => {
     it('shows the card when the flag is on and the server grants both facts', async () => {
       arrange()
@@ -2402,6 +2445,14 @@ describe('BillingTab', () => {
         [undefined],
         ['plans']
       ])
+    })
+
+    it('reads the saved cards for the Add credits checkbox before Add credits is clicked', () => {
+      vi.mocked(useFeatureFlags().flags).billingAutoTopUpAtCheckoutEnabled =
+        true
+      arrange({})
+
+      expect(useBillingSdkStore().readPaymentMethods).toHaveBeenCalledOnce()
     })
 
     it('reads the auto top-up settings once for the card and the banner', async () => {

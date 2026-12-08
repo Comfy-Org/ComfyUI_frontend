@@ -5,6 +5,8 @@ import type {
   AgentErrorProblem
 } from '@/platform/workflowErrors/agentErrorContext'
 
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+
 import {
   takePendingSignInAccept,
   writePendingSignInAccept
@@ -50,6 +52,17 @@ describe('pendingSignInAccept error context', () => {
     writePendingSignInAccept({ draft: 'help', errorContext })
 
     expect(takePendingSignInAccept()).toEqual({ draft: 'help', errorContext })
+  })
+
+  it('round-trips an entry point context without scope or severity', () => {
+    const errorContext = buildEntryPointContext('node_search', {
+      label: 'ipadapter',
+      problems: [{ message: 'Query: ipadapter' }]
+    })
+
+    writePendingSignInAccept({ draft: '', errorContext })
+
+    expect(takePendingSignInAccept()).toEqual({ draft: '', errorContext })
   })
 
   it.for([

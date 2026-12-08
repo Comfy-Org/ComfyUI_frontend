@@ -11,7 +11,7 @@ import {
 } from '@comfyorg/ingest-types/zod'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { getBuildTimeComfyApiBaseUrl } from '@/config/comfyApi'
+import { getBuildTimeComfyCloudBaseUrl } from '@/config/comfyApi'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import {
   ModelUploadRolloutDisabled,
@@ -19,7 +19,7 @@ import {
 } from '@/platform/assets/services/modelFileUploadApi'
 import type { UploadRouteRequest } from '@/platform/assets/services/modelFileUploadApi'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const TASK_POLL_MS = 2_000
 const READ_TIMEOUT_MS = 10_000
@@ -52,7 +52,7 @@ async function cloudHeaders(
 
 function cloudUploadUrl(route: string): string | undefined {
   try {
-    const base = new URL(getBuildTimeComfyApiBaseUrl())
+    const base = new URL(getBuildTimeComfyCloudBaseUrl())
     if (base.protocol === 'https:')
       return new URL(`/api${route}`, base.origin).href
   } catch {

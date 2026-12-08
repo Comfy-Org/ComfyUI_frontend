@@ -356,6 +356,12 @@ export function useFeatureFlags() {
         remoteConfig().member_credit_limits_enabled
       )
     },
+    get workspaceBudgetsHardCapsEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED,
+        remoteConfig().workspace_budgets_hard_caps_enabled
+      )
+    },
     get billingNewUxEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.BILLING_NEW_UX_ENABLED,
@@ -379,12 +385,6 @@ export function useFeatureFlags() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.UNIFIED_BILLING_SETTINGS,
         remoteConfig().unified_billing_settings
-      )
-    },
-    get pricingTableFallback() {
-      return resolveStrictBooleanFlag(
-        ServerFeatureFlag.PRICING_TABLE_FALLBACK,
-        remoteConfig().pricing_table_fallback
       )
     },
     get oauthConsentSwitchAccountEnabled() {
@@ -414,6 +414,12 @@ export function useFeatureFlags() {
         ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS,
         remoteConfig().supports_model_type_tags,
         false
+      )
+    },
+    get projectsEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.PROJECTS_ENABLED,
+        undefined
       )
     },
     get assetsEnabled() {
@@ -485,17 +491,19 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.BILLING_CONTROL_ENABLED]: flags.billingControlEnabled,
       [ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED]:
         flags.memberCreditLimitsEnabled,
+      [ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED]:
+        flags.workspaceBudgetsHardCapsEnabled,
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
-      [ServerFeatureFlag.PRICING_TABLE_FALLBACK]: flags.pricingTableFallback,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:
         flags.oauthConsentSwitchAccountEnabled,
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
       [ServerFeatureFlag.SIGNUP_TURNSTILE]: flags.signupTurnstileMode,
       [ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS]: flags.supportsModelTypeTags,
+      [ServerFeatureFlag.PROJECTS_ENABLED]: flags.projectsEnabled,
       [ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE]:
         flags.agentInAppExperienceEnabled,
       [ServerFeatureFlag.AGENT_CRDT_DEBUG]: flags.agentCrdtDebugEnabled,

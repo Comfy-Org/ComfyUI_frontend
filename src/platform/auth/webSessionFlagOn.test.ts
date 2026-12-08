@@ -30,12 +30,13 @@ import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
 import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
 import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import {
   clearPreservedQuery,
   getPreservedQueryParam
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   bootCloudIdentity,
   cloudSignIn
@@ -75,17 +76,24 @@ import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { api } from '@/scripts/api'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 import type { ComfyApp } from '@/scripts/app'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { createDisposablePinia } from '@/testing/pinia'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { NO_PERSONAL_WORKSPACE, useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import {
+  NO_PERSONAL_WORKSPACE,
+  useAuthStore
+} from '@/platform/auth/stores/authStore'
 import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import {
+  isStorageAvailable,
+  resetStorageAvailable
+} from '@/platform/workflow/persistence/base/storageIO'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { ComfyExtension } from '@/types/comfy'
 import {
@@ -170,7 +178,7 @@ vi.mock(import('@/views/layouts/LayoutDefault.vue'), async () => ({
   default: defineComponent({ render: () => null })
 }))
 
-vi.mock(import('@/views/UserSelectView.vue'), async () => ({
+vi.mock(import('@/platform/localUsers/UserSelectView.vue'), async () => ({
   default: defineComponent({ render: () => null })
 }))
 
@@ -267,6 +275,7 @@ function installServer(
     session: initial,
     requests: [] as SessionRequest[],
     dropPosts: false,
+    deleteStatus: 200,
     revokeAllStatus: 200,
     revokeAllRequests: [] as {
       authorization: string | null
@@ -306,6 +315,9 @@ function installServer(
   const answerSession = (method: string): Response => {
     if (method === 'POST') return answerCreate()
     if (method === 'DELETE') {
+      if (server.deleteStatus !== 200) {
+        return jsonResponse({}, server.deleteStatus)
+      }
       server.session = 'revoked'
       return jsonResponse({ success: true })
     }
@@ -372,6 +384,7 @@ describe('cloud app on the shared web session', () => {
   let hooks: ReturnType<typeof effectScope> | undefined
 
   beforeEach(() => {
+    resetStorageAvailable()
     identity.reset()
     firebaseSignOut.mockReset()
     firebaseSignOut.mockImplementation(async () => identity.signOut())
@@ -415,6 +428,23 @@ describe('cloud app on the shared web session', () => {
     await vi.waitFor(() =>
       expect(methodsOf(server.requests)).toEqual(['POST', 'GET'])
     )
+  })
+
+  it('completes sign-out and reports a failed session-cookie delete', async () => {
+    const server = installServer({ userId: 'user-a' })
+    server.deleteStatus = 503
+    await refreshRemoteConfig({ useAuth: false })
+    identity.signIn(USER_A)
+    await useSessionCookie().ensureSessionCookie()
+
+    await expect(useCloudWebSessionStore().signOut()).resolves.toBeUndefined()
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'auth',
+      errorType: 'auth_session_cookie_delete_failed',
+      level: 'error',
+      tags: { failure_code: 'SESSION_UNAVAILABLE', outcome: 'degraded' }
+    })
   })
 
   it.for([
@@ -500,6 +530,44 @@ describe('cloud app on the shared web session', () => {
       name: 'session_signed_out_remotely',
       properties: { origin: location.origin }
     })
+    expect(isStorageAvailable()).toBe(false)
+  })
+
+  it('reports and reopens workflow storage when local sign-out after revocation fails', async () => {
+    const server = installServer({ userId: 'user-a' })
+    await refreshRemoteConfig({ useAuth: false })
+    identity.signIn(USER_A)
+    await useSessionCookie().ensureSessionCookie()
+    vi.mocked(firebaseSignOut).mockRejectedValue(new Error('offline'))
+
+    server.session = 'revoked'
+    await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
+
+    expect(firebaseSignOut).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(isStorageAvailable()).toBe(true))
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'auth',
+      errorType: 'failure_signing_out_revoked_web_session_locally',
+      level: 'error',
+      tags: { outcome: 'degraded' }
+    })
+  })
+
+  it('leaves workflow storage open when a signed-in restore is refused', async () => {
+    const server = installServer({ userId: 'user-a' })
+    await refreshRemoteConfig({ useAuth: false })
+    identity.signIn(USER_A)
+    await useSessionCookie().ensureSessionCookie()
+
+    server.session = 'sso_required'
+    await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
+
+    expect(useCloudWebSessionStore().state).toMatchObject({
+      phase: 'signed_out',
+      outcome: 'restore_failed'
+    })
+    expect(firebaseSignOut).not.toHaveBeenCalled()
+    expect(isStorageAvailable()).toBe(true)
   })
 
   it.for([
@@ -565,6 +633,7 @@ describe('cloud app on the shared web session', () => {
     await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
 
     expect(firebaseSignOut).toHaveBeenCalledOnce()
+    expect(isStorageAvailable()).toBe(false)
     expect(api.resetSocket).toHaveBeenCalledOnce()
     expect(invalidateAssets).toHaveBeenCalledOnce()
     expect(
@@ -656,6 +725,8 @@ function capabilitiesResponse({
       can_manage_partner_node_access: false,
       can_view_pending_invites: false,
       can_view_team_usage: false,
+      can_view_workspace_usage: false,
+      can_view_unallocated_usage: false,
       can_edit_workspace: false,
       can_manage_auto_top_up: false,
       can_view_auto_top_up: false,
@@ -3505,6 +3576,25 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       returnTo: '/user-select'
     })
     expect(landings).toEqual([])
+  })
+
+  it('does not redirect when the re-entry attempt cannot be recorded', async ({
+    router
+  }) => {
+    rememberSignedInSession({
+      id: 'user-a',
+      email: 'ada@acme.com',
+      emailVerified: true,
+      signInProvider: 'saml.workos'
+    })
+    vi.spyOn(safeSessionStorage, 'setItem').mockReturnValue('failed')
+
+    await loadPage(router, 'none')
+    await expect(visit(router, '/user-select')).resolves.toMatchObject({
+      landed: '/cloud/login'
+    })
+
+    expect(assign).not.toHaveBeenCalled()
   })
 
   it('with sso_enabled off sends that tab to the plain login page', async ({

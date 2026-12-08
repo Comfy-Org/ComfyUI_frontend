@@ -10,8 +10,8 @@ import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/clou
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import { syncWorkspaceTelemetryContext } from './workspaceTelemetryContext'
 
@@ -178,6 +178,8 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         can_manage_partner_node_access: false,
         can_view_pending_invites: false,
         can_view_team_usage: false,
+        can_view_workspace_usage: false,
+        can_view_unallocated_usage: false,
         can_edit_workspace: false,
         can_manage_auto_top_up: false,
         can_view_auto_top_up: false,
