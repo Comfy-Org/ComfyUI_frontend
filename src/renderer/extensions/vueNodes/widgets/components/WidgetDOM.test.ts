@@ -3,7 +3,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 vi.mock(import('@/scripts/app'))
 
@@ -35,9 +35,15 @@ function addRootNode(): LGraphNode {
   return node
 }
 
-function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
+function resolveDomWidgetOn(
+  host: LGraphNode,
+  element: HTMLElement,
+  hooks: { onPointerDown?: () => boolean } = {}
+) {
   resolveMock.mockImplementation((node) =>
-    node === host ? { node, widget: { element, name: 'dom' } } : undefined
+    node === host
+      ? { node, widget: { element, name: 'dom', ...hooks } }
+      : undefined
   )
 }
 
@@ -46,9 +52,12 @@ describe('WidgetDOM', () => {
     isDOMWidgetMock.mockReturnValue(true)
   })
 
-  function mountWithWidget(domElement: HTMLElement) {
+  function mountWithWidget(
+    domElement: HTMLElement,
+    hooks: { onPointerDown?: () => boolean } = {}
+  ) {
     const host = addRootNode()
-    resolveDomWidgetOn(host, domElement)
+    resolveDomWidgetOn(host, domElement, hooks)
     return render(WidgetDOM, {
       props: {
         widgetId: registerTestWidget({
@@ -144,5 +153,34 @@ describe('WidgetDOM', () => {
     // oxlint-disable-next-line testing-library/no-node-access
     const root = container.firstElementChild as HTMLElement
     expect(root).toBeVisible()
+  })
+
+  const POINTER_EVENTS = ['pointerdown', 'pointermove', 'pointerup']
+
+  it.for([
+    {
+      title:
+        'passes pointer events on to the node when the widget has onPointerDown',
+      hooks: { onPointerDown: () => true },
+      expected: POINTER_EVENTS
+    },
+    {
+      title: 'keeps pointer events inside a widget without onPointerDown',
+      hooks: {},
+      expected: []
+    }
+  ])('$title', ({ hooks, expected }) => {
+    const hosted = document.createElement('div')
+    mountWithWidget(hosted, hooks)
+    const received: string[] = []
+    const listening = new AbortController()
+    onTestFinished(() => listening.abort())
+    for (const type of POINTER_EVENTS)
+      document.addEventListener(type, () => received.push(type), listening)
+
+    for (const type of POINTER_EVENTS)
+      hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+
+    expect(received).toEqual(expected)
   })
 })
