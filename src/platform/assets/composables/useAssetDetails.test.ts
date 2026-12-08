@@ -455,6 +455,110 @@ describe('useAssetDetails', () => {
       expect(details.moreStatus.value).toBe('idle')
     })
 
+    it('waits for a step past the end before trying a failed page again', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await flushPromises()
+
+      more.hasMore.value = false
+      await flushPromises()
+      more.hasMore.value = true
+      details.step(-1)
+      await flushPromises()
+      expect(more.loadMore).toHaveBeenCalledOnce()
+
+      details.step(1)
+      details.step(1)
+      await flushPromises()
+      expect(more.loadMore).toHaveBeenCalledTimes(2)
+    })
+
+    it('says a load failed when it throws, and can try again', async () => {
+      const list = shallowRef(assetsNamed('n', 5))
+      const loadMore = vi.fn<() => Promise<boolean>>()
+      loadMore.mockRejectedValueOnce(new Error('offline'))
+      loadMore.mockResolvedValue(false)
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore
+      })
+
+      details.open(list.value[4])
+      await flushPromises()
+      expect(details.moreStatus.value).toBe('failed')
+
+      details.step(1)
+      await flushPromises()
+      expect(loadMore).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not look again after giving up when stepping near the end', async () => {
+      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+      details.open(list.value[29])
+      await flushPromises()
+
+      details.step(-1)
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(5)
+    })
+
+    it('does not count assets added before the open one as a page that added something', async () => {
+      const list = shallowRef(assetsNamed('n', 30))
+      let prepended = 0
+      const loadMore = vi.fn(async () => {
+        list.value = [asset(`new${prepended++}`), ...list.value]
+        return true
+      })
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore
+      })
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(loadMore).toHaveBeenCalledTimes(5)
+    })
+
+    it('does not call a load failed when the list changed under it', async () => {
+      const list = shallowRef(assetsNamed('n', 30))
+      const hasMore = ref(true)
+      const loadMore = vi.fn(async () => {
+        hasMore.value = false
+        list.value = list.value.slice(1)
+        return false
+      })
+      const details = useAssetDetails(list, false, { hasMore, loadMore })
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
+    it('drops the result of a load that ends after the modal closed', async () => {
+      const list = shallowRef(assetsNamed('n', 5))
+      let arrive!: (loaded: boolean) => void
+      const arrived = new Promise<boolean>((resolve) => (arrive = resolve))
+      const hasMore = ref(true)
+      const details = useAssetDetails(list, false, {
+        hasMore,
+        loadMore: () => arrived
+      })
+      details.open(list.value[4])
+      await flushPromises()
+
+      details.close()
+      await flushPromises()
+      hasMore.value = false
+      details.open(list.value[0])
+      arrive(false)
+      await flushPromises()
+
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
     it('loads nothing when there are no more pages', async () => {
       const { list, more, details } = paged(5, [30], false)
 

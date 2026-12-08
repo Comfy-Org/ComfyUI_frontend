@@ -1,6 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { MaybeRefOrGetter } from 'vue'
-import { computed, ref, shallowRef, toValue, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 
 const LOAD_MORE_WITHIN = 10
 const MAX_PAGES_ADDING_NOTHING = 5
@@ -18,6 +18,7 @@ interface MoreAssets {
  * While the list is loading, an open asset that is missing from it is kept.
  * `leave` moves off an asset that is going away, such as one just deleted.
  * With `more`, further pages are loaded as the open asset nears the end.
+ * After a failed page, the next try waits for a step past the end or a list change.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -71,41 +72,64 @@ export function useAssetDetails(
   )
 
   const moreStatus = ref<MoreAssetsStatus>('idle')
+  let gaveUp = false
+  let run = 0
+
+  function countAfterOpen() {
+    return toValue(assets).length - 1 - index.value
+  }
 
   function isNearEnd(hasMore: boolean) {
-    const afterOpen = toValue(assets).length - 1 - index.value
-    return hasMore && index.value !== -1 && afterOpen < LOAD_MORE_WITHIN
+    return hasMore && index.value !== -1 && countAfterOpen() < LOAD_MORE_WITHIN
   }
 
   async function loadWhileNearEnd() {
     if (!more || moreStatus.value === 'loading') return
+    const current = ++run
     let pagesAddingNothing = 0
-    while (
-      pagesAddingNothing < MAX_PAGES_ADDING_NOTHING &&
-      isNearEnd(toValue(more.hasMore))
-    ) {
+    gaveUp = false
+    while (isNearEnd(toValue(more.hasMore))) {
+      if (pagesAddingNothing === MAX_PAGES_ADDING_NOTHING) {
+        gaveUp = true
+        break
+      }
       moreStatus.value = 'loading'
-      const before = toValue(assets).length
-      if (!(await more.loadMore())) {
-        moreStatus.value = openAsset.value ? 'failed' : 'idle'
+      const length = toValue(assets).length
+      const after = countAfterOpen()
+      const loaded = await more.loadMore().catch(() => false)
+      if (current !== run) return
+      if (!loaded) {
+        const wasInterrupted = toValue(assets).length !== length
+        moreStatus.value = wasInterrupted ? 'idle' : 'failed'
         return
       }
-      const grew = toValue(assets).length > before
-      pagesAddingNothing = grew ? 0 : pagesAddingNothing + 1
+      pagesAddingNothing = countAfterOpen() > after ? 0 : pagesAddingNothing + 1
     }
+    moreStatus.value = 'idle'
+  }
+
+  function stopLoadingMore() {
+    run++
+    gaveUp = false
     moreStatus.value = 'idle'
   }
 
   if (more) {
     watch(
       [index, () => toValue(assets).length, () => toValue(more.hasMore)],
-      ([current, length], [, lengthBefore]) => {
-        const failureIsStale = current === -1 || length !== lengthBefore
-        if (moreStatus.value === 'failed' && failureIsStale)
+      ([, length, hasMore], [, lengthBefore, hadMore]) => {
+        const listChanged = length !== lengthBefore
+        if (listChanged && moreStatus.value === 'failed')
           moreStatus.value = 'idle'
+        if (listChanged || hasMore !== hadMore) gaveUp = false
+        if (moreStatus.value === 'failed' || gaveUp) return
         void loadWhileNearEnd()
       }
     )
+    watch(openAsset, (open) => {
+      if (!open) stopLoadingMore()
+    })
+    onScopeDispose(stopLoadingMore, true)
   }
 
   function show(target: AssetItem | null) {
