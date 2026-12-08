@@ -15,7 +15,7 @@ that remain are counted in `oxlint-suppressions.json`; this procedure shrinks
 that baseline.
 
 One kind of comment is exempt instead of suppressed: JSDoc on an exported
-symbol in a file that ships in `@comfyorg/comfyui-frontend-types`. The rule
+symbol in a file reachable from the `@comfyorg/comfyui-frontend-types` entry. The rule
 derives the scope from the types build itself, so it needs no upkeep: exports
 of the files `src/types/index.ts` reaches under `tsconfig.types.json`, plus
 `declare global` and `declare module` blocks in other files that config
@@ -84,11 +84,38 @@ recovered from the code.
   `THIRD_PARTY_NOTICES.md`. A licence text that must ship with the code
   stays as a `/*!` comment.
 
-## 3. Delete
+## 3. Express before deleting
+
+Deleting a comment deletes what it said. Before any comment goes, ask what it
+tells a reader that the code does not: a unit, a coordinate space, what `null`
+means, why an ordering matters, which browser or vendor misbehaves, that a
+value is a lie. When it says something, put that into the code first:
+
+- Rename the symbol so its name says it.
+- Extract a named function. A vendor or platform workaround gets a function
+  named after what it works around.
+- Tighten the type: a branded unit, a literal union, a non-null return.
+- Add or rename a test. In tests the comment becomes a `test.step` name, an
+  `it` title or an assertion message.
+
+Delete only when nothing is left to express; a decision record that code
+cannot carry moves as step 2 says. For an excuse, fix the shortcut instead of
+filing its issue when the fix fits in the same small change. Deleting the
+warning and keeping the shortcut is the worst outcome:
+`output_node: false, // This is a lie (to satisfy the interface)` in
+`src/extensions/core/groupNode.ts`, deleted alone, keeps the lie and loses the
+warning.
+
+`comment-purge.ts delete` removes every comment in its paths, so express
+first, then run it, and read its diff for any comment whose information has
+not landed somewhere. Subagents that classify also return the expression for
+each comment that needs one.
+
+## 4. Delete
 
 ```sh
 pnpm exec tsx scripts/comment-purge.ts delete <path>...
-git diff --name-only | xargs pnpm exec oxfmt --write
+git diff --name-only -- <path>... | xargs pnpm exec oxfmt --write
 pnpm exec oxlint --prune-suppressions
 ```
 
@@ -108,7 +135,7 @@ Two lint rules read comments and fail once they are gone:
 - `no-fallthrough` reads `// falls through`; that exact text is a machine
   instruction and is kept.
 
-## 4. Report
+## 5. Report
 
 Give the count per category, the issues filed, the ADRs written or extended,
 the lines removed (`git diff --shortstat`), and how many comments remain in

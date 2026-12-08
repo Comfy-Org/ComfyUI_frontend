@@ -30,6 +30,8 @@ interface Instruction {
   readonly javaScriptOnly?: boolean
 }
 
+const DIRECTIVE_END = String.raw`(?![\w-])`
+
 const RULE_LIST = String.raw`(?:\s+[\w@/.-]+(?:\s*,\s*[\w@/.-]+)*)?`
 
 const CONFIG_ENTRY = String.raw`[\w$@/-]+(?::\s*(?:"[^"]*"|'[^']*'|\[[^\]]*\]|[\w-]+))?`
@@ -38,7 +40,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'oxlint/eslint directive',
     pattern: new RegExp(
-      String.raw`^(?:ox|es)lint-(?:disable(?:-next-line|-line)?|enable)${RULE_LIST}`
+      String.raw`^(?:ox|es)lint-(?:disable(?:-next-line|-line)?|enable)${DIRECTIVE_END}${RULE_LIST}`
     )
   },
   {
@@ -50,7 +52,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   },
   {
     name: '@ts- directive',
-    pattern: /^@ts-(?:expect-error|ignore|nocheck|check)\b/
+    pattern: /^@ts-(?:expect-error|ignore|nocheck|check)(?![\w-])/
   },
   {
     name: 'triple-slash directive',
@@ -59,7 +61,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'fallow-ignore',
     pattern: new RegExp(
-      String.raw`^fallow-ignore(?:-next-line|-line|-file)?${RULE_LIST}`
+      String.raw`^fallow-ignore(?:-next-line|-line|-file)?${DIRECTIVE_END}${RULE_LIST}`
     )
   },
   {
@@ -81,7 +83,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
     pattern:
       /^(?:[#@]__PURE__|[#@]__NO_SIDE_EFFECTS__|@vite-ignore|webpack[A-Z]\w*:\s*\S+)/
   },
-  { name: 'formatter ignore', pattern: /^(?:prettier|oxfmt)-ignore\b/ },
+  { name: 'formatter ignore', pattern: /^(?:prettier|oxfmt)-ignore(?![\w-])/ },
   { name: 'knip JSDoc tag', pattern: /^@knip\w+$/ },
   { name: 'deprecation tag', pattern: /^@deprecated\b/ },
   {
@@ -92,7 +94,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
   {
     name: 'JSDoc type annotation in a JavaScript file',
     pattern:
-      /^(?:(?:@(?:type|typedef|satisfies|param|returns?|template)\s+\{[^]*?\}(?:\s+[\w.[\]=]+)?|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+$/,
+      /^(?:(?:@(?:param|typedef|template)\s+\{(?:[^{}\n]|\{[^{}\n]*\})*\}(?:\s+[\w.[\]=]+)?|@(?:type|satisfies|returns?)\s+\{(?:[^{}\n]|\{[^{}\n]*\})*\}|@template\s+\w+(?:\s*,\s*\w+)*)\s*)+/,
     javaScriptOnly: true
   }
 ]
