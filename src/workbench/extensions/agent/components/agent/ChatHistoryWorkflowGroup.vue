@@ -44,7 +44,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div>
+  <div class="flex flex-col gap-0.5">
     <Button
       type="button"
       variant="textonly"
@@ -78,7 +78,7 @@ const emit = defineEmits<{
       </span>
       <span class="min-w-0 flex-1 truncate">{{ group.workflowName }}</span>
     </Button>
-    <div v-if="expanded" :id="contentId" class="flex flex-col">
+    <div v-if="expanded" :id="contentId" class="flex flex-col gap-0.5">
       <ChatHistoryRow
         v-for="item in group.items"
         :key="item.session.id"
