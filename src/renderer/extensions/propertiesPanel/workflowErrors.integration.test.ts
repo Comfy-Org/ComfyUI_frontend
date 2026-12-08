@@ -33,6 +33,7 @@ import {
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
@@ -203,7 +204,10 @@ function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
       plugins: [testI18n, pinia, router],
       stubs: {
         AsyncSearchInput: {
-          template: '<input />'
+          props: ['modelValue'],
+          emits: ['update:modelValue'],
+          template:
+            '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
         }
       }
     }
@@ -891,3 +895,21 @@ it.for([
     )
   }
 )
+
+it('shows the compatible replacements offer only while the Issues search matches its nodes', async () => {
+  const pinia = getActivePinia()!
+  useCompatibilityOfferStore(pinia).nodes = [
+    new LGraphNode('Slider', 'mxSlider')
+  ]
+  const { user } = renderList(pinia)
+  const offer = () => screen.queryByTestId('compatibility-offer-group')
+  expect(offer()).toBeInTheDocument()
+
+  await user.type(screen.getByRole('textbox'), 'KSampler')
+  expect(offer()).not.toBeInTheDocument()
+  expect(screen.getByText('No items match your search')).toBeInTheDocument()
+
+  await user.clear(screen.getByRole('textbox'))
+  await user.type(screen.getByRole('textbox'), 'slider')
+  expect(offer()).toBeInTheDocument()
+})

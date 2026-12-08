@@ -455,6 +455,7 @@
       />
 
       <CompatibilityOfferSection
+        v-if="compatibilityOfferMatches"
         :collapse="isSectionCollapsed(COMPATIBILITY_OFFER_KEY)"
         @update:collapse="setSectionCollapsed(COMPATIBILITY_OFFER_KEY, $event)"
       />
@@ -670,11 +671,17 @@ const {
 } = useErrorGroups(searchQuery, () => selectedItems)
 
 const compatibilityOffer = useCompatibilityOfferStore()
+const compatibilityOfferMatches = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  return compatibilityOffer.nodes.some((node) =>
+    node.type.toLowerCase().includes(query)
+  )
+})
 const hasNoResults = computed(
   () =>
     filteredGroups.value.length === 0 &&
     deprecatedNodeGroups.value.length === 0 &&
-    compatibilityOffer.nodes.length === 0
+    !compatibilityOfferMatches.value
 )
 
 const errorCount = computed(() =>

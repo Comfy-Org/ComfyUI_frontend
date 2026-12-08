@@ -419,12 +419,11 @@ describe('useWorkflowService', () => {
       const offer = useCompatibilityOfferStore()
       const rescan = vi.spyOn(offer, 'rescan').mockReturnValue()
       const offerOnLoad = vi.spyOn(offer, 'offer')
+      const workflow = createWorkflow(null)
 
-      useWorkflowService().showPendingWarnings(createWorkflow(null), {
-        silent: true
-      })
+      useWorkflowService().showPendingWarnings(workflow, { silent: true })
 
-      expect(rescan).toHaveBeenCalledWith(app.rootGraph)
+      expect(rescan).toHaveBeenCalledWith(workflow, app.rootGraph)
       expect(offerOnLoad).not.toHaveBeenCalled()
     })
 
