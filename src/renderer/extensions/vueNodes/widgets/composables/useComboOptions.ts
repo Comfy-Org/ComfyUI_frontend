@@ -19,6 +19,7 @@ interface ComboOption {
   label: string
   rawValue: NonNullable<WidgetValue>
   value: string
+  path?: string[]
 }
 
 interface ComboFolder {
@@ -57,10 +58,8 @@ export function useComboOptions(
   const dynamicOptions = computed(
     () => typeof options.value?.values === 'function'
   )
-  const hasFolders = computed(
-    () =>
-      !options.value?.getOptionLabel &&
-      normalized.value.some((option) => fileParts(option.value))
+  const hasFolders = computed(() =>
+    normalized.value.some((option) => option.path)
   )
   const isFilterable = computed(
     () =>
@@ -103,7 +102,7 @@ export function useComboOptions(
   const scoped = computed(() => {
     const lock = config.lockedDirectory.value
     return lock
-      ? normalized.value.filter((option) => isInDirectory(option.value, lock))
+      ? normalized.value.filter((option) => isInDirectory(option.path, lock))
       : normalized.value
   })
   const { isStepDisabled, stepOption } = useComboStepping({
@@ -115,12 +114,12 @@ export function useComboOptions(
     onSelect: config.onSelect
   })
   const openingDirectory = computed(() => {
-    const selected = selection.value.option?.value ?? ''
+    const selected = selection.value.option?.path
     const lock = config.lockedDirectory.value
     return lock && !isInDirectory(selected, lock)
       ? [...lock]
       : hasFolders.value
-        ? (fileParts(selected)?.slice(0, -1) ?? [])
+        ? (selected?.slice(0, -1) ?? [])
         : []
   })
   const searchIndex = computed(() =>
@@ -196,9 +195,15 @@ function resolveOptions(options: IWidgetOptions | undefined): ComboOption[] {
       key: `value:${value}`,
       value,
       rawValue,
-      label: getOptionLabel(value, options?.getOptionLabel)
+      label: getOptionLabel(value, options?.getOptionLabel),
+      path: optionPath(value, options)
     }
   })
+}
+
+function optionPath(value: string, options: IWidgetOptions | undefined) {
+  if (options?.getOptionPath) return options.getOptionPath(value)
+  return options?.getOptionLabel ? undefined : fileParts(value)
 }
 
 function toWidgetValue(value: unknown): NonNullable<WidgetValue> {
@@ -229,13 +234,12 @@ function fileParts(value: string) {
 }
 
 function pathWithinLock(value: string, lock: string[] | undefined) {
-  return lock && isInDirectory(value, lock)
+  return lock && isInDirectory(fileParts(value), lock)
     ? fileParts(value)?.slice(lock.length).join(value.match(/[/\\]/)?.[0])
     : value
 }
 
-function isInDirectory(value: string, path: string[]) {
-  const parts = fileParts(value)
+function isInDirectory(parts: string[] | undefined, path: string[]) {
   return (
     parts !== undefined &&
     path.length < parts.length &&
@@ -250,7 +254,7 @@ function getComboFolderRows(
   const children = new Map<string, ComboFolder>()
   const files: ComboOption[] = []
   for (const option of options) {
-    const parts = fileParts(option.value) ?? [option.value]
+    const parts = option.path ?? [option.value]
     if (!directory.every((part, index) => parts[index] === part)) continue
     const label = parts.at(directory.length)
     if (label === undefined) continue

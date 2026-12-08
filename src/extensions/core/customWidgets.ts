@@ -13,6 +13,7 @@ import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
+import { onPrimitiveComboCreated } from './primitiveCombo'
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyExtension } from '@/types/comfy'
@@ -282,6 +283,11 @@ export const customWidgetsExtension: ComfyExtension = {
       nodeType.prototype.onNodeCreated = useChainCallback(
         nodeType.prototype.onNodeCreated,
         onCustomComboCreated
+      )
+    else if (nodeData.name === 'PrimitiveCombo')
+      nodeType.prototype.onNodeCreated = useChainCallback(
+        nodeType.prototype.onNodeCreated,
+        onPrimitiveComboCreated
       )
     else if (nodeData.name === 'PrimitiveInt')
       nodeType.prototype.onNodeCreated = useChainCallback(

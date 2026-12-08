@@ -2619,6 +2619,11 @@
     "unlockRatio": "Unlock aspect ratio",
     "custom": "Custom"
   },
+  "primitiveCombo": {
+    "chooseSource": "Choose options source",
+    "corePack": "Comfy Core",
+    "sourceLabel": "source"
+  },
   "painter": {
     "tool": "Tool",
     "brush": "Brush",

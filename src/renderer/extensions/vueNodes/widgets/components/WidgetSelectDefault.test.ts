@@ -417,6 +417,34 @@ describe('WidgetSelectDefault', () => {
     }
   )
 
+  it('browses folders from getOptionPath and opens at the selected option', async () => {
+    const paths: Record<string, string[]> = {
+      'KSampler.scheduler': ['Comfy Core', 'KSampler', 'scheduler'],
+      'KSampler.sampler_name': ['Comfy Core', 'KSampler', 'sampler_name'],
+      'Saver.scheduler': ['Image Saver', 'Saver', 'scheduler']
+    }
+    const { user, onUpdate } = renderComponent(
+      createWidget(Object.keys(paths), {
+        getOptionLabel: (value?: string | null) => `Label ${value}`,
+        getOptionPath: (value: string) => paths[value]
+      }),
+      'KSampler.scheduler'
+    )
+    await openDropdown(user)
+    expect(optionLabels()).toEqual(['scheduler', 'sampler_name'])
+    await user.click(
+      screen.getByRole('button', { name: 'Back: Comfy Core / KSampler' })
+    )
+    await user.click(screen.getByRole('button', { name: 'Back: Comfy Core' }))
+    expect(optionLabels()).toEqual(['Comfy Core', 'Image Saver'])
+    await user.click(
+      screen.getByRole('option', { name: 'Folder: Image Saver' })
+    )
+    await user.click(screen.getByRole('option', { name: 'Folder: Saver' }))
+    await user.click(screen.getByRole('option', { name: 'scheduler' }))
+    expect(onUpdate).toHaveBeenCalledWith('Saver.scheduler')
+  })
+
   it.for([
     'studio/models/portrait.safetensors',
     'studio\\models\\portrait.safetensors',
