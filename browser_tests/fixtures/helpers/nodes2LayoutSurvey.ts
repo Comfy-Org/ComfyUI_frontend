@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -132,6 +133,25 @@ export async function placeSurveyNode(
   await fullScreenLayers(comfyPage, true)
   const viewport = comfyPage.page.viewportSize()!
   await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
+  const started: Request[] = []
+  const track = (request: Request) => started.push(request)
+  comfyPage.page.on('request', track)
+  try {
+    return await addSurveyNode(comfyPage, type)
+  } finally {
+    comfyPage.page.off('request', track)
+    await Promise.all(
+      started.map(async (request) => (await request.response())?.finished())
+    )
+    await comfyPage.nextFrame()
+    await comfyPage.nextFrame()
+  }
+}
+
+async function addSurveyNode(
+  comfyPage: ComfyPage,
+  type: string
+): Promise<NodeId | null> {
   const id = await comfyPage.page.evaluate(
     ({ type, origin }) => {
       const app = window.app!
@@ -161,8 +181,6 @@ export async function placeSurveyNode(
     !(await isNodeElementVisible(comfyPage, nodeId))
   )
     return null
-  await comfyPage.nextFrame()
-  await comfyPage.nextFrame()
   return nodeId
 }
 
