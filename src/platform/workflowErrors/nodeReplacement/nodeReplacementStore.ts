@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -14,11 +15,34 @@ import {
   getInstalledCoreEquivalent
 } from './coreEquivalentAllowlist'
 import { fetchNodeReplacements } from './nodeReplacementService'
-import type { NodeReplacement, NodeReplacementResponse } from './types'
+import type {
+  NodeReplacement,
+  NodeReplacementResponse,
+  PackSwapKind
+} from './types'
 
 function isCoreTarget(type: string): boolean {
   const target = LiteGraph.registered_node_types[type]?.nodeData
   return target instanceof ComfyNodeDefImpl && target.isCoreNode
+}
+
+/** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
+export function isPackSwap(replacement: NodeReplacement): boolean {
+  return replacement.kind === 'compatibility' || replacement.kind === 'restore'
+}
+
+function installedPackId(pythonModule: string): string | undefined {
+  const [root, folder] = pythonModule.toLowerCase().split('@')[0].split('.')
+  return root === 'custom_nodes' ? folder : undefined
+}
+
+function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
+  return (
+    isEqual(source.input, target.input) &&
+    isEqual(source.output, target.output) &&
+    isEqual(source.output_is_list, target.output_is_list) &&
+    isEqual(source.output_name, target.output_name)
+  )
 }
 
 function serializeForReplacement(node: LGraphNode) {
@@ -57,14 +81,19 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     return api.getServerFeature(ServerFeatureFlag.NODE_REPLACEMENTS, false)
   }
 
+  function replacementsFor(nodeType: string): NodeReplacement[] {
+    if (!isEnabled.value) return []
+    return (replacements.value[nodeType] ?? []).filter(
+      (entry) => !isPackSwap(entry)
+    )
+  }
+
   function getReplacementFor(nodeType: string): NodeReplacement | null {
-    if (!isEnabled.value) return null
-    return replacements.value[nodeType]?.[0] ?? null
+    return replacementsFor(nodeType)[0] ?? null
   }
 
   function hasReplacement(nodeType: string): boolean {
-    if (!isEnabled.value) return false
-    return !!replacements.value[nodeType]?.length
+    return replacementsFor(nodeType).length > 0
   }
 
   function getMissingNodeReplacement(
@@ -105,12 +134,38 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     return isCoreTarget(local.new_node_id) ? local : null
   }
 
+  function getInstalledPackSwap(
+    node: LGraphNode,
+    kind: PackSwapKind
+  ): NodeReplacement | null {
+    if (!isEnabled.value || !node.graph || node.last_serialization) return null
+    if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
+      return null
+    const source = node.constructor.nodeData
+    if (
+      !(source instanceof ComfyNodeDefImpl) ||
+      node.constructor !== LiteGraph.registered_node_types[node.type]
+    )
+      return null
+    const pack = installedPackId(source.python_module)
+    const entry = replacements.value[node.type]?.find(
+      (candidate) => candidate.kind === kind && candidate.old_pack === pack
+    )
+    if (!entry) return null
+    const target = LiteGraph.registered_node_types[entry.new_node_id]?.nodeData
+    return target instanceof ComfyNodeDefImpl &&
+      hasSameInterface(source, target)
+      ? entry
+      : null
+  }
+
   return {
     replacements,
     isLoaded,
     isEnabled,
     load,
     getInstalledNodeReplacement,
+    getInstalledPackSwap,
     getMissingNodeReplacement,
     resolveMissingNodeReplacement,
     getReplacementFor,

@@ -1,7 +1,15 @@
-import type { NodeReplacementResponse } from './types'
+import type { NodeReplacement, NodeReplacementResponse } from './types'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -360,6 +368,120 @@ describe('useNodeReplacementStore', () => {
 
       expect(fetchNodeReplacements).toHaveBeenCalledOnce()
     })
+  })
+})
+
+function sliderDef(name: string, python_module: string, max = 10) {
+  return new ComfyNodeDefImpl({
+    name,
+    display_name: name,
+    description: '',
+    category: 'utils',
+    python_module,
+    input: { required: { value: ['FLOAT', { min: 0, max }] } },
+    output: ['FLOAT'],
+    output_is_list: [false],
+    output_name: ['FLOAT'],
+    output_node: false
+  })
+}
+
+function installPackSwapFixture({
+  source = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
+  target = sliderDef(
+    'mxSlider (Compat)',
+    'custom_nodes.ComfyCompatibilityNodes'
+  )
+} = {}) {
+  class SourceNode extends LGraphNode {
+    static override nodeData = source
+  }
+  class TargetNode extends LGraphNode {
+    static override nodeData = target
+  }
+  LiteGraph.registered_node_types[source.name] = SourceNode
+  LiteGraph.registered_node_types[target.name] = TargetNode
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[source.name]
+    delete LiteGraph.registered_node_types[target.name]
+  })
+  const node = new SourceNode(source.name, source.name)
+  new LGraph().add(node)
+  return node
+}
+
+const compatibility: NodeReplacement = {
+  new_node_id: 'mxSlider (Compat)',
+  old_node_id: 'mxSlider',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'comfyui-mxtoolkit',
+  kind: 'compatibility'
+}
+
+describe('pack swaps', () => {
+  let store: ReturnType<typeof useNodeReplacementStore>
+
+  beforeEach(() => {
+    store = createStore()
+    store.replacements = { mxSlider: [compatibility] }
+  })
+
+  it('offers the compatible replacement for the installed pack’s node on Nodes 2.0', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    expect(
+      store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
+    ).toEqual(compatibility)
+  })
+
+  it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+    const restore: NodeReplacement = {
+      ...compatibility,
+      new_node_id: 'mxSlider',
+      old_node_id: 'mxSlider (Compat)',
+      old_pack: 'comfycompatibilitynodes',
+      kind: 'restore'
+    }
+    store.replacements = { 'mxSlider (Compat)': [restore] }
+    const swapped = installPackSwapFixture({
+      source: sliderDef(
+        'mxSlider (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes'
+      ),
+      target: sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+    })
+    expect(store.getInstalledPackSwap(swapped, 'compatibility')).toBeNull()
+    expect(store.getInstalledPackSwap(swapped, 'restore')).toEqual(restore)
+  })
+
+  it.for([
+    {
+      case: 'the node comes from another pack',
+      source: sliderDef('mxSlider', 'custom_nodes.lookalike')
+    },
+    {
+      case: 'the replacement’s inputs differ',
+      target: sliderDef(
+        'mxSlider (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes',
+        5
+      )
+    }
+  ])('offers nothing when $case', ({ source, target }) => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    expect(
+      store.getInstalledPackSwap(
+        installPackSwapFixture({ source, target }),
+        'compatibility'
+      )
+    ).toBeNull()
+  })
+
+  it('never offers a pack swap as the replacement for a missing node', () => {
+    expect(store.getReplacementFor('mxSlider')).toBeNull()
+    expect(store.hasReplacement('mxSlider')).toBe(false)
   })
 })
 
