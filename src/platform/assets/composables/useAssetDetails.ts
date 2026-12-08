@@ -41,8 +41,7 @@ export function useAssetDetails(
       if (!openAsset.value) return
       if (current !== -1) {
         lastIndex = current
-        heldThroughReload = false
-        openAsset.value = toValue(assets)[current]
+        show(toValue(assets)[current])
         return
       }
       if (leaving && length > 0) {

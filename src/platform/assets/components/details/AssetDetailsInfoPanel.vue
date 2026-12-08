@@ -100,6 +100,7 @@
         variant="secondary"
         class="h-9 bg-white/7 text-sm text-white hover:bg-white/11"
         data-testid="asset-details-open-workflow"
+        :disabled="isOpeningWorkflow"
         @click="openAsWorkflow"
       >
         <i class="icon-[comfy--workflow]" />
@@ -123,7 +124,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
@@ -197,12 +198,21 @@ const hasWorkflow = computed(() => {
   const type = getTagAssetType(asset.tags)
   return (
     type === 'output' ||
+    isGeneratedTempOutput(asset) ||
     (type === 'input' && supportsWorkflowMetadata(asset.name))
   )
 })
 
+const isOpeningWorkflow = ref(false)
+
 async function openAsWorkflow() {
-  if (await openWorkflow(asset)) emit('leave')
+  if (isOpeningWorkflow.value) return
+  isOpeningWorkflow.value = true
+  try {
+    if (await openWorkflow(asset)) emit('leave')
+  } finally {
+    isOpeningWorkflow.value = false
+  }
 }
 
 const createdAt = computed(() => {

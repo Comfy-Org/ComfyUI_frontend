@@ -503,10 +503,12 @@ async function deleteFromDetails(asset: AssetItem) {
   if (!(await deleteAssets(asset))) return
   assetDetails.leave(asset)
   await currentAssets.value.invalidate([])
-  const droppedFromList =
-    !isInFolderView.value &&
-    !mediaAssets.value.some((item) => item.id === asset.id)
-  if (!droppedFromList) await refreshAssets()
+  const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
+  if (isInFolderView.value)
+    folderAssets.value = folderAssets.value.filter(
+      (item) => item.id !== asset.id
+    )
+  if (stillListed) await refreshAssets()
 }
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {

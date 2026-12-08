@@ -2985,7 +2985,7 @@ describe('useMediaAssetActions', () => {
       const asset = createMockAsset({ id: 'asset-503', name: 'retry.png' })
       mockInputAssets.items = [asset]
 
-      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
+      await expect(actions.deleteAssets(asset)).resolves.toBe(false)
 
       expect(mockInputAssets.items.map((item) => item.id)).toEqual([
         'asset-503'

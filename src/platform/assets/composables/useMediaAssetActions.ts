@@ -475,7 +475,7 @@ export function useMediaAssetActions() {
       description: resultMessages.join('\n'),
       duration: outcome === 'success' ? 2000 : 5000
     })
-    return true
+    return outcome !== 'error'
   }
 
   return {

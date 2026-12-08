@@ -482,6 +482,21 @@ describe('AssetsSidebarTab asset details modal', () => {
     })
   })
 
+  it('stays on the open asset when its deletion fails', async () => {
+    enableFlags('assets', 'asset_management')
+    const deleteAssets = vi
+      .mocked(useMediaAssetActions().deleteAssets)
+      .mockResolvedValue(false)
+    await openFirstAsset('photo.png')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(deleteAssets).toHaveBeenCalled())
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+  })
+
   it('keeps the lightbox when asset management is off', async () => {
     enableFlags('assets')
 

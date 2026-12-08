@@ -265,6 +265,28 @@ describe('useAssetDetails', () => {
       expect(details.asset.value).toBe(c)
     })
 
+    it('forgets a leave when the asset is still there after the reload', async () => {
+      const assets = shallowRef([a, b, c])
+      const loading = ref(false)
+      const details = useAssetDetails(assets, loading)
+      details.open(b)
+      assets.value = []
+      loading.value = true
+      await nextTick()
+      details.leave(b)
+      assets.value = [a, b, c]
+      loading.value = false
+      await nextTick()
+
+      assets.value = []
+      loading.value = true
+      await nextTick()
+      assets.value = [a, c]
+      await nextTick()
+
+      expect(details.asset.value).toBe(b)
+    })
+
     it('moves on once a reload that already emptied the list is back', async () => {
       const assets = shallowRef([a, b, c])
       const loading = ref(false)
