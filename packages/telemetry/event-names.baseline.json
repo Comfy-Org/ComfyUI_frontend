@@ -5,6 +5,7 @@
     "domains": null
   },
   "events": {
+    "TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED": "app:first_run_screen_dismissed",
     "TelemetryEvents.USER_SIGN_UP_OPENED": "app:user_sign_up_opened",
     "TelemetryEvents.USER_AUTH_COMPLETED": "app:user_auth_completed",
     "TelemetryEvents.USER_AUTH_FAILED": "app:user_auth_failed",
