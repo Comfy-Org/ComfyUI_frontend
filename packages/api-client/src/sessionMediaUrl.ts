@@ -1,9 +1,4 @@
-const MEDIA_ROUTE =
-  /^(?:\/api)?\/(?:view|viewvideo|vhs\/viewvideo|vhs\/viewaudio|assets\/[^/?#]+\/content)(?:[?#]|$)/
-
-export function isMediaRoute(route: string): boolean {
-  return MEDIA_ROUTE.test(route)
-}
+import { isMediaRoute } from './mediaRoute'
 
 /**
  * Names the workspace on a media route, which an image or video tag loads

@@ -2,11 +2,11 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 type SourceNode = Pick<LGraphNode, 'id' | 'graph' | 'widgets'>
 
@@ -36,7 +36,7 @@ export function applyFirstWidgetValueToGraph(
     value = transformValue(value)
   }
 
-  const graphMouse: Point = app.canvas.graph_mouse
+  const graphMouse: Point = useApp().canvas.graph_mouse
 
   const endpoints: TargetEndpoint[] = [
     ...linked.map(({ targetNodeId, targetSlot }) => ({
@@ -76,7 +76,7 @@ export function applyFirstWidgetValueToGraph(
     targetWidget.value = value
     targetWidget.callback?.(
       targetWidget.value,
-      app.canvas,
+      useApp().canvas,
       targetNode,
       graphMouse,
       {} as CanvasPointerEvent

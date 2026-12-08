@@ -74,11 +74,8 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItemAction } from '@comfyorg/design-system/lib/menu/types'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import {
-  ComfyWorkflow,
-  useWorkflowStore
-} from '@/platform/workflow/management/stores/workflowStore'
-import { app } from '@/scripts/app'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -104,7 +101,7 @@ const nodeDefStore = useNodeDefStore()
 const hasMissingNodes = computed(
   () =>
     isMissingWarningVisible('nodes') &&
-    graphHasMissingNodes(app.rootGraph, nodeDefStore.nodeDefsByName)
+    graphHasMissingNodes(useApp().rootGraph, nodeDefStore.nodeDefsByName)
 )
 
 const { t } = useI18n()
@@ -122,7 +119,6 @@ const rename = async (
   initialName: string
 ) => {
   if (newName && newName !== initialName) {
-    // Synchronize the node titles with the new name
     item.updateTitle?.(newName)
 
     if (workflowStore.activeSubgraph) {
@@ -132,7 +128,7 @@ const rename = async (
         const suffix = getWorkflowSuffix(workflowStore.activeWorkflow.suffix)
         await workflowService.renameWorkflow(
           workflowStore.activeWorkflow,
-          ComfyWorkflow.basePath + ensureWorkflowSuffix(newName, suffix)
+          `${workflowStore.activeWorkflow.directory}/${ensureWorkflowSuffix(newName, suffix)}`
         )
       } catch (error) {
         console.error(error)
@@ -141,8 +137,6 @@ const rename = async (
       }
     }
 
-    // Force the navigation stack to recompute the labels
-    // TODO: investigate if there is a better way to do this
     const navigationStore = useSubgraphNavigationStore()
     navigationStore.restoreState(navigationStore.exportState())
   }

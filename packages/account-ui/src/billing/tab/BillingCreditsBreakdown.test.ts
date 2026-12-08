@@ -79,15 +79,16 @@ describe('BillingCreditsBreakdown', () => {
     }
   )
 
-  it('shows top-up credits only, with the host note, when there is no plan', () => {
+  it('shows top-up credits with pending usage and the host note when there is no plan', () => {
     renderBreakdown(
-      { kind: 'noPlan', topUpCents: 100 },
+      { kind: 'noPlan', topUpCents: 373.5, pendingChargesCents: 135.5 },
       "Buying credits doesn't start a Cloud plan."
     )
 
     expect(shows('Plan credits')).toBe(false)
     expect(meter()).toBeNull()
-    expect(topUp()).toBe('211')
+    expect(topUp()).toBe('788')
+    expect(shows('Pending usage deducted: 286 credits')).toBe(true)
     expect(shows("Buying credits doesn't start a Cloud plan.")).toBe(true)
   })
 

@@ -49,14 +49,11 @@
         </Button>
         <Button
           v-else-if="banner.action === 'choosePlan'"
-          as="a"
-          :href="plansHref"
-          target="_blank"
-          rel="noopener"
+          v-bind="plansButton"
           variant="inverted"
           size="lg"
           class="no-underline"
-          @click="trackPlans"
+          @click="openPlans"
         >
           {{ $t('workspacePanel.billingTab.plan.actions.choosePlan') }}
           <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
@@ -84,8 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLongDate } from '@/platform/billing/composables/useLongDate'
@@ -111,7 +107,7 @@ import { useScheduledPlanChange } from '@/platform/billing/composables/useSchedu
 import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
 
 type BannerAction =
   | 'addCredits'
@@ -135,7 +131,8 @@ const {
   canManageBilling,
   canOpenPlans,
   planKind,
-  runDeniedPaymentPastDue
+  runDeniedPaymentPastDue,
+  endingNoticeStartsAt
 } = useBillingCapabilities()
 const {
   kind: overallKind,
@@ -155,19 +152,12 @@ const {
 } = useScheduledPlanChange()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
-const { href: plansHref, track: trackPlans } = usePlatformHandoff(
-  '/profile/billing/plans',
-  { target: 'plans' }
-)
+const { button: plansButton, open: openPlans } = usePlatformPlansLink()
 const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
 
 const canManage = computed(() => permissions.value.canManageSubscription)
-// Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
-// (isUnknownTier's contract) nor lose its Reactivate path.
-const isEnterprisePlan = computed(() =>
-  pendingServerFact('BE-25244', subscription.value?.tier === 'ENTERPRISE')
-)
+const isEnterprisePlan = computed(() => endingNoticeStartsAt.value !== null)
 const refillDate = computed(() => longDate(nextCreditRefillAt.value))
 const planEndDate = computed(() => longDate(subscription.value?.endDate))
 const planEndedDate = computed(() => {

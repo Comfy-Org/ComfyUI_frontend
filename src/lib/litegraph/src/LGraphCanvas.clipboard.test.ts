@@ -28,7 +28,7 @@ import {
   createUuidv4
 } from '@/lib/litegraph/src/litegraph'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ClipboardItems,
   ExportedSubgraph,
@@ -41,6 +41,11 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+import {
+  CANVAS_CLIPBOARD_ID_KEY,
+  CANVAS_CLIPBOARD_KEY,
+  readClipboardStorage
+} from '@/core/graph/clipboard/clipboardStorage'
 
 vi.mock(import('@/services/litegraphService'))
 const telemetryMocks = vi.hoisted(() => ({ reportError: vi.fn() }))
@@ -126,6 +131,25 @@ describe('clipboard ID allocation', () => {
 
     expect(before).toHaveBeenCalledOnce()
     expect(after).toHaveBeenCalledOnce()
+  })
+
+  it('preserves advisory model properties through a cached copy and paste', () => {
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    onTestFinished(() => {
+      localStorage.removeItem(CANVAS_CLIPBOARD_KEY)
+      localStorage.removeItem(CANVAS_CLIPBOARD_ID_KEY)
+    })
+    const node = createTestNode(rootGraph)
+    node.properties.models = [{ name: 'local-model.safetensors' }]
+    canvas.copyToClipboard([node])
+
+    canvas.pasteFromClipboard()
+
+    expect(rootGraph.nodes.map((pasted) => pasted.properties.models)).toEqual([
+      [{ name: 'local-model.safetensors' }],
+      [{ name: 'local-model.safetensors' }]
+    ])
   })
 
   it('clones extension values that structuredClone cannot clone', () => {
@@ -281,6 +305,8 @@ describe('clipboard ID allocation', () => {
     LiteGraph.registerNodeType(nodeType, ThrowingConfiguredNode)
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
+    const selected = createTestNode(rootGraph)
+    canvas.selectItems([selected])
     const origin = createSerialisedNode(1, nodeType)
     const target = createSerialisedNode(2, nodeType)
     origin.outputs = [{ name: 'output', type: '*', links: [1] }]
@@ -307,7 +333,8 @@ describe('clipboard ID allocation', () => {
       )
     ).toThrow('graph configured failed')
     expect(topologyExisted).toBe(true)
-    expect(rootGraph.nodes).toEqual([])
+    expect(rootGraph.nodes).toEqual([selected])
+    expect([...canvas.selectedItems]).toEqual([selected])
     expect(rootGraph.links.size).toBe(0)
     expect(rootGraph.reroutes.size).toBe(0)
   })
@@ -385,6 +412,8 @@ describe('clipboard ID allocation', () => {
       throw undefined
     })
     const canvas = createCanvas(rootGraph)
+    const selected = createTestNode(rootGraph)
+    canvas.selectItems([selected])
 
     let completed = false
     try {
@@ -398,7 +427,8 @@ describe('clipboard ID allocation', () => {
     }
 
     expect(completed).toBe(false)
-    expect(rootGraph.nodes).toEqual([])
+    expect(rootGraph.nodes).toEqual([selected])
+    expect([...canvas.selectedItems]).toEqual([selected])
   })
 
   it('retains a falsy paste operation failure after rollback', () => {
@@ -640,6 +670,94 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     expect(pastedInputLink?.target_id).toBe(pastedTarget.id)
   })
 
+  it('keeps each pasted link on its own slot when inputs share a name', () => {
+    const sourceType = 'test/clipboard-duplicate-name-source'
+    registerClipboardNodeType(sourceType)
+    const targetType = 'test/clipboard-duplicate-name-target'
+    class DuplicateNameNode extends LGraphNode {
+      constructor() {
+        super('Duplicate Name Node')
+        this.addInput('image', '*')
+        this.addInput('image', '*')
+      }
+    }
+    LiteGraph.registerNodeType(targetType, DuplicateNameNode)
+
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const first = LiteGraph.createNode(sourceType)!
+    const second = LiteGraph.createNode(sourceType)!
+    const target = LiteGraph.createNode(targetType)!
+    rootGraph.add(first)
+    rootGraph.add(second)
+    rootGraph.add(target)
+    first.connect(0, target, 0)
+    second.connect(0, target, 1)
+
+    const result = canvas._deserializeItems(
+      canvas._serializeItems([first, second, target]),
+      { position: [300, 300] }
+    )
+
+    const pastedFirst = result?.nodes.get(serializeNodeId(first.id))
+    const pastedSecond = result?.nodes.get(serializeNodeId(second.id))
+    const pastedTarget = result?.nodes.get(serializeNodeId(target.id))
+    expect(
+      pastedTarget?.inputs.map(
+        ({ link }) => link != null && rootGraph.links.get(link)?.origin_id
+      )
+    ).toEqual([pastedFirst?.id, pastedSecond?.id])
+  })
+
+  it('connects each pasted link by slot name when its node definition reordered both ends', () => {
+    const type = 'test/clipboard-definition-slots'
+    class DefinitionSlotsNode extends LGraphNode {
+      constructor() {
+        super('Definition Slots Node')
+        this.addInput('first', '*')
+        this.addInput('second', '*')
+        this.addOutput('first', '*')
+        this.addOutput('second', '*')
+      }
+
+      override configure(info: ISerialisedNode): void {
+        super.configure({ ...info, inputs: undefined, outputs: undefined })
+      }
+    }
+    LiteGraph.registerNodeType(type, DefinitionSlotsNode)
+
+    const rootGraph = new LGraph()
+    const canvas = createCanvas(rootGraph)
+    const source = LiteGraph.createNode(type)!
+    const target = LiteGraph.createNode(type)!
+    rootGraph.add(source)
+    rootGraph.add(target)
+    source.connect(1, target, 1)
+    const saved = canvas._serializeItems([source, target])
+    for (const node of saved.nodes ?? []) {
+      node.inputs?.reverse()
+      node.outputs?.reverse()
+    }
+    for (const link of saved.links ?? []) {
+      link.origin_slot = 0
+      link.target_slot = 0
+    }
+
+    const result = canvas._deserializeItems(saved, { position: [300, 300] })
+
+    const pastedTarget = result?.nodes.get(serializeNodeId(target.id))
+    expect(
+      pastedTarget?.inputs.map(({ link }) => {
+        const pasted = link == null ? undefined : rootGraph.links.get(link)
+        return (
+          pasted &&
+          rootGraph.getNodeById(pasted.origin_id)?.outputs[pasted.origin_slot]
+            .name
+        )
+      })
+    ).toEqual([undefined, 'second'])
+  })
+
   it('clears legacy proxyWidgets on a pasted SubgraphNode and applies host widget values', () => {
     LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
       flushProxyWidgetMigration({
@@ -817,35 +935,14 @@ describe('copyToClipboard', () => {
     })
 
     const first = canvas.copyToClipboard([node])
-    const firstId = localStorage.getItem('litegrapheditor_clipboard_id')
     const second = canvas.copyToClipboard([node])
 
-    expect(second).toBe(first)
+    expect(second).not.toBe(first)
     expect(localStorage.getItem('litegrapheditor_clipboard')).toBe(second)
-    expect(firstId).toMatch(/^[0-9a-f-]{36}$/)
-    expect(localStorage.getItem('litegrapheditor_clipboard_id')).not.toBe(
-      firstId
-    )
-  })
-
-  it('does not report quota exhaustion from best-effort clipboard storage', () => {
-    const rootGraph = createTestRootGraph()
-    const node = createTestNode(rootGraph)
-    const canvas = createCanvas(rootGraph)
-    const storageError = new DOMException(
-      'The quota has been exceeded.',
-      'QuotaExceededError'
-    )
-    const setItem = vi
-      .spyOn(window.localStorage, 'setItem')
-      .mockImplementation(() => {
-        throw storageError
-      })
-    const copied = canvas.copyToClipboard([node])
-    setItem.mockRestore()
-
-    expect(copied).toContain('"nodes"')
-    expect(telemetryMocks.reportError).not.toHaveBeenCalled()
+    expect(JSON.parse(second)).toMatchObject({
+      nodes: [{ id: Number(node.id) }],
+      clipboardId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+    })
   })
 
   it('reports unexpected failures from clipboard storage', () => {
@@ -866,6 +963,61 @@ describe('copyToClipboard', () => {
       errorType: 'error_writing_clipboard_storage',
       surface: 'graph'
     })
+  })
+})
+
+describe('copyToClipboard when storage is full', () => {
+  it('leaves no stale entry behind when the write fails', () => {
+    const rootGraph = createTestRootGraph()
+    const previous = createTestNode(rootGraph)
+    const current = createTestNode(rootGraph)
+    const canvas = createCanvas(rootGraph)
+
+    canvas.copyToClipboard([previous])
+    const setItem = vi
+      .spyOn(window.localStorage, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError')
+      })
+
+    try {
+      const copied = canvas.copyToClipboard([current])
+
+      expect(JSON.parse(copied)).toMatchObject({
+        nodes: [{ id: Number(current.id), type: current.type }]
+      })
+      expect(readClipboardStorage()).toBeNull()
+      expect(canvas._pasteFromClipboard()).toBeUndefined()
+      expect(rootGraph.nodes).toHaveLength(2)
+      expect(telemetryMocks.reportError).not.toHaveBeenCalled()
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
+  it('does not throw when storage rejects both the write and the discard', () => {
+    const rootGraph = createTestRootGraph()
+    const node = createTestNode(rootGraph)
+    const canvas = createCanvas(rootGraph)
+    const blocked = () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    }
+    const setItem = vi
+      .spyOn(window.localStorage, 'setItem')
+      .mockImplementation(blocked)
+    const removeItem = vi
+      .spyOn(window.localStorage, 'removeItem')
+      .mockImplementation(blocked)
+
+    let copied = ''
+    try {
+      copied = canvas.copyToClipboard([node])
+    } finally {
+      setItem.mockRestore()
+      removeItem.mockRestore()
+    }
+    expect(copied).toContain('"nodes"')
+    expect(telemetryMocks.reportError).not.toHaveBeenCalled()
   })
 })
 

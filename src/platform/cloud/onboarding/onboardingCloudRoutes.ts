@@ -58,7 +58,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
@@ -76,7 +76,7 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         beforeEnter: async (to) => {
           if (!to.query.switchAccount) {
             const { useCurrentUser } =
-              await import('@/composables/auth/useCurrentUser')
+              await import('@/platform/auth/composables/useCurrentUser')
             const { isLoggedIn } = useCurrentUser()
 
             if (isLoggedIn.value) {
@@ -104,6 +104,17 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
         component: () =>
           import('@/platform/cloud/onboarding/UserCheckView.vue'),
         meta: { requiresAuth: true, hideHero: true }
+      },
+      {
+        path: 'desktop-login',
+        name: 'cloud-desktop-login',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudDesktopLoginView.vue'),
+        meta: {
+          requiresAuth: true,
+          hideHero: true,
+          defersDesktopLoginRedemption: false
+        }
       },
       {
         path: 'sorry-contact-support',

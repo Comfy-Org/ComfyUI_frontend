@@ -6,6 +6,8 @@ import {
   zClipboardItems
 } from '@comfyorg/graph-model/workflowSchema'
 import { defaultGraph } from '@/scripts/defaultGraph'
+import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 
 const WORKFLOW_DIR = 'src/platform/workflow/validation/schemas/__fixtures__'
 
@@ -267,6 +269,43 @@ describe('parseComfyWorkflow', () => {
     }
   )
 
+  it.for(['0', '9007199254740991', '-3'])(
+    'accepts canonical link presentation key %s',
+    async (linkId) => {
+      const workflow = {
+        ...structuredClone(defaultGraph),
+        extra: { linkPresentation: { [linkId]: { hidden: true } } }
+      }
+
+      await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
+    }
+  )
+
+  it.for([
+    { slot: '7', valid: true },
+    { slot: ' 3', valid: true },
+    { slot: '\v3', valid: true },
+    { slot: '\u00a03', valid: true },
+    { slot: '\ufeff3', valid: true },
+    { slot: '0x', valid: false },
+    { slot: '\u20283', valid: false },
+    { slot: '+2', valid: true },
+    { slot: '0x1F', valid: true },
+    { slot: '12abc', valid: true },
+    { slot: 'abc', valid: false },
+    { slot: '', valid: false },
+    { slot: '-', valid: false }
+  ])('text slot_index $slot is valid: $valid', async ({ slot, valid }) => {
+    const workflow = JSON.parse(JSON.stringify(defaultGraph))
+    workflow.nodes[0].outputs = [
+      { name: 'OUT', type: 'INT', links: [], slot_index: slot }
+    ]
+
+    const validated = await validateComfyWorkflow(workflow, () => {})
+
+    expect(validated !== null).toBe(valid)
+  })
+
   function schema1WorkflowWithLink(fields: Record<string, unknown>) {
     return {
       version: 1,
@@ -396,6 +435,38 @@ describe('parseComfyWorkflow', () => {
 })
 
 describe('zClipboardItems', () => {
+  it('accepts custom serializers that omit properties at every graph depth', () => {
+    const node = {
+      id: 1,
+      type: 'Extension/Custom',
+      pos: [30, 50],
+      size: [140, 80],
+      flags: {},
+      order: 0,
+      mode: 0
+    } satisfies ISerialisedNode
+    const nested = createTestSubgraphData({ nodes: [node] })
+    const subgraph = createTestSubgraphData({
+      nodes: [node, { ...node, id: 99, properties: { retained: 7 } }],
+      definitions: { subgraphs: [nested] }
+    })
+
+    const items = zClipboardItems.parse({
+      nodes: [node],
+      subgraphs: [subgraph]
+    })
+
+    expect(items.nodes?.[0].properties).toEqual({})
+    expect(items.subgraphs?.[0].nodes?.map((node) => node.properties)).toEqual([
+      {},
+      { retained: 7 }
+    ])
+    expect(
+      items.subgraphs?.[0].definitions?.subgraphs?.[0].nodes?.[0].properties
+    ).toEqual({})
+    expect(node).not.toHaveProperty('properties')
+  })
+
   it('normalizes array-like widget values and preserves array slot types', () => {
     const node = {
       ...structuredClone(defaultGraph.nodes[0]),

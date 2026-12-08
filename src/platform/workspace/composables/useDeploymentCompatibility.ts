@@ -22,7 +22,7 @@ import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 
 /** Whether a deployment, or Comfy Cloud, can run the open workflow. */
 export type DeploymentCompatibilityMark =
@@ -54,6 +54,15 @@ export function workflowNodeTypes(graph: LGraph): string[] {
   return [...types].sort()
 }
 
+const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [5_000, 10_000, 20_000]
+
+function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
+  return compatibility.deployments.some((d) => d.unknown)
+}
+
+/** How long a sent check counts as checking when it neither answers nor fails. */
+export const CHECKING_BACKSTOP_MS = 20_000
+
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
   return missing.length === 0
     ? { kind: 'runs' }
@@ -61,8 +70,7 @@ function missingMark(missing: string[]): DeploymentCompatibilityMark {
 }
 
 /**
- * Which of the workspace's deployments, and Comfy Cloud, can run the open
- * workflow. Off, it loads nothing, asks nothing and marks nothing.
+ * Which deployments, and Comfy Cloud, can run the open workflow, isChecking until the first answer, failedCheckNodeTypes (the node types sent) once a check for it failed or ran past the backstop with no answer yet, and retryPending while a retry of that failed check is still to come.
  */
 export const useDeploymentCompatibility = createSharedComposable(() => {
   const { flags } = useFeatureFlags()
@@ -83,7 +91,9 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
 
   function readNodeTypes() {
     const next =
-      canAsk.value && app.isGraphReady ? workflowNodeTypes(app.rootGraph) : []
+      canAsk.value && useApp().isGraphReady
+        ? workflowNodeTypes(useApp().rootGraph)
+        : []
     // graphChanged also fires on moves and resizes; keep the same array then
     // so the request key is not rebuilt.
     if (isEqual(next, nodeTypes.value)) return
@@ -135,31 +145,79 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     key: string
     compatibility: DeploymentCompatibility
   } | null>(null)
+  const settledKey = shallowRef<string | null>(null)
+  const failedKey = shallowRef<string | null>(null)
+  const retryingKey = shallowRef<string | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
 
   watch(
     requestKey,
-    async (key) => {
+    (key, _previousKey, onCleanup) => {
       const check = ++latestCheck
       answer.value = null
+      settledKey.value = null
+      failedKey.value = null
+      retryingKey.value = null
       const current = request.value
       if (key === null || current === null) return
-      try {
-        const compatibility = await workspaceApi.checkDeploymentCompatibility(
-          current.workspaceId,
-          current.nodeTypes
-        )
-        if (check === latestCheck) answer.value = { key, compatibility }
-      } catch (error) {
-        if (checkFailureReported) return
-        checkFailureReported = true
-        reportError(error, {
-          surface: 'workspace',
-          errorType: 'deployment_compatibility_check_failure',
-          level: 'warning'
-        })
+      let recheck: ReturnType<typeof setTimeout> | undefined
+      let backstop: ReturnType<typeof setTimeout> | undefined
+      const restartBackstop = () => {
+        clearTimeout(backstop)
+        backstop = setTimeout(() => {
+          settledKey.value = key
+          failedKey.value = key
+          retryingKey.value = null
+        }, CHECKING_BACKSTOP_MS)
       }
+      onCleanup(() => {
+        latestCheck++
+        clearTimeout(recheck)
+        clearTimeout(backstop)
+      })
+      const scheduleRecheck = (attempt: number) => {
+        if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
+        recheck = setTimeout(
+          () => void ask(attempt + 1),
+          UNKNOWN_RECHECK_DELAYS_MS[attempt]
+        )
+      }
+      const ask = async (attempt: number) => {
+        restartBackstop()
+        try {
+          const compatibility = await workspaceApi.checkDeploymentCompatibility(
+            current.workspaceId,
+            current.nodeTypes
+          )
+          if (check !== latestCheck) return
+          answer.value = { key, compatibility }
+          settledKey.value = key
+          retryingKey.value = null
+          clearTimeout(backstop)
+          if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
+        } catch (error) {
+          if (check === latestCheck) {
+            clearTimeout(backstop)
+            failedKey.value = key
+            if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
+              retryingKey.value = key
+              scheduleRecheck(attempt)
+            } else {
+              settledKey.value = key
+              retryingKey.value = null
+            }
+          }
+          if (checkFailureReported) return
+          checkFailureReported = true
+          reportError(error, {
+            surface: 'workspace',
+            errorType: 'deployment_compatibility_check_failure',
+            level: 'warning'
+          })
+        }
+      }
+      void ask(0)
     },
     { immediate: true }
   )
@@ -186,6 +244,25 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     return missingMark(entry.missing_node_types)
   }
 
+  const couldNotCheck = computed(
+    () =>
+      requestKey.value !== null &&
+      compatibility.value === null &&
+      failedKey.value === requestKey.value
+  )
+
+  const failedCheckNodeTypes = computed<readonly string[] | null>(() =>
+    couldNotCheck.value ? (request.value?.nodeTypes ?? null) : null
+  )
+
+  const retryPending = computed(
+    () => couldNotCheck.value && retryingKey.value === requestKey.value
+  )
+
+  const isChecking = computed(
+    () => requestKey.value !== null && settledKey.value !== requestKey.value
+  )
+
   const deploymentsThatRunIt = computed<(string | null)[] | null>(() => {
     if (compatibility.value === null) return null
     return [null, ...deployments.value.map((d) => d.deployment_id)].filter(
@@ -193,5 +270,12 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
   })
 
-  return { compatibility, markFor, deploymentsThatRunIt }
+  return {
+    compatibility,
+    markFor,
+    isChecking,
+    failedCheckNodeTypes,
+    retryPending,
+    deploymentsThatRunIt
+  }
 })
