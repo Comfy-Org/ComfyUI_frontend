@@ -380,6 +380,7 @@ test.describe(
       expect(boxA).not.toBeNull()
       expect(boxB).not.toBeNull()
       expect(boxB!.width).toBeCloseTo(boxA!.width, 0)
+      await expect(vueNodes.nodes).toHaveCount(6)
       await expect.poll(() => nodesWithoutGeometry(vueNodes.nodes)).toEqual([])
       await expect.poll(() => overlappingNodePairs(vueNodes.nodes)).toEqual([])
     })
