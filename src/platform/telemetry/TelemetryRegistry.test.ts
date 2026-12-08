@@ -402,7 +402,8 @@ describe('TelemetryRegistry', () => {
       client_message_id: 'cm-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null
     } satisfies AgentMessageSentMetadata
     const starterPromptClickedMetadata = {
       prompt_id: 'slot_1',
@@ -677,6 +678,34 @@ describe('TelemetryRegistry', () => {
             ask_id: 'a1',
             turn_id: 't1',
             workflow_id: 'w1'
+          })
+      },
+      {
+        method: 'trackAgentRunCostEstimateShown',
+        expected: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
           })
       },
       {

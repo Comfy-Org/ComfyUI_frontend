@@ -12,7 +12,7 @@ import {
 import type { Mocked } from 'vitest'
 import { computed, defineComponent, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 let setupScope: EffectScope
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
@@ -40,6 +40,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import * as automaticPanelOpens from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import {
   createMockCanvasRenderingContext2D,
@@ -80,7 +81,7 @@ function beginFirstRunScreenHandoff(): void {
   firstRunScreenState.value = 'handoff'
 }
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -590,6 +591,93 @@ describe('AgentPanel extension flag gate', () => {
       expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
     })
 
+    it('binds a close made before auth initializes to the account that signs in', async () => {
+      currentUser.value = null
+      isAuthInitialized.value = false
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      expect(agentStore.isOpen).toBe(true)
+
+      agentStore.close('close_button')
+      currentUser.value = { id: 'account-a' }
+      Object.assign(consentStore, { identity: 'account-a/workspace-a' })
+      isAuthInitialized.value = true
+      await flush()
+
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(await offerExited()).toHaveBeenCalledWith(
+        expect.objectContaining({ exit: 'activation_window_complete' })
+      )
+    })
+
+    async function loadWithWorkspacePending() {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+      await loadEntryAndSetup()
+      await flush()
+    }
+
+    async function replaceAccountAndLoadWorkspace() {
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+    }
+
+    it('does not carry a close before auth restores to a replacement account', async () => {
+      currentUser.value = null
+      isAuthInitialized.value = false
+      await loadWithWorkspacePending()
+      agentStore.close('close_button')
+
+      currentUser.value = { id: 'account-a' }
+      isAuthInitialized.value = true
+      await flush()
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('does not carry a close while the first workspace loads to a replacement account', async () => {
+      await loadWithWorkspacePending()
+      agentStore.close('close_button')
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('does not carry a cross-tab close while the first workspace loads to a replacement account', async () => {
+      await loadWithWorkspacePending()
+      const detector = vi
+        .spyOn(automaticPanelOpens, 'isAutomaticPanelOpensEndedEvent')
+        .mockReturnValueOnce(true)
+      window.dispatchEvent(new StorageEvent('storage'))
+      detector.mockRestore()
+      await replaceAccountAndLoadWorkspace()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
+    it('drops a close made while the workspace resolved once that account signs out', async () => {
+      Object.assign(workspaceStore, { activeWorkspaceId: null })
+      Object.assign(consentStore, { identity: null })
+
+      await loadEntryAndSetup()
+      await flush()
+      agentStore.close('close_button')
+
+      currentUser.value = null
+      await flush()
+      currentUser.value = { id: 'account-b' }
+      Object.assign(workspaceStore, { activeWorkspaceId: 'workspace-b' })
+      Object.assign(consentStore, { identity: 'account-b/workspace-b' })
+      await flush()
+
+      expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
+    })
+
     // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24867#discussion_r4801854751
     it('does not show a startup card that was still loading when the user closed the panel', async () => {
       let release = () => {}
@@ -669,9 +757,9 @@ describe('AgentPanel extension flag gate', () => {
 
         await relaunch()
         expect(agentStore.isVisible).toBe(false)
-        expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBe(
-          'true'
-        )
+        expect(
+          localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+        ).not.toBeNull()
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
 
         await relaunch()

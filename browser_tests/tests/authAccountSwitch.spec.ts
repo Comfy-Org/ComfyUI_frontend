@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspaceAuthStore'
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 import type { Page, Request } from '@playwright/test'
 import type {

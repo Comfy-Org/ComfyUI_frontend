@@ -4,7 +4,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
@@ -105,6 +105,7 @@ export function useMembersPanel() {
     showRemoveMemberDialog,
     showRevokeInviteDialog,
     showChangeMemberRoleDialog,
+    showWorkspaceAdminDialog,
     showSetMemberCreditLimitDialog,
     showInviteMemberDialog
   } = useWorkspaceDialogs()
@@ -273,6 +274,16 @@ export function useMembersPanel() {
           ]
         }
       },
+      ...(canSetWorkspaceAdmin(member)
+        ? [
+            {
+              label: member.workspaceAdmin
+                ? t('workspacePanel.members.actions.removeWorkspaceAdmin')
+                : t('workspacePanel.members.actions.makeWorkspaceAdmin'),
+              command: () => handleSetWorkspaceAdmin(member)
+            }
+          ]
+        : []),
       ...(flags.memberCreditLimitsEnabled && member.role === 'member'
         ? [creditLimitItem]
         : []),
@@ -281,6 +292,10 @@ export function useMembersPanel() {
         command: () => handleRemoveMember(member)
       }
     ]
+  }
+
+  function canSetWorkspaceAdmin(member: WorkspaceMember): boolean {
+    return member.canGrantWorkspaceAdmin === true
   }
 
   function isCurrentUser(member: WorkspaceMember): boolean {
@@ -353,6 +368,15 @@ export function useMembersPanel() {
     })
   }
 
+  function handleSetWorkspaceAdmin(member: WorkspaceMember) {
+    if (!canSetWorkspaceAdmin(member)) return
+    void showWorkspaceAdminDialog({
+      memberId: member.id,
+      memberName: member.name,
+      grant: !member.workspaceAdmin
+    })
+  }
+
   function showTeamPlans() {
     void subscriptionDialog.show({
       planMode: 'team',
@@ -399,6 +423,7 @@ export function useMembersPanel() {
     handleResendInvite,
     handleRevokeInvite,
     handleRemoveMember,
-    handleChangeRole
+    handleChangeRole,
+    handleSetWorkspaceAdmin
   }
 }

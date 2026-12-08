@@ -40,6 +40,7 @@ import type {
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -57,6 +58,7 @@ import type {
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
+  ImageLoadFailureMetadata,
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
@@ -267,10 +269,6 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.WORKFLOW_IMPORTED, metadata)
   }
 
-  trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
-    this.capture(TelemetryEvents.WORKFLOW_OPENED, metadata)
-  }
-
   trackWorkflowSaved(metadata: WorkflowSavedMetadata): void {
     this.capture(TelemetryEvents.WORKFLOW_SAVED, metadata)
   }
@@ -381,6 +379,16 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
+  /**
+   * Only the lightbox player is forwarded. Node previews retry and re-render
+   * constantly, and the host has never received them; the lightbox is opened
+   * one video at a time, so a failure there is one user who saw a dead player.
+   */
+  trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
+    if (metadata.source !== 'lightbox_video') return
+    this.capture(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
+  }
+
   trackAgentPanelRenderStalled(
     metadata: AgentPanelRenderStalledMetadata
   ): void {
@@ -482,6 +490,12 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
+  }
+
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
   }
 
   trackAgentRunApprovalResolved(

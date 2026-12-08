@@ -6,7 +6,11 @@
     @close="onClose"
   >
     <template #title>
-      {{ t('subscription.plansLink.runRefusedTitle') }}
+      {{
+        heldJob
+          ? t('subscription.plansLink.budgetRefused.owner.heldJobTitle')
+          : t('subscription.plansLink.runRefusedTitle')
+      }}
     </template>
 
     <div class="flex flex-col gap-3">
@@ -95,9 +99,14 @@ import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHa
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
 import { useTelemetry } from '@comfyorg/telemetry'
 
-const { refusal, onClose } = defineProps<{
+const {
+  refusal,
+  onClose,
+  heldJob = false
+} = defineProps<{
   refusal: OwnerBudgetRefusal
   onClose: () => void
+  heldJob?: boolean
 }>()
 
 const { canSetBudgets } = useBillingCapabilities()
@@ -150,9 +159,10 @@ function scopeLabel(scopeKind: string): string {
 }
 
 const body = computed(() => {
+  const cap = heldJob && refusal.cap === 'apiKey' ? 'heldApiKey' : refusal.cap
   const ownerKey = canSetBudgets.value
-    ? `subscription.plansLink.budgetRefused.owner.${refusal.cap}`
-    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${refusal.cap}`
+    ? `subscription.plansLink.budgetRefused.owner.${cap}`
+    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${cap}`
   const sentence = t(ownerKey, {
     spent: credits(refusal.spentCredits),
     limit: credits(refusal.limitCredits),
