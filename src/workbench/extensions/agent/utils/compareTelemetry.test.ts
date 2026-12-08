@@ -1,3 +1,5 @@
+import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
@@ -7,8 +9,10 @@ const telemetry = vi.hoisted(() => ({
   trackAgentCompareDragged: vi.fn()
 }))
 
-vi.mock('@comfyorg/telemetry', () => ({ useTelemetry: () => telemetry }))
-vi.mock('@/platform/distribution/types', () => ({ isCloud: true }))
+vi.mock(import('@comfyorg/telemetry'), () => ({
+  useTelemetry: () => fromPartial<TelemetryDispatcher>(telemetry)
+}))
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const pair: ComparePair = {
   v: 1,
@@ -27,7 +31,6 @@ const pair: ComparePair = {
 
 describe('comparison tile telemetry', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
     vi.resetModules()
     sessionStorage.clear()
   })
