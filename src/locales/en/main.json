@@ -5778,7 +5778,7 @@
       "unnamed": "no name",
       "unfed": "Set node has no input",
       "duplicate": "name set more than once",
-      "noSetter": "no Set node in its graph or the graph above",
+      "noSetter": "no Set node in its graph or in every graph that uses its subgraph",
       "refused": "replacement link refused"
     }
   },

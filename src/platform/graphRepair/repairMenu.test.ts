@@ -217,7 +217,7 @@ describe('Set/Get repairs', () => {
         kind: 'success',
         title: 'Converted 2 Set/Get nodes to named links',
         description:
-          'Left 1 Set/Get node unchanged: no Set node in its graph or the graph above (1)'
+          'Left 1 Set/Get node unchanged: no Set node in its graph or in every graph that uses its subgraph (1)'
       })
     ])
   })
