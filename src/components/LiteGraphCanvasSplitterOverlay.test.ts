@@ -367,6 +367,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     render(LiteGraphCanvasSplitterOverlay, {
       slots: {
+        'side-toolbar': '<button type="button">Rail</button>',
         topmenu: '<button type="button">Run</button>',
         'agent-panel': `
           <template #agent-panel="{ dockSide, hasOpaqueNeighbor }">
@@ -389,12 +390,17 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     })
 
     const probe = screen.getByTestId('agent-slot-props')
+    const railButton = screen.getByRole('button', { name: 'Rail' })
     const runButton = screen.getByRole('button', { name: 'Run' })
     const agentDraft = screen.getByRole('textbox', { name: 'Agent draft' })
     await fireEvent.update(agentDraft, 'keep me')
 
     expect(probe).toHaveAttribute('data-dock-side', 'right')
     expect(probe).toHaveAttribute('data-opaque', 'false')
+    expect(
+      railButton.compareDocumentPosition(runButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(
       runButton.compareDocumentPosition(probe) &
         Node.DOCUMENT_POSITION_FOLLOWING
@@ -406,12 +412,17 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
 
     expect(screen.getByTestId('agent-slot-props')).toBe(probe)
+    expect(screen.getByRole('button', { name: 'Rail' })).toBe(railButton)
     expect(probe).toHaveAttribute('data-dock-side', 'left')
     expect(probe).toHaveAttribute('data-opaque', 'false')
     expect(agentDraft).toHaveValue('keep me')
     expect(
       runButton.compareDocumentPosition(probe) &
         Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy()
+    expect(
+      runButton.compareDocumentPosition(railButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
 
     settingStore.$patch({
@@ -420,8 +431,13 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
 
     expect(screen.getByTestId('agent-slot-props')).toBe(probe)
+    expect(screen.getByRole('button', { name: 'Rail' })).toBe(railButton)
     expect(probe).toHaveAttribute('data-dock-side', 'right')
     expect(agentDraft).toHaveValue('keep me')
+    expect(
+      railButton.compareDocumentPosition(runButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(
       runButton.compareDocumentPosition(probe) &
         Node.DOCUMENT_POSITION_FOLLOWING
@@ -436,12 +452,14 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
         'Agent control',
         'Run control',
         'Canvas control',
-        'Sidebar control'
+        'Sidebar control',
+        'Rail control'
       ]
     },
     {
       sidebarLocation: 'left' as const,
       expectedOrder: [
+        'Rail control',
         'Sidebar control',
         'Run control',
         'Canvas control',
@@ -473,6 +491,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
       render(LiteGraphCanvasSplitterOverlay, {
         slots: {
+          'side-toolbar': '<button type="button">Rail control</button>',
           'side-bar-panel': '<button type="button">Sidebar control</button>',
           topmenu: '<button type="button">Run control</button>',
           'graph-canvas-panel': '<button type="button">Canvas control</button>',
