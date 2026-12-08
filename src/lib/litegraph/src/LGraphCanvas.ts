@@ -3698,14 +3698,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         : undefined
     )
 
-    const isCanvasLinkDrag =
-      isSubgraphIOLink || (linkConnector.isConnecting && pointer.isDown)
     const node =
-      LiteGraph.vueNodesMode && !isCanvasLinkDrag
-        ? null
-        : hoveredBadge !== undefined
-          ? nodeAtPoint
-          : graph.getNodeOnPos(x, y, this.visible_nodes)
+      hoveredBadge !== undefined
+        ? nodeAtPoint
+        : graph.getNodeOnPos(x, y, this.visible_nodes)
 
     const dragRect = this.dragging_rectangle
     if (dragRect) {
@@ -3732,7 +3728,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.updateMouseOverNodes(node, e)
 
       if (node) {
-        underPointer |= CanvasItem.Node
+        if (!LiteGraph.vueNodesMode) underPointer |= CanvasItem.Node
 
         if (node.redraw_on_mouse) this.dirty_canvas = true
 
@@ -3877,7 +3873,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
 
         if (!pointer.eDown) {
-          if (inputId === -1 && outputId === -1 && !overWidget) {
+          if (
+            !LiteGraph.vueNodesMode &&
+            inputId === -1 &&
+            outputId === -1 &&
+            !overWidget
+          ) {
             pointer.resizeDirection = node.findResizeDirection(x, y)
           } else {
             pointer.resizeDirection &&= undefined
