@@ -882,6 +882,53 @@ describe('useNodeReplacement', () => {
       ])
     })
 
+    it('restores and notifies only value widgets when an installed deprecated node is swapped', () => {
+      const installedNode = createPlaceholderNode(1, 'OldGradient')
+      installedNode.last_serialization = fromAny<
+        LGraphNode['last_serialization'],
+        unknown
+      >(undefined)
+      vi.mocked(installedNode.serialize).mockReturnValue({
+        ...installedNode.serialize(),
+        widgets_values: [1.5, null, 'stale']
+      })
+      const graph = createMockGraph([installedNode])
+      installedNode.graph = graph
+      Object.assign(app, { rootGraph: graph })
+      vi.mocked(collectAllNodes).mockReturnValue([installedNode])
+
+      const newNode = createNewNode(
+        [],
+        [],
+        [
+          { name: 'scale', value: 1 },
+          { name: 'add stop', value: null },
+          { name: 'preview', value: 'fresh' }
+        ]
+      )
+      const [scale, addStop, preview] = newNode.widgets!
+      scale.callback = vi.fn()
+      Object.assign(addStop, { type: 'button', callback: vi.fn() })
+      Object.assign(preview, { serialize: false, callback: vi.fn() })
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldGradient', {
+          new_node_id: 'NewGradient',
+          old_node_id: 'OldGradient',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null
+        })
+      ])
+
+      expect(scale.value).toBe(1.5)
+      expect(scale.callback).toHaveBeenCalledWith(1.5)
+      expect(addStop.callback).not.toHaveBeenCalled()
+      expect(preview.value).toBe('fresh')
+      expect(preview.callback).not.toHaveBeenCalled()
+    })
+
     it('lets the later mapping win when two mappings target one widget', () => {
       const placeholder = createPlaceholderNode(1, 'OldScaler')
       placeholder.last_serialization!.widgets_values = ['saved']
