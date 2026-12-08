@@ -263,7 +263,8 @@ import {
   computedAsync,
   useElementSize,
   useObjectUrl,
-  useTimeoutFn
+  useTimeoutFn,
+  whenever
 } from '@vueuse/core'
 import {
   computed,
@@ -384,12 +385,11 @@ const downscaleEnabled = computed(() =>
 const currentImageUrl = computed(
   () => displayUrls.value[currentIndex.value] ?? ''
 )
-const showFullResolution = computed(
-  () =>
-    !downscaleEnabled.value ||
-    (!hasMultipleImages.value &&
-      (fullResolution === true || fullResolution === currentImageUrl.value))
-)
+const showFullResolution = computed(() => {
+  if (!downscaleEnabled.value) return true
+  if (hasMultipleImages.value) return false
+  return fullResolution === true || fullResolution === currentImageUrl.value
+})
 const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
 const loadedOriginal = ref<string>()
 const awaitingOriginal = computed(
@@ -451,8 +451,8 @@ const mainImageSrc = computed(() => {
 const isDownscaled = computed(
   () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
-watch(isDownscaled, (downscaled) => {
-  if (downscaled) loadedOriginal.value = undefined
+whenever(isDownscaled, () => {
+  loadedOriginal.value = undefined
 })
 watch(
   [
