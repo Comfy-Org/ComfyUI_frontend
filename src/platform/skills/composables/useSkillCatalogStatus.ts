@@ -39,12 +39,6 @@ export function useSkillCatalogStatus() {
   })
 }
 
-function isUserCatalogRefused(
-  skillPacks: ReturnType<typeof useSkillPacksStore>
-): boolean {
-  return skillPacks.loadFailed && Boolean(skillPacks.loadFailureReason)
-}
-
 function resolveBuiltinFailureStatus(
   loopbackRefused: boolean,
   userCatalogRefused: boolean
@@ -54,7 +48,7 @@ function resolveBuiltinFailureStatus(
 }
 
 export function useBuiltinSkillCatalogStatus() {
-  const skillPacks = useSkillPacksStore()
+  const userCatalogStatus = useSkillCatalogStatus()
   const builtinSkills = useBuiltinSkillsStore()
 
   return computed<BuiltinSkillCatalogStatus | undefined>(() => {
@@ -67,7 +61,7 @@ export function useBuiltinSkillCatalogStatus() {
     if (builtinSkills.loadFailed) {
       return resolveBuiltinFailureStatus(
         builtinSkills.loopbackRefused,
-        isUserCatalogRefused(skillPacks)
+        userCatalogStatus.value === 'refused'
       )
     }
     return builtinSkills.catalogConfirmed || !builtinSkills.catalogRequested

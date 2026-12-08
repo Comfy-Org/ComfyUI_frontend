@@ -138,6 +138,31 @@ describe('useBuiltinSkillCatalogStatus', () => {
     expect(useBuiltinSkillCatalogStatus().value).toBe('failed')
   })
 
+  it('keeps Comfy refusal status when user skills retain cached packs and hide the user refusal status', () => {
+    const skillPacks = useSkillPacksStore()
+    skillPacks.upsertPack({
+      id: 'pack-1',
+      name: 'portrait',
+      description: 'Compose a portrait',
+      body: 'Keep the subject sharp',
+      body_hash: 'abc',
+      created_at: '2026-08-22T00:00:00Z',
+      updated_at: '2026-08-22T00:00:00Z'
+    })
+    Object.assign(skillPacks, {
+      loadFailed: true,
+      loadFailureReason: 'Open 127.0.0.1'
+    })
+    Object.assign(useBuiltinSkillsStore(), {
+      loadFailed: true,
+      loopbackRefused: true,
+      loadFailureReason: 'Open 127.0.0.1'
+    })
+
+    expect(useSkillCatalogStatus().value).toBeUndefined()
+    expect(useBuiltinSkillCatalogStatus().value).toBe('refused')
+  })
+
   it('has no status when visible built-in skills exist or all built-in skills are shadowed on cloud', () => {
     distribution.isCloud = true
     const builtinSkills = useBuiltinSkillsStore()
