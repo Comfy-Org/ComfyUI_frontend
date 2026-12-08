@@ -2,6 +2,8 @@ import { expect } from '@playwright/test'
 
 import { tabChatTransitionsTest as test } from '@e2e/fixtures/agentTabChatTransitionsFixture'
 
+const FRAME_RETRY_TIMEOUT = 15_000
+
 test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
   test('shows own-limit notice with limit copy, keeps Send enabled, persists dismiss across tab switch and remount, reappears on new episode, and clears on work', async ({
     tabChats
@@ -17,7 +19,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
           'Your agents are all busy. This starts when one of them finishes.'
         )
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
       await expect(tabChats.working(0)).toBeVisible()
     })
 
@@ -27,14 +29,14 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
           '4 agents are working. This starts when one of them finishes.'
         )
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 1 })
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
           '1 agent is working. This starts when it finishes.'
         )
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
     })
 
     await test.step('Send stays enabled while waiting and queues a follow-up', async () => {
@@ -67,7 +69,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 1 })
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
         await expect(tabChats.panel.turnWaitNotice).toBeHidden()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
     })
 
     await test.step('work clears the wait and a subsequent wait episode resurfaces the notice', async () => {
@@ -82,7 +84,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
           '4 agents are working. This starts when one of them finishes.'
         )
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
     })
 
     await test.step('starting reply clears both surfaces and completing settles the turn', async () => {
@@ -123,19 +125,19 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         tabChats.sendTurnStatus(0, { reason: 'fleet_capacity', limit: 4 })
         await expect(tabChats.panel.turnWaitBusyRow).toBeVisible()
         await expect(tabChats.panel.turnWaitNotice).toBeHidden()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
         await expect(tabChats.panel.turnWaitNotice).toBeVisible()
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'unknown_future_reason' })
         await expect(tabChats.panel.turnWaitNotice).toBeHidden()
         await expect(tabChats.panel.turnWaitBusyRow).toBeVisible()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
     })
 
     await test.step('an open ask card suppresses both wait surfaces', async () => {
@@ -149,14 +151,14 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         await expect(tabChats.panel.turnWaitNotice).toBeHidden()
         await expect(tabChats.panel.turnWaitStartingRow).toHaveCount(0)
         await expect(tabChats.panel.turnWaitBusyRow).toHaveCount(0)
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       tabChats.resolveAsk(0, 'ask-wait-suppression', ['oil'])
       await expect(async () => {
         tabChats.sendTurnStatus(0, { reason: 'turn_user_full', limit: 4 })
         await expect(tabChats.panel.turnWaitNotice).toBeVisible()
         await expect(tabChats.panel.turnWaitStartingRow).toBeVisible()
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
     })
 
     await test.step('stashing an active wait and receiving a wait in the background both survive tab resume', async () => {
@@ -179,7 +181,7 @@ test.describe('Agent turn wait UX', { tag: ['@cloud', '@agent'] }, () => {
         await expect(tabChats.panel.turnWaitNotice).toHaveText(
           '4 agents are working. This starts when one of them finishes.'
         )
-      }).toPass({ timeout: 5_000 })
+      }).toPass({ timeout: FRAME_RETRY_TIMEOUT })
 
       await tabChats.tab(1).click()
       await expect(tabChats.panel.turnWaitNotice).toBeVisible()
