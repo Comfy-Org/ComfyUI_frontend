@@ -4516,7 +4516,16 @@
       "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
       "plansUnavailable": "The plans could not be opened. Try again.",
       "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "contentNotPublishable": "Content in a project cannot be published. Switch to the default project to publish.",
       "unknown": "Something went wrong. Try again."
+    },
+    "switcher": {
+      "label": "Switch project, current project: {name}",
+      "defaultName": "Project",
+      "defaultBadge": "Default",
+      "searchPlaceholder": "Search projects",
+      "noResults": "No projects match “{query}”.",
+      "escHint": "ESC"
     },
     "copy": {
       "menuItem": "Copy to project…",
