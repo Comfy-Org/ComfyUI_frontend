@@ -53,10 +53,8 @@ export function useAssetEditorActions() {
     })
     const widget = node.widgets?.find((w) => w.name === widgetName)
     if (widget) {
-      const previous = widget.value
       widget.value = annotated
       widget.callback?.(annotated)
-      node.onWidgetChanged?.(widget.name, annotated, previous, widget)
     }
     node.graph?.setDirtyCanvas(true, true)
   }
@@ -107,7 +105,11 @@ export function useAssetEditorActions() {
     const node = findSelectedLoader(asset)
     if (!node) return { kind: 'noTarget', nodeType } as const
 
+    const widget = node.widgets?.find((w) => w.name === widgetName)
+    const previous = widget?.value
     setLoaderFile(node, widgetName, asset)
+    if (widget)
+      node.onWidgetChanged?.(widget.name, widget.value, previous, widget)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     return { kind: 'success', nodeType } as const
   }
