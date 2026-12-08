@@ -71,9 +71,6 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
     )
   })
 
-  // PR #24952 review: the arrange step pads the output preview. The zoom pane
-  // measured its content box while positioning the image from its padding
-  // edge, so the fitted image sat 48px left of and 96px above centre.
   test('Existing output is centred inside the padded arrange preview', async ({
     comfyPage
   }) => {
@@ -99,7 +96,7 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
     const image = page.locator(`img[src*="${ARRANGE_OUTPUT}"]`)
     await expect(image).toBeVisible()
     await expect(image).toHaveJSProperty('complete', true)
-    const pane = image.locator('xpath=..')
+    const pane = page.getByTestId('linear-image-zoom-pane')
 
     await expect
       .poll(async () => {
