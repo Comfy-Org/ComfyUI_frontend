@@ -97,7 +97,32 @@ describe('workflowTemplatesStore', () => {
 })
 
 describe('workflowTemplatesStore logos', () => {
+  async function loadWithCatalogLogos() {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ OpenAI: 'logo/openai.png', Google: 'logo/google.png' })
+    )
+    const store = useWorkflowTemplatesStore()
+    await store.loadWorkflowTemplates()
+    store.setCatalogLogoUrls({ OpenAI: '/api/v1/catalog/media/logo-uid/1' })
+    return store
+  }
+
+  it('uses the static logo once the session falls back to the static list', async () => {
+    sourceMocks.source = 'catalog'
+    const store = await loadWithCatalogLogos()
+    expect(store.getLogoUrl('OpenAI')).toBe(
+      'https://cloud.example/api/v1/catalog/media/logo-uid/1'
+    )
+
+    sourceMocks.source = 'static'
+
+    expect(store.getLogoUrl('OpenAI')).toBe(
+      'https://cloud.example/templates/logo/openai.png'
+    )
+  })
+
   it('uses a catalog logo only for the providers the catalog lists', async () => {
+    sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(
       Response.json({ OpenAI: 'logo/openai.png', Google: 'logo/google.png' })
     )

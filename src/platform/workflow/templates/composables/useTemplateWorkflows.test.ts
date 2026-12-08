@@ -717,20 +717,38 @@ describe('useTemplateWorkflows', () => {
       {
         name: 'the catalog answers 404',
         catalog: () => new Response('', { status: 404 }),
-        result: 'not-started',
-        urls: [`mock-file-url${catalogGraph}`]
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
       },
       {
         name: 'the catalog answers 403',
         catalog: () => new Response('', { status: 403 }),
-        result: 'not-started',
-        urls: [`mock-file-url${catalogGraph}`]
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
+      },
+      {
+        name: 'the catalog answers 429',
+        catalog: () => new Response('', { status: 429 }),
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
       },
       {
         name: 'the catalog answers 410',
         catalog: () => new Response('', { status: 410 }),
-        result: 'not-started',
-        urls: [`mock-file-url${catalogGraph}`]
+        result: 'loaded',
+        urls: [
+          `mock-file-url${catalogGraph}`,
+          'mock-file-url/templates/template1.json'
+        ]
       }
     ])('opens $result when $name', async ({ catalog, result, urls }) => {
       const { loader } = mountTemplateWorkflows()
