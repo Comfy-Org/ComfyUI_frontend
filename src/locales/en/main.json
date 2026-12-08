@@ -6202,6 +6202,7 @@
       "unsupportedSource": "fed by a type Math Expression cannot take",
       "unsupportedValue": "has a value Math Expression cannot hold",
       "noLinkedInput": "has no connected input",
+      "cycle": "is part of a loop",
       "tooManyInputs": "needs more inputs than Math Expression has",
       "failed": "could not be converted"
     }
