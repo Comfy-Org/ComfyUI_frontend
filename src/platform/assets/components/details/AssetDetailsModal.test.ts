@@ -192,9 +192,9 @@ describe('AssetDetailsModal', () => {
 
   it('keeps stepping after a step leaves the focus outside the dialog', async () => {
     const { onStep, rerender } = await renderModal(image)
-    const close = screen.getByRole('button', { name: 'Close' })
-    expect(close).toHaveFocus()
-    close.blur()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveFocus()
+    dialog.blur()
     expect(document.body).toHaveFocus()
 
     await rerender({ asset: video, index: assets.indexOf(video) })
@@ -448,6 +448,12 @@ describe('AssetDetailsModal', () => {
       {
         name: 'generated as a temporary preview',
         fields: { preview_url: '/view?filename=a.png&type=temp' },
+        folder: 'temp',
+        source: 'Generated'
+      },
+      {
+        name: 'generated as a temporary preview tagged by the assets API',
+        fields: { tags: ['output', 'temp'] },
         folder: 'temp',
         source: 'Generated'
       }

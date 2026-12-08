@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="relative flex max-h-2/5 w-full shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-white/6 text-white md:max-h-none md:w-[clamp(340px,27vw,420px)]"
+    class="relative flex max-h-2/5 w-full shrink-0 flex-col overflow-hidden rounded-xl bg-white/6 text-white md:max-h-none md:w-[clamp(340px,27vw,420px)]"
     data-testid="asset-details-info"
   >
     <div
@@ -15,66 +15,67 @@
         size="icon"
         variant="muted-textonly"
         class="rounded-full text-white/70 hover:text-white"
-        autofocus
         :aria-label="$t('g.close')"
       >
         <i class="icon-[lucide--x]" />
       </Button>
     </DialogClose>
 
-    <header class="px-5 pt-4 pb-2.5">
-      <DialogTitle class="m-0 line-clamp-2 text-base/6 text-white">
-        {{ getAssetDisplayName(asset) }}
-      </DialogTitle>
-      <p class="m-0 mt-1 text-xs/5 text-white/70">{{ subtitle }}</p>
-      <ul
-        v-if="facts.length > 0"
-        class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
-        :aria-label="$t('assetDetails.fileFacts')"
+    <div class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+      <header class="px-5 pt-4 pb-2.5">
+        <DialogTitle class="m-0 line-clamp-2 text-base/6 text-white">
+          {{ getAssetDisplayName(asset) }}
+        </DialogTitle>
+        <p class="m-0 mt-1 text-xs/5 text-white/70">{{ subtitle }}</p>
+        <ul
+          v-if="facts.length > 0"
+          class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0"
+          :aria-label="$t('assetDetails.fileFacts')"
+        >
+          <li
+            v-for="fact in facts"
+            :key="fact"
+            class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
+          >
+            {{ fact }}
+          </li>
+        </ul>
+      </header>
+
+      <section
+        v-if="savedIn"
+        class="flex flex-col gap-2.5 px-5 py-3.5"
+        :aria-label="$t('assetDetails.savedIn')"
       >
-        <li
-          v-for="fact in facts"
-          :key="fact"
-          class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
-        >
-          {{ fact }}
-        </li>
-      </ul>
-    </header>
-
-    <section
-      v-if="savedIn"
-      class="flex flex-col gap-2.5 px-5 py-3.5"
-      :aria-label="$t('assetDetails.savedIn')"
-    >
-      <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-      <div class="flex flex-col gap-0.5 text-sm">
-        <span class="truncate" :title="savedIn.folder">
-          {{ savedIn.folder }}
-        </span>
-        <span class="text-white/70">{{ savedIn.source }}</span>
-      </div>
-    </section>
-
-    <section
-      v-if="rows.length > 0"
-      class="flex flex-col gap-2.5 px-5 py-3.5"
-      :aria-label="$t('assetDetails.assetDetails')"
-    >
-      <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
-      <dl class="m-0 flex flex-col gap-1.5 text-xs">
-        <div
-          v-for="row in rows"
-          :key="row.label"
-          class="flex items-baseline justify-between gap-4"
-        >
-          <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
-          <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
-            {{ row.value }}
-          </dd>
+        <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
+        <div class="flex flex-col gap-0.5 text-sm">
+          <span class="truncate" :title="savedIn.folder">
+            {{ savedIn.folder }}
+          </span>
+          <span class="text-white/70">{{ savedIn.source }}</span>
         </div>
-      </dl>
-    </section>
+      </section>
+
+      <section
+        v-if="rows.length > 0"
+        class="flex flex-col gap-2.5 px-5 py-3.5"
+        :aria-label="$t('assetDetails.assetDetails')"
+      >
+        <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
+        <dl class="m-0 flex flex-col gap-1.5 text-xs">
+          <div
+            v-for="row in rows"
+            :key="row.label"
+            class="flex items-baseline justify-between gap-4"
+          >
+            <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
+            <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
+              {{ row.value }}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
   </aside>
 </template>
 
@@ -207,7 +208,7 @@ const rows = computed(() => {
 
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const type = getAssetType(asset)
+  const type = asset.tags.includes('temp') ? 'temp' : getAssetType(asset)
   const imported = type === 'input'
   const root = imported || type === 'temp' ? type : 'output'
   const subfolder = getAssetSubfolder(asset) || getOutputSubfolder(asset)

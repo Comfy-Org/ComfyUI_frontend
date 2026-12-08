@@ -8,6 +8,7 @@
         class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white md:flex-row"
         data-testid="asset-details-modal"
         aria-modal="true"
+        @open-auto-focus="focusDialog"
         @keydown="onKeydown"
       >
         <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-6 pb-3">
@@ -180,6 +181,11 @@ watch(
   },
   { flush: 'post' }
 )
+
+function focusDialog(event: Event) {
+  event.preventDefault()
+  if (event.target instanceof HTMLElement) event.target.focus()
+}
 
 function onOpenChange(open: boolean) {
   if (!open) emit('close')
