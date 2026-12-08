@@ -268,6 +268,7 @@ export function useHdrViewer() {
     const { width, height } = containerSize()
     renderer.setSize(width, height, false)
     updateProjection()
+    syncPixelScale()
     requestRender()
   }
 
