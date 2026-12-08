@@ -64,6 +64,7 @@ export interface BuildHistoryGroupsOptions {
   workflowsById: ReadonlyMap<string, HistoryWorkflowMeta>
   statusBySessionId?: ReadonlyMap<string, ResolvedTabPrimaryStatus>
   fallbackWorkflowName: string
+  formatDuplicateWorkflowName?: (name: string, index: number) => string
 }
 
 const MINUTE_MS = 60_000
@@ -77,7 +78,9 @@ function sortByRecency(sessions: readonly ChatSession[]): ChatSession[] {
   return [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-function groupRank(group: WorkflowHistoryGroup): number {
+function groupRank(
+  group: Pick<WorkflowHistoryGroup, 'isCurrent' | 'isOpen'>
+): number {
   if (group.isCurrent) return 0
   if (group.isOpen) return 1
   return 2
@@ -187,25 +190,36 @@ interface WorkflowGroupDescriptor {
   isCurrent: boolean
 }
 
+interface RawWorkflowGroup {
+  descriptor: WorkflowGroupDescriptor
+  sessions: ChatSession[]
+}
+
+function defaultFormatDuplicateWorkflowName(
+  name: string,
+  index: number
+): string {
+  return `${name} (${index})`
+}
+
 function describeWorkflowGroup(
   session: ChatSession,
   workflowsById: ReadonlyMap<string, HistoryWorkflowMeta>,
   currentWorkflowId: string | null,
   fallbackWorkflowName: string
 ): WorkflowGroupDescriptor {
-  const workflowId = session.workflowId
+  const workflowId = session.workflowId?.trim() || undefined
   const meta =
     workflowId !== undefined ? workflowsById.get(workflowId) : undefined
   const resolvedName = meta?.name?.trim()
   const isOpen = meta?.isOpen ?? false
-  const hasDedicatedGroup =
-    workflowId !== undefined && (isOpen || Boolean(resolvedName))
   return {
-    key: hasDedicatedGroup ? workflowId : UNASSIGNED_WORKFLOW_GROUP_KEY,
-    workflowId: hasDedicatedGroup ? workflowId : undefined,
+    key: workflowId ?? UNASSIGNED_WORKFLOW_GROUP_KEY,
+    workflowId,
     workflowName: resolvedName || fallbackWorkflowName,
-    isOpen: hasDedicatedGroup && isOpen,
-    isCurrent: hasDedicatedGroup && isOpen && workflowId === currentWorkflowId
+    isOpen: workflowId !== undefined && isOpen,
+    isCurrent:
+      workflowId !== undefined && isOpen && workflowId === currentWorkflowId
   }
 }
 
@@ -232,15 +246,37 @@ function pickRecentItems(
     .filter((item): item is ChatHistoryItem => item !== undefined)
 }
 
-function compareWorkflowGroups(
-  a: WorkflowHistoryGroup,
-  b: WorkflowHistoryGroup
+function compareRawWorkflowGroups(
+  a: RawWorkflowGroup,
+  b: RawWorkflowGroup
 ): number {
-  const rankDiff = groupRank(a) - groupRank(b)
+  const rankDiff = groupRank(a.descriptor) - groupRank(b.descriptor)
   if (rankDiff !== 0) return rankDiff
-  return (
-    (b.items[0]?.session.updatedAt ?? 0) - (a.items[0]?.session.updatedAt ?? 0)
+  return (b.sessions[0]?.updatedAt ?? 0) - (a.sessions[0]?.updatedAt ?? 0)
+}
+
+function disambiguateGroupNames(
+  groups: readonly RawWorkflowGroup[],
+  formatDuplicateWorkflowName: (name: string, index: number) => string
+): string[] {
+  const claimedNames = new Set(
+    groups.map(({ descriptor }) => descriptor.workflowName)
   )
+  const seenBaseNames = new Set<string>()
+  return groups.map(({ descriptor: { workflowName } }) => {
+    if (!seenBaseNames.has(workflowName)) {
+      seenBaseNames.add(workflowName)
+      return workflowName
+    }
+    let index = 2
+    let candidate = formatDuplicateWorkflowName(workflowName, index)
+    while (claimedNames.has(candidate)) {
+      index += 1
+      candidate = formatDuplicateWorkflowName(workflowName, index)
+    }
+    claimedNames.add(candidate)
+    return candidate
+  })
 }
 
 export function buildHistoryGroups({
@@ -249,13 +285,13 @@ export function buildHistoryGroups({
   currentWorkflowId,
   workflowsById,
   statusBySessionId,
-  fallbackWorkflowName
+  fallbackWorkflowName,
+  formatDuplicateWorkflowName = defaultFormatDuplicateWorkflowName
 }: BuildHistoryGroupsOptions): HistoryGroups {
   if (sessions.length === 0) return { recent: [], workflows: [] }
 
   const ordered = sortByRecency(sessions)
-  const itemsBySessionId = new Map<string, ChatHistoryItem>()
-  const groupsByKey = new Map<string, WorkflowHistoryGroup>()
+  const rawGroupsByKey = new Map<string, RawWorkflowGroup>()
 
   for (const session of ordered) {
     const descriptor = describeWorkflowGroup(
@@ -264,22 +300,39 @@ export function buildHistoryGroups({
       currentWorkflowId,
       fallbackWorkflowName
     )
-    const item: ChatHistoryItem = {
-      session,
-      workflowName: descriptor.workflowName,
-      isCurrent: session.id === activeSessionId,
-      status: statusBySessionId?.get(session.id)
-    }
-    itemsBySessionId.set(session.id, item)
-
-    const existing = groupsByKey.get(descriptor.key)
-    if (existing) existing.items.push(item)
-    else groupsByKey.set(descriptor.key, { ...descriptor, items: [item] })
+    const existing = rawGroupsByKey.get(descriptor.key)
+    if (existing) existing.sessions.push(session)
+    else rawGroupsByKey.set(descriptor.key, { descriptor, sessions: [session] })
   }
+
+  const sortedRawGroups = [...rawGroupsByKey.values()].sort(
+    compareRawWorkflowGroups
+  )
+  const resolvedNames = disambiguateGroupNames(
+    sortedRawGroups,
+    formatDuplicateWorkflowName
+  )
+  const itemsBySessionId = new Map<string, ChatHistoryItem>()
+  const workflows: WorkflowHistoryGroup[] = sortedRawGroups.map(
+    ({ descriptor, sessions: groupSessions }, index) => {
+      const workflowName = resolvedNames[index]
+      const items = groupSessions.map((session) => {
+        const item: ChatHistoryItem = {
+          session,
+          workflowName,
+          isCurrent: session.id === activeSessionId,
+          status: statusBySessionId?.get(session.id)
+        }
+        itemsBySessionId.set(session.id, item)
+        return item
+      })
+      return { ...descriptor, workflowName, items }
+    }
+  )
 
   return {
     recent: pickRecentItems(ordered, itemsBySessionId, activeSessionId),
-    workflows: [...groupsByKey.values()].sort(compareWorkflowGroups)
+    workflows
   }
 }
 

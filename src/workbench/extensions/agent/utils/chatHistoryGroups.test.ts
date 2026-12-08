@@ -191,11 +191,12 @@ describe('buildHistoryGroups', () => {
     ])
   })
 
-  it('keeps chats from closed unsaved tabs and unbound chats reachable under a closed group', () => {
+  it('keeps closed unsaved tabs separate from unbound chats and groups unbound chats together', () => {
     const sessions = [
       session('named-draft-chat', NOW - 1 * MINUTE, 'wf-draft-named'),
       session('unnamed-draft-chat', NOW - 2 * MINUTE, 'wf-draft-unnamed'),
-      session('unbound-chat', NOW - 3 * MINUTE)
+      session('unbound-chat-1', NOW - 3 * MINUTE),
+      session('unbound-chat-2', NOW - 4 * MINUTE)
     ]
     const groups = buildHistoryGroups({
       sessions,
@@ -210,25 +211,130 @@ describe('buildHistoryGroups', () => {
     expect(groups.workflows).toEqual([
       expect.objectContaining({
         key: 'wf-draft-named',
+        workflowId: 'wf-draft-named',
         workflowName: 'Lighting study',
         isOpen: false,
         isCurrent: false
       }),
       expect.objectContaining({
-        key: UNASSIGNED_WORKFLOW_GROUP_KEY,
+        key: 'wf-draft-unnamed',
+        workflowId: 'wf-draft-unnamed',
         workflowName: 'Untitled workflow',
+        isOpen: false,
+        isCurrent: false
+      }),
+      expect.objectContaining({
+        key: UNASSIGNED_WORKFLOW_GROUP_KEY,
+        workflowId: undefined,
+        workflowName: 'Untitled workflow (2)',
         isOpen: false,
         isCurrent: false
       })
     ])
     expect(groups.workflows[1]?.items.map((item) => item.session.id)).toEqual([
-      'unnamed-draft-chat',
-      'unbound-chat'
+      'unnamed-draft-chat'
+    ])
+    expect(groups.workflows[2]?.items.map((item) => item.session.id)).toEqual([
+      'unbound-chat-1',
+      'unbound-chat-2'
     ])
     expect(groups.recent.map((item) => item.workflowName)).toEqual([
       'Lighting study',
       'Untitled workflow',
-      'Untitled workflow'
+      'Untitled workflow (2)',
+      'Untitled workflow (2)'
+    ])
+  })
+
+  it('keeps two nameless closed unsaved workflows in separate groups with distinguishable labels', () => {
+    const sessions = [
+      session('draft-a-new', NOW - 1 * MINUTE, 'wf-draft-a'),
+      session('draft-b-only', NOW - 2 * MINUTE, 'wf-draft-b'),
+      session('draft-a-old', NOW - 3 * MINUTE, 'wf-draft-a')
+    ]
+    const groups = buildHistoryGroups({
+      sessions,
+      activeSessionId: null,
+      currentWorkflowId: null,
+      workflowsById: new Map(),
+      fallbackWorkflowName: 'Untitled workflow'
+    })
+
+    expect(
+      groups.workflows.map((group) => ({
+        key: group.key,
+        workflowId: group.workflowId,
+        workflowName: group.workflowName,
+        isOpen: group.isOpen,
+        ids: group.items.map((item) => item.session.id)
+      }))
+    ).toEqual([
+      {
+        key: 'wf-draft-a',
+        workflowId: 'wf-draft-a',
+        workflowName: 'Untitled workflow',
+        isOpen: false,
+        ids: ['draft-a-new', 'draft-a-old']
+      },
+      {
+        key: 'wf-draft-b',
+        workflowId: 'wf-draft-b',
+        workflowName: 'Untitled workflow (2)',
+        isOpen: false,
+        ids: ['draft-b-only']
+      }
+    ])
+    expect(
+      groups.recent.map((item) => ({
+        id: item.session.id,
+        workflowName: item.workflowName
+      }))
+    ).toEqual([
+      { id: 'draft-a-new', workflowName: 'Untitled workflow' },
+      { id: 'draft-b-only', workflowName: 'Untitled workflow (2)' },
+      { id: 'draft-a-old', workflowName: 'Untitled workflow' }
+    ])
+  })
+
+  it('skips already-claimed labels when disambiguating duplicate workflow names', () => {
+    const sessions = [
+      session('s1', NOW - 1 * MINUTE, 'wf-draft-1'),
+      session('s2', NOW - 2 * MINUTE, 'wf-named'),
+      session('s3', NOW - 3 * MINUTE, 'wf-draft-2')
+    ]
+    const groups = buildHistoryGroups({
+      sessions,
+      activeSessionId: null,
+      currentWorkflowId: null,
+      workflowsById: new Map<string, HistoryWorkflowMeta>([
+        ['wf-named', { name: 'Untitled workflow (2)', isOpen: false }]
+      ]),
+      fallbackWorkflowName: 'Untitled workflow'
+    })
+
+    expect(groups.workflows.map((group) => group.workflowName)).toEqual([
+      'Untitled workflow',
+      'Untitled workflow (2)',
+      'Untitled workflow (3)'
+    ])
+  })
+
+  it('uses a custom duplicate workflow name formatter when provided', () => {
+    const groups = buildHistoryGroups({
+      sessions: [
+        session('s1', NOW - 1 * MINUTE, 'wf-draft-1'),
+        session('s2', NOW - 2 * MINUTE, 'wf-draft-2')
+      ],
+      activeSessionId: null,
+      currentWorkflowId: null,
+      workflowsById: new Map(),
+      fallbackWorkflowName: 'Workflow sans titre',
+      formatDuplicateWorkflowName: (name, index) => `${name} #${index}`
+    })
+
+    expect(groups.workflows.map((group) => group.workflowName)).toEqual([
+      'Workflow sans titre',
+      'Workflow sans titre #2'
     ])
   })
 

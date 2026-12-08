@@ -6893,6 +6893,7 @@
     "backToPreviousChat": "Back to previous chat",
     "historyRecent": "Recent",
     "historyUntitledWorkflow": "Untitled workflow",
+    "historyDuplicateWorkflowName": "{name} ({index})",
     "historyTimeMinutes": "{count}m",
     "historyTimeHours": "{count}h",
     "historyTimeDays": "{count}d",
