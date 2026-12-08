@@ -187,21 +187,30 @@ test.describe(
           await startControl.focus()
           await expect(startControl).toBeFocused()
 
-          const getActiveRegion = () =>
-            page.evaluate(
+          const classifyActiveElement = () =>
+            page.evaluateHandle(
               ({ actionBarCardTestId, propertiesTestId }) => {
                 const active = document.activeElement
-                if (!active) return null
-                if (active.closest(`[data-testid="${propertiesTestId}"]`))
-                  return 'properties'
-                if (active.closest('[data-testid="docked-agent-panel"]'))
-                  return 'agent'
-                if (
-                  active.closest(`[data-testid="${actionBarCardTestId}"]`) ||
-                  active.closest('#graph-canvas-panel')
-                )
-                  return 'workspace'
-                return null
+                let region: string | null = null
+                if (active) {
+                  if (active.closest(`[data-testid="${propertiesTestId}"]`))
+                    region = 'properties'
+                  else if (active.closest('[data-testid="docked-agent-panel"]'))
+                    region = 'agent'
+                  else if (
+                    active.closest(`[data-testid="${actionBarCardTestId}"]`) ||
+                    active.closest('#graph-canvas-panel')
+                  )
+                    region = 'workspace'
+                }
+                return {
+                  active,
+                  region,
+                  isDocumentRoot:
+                    !active ||
+                    active === document.body ||
+                    active === document.documentElement
+                }
               },
               {
                 actionBarCardTestId: TestIds.topbar.actionBarCard,
@@ -209,19 +218,62 @@ test.describe(
               }
             )
 
-          const visited: string[] = []
-          const initial = await getActiveRegion()
-          if (initial) visited.push(initial)
-
-          for (let step = 0; step < 80 && visited.length < 3; step++) {
-            await page.keyboard.press('Tab')
-            const region = await getActiveRegion()
-            if (region && !visited.includes(region)) {
-              visited.push(region)
-            }
+          const transitions: string[] = []
+          const seenRegions = new Set<string>()
+          let previous = await classifyActiveElement()
+          const initialRegion = await previous.evaluate((state) => state.region)
+          if (initialRegion) {
+            transitions.push(initialRegion)
+            seenRegions.add(initialRegion)
           }
 
-          expect(visited).toEqual(regionOrder)
+          try {
+            for (
+              let step = 0;
+              step < 80 && transitions.length < regionOrder.length;
+              step++
+            ) {
+              await page.keyboard.press('Tab')
+              const current = await classifyActiveElement()
+              const stepState = await page.evaluate(
+                ([prev, curr]) => {
+                  const movedBackward =
+                    prev.active !== null &&
+                    curr.active !== null &&
+                    prev.active !== curr.active &&
+                    Boolean(
+                      prev.active.compareDocumentPosition(curr.active) &
+                      Node.DOCUMENT_POSITION_PRECEDING
+                    )
+                  return {
+                    region: curr.region,
+                    wrapped: curr.isDocumentRoot || movedBackward
+                  }
+                },
+                [previous, current] as const
+              )
+              await previous.dispose()
+              previous = current
+
+              expect(
+                stepState.wrapped,
+                `Tab focus wrapped at step ${step + 1} after visiting [${transitions.join(', ')}]`
+              ).toBe(false)
+
+              if (stepState.region && stepState.region !== transitions.at(-1)) {
+                expect(
+                  seenRegions.has(stepState.region),
+                  `Tab focus returned to earlier region "${stepState.region}" after [${transitions.join(', ')}]`
+                ).toBe(false)
+                seenRegions.add(stepState.region)
+                transitions.push(stepState.region)
+              }
+            }
+          } finally {
+            await previous.dispose()
+          }
+
+          expect(transitions).toEqual(regionOrder)
         })
 
         await test.step('keeps properties and resize handle accessible when dragging agent wide with both side panels open', async () => {
