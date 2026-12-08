@@ -101,8 +101,16 @@ export function retainDocOpMinterForPage(
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
-    docRoutesInteriorThroughHost: (hostId: NodeId, definitionId: string) =>
-      session()?.docRoutesInteriorThroughHost(hostId, definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string
+    ) =>
+      session()?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId
+      ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName)
   })

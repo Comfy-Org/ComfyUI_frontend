@@ -128,11 +128,15 @@ export interface DocOpMinterDeps {
   /** Whether the bound document holds a subgraph definition by this id. */
   docHasSubgraphDefinition(definitionId: string): boolean
   /**
-   * Whether the bound document accepts an interior route through the root
-   * host `hostId` into `definitionId` (see `docRoutesInteriorThroughHost`).
-   * Absent means no interior route is minted.
+   * Whether the bound document accepts an edit to `interiorNodeId` routed
+   * through the root host `hostId` into `definitionId` (see
+   * `docRoutesInteriorThroughHost`). Absent means no interior route is minted.
    */
-  docRoutesInteriorThroughHost?(hostId: NodeId, definitionId: string): boolean
+  docRoutesInteriorThroughHost?(
+    hostId: NodeId,
+    definitionId: string,
+    interiorNodeId: NodeId | string
+  ): boolean
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
 }
 
@@ -957,7 +961,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
    * have exactly one instance of it. Nested and shared definitions are not
    * routed yet.
    */
-  function soleInteriorRoute(graph: LGraph): [string] | null {
+  function soleInteriorRoute(
+    graph: LGraph,
+    interiorNodeId: NodeId | string
+  ): [string] | null {
     const definitionId = graph.id
     const rootGraph = graph.rootGraph
     const hosts: LGraphNode[] = []
@@ -970,7 +977,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     for (const subgraph of rootGraph.subgraphs.values()) count(subgraph)
     const [host] = hosts
     if (hosts.length !== 1 || host.graph !== rootGraph) return null
-    const accepts = deps.docRoutesInteriorThroughHost?.(host.id, definitionId)
+    const accepts = deps.docRoutesInteriorThroughHost?.(
+      host.id,
+      definitionId,
+      interiorNodeId
+    )
     return accepts ? [String(host.id)] : null
   }
 
@@ -985,7 +996,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): string[] | null {
     if (!isBoundRootGraph(graph, 'node_delete', nodeId)) return null
     if (graph.isRootGraph) return []
-    const route = soleInteriorRoute(graph)
+    const route = soleInteriorRoute(graph, nodeId)
     if (route) return route
     reportUnrepresentableInterior(graph, 'node_delete', nodeId)
     return null
@@ -1344,6 +1355,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function mintRemoveNode(event: IntentOf<'remove_node'>): void {
     const route = deleteNodeRoute(event.graph, event.node.id)
     if (route === null) return
+    // Pending state is keyed by bare node id; an interior delete clears it too.
     forgetPendingNodeState(event.node.id)
     const key = nodeKey(event.graph.id, event.node.id)
     if (pendingAdds.get(key) === event.node) {

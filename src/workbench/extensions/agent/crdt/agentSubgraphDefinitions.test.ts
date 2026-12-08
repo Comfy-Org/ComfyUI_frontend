@@ -653,7 +653,9 @@ describe('docRoutesInteriorThroughHost', () => {
   it('routes through the sole legacy host, and the applier accepts that route', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docRoutesInteriorThroughHost(doc, '10', definition.id)).toBe(true)
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
+      true
+    )
 
     const result = applyOps(
       doc,
@@ -683,14 +685,38 @@ describe('docRoutesInteriorThroughHost', () => {
   it('refuses a definition instantiated more than once', () => {
     const { definition, doc } = seedHosts(2)
 
-    expect(docRoutesInteriorThroughHost(doc, '10', definition.id)).toBe(false)
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
+      false
+    )
   })
 
   it('refuses a host the document does not hold as that definition', () => {
     const { definition, doc } = seedHosts(1)
 
-    expect(docRoutesInteriorThroughHost(doc, '11', definition.id)).toBe(false)
-    expect(docRoutesInteriorThroughHost(doc, '10', 'another-definition')).toBe(
+    expect(docRoutesInteriorThroughHost(doc, '11', definition.id, '2')).toBe(
+      false
+    )
+    expect(
+      docRoutesInteriorThroughHost(doc, '10', 'another-definition', '2')
+    ).toBe(false)
+  })
+
+  it('counts a node typed by the definition name as another instance', () => {
+    const { definition, doc } = seedHosts(1)
+    const named = new Y.Map<unknown>()
+    named.set('id', 20)
+    named.set('type', definition.name)
+    doc.getMap<unknown>('nodes').set('20', named)
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
+      false
+    )
+  })
+
+  it('refuses an interior node the document does not hold under that id', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '7')).toBe(
       false
     )
   })
@@ -701,6 +727,8 @@ describe('docRoutesInteriorThroughHost', () => {
     assert.instanceOf(host, Y.Map)
     host.set(NODE_INCARNATION_KEY, 'life-2')
 
-    expect(docRoutesInteriorThroughHost(doc, '10', definition.id)).toBe(false)
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
+      false
+    )
   })
 })

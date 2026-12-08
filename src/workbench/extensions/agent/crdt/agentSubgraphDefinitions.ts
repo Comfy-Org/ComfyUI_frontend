@@ -366,16 +366,20 @@ export function allSubgraphDefinitions(
 }
 
 /**
- * Whether the document routes an interior edit through the root host
- * `hostId` into `definitionId`. The applier rejects an interior route whose
- * head is not that legacy-incarnation instance, and one into a definition
- * that backs more than one node (schema §5.3). A rejected op aborts the rest
- * of its batch, so a caller mints an interior route only when this holds.
+ * Whether the document routes an edit to interior node `interiorNodeId`
+ * through the root host `hostId` into the top-level definition
+ * `definitionId`. The applier rejects an interior route whose head is not
+ * that legacy-incarnation instance, and one into a definition that backs more
+ * than one node (schema §5.3), counting nodes typed by the definition's name
+ * as well as its id. A rejected op aborts the rest of its batch, so a caller
+ * mints an interior route only when this holds. The interior node must also
+ * be in the document under the same id, or the op would silently do nothing.
  */
 export function docRoutesInteriorThroughHost(
   doc: Y.Doc,
   hostId: string,
-  definitionId: string
+  definitionId: string,
+  interiorNodeId: string
 ): boolean {
   const nodes = nodesMap(doc)
   const host = nodes.get(hostId)
@@ -388,14 +392,20 @@ export function docRoutesInteriorThroughHost(
     incarnation !== LEGACY_NODE_INCARNATION
   )
     return false
-  if (!readSubgraphDefinitionIds(doc).includes(definitionId)) return false
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return false
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
+  const name = plain(definition.get('name'))
+  const aliases = new Set<unknown>([definitionId])
+  if (typeof name === 'string' && name.length > 0) aliases.add(name)
   let instances = 0
   nodes.forEach((node) => {
-    if (node instanceof Y.Map && plain(node.get('type')) === definitionId)
+    if (node instanceof Y.Map && aliases.has(plain(node.get('type'))))
       instances++
   })
-  for (const types of readSubgraphInteriorTypes(doc).values())
-    for (const type of types.values()) if (type === definitionId) instances++
+  for (const types of interiorTypes.values())
+    for (const type of types.values()) if (aliases.has(type)) instances++
   return instances === 1
 }
 

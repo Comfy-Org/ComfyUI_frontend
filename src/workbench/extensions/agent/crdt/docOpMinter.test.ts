@@ -365,7 +365,11 @@ describe('attachDocOpMinter', () => {
   let mayWrite: boolean
   let preMint: boolean
   let docDefinitionIds: Set<string>
-  let docRoutesInterior: (hostId: unknown, definitionId: string) => boolean
+  let docRoutesInterior: (
+    hostId: unknown,
+    definitionId: string,
+    interiorNodeId: unknown
+  ) => boolean
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -419,8 +423,8 @@ describe('attachDocOpMinter', () => {
       mayWritePromotedHost: () => mayWrite,
       isPreMintBinding: () => preMint,
       docHasSubgraphDefinition: (id) => docDefinitionIds.has(id),
-      docRoutesInteriorThroughHost: (hostId, definitionId) =>
-        docRoutesInterior(hostId, definitionId),
+      docRoutesInteriorThroughHost: (hostId, definitionId, interiorNodeId) =>
+        docRoutesInterior(hostId, definitionId, interiorNodeId),
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName])
     })
@@ -4106,6 +4110,50 @@ describe('attachDocOpMinter', () => {
         }
       ])
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('mints the interior delete before the host delete in the same tick', async () => {
+      const { subgraph, host, sink } = seedRoutedInterior()
+      docRoutesInterior = (hostId, definitionId, interiorNodeId) =>
+        hostId === host.id &&
+        definitionId === subgraph.id &&
+        interiorNodeId === sink.id
+
+      subgraph.remove(sink)
+      graph.remove(host)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id
+        }),
+        expect.objectContaining({ op: 'delete_node', node_id: host.id })
+      ])
+      expect(minted[1]).not.toHaveProperty('path')
+    })
+
+    it('surfaces the removal inside a nested host', async () => {
+      const outer = createTestSubgraph({ rootGraph: graph })
+      const inner = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(outer.id, outer)
+      graph.subgraphs.set(inner.id, inner)
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        graph.add(createTestSubgraphNode(outer))
+        outer.add(createTestSubgraphNode(inner))
+        inner.add(sink)
+      })
+      docRoutesInterior = () => true
+
+      inner.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
     })
 
     it('surfaces the removal when the document would reject the route', async () => {
