@@ -65,7 +65,7 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 
 ## Litegraph test harness (`src/lib/litegraph/test/`)
 
-- Fixture node types are registered: without them `createNode` returns null, every node takes the error branch and `serialize()` echoes the input, so no node assertion can fail. Round-trip helpers assert no node has `has_errors`, and an interior node used across a reload has a registered type or the reload is silently empty.
+- Fixture node types are registered: without them `createNode` returns null, every node takes the error branch and `serialize()` echoes the input, so no node assertion can fail. Round-trip helpers assert no node has `has_errors`, and an unregistered interior node reloads as a placeholder with no widgets, so reload tests that assert widget state register their interior type.
 - Entities are compared whole, not by id or count, because ids survive regressions that drop inputs, outputs, widget values, titles, `parentId`, `linkIds` or `pos`.
 - Tests guard against vacuous comparisons: assert the "before" collection is non-empty, add groups to fixtures that ship `groups: []`, and assert nesting preconditions before asserting absence.
 - Property tests of an id allocator also assert the partition invariant and cross-call uniqueness directly; comparing against random samples alone passes a constant or repeating allocator.
