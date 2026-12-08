@@ -236,6 +236,23 @@ test.describe('Preview as Text node', () => {
           .toBeLessThanOrEqual(1)
       })
 
+      await test.step('a fitted textarea sheds the space a later resize added', async () => {
+        const fittedHeight = await heightOf(node.root)
+        await node.resizeFromCorner('SE', 0, 150)
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 150, 0)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight, 0)
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+      })
+
       await test.step('Markdown fits its rendered content', async () => {
         await node.root.getByRole('button', { name: 'Markdown' }).click()
         const markdown = node.root.getByRole('region', { name: 'preview_text' })

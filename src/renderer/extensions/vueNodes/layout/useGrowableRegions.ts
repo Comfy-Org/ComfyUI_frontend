@@ -414,10 +414,10 @@ export function useGrowableRegions({
   }
 
   function fitWidgetText(event: MouseEvent, name: string, minHeight?: number) {
-    const target = widgetAt(event, name, minHeight)
-    const text = target && regionText(target.region)
-    if (!target || !text) return false
-    fitText(target, text)
+    const nodeElement = closestNodeElement(event)?.nodeElement
+    const text = textFitOf(event, { name, minHeight })
+    if (!nodeElement || !text) return false
+    fitNodeHeight(nodeElement, text)
     onCommit()
     return true
   }
