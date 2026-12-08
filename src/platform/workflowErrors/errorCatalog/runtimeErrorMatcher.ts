@@ -1,5 +1,6 @@
 import {
   ACCESS_REQUIRED_CATALOG_ID,
+  BUDGET_EXCEEDED_CATALOG_ID,
   BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
   BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
   BUDGET_EXCEEDED_USER_CATALOG_ID,
@@ -58,10 +59,7 @@ const BUDGET_EXCEEDED_CATALOG_ID_BY_MESSAGE = new Map([
     'Payment Required: a workspace budget has been reached.',
     BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID
   ],
-  [
-    'A workspace budget has been reached.',
-    BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID
-  ],
+  ['A workspace budget has been reached.', BUDGET_EXCEEDED_CATALOG_ID],
   [
     'Payment Required: your member budget has been reached.',
     BUDGET_EXCEEDED_USER_CATALOG_ID

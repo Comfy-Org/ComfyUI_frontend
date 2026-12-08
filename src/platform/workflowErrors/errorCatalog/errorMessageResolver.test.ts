@@ -1134,6 +1134,16 @@ describe('errorMessageResolver', () => {
       }
     },
     {
+      type: 'Exception',
+      message: 'A workspace budget has been reached.',
+      expected: {
+        catalogId: 'budget_exceeded',
+        displayTitle: 'Budget used up',
+        displayMessage:
+          'A budget in this workspace has been used up for this month. Contact a workspace owner to raise it.'
+      }
+    },
+    {
       type: 'InactiveSubscriptionError',
       message:
         'User has no active subscription. Please subscribe to a plan to continue.',

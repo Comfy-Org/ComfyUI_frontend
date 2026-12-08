@@ -18,6 +18,7 @@ export const PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID =
   'personal_wallet_insufficient_credits'
 export const WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID =
   'workspace_insufficient_credits'
+export const BUDGET_EXCEEDED_CATALOG_ID = 'budget_exceeded'
 export const BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID = 'budget_exceeded_workspace'
 export const BUDGET_EXCEEDED_USER_CATALOG_ID = 'budget_exceeded_user'
 export const BUDGET_EXCEEDED_API_KEY_CATALOG_ID = 'budget_exceeded_apiKey'

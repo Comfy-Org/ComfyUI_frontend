@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  BUDGET_EXCEEDED_CATALOG_ID,
   BUDGET_EXCEEDED_API_KEY_CATALOG_ID,
   BUDGET_EXCEEDED_DEPLOYMENT_CATALOG_ID,
   BUDGET_EXCEEDED_USER_CATALOG_ID,
@@ -54,9 +55,9 @@ describe('resolveRuntimeCatalogMatch partner-node 402', () => {
       expected: { catalogId: BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID }
     },
     {
-      case: 'Router workspace budget sentence without the 402 prefix',
+      case: 'Router budget sentence, which names no scope',
       message: 'A workspace budget has been reached.',
-      expected: { catalogId: BUDGET_EXCEEDED_WORKSPACE_CATALOG_ID }
+      expected: { catalogId: BUDGET_EXCEEDED_CATALOG_ID }
     },
     {
       case: 'member budget sentence',
