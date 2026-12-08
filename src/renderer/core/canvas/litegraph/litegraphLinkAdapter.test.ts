@@ -69,6 +69,46 @@ describe('LitegraphLinkAdapter', () => {
     expect(adapter.hasSwingingRopes()).toBe(false)
   })
 
+  it('widens the allowance for a rope that a rising node lifted out of its reach', () => {
+    const adapter = new LitegraphLinkAdapter(false)
+    const ctx = fromPartial<CanvasRenderingContext2D>({
+      save: vi.fn(),
+      restore: vi.fn(),
+      stroke: vi.fn()
+    })
+    const link = new LLink(toLinkId(1), 'LATENT', 1, 0, 2, 0)
+    const ends: [PointTuple, PointTuple] = [
+      [0, 0],
+      [200, 0]
+    ]
+    const drawOverNodeWithTopAt = (y: number) => {
+      adapter.renderLinkDirect(
+        ctx,
+        ends[0],
+        ends[1],
+        link,
+        false,
+        0,
+        null,
+        LinkDirection.CENTER,
+        LinkDirection.CENTER,
+        { ...droopy, ropeObstacles: [{ x: 60, y, width: 80, height: 100 }] }
+      )
+      adapter.hasSwingingRopes()
+      vi.advanceTimersByTime(FRAME_MS)
+    }
+    const unlifted = adapter.overhangOf(LinkRenderType.DROOPY_LINK, ends)
+
+    Array.from({ length: 300 }, () => 80).forEach(drawOverNodeWithTopAt)
+    Array.from({ length: 91 }, (_, step) => 80 - step * 2).forEach(
+      drawOverNodeWithTopAt
+    )
+
+    expect(
+      adapter.overhangOf(LinkRenderType.DROOPY_LINK, ends)
+    ).toBeGreaterThan(unlifted + 40)
+  })
+
   it.for([
     { name: 'a Droopy link', mode: LinkRenderType.DROOPY_LINK, reaches: true },
     { name: 'a Spline link', mode: LinkRenderType.SPLINE_LINK, reaches: false }

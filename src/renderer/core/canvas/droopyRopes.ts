@@ -33,6 +33,37 @@ interface Rope {
   calmFrames: number
   surroundings: number[]
   missedSweeps: number
+  overreach: number
+}
+
+/** How far a rope hanging between `start` and `end` can stray from the straight line between them, unless a node lifts it. */
+export function ropeReach(start: Point, end: Point): number {
+  const span = Math.hypot(end.x - start.x, end.y - start.y)
+  return (span * Math.sqrt(SLACK ** 2 - 1)) / 2 + GRAVITY_STRETCH
+}
+
+function distanceToLine(point: Point, start: Point, end: Point): number {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const lengthSquared = dx * dx + dy * dy
+  const along =
+    lengthSquared === 0
+      ? 0
+      : ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared
+  const t = Math.max(0, Math.min(1, along))
+  return Math.hypot(point.x - start.x - t * dx, point.y - start.y - t * dy)
+}
+
+function overreachOf(
+  particles: readonly Point[],
+  start: Point,
+  end: Point
+): number {
+  const farthest = particles.reduce(
+    (found, particle) => Math.max(found, distanceToLine(particle, start, end)),
+    0
+  )
+  return Math.max(0, farthest - ropeReach(start, end))
 }
 
 function slackLength(start: Point, end: Point): number {
@@ -75,7 +106,8 @@ function hangingRope(
     pendingFrames: 0,
     calmFrames: 0,
     surroundings: [],
-    missedSweeps: 0
+    missedSweeps: 0,
+    overreach: overreachOf(particles, start, end)
   }
 }
 
@@ -282,15 +314,15 @@ function step(
   }
 }
 
-/** How far a rope hanging between `start` and `end` can stray from the straight line between them, unless a node lifts it. */
-export function ropeReach(start: Point, end: Point): number {
-  const span = Math.hypot(end.x - start.x, end.y - start.y)
-  return (span * Math.sqrt(SLACK ** 2 - 1)) / 2 + GRAVITY_STRETCH
-}
-
 /** Verlet ropes that hang between link endpoints, swing when the endpoints move, and rest on top of obstacles. */
 export class DroopyRopes {
   private readonly ropes = new Map<string, Rope>()
+  private farthestOverreach = 0
+
+  /** How far beyond its `ropeReach` a node has lifted any rope still remembered at the latest `isSwinging` call. */
+  get overreach(): number {
+    return this.farthestOverreach
+  }
 
   /** Advances the rope named by `key` to `now` with its ends at `start` and `end`, resting on `obstacles`, and returns its points. */
   pointsFor(
@@ -308,18 +340,24 @@ export class DroopyRopes {
     if (!sameNumbers(surroundings, rope.surroundings)) rope.calmFrames = 0
     rope.surroundings = surroundings
     if (isAsleep(rope)) rope.steppedAt = now
-    else if (now > rope.steppedAt) step(rope, start, end, now, nearby)
+    else if (now > rope.steppedAt) {
+      step(rope, start, end, now, nearby)
+      rope.overreach = overreachOf(rope.particles, start, end)
+    }
     return rope.particles.map(({ x, y }) => ({ x, y }))
   }
 
   /** Whether any rope drawn since the last call is still swinging rather than asleep; forgets ropes left undrawn for many calls. */
   isSwinging(): boolean {
     let swinging = false
+    let overreach = 0
     for (const [key, rope] of this.ropes) {
       if (rope.missedSweeps === 0) swinging ||= !isAsleep(rope)
       rope.missedSweeps++
       if (rope.missedSweeps > FORGET_AFTER_SWEEPS) this.ropes.delete(key)
+      else overreach = Math.max(overreach, rope.overreach)
     }
+    this.farthestOverreach = overreach
     return swinging
   }
 

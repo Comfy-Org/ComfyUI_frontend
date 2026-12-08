@@ -410,13 +410,16 @@ export class LitegraphLinkAdapter {
     points: readonly Readonly<Point>[]
   ): number {
     if (renderMode !== LinkRenderType.DROOPY_LINK) return 0
-    return Math.max(
-      0,
-      ...points
-        .slice(1)
-        .map(([x, y], i) =>
-          ropeReach({ x: points[i][0], y: points[i][1] }, { x, y })
-        )
+    return (
+      this.ropes.overreach +
+      Math.max(
+        0,
+        ...points
+          .slice(1)
+          .map(([x, y], i) =>
+            ropeReach({ x: points[i][0], y: points[i][1] }, { x, y })
+          )
+      )
     )
   }
 

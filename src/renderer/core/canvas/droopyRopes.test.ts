@@ -129,6 +129,33 @@ describe('DroopyRopes', () => {
     expect(ropes.isSwinging()).toBe(false)
   })
 
+  it('counts how far a rising node lifts a rope beyond its reach', () => {
+    const ropes = new DroopyRopes()
+    const start = { x: 0, y: 0 }
+    const end = { x: 200, y: 0 }
+    const nodeWithTopAt = (y: number) => ({ x: 60, y, width: 80, height: 100 })
+    settle(ropes, [nodeWithTopAt(80)])
+    ropes.isSwinging()
+    const restingOverreach = ropes.overreach
+
+    const risingTops = Array.from({ length: 91 }, (_, step) => 80 - step * 2)
+    const highestPoints = risingTops.map((top, step) =>
+      Math.min(
+        ...ropes
+          .pointsFor('link', start, end, SETTLED_AT + (step + 1) * FRAME, [
+            nodeWithTopAt(top)
+          ])
+          .map(({ y }) => y)
+      )
+    )
+    ropes.isSwinging()
+    const lifted = highestPoints.at(-1) ?? 0
+
+    expect(restingOverreach).toBe(0)
+    expect(lifted).toBeLessThan(-100)
+    expect(ropes.overreach).toBeCloseTo(-lifted - ropeReach(start, end), 5)
+  })
+
   it('measures the box around the ropes drawn in the latest pass', () => {
     const ropes = new DroopyRopes()
     ropes.pointsFor('deleted', { x: -900, y: -900 }, { x: -800, y: -900 }, 0)
