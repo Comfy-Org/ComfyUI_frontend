@@ -87,6 +87,8 @@ const meta: Meta<StoryArgs> = {
     (_story, context) => {
       // Set up the store with mock data for this story
       const releaseStore = useReleaseStore()
+      // Each preview starts with an unspent daily message budget
+      localStorage.removeItem('Comfy.Messaging.DailyBudget')
 
       // Override store data with story args
       releaseStore.releases = [context.args.releaseData]

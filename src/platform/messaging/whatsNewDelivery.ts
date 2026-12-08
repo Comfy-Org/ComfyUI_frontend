@@ -2,6 +2,7 @@ import { readonly, shallowRef, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { createUuidv4 } from '@/utils/uuid'
 
 import type { MessageEnvelope } from './messageArbiter'
 import { prepareMessageDelivery } from './messageDelivery'
@@ -146,7 +147,11 @@ export function defaultWhatsNewDeliveryDeps(): WhatsNewDeliveryDeps {
   return {
     locks: defaultSlotLocks(),
     store: createStorageBudgetStore(safeLocalStorage),
-    tracker: createAttemptTracker({ installId: 'local' }, () => undefined),
+    tracker: createAttemptTracker(
+      { installId: 'local' },
+      () => undefined,
+      createUuidv4
+    ),
     today: () => localDay(),
     now: () => Date.now()
   }
