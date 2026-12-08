@@ -512,7 +512,10 @@ describe('Bypass node output resolution', () => {
       )
 
       expect(bypassedDto.resolveOutput(0, type, new Set())).toBeUndefined()
-      expect(console.warn).toHaveBeenCalledOnce()
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('No input types match'),
+        bypassedDto
+      )
     }
   )
 })
