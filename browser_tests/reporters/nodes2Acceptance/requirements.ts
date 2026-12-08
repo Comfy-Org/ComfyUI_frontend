@@ -33,6 +33,8 @@ const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
 const DOES_NOT_MATTER =
   'Marked DON’T CARE: the team agreed this difference does not matter.'
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
+const HELP_BUTTONS =
+  "Help buttons: handled by Alex Brown and Austin Mroz's help plan (Ben, 8 Dec)"
 const GTM_LOAD_AND_MEMORY =
   'GTM gate (1 Dec): load time and memory on large graphs are reported but do not block GTM.'
 
@@ -681,8 +683,7 @@ const PACKS: Requirement[] = [
     text: 'Help "?" popup',
     causes: ['NC-01'],
     priority: 'NICE',
-    punted:
-      'core equivalent. The core node help panel and header tooltip show the same description (FRONT-5114).',
+    punted: HELP_BUTTONS,
     tests: [t('Help "?" in the title opens the node documentation popup')]
   },
   {
@@ -828,6 +829,7 @@ const PACKS: Requirement[] = [
     nodeTypes: ['BlockifyMask'],
     priority: 'SHOULD',
     ticket: 'FRONT-4446',
+    punted: HELP_BUTTONS,
     tests: [t('clicking the centre of the help "?" opens the node description')]
   },
   {
@@ -854,6 +856,7 @@ const PACKS: Requirement[] = [
     causes: ['NC-01'],
     priority: 'NICE',
     ticket: 'FRONT-4441',
+    punted: HELP_BUTTONS,
     tests: [
       t('clicking the "?" at the right end of the title opens the node help')
     ]
