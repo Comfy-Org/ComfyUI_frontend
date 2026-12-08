@@ -30,34 +30,26 @@
         />
       </Button>
     </li>
-    <li v-if="moreStatus !== 'idle'" class="shrink-0">
+    <li v-if="moreStatus === 'loading'" class="shrink-0">
       <div
         role="status"
-        :aria-label="
-          $t(
-            moreStatus === 'loading'
-              ? 'assetDetails.loadingMore'
-              : 'assetDetails.loadMoreFailed'
-          )
-        "
-        :title="
-          moreStatus === 'failed'
-            ? $t('assetDetails.loadMoreFailed')
-            : undefined
-        "
+        :aria-label="$t('assetDetails.loadingMore')"
         class="flex size-13 items-center justify-center rounded-lg text-muted-foreground"
       >
-        <i
-          :class="
-            cn(
-              'size-5',
-              moreStatus === 'loading'
-                ? 'icon-[lucide--loader-circle] animate-spin'
-                : 'icon-[lucide--triangle-alert]'
-            )
-          "
-        />
+        <i class="icon-[lucide--loader-circle] size-5 animate-spin" />
       </div>
+    </li>
+    <li v-else-if="moreStatus === 'failed'" class="shrink-0">
+      <Button
+        variant="secondary"
+        size="unset"
+        :aria-label="$t('assetDetails.loadMoreRetry')"
+        :title="$t('assetDetails.loadMoreRetry')"
+        class="size-13 rounded-lg p-0 text-muted-foreground"
+        @click="emit('loadMore')"
+      >
+        <i class="icon-[lucide--triangle-alert] size-5" />
+      </Button>
     </li>
   </ul>
 </template>
@@ -86,6 +78,7 @@ const {
 
 const emit = defineEmits<{
   select: [asset: AssetItem]
+  loadMore: []
 }>()
 
 const EDGE_FADE =

@@ -521,6 +521,64 @@ describe('useAssetDetails', () => {
       expect(loadMore).toHaveBeenCalledTimes(5)
     })
 
+    it('stays given up when new assets arrive before the open one', async () => {
+      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+      details.open(list.value[29])
+      await flushPromises()
+
+      list.value = [asset('new'), ...list.value]
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(5)
+    })
+
+    it('forgets a failure when the list is replaced by one of the same length', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await flushPromises()
+      more.hasMore.value = false
+
+      list.value = [...list.value.slice(0, 29), asset('other')]
+      await flushPromises()
+
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
+    it('tries a failed page again on request', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await flushPromises()
+
+      void details.loadMore()
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps looking after a load the list changed under', async () => {
+      const list = shallowRef(assetsNamed('n', 30))
+      const loadMore = vi
+        .fn<() => Promise<boolean>>()
+        .mockImplementationOnce(async () => {
+          list.value = list.value.slice(1)
+          return false
+        })
+        .mockImplementation(async () => {
+          list.value = [...list.value, ...assetsNamed('p', 30)]
+          return true
+        })
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore
+      })
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(loadMore).toHaveBeenCalledTimes(2)
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
     it('does not call a load failed when the list changed under it', async () => {
       const list = shallowRef(assetsNamed('n', 30))
       const hasMore = ref(true)

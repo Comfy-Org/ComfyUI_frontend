@@ -1,4 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 
@@ -18,7 +19,7 @@ interface MoreAssets {
  * While the list is loading, an open asset that is missing from it is kept.
  * `leave` moves off an asset that is going away, such as one just deleted.
  * With `more`, further pages are loaded as the open asset nears the end.
- * After a failed page, the next try waits for a step past the end or a list change.
+ * After a failed page, the next try waits for `loadMore`, a step past the end or a new end of the list.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -96,11 +97,17 @@ export function useAssetDetails(
       moreStatus.value = 'loading'
       const length = toValue(assets).length
       const after = countAfterOpen()
-      const loaded = await more.loadMore().catch(() => false)
+      const loaded = await more.loadMore().catch((error: unknown) => {
+        reportError(error, {
+          surface: 'assets',
+          errorType: 'failure_loading_more_asset_details'
+        })
+        return false
+      })
       if (current !== run) return
-      if (!loaded) {
-        const wasInterrupted = toValue(assets).length !== length
-        moreStatus.value = wasInterrupted ? 'idle' : 'failed'
+      const wasInterrupted = !loaded && toValue(assets).length !== length
+      if (!loaded && !wasInterrupted) {
+        moreStatus.value = 'failed'
         return
       }
       pagesAddingNothing = countAfterOpen() > after ? 0 : pagesAddingNothing + 1
@@ -116,12 +123,17 @@ export function useAssetDetails(
 
   if (more) {
     watch(
-      [index, () => toValue(assets).length, () => toValue(more.hasMore)],
-      ([, length, hasMore], [, lengthBefore, hadMore]) => {
-        const listChanged = length !== lengthBefore
-        if (listChanged && moreStatus.value === 'failed')
+      [
+        index,
+        () => toValue(assets).length,
+        () => toValue(more.hasMore),
+        () => toValue(assets).at(-1)?.id
+      ],
+      ([, , hasMore, last], [, , hadMore, lastBefore]) => {
+        const endChanged = last !== lastBefore
+        if (endChanged && moreStatus.value === 'failed')
           moreStatus.value = 'idle'
-        if (listChanged || hasMore !== hadMore) gaveUp = false
+        if (endChanged || hasMore !== hadMore) gaveUp = false
         if (moreStatus.value === 'failed' || gaveUp) return
         void loadWhileNearEnd()
       }
@@ -175,5 +187,14 @@ export function useAssetDetails(
     else if (next === list.length) void loadWhileNearEnd()
   }
 
-  return { asset, index, moreStatus, open, close, step, leave }
+  return {
+    asset,
+    index,
+    moreStatus,
+    open,
+    close,
+    step,
+    leave,
+    loadMore: loadWhileNearEnd
+  }
 }

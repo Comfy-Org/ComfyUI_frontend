@@ -54,7 +54,7 @@ const i18n = createI18n({
         savedIn: 'Saved in',
         filmstrip: 'Assets in this list',
         loadingMore: 'Loading more assets',
-        loadMoreFailed: 'Could not load more assets',
+        loadMoreRetry: 'Could not load more assets. Try again',
         fit: 'Fit',
         zoom: 'Zoom',
         zoomLevel: 'Zoom: {level}'
@@ -101,6 +101,7 @@ async function renderModal(
   const onStep = vi.fn()
   const onSelect = vi.fn()
   const onOpenControls = vi.fn()
+  const onLoadMore = vi.fn()
   const { rerender } = render(AssetDetailsModal, {
     props: {
       asset: open,
@@ -110,7 +111,8 @@ async function renderModal(
       onClose,
       onStep,
       onSelect,
-      onOpenControls
+      onOpenControls,
+      onLoadMore
     },
     global: {
       plugins: [i18n],
@@ -128,7 +130,7 @@ async function renderModal(
   })
   // The dialog's portal mounts its content one tick after the dialog opens.
   if (open) await screen.findByRole('dialog')
-  return { onClose, onStep, onSelect, onOpenControls, rerender }
+  return { onClose, onStep, onSelect, onOpenControls, onLoadMore, rerender }
 }
 
 describe('AssetDetailsModal', () => {
@@ -284,20 +286,28 @@ describe('AssetDetailsModal', () => {
     expect(onSelect).toHaveBeenCalledWith(audio)
   })
 
-  it.for([
-    { moreStatus: 'loading' as const, label: 'Loading more assets' },
-    { moreStatus: 'failed' as const, label: 'Could not load more assets' }
-  ])(
-    'ends the filmstrip with "$label" while more assets are $moreStatus',
-    async ({ moreStatus, label }) => {
-      await renderModal(image, assets, moreStatus)
-      const filmstrip = within(
-        screen.getByRole('list', { name: 'Assets in this list' })
-      )
+  it('ends the filmstrip with a loading mark while more assets are on their way', async () => {
+    await renderModal(image, assets, 'loading')
+    const filmstrip = within(
+      screen.getByRole('list', { name: 'Assets in this list' })
+    )
 
-      expect(filmstrip.getByRole('status', { name: label })).toBeVisible()
-    }
-  )
+    expect(
+      filmstrip.getByRole('status', { name: 'Loading more assets' })
+    ).toBeVisible()
+  })
+
+  it('offers another try at the end of the filmstrip after a failed load', async () => {
+    const { onLoadMore } = await renderModal(image, assets, 'failed')
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Could not load more assets. Try again'
+      })
+    )
+
+    expect(onLoadMore).toHaveBeenCalledOnce()
+  })
 
   it('ends the filmstrip with the last asset when nothing is loading', async () => {
     await renderModal(image)

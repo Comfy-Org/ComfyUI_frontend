@@ -125,6 +125,7 @@
     @close="assetDetails.close"
     @step="assetDetails.step"
     @select="assetDetails.open"
+    @load-more="assetDetails.loadMore"
     @open-controls="openDedicatedViewer"
     @delete="deleteFromDetails"
   />

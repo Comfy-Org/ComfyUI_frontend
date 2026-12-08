@@ -50,6 +50,7 @@
                 :index
                 :more-status
                 @select="emit('select', $event)"
+                @load-more="emit('loadMore')"
               />
             </div>
             <div ref="tools" class="flex shrink-0 justify-end gap-2">
@@ -156,6 +157,7 @@ const emit = defineEmits<{
   close: []
   step: [direction: -1 | 1]
   select: [asset: AssetItem]
+  loadMore: []
   openControls: [asset: AssetItem]
   delete: [asset: AssetItem]
 }>()
