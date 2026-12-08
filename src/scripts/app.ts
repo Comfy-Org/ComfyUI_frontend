@@ -384,6 +384,19 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   return _.mapValues(defs, (def) => translateNodeDef(def))
 }
 
+const REGISTRATIONS_PER_YIELD = 50
+
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
+  })
+}
+
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
 
@@ -1308,9 +1321,8 @@ export class ComfyApp implements IComfyApp {
       const registration = this.registerNodeDef(nodeId, defs[nodeId])
       registrations.push(registration)
       void registration.catch(() => undefined)
-      if (registrations.length % 50 === 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 0))
-      }
+      if (registrations.length % REGISTRATIONS_PER_YIELD === 0)
+        await yieldToBrowser()
     }
     await Promise.all(registrations)
   }

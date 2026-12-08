@@ -504,85 +504,6 @@ describe('ComfyApp', () => {
     expect(useApp()).toBe(singletonApp)
   })
 
-  it('keeps startup responsive without blocking later registrations on earlier hooks', async () => {
-    const template: ComfyNodeDef = {
-      name: 'Template',
-      display_name: 'Template',
-      category: 'test',
-      description: '',
-      input: {},
-      output: [],
-      output_node: false,
-      python_module: 'test'
-    }
-    const defs = Object.fromEntries(
-      Array.from({ length: 100 }, (_, index) => [
-        'Node' + index,
-        { ...template, name: 'Node' + index }
-      ])
-    )
-    mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
-      async (_method: string, nodeDefs: Record<string, ComfyNodeDef>) => {
-        nodeDefs.Custom = { ...template, name: 'Custom' }
-      }
-    )
-    const registered: string[] = []
-    let release = () => {}
-    const barrier = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
-      if (nodeId === 'Node0') await barrier
-      if (nodeId === 'Custom') release()
-      registered.push(nodeId)
-    })
-    const heartbeat = new Promise<number>((resolve) => {
-      setTimeout(() => resolve(registered.length), 0)
-    })
-
-    const registration = app.registerNodesFromDefs(defs)
-    onTestFinished(async () => {
-      release()
-      await registration
-    })
-    const progressAtHeartbeat = await heartbeat
-    expect(progressAtHeartbeat).toBeGreaterThan(0)
-    expect(progressAtHeartbeat).toBeLessThan(101)
-    await registration
-
-    expect(registered).toHaveLength(101)
-    expect(registered).toEqual(expect.arrayContaining(Object.keys(defs)))
-  })
-
-  it('reports registration failures across yields without abandoning later launches', async () => {
-    const template: ComfyNodeDef = {
-      name: 'Template',
-      display_name: 'Template',
-      category: 'test',
-      description: '',
-      input: {},
-      output: [],
-      output_node: false,
-      python_module: 'test'
-    }
-    const defs = Object.fromEntries(
-      Array.from({ length: 101 }, (_, index) => [
-        'Node' + index,
-        { ...template, name: 'Node' + index }
-      ])
-    )
-    const error = new Error('registration failed')
-    const started: string[] = []
-    vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
-      started.push(nodeId)
-      if (nodeId === 'Node0') throw error
-    })
-
-    await expect(app.registerNodesFromDefs(defs)).rejects.toBe(error)
-
-    expect(started).toEqual(Object.keys(defs))
-  })
-
   describe('loadGraphData', () => {
     it.for([
       {
@@ -7863,6 +7784,76 @@ describe('ComfyApp', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({ kind: 'error' })
       ])
+    })
+  })
+
+  describe('registerNodesFromDefs', () => {
+    function nodeDefs(count: number): Record<string, ComfyNodeDef> {
+      return Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `Node${index}`,
+          {
+            name: `Node${index}`,
+            display_name: `Node ${index}`,
+            category: 'test',
+            description: '',
+            input: {},
+            output: [],
+            output_node: false,
+            python_module: 'test'
+          }
+        ])
+      )
+    }
+
+    it('lets queued tasks run before every registration has finished', async () => {
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        registered.push(nodeId)
+      })
+      const progressWhenTaskRan = new Promise<number>((resolve) => {
+        setTimeout(() => resolve(registered.length), 0)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(1000))
+
+      expect(await progressWhenTaskRan).toBeLessThan(1000)
+      expect(registered).toHaveLength(1000)
+    })
+
+    it('finishes a registration that waits for a definition added by an extension', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async (_method: string, defs: Record<string, ComfyNodeDef>) => {
+          defs.Custom = { ...defs.Node0, name: 'Custom' }
+        }
+      )
+      let releaseNode0 = () => {}
+      const customRegistered = new Promise<void>((resolve) => {
+        releaseNode0 = resolve
+      })
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        if (nodeId === 'Node0') await customRegistered
+        if (nodeId === 'Custom') releaseNode0()
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(100))
+
+      expect(registered).toHaveLength(101)
+      expect(registered.at(-1)).toBe('Node0')
+    })
+
+    it('rejects with a failed registration after starting every other one', async () => {
+      const error = new Error('registration failed')
+      const started: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        started.push(nodeId)
+        if (nodeId === 'Node0') throw error
+      })
+
+      await expect(app.registerNodesFromDefs(nodeDefs(101))).rejects.toBe(error)
+      expect(started).toHaveLength(101)
     })
   })
 

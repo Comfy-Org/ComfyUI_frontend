@@ -495,6 +495,19 @@ describe('invokeExtensionsAsync', () => {
     )
   })
 
+  it('subscribes to a thenable once when another hook rejects', async () => {
+    const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
+    register(
+      { name: 'thenable', [HOOK]: () => ({ then }) },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    const results = await invoke()
+
+    expect(results).toEqual(['done', undefined])
+    expect(then).toHaveBeenCalledOnce()
+  })
+
   it('isolates a throwing getter', async () => {
     const after = vi.fn()
     const getterExt: TestExtension = { name: 'getter' }

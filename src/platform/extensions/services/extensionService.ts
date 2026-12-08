@@ -350,6 +350,7 @@ export const useExtensionService = () => {
         { args }
       )
 
+    const called: ComfyExtension[] = []
     const pending: unknown[] = []
     for (const ext of extensionStore.enabledExtensions) {
       try {
@@ -357,6 +358,7 @@ export const useExtensionService = () => {
         if (typeof fn !== 'function') continue
 
         if (method === 'setup') {
+          called.push(ext)
           pending.push(
             (async () => {
               legacyMenuCompat.setCurrentExtension(ext.name)
@@ -382,17 +384,21 @@ export const useExtensionService = () => {
           method,
           () => fn.call(ext, ...argsWithApp(method, args, app))
         )
-        pending.push(
-          isPromiseLike(result)
-            ? Promise.resolve(result).catch((error) => logError(ext, error))
-            : result
-        )
+        called.push(ext)
+        pending.push(isPromiseLike(result) ? Promise.resolve(result) : result)
       } catch (error) {
         logError(ext, error)
       }
     }
     try {
       return await Promise.all(pending)
+    } catch {
+      const outcomes = await Promise.allSettled(pending)
+      return outcomes.map((outcome, index) => {
+        if (outcome.status === 'fulfilled') return outcome.value
+        logError(called[index], outcome.reason)
+        return undefined
+      })
     } finally {
       graphLoadDispatch?.endDispatch()
     }
