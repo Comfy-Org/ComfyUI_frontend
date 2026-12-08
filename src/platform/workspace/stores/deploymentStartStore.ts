@@ -93,6 +93,20 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     else startAskedAt.set(deploymentId, askedBefore)
   }
 
+  function publishRefusal(deploymentId: string, err: unknown) {
+    const refused = refusalOf(err, {
+      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+    })
+    dispatch({ type: 'refused', deploymentId, ...refused })
+    if (
+      refused.reason === 'budget' &&
+      flags.billingNewUxEnabled &&
+      err instanceof WorkspaceApiError
+    ) {
+      void budgetRefused.trigger(err.response)
+    }
+  }
+
   async function start(deploymentId: string): Promise<void> {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
@@ -117,21 +131,8 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       } else {
         forgetStartAsk(deploymentId, askedBefore)
       }
-      if (outlivedItsWorkspace()) {
-        dispatch({ type: 'abandoned', deploymentId })
-        return
-      }
-      const refused = refusalOf(err, {
-        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
-      })
-      dispatch({ type: 'refused', deploymentId, ...refused })
-      if (
-        refused.reason === 'budget' &&
-        flags.billingNewUxEnabled &&
-        err instanceof WorkspaceApiError
-      ) {
-        void budgetRefused.trigger(err.response)
-      }
+      if (outlivedItsWorkspace()) dispatch({ type: 'abandoned', deploymentId })
+      else publishRefusal(deploymentId, err)
       return
     }
     if (outlivedItsWorkspace()) {
