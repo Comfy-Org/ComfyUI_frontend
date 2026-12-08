@@ -2002,7 +2002,11 @@ export class ComfyApp implements IComfyApp {
 
     if (!(workflow || prompt || parameters || templates)) {
       const nodeSource: NodeAddSource | undefined =
-        openSource === 'file_drop' ? 'file_drop' : undefined
+        openSource !== 'file_drop'
+          ? undefined
+          : options?.altHeld
+            ? 'file_drop_alt'
+            : 'file_drop'
       const mediaNodeTypes: Record<string, [string, typeof pasteImageNode]> = {
         image: ['LoadImage', pasteImageNode],
         audio: ['LoadAudio', pasteAudioNode],

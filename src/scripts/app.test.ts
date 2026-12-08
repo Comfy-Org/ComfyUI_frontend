@@ -8393,6 +8393,24 @@ describe('ComfyApp', () => {
       )
     })
 
+    it('tags a mesh node dropped with Alt held as file_drop_alt', async () => {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/model.glb')
+      vi.mocked(createNode).mockResolvedValue(
+        createMockNode({ type: 'Load3DAdvanced' })
+      )
+
+      await app.handleFile(createTestFile('model.glb', ''), 'file_drop', {
+        altHeld: true
+      })
+
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'Load3DAdvanced',
+        'file_drop_alt'
+      )
+    })
+
     it('should handle mesh model files by uploading and creating Load3DAdvanced node', async () => {
       vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
       vi.mocked(Load3dUtils.uploadFile).mockResolvedValue('3d/model.glb')
