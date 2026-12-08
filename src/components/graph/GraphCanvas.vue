@@ -22,7 +22,7 @@
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
-        :auto-full-resolution="fullResolutionNodes.has(nodeData.id)"
+        :auto-full-resolution="fullResolutionGrants.get(nodeData.id)"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -378,7 +378,7 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const fullResolutionNodes = useViewportPreview({
+const fullResolutionGrants = useViewportPreview({
   canvasElement: () => canvasRef.value,
   enabled: () =>
     shouldRenderVueNodes.value &&

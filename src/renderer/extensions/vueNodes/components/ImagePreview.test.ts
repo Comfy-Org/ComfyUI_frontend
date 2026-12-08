@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -164,7 +164,8 @@ describe('ImagePreview', () => {
     })
     const { unmount } = renderImagePreview({
       items: [outputItem('large.png')],
-      nodeId: toNodeId(7)
+      nodeId: toNodeId(7),
+      soleImage: true
     })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
@@ -184,11 +185,12 @@ describe('ImagePreview', () => {
       height: 1024
     })
     const items = [outputItem('known.png')]
-    const { rerender } = renderImagePreview({ items, nodeId: toNodeId(7) })
+    const props = { items, nodeId: toNodeId(7), soleImage: true }
+    const { rerender } = renderImagePreview(props)
     await vi.advanceTimersByTimeAsync(300)
     expect(store.nodeImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
 
-    await rerender({ items, nodeId: toNodeId(7), fullResolution: true })
+    await rerender({ ...props, fullResolution: viewUrl('known.png') })
     store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('known.png')]]))
 
     expect(await screen.findByTestId('main-image')).toHaveAttribute(
@@ -204,7 +206,8 @@ describe('ImagePreview', () => {
     store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('earlier.png')]]))
     renderImagePreview({
       items: [outputItem('known.png')],
-      nodeId: toNodeId(7)
+      nodeId: toNodeId(7),
+      soleImage: true
     })
     await vi.advanceTimersByTimeAsync(300)
     expect(store.getDisplayImage).not.toHaveBeenCalled()
@@ -231,7 +234,8 @@ describe('ImagePreview', () => {
     vi.mocked(store.peekDisplayImage).mockReturnValue(copy)
     renderImagePreview({
       items: [outputItem('fresh.png')],
-      nodeId: toNodeId(7)
+      nodeId: toNodeId(7),
+      soleImage: true
     })
     const image = await screen.findByTestId('main-image')
     await vi.waitFor(() =>
@@ -277,37 +281,62 @@ describe('ImagePreview', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('downscales every region of a node that shows two remembered in-budget images', async () => {
+  it('downscales a region of a node with several images without waiting for the budget', async () => {
     const store = useImagePreviewStore()
     store.rememberImageSize(viewUrl('first.png'), { width: 2048, height: 1024 })
-    store.rememberImageSize(viewUrl('second.png'), {
-      width: 2048,
-      height: 1024
-    })
     renderImagePreview({
       items: [outputItem('first.png')],
-      nodeId: toNodeId(7)
+      nodeId: toNodeId(7),
+      soleImage: false
     })
-    renderImagePreview({
-      items: [outputItem('second.png')],
-      nodeId: toNodeId(7)
-    })
-    await vi.advanceTimersByTimeAsync(300)
 
-    const registered = store.nodeImages.get(toNodeId(7))
-    assert.exists(registered)
-    store.markBudgetEvaluated(new Map([[toNodeId(7), registered.source]]))
-
-    await vi.waitFor(() => {
+    await vi.waitFor(() =>
       expect(store.getDisplayImage).toHaveBeenCalledWith(
         viewUrl('first.png'),
         1024
       )
-      expect(store.getDisplayImage).toHaveBeenCalledWith(
-        viewUrl('second.png'),
-        1024
-      )
+    )
+    expect(store.nodeImages.has(toNodeId(7))).toBe(false)
+  })
+
+  it('downscales a new image of a node granted full resolution for its previous image', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const store = useImagePreviewStore()
+    vi.mocked(store.getDisplayImage).mockImplementation(async (source) => ({
+      source,
+      blob: new Blob(['display pixels'])
+    }))
+    store.rememberImageSize(viewUrl('second.png'), {
+      width: 2048,
+      height: 1024
     })
+    const props = {
+      nodeId: toNodeId(7),
+      soleImage: true,
+      fullResolution: viewUrl('first.png')
+    }
+    const { rerender } = renderImagePreview({
+      ...props,
+      items: [outputItem('first.png')]
+    })
+    expect(await screen.findByTestId('main-image')).toHaveAttribute(
+      'src',
+      viewUrl('first.png')
+    )
+
+    await rerender({ ...props, items: [outputItem('second.png')] })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(screen.queryByTestId('main-image')?.getAttribute('src')).not.toBe(
+      viewUrl('second.png')
+    )
+
+    store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('second.png')]]))
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('main-image')).toHaveAttribute(
+        'src',
+        'blob:display-copy'
+      )
+    )
   })
 
   it('shows a loading skeleton instead of an unsourced image while the downscaled copy is pending', async () => {
@@ -984,10 +1013,14 @@ describe('ImagePreview', () => {
 
   describe('batch shrinking under the selected image', () => {
     it.for([
-      { mode: 'downscaled', downscale: true, fullResolution: false },
-      { mode: 'full-size setting', downscale: false, fullResolution: false },
+      { mode: 'downscaled', downscale: true, fullResolution: undefined },
+      {
+        mode: 'full-size setting',
+        downscale: false,
+        fullResolution: undefined
+      },
       { mode: 'full-resolution prop', downscale: true, fullResolution: true }
-    ])(
+    ] as const)(
       'keeps rendering when the selected image is dropped from the batch ($mode)',
       async ({ downscale, fullResolution }) => {
         useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =

@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 
 import {
   findViewportPreviewNode,
-  selectFullResolutionNodes
+  selectFullResolutionGrants
 } from './viewportPreview'
 
 const viewport = { left: 0, top: 0, right: 120, bottom: 80 }
@@ -64,6 +64,15 @@ it.for([
 
 const MP = 1024 * 1024
 
+function images(entries: [id: number, pixels: number][]) {
+  return new Map(
+    entries.map(
+      ([id, pixels]) =>
+        [toNodeId(id), { source: `/view?node=${id}`, pixels }] as const
+    )
+  )
+}
+
 it.for([
   {
     name: 'promotes every visible node whose images fit the budget',
@@ -97,7 +106,11 @@ it.for([
     pixels: [[2, 4 * MP]],
     expected: [2]
   }
-])('$name', ({ pixels, expected }) => {
+] satisfies {
+  name: string
+  pixels: [number, number][]
+  expected: number[]
+}[])('$name', ({ pixels, expected }) => {
   const nodes = [
     node(1, 0, 0, 20, 20),
     node(2, 20, 0, 60, 40),
@@ -105,24 +118,20 @@ it.for([
     node(4, 0, 40, 60, 80),
     node(5, 60, 40, 120, 80)
   ]
-  const imagePixels = new Map(
-    pixels.map(([id, value]) => [toNodeId(id), value] as const)
-  )
-  expect(selectFullResolutionNodes(nodes, viewport, imagePixels)).toEqual(
-    new Set(expected.map(toNodeId))
+  expect(selectFullResolutionGrants(nodes, viewport, images(pixels))).toEqual(
+    new Map(expected.map((id) => [toNodeId(id), `/view?node=${id}`]))
   )
 })
 
-it('counts a node that fills the viewport against the budget', () => {
-  const imagePixels = new Map([
-    [toNodeId(1), 30 * MP],
-    [toNodeId(2), 4 * MP]
-  ])
+it('grants the node that fills the viewport any image and counts it against the budget', () => {
   expect(
-    selectFullResolutionNodes(
+    selectFullResolutionGrants(
       [node(1, 0, 0, 120, 70), node(2, 0, 70, 40, 80)],
       viewport,
-      imagePixels
+      images([
+        [1, 30 * MP],
+        [2, 4 * MP]
+      ])
     )
-  ).toEqual(new Set([toNodeId(1)]))
+  ).toEqual(new Map([[toNodeId(1), true]]))
 })

@@ -1,6 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { watchDebounced } from '@vueuse/core'
+import { isEqual } from 'es-toolkit'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import {
@@ -19,7 +20,9 @@ import { useTransformState } from '@/renderer/core/layout/transform/useTransform
 
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 
-import { selectFullResolutionNodes } from './viewportPreview'
+import { selectFullResolutionGrants } from './viewportPreview'
+
+const NO_GRANTS: ReadonlyMap<NodeId, true | string> = new Map()
 
 export function useViewportPreview({
   canvasElement,
@@ -41,7 +44,7 @@ export function useViewportPreview({
   )
   const preview = shallowRef<{
     graph: typeof canvasStore.currentGraph
-    ids: ReadonlySet<NodeId>
+    grants: ReadonlyMap<NodeId, true | string>
     evaluated: ReadonlyMap<NodeId, string>
   }>()
 
@@ -98,22 +101,23 @@ export function useViewportPreview({
           ]
         })
       ).reverse()
+      const images = new Map(nodeImages)
+      const grants = selectFullResolutionGrants(
+        frontToBack,
+        {
+          left: topLeft.x,
+          top: topLeft.y,
+          right: bottomRight.x,
+          bottom: bottomRight.y
+        },
+        images
+      )
+      const previous = preview.value?.grants
       preview.value = {
         graph,
-        ids: selectFullResolutionNodes(
-          frontToBack,
-          {
-            left: topLeft.x,
-            top: topLeft.y,
-            right: bottomRight.x,
-            bottom: bottomRight.y
-          },
-          new Map(
-            [...nodeImages].map(([id, { pixels }]) => [id, pixels] as const)
-          )
-        ),
+        grants: previous && isEqual(previous, grants) ? previous : grants,
         evaluated: new Map(
-          [...nodeImages].map(([id, { source }]) => [id, source] as const)
+          [...images].map(([id, { source }]) => [id, source] as const)
         )
       }
     },
@@ -129,7 +133,7 @@ export function useViewportPreview({
 
   return computed(() =>
     enabled() && preview.value?.graph === canvasStore.currentGraph
-      ? preview.value.ids
-      : new Set<NodeId>()
+      ? preview.value.grants
+      : NO_GRANTS
   )
 }

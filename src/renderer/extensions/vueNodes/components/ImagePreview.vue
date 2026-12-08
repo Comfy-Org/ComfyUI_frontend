@@ -309,14 +309,12 @@ const PRELOAD_MIN_SCALE = 1
 interface ImagePreviewProps {
   readonly items: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
-  readonly fullResolution?: boolean
+  readonly fullResolution?: true | string
+  readonly soleImage?: boolean
 }
 
-const {
-  items,
-  nodeId,
-  fullResolution = false
-} = defineProps<ImagePreviewProps>()
+const { items, nodeId, fullResolution, soleImage } =
+  defineProps<ImagePreviewProps>()
 
 const { t } = useI18n()
 const maskEditor = useMaskEditor()
@@ -383,12 +381,14 @@ const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>
   settingStore.get('Comfy.Node.DownscaleImagePreviews')
 )
-const showFullResolution = computed(
-  () => !downscaleEnabled.value || (fullResolution && !hasMultipleImages.value)
-)
-
 const currentImageUrl = computed(
   () => displayUrls.value[currentIndex.value] ?? ''
+)
+const showFullResolution = computed(
+  () =>
+    !downscaleEnabled.value ||
+    (!hasMultipleImages.value &&
+      (fullResolution === true || fullResolution === currentImageUrl.value))
 )
 const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
 const loadedOriginal = ref<string>()
@@ -398,7 +398,8 @@ const awaitingOriginal = computed(
 )
 const downscalablePixels = computed(() => {
   const size = imageSizeOf(currentImageUrl.value)
-  if (hasMultipleImages.value || isHdr.value || !size) return undefined
+  if (!soleImage || hasMultipleImages.value || isHdr.value || !size)
+    return undefined
   return Math.max(size.width, size.height) > DISPLAY_MAX_EDGE
     ? size.width * size.height
     : undefined
@@ -407,11 +408,7 @@ const awaitingBudget = computed(() => {
   const pixels = downscalablePixels.value
   if (nodeId === undefined || pixels === undefined || !fitsImageBudget(pixels))
     return false
-  const registered = imagePreviewStore.nodeImages.get(nodeId)?.source
-  return (
-    (registered === undefined || registered === currentImageUrl.value) &&
-    imagePreviewStore.budgetEvaluated.get(nodeId) !== currentImageUrl.value
-  )
+  return imagePreviewStore.budgetEvaluated.get(nodeId) !== currentImageUrl.value
 })
 let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
