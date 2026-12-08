@@ -172,7 +172,7 @@ test.describe('Node library sidebar V2', () => {
       .toBe(1)
   })
 
-  test.describe('Bookmark button scrollbar overlap', () => {
+  test.describe('Bookmarks', () => {
     test.use({ initialSettings: { 'Comfy.NodeLibrary.Bookmarks.V2': [] } })
 
     test('Bookmark button is not clipped by the scroll container', async ({
