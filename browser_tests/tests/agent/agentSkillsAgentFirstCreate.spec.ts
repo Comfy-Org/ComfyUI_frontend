@@ -23,13 +23,28 @@ test.describe(
       await openSkillsScreen()
 
       await expect(
-        agentPanel.root.getByText(enMessages.agent.noSkillsYet, { exact: true })
-      ).toBeVisible()
-      await expect(
-        agentPanel.root.getByText(enMessages.agent.noSkillsHint, {
+        agentPanel.root.getByText(enMessages.agent.skillsEmptyTitle, {
           exact: true
         })
       ).toBeVisible()
+      const emptyBodyText = enMessages.agent.skillsEmptyBody.replace(
+        '{phrase}',
+        enMessages.agent.skillsEmptyPhrase
+      )
+      await expect(
+        agentPanel.root.getByText(emptyBodyText, { exact: true })
+      ).toBeVisible()
+      await expect(
+        agentPanel.root.getByText(enMessages.agent.skillsEmptyPhrase, {
+          exact: true
+        })
+      ).toBeVisible()
+      await expect(
+        agentPanel.root.getByRole('heading', {
+          name: enMessages.agent.yourSkills,
+          exact: true
+        })
+      ).toHaveCount(0)
 
       const createButton = agentPanel.root.getByRole('button', {
         name: enMessages.agent.createWithAgent,
@@ -74,11 +89,18 @@ test.describe(
         await openSkillsScreen()
 
         await expect(
+          agentPanel.root.getByRole('heading', {
+            name: enMessages.agent.yourSkills,
+            exact: true
+          })
+        ).toBeVisible()
+        await expect(
           agentPanel.root.getByRole('button', {
             name: EXISTING_SKILL.name,
             exact: true
           })
         ).toBeVisible()
+        await expect(agentPanel.root.getByText(/\bbytes\b/i)).toHaveCount(0)
 
         const createButton = agentPanel.root.getByRole('button', {
           name: enMessages.agent.createWithAgent,

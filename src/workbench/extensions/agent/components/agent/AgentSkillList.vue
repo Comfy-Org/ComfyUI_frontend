@@ -181,21 +181,26 @@ onMounted(async () => {
       </div>
       <div
         v-else-if="status === 'empty'"
-        class="flex flex-col items-center gap-3 px-2 py-8 text-center"
+        class="flex flex-col items-center px-5 pt-9 pb-2 text-center"
       >
-        <div class="flex flex-col gap-1">
-          <p class="m-0 text-sm text-foreground">
-            {{ t(SKILL_CATALOG_STATUS_LABELS.empty) }}
-          </p>
-          <p class="m-0 text-xs text-muted-foreground">
-            {{ t('agent.noSkillsHint') }}
-          </p>
-        </div>
+        <p class="m-0 text-[15px] font-medium text-foreground">
+          {{ t('agent.skillsEmptyTitle') }}
+        </p>
+        <i18n-t
+          keypath="agent.skillsEmptyBody"
+          tag="p"
+          class="m-0 mt-2 max-w-[300px] text-xs leading-normal text-muted-foreground"
+        >
+          <template #phrase>
+            <i>{{ t('agent.skillsEmptyPhrase') }}</i>
+          </template>
+        </i18n-t>
         <Button
           :id="createButtonId"
           type="button"
           variant="primary"
           size="sm"
+          class="mt-[18px]"
           :disabled="!canCreate"
           @click="emit('createWithAgent')"
         >

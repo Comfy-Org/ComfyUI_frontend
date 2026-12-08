@@ -267,7 +267,9 @@ describe('AgentSkillList row actions', () => {
 
       await confirmDeletion()
 
-      expect(await screen.findByText('No skills yet')).toBeVisible()
+      expect(
+        await screen.findByText('Teach the agent how you work')
+      ).toBeVisible()
       expect(screen.queryByRole('listitem')).toBeNull()
       await waitFor(() =>
         expect(

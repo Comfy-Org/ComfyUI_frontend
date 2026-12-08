@@ -88,6 +88,7 @@ describe('AgentSkillList', () => {
     expect(rows[1]).toHaveTextContent(/^portrait/)
     expect(within(rows[1]).getByText('Compose a portrait')).toBeVisible()
     expect(within(rows[1]).queryByText(/\bbytes\b/i)).toBeNull()
+    expect(screen.queryByText(/save this as a skill/i)).toBeNull()
   })
 
   it('says it is loading, never that there are no skills, until the first listing arrives', async () => {
@@ -96,7 +97,7 @@ describe('AgentSkillList', () => {
     mount()
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading skills')
-    expect(screen.queryByText('No skills yet')).toBeNull()
+    expect(screen.queryByText('Teach the agent how you work')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(screen.queryByRole('listitem')).toBeNull()
 
@@ -139,16 +140,24 @@ describe('AgentSkillList', () => {
     const skills = seedCatalog([])
     mount()
 
-    expect(screen.getByText('No skills yet')).toBeVisible()
+    expect(screen.getByText('Teach the agent how you work')).toBeVisible()
+    const phrase = screen.getByText('"save this as a skill"')
+    expect(phrase).toBeVisible()
+    expect(phrase.tagName).toBe('I')
     expect(
-      screen.getByText('Ask the agent to save a routine you repeat as a skill.')
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            'Skills are instructions the agent loads when they fit what you ask. Make one here, or say "save this as a skill" in any chat.'
+      )
     ).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
 
     resolve([])
     await waitFor(() => expect(skills.loading).toBe(false))
 
-    expect(screen.getByText('No skills yet')).toBeVisible()
+    expect(screen.getByText('Teach the agent how you work')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
   })
@@ -163,7 +172,7 @@ describe('AgentSkillList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load skills. Try again.'
     )
-    expect(screen.queryByText('No skills yet')).toBeNull()
+    expect(screen.queryByText('Teach the agent how you work')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
 
     vi.mocked(listSkillPacks).mockResolvedValueOnce([PORTRAIT])
@@ -187,7 +196,7 @@ describe('AgentSkillList', () => {
       'Could not load skills. Try again.'
     )
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
-    expect(screen.queryByText('No skills yet')).toBeNull()
+    expect(screen.queryByText('Teach the agent how you work')).toBeNull()
   })
 
   it('keeps the cached skills when a refresh 404s', async () => {
