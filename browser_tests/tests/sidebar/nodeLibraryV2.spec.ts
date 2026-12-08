@@ -225,20 +225,15 @@ test.describe('Node library sidebar V2', () => {
       const tab = comfyPage.menu.nodeLibraryTabV2
 
       await tab.searchInput.fill('KSampler')
-      const node = tab.getNode('KSampler (Advanced)')
-      await expect(node).toBeVisible()
+      const entry = tab.getNode('KSampler (Advanced)')
+      await expect(entry).toBeVisible()
+      await expect(tab.getBookmarkedNode('KSampler (Advanced)')).toBeHidden()
 
-      await node.hover()
-      const bookmarkButton = node.getByRole('button', { name: 'Bookmark' })
+      await entry.hover()
+      const bookmarkButton = entry.getByRole('button', { name: 'Bookmark' })
       await bookmarkButton.click()
 
-      await expect
-        .poll(() =>
-          comfyPage.settings.getPersistedSetting<string[]>(
-            'Comfy.NodeLibrary.Bookmarks.V2'
-          )
-        )
-        .toContain('KSamplerAdvanced')
+      await expect(tab.getBookmarkedNode('KSampler (Advanced)')).toBeVisible()
     })
 
     test('Bookmark button is clickable after search populates many results', async ({
@@ -249,13 +244,15 @@ test.describe('Node library sidebar V2', () => {
       await tab.searchInput.fill('e')
       await tab.searchInput.press('Enter')
 
-      const firstResult = tab.sidebarContent
+      const firstResult = tab
+        .getSection('Comfy Nodes')
         .getByRole('treeitem')
         .filter({
           has: comfyPage.page.getByRole('button', { name: 'Bookmark' })
         })
         .first()
       await expect(firstResult).toBeVisible()
+      await expect(tab.bookmarksSection.getByRole('treeitem')).toHaveCount(0)
 
       await firstResult.hover()
       const bookmarkButton = firstResult.getByRole('button', {
@@ -263,13 +260,7 @@ test.describe('Node library sidebar V2', () => {
       })
       await bookmarkButton.click()
 
-      await expect
-        .poll(() =>
-          comfyPage.settings
-            .getPersistedSetting<string[]>('Comfy.NodeLibrary.Bookmarks.V2')
-            .then((bookmarks) => bookmarks?.length ?? 0)
-        )
-        .toBeGreaterThan(0)
+      await expect(tab.bookmarksSection.getByRole('treeitem')).toHaveCount(1)
     })
   })
 })
