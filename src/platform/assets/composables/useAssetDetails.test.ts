@@ -162,7 +162,7 @@ describe('useAssetDetails', () => {
       const details = useAssetDetails([a, b, c])
       details.open(b)
 
-      details.leave()
+      details.leave(b)
 
       expect(details.asset.value).toBe(c)
     })
@@ -171,7 +171,7 @@ describe('useAssetDetails', () => {
       const details = useAssetDetails([a, b, c])
       details.open(c)
 
-      details.leave()
+      details.leave(c)
 
       expect(details.asset.value).toBe(b)
     })
@@ -180,9 +180,22 @@ describe('useAssetDetails', () => {
       const details = useAssetDetails([a])
       details.open(a)
 
-      details.leave()
+      details.leave(a)
 
       expect(details.asset.value).toBeUndefined()
+    })
+
+    it('stays on the asset already shown in its place', async () => {
+      const assets = shallowRef([a, b, c])
+      const details = useAssetDetails(assets)
+      details.open(b)
+      await nextTick()
+      assets.value = [a, c]
+      await nextTick()
+
+      details.leave(b)
+
+      expect(details.asset.value).toBe(c)
     })
 
     it('moves on once a reload that already emptied the list is back', async () => {
@@ -192,7 +205,7 @@ describe('useAssetDetails', () => {
       assets.value = []
       await nextTick()
 
-      details.leave()
+      details.leave(b)
       assets.value = [a, c]
       await nextTick()
 

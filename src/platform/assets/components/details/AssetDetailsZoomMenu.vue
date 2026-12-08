@@ -64,7 +64,12 @@ const reserved = computed(() => [
   t('assetDetails.fit'),
   percent.value.format(MAX_IMAGE_ZOOM)
 ])
-const choice = computed(() => (scale === null ? 'fit' : String(scale)))
+const choice = computed(() => {
+  if (scale === null) return 'fit'
+  const shown = percent.value.format(scale)
+  const level = ZOOM_LEVELS.find((each) => percent.value.format(each) === shown)
+  return String(level ?? scale)
+})
 const options = computed(() => [
   { value: 'fit', label: t('assetDetails.fit') },
   ...ZOOM_LEVELS.map((level) => ({

@@ -506,8 +506,12 @@ const canDeleteOpenAsset = computed(() => {
 
 async function deleteFromDetails(asset: AssetItem) {
   if (!(await deleteAssets(asset))) return
-  assetDetails.leave()
-  await refreshAssets()
+  assetDetails.leave(asset)
+  await currentAssets.value.invalidate([])
+  const droppedFromList =
+    !isInFolderView.value &&
+    !mediaAssets.value.some((item) => item.id === asset.id)
+  if (!droppedFromList) await refreshAssets()
 }
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {

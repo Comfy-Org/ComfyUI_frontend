@@ -180,10 +180,10 @@ async function openAsWorkflow() {
   if (await openWorkflow(asset)) emit('leave')
 }
 
-/** Core writes UTC times without a zone; a bare time would be read as local. */
 const createdAt = computed(() => {
   const value = asset.created_at
-  const time = Date.parse(HAS_TIME_ZONE.test(value) ? value : `${value}Z`)
+  const asUtc = HAS_TIME_ZONE.test(value) ? value : `${value}Z`
+  const time = Date.parse(asUtc)
   return Number.isNaN(time) ? undefined : time
 })
 
