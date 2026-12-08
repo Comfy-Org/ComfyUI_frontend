@@ -3,7 +3,7 @@
     <FocusScope as-child :trapped="!dialogOpen" loop>
       <div
         ref="screenRef"
-        class="fixed inset-0 z-1600 flex overflow-y-auto bg-base-background focus:outline-none"
+        class="fixed inset-0 z-onboarding flex overflow-y-auto bg-background focus:outline-none"
         role="dialog"
         :aria-modal="!dialogOpen"
         :aria-label="t('gettingStarted.title')"
@@ -11,27 +11,25 @@
         @keydown.escape.capture.prevent="dismissGettingStarted('escape')"
       >
         <div class="m-auto flex w-full flex-col items-center gap-8 px-8 py-16">
-          <div class="flex flex-col items-center gap-3">
-            <h1
-              class="m-0 text-center text-4xl/11 font-medium text-base-foreground"
-            >
+          <div class="flex flex-col items-center gap-3 text-center">
+            <h1 class="m-0 text-4xl/11 font-medium">
               {{ t('gettingStarted.title') }}
             </h1>
-            <p class="m-0 text-center text-base/5 text-muted-foreground">
+            <p class="m-0 text-base/5 text-muted-foreground">
               {{ t('gettingStarted.subtitle') }}
             </p>
           </div>
 
           <TabList
             v-model="activeTab"
-            class="w-auto gap-1 rounded-full border border-border-subtle p-0.5"
+            class="w-auto gap-1 rounded-full border border-border/50 p-0.5"
             :aria-label="t('gettingStarted.tabsLabel')"
           >
             <Tab
               v-for="tab in tabs"
               :key="tab.value"
               :value="tab.value"
-              class="gap-2.5 rounded-full px-3 text-xs font-medium text-base-foreground hover:opacity-100 data-[state=active]:bg-tertiary-background data-[state=inactive]:opacity-70"
+              class="gap-2.5 rounded-full px-3 text-xs font-medium text-foreground hover:opacity-100 data-[state=active]:bg-muted data-[state=inactive]:opacity-70"
             >
               <i :class="cn(tab.icon, 'size-3.5')" aria-hidden="true" />
               {{ t(tab.labelKey) }}
@@ -49,7 +47,7 @@
                 v-if="tab.value === 'templates'"
                 class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4"
               >
-                <template v-if="templatesStore.isLoaded">
+                <template v-if="showCards">
                   <GettingStartedTemplateCard
                     v-for="template in cards"
                     :key="template.name"
@@ -127,17 +125,16 @@ import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import Tab from '@/components/tab/Tab.vue'
-import TabList from '@/components/tab/TabList.vue'
-import TabPanel from '@/components/tab/TabPanel.vue'
-import Button from '@/components/ui/button/Button.vue'
+import Tab from '@comfyorg/design-system/tab/Tab'
+import TabList from '@comfyorg/design-system/tab/TabList'
+import TabPanel from '@comfyorg/design-system/tab/TabPanel'
+import Button from '@comfyorg/design-system/button/Button'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import GettingStartedCard from './GettingStartedCard.vue'
 import GettingStartedTemplateCard from './GettingStartedTemplateCard.vue'
-import { useFirstRunTourController } from '../tour/useFirstRunTourController'
 import { useFirstRunEntry } from './firstRunEntry'
 import type { TutorialCard } from './tutorialCards'
 import {
@@ -164,12 +161,10 @@ const tabs = [
 
 const { t } = useI18n()
 
-const { dismissGettingStarted } = useFirstRunEntry()
-const { beginTour } = useFirstRunTourController()
+const { dismissGettingStarted, dismissIntoFirstRunTour } = useFirstRunEntry()
 const templatesStore = useWorkflowTemplatesStore()
 const dialogStore = useDialogStore()
 
-/** The dialog layer starts at z-1700; sitting below it and releasing the trap keeps any dialog (desktop sign-in approval, invite links) reachable. */
 const dialogOpen = computed(() => dialogStore.dialogStack.length > 0)
 const { loadWorkflowTemplate, getTemplateThumbnailUrl, loadingTemplateId } =
   useTemplateWorkflows()
@@ -177,6 +172,7 @@ const { loadWorkflowTemplate, getTemplateThumbnailUrl, loadingTemplateId } =
 const activeTab = ref<TabValue>('templates')
 const failedTemplateId = ref<string | null>(null)
 const catalogFailed = ref(false)
+const resolvingCards = ref(false)
 
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
@@ -193,7 +189,8 @@ const cards = computed(() =>
       [
         ...resolveTemplates(CURATED_TEMPLATE_IDS),
         ...resolveTemplates(FALLBACK_TEMPLATE_IDS),
-        ...templatesStore.enhancedTemplates
+        ...templatesStore.enhancedTemplates,
+        ...templatesStore.catalogTemplateList
       ],
       (template) => template.name
     ),
@@ -201,15 +198,36 @@ const cards = computed(() =>
   )
 )
 
+const showCards = computed(
+  () =>
+    templatesStore.isLoaded && (cards.value.length > 0 || !resolvingCards.value)
+)
+
+async function resolveCards() {
+  resolvingCards.value = true
+  try {
+    await templatesStore.resolveTemplatesByName([
+      ...CURATED_TEMPLATE_IDS,
+      ...FALLBACK_TEMPLATE_IDS
+    ])
+    if (cards.value.length < CURATED_TEMPLATE_IDS.length)
+      await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
+  } finally {
+    resolvingCards.value = false
+  }
+}
+
 async function loadCatalog() {
   catalogFailed.value = false
+  resolvingCards.value = true
   await templatesStore.loadWorkflowTemplates()
+  await resolveCards()
   catalogFailed.value = !templatesStore.isLoaded
 }
 
 // Nothing else loads the catalog on this path, so load it (and take focus) on open.
 onMounted(() => {
-  if (!templatesStore.isLoaded) void loadCatalog()
+  void (templatesStore.isLoaded ? resolveCards() : loadCatalog())
   void nextTick(() => {
     if (!dialogOpen.value) screenRef.value?.focus()
   })
@@ -236,9 +254,8 @@ async function onSelectTemplate(id: string) {
 
   const result = await loadWorkflowTemplate(id, 'default')
   if (result === 'loaded') {
-    await dismissGettingStarted('template_selected')
     try {
-      await beginTour(id)
+      await dismissIntoFirstRunTour(id)
     } catch (error) {
       console.error('first-run tour failed to start', error)
     }

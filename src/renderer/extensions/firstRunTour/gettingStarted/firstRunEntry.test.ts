@@ -1,19 +1,19 @@
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAuthStore } from '@/stores/authStore'
-import { useCommandStore } from '@/stores/commandStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as VueUse from '@vueuse/core'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import { useSubscription } from '@/platform/cloud/subscription/composables/useSubscription'
+import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import {
   isFirstRunReplayRequested,
   requestOnboardingReplay
 } from '@/platform/onboarding/onboardingReplay'
-import { reportError } from '@/platform/telemetry/reportError'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 
@@ -23,7 +23,7 @@ const mocks = vi.hoisted<{
   subscriptionEnabled: boolean
   isNewUser: boolean | null
   beginTour: ReturnType<typeof vi.fn>
-  trackFirstRunScreenDismissed: ReturnType<typeof vi.fn>
+  cancelPendingStart: ReturnType<typeof vi.fn>
 }>(() => ({
   isCloud: true,
   isDesktopWidth: true,
@@ -31,21 +31,21 @@ const mocks = vi.hoisted<{
   isNewUser: true,
 
   beginTour: vi.fn(),
-  trackFirstRunScreenDismissed: vi.fn()
+  cancelPendingStart: vi.fn(async () => {})
 }))
 
 const sharedComposable = vi.hoisted(() => {
-  let reset = () => {}
+  const resets: (() => void)[] = []
 
   function create<T>(composable: () => T): () => T {
     let result: T | undefined
-    reset = () => {
+    resets.push(() => {
       result = undefined
-    }
+    })
     return () => (result ??= composable())
   }
 
-  return { create, reset: () => reset() }
+  return { create, reset: () => resets.forEach((reset) => reset()) }
 })
 
 const OWNER_ID = 'account-a'
@@ -61,25 +61,23 @@ vi.mocked(VueUse.createSharedComposable).mockImplementation(
   sharedComposable.create
 )
 
-vi.mock(import('@/platform/cloud/subscription/composables/useSubscription'))
+vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
 vi.mock<unknown>(import('@/services/useNewUserService'), () => ({
   useNewUserService: () => ({ isNewUser: () => mocks.isNewUser })
 }))
 
-vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/auth/firebaseIdentity'), { spy: true })
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
-  reportError: vi.fn()
-}))
-vi.mock<unknown>(import('@/platform/telemetry'), () => ({
-  useTelemetry: () => ({
-    trackFirstRunScreenDismissed: mocks.trackFirstRunScreenDismissed
+vi.mock(import('@comfyorg/telemetry'))
+vi.mock<unknown>(
+  import('@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'),
+  () => ({
+    useFirstRunTourController: () => ({
+      beginTour: mocks.beginTour,
+      cancelPendingStart: mocks.cancelPendingStart
+    })
   })
-}))
-vi.mock<unknown>(import('../tour/useFirstRunTourController'), () => ({
-  useFirstRunTourController: () => ({ beginTour: mocks.beginTour })
-}))
+)
 
 const { useFirstRunEntry } = await import('./firstRunEntry')
 
@@ -106,10 +104,10 @@ describe('useFirstRunEntry', () => {
     vi.mocked(firebaseIdentity.onUserChanged).mockReturnValue(() => undefined)
     vi.mocked(firebaseIdentity.onTokenChanged).mockReturnValue(() => undefined)
     Object.assign(useAuthStore(), { userId: OWNER_ID })
-    vi.mocked(useFeatureFlags().flags).onboardingTourEnabled = true
     useSettingStore().settingValues = {}
     vi.mocked(useSettingStore().set).mockImplementation(async (key, value) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
+      return { status: 'saved' }
     })
     sharedComposable.reset()
     mocks.beginTour.mockResolvedValue(true)
@@ -123,62 +121,10 @@ describe('useFirstRunEntry', () => {
   const transientDisqualifiers = [
     ['below the md breakpoint', () => void (mocks.isDesktopWidth = false)],
     ['subscription disabled', () => void (mocks.subscriptionEnabled = false)],
-    ['new-user state undetermined', () => void (mocks.isNewUser = null)],
-    [
-      'the tour flag off',
-      () => {
-        vi.mocked(useFeatureFlags().flags).onboardingTourEnabled = false
-      }
-    ]
+    ['new-user state undetermined', () => void (mocks.isNewUser = null)]
   ] as const
 
   describe('what the boot reports to surfaces that must yield to it', () => {
-    it('records that Getting Started took the screen', async () => {
-      const entry = useFirstRunEntry()
-
-      await entry.handleStartupOutcome('fresh')
-
-      expect(entry.firstRunTookScreen.value).toBe(true)
-    })
-
-    it('records that a url-intent tour took the screen', async () => {
-      const entry = useFirstRunEntry()
-
-      await entry.handleStartupOutcome('url-intent')
-      await entry.handleUrlWorkflow('url-intent', 'image_z_image_turbo')
-
-      expect(entry.firstRunTookScreen.value).toBe(true)
-    })
-
-    it.for([
-      {
-        label: 'restored work',
-        boot: async (entry: FirstRunEntry) =>
-          entry.handleStartupOutcome('restored')
-      },
-      {
-        label: 'a boot that only deferred',
-        boot: async (entry: FirstRunEntry) => {
-          mocks.isDesktopWidth = false
-          await entry.handleStartupOutcome('fresh')
-        }
-      },
-      {
-        label: 'a url-intent boot whose tour did not start',
-        boot: async (entry: FirstRunEntry) => {
-          mocks.beginTour.mockResolvedValue(false)
-          await entry.handleStartupOutcome('url-intent')
-          await entry.handleUrlWorkflow('url-intent', 'image_z_image_turbo')
-        }
-      }
-    ])('reports no first-run screen for $label', async ({ boot }) => {
-      const entry = useFirstRunEntry()
-
-      await boot(entry)
-
-      expect(entry.firstRunTookScreen.value).toBe(false)
-    })
-
     it('settles a url-intent boot only once the url stage has run', async () => {
       const entry = useFirstRunEntry()
       let decided: boolean | undefined
@@ -257,12 +203,10 @@ describe('useFirstRunEntry', () => {
       )
       await new Promise((resolve) => setTimeout(resolve))
       expect(decided).toBeUndefined()
-      expect(entry.firstRunTookScreen.value).toBe(false)
 
       start(true)
       await urlStage
       await vi.waitFor(() => expect(decided).toBe(true))
-      expect(entry.firstRunTookScreen.value).toBe(true)
     })
 
     it('settles the startup decision even when the tour fails to start', async () => {
@@ -275,11 +219,10 @@ describe('useFirstRunEntry', () => {
       ).rejects.toThrow('offline')
 
       await expect(entry.whenStartupDecided()).resolves.toBe(true)
-      expect(entry.firstRunTookScreen.value).toBe(false)
     })
 
     it('gives up with false only once the grace period has fully passed', async () => {
-      vi.useFakeTimers()
+      vi.useFakeTimers({ shouldAdvanceTime: false })
       try {
         const entry = useFirstRunEntry()
         let decided: boolean | undefined
@@ -536,13 +479,7 @@ describe('useFirstRunEntry', () => {
     const cannotServe = [
       ['not on cloud', () => void (mocks.isCloud = false)],
       ['subscription disabled', () => void (mocks.subscriptionEnabled = false)],
-      ['below the md breakpoint', () => void (mocks.isDesktopWidth = false)],
-      [
-        'the tour flag off',
-        () => {
-          vi.mocked(useFeatureFlags().flags).onboardingTourEnabled = false
-        }
-      ]
+      ['below the md breakpoint', () => void (mocks.isDesktopWidth = false)]
     ] as const
 
     it.for(cannotServe)(
@@ -601,7 +538,6 @@ describe('useFirstRunEntry', () => {
       Object.assign(useAuthStore(), { userId: 'account-b' })
 
       expect(entry.gettingStartedVisible.value).toBe(false)
-      expect(entry.firstRunTookScreen.value).toBe(false)
     })
   })
 
@@ -800,36 +736,264 @@ describe('useFirstRunEntry', () => {
     await entry.dismissGettingStarted('start_blank')
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      surface: 'platform',
       errorType: 'failure_writing_tutorial_completed_setting',
       level: 'warning'
     })
   })
+
+  describe('telling the Agent whether this launch is a local first run', () => {
+    beforeEach(() => {
+      mocks.isCloud = false
+    })
+
+    it.for(['fresh', 'url-intent'] as const)(
+      'marks a %s local launch of a user who has not finished the tutorial',
+      async (outcome) => {
+        const entry = useFirstRunEntry()
+        expect(entry.isLocalFirstRun.value).toBe(false)
+
+        await entry.handleStartupOutcome(outcome)
+
+        expect(entry.isLocalFirstRun.value).toBe(true)
+      }
+    )
+
+    it('captures the first run before the tutorial flag is written', async () => {
+      const entry = useFirstRunEntry()
+      let captured: boolean | undefined
+      vi.mocked(useSettingStore().set).mockImplementation(
+        async (key, value) => {
+          captured = entry.isLocalFirstRun.value
+          Object.assign(useSettingStore().settingValues, { [key]: value })
+          return { status: 'saved' }
+        }
+      )
+
+      await entry.handleStartupOutcome('fresh')
+
+      expect(
+        useSettingStore().settingValues['Comfy.TutorialCompleted'],
+        'the templates branch spends the flag during this launch'
+      ).toBe(true)
+      expect(
+        captured,
+        'a read after the write would see a completed tutorial'
+      ).toBe(true)
+    })
+
+    it('does not mark a launch that restored work', async () => {
+      const entry = useFirstRunEntry()
+
+      await entry.handleStartupOutcome('restored')
+
+      expect(entry.isLocalFirstRun.value).toBe(false)
+    })
+
+    it('does not mark a user who already finished the tutorial', async () => {
+      useSettingStore().settingValues['Comfy.TutorialCompleted'] = true
+      const entry = useFirstRunEntry()
+
+      await entry.handleStartupOutcome('fresh')
+
+      expect(entry.isLocalFirstRun.value).toBe(false)
+    })
+
+    it('never marks a cloud launch, which has its own first-run screen', async () => {
+      mocks.isCloud = true
+      const entry = useFirstRunEntry()
+
+      await entry.handleStartupOutcome('fresh')
+
+      expect(entry.isLocalFirstRun.value).toBe(false)
+    })
+  })
+
+  describe('handing the screen over to the first-run tour', () => {
+    it('hides the screen before it asks for the tour', async () => {
+      const entry = useFirstRunEntry()
+      mocks.beginTour.mockImplementation(async () => {
+        expect(entry.gettingStartedVisible.value).toBe(false)
+        return true
+      })
+      await entry.handleStartupOutcome('fresh')
+
+      await entry.dismissIntoFirstRunTour('image_z_image_turbo')
+
+      expect(mocks.beginTour).toHaveBeenCalledOnce()
+    })
+
+    it('holds the screen across the handoff, from the dismissal until the tour opens', async () => {
+      let finishTour: ((started: boolean) => void) | undefined
+      mocks.beginTour.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishTour = resolve
+          })
+      )
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      const handoff = entry.dismissIntoFirstRunTour('image_z_image_turbo')
+      await vi.waitFor(() => expect(finishTour).toBeTypeOf('function'))
+
+      expect(entry.gettingStartedVisible.value).toBe(false)
+      expect(entry.firstRunHoldsScreen.value).toBe(true)
+
+      assert.exists(finishTour)
+      finishTour(true)
+      await handoff
+      expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+
+    it('releases the screen when the handoff produces no tour', async () => {
+      const entry = useFirstRunEntry()
+      mocks.beginTour.mockResolvedValue(false)
+      await entry.handleStartupOutcome('fresh')
+
+      await entry.dismissIntoFirstRunTour('image_z_image_turbo')
+
+      expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+
+    it('releases the screen when the tour throws', async () => {
+      const entry = useFirstRunEntry()
+      mocks.beginTour.mockRejectedValue(new Error('tour unavailable'))
+      await entry.handleStartupOutcome('fresh')
+
+      await expect(
+        entry.dismissIntoFirstRunTour('image_z_image_turbo')
+      ).rejects.toThrow('tour unavailable')
+
+      expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+
+    it('cancels a deferred handoff across an account round trip', async () => {
+      let finishDismissal: (() => void) | undefined
+      vi.mocked(useSettingStore().set).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishDismissal = () => resolve({ status: 'saved' })
+          })
+      )
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      const handoff = entry.dismissIntoFirstRunTour('image_z_image_turbo')
+      await vi.waitFor(() => expect(finishDismissal).toBeTypeOf('function'))
+      Object.assign(useAuthStore(), { userId: 'account-b' })
+      Object.assign(useAuthStore(), { userId: 'account-a' })
+      assert.exists(finishDismissal)
+      finishDismissal()
+      await handoff
+
+      expect(mocks.beginTour).not.toHaveBeenCalled()
+    })
+
+    it('releases a pending handoff hold at the account boundary', async () => {
+      let finishTour: ((started: boolean) => void) | undefined
+      mocks.beginTour.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishTour = resolve
+          })
+      )
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      const handoff = entry.dismissIntoFirstRunTour('image_z_image_turbo')
+      await vi.waitFor(() => expect(mocks.beginTour).toHaveBeenCalled())
+      expect(entry.firstRunHoldsScreen.value).toBe(true)
+
+      Object.assign(useAuthStore(), { userId: 'account-b' })
+
+      expect(entry.firstRunHoldsScreen.value).toBe(false)
+      expect(mocks.cancelPendingStart).toHaveBeenCalledOnce()
+      assert.exists(finishTour)
+      finishTour(false)
+      await handoff
+      expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+
+    it("keeps account B's hold when account A's stale handoff completes", async () => {
+      const finishTours: Array<(started: boolean) => void> = []
+      mocks.beginTour.mockImplementation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishTours.push(resolve)
+          })
+      )
+      const entry = useFirstRunEntry()
+      await entry.handleStartupOutcome('fresh')
+
+      const accountAHandoff = entry.dismissIntoFirstRunTour(
+        'image_z_image_turbo'
+      )
+      await vi.waitFor(() => expect(finishTours).toHaveLength(1))
+      Object.assign(useAuthStore(), { userId: 'account-b' })
+      const accountBHandoff = entry.dismissIntoFirstRunTour(
+        'image_z_image_turbo'
+      )
+      await vi.waitFor(() => expect(finishTours).toHaveLength(2))
+
+      const [finishAccountA, finishAccountB] = finishTours
+      assert.exists(finishAccountA)
+      finishAccountA(false)
+      await accountAHandoff
+      expect(entry.firstRunHoldsScreen.value).toBe(true)
+
+      assert.exists(finishAccountB)
+      finishAccountB(false)
+      await accountBHandoff
+      expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+  })
+
   describe('what it reports when the screen closes', () => {
+    const trackDismissed = () =>
+      vi.mocked(useTelemetry()!.trackFirstRunScreenDismissed)
+
+    beforeEach(() => {
+      trackDismissed().mockClear()
+    })
+
     it('reports nothing for a screen that is merely up', async () => {
       const entry = useFirstRunEntry()
 
       await entry.handleStartupOutcome('fresh')
 
       expect(
-        mocks.trackFirstRunScreenDismissed,
+        trackDismissed(),
         'a standing screen reported per render would make the count a function of session length rather than of closes'
       ).not.toHaveBeenCalled()
     })
 
-    it.for([
-      { method: 'start_blank' },
-      { method: 'escape' },
-      { method: 'template_selected' }
-    ] as const)('reports a $method close exactly once', async ({ method }) => {
+    it.for(['start_blank', 'escape'] as const)(
+      'reports a %s close exactly once',
+      async (method) => {
+        const entry = useFirstRunEntry()
+        await entry.handleStartupOutcome('fresh')
+
+        await entry.dismissGettingStarted(method)
+
+        expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
+          method,
+          visible_duration_ms: expect.any(Number)
+        })
+      }
+    )
+
+    it('reports a template pick as the close that hands off to the tour', async () => {
       const entry = useFirstRunEntry()
       await entry.handleStartupOutcome('fresh')
 
-      await entry.dismissGettingStarted(method)
+      await entry.dismissIntoFirstRunTour('template-a')
 
       expect(
-        mocks.trackFirstRunScreenDismissed
+        trackDismissed(),
+        'a pick closes the screen into the tour, which is not the same exit as a dismissal that leaves the canvas clear'
       ).toHaveBeenCalledExactlyOnceWith({
-        method,
+        method: 'template_selected',
         visible_duration_ms: expect.any(Number)
       })
     })
@@ -843,7 +1007,7 @@ describe('useFirstRunEntry', () => {
       await entry.dismissGettingStarted('escape')
 
       expect(
-        mocks.trackFirstRunScreenDismissed,
+        trackDismissed(),
         'this event is the denominator for the consent card held behind the screen, so a second report of the same close would inflate it'
       ).toHaveBeenCalledExactlyOnceWith({
         method: 'start_blank',
@@ -857,12 +1021,9 @@ describe('useFirstRunEntry', () => {
 
       Object.assign(useAuthStore(), { userId: 'account-b' })
 
+      expect(entry.gettingStartedVisible.value).toBe(false)
       expect(
-        entry.gettingStartedVisible.value,
-        'the screen belongs to the account that was signed in when it opened'
-      ).toBe(false)
-      expect(
-        mocks.trackFirstRunScreenDismissed,
+        trackDismissed(),
         'an account switch closing the screen is not a dismissal and must not be counted as one'
       ).toHaveBeenCalledExactlyOnceWith({
         method: 'user_changed',
@@ -879,9 +1040,7 @@ describe('useFirstRunEntry', () => {
 
         await entry.dismissGettingStarted('start_blank')
 
-        expect(
-          mocks.trackFirstRunScreenDismissed
-        ).toHaveBeenCalledExactlyOnceWith({
+        expect(trackDismissed()).toHaveBeenCalledExactlyOnceWith({
           method: 'start_blank',
           visible_duration_ms: 4200
         })
@@ -896,7 +1055,7 @@ describe('useFirstRunEntry', () => {
       await entry.dismissGettingStarted('start_blank')
 
       expect(
-        mocks.trackFirstRunScreenDismissed,
+        trackDismissed(),
         'nothing was on screen to close, so there is no close to report'
       ).not.toHaveBeenCalled()
     })

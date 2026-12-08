@@ -4,10 +4,9 @@ import {
   until,
   useBreakpoints
 } from '@vueuse/core'
-import { readonly, ref, watch } from 'vue'
+import { computed, readonly, ref, watch } from 'vue'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useSubscription } from '@/platform/cloud/subscription/composables/useSubscription'
+import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
 import { isCloud } from '@/platform/distribution/types'
 import {
   consumeFirstRunReplayRequest,
@@ -15,52 +14,141 @@ import {
 } from '@/platform/onboarding/onboardingReplay'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@/platform/telemetry'
-import { reportError } from '@/platform/telemetry/reportError'
-import type { FirstRunScreenDismissMethod } from '@/platform/telemetry/types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { FirstRunScreenDismissMethod } from '@comfyorg/telemetry/types'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useNewUserService } from '@/services/useNewUserService'
-import { useAuthStore } from '@/stores/authStore'
-import { useCommandStore } from '@/stores/commandStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
-import { useFirstRunTourController } from '../tour/useFirstRunTourController'
+import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'
 
 const STARTUP_DECISION_TIMEOUT_MS = 60_000
+
+/** The two explicit dismissals: the user acted and the canvas is left clear. */
+type UserDismissMethod = Extract<
+  FirstRunScreenDismissMethod,
+  'start_blank' | 'escape'
+>
+
+type FirstRunScreenState =
+  | { phase: 'released' }
+  | { phase: 'visible' }
+  | { phase: 'handoff'; handoffs: ReadonlySet<symbol> }
+
+type FirstRunScreenEvent =
+  | { type: 'shown' }
+  | { type: 'dismissed'; method: UserDismissMethod }
+  | { type: 'released' }
+  | { type: 'handoffStarted'; ownership: symbol }
+  | { type: 'handoffFinished'; ownership: symbol }
+
+function finishFirstRunHandoff(
+  state: FirstRunScreenState,
+  ownership: symbol
+): FirstRunScreenState {
+  if (state.phase !== 'handoff' || !state.handoffs.has(ownership)) return state
+  const handoffs = new Set(state.handoffs)
+  handoffs.delete(ownership)
+  return handoffs.size === 0
+    ? { phase: 'released' }
+    : { phase: 'handoff', handoffs }
+}
+
+function transitionFirstRunScreen(
+  state: FirstRunScreenState,
+  event: FirstRunScreenEvent
+): FirstRunScreenState {
+  switch (event.type) {
+    case 'shown':
+      return { phase: 'visible' }
+    case 'dismissed':
+      return state.phase === 'visible' ? { phase: 'released' } : state
+    case 'released':
+      return { phase: 'released' }
+    case 'handoffStarted':
+      return {
+        phase: 'handoff',
+        handoffs: new Set([
+          ...(state.phase === 'handoff' ? state.handoffs : []),
+          event.ownership
+        ])
+      }
+    case 'handoffFinished':
+      return finishFirstRunHandoff(state, event.ownership)
+  }
+}
 
 export const useFirstRunEntry = createSharedComposable(() => {
   const authStore = useAuthStore()
   const settingStore = useSettingStore()
-  const gettingStartedVisible = ref(false)
+  const firstRunScreen = ref<FirstRunScreenState>({ phase: 'released' })
   const startupDecided = ref(false)
-  const firstRunTookScreen = ref(false)
+  const localFirstRun = ref(false)
+  let authGeneration = 0
   const isDesktopWidth =
     useBreakpoints(breakpointsTailwind).greaterOrEqual('md')
+
+  const gettingStartedVisible = computed(
+    () => firstRunScreen.value.phase === 'visible'
+  )
+  const firstRunHoldsScreen = computed(
+    () => firstRunScreen.value.phase !== 'released'
+  )
+
   let gettingStartedShownAt: number | null = null
 
   /**
-   * The screen's only exit. Every hide routes through here, so the dismissal is
-   * reported once per visible → hidden transition rather than once per caller:
-   * a repeated hide of an already-hidden screen reports nothing, which is what
-   * keeps the count a count of closes instead of a function of session length.
+   * Every lifecycle event routes through here, so the close is reported once
+   * per visible -> not-visible transition rather than once per caller: a
+   * repeated hide of an already-hidden screen reports nothing, which keeps the
+   * count a count of closes instead of a function of session length.
    */
-  function closeGettingStarted(method: FirstRunScreenDismissMethod): void {
-    if (!gettingStartedVisible.value) return
-    gettingStartedVisible.value = false
+  function dispatchFirstRunScreen(event: FirstRunScreenEvent): void {
+    const before = firstRunScreen.value
+    const after = transitionFirstRunScreen(before, event)
+    firstRunScreen.value = after
+    if (event.type === 'shown') gettingStartedShownAt = Date.now()
+    if (before.phase !== 'visible' || after.phase === 'visible') return
     const shownAt = gettingStartedShownAt
     gettingStartedShownAt = null
     useTelemetry()?.trackFirstRunScreenDismissed({
-      method,
+      method: closeMethod(event),
       visible_duration_ms: shownAt === null ? null : Date.now() - shownAt
     })
+  }
+
+  function closeMethod(
+    event: FirstRunScreenEvent
+  ): FirstRunScreenDismissMethod {
+    switch (event.type) {
+      case 'dismissed':
+        return event.method
+      case 'handoffStarted':
+        return 'template_selected'
+      default:
+        // Only the account watcher releases a visible screen without the user acting on it.
+        return 'user_changed'
+    }
   }
 
   watch(
     () => authStore.userId,
     (userId, previousUserId) => {
       if (previousUserId === undefined || userId === previousUserId) return
-      closeGettingStarted('user_changed')
-      firstRunTookScreen.value = false
+      authGeneration++
+      dispatchFirstRunScreen({ type: 'released' })
+      void useFirstRunTourController()
+        .cancelPendingStart()
+        .catch((error) =>
+          reportError(error, {
+            surface: 'platform',
+            errorType: 'failure_restoring_first_run_renderer_setting',
+            level: 'warning'
+          })
+        )
       const tourStore = useOnboardingTourStore()
       if (tourStore.activeTour === 'firstRun') tourStore.postpone()
     },
@@ -77,7 +165,6 @@ export const useFirstRunEntry = createSharedComposable(() => {
       useNewUserService().isNewUser()
     if (isNewUser === false) return 'complete'
 
-    if (!useFeatureFlags().flags.onboardingTourEnabled) return 'defer'
     if (!isDesktopWidth.value) return 'defer'
     if (!useSubscription().isSubscriptionEnabled()) return 'defer'
     if (isNewUser === null) return 'defer'
@@ -107,6 +194,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
       if (outcome === 'restored') return
       if (settingStore.get('Comfy.TutorialCompleted')) return
     }
+    if (!isCloud) localFirstRun.value = true
 
     if (outcome === 'url-intent') {
       if (decision === 'complete') await markTutorialCompleted()
@@ -114,10 +202,8 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
 
     if (decision === 'getting-started') {
-      gettingStartedShownAt = Date.now()
-      gettingStartedVisible.value = true
+      dispatchFirstRunScreen({ type: 'shown' })
       consumeFirstRunReplayRequest(authStore.userId)
-      firstRunTookScreen.value = true
       return
     }
 
@@ -139,7 +225,6 @@ export const useFirstRunEntry = createSharedComposable(() => {
         () => authStore.userId !== ownerId
       )
       if (!started) return
-      firstRunTookScreen.value = true
       consumeFirstRunReplayRequest(ownerId)
       await markTutorialCompleted()
     } finally {
@@ -177,26 +262,45 @@ export const useFirstRunEntry = createSharedComposable(() => {
       await settingStore.set('Comfy.TutorialCompleted', true)
     } catch (error) {
       reportError(error, {
+        surface: 'platform',
         errorType: 'failure_writing_tutorial_completed_setting',
         level: 'warning'
       })
     }
   }
 
-  /** `user_changed` is not reachable from here: only the account watcher above closes the screen without the user acting on it. */
-  async function dismissGettingStarted(
-    method: Exclude<FirstRunScreenDismissMethod, 'user_changed'>
-  ) {
-    closeGettingStarted(method)
+  async function dismissGettingStarted(method: UserDismissMethod) {
+    dispatchFirstRunScreen({ type: 'dismissed', method })
     await markTutorialCompleted()
   }
 
+  async function dismissIntoFirstRunTour(templateId: string): Promise<void> {
+    const ownerId = authStore.userId
+    const ownerGeneration = authGeneration
+    const ownership = Symbol('first-run-tour-handoff')
+    dispatchFirstRunScreen({ type: 'handoffStarted', ownership })
+    try {
+      await markTutorialCompleted()
+      if (authStore.userId !== ownerId || authGeneration !== ownerGeneration)
+        return
+      await useFirstRunTourController().beginTour(
+        templateId,
+        () => authStore.userId !== ownerId || authGeneration !== ownerGeneration
+      )
+    } finally {
+      dispatchFirstRunScreen({ type: 'handoffFinished', ownership })
+    }
+  }
+
   return {
-    gettingStartedVisible: readonly(gettingStartedVisible),
-    firstRunTookScreen: readonly(firstRunTookScreen),
+    gettingStartedVisible,
+    firstRunHoldsScreen,
+    isStartupDecided: readonly(startupDecided),
+    isLocalFirstRun: readonly(localFirstRun),
     whenStartupDecided,
     handleStartupOutcome,
     handleUrlWorkflow,
-    dismissGettingStarted
+    dismissGettingStarted,
+    dismissIntoFirstRunTour
   }
 })

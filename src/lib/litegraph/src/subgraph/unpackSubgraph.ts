@@ -1,13 +1,35 @@
+import { isEqual } from 'es-toolkit'
+
+import { nearestClearOffset } from '@comfyorg/graph-model/arrange/clearArea'
+import type {
+  LGraph,
+  LGraphGroup,
+  Reroute,
+  SubgraphNode
+} from '@comfyorg/graph-model/entityRegistry'
 import type { UUID } from '@/utils/uuid'
 import { createUuidv4 } from '@/utils/uuid'
-import type { NodeId } from '@/types/nodeId'
-import { toNodeId } from '@/types/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { INodeInputSlot, Point } from '../interfaces'
-import type { LGraph } from '../LGraph'
-import { LGraphNode } from '../LGraphNode'
-import { LiteGraph } from '../litegraph'
-import type { ISerialisedNode } from '../types/serialisation'
+import type {
+  Bounds,
+  HasBoundingRect,
+  PointTuple as Point,
+  ReadOnlyRect,
+  SizeTuple as Size
+} from '@comfyorg/shared-frontend-utils/geometry'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import { createBounds } from '@/lib/litegraph/src/measure'
+import { nodeBox, positionableBox } from '@/lib/litegraph/src/utils/arrange'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+
+import { isSubgraph } from './subgraphTypeGuards'
+
+const UNPACKED_CONTENT_GUTTER = 40
 
 export type UnpackedTargetInput =
   | {
@@ -87,51 +109,66 @@ function inputSlotMarkers(
   return markers
 }
 
+function markInputSlots(
+  inputs: ISerialisedNode['inputs'],
+  markerProperty: string
+): void {
+  for (const [index, input] of (inputs ?? []).entries()) {
+    Object.defineProperty(input, markerProperty, {
+      value: index,
+      enumerable: true
+    })
+  }
+}
+
+function cloneNodeForUnpack(
+  node: LGraphNode,
+  markerProperty: string
+): ISerialisedNode {
+  const nodeInfo = structuredClone(node.serialize())
+  markInputSlots(nodeInfo.inputs, markerProperty)
+
+  const clonedNode = LiteGraph.createNode(node.type, undefined, {
+    targetGraph: node.graph ?? undefined
+  })
+  if (!clonedNode) {
+    console.warn('Failed to create node', node.type)
+    return nodeInfo
+  }
+
+  clonedNode.configure(nodeInfo)
+  const serializedNode = clonedNode.serialize()
+  const markers = inputSlotMarkers(
+    clonedNode.inputs,
+    nodeInfo.inputs ?? [],
+    markerProperty
+  )
+  for (const [index, marker] of markers) {
+    const input = serializedNode.inputs?.[index]
+    if (!input) continue
+    Object.defineProperty(input, markerProperty, {
+      value: marker,
+      enumerable: true
+    })
+  }
+  return serializedNode
+}
+
 function cloneNodesForUnpack(
   nodes: Iterable<LGraphNode>,
   markerProperty: string
 ): ISerialisedNode[] {
   const clonedNodes: ISerialisedNode[] = []
-
   for (const node of nodes) {
-    const nodeInfo = structuredClone(node.serialize())
-    for (const [index, input] of (nodeInfo.inputs ?? []).entries()) {
-      Object.defineProperty(input, markerProperty, {
-        value: index,
-        enumerable: true
-      })
-    }
-
-    const clonedNode = LiteGraph.createNode(node.type)
-    if (!clonedNode) {
-      console.warn('Failed to create node', node.type)
-      clonedNodes.push(nodeInfo)
-      continue
-    }
-
-    clonedNode.configure(nodeInfo)
-    const serializedNode = clonedNode.serialize()
-    const markers = inputSlotMarkers(
-      clonedNode.inputs,
-      nodeInfo.inputs ?? [],
-      markerProperty
-    )
-    for (const [index, marker] of markers) {
-      const input = serializedNode.inputs?.[index]
-      if (!input) continue
-      Object.defineProperty(input, markerProperty, {
-        value: marker,
-        enumerable: true
-      })
-    }
-    clonedNodes.push(serializedNode)
+    clonedNodes.push(cloneNodeForUnpack(node, markerProperty))
   }
-
   return clonedNodes
 }
 
-function createNodeForUnpack(nodeInfo: ISerialisedNode) {
-  const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title)
+function createNodeForUnpack(nodeInfo: ISerialisedNode, graph: LGraph) {
+  const node = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
+    targetGraph: graph
+  })
   if (node) return node
   console.warn(
     `Cannot unpack node of type "${nodeInfo.type}" - node creation failed. Creating placeholder node.`
@@ -182,6 +219,126 @@ function configuredInputSlots(
   return configuredSlots
 }
 
+function holdsCentreOf(container: Bounds, box: Bounds): boolean {
+  const centreX = box.x + box.width / 2
+  const centreY = box.y + box.height / 2
+  return (
+    centreX >= container.x &&
+    centreX < container.x + container.width &&
+    centreY >= container.y &&
+    centreY < container.y + container.height
+  )
+}
+
+/** The groups holding the subgraph node's centre; its unpacked contents may stay inside them. */
+export function groupsFraming(
+  graph: LGraph,
+  subgraphNode: SubgraphNode
+): LGraphGroup[] {
+  const host = nodeBox(subgraphNode)
+  return graph.groups.filter((group) =>
+    holdsCentreOf(positionableBox(group), host)
+  )
+}
+
+/** The translation that centres the subgraph's contents on its node. */
+export function unpackedContentOffset(subgraphNode: SubgraphNode): Point {
+  const { nodes, reroutes, groups } = subgraphNode.subgraph
+  const hull = createBounds(
+    [...nodes, ...reroutes.values(), ...groups].map(
+      ({ pos, size }: { pos: Point; size?: Size }): HasBoundingRect => ({
+        boundingRect: [pos[0], pos[1], size?.[0] ?? 0, size?.[1] ?? 0]
+      })
+    ),
+    0
+  )
+  if (!hull) return [0, 0]
+
+  const [x, y, width, height] = hull
+  return [
+    subgraphNode.pos[0] + (subgraphNode.size[0] - width) / 2 - x,
+    subgraphNode.pos[1] + (subgraphNode.size[1] - height) / 2 - y
+  ]
+}
+
+type UnpackedItem = LGraphNode | LGraphGroup | Reroute
+
+interface UnpackedContents {
+  graph: LGraph
+  items: readonly UnpackedItem[]
+  frames: readonly LGraphGroup[]
+}
+
+function toBounds([x, y, width, height]: ReadOnlyRect): Bounds {
+  return { x, y, width, height }
+}
+
+function clearOffsetFrom(
+  { graph, items, frames }: UnpackedContents,
+  [movedX, movedY]: Point
+): Point {
+  const ctx = graph.list_of_graphcanvas?.[0]?.ctx
+  for (const node of graph.nodes) node.updateArea(ctx)
+  const hull = createBounds(items, 0)
+  if (!hull) return [0, 0]
+
+  const kept = new Set<unknown>([...items, ...frames])
+  const surroundings = [
+    ...graph.nodes,
+    ...graph.groups,
+    ...(isSubgraph(graph) ? [graph.inputNode, graph.outputNode] : [])
+  ].filter((item) => !kept.has(item))
+  const [x, y, width, height] = hull
+  const clear = nearestClearOffset(
+    [{ x: x - movedX, y: y - movedY, width, height }],
+    surroundings.map(({ boundingRect }) => toBounds(boundingRect)),
+    UNPACKED_CONTENT_GUTTER
+  )
+  return [clear.x, clear.y]
+}
+
+function moveClear(contents: UnpackedContents, moved: Point): Point {
+  const clear = clearOffsetFrom(contents, moved)
+  const deltaX = clear[0] - moved[0]
+  const deltaY = clear[1] - moved[1]
+  if (deltaX === 0 && deltaY === 0) return clear
+  for (const item of contents.items) {
+    item.pos = [item.pos[0] + deltaX, item.pos[1] + deltaY]
+  }
+  return clear
+}
+
+function positionsOf(items: readonly UnpackedItem[]): Point[] {
+  return items.map(({ pos }) => [pos[0], pos[1]])
+}
+
+/** Runs `correct` once every listed node has mounted at its rendered size. */
+export type OnceUnpackedNodesMounted = (
+  graph: LGraph,
+  nodeIds: readonly NodeId[],
+  correct: () => void
+) => void
+
+/**
+ * Moves unpacked contents, as one block, clear of the rest of the graph.
+ * Hands `onceMounted` a second pass that is skipped once the contents move.
+ */
+export function settleUnpackedContents(
+  contents: UnpackedContents,
+  onceMounted?: OnceUnpackedNodesMounted
+): void {
+  const moved = moveClear(contents, [0, 0])
+  if (!onceMounted || !LiteGraph.vueNodesMode) return
+  const nodeIds = contents.items
+    .filter((item) => item instanceof LGraphNode)
+    .map((node) => node.id)
+  if (nodeIds.length === 0) return
+  const placed = positionsOf(contents.items)
+  onceMounted(contents.graph, nodeIds, () => {
+    if (isEqual(positionsOf(contents.items), placed)) moveClear(contents, moved)
+  })
+}
+
 export function materializeSubgraphNodes({
   graph,
   nodes,
@@ -198,7 +355,7 @@ export function materializeSubgraphNodes({
   const materializedNodes: LGraphNode[] = []
 
   for (const nodeInfo of nodeInfos) {
-    const node = createNodeForUnpack(nodeInfo)
+    const node = createNodeForUnpack(nodeInfo, graph)
     const oldNodeId = toNodeId(nodeInfo.id)
 
     // Strip links before configure so callbacks cannot resolve subgraph link

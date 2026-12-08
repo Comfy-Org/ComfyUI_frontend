@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EffectScope, Ref } from 'vue'
 import { effectScope, ref } from 'vue'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 import { useSearchQueryTracking } from './useSearchQueryTracking'
 
@@ -60,6 +60,22 @@ describe('useSearchQueryTracking', () => {
       result_count: 0,
       has_results: false
     })
+  })
+
+  it('sends nothing when the caller turns it off at fire time', async () => {
+    const query = ref('')
+    let enabled = true
+    const scope = effectScope()
+    scope.run(() => {
+      useSearchQueryTracking('templates', query, ref(['a']), () => enabled)
+    })
+    scopes.push(scope)
+
+    query.value = 'flux'
+    enabled = false
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(useTelemetry()?.trackSearchQuery).not.toHaveBeenCalled()
   })
 
   it('skips empty queries', async () => {
