@@ -112,7 +112,7 @@ export const useContextMenuTranslation = () => {
       res.push(item)
     }
 
-    if (!getNodeMenuSource(this))
+    if (node.getMenuOptions || !getNodeMenuSource(this))
       res.push(...toLitegraphRepairSection(getNodeRepairItems(this, node)))
 
     return res

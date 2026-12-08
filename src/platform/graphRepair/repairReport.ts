@@ -1,12 +1,16 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { createToastId } from '@/types/toastId'
+
+const reportToasts = {
+  primitiveConversion: createToastId(),
+  rerouteConversion: createToastId(),
+  textFormatFold: createToastId(),
+  mathExpressionFold: createToastId()
+}
 
 interface RepairReport {
-  namespace:
-    | 'primitiveConversion'
-    | 'rerouteConversion'
-    | 'textFormatFold'
-    | 'mathExpressionFold'
+  namespace: keyof typeof reportToasts
   changed: number
   unchanged: readonly string[]
 }
@@ -31,21 +35,21 @@ function unchangedSummary({
   )
 }
 
-/** Toasts how many nodes a repair changed and why it left the others unchanged. */
+/** Replaces the repair's previous toast with how many nodes it changed and why it left the others unchanged. */
 export function reportRepair(report: RepairReport) {
   const toast = useToast()
+  const id = reportToasts[report.namespace]
   const description = unchangedSummary(report)
-  if (!report.changed) {
-    if (description)
-      toast.warning(t(`${report.namespace}.title`), { description })
-    return
-  }
-  toast.success(
-    t(
-      `${report.namespace}.converted`,
-      { count: report.changed },
-      report.changed
-    ),
-    { description, duration: description ? undefined : 3000 }
-  )
+  const options = { id, description, duration: description ? 5000 : 3000 }
+  if (report.changed)
+    toast.success(
+      t(
+        `${report.namespace}.converted`,
+        { count: report.changed },
+        report.changed
+      ),
+      options
+    )
+  else if (description) toast.warning(t(`${report.namespace}.title`), options)
+  else toast.dismiss(id)
 }
