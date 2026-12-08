@@ -693,7 +693,10 @@ describe('PostHogTelemetryProvider', () => {
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
         starter_prompt_click_id: 'click-1',
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       })
 
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
@@ -708,7 +711,10 @@ describe('PostHogTelemetryProvider', () => {
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
           starter_prompt_click_id: 'click-1',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }
       )
     })

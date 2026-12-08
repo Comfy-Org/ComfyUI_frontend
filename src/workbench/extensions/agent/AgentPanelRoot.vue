@@ -1194,20 +1194,46 @@ function trackWorkflowOpenFailure(
 
 const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
+function rootNodeCount(content: Record<string, unknown>): number | null {
+  const { nodes } = content
+  return Array.isArray(nodes) ? nodes.length : null
+}
+
+function liveCanvasNodeCount(workflowId: string | null): number | null {
+  const active = workflowStore.activeWorkflow
+  if (!active || !useApp().isGraphReady) return null
+  const target =
+    workflowId === null ? originWorkflow() : boundOrOpenWorkflowFor(workflowId)
+  if (target?.path !== active.path) return null
+  return useApp().rootGraphOrUndefined?.nodes.length ?? null
+}
+
+// Set when a recorded edit (graphChanged) leaves the bound tab with no nodes.
+// Agent projections do not emit graphChanged, so this marks a user clear,
+// delete or undo. A send reports it and starts over, so an empty draft right
+// after a deliberate clear is not counted as a lost canvas.
+let canvasClearedSinceLastSend = false
+
 function reportDispatchedSend(
   clientMessageId: string | undefined,
-  workflowId: string | null
+  workflowId: string | null,
+  draft: DraftSnapshot | undefined
 ): void {
   if (clientMessageId === undefined) return
   const metadata = pendingTelemetry.get(clientMessageId)
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
+  const cleared = canvasClearedSinceLastSend
+  canvasClearedSinceLastSend = false
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
     workflow_id: workflowId,
     canvas_stale_cause: canvasMissedDocumentFrames(workflowId ?? undefined)
       ? crdtStatus.value.canvasStaleCause
-      : null
+      : null,
+    canvas_node_count: draft ? rootNodeCount(draft.content) : null,
+    canvas_live_node_count: liveCanvasNodeCount(workflowId),
+    canvas_cleared_since_last_send: cleared
   })
 }
 
@@ -1654,8 +1680,10 @@ useEventListener(
   api,
   'graphChanged',
   (event: CustomEvent<ComfyWorkflowJSON>) => {
-    if (isBoundWorkflowActive.value)
-      boundCanvasNodeCount.value = event.detail.nodes?.length ?? 0
+    if (!isBoundWorkflowActive.value) return
+    const count = event.detail.nodes?.length ?? 0
+    if (count === 0) canvasClearedSinceLastSend = true
+    boundCanvasNodeCount.value = count
   }
 )
 
@@ -2880,7 +2908,10 @@ function recordSendTelemetry(
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
     starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
-    canvas_stale_cause: null
+    canvas_stale_cause: null,
+    canvas_node_count: null,
+    canvas_live_node_count: null,
+    canvas_cleared_since_last_send: false
   })
 }
 
@@ -3154,7 +3185,10 @@ function buildRetryMetadata(
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
     starter_prompt_click_id: starter ? starter.clickId : null,
-    canvas_stale_cause: null
+    canvas_stale_cause: null,
+    canvas_node_count: null,
+    canvas_live_node_count: null,
+    canvas_cleared_since_last_send: false
   }
 }
 
