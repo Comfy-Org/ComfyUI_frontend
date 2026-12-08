@@ -150,6 +150,24 @@ describe('catalog templates recovery after a fallback', () => {
     expect(callsAt).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6])
   })
 
+  it('stops after 5 retries and stays on the static list for the session', async () => {
+    vi.mocked(fetch).mockImplementation(async () => unavailable())
+    const { open } = await startSession()
+    open()
+    await vi.advanceTimersByTimeAsync(0)
+
+    await vi.advanceTimersByTimeAsync((5 + 15 + 60 + 120 + 120) * 1000)
+    expect(catalogCalls()).toHaveLength(6)
+
+    vi.mocked(fetch).mockImplementation(async () => Response.json(page))
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    const reopened = open()
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(catalogCalls()).toHaveLength(6)
+    expect(reopened.state.value.mode).toBe('browser')
+  })
+
   it('waits for Retry-After on a 429 before it tries again', async () => {
     vi.mocked(fetch).mockImplementationOnce(
       async () =>
