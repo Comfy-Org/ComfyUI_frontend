@@ -27,7 +27,6 @@ import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/to
 
 const STARTUP_DECISION_TIMEOUT_MS = 60_000
 
-/** The two explicit dismissals: the user acted and the canvas is left clear. */
 type UserDismissMethod = Extract<
   FirstRunScreenDismissMethod,
   'start_blank' | 'escape'
@@ -100,12 +99,6 @@ export const useFirstRunEntry = createSharedComposable(() => {
 
   let gettingStartedShownAt: number | null = null
 
-  /**
-   * Every lifecycle event routes through here, so the close is reported once
-   * per visible -> not-visible transition rather than once per caller: a
-   * repeated hide of an already-hidden screen reports nothing, which keeps the
-   * count a count of closes instead of a function of session length.
-   */
   function dispatchFirstRunScreen(event: FirstRunScreenEvent): void {
     const before = firstRunScreen.value
     const after = transitionFirstRunScreen(before, event)
@@ -129,7 +122,6 @@ export const useFirstRunEntry = createSharedComposable(() => {
       case 'handoffStarted':
         return 'template_selected'
       default:
-        // Only the account watcher releases a visible screen without the user acting on it.
         return 'user_changed'
     }
   }

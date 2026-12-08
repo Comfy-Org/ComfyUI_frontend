@@ -1167,34 +1167,13 @@ export type AgentSendGatedMetadata = AgentSendGateOutcome & {
   /** Page load id, also sent on the agent feedback form. */
   client_session_id: string
 }
-/**
- * Every way the Getting Started screen can stop being visible, by the thing
- * that closed it. `start_blank` and `escape` are the two explicit dismissals
- * and leave the canvas clear; `template_selected` loads a template and hands
- * the screen straight to the first-run coachmark tour, so it closes the screen
- * without clearing it; `user_changed` is an account switch clearing the screen
- * out from under whoever was looking at it, which is not a user action at all.
- *
- * The distinction is load-bearing for anything held behind this screen: only
- * the first two leave nothing else occupying it.
- */
+/** The action that closed the Getting Started screen. */
 export type FirstRunScreenDismissMethod =
   | 'start_blank'
   | 'escape'
   | 'template_selected'
   | 'user_changed'
-/**
- * Fires once per close of the Getting Started screen — on the visible → hidden
- * transition, not per render, so a count of these is a count of closes rather
- * than a function of session length.
- *
- * This is the denominator for the agent consent card's first-run hold: a user
- * with `agent_consent_not_offered{reason:'first_run_screen'}` and no event of
- * this name in the same session never dismissed the screen at all, so they
- * could not have been re-offered the card in that session. There is
- * deliberately no matching `..._shown` event: the hold event already marks that
- * the screen was up when the offer was withheld.
- */
+/** Emitted once when the Getting Started screen transitions from visible to hidden. */
 export interface FirstRunScreenDismissedMetadata extends Record<
   string,
   unknown
@@ -2287,7 +2266,6 @@ export interface TelemetryProvider {
   trackAgentOnboardingNotShown?(metadata: AgentOnboardingNotShownMetadata): void
   trackAgentSendGated?(metadata: AgentSendGatedMetadata): void
 
-  // First-run Getting Started screen lifecycle
   trackFirstRunScreenDismissed?(metadata: FirstRunScreenDismissedMetadata): void
 
   // Right side panel widget favorite events
@@ -2397,7 +2375,6 @@ export const TelemetryEvents = {
   ONBOARDING_TOUR_EXPLORE_TEMPLATES_CLICKED:
     'app:onboarding_tour_explore_templates_clicked',
 
-  // First-run Getting Started screen
   FIRST_RUN_SCREEN_DISMISSED: 'app:first_run_screen_dismissed',
 
   // Email Verification
