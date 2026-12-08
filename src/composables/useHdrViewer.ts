@@ -180,9 +180,15 @@ export function useHdrViewer() {
     pixelScale.value = (containerSize().height * camera.zoom) / imageHeight
   }
 
+  function fitZoom() {
+    const { width, height } = containerSize()
+    return Math.min(1, width / height / imageAspect)
+  }
+
   function setCameraZoom(zoom: number) {
     if (!camera) return
-    camera.zoom = THREE.MathUtils.clamp(zoom, MIN_ZOOM, MAX_ZOOM)
+    const floor = Math.min(MIN_ZOOM, fitZoom())
+    camera.zoom = THREE.MathUtils.clamp(zoom, floor, MAX_ZOOM)
     camera.updateProjectionMatrix()
     syncPixelScale()
     requestRender()
@@ -190,11 +196,9 @@ export function useHdrViewer() {
 
   function fitView() {
     if (!camera) return
-    const { width, height } = containerSize()
-    const containerAspect = width / height
     camera.position.set(0, 0, 1)
     fitted.value = true
-    setCameraZoom(Math.min(1, containerAspect / imageAspect))
+    setCameraZoom(fitZoom())
   }
 
   function zoomBy(factor: number) {
@@ -268,7 +272,8 @@ export function useHdrViewer() {
     const { width, height } = containerSize()
     renderer.setSize(width, height, false)
     updateProjection()
-    syncPixelScale()
+    if (fitted.value) fitView()
+    else syncPixelScale()
     requestRender()
   }
 
@@ -371,6 +376,7 @@ export function useHdrViewer() {
       dragStart.camX - (event.clientX - dragStart.x) * worldPerPixel
     camera.position.y =
       dragStart.camY + (event.clientY - dragStart.y) * worldPerPixel
+    fitted.value = false
     requestRender()
   }
 

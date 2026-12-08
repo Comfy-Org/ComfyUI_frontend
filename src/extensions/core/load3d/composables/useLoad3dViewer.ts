@@ -511,7 +511,9 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       isPreview.value = true
       setupAnimationEvents()
 
-      const outcome = await load3d.loadModel(modelUrl)
+      const mounted = load3d
+      const outcome = await mounted.loadModel(modelUrl)
+      if (load3d !== mounted) return
       reportLoadModelOutcome(outcome)
       if (outcome === 'cancelled') return
       restoreStandaloneConfig(modelUrl)

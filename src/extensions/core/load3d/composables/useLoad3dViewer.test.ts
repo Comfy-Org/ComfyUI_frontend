@@ -841,6 +841,27 @@ describe('useLoad3dViewer', () => {
       expect(viewer.cameraType.value).toBe('perspective')
     })
 
+    it('stays quiet when the viewer is cleaned up before the first load ends', async () => {
+      let finishLoad: (outcome: 'loaded') => void = () => {}
+      vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishLoad = resolve
+        })
+      )
+      const viewer = useLoad3dViewer()
+      const pending = viewer.initializeStandaloneViewer(
+        document.createElement('div'),
+        'model.glb'
+      )
+
+      viewer.cleanup()
+      finishLoad('loaded')
+      await pending
+
+      expect(useToast().warning).not.toHaveBeenCalled()
+      expect(mockLoad3d.captureThumbnail).not.toHaveBeenCalled()
+    })
+
     it('does not restore a stale config when the first standalone load resolves cancelled after a second load has already loaded', async () => {
       const viewer = useLoad3dViewer()
       const containerRef = document.createElement('div')
