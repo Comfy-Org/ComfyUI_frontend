@@ -56,6 +56,7 @@ function findLegacyWidget():
 
 function bindWidget() {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
+  pointer?.reset()
 
   const resolved = findLegacyWidget()
   if (!resolved) {
@@ -79,7 +80,6 @@ function bindWidget() {
 onMounted(() => {
   canvasEl.value.width *= scaleFactor
   bindWidget()
-  if (!widgetInstance) return
   useResizeObserver(canvasEl.value.parentElement, draw)
   watch(() => useThemeStore().activePresetId, draw)
   pointer = new CanvasPointer(canvasEl.value)
@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
 })
 
 whenever(() => !canvasStore.linearMode, bindWidget)
-watch(owner, bindWidget, { flush: 'post' })
+watch(() => findLegacyWidget()?.widget, bindWidget, { flush: 'post' })
 
 function getRowHeights(
   widget: IBaseWidget,
