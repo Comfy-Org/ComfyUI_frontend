@@ -155,7 +155,7 @@ describe('useCatalogTemplateSource', () => {
     expect(source()).toBe('static')
   })
 
-  it('stays on the static list for the session after a fallback', async () => {
+  it('stays on the static list after a fallback until a retry succeeds', async () => {
     const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
       await loadSource()
     await watchCatalogTemplatesFlag()
@@ -163,8 +163,8 @@ describe('useCatalogTemplateSource', () => {
     const { source, fallBackToStatic } = useCatalogTemplateSource()
 
     expect(source()).toBe('catalog')
-    fallBackToStatic('http', 503)
-    fallBackToStatic('timeout')
+    fallBackToStatic({ reason: 'http', status: 503 })
+    fallBackToStatic({ reason: 'timeout' })
     deliverFlag(true)
     expect(source()).toBe('static')
     expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(
@@ -182,7 +182,7 @@ describe('useCatalogTemplateSource', () => {
     const shown = computed(() => source())
 
     expect(shown.value).toBe('catalog')
-    fallBackToStatic('timeout')
+    fallBackToStatic({ reason: 'timeout' })
     expect(shown.value).toBe('static')
   })
 })

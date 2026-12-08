@@ -18,7 +18,8 @@ vi.mock(
   () => ({
     useCatalogTemplateSource: () => ({
       source: () => mocks.source,
-      fallBackToStatic: (reason: string) => {
+      resumeCatalog: () => mocks.source === 'catalog',
+      fallBackToStatic: ({ reason }: { reason: string }) => {
         mocks.fallBackToStatic(reason)
         mocks.source = 'static'
       },

@@ -43,7 +43,7 @@ export function toCatalogLocale(locale: string): CatalogLocale {
 
 export type CatalogFetchFailure =
   | { reason: 'timeout' | 'offline' | 'parse' | 'aborted' }
-  | { reason: 'http'; status: number }
+  | { reason: 'http'; status: number; retryAfterMs?: number }
 
 export type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
 type CatalogTemplatesFullList = z.output<typeof zCatalogTemplatesFullList>
@@ -68,6 +68,14 @@ function searchParams(query: Record<string, unknown>): URLSearchParams {
     }
   }
   return params
+}
+
+function retryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined
+  const seconds = Number(header)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000)
+  const date = Date.parse(header)
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
 }
 
 async function fetchCatalog<T>(
@@ -95,7 +103,14 @@ async function fetchCatalog<T>(
     return stopped() ?? { ok: false, failure: { reason: 'offline' } }
   }
   if (!response.ok) {
-    return { ok: false, failure: { reason: 'http', status: response.status } }
+    return {
+      ok: false,
+      failure: {
+        reason: 'http',
+        status: response.status,
+        retryAfterMs: retryAfterMs(response.headers.get('Retry-After'))
+      }
+    }
   }
   let body: unknown
   try {
