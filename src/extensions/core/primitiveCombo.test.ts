@@ -252,6 +252,24 @@ describe('PrimitiveCombo', () => {
       'control_filter_list'
     ])
   })
+
+  it('hides its source select while it is bound and linked', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph, 'KSampler.scheduler')
+    const target = comboTarget(graph, 'scheduler', SCHEDULERS)
+    const picker = node.widgets!.find((w) => w.name === 'options_source')!
+
+    expect(picker.hidden).toBe(false)
+
+    node.connect(0, target, 0)
+
+    expect(picker.hidden).toBe(true)
+
+    target.disconnectInput(0)
+
+    expect(picker.hidden).toBe(false)
+  })
 })
 
 describe(bindableComboInputs, () => {

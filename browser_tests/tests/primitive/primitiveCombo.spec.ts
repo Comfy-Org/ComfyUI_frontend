@@ -84,12 +84,12 @@ test.describe(
         await comfyPage.vueNodes
           .getOutputSlotConnectionDot(String(combo.id), 0)
           .dragTo(sampler.getByRole('combobox', { name: 'scheduler' }))
-        await expect(
-          new WidgetSelectDefaultFixture(node, 'source').trigger
-        ).toHaveText('KSampler · scheduler')
         await expect(node.getByRole('combobox', { name: 'value' })).toHaveText(
           'karras'
         )
+        await expect(
+          new WidgetSelectDefaultFixture(node, 'source').trigger
+        ).toBeHidden()
       })
 
       await expect
