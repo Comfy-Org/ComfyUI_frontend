@@ -13,6 +13,7 @@ import {
 } from '@e2e/fixtures/utils/errorSurfaces'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 import { openMoreOptions } from '@e2e/fixtures/utils/selectionToolbox'
+import { loadUserStylesheetsAsUser } from '@e2e/fixtures/utils/userStylesheet'
 import { z } from 'zod'
 
 const zLegacyHistoryResponse = z.record(
@@ -407,7 +408,15 @@ test.describe(
         comfyPage.url
       )
       await userData.write('user.css', '')
+      await loadUserStylesheetsAsUser(
+        comfyPage.page,
+        comfyPage.url,
+        comfyPage.id
+      )
       await userData.write('comfy.templates.json', '[]')
+      // A worker user that no earlier test saved a workflow for has no
+      // workflows directory, and the reload's workflow listing then 404s.
+      await comfyPage.workflow.setupWorkflowsDirectory({})
       await userData.write('subgraphs/.keep', '')
       await userData.delete('subgraphs/.keep')
       const runtimeErrors = collectConsoleErrors(comfyPage.page)
@@ -672,14 +681,7 @@ test.describe(
       const output = await queueAndReadPng(comfyPage)
       expect(output).toMatchObject({ width: 64, height: 48 })
       runtimeErrors.stop()
-      // The setup POSTs an empty user.css, and the app's load of it answers
-      // 404 then 500. Both are artefacts of storing a zero-byte stylesheet,
-      // not of the operations under test, and tolerating them here is what
-      // last made this spec green. Everything else must still be silent.
-      const benignUserCssLoad = /Failed to load resource.*\buser\.css\]$/
-      expect(
-        runtimeErrors.errors.filter((e) => !benignUserCssLoad.test(e))
-      ).toEqual([])
+      expect(runtimeErrors.errors).toEqual([])
       await expectNoVisibleErrors(
         comfyPage.page,
         'after sanity operations and real Queue'
