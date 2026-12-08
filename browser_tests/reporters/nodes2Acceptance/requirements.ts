@@ -507,6 +507,8 @@ const PACKS: Requirement[] = [
     group: 'comfyui-custom-scripts',
     text: 'Workflow Image export (PNG) contains the nodes',
     causes: ['NC-16'],
+    punted:
+      "core equivalent. The core Export Workflow Image command renders Nodes 2.0 nodes; the pack's upstream patch routes PNG export to it on Nodes 2.0 (FRONT-5113).",
     tests: [t('Workflow Image export (PNG) contains the nodes of the graph')]
   },
   {
@@ -530,6 +532,8 @@ const PACKS: Requirement[] = [
     text: 'Preset Text missing-preset warning',
     causes: ['NC-10'],
     priority: 'NICE',
+    punted:
+      'cosmetic; the queue error still names the missing preset. Nodes 2.0 has no frontend node-warning API yet (FRONT-5113).',
     tests: [
       t('Preset Text marks itself red when its preset is missing at queue time')
     ]
@@ -595,6 +599,8 @@ const PACKS: Requirement[] = [
     group: 'comfyui_custom_nodes_alekpet',
     text: 'Speech / recognition overlay',
     causes: ['NC-01', 'NC-08'],
+    punted:
+      'off by default and spans every text widget, so a node replacement does not fit. Upstream patch makes it a widget row (FRONT-5115).',
     tests: [
       t(
         'Speech and recognition buttons overlay the CLIP Text Encode prompt (enabled by its setting)'
@@ -675,6 +681,8 @@ const PACKS: Requirement[] = [
     text: 'Help "?" popup',
     causes: ['NC-01'],
     priority: 'NICE',
+    punted:
+      'core equivalent. The core node help panel and header tooltip show the same description (FRONT-5114).',
     tests: [t('Help "?" in the title opens the node documentation popup')]
   },
   {
@@ -693,6 +701,8 @@ const PACKS: Requirement[] = [
     text: 'Bullet Hell and Tetris games',
     causes: ['NC-01'],
     priority: 'NICE',
+    punted:
+      'games whose Python nodes do nothing; 0 Comfy Cloud users (FRONT-5112).',
     tests: [
       t('Bullet Hell draws its game field with the ship and enemies'),
       t('Tetris draws its playfield with a falling piece')

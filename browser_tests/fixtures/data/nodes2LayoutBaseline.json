@@ -644,36 +644,36 @@
       "pack": "ComfyUI_Fill-Nodes",
       "type": "FL_BulletHellGame",
       "kind": "drawingMissing",
-      "status": "broken",
-      "summary": "The game board is not drawn; clicks do nothing.",
-      "ticket": "FRONT-4441",
+      "status": "by-design",
+      "summary": "punted: game whose Python node does nothing; 0 Comfy Cloud users (FRONT-5112).",
+      "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
       "type": "FL_BulletHellGame",
       "kind": "noResponse",
-      "status": "broken",
-      "summary": "The game board is not drawn; clicks do nothing.",
-      "ticket": null,
+      "status": "by-design",
+      "summary": "punted: game whose Python node does nothing; 0 Comfy Cloud users (FRONT-5112).",
+      "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
       "type": "FL_TetrisGame",
       "kind": "drawingMissing",
-      "status": "broken",
-      "summary": "The game board is not drawn; clicks do nothing.",
-      "ticket": "FRONT-4441",
+      "status": "by-design",
+      "summary": "punted: game whose Python node does nothing; 0 Comfy Cloud users (FRONT-5112).",
+      "ticket": "FRONT-5112",
       "causes": ["NC-01"]
     },
     {
       "pack": "comfy_mtb",
       "type": "Curve (mtb)",
       "kind": "clipped",
-      "status": "broken",
-      "summary": "The curve end handles are clipped at the corners.",
-      "ticket": null,
+      "status": "by-design",
+      "summary": "punted: dragging works on Nodes 2.0; only the end handles are clipped at the corners. Upstream patch insets the plot (FRONT-5114).",
+      "ticket": "FRONT-5114",
       "causes": ["NC-17"]
     },
     {
@@ -799,9 +799,9 @@
       "pack": "radiance",
       "type": "RadianceCinematicPromptEncoder",
       "kind": "differentResponse",
-      "status": "broken",
-      "summary": "On Nodes 2.0 the node adds and removes input and output sockets each time its prompt text boxes are clicked (16 of 25 clicks), so its sockets and layout jump; on classic the sockets change only when a prompt tab is clicked.",
-      "ticket": null
+      "status": "by-design",
+      "summary": "punted: 1 Comfy Cloud user; the node does not load on our ComfyUI checkout (needs comfy_extras.nodes_minimax_h3), so it cannot be fixed or verified here (FRONT-5123).",
+      "ticket": "FRONT-5123"
     },
     {
       "pack": "radiance",
@@ -887,9 +887,9 @@
       "pack": "ComfyUI_tinyterraNodes",
       "type": "ttN advanced xyPlot",
       "kind": "differentResponse",
-      "status": "broken",
-      "summary": "Clicking or typing in x_plot, y_plot or z_plot never opens the pack's node and widget autocomplete menu, and the \"Example:\" placeholder is gone. The pack listens on the widget's inputEl, which Nodes 2.0 does not render.",
-      "ticket": null,
+      "status": "by-design",
+      "summary": "punted: 0 Comfy Cloud users; revisit once the widget augmentation API (frontend #23413) lands (FRONT-5123).",
+      "ticket": "FRONT-5123",
       "causes": ["NC-09"]
     },
     {
@@ -1250,6 +1250,14 @@
       "status": "by-design",
       "summary": "Not a problem: the pack’s Auto preset hides these widgets on both renderers; the classic reading came before its timer.",
       "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceViewer",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "punted: 1 Comfy Cloud user; the viewer click lands on a differently placed control, and the node cannot be verified on our ComfyUI checkout (FRONT-5123).",
+      "ticket": "FRONT-5123"
     },
     {
       "pack": "radiance",
