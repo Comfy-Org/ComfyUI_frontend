@@ -231,6 +231,12 @@ describe('ChatHistoryScreen', () => {
     for (const toggle of [portraitToggle, archvizToggle, closedToggle]) {
       expect(toggle).toHaveClass('font-medium', 'text-foreground')
       expect(toggle).not.toHaveClass('text-muted-foreground')
+      expect(within(toggle).getByTestId('workflow-group-chevron')).toHaveClass(
+        'icon-[lucide--chevron-down]'
+      )
+      expect(
+        within(toggle).getByTestId('workflow-group-chevron')
+      ).not.toHaveClass('icon-[lucide--chevron-right]')
     }
 
     const openRow = within(workflowsSection).getByRole('button', {
@@ -247,6 +253,12 @@ describe('ChatHistoryScreen', () => {
     await user.click(closedToggle)
     expect(closedToggle).toHaveAttribute('aria-expanded', 'false')
     expect(
+      within(closedToggle).getByTestId('workflow-group-chevron')
+    ).toHaveClass('icon-[lucide--chevron-right]')
+    expect(
+      within(closedToggle).getByTestId('workflow-group-chevron')
+    ).not.toHaveClass('icon-[lucide--chevron-down]')
+    expect(
       within(workflowsSection).queryByRole('button', {
         name: 'Older closed chat'
       })
@@ -262,6 +274,9 @@ describe('ChatHistoryScreen', () => {
 
     await user.click(closedToggle)
     expect(closedToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(closedToggle).getByTestId('workflow-group-chevron')
+    ).toHaveClass('icon-[lucide--chevron-down]')
     expect(
       within(workflowsSection).getByRole('button', {
         name: 'Older closed chat'
