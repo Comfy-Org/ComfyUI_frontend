@@ -139,6 +139,8 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'widget.last_y is the top of the drawn row',
+    punted:
+      'Rejected by Ben and Alex, 8 Dec: packs patch last_y use (FRONT-4471)',
     tests: [againstConstant('widget.last_y is the top of the drawn widget row')]
   },
   {
@@ -644,6 +646,8 @@ const PACKS: Requirement[] = [
     group: 'comfyui-mxtoolkit',
     text: 'Reroute dot shape',
     causes: ['NC-13'],
+    punted:
+      'SKIP, 8 Dec: mxReroute has no Cloud users and still passes data through; only the classic look is lost',
     tests: [
       t(
         'Reroute is a titleless dot whose input sits at the top centre when inputDir is UP'
