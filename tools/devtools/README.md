@@ -39,7 +39,15 @@ Each contribution has an extension-scoped `id`, a `target`, and a `kind`. A
 receives that pair and returns `true` for each widget it augments.
 The kinds are:
 
-- `text-completion` supplies synchronous suggestions through `suggest(query)`.
+- `text-completion` supplies synchronous suggestions through
+  `suggest(query, { widget, textAfter })`. A suggestion is a string, or a
+  `{ label, insert }` pair that shows `label` and inserts `insert` in place of
+  the query; empty labels and inserts are skipped. `widget` is the
+  `{ nodeType, widgetName }` being edited and `textAfter` is the text after the
+  caret. The query is the text before the caret after the last of the optional
+  `delimiters` characters (default `,;` and newline), without leading
+  whitespace. Core asks for suggestions once the query reaches
+  `minQueryLength` code points (default 2).
 - `hint` returns plain text from the current widget value through `text(value)`.
 - `text-action` supplies a button `label` and a synchronous `transform(value)`
   returning the replacement text.
