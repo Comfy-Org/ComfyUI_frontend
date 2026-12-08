@@ -166,5 +166,79 @@ test.describe(
         )
       ).toHaveCount(0)
     })
+
+    test('retains a closed unsaved workflow name in Chat history after closing and reopening the agent panel', async ({
+      groupedHistory
+    }) => {
+      const scratchWorkflowName = 'Scratch Draft'
+      const scratchPrompt = 'Draft color grading pass for scratch workflow'
+
+      await test.step('open an unsaved temporary workflow and start a chat in it', async () => {
+        await groupedHistory.openUnsavedWorkflow(scratchWorkflowName)
+        await groupedHistory.startChatInActiveWorkflow(scratchPrompt)
+        await groupedHistory.openHistory()
+        await expect(
+          groupedHistory.recentChatButton(scratchPrompt)
+        ).toContainText(scratchWorkflowName)
+        await expect(
+          groupedHistory.workflowHeader(scratchWorkflowName)
+        ).toHaveAttribute('aria-expanded', 'true')
+        await expect(
+          groupedHistory.workflowChatButton(scratchPrompt)
+        ).toBeVisible()
+        await groupedHistory.closeHistory()
+      })
+
+      await test.step('close the unsaved workflow by discarding changes', async () => {
+        await groupedHistory.closeUnsavedWorkflowByDiscarding(
+          scratchWorkflowName
+        )
+      })
+
+      await test.step('close and reopen the agent panel', async () => {
+        await groupedHistory.panel.close()
+        await groupedHistory.panel.open()
+        await groupedHistory.openHistory()
+      })
+
+      await test.step('Chat history still groups the chat under the unsaved workflow name', async () => {
+        const recentRow = groupedHistory.recentChatButton(scratchPrompt)
+        await expect(recentRow).toBeVisible()
+        await expect(recentRow).toContainText(scratchWorkflowName)
+        await expect(recentRow).not.toContainText(
+          enMessages.agent.historyUntitledWorkflow
+        )
+
+        const scratchHeader = groupedHistory.workflowHeader(scratchWorkflowName)
+        const untitledHeader = groupedHistory.workflowHeader(
+          enMessages.agent.historyUntitledWorkflow
+        )
+        await expect(scratchHeader).toBeVisible()
+        await expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+        await expect(untitledHeader).toHaveAttribute('aria-expanded', 'false')
+        await expect(
+          groupedHistory.workflowChatButton(scratchPrompt)
+        ).toHaveCount(0)
+
+        await scratchHeader.click()
+        await expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+        await expect(
+          groupedHistory.workflowChatButton(scratchPrompt)
+        ).toBeVisible()
+
+        await scratchHeader.click()
+        await expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+        await untitledHeader.click()
+        await expect(untitledHeader).toHaveAttribute('aria-expanded', 'true')
+        await expect(
+          groupedHistory.workflowChatButton(
+            GROUPED_HISTORY_THREADS.unassignedOnly.title
+          )
+        ).toBeVisible()
+        await expect(
+          groupedHistory.workflowChatButton(scratchPrompt)
+        ).toHaveCount(0)
+      })
+    })
   }
 )

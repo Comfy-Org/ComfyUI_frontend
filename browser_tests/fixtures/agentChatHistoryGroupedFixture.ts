@@ -14,6 +14,7 @@ import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { agentComposerRunMode } from '@e2e/fixtures/data/agent/agentComposerPerformance'
+import { agentThreadSummary } from '@e2e/fixtures/data/agent/agentThreadList'
 import {
   GROUPED_HISTORY_NODE_DEFS,
   GROUPED_HISTORY_THREADS,
@@ -23,15 +24,18 @@ import {
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { WorkspaceStore } from '@e2e/types/globals'
 
 class GroupedChatHistoryHarness {
   readonly panel: AgentPanel
   readonly topbar: Topbar
-  private readonly data = createGroupedChatHistoryData()
+  private readonly baseNowMs = Date.now()
+  private readonly data = createGroupedChatHistoryData(this.baseNowMs)
   private readonly chats = new AgentWorkflowChatsMock(this.data)
   private agentSocket?: WebSocketRoute
   private comfySocket?: WebSocketRoute
   private acceptedCount = 0
+  private lastAcceptedThreadId?: string
   private readonly lastAssistantMessageId = new Map<string, string>()
 
   constructor(private readonly page: Page) {
@@ -73,8 +77,17 @@ class GroupedChatHistoryHarness {
 
   private async acceptMessage(route: Route): Promise<void> {
     const body = zAgentPostMessageRequest.parse(route.request().postDataJSON())
-    const threadId = new URL(route.request().url()).pathname.split('/')[4]
+    const routeThreadId = new URL(route.request().url()).pathname.split('/')[4]
     this.acceptedCount++
+    const isNewThread = routeThreadId === 'new'
+    const threadId = isNewThread
+      ? `c1000000-0000-4000-8000-${String(this.acceptedCount).padStart(12, '0')}`
+      : routeThreadId
+    const workflowId =
+      body.workflow_id ??
+      (isNewThread
+        ? `d1000000-0000-4000-8000-${String(this.acceptedCount).padStart(12, '0')}`
+        : undefined)
     const messageId = `${threadId}-msg-${this.acceptedCount}`
     const turnId = `turn-${this.acceptedCount}`
     const existing = this.data.transcripts[threadId] ?? []
@@ -87,7 +100,7 @@ class GroupedChatHistoryHarness {
         role: 'user',
         status: 'complete',
         seq: existing.length + 1,
-        workflow_id: body.workflow_id,
+        workflow_id: workflowId,
         content: { text: body.content }
       },
       {
@@ -97,17 +110,113 @@ class GroupedChatHistoryHarness {
         role: 'assistant',
         status: 'streaming',
         seq: existing.length + 2,
-        workflow_id: body.workflow_id,
+        workflow_id: workflowId,
         content: { text: '' }
       }
     ]
+    if (isNewThread) {
+      const createdAt = new Date(
+        this.baseNowMs - 10_000 + this.acceptedCount * 1_000
+      ).toISOString()
+      this.data.threads.unshift(
+        agentThreadSummary(threadId, body.content, {
+          preview: body.content,
+          workflow_id: workflowId ?? '',
+          created_at: createdAt,
+          updated_at: createdAt,
+          last_message_at: createdAt
+        })
+      )
+    }
+    this.lastAcceptedThreadId = threadId
     this.lastAssistantMessageId.set(threadId, messageId)
     const accepted: AgentTurnAccepted = {
       message_id: messageId,
       thread_id: threadId,
-      workflow_id: body.workflow_id
+      workflow_id: workflowId
     }
     await route.fulfill({ ...jsonRoute(accepted), status: 202 })
+  }
+
+  async openUnsavedWorkflow(name: string): Promise<void> {
+    await this.page.waitForFunction(() => {
+      const workspace = window.app?.extensionManager as
+        | WorkspaceStore
+        | undefined
+      return (
+        workspace?.workflow.tabsRestored === true &&
+        workspace.workflow.activeWorkflow != null
+      )
+    })
+    await this.page.evaluate(async (workflowName) => {
+      const app = window.app!
+      await app.loadGraphData(
+        {
+          id: 'e1000000-0000-4000-8000-000000000001',
+          last_node_id: 0,
+          last_link_id: 0,
+          nodes: [],
+          links: [],
+          groups: [],
+          config: {},
+          extra: {},
+          version: 0.4
+        },
+        true,
+        true,
+        workflowName
+      )
+      const node = window.LiteGraph?.createNode('Note')
+      if (!node) {
+        throw new Error('Expected Note node')
+      }
+      app.graph.add(node)
+      ;(
+        app.extensionManager as WorkspaceStore
+      ).workflow.activeWorkflow?.changeTracker.captureCanvasState()
+    }, name)
+    await expect(
+      this.topbar.getWorkflowTab(name).and(this.topbar.getActiveTab())
+    ).toBeVisible()
+    await expect
+      .poll(() =>
+        this.page.evaluate(() => {
+          const active = (window.app!.extensionManager as WorkspaceStore)
+            .workflow.activeWorkflow
+          return Boolean(active?.isTemporary && active.isModified)
+        })
+      )
+      .toBe(true)
+  }
+
+  async startChatInActiveWorkflow(prompt: string): Promise<string> {
+    const previousCount = this.acceptedCount
+    await this.panel.sendMessage(prompt)
+    await expect(this.panel.stopButton).toBeVisible()
+    await expect.poll(() => this.acceptedCount).toBeGreaterThan(previousCount)
+    const threadId = this.lastAcceptedThreadId
+    if (!threadId) throw new Error('Expected accepted thread id')
+    await this.completeAgentTurn(threadId)
+    await expect(this.panel.stopButton).toHaveCount(0)
+    await expect(this.panel.userMessageBubbles).toHaveText([prompt])
+    return threadId
+  }
+
+  async closeUnsavedWorkflowByDiscarding(name: string): Promise<void> {
+    await this.topbar.closeWorkflowTab(name)
+    const dialog = this.page.getByRole('dialog', {
+      name: enMessages.sideToolbar.workflowTab.dirtyCloseTitle,
+      exact: true
+    })
+    await expect(dialog).toBeVisible()
+    await dialog
+      .getByRole('button', {
+        name: enMessages.sideToolbar.workflowTab.dirtyCloseAnyway,
+        exact: true
+      })
+      .click()
+    await expect(dialog).toBeHidden()
+    await expect(this.topbar.getWorkflowTab(name)).toHaveCount(0)
   }
 
   async openHistory(): Promise<void> {
@@ -115,6 +224,16 @@ class GroupedChatHistoryHarness {
     await expect(
       this.panel.root.getByRole('heading', { name: enMessages.agent.history })
     ).toBeVisible()
+  }
+
+  async closeHistory(): Promise<void> {
+    await this.panel.root
+      .getByRole('button', {
+        name: enMessages.agent.backToPreviousChat,
+        exact: true
+      })
+      .click()
+    await expect(this.panel.historyButton).toBeVisible()
   }
 
   async openWorkflowFromHistory(
