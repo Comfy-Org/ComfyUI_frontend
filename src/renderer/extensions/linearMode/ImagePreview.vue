@@ -27,20 +27,25 @@ function onImageLoad(event: Event) {
 }
 </script>
 <template>
-  <ZoomPane
+  <div
     v-if="!mobile"
-    v-slot="{ style }"
-    :natural
-    :class="cn('w-full flex-1 contain-size', $attrs.class as string)"
+    :class="cn('flex w-full flex-1 contain-size', $attrs.class as string)"
   >
-    <img
-      :src
-      :style
-      draggable="false"
-      class="pointer-events-none absolute top-0 left-0 max-w-none"
-      @load="onImageLoad"
-    />
-  </ZoomPane>
+    <ZoomPane
+      v-slot="{ style }"
+      :natural
+      data-testid="linear-image-zoom-pane"
+      class="min-w-0 flex-1"
+    >
+      <img
+        :src
+        :style
+        draggable="false"
+        class="pointer-events-none absolute top-0 left-0 max-w-none"
+        @load="onImageLoad"
+      />
+    </ZoomPane>
+  </div>
   <img
     v-else
     class="grow object-contain contain-size"
