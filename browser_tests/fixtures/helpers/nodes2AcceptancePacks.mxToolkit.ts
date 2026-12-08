@@ -1,12 +1,17 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import {
+  comfyExpect as expect,
+  comfyPageFixture
+} from '@e2e/fixtures/ComfyPage'
 import {
   MAGENTA,
-  countColour
+  countColour,
+  graphToClient
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
+import { acceptCompatibilityOffer } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 type MxNode = 'mxSlider' | 'mxSlider2D' | 'mxSeed' | 'mxStop' | 'mxReroute'
 
@@ -16,6 +21,7 @@ export const test = comfyPageFixture.extend<{
   mxWorkflow: async ({ comfyPage }, use) => {
     await use(async (type) => {
       await comfyPage.workflow.loadWorkflow(`nodes2Acceptance/${type}`)
+      await acceptCompatibilityOffer(comfyPage)
       await comfyPage.page.evaluate(() => {
         const canvas = window.app!.canvas
         canvas.ds.scale = 1
@@ -70,7 +76,46 @@ async function titleButtonRect(comfyPage: ComfyPage, id: NodeId) {
   return nodeLocalRect(comfyPage, id, rect)
 }
 
-export async function clickTitleButton(comfyPage: ComfyPage, id: NodeId) {
+async function usesTitleButtonApi(comfyPage: ComfyPage, id: NodeId) {
+  return comfyPage.page.evaluate(
+    (nodeId) => window.app!.graph.getNodeById(nodeId)!.title_buttons.length > 0,
+    id
+  )
+}
+
+async function titleButtonApiArea(comfyPage: ComfyPage, id: NodeId) {
+  return comfyPage.page.evaluate((nodeId) => {
+    const node = window.app!.graph.getNodeById(nodeId)!
+    const [x, y, width, height] = node.title_buttons[0]._last_area
+    return [node.pos[0] + x, node.pos[1] + y, width, height] as const
+  }, id)
+}
+
+async function clickTitleButtonApi(
+  comfyPage: ComfyPage,
+  id: NodeId,
+  label: string
+) {
+  if (comfyPage.isVueNodes) {
+    await comfyPage.vueNodes
+      .getNodeLocator(id)
+      .getByRole('button', { name: label })
+      .click()
+    return
+  }
+  const [x, y, width, height] = await titleButtonApiArea(comfyPage, id)
+  const centre = await graphToClient(comfyPage, [x + width / 2, y + height / 2])
+  await comfyPage.page.mouse.click(centre.x, centre.y)
+}
+
+/** Clicks a title button drawn by the pack itself or, for a stand-in or a patched pack, one added through the title-button API. */
+export async function clickTitleButton(
+  comfyPage: ComfyPage,
+  id: NodeId,
+  label: string
+) {
+  if (await usesTitleButtonApi(comfyPage, id))
+    return clickTitleButtonApi(comfyPage, id, label)
   const button = await titleButtonRect(comfyPage, id)
   await comfyPage.page.mouse.click(
     button.x + button.width / 2,
@@ -78,7 +123,7 @@ export async function clickTitleButton(comfyPage: ComfyPage, id: NodeId) {
   )
 }
 
-export async function titleButtonIconPixels(comfyPage: ComfyPage, id: NodeId) {
+async function titleButtonIconPixels(comfyPage: ComfyPage, id: NodeId) {
   await comfyPage.canvasOps.moveMouseToEmptyArea()
   await comfyPage.page.evaluate((nodeId) => {
     window.app!.graph.getNodeById(nodeId)!.boxcolor = '#ff00ff'
@@ -89,4 +134,30 @@ export async function titleButtonIconPixels(comfyPage: ComfyPage, id: NodeId) {
     MAGENTA,
     30
   )
+}
+
+export async function expectTitleButtonDrawn(
+  comfyPage: ComfyPage,
+  id: NodeId,
+  label: string
+) {
+  if (!(await usesTitleButtonApi(comfyPage, id))) {
+    await expect
+      .poll(() => titleButtonIconPixels(comfyPage, id), {
+        message: `${label} button drawn in the title bar`
+      })
+      .toBeGreaterThan(30)
+    return
+  }
+  if (comfyPage.isVueNodes) {
+    await expect(
+      comfyPage.vueNodes.getNodeLocator(id).getByRole('button', { name: label })
+    ).toBeVisible()
+    return
+  }
+  await expect
+    .poll(async () => (await titleButtonApiArea(comfyPage, id))[2], {
+      message: `${label} button drawn in the title bar`
+    })
+    .toBeGreaterThan(0)
 }

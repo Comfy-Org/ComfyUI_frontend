@@ -22,7 +22,7 @@ import {
   nodeSize,
   widgetValues,
   clickTitleButton,
-  titleButtonIconPixels
+  expectTitleButtonDrawn
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.mxToolkit'
 
 const SLIDER_TRACK_LEFT = 10
@@ -120,7 +120,7 @@ for (const renderer of PACK_RENDERERS) {
         const id = await mxWorkflow('mxSeed')
         expect(await widgetValues(comfyPage, id)).toMatchObject({ X: 0 })
 
-        await clickTitleButton(comfyPage, id)
+        await clickTitleButton(comfyPage, id, 'New seed')
 
         await expect
           .poll(() => queueCalls(comfyPage))
@@ -128,11 +128,7 @@ for (const renderer of PACK_RENDERERS) {
         const seed = await nodeValue(comfyPage, id, ['properties', 'seed'])
         expect(seed, 'new seed').not.toBe(0)
         expect(await widgetValues(comfyPage, id)).toMatchObject({ X: seed })
-        await expect
-          .poll(() => titleButtonIconPixels(comfyPage, id), {
-            message: 'run button drawn in the title bar'
-          })
-          .toBeGreaterThan(30)
+        await expectTitleButtonDrawn(comfyPage, id, 'New seed')
       })
 
       test('Stop title button is drawn and a click queues the workflow', async ({
@@ -142,16 +138,12 @@ for (const renderer of PACK_RENDERERS) {
         await countQueueCalls(comfyPage)
         const id = await mxWorkflow('mxStop')
 
-        await clickTitleButton(comfyPage, id)
+        await clickTitleButton(comfyPage, id, 'Queue prompt')
 
         await expect
           .poll(() => queueCalls(comfyPage))
           .toEqual({ queuePrompt: 1, interrupt: 0 })
-        await expect
-          .poll(() => titleButtonIconPixels(comfyPage, id), {
-            message: 'pause button drawn in the title bar'
-          })
-          .toBeGreaterThan(30)
+        await expectTitleButtonDrawn(comfyPage, id, 'Queue prompt')
       })
 
       test('Reroute is a titleless dot whose input sits at the top centre when inputDir is UP', async ({

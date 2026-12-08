@@ -14,6 +14,7 @@ import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { swapForCompatibleReplacement } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 export type ClientRect = Bounds
 
@@ -118,6 +119,7 @@ export async function addPackNode(
   const nodeId = toNodeId(id!)
   if (comfyPage.isVueNodes)
     await expect(comfyPage.vueNodes.getNodeLocator(nodeId)).toBeVisible()
+  await swapForCompatibleReplacement(comfyPage, nodeId)
   await comfyPage.nextFrame()
   return nodeId
 }
