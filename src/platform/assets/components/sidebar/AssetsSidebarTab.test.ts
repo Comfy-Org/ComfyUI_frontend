@@ -507,7 +507,7 @@ describe('AssetsSidebarTab asset details modal', () => {
       vi.mocked(useMediaAssetActions().deleteAssets).mockImplementation(
         async () => {
           if (dropsFromList) outputAssets.items = []
-          return 'complete'
+          return true
         }
       )
       await openFirstAsset('photo.png')
@@ -531,41 +531,6 @@ describe('AssetsSidebarTab asset details modal', () => {
 
       await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
     })
-  })
-
-  it('stays on the open asset and keeps the loaded pages when its deletion fails', async () => {
-    enableFlags('assets', 'asset_management')
-    const invalidate = vi.spyOn(useAssetsStore().outputAssets, 'invalidate')
-    const deleteAssets = vi
-      .mocked(useMediaAssetActions().deleteAssets)
-      .mockResolvedValue('failed')
-    await openFirstAsset('photo.png')
-    invalidate.mockClear()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-
-    await waitFor(() => expect(deleteAssets).toHaveBeenCalled())
-    await new Promise((resolve) => setTimeout(resolve))
-    expect(invalidate).not.toHaveBeenCalled()
-    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
-    )
-  })
-
-  it('stays on the open asset and reloads when only part of it was deleted', async () => {
-    enableFlags('assets', 'asset_management')
-    const invalidate = vi.spyOn(useAssetsStore().outputAssets, 'invalidate')
-    vi.mocked(useMediaAssetActions().deleteAssets).mockResolvedValue('partial')
-    await openFirstAsset('photo.png')
-    invalidate.mockClear()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
-    expect(invalidate).not.toHaveBeenCalledWith([])
-    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
-      'photo.png'
-    )
   })
 
   it('ignores a second delete while the first is pending', async () => {

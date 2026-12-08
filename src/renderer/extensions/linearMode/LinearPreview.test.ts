@@ -42,7 +42,7 @@ vi.mock<unknown>(
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'), () => ({
   useMediaAssetActions: vi.fn(() => ({
     downloadAssets: vi.fn(),
-    deleteAssets: vi.fn(async () => false as const),
+    deleteAssets: vi.fn(async () => false),
     copyJobId: vi.fn(async () => {}),
     addWorkflow: vi.fn(async () => false),
     addToSelectedNode: vi.fn(() => false),

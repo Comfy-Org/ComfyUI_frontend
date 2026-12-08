@@ -515,12 +515,7 @@ async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const deleted = await deleteAssets(asset)
-    if (!deleted || deleted === 'failed') return
-    if (deleted === 'partial') {
-      await refreshAssets()
-      return
-    }
+    if (!(await deleteAssets(asset))) return
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
     if (isInFolderView.value) {
