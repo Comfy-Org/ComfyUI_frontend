@@ -43,6 +43,17 @@ export function formatResetDate(resetsAt: string): string {
   })
 }
 
+function partialBatchLine(
+  error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error']
+): string | undefined {
+  if (!('batch_queued' in error) || !('batch_requested' in error))
+    return undefined
+  const { batch_queued: queued, batch_requested: requested } = error
+  if (typeof queued !== 'number' || typeof requested !== 'number')
+    return undefined
+  return `${t('subscription.plansLink.budgetRefused.batchQueued', { queued, n: requested }, requested)} ${t('subscription.plansLink.budgetRefused.batchNotRun', { n: requested - queued })}`
+}
+
 export function resolvePromptErrorMessage(
   error: Extract<RunErrorMessageSource, { kind: 'prompt' }>['error'],
   context: ErrorResolveContext
@@ -55,9 +66,13 @@ export function resolvePromptErrorMessage(
       budgetCapMessage.resetsAt === undefined
         ? undefined
         : formatResetDate(budgetCapMessage.resetsAt)
+    const refusal = `${t(budgetCapMessage.key, { resetDate })} ${t('subscription.plansLink.budgetRefused.runningJobsMayStop')}`
+    const batchLine = partialBatchLine(error)
     return {
       displayTitle: t('subscription.plansLink.runRefusedTitle'),
-      displayMessage: `${t(budgetCapMessage.key, { resetDate })} ${t('subscription.plansLink.budgetRefused.runningJobsMayStop')}`
+      displayMessage: batchLine ? `${batchLine}\n${refusal}` : refusal,
+      toastUnclamped: true,
+      ...(batchLine && { toastTitle: batchLine, toastMessage: refusal })
     }
   }
 
