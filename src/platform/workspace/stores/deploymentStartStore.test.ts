@@ -2,18 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import { useDeploymentStartStore } from './deploymentStartStore'
 
-const mockWorkspaceApi = vi.hoisted(() => ({
-  listDeployments: vi.fn(),
-  startDeployment: vi.fn()
-}))
-
-vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
-  workspaceApi: mockWorkspaceApi
-}))
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
@@ -137,17 +131,21 @@ describe('useDeploymentStartStore', () => {
     'refuses a Start that the server answers with $served',
     async ({ body, flags, refused, handsBack }) => {
       Object.assign(useFeatureFlags().flags, flags)
-      mockWorkspaceApi.startDeployment.mockRejectedValue(refusedWith(body))
+      vi.mocked(workspaceApi.startDeployment).mockRejectedValue(
+        refusedWith(body)
+      )
       const store = useDeploymentStartStore()
+      const handedOn = vi.fn()
+      store.onBudgetRefused(handedOn)
 
-      const served = await store.start(DEPLOYMENT)
+      await store.start(DEPLOYMENT)
 
       expect(store.starts.get(DEPLOYMENT)).toEqual({
         phase: 'refused',
         message: BUDGET_MESSAGE,
         ...refused
       })
-      expect(served).toBe(handsBack ? body : undefined)
+      expect(handedOn.mock.calls).toEqual(handsBack ? [[body]] : [])
     }
   )
 })

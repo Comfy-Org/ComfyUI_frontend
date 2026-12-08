@@ -73,7 +73,6 @@
         @reload="reload"
         @create-custom-deployment="createCustomDeployment"
         @update-deployment="updateDeployment"
-        @budget-refused="emit('budgetRefused', $event)"
       />
     </Menu>
   </div>
@@ -129,10 +128,6 @@ import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/pl
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-
-const emit = defineEmits<{
-  budgetRefused: [served: unknown]
-}>()
 
 const { onTeamPlan = false } = defineProps<{
   onTeamPlan?: boolean

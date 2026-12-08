@@ -2340,30 +2340,26 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
       {
         served: 'a member view of a deployment budget',
         body: memberView,
-        fix: deploymentLine,
-        handedOn: [memberView]
+        fix: deploymentLine
       },
       {
         served: "an Owner's amounts",
         body: ownerView,
-        fix: deploymentLine,
-        handedOn: [ownerView]
+        fix: deploymentLine
       },
       {
         served: 'a workspace budget',
         body: workspaceView,
-        fix: 'This workspace has used its budget for this month. You can run again on Jan 15, or contact a workspace owner to raise it.',
-        handedOn: [workspaceView]
+        fix: 'This workspace has used its budget for this month. You can run again on Jan 15, or contact a workspace owner to raise it.'
       },
       {
         served: 'a refusal that names no budget',
         body: { code: 'PAYMENT_REQUIRED', message: budgetMessage },
-        fix: 'Add credits, then retry.',
-        handedOn: []
+        fix: 'Add credits, then retry.'
       }
     ])(
       'says what to do when the server answers with $served',
-      async ({ body, fix, handedOn }) => {
+      async ({ body, fix }) => {
         offerStart()
         Object.assign(useFeatureFlags().flags, {
           workspaceBudgetsHardCapsEnabled: true,
@@ -2373,11 +2369,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
           withStaging('stopped')
         )
         mockWorkspaceApi.startDeployment.mockRejectedValue(refusedWith(body))
-        const user = userEvent.setup({ pointerEventsCheck: 0 })
-        const { emitted } = render(DeploymentSwitcher, {
-          props: { onTeamPlan: true },
-          global: { plugins: [i18n] }
-        })
+        const user = renderSwitcher()
         await openList(user)
 
         await startStaging(user)
@@ -2386,13 +2378,6 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
         expect(problem).toHaveTextContent(fix)
         expect(problem.textContent.includes('Add credits')).toBe(
           fix.startsWith('Add credits')
-        )
-        await waitFor(() =>
-          expect(
-            Object.hasOwn(emitted(), 'budgetRefused')
-              ? emitted().budgetRefused
-              : []
-          ).toEqual(handedOn.map((served) => [served]))
         )
         expect(
           screen.getByRole('menuitemradio', {

@@ -37,10 +37,7 @@
             )
           "
         />
-        <DeploymentSwitcher
-          :on-team-plan="onTeamPlan"
-          @budget-refused="showServedBudgetRefusal"
-        />
+        <DeploymentSwitcher :on-team-plan="onTeamPlan" />
         <div v-coachmark="FIRST_RUN_COACH_IDS.runButton" class="inline-flex">
           <Suspense @resolve="comfyRunButtonResolved">
             <ComfyRunButton />
@@ -87,6 +84,7 @@ import { useTeamOrEnterprisePlan } from '@/platform/billing/composables/useTeamO
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import DeploymentSwitcher from '@/platform/workspace/components/DeploymentSwitcher.vue'
+import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { FIRST_RUN_COACH_IDS } from '@/platform/onboarding/onboardingTours'
 import { vCoachmark } from '@/platform/onboarding/vCoachmark'
@@ -110,6 +108,7 @@ const emit = defineEmits<{
 
 const settingStore = useSettingStore()
 const onTeamPlan = useTeamOrEnterprisePlan()
+useDeploymentStartStore().onBudgetRefused(showServedBudgetRefusal)
 const { t } = useI18n()
 
 const position = computed(() => settingStore.get('Comfy.UseNewMenu'))

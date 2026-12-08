@@ -1,3 +1,4 @@
+import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 
@@ -70,6 +71,7 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
   const { flags } = useFeatureFlags()
 
   const starts = shallowRef<DeploymentStarts>(new Map())
+  const budgetRefused = createEventHook<unknown>()
 
   function dispatch(event: DeploymentStartEvent) {
     starts.value = reduceDeploymentStarts(starts.value, event)
@@ -91,11 +93,10 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     else startAskedAt.set(deploymentId, askedBefore)
   }
 
-  /** Resolves to the body of a budget refusal the server served, for the caller to show; otherwise to undefined. */
-  async function start(deploymentId: string): Promise<unknown> {
+  async function start(deploymentId: string): Promise<void> {
     const workspaceId = workspaceStore.workspaceId
-    if (!workspaceId) return undefined
-    if (starts.value.get(deploymentId)?.phase === 'requested') return undefined
+    if (!workspaceId) return
+    if (starts.value.get(deploymentId)?.phase === 'requested') return
     const askedBefore = startAskedAt.get(deploymentId)
     startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
@@ -116,18 +117,25 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
         readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
       })
       dispatch({ type: 'refused', deploymentId, ...refused })
-      return refused.reason === 'budget' &&
+      if (
+        refused.reason === 'budget' &&
         flags.billingNewUxEnabled &&
         err instanceof WorkspaceApiError
-        ? err.response
-        : undefined
+      ) {
+        void budgetRefused.trigger(err.response)
+      }
+      return
     }
     pickStore.followStart(deploymentId)
     pickStore.holdStarted(deploymentId, answered)
     await pickStore.load()
     dispatch({ type: 'taken', deploymentId })
-    return undefined
   }
 
-  return { starts, start, lastStartAskedAt }
+  return {
+    starts,
+    start,
+    lastStartAskedAt,
+    onBudgetRefused: budgetRefused.on
+  }
 })
