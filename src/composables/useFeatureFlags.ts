@@ -431,7 +431,6 @@ export function useFeatureFlags() {
      */
     get assetManagementEnabled(): boolean {
       return (
-        
         this.assetsEnabled &&
         resolveStrictBooleanFlag(
           ServerFeatureFlag.ASSET_MANAGEMENT,

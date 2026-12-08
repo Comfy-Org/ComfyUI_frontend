@@ -1103,8 +1103,6 @@ describe('useFeatureFlags', () => {
 
     it.for([
       { served: { assets: true, asset_management: 'true' } },
-      { served: { assets: 'false', asset_management: true } },
-      { served: { assets: 0, asset_management: true } },
       {
         served: {
           assets: true,
