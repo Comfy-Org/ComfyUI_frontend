@@ -60,7 +60,7 @@ const strip = useTemplateRef('strip')
 const currentId = computed(() => assets[index]?.id)
 
 watch(
-  currentId,
+  [currentId, () => index],
   async () => {
     await nextTick()
     strip.value

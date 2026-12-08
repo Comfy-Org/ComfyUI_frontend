@@ -1,7 +1,7 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
@@ -85,7 +85,7 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
   const onStep = vi.fn()
   const onSelect = vi.fn()
   const onOpenControls = vi.fn()
-  render(AssetDetailsModal, {
+  const { rerender } = render(AssetDetailsModal, {
     props: {
       asset: open,
       assets: list,
@@ -111,7 +111,7 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
   })
   // The dialog's portal mounts its content one tick after the dialog opens.
   if (open) await screen.findByRole('dialog')
-  return { onClose, onStep, onSelect, onOpenControls }
+  return { onClose, onStep, onSelect, onOpenControls, rerender }
 }
 
 describe('AssetDetailsModal', () => {
@@ -152,6 +152,23 @@ describe('AssetDetailsModal', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows an image that reports no size without the zoom', async () => {
+    await renderModal(image)
+
+    await fireEvent.load(screen.getByTestId('asset-details-image'))
+
+    expect(screen.getByTestId('asset-details-image')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('is a modal dialog, so the grid behind it leaves select-all alone', async () => {
+    await renderModal(image)
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+  })
+
   it('says so when the image fails to load, and drops the zoom', async () => {
     await renderModal(image)
 
@@ -169,6 +186,51 @@ describe('AssetDetailsModal', () => {
     await userEvent.keyboard('{ArrowRight}{ArrowLeft}')
 
     expect(onStep.mock.calls).toEqual([[1], [-1]])
+  })
+
+  it('keeps stepping after a step leaves the focus outside the dialog', async () => {
+    const { onStep, rerender } = await renderModal(image)
+    screen.getByRole('button', { name: 'Close' }).blur()
+    expect(document.body).toHaveFocus()
+
+    await rerender({ asset: video, index: assets.indexOf(video) })
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onStep).toHaveBeenCalledWith(1)
+  })
+
+  it('keeps every arrow key from listeners outside the dialog', async () => {
+    const onBodyKeydown = vi.fn()
+    document.body.addEventListener('keydown', onBodyKeydown)
+    onTestFinished(() =>
+      document.body.removeEventListener('keydown', onBodyKeydown)
+    )
+    await renderModal(video)
+
+    await userEvent.keyboard('{ArrowRight}{ArrowUp}{ArrowDown}')
+    screen.getByTestId('video-viewer').focus()
+    await userEvent.keyboard('{ArrowLeft}')
+
+    expect(onBodyKeydown).not.toHaveBeenCalled()
+  })
+
+  it('starts the image over when the open asset gets another file', async () => {
+    const { rerender } = await renderModal(image)
+    await fireEvent.error(screen.getByTestId('asset-details-image'))
+
+    await rerender({ asset: { ...image, preview_url: '/thumb/other.png' } })
+
+    expect(screen.getByTestId('asset-details-image')).toBeVisible()
+  })
+
+  it('leaves arrow keys held with a modifier alone', async () => {
+    const { onStep } = await renderModal(image)
+
+    await userEvent.keyboard(
+      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}{Shift>}{ArrowRight}{/Shift}'
+    )
+
+    expect(onStep).not.toHaveBeenCalled()
   })
 
   it('leaves the arrow keys to a focused video, which seeks with them', async () => {

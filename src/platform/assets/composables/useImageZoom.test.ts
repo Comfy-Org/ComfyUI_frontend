@@ -107,6 +107,7 @@ describe('useImageZoom', () => {
     zoom.onPointerMove(
       new PointerEvent('pointermove', {
         pointerId: 1,
+        buttons: 1,
         clientX: 150,
         clientY: 5000
       })
@@ -118,6 +119,102 @@ describe('useImageZoom', () => {
     zoom.onPointerUp(new PointerEvent('pointerup', { pointerId: 1 }))
 
     expect(zoom.dragging.value).toBe(false)
+  })
+
+  it('stays fitted on a wheel event that does not scroll vertically', () => {
+    const zoom = zoomOn(1600, 1200)
+
+    zoom.onWheel(wheel(0, { clientX: 0, clientY: 0 }))
+
+    expect(zoom.fitted.value).toBe(true)
+  })
+
+  it('keeps following the first pointer when a second one touches down', () => {
+    const zoom = zoomOn(1600, 1200)
+    zoom.zoomTo(1)
+    const pointerDown = (pointerId: number) =>
+      new PointerEvent('pointerdown', {
+        pointerId,
+        button: 0,
+        clientX: 100,
+        clientY: 100
+      })
+
+    zoom.onPointerDown(pointerDown(1))
+    zoom.onPointerDown(pointerDown(2))
+    zoom.onPointerUp(new PointerEvent('pointerup', { pointerId: 1 }))
+
+    expect(zoom.dragging.value).toBe(false)
+  })
+
+  describe('while dragging', () => {
+    function startDrag() {
+      const zoom = zoomOn(1600, 1200)
+      zoom.zoomTo(1)
+      zoom.onPointerDown(
+        new PointerEvent('pointerdown', {
+          pointerId: 1,
+          button: 0,
+          clientX: 100,
+          clientY: 100
+        })
+      )
+      return zoom
+    }
+
+    it('ends the drag on a move with no button held, after a missed release', () => {
+      const zoom = startDrag()
+
+      zoom.onPointerMove(
+        new PointerEvent('pointermove', { pointerId: 1, buttons: 0 })
+      )
+
+      expect(zoom.dragging.value).toBe(false)
+    })
+
+    it('ignores the wheel and the zoom keys', () => {
+      const zoom = startDrag()
+
+      zoom.onWheel(wheel(-100, { clientX: 0, clientY: 0 }))
+
+      expect(zoom.onKey('+')).toBe(false)
+      expect(zoom.scale.value).toBe(1)
+      expect(zoom.dragging.value).toBe(true)
+    })
+  })
+
+  it('does not zoom in on a zoom-out after the viewport grew past the chosen level', () => {
+    const width = ref(800)
+    const height = ref(600)
+    vi.mocked(useElementSize).mockReturnValue({ width, height, stop: () => {} })
+    const zoom = zoomOn(4000, 3000)
+    zoom.zoomTo(0.25)
+    width.value = 4000
+    height.value = 3000
+
+    zoom.onWheel(wheel(100, { clientX: 0, clientY: 0 }))
+
+    expect(zoom.scale.value).toBeLessThanOrEqual(0.25)
+  })
+
+  it('zooms by a full step for a wheel that reports whole pages', () => {
+    const zoom = zoomOn(1600, 1200)
+    const event = new WheelEvent('wheel', {
+      deltaY: -1,
+      deltaMode: WheelEvent.DOM_DELTA_PAGE
+    })
+
+    zoom.onWheel(event)
+
+    expect(zoom.scale.value).toBeCloseTo(0.5 * Math.exp(0.3))
+  })
+
+  it('limits how far one wheel event zooms', () => {
+    const zoom = zoomOn(1600, 1200)
+
+    zoom.onWheel(wheel(-1000, { clientX: 0, clientY: 0 }))
+
+    expect(zoom.scale.value).toBeCloseTo(0.5 * Math.exp(0.3))
   })
 
   it('toggles between fit and 100% on double click', () => {

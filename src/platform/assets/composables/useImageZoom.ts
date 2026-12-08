@@ -31,6 +31,7 @@ const WHEEL_SPEED = 0.002
 const PINCH_SPEED = 0.01
 const KEY_FACTOR = 1.25
 const WHEEL_LINE_PX = 16
+const MAX_WHEEL_STEP = 0.3
 const FIT_TOLERANCE = 0.001
 
 function clamp(value: number, min: number, max: number): number {
@@ -142,7 +143,7 @@ export function useImageZoom(
       fit(smooth)
       return
     }
-    const floor = Math.min(fitScale.value, MIN_ZOOM)
+    const floor = Math.min(fitScale.value, MIN_ZOOM, current.scale)
     zoomTo(
       clamp(next, floor, Math.max(MAX_IMAGE_ZOOM, fitScale.value)),
       at,
@@ -150,20 +151,27 @@ export function useImageZoom(
     )
   }
 
+  function pixelsPerWheelUnit(deltaMode: number) {
+    if (deltaMode === WheelEvent.DOM_DELTA_LINE) return WHEEL_LINE_PX
+    if (deltaMode === WheelEvent.DOM_DELTA_PAGE) return height.value
+    return 1
+  }
+
   function onWheel(event: WheelEvent) {
     if (!view.value) return
     event.preventDefault()
-    const delta =
-      event.deltaY *
-      (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1)
+    if (drag.value) return
+    const delta = event.deltaY * pixelsPerWheelUnit(event.deltaMode)
+    if (delta === 0) return
     const isTrackpadPinch = event.ctrlKey
     const speed = isTrackpadPinch ? PINCH_SPEED : WHEEL_SPEED
-    zoomBy(Math.exp(-delta * speed), pointOf(event))
+    const step = clamp(-delta * speed, -MAX_WHEEL_STEP, MAX_WHEEL_STEP)
+    zoomBy(Math.exp(step), pointOf(event))
   }
 
   function onPointerDown(event: PointerEvent) {
     const current = view.value
-    if (event.button !== 0 || !canPan.value || !current) return
+    if (drag.value || event.button !== 0 || !canPan.value || !current) return
     event.preventDefault()
     if (event.currentTarget instanceof Element)
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -178,6 +186,10 @@ export function useImageZoom(
   function onPointerMove(event: PointerEvent) {
     const active = drag.value
     if (!active || event.pointerId !== active.pointerId) return
+    if (event.buttons === 0) {
+      drag.value = null
+      return
+    }
     chosen.value = placed(
       active.start.scale,
       active.start.x + event.clientX - active.from.x,
@@ -197,7 +209,7 @@ export function useImageZoom(
 
   /** Returns whether the key was a zoom key. */
   function onKey(key: string): boolean {
-    if (!view.value) return false
+    if (!view.value || drag.value) return false
     if (key === '+' || key === '=') zoomBy(KEY_FACTOR, center(), true)
     else if (key === '-') zoomBy(1 / KEY_FACTOR, center(), true)
     else if (key === '0') fit(true)
