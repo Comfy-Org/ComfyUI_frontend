@@ -123,18 +123,30 @@ export interface ImageLoadFailureMetadata {
    * Under Vue nodes, an upload widget still loads its preview through the
    * canvas loader, so one broken upload can report under both a `canvas_*`
    * and a `node_*` source. Count per source rather than summing them.
+   * `lightbox_video` is the centered video player opened from the queue,
+   * the assets panel or an Agent panel reply.
    */
   source:
     | 'node_image_preview'
     | 'node_video_preview'
     | 'canvas_node_image'
     | 'canvas_node_video'
+    | 'lightbox_video'
   /** Load attempts made before giving up, including the first. */
   attempts?: number
   /** True when the load timed out rather than erroring — a stall, not a rejection. */
   timed_out?: boolean
   /** `MediaError.code` of the failed load. Code 4 alone does not prove a format failure; see `status`. */
   media_error_code?: number
+  /**
+   * Lightbox only. `true`: the VideoHelperSuite advanced preview
+   * (`/api/viewvideo`) failed and the lightbox retries the plain URL.
+   * `false`: the plain URL failed, so the player had nothing left to try.
+   * Count `false` reports for dead players; each report stands alone and does
+   * not depend on arrival order or on a later report. That count misses one
+   * case: a `true` report with no plain URL to retry leaves the player dead.
+   */
+  vhs_preview?: boolean
   /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
   status?: number
   probe_outcome?:
@@ -855,6 +867,10 @@ export type CustomDeploymentOfferBasis =
   | 'editor_missing_list'
   | 'no_builds'
 
+export type CustomDeploymentSwitchTarget = 'comfy_cloud' | 'deployment'
+
+export type CustomDeploymentFailedStep = 'build' | 'deploy' | 'unknown'
+
 export type CustomDeploymentSwitchVia =
   | 'run_on'
   | 'build_offer'
@@ -908,8 +924,21 @@ export type CustomDeploymentTelemetryEvent =
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED
       readonly properties: {
         readonly via: CustomDeploymentSwitchVia
+        readonly to: CustomDeploymentSwitchTarget
         readonly deployment_id: string | null
         readonly workspace_id: string | null
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_BUILD_FAILED
+      readonly properties: {
+        readonly kind: 'new' | 'update'
+        readonly failed: CustomDeploymentFailedStep
+        readonly workspace_id: string | null
+        readonly deployment_id: string | null
+        readonly release_id: string
+        readonly build_id: string
+        readonly version: number
       }
     }
 
@@ -1883,7 +1912,10 @@ export type AgentPaywallReason =
  * being refused. Without the split, "the paywall is showing more" is
  * ambiguous between the fix working and the product getting worse.
  */
-export type AgentPaywallSurface = 'refused_send' | 'credits_exhausted'
+export type AgentPaywallSurface =
+  | 'refused_send'
+  | 'credits_exhausted'
+  | 'low_allowance'
 
 export interface AgentPaywallShownMetadata {
   reason: AgentPaywallReason
@@ -2030,6 +2062,7 @@ export interface TelemetryProvider {
   ): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
+  trackCatalogTemplatesSessionStarted?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
 
   // Subscription flow events
@@ -2260,6 +2293,7 @@ export const TelemetryEvents = {
   USER_AUTH_COMPLETED: AUTH_TELEMETRY_EVENT.authCompleted,
   USER_AUTH_FAILED: AUTH_TELEMETRY_EVENT.authFailed,
   USER_LOGGED_IN: 'app:user_logged_in',
+  CATALOG_TEMPLATES_SESSION_STARTED: 'app:catalog_templates_session_started',
   UNIFIED_AUTH_RETRY_SUCCEEDED: 'auth.unified.request_retry.succeeded',
   UNIFIED_AUTH_RETRY_FAILED: 'auth.unified.request_retry.failed',
   UNIFIED_AUTH_REFRESH_SUCCEEDED: SESSION_TELEMETRY_EVENT.refreshSucceeded,
@@ -2460,6 +2494,7 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
   CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
   CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
+  CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const

@@ -18,12 +18,17 @@ import type {
   LGraph,
   LLink,
   Positionable,
+  Subgraph,
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestNode,
   createTestWidgetNode
 } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import {
+  bindMountedNodeSize,
+  onceNodeSizesMounted
+} from '@/renderer/core/layout/store/mountedNodeSizes'
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { useLinkStore } from '@/stores/linkStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
@@ -200,6 +205,220 @@ describe('SubgraphConversion', () => {
   })
 
   describe('Subgraph Unpacking Functionality', () => {
+    function unpackWideNodeBeside(addSurroundings: (graph: LGraph) => void) {
+      const subgraph = createTestSubgraph()
+      const inner = createTestNode(subgraph, [], [], 'inner')
+      inner.pos = [0, 0]
+      inner.size = [400, 200]
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+      subgraphNode.pos = [100, 100]
+      subgraphNode.size = [200, 100]
+      addSurroundings(graph)
+
+      graph.unpackSubgraph(subgraphNode)
+
+      const unpacked = graph.nodes.find((node) => node.title === 'inner')
+      assert(unpacked)
+      return [...unpacked.pos]
+    }
+
+    it.for<{ name: string; addNeighbour: (graph: LGraph) => void }>([
+      {
+        name: 'node',
+        addNeighbour: (graph) => {
+          const neighbour = createTestNode(graph)
+          neighbour.pos = [320, 100]
+          neighbour.size = [200, 100]
+        }
+      },
+      {
+        name: 'group',
+        addNeighbour: (graph) => {
+          const neighbour = new LGraphGroup('neighbour')
+          graph.add(neighbour)
+          neighbour.pos = [320, 70]
+          neighbour.size = [200, 130]
+        }
+      }
+    ])(
+      'moves unpacked contents clear of a neighbouring $name',
+      ({ addNeighbour }) => {
+        expect(unpackWideNodeBeside(addNeighbour)).toEqual([-120, 50])
+      }
+    )
+
+    it('keeps unpacked contents centred inside the group that held the subgraph node', () => {
+      const position = unpackWideNodeBeside((graph) => {
+        const frame = new LGraphGroup('frame')
+        graph.add(frame)
+        frame.pos = [50, 0]
+        frame.size = [300, 300]
+      })
+
+      expect(position).toEqual([0, 50])
+    })
+
+    it('clears a neighbour where it is now, not where it was last drawn', () => {
+      const position = unpackWideNodeBeside((graph) => {
+        const neighbour = createTestNode(graph)
+        neighbour.pos = [500, 100]
+        neighbour.size = [100, 100]
+        neighbour.updateArea()
+        neighbour.pos = [-300, 100]
+        neighbour.size = [350, 100]
+      })
+
+      expect(position).toEqual([90, 50])
+    })
+
+    it.for<{
+      name: string
+      addContents: (subgraph: Subgraph) => void
+      neighbourPos: [number, number]
+      expected: [number, number]
+    }>([
+      {
+        name: 'the empty band above a group',
+        addContents: (subgraph) => {
+          const group = new LGraphGroup('inner group')
+          subgraph.add(group)
+          group.pos = [0, 0]
+          group.size = [400, 200]
+          const inner = createTestNode(subgraph, [], [], 'inner')
+          inner.pos = [50, 80]
+          inner.size = [100, 60]
+        },
+        neighbourPos: [100, -60],
+        expected: [50, 130]
+      },
+      {
+        name: 'the hidden body of a collapsed node',
+        addContents: (subgraph) => {
+          const inner = createTestNode(subgraph, [], [], 'inner')
+          inner.pos = [0, 0]
+          inner.size = [400, 400]
+          inner.flags.collapsed = true
+        },
+        neighbourPos: [100, 200],
+        expected: [0, -50]
+      }
+    ])(
+      'keeps contents centred when only $name reaches a neighbour',
+      ({ addContents, neighbourPos, expected }) => {
+        const subgraph = createTestSubgraph()
+        addContents(subgraph)
+        const subgraphNode = createTestSubgraphNode(subgraph)
+        const graph = subgraph.rootGraph
+        graph.add(subgraphNode)
+        subgraphNode.pos = [100, 100]
+        subgraphNode.size = [200, 100]
+        const neighbour = createTestNode(graph)
+        neighbour.pos = neighbourPos
+        neighbour.size = [200, 100]
+
+        graph.unpackSubgraph(subgraphNode)
+
+        const unpacked = graph.nodes.find((node) => node.title === 'inner')
+        assert(unpacked)
+        expect([...unpacked.pos]).toEqual(expected)
+      }
+    )
+
+    it.for([
+      { nearby: 'inputNode', far: 'outputNode' },
+      { nearby: 'outputNode', far: 'inputNode' }
+    ] as const)(
+      'moves contents unpacked inside a subgraph clear of its $nearby',
+      ({ nearby, far }) => {
+        const outer = createTestSubgraph()
+        outer[nearby].pos = [0, 100]
+        outer[nearby].size = [150, 120]
+        outer[far].pos = [5000, 100]
+        const definition = createTestSubgraph({ rootGraph: outer.rootGraph })
+        const inner = createTestNode(definition, [], [], 'inner')
+        inner.pos = [0, 0]
+        inner.size = [400, 200]
+        const subgraphNode = createTestSubgraphNode(definition, {
+          parentGraph: outer
+        })
+        outer.add(subgraphNode)
+        subgraphNode.pos = [200, 110]
+        subgraphNode.size = [150, 100]
+
+        outer.unpackSubgraph(subgraphNode)
+
+        const unpacked = outer.nodes.find((node) => node.title === 'inner')
+        assert(unpacked)
+        expect([...unpacked.pos]).toEqual([190, 60])
+      }
+    )
+
+    it.for<{
+      name: string
+      beforeMount: (right: LGraphNode) => void
+      expected: number[][]
+    }>([
+      {
+        name: 'moves contents clear again once every node has mounted at its rendered size',
+        beforeMount: () => {},
+        expected: [
+          [0, -45],
+          [210, -45]
+        ]
+      },
+      {
+        name: 'leaves contents where they were moved to before they mounted',
+        beforeMount: (right) => {
+          right.pos = [600, 50]
+        },
+        expected: [
+          [0, 50],
+          [600, 50]
+        ]
+      }
+    ])('$name', ({ beforeMount, expected }) => {
+      const vueNodesMode = LiteGraph.vueNodesMode
+      LiteGraph.vueNodesMode = true
+      onTestFinished(() => {
+        LiteGraph.vueNodesMode = vueNodesMode
+      })
+      const subgraph = createTestSubgraph()
+      const left = createTestNode(subgraph, [], [], 'left')
+      left.pos = [0, 0]
+      left.size = [190, 200]
+      const right = createTestNode(subgraph, [], [], 'right')
+      right.pos = [210, 0]
+      right.size = [190, 200]
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+      subgraphNode.pos = [100, 100]
+      subgraphNode.size = [200, 100]
+      const below = createTestNode(graph)
+      below.pos = [210, 285]
+      below.size = [190, 100]
+
+      graph.unpackSubgraph(subgraphNode, { onceMounted: onceNodeSizesMounted })
+      const unpacked = ['left', 'right'].map((title) => {
+        const node = graph.nodes.find((candidate) => candidate.title === title)
+        assert(node)
+        return node
+      })
+      beforeMount(unpacked[1])
+      bindMountedNodeSize(graph, unpacked[0].id, () => {}).report(
+        { width: 190, height: 200 },
+        false
+      )
+      bindMountedNodeSize(graph, unpacked[1].id, () => {}).report(
+        { width: 190, height: 260 },
+        false
+      )
+
+      expect(unpacked.map((node) => [...node.pos])).toEqual(expected)
+    })
+
     it('keeps a shared definition link registered while copying it to the parent', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)

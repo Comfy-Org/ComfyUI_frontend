@@ -49,7 +49,10 @@ function onCustomComboCreated(this: LGraphNode) {
 
   const comboWidget = this.widgets![0]
   const values = shallowReactive<string[]>([])
-  comboWidget.options.values = values
+  Object.defineProperty(comboWidget.options, 'values', {
+    get: () => values,
+    set: () => {}
+  })
 
   const updateCombo = () => {
     values.splice(

@@ -6,6 +6,7 @@ import { createApp, defineComponent } from 'vue'
 import { i18n } from '@/i18n'
 import { useTemplateUrlLoader as createTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
 import type { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
 /**
  * Unit tests for useTemplateUrlLoader composable
@@ -112,6 +113,25 @@ describe('useTemplateUrlLoader', () => {
     )
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
   })
+
+  it.for([
+    { name: 'default', source: undefined, asked: [[['flux_simple']]] },
+    { name: 'custom', source: 'my-pack', asked: [] }
+  ])(
+    'asks the catalog by name before it opens a $name template link',
+    async ({ source, asked }) => {
+      mockQueryParams = { template: 'flux_simple', ...(source && { source }) }
+      const resolve = vi
+        .spyOn(useWorkflowTemplatesStore(), 'resolveTemplatesByName')
+        .mockResolvedValue(undefined)
+
+      const { loadTemplateFromUrl } = useTemplateUrlLoader()
+      await loadTemplateFromUrl()
+
+      expect(resolve.mock.calls).toEqual(asked)
+      expect(mockLoadWorkflowTemplate).toHaveBeenCalled()
+    }
+  )
 
   it('uses default source when source param is not provided', async () => {
     mockQueryParams = { template: 'flux_simple' }

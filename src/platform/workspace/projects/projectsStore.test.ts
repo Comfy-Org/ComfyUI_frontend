@@ -3,7 +3,6 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
@@ -19,9 +18,15 @@ import {
 } from '@/platform/remote/ingest/selectedProject'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
 
-vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+
+async function availableStore() {
+  const store = useProjectsStore()
+  await store.load()
+  vi.mocked(projectsApi.list).mockClear()
+  return store
+}
 
 function refusal(code: string) {
   return new WorkspaceApiError('refused', 409, code)
@@ -29,7 +34,6 @@ function refusal(code: string) {
 
 beforeEach(() => {
   setSelectedProjectId(undefined)
-  vi.mocked(useFeatureFlags().flags).projectsEnabled = true
 })
 
 describe('useProjectsStore load', () => {
@@ -43,14 +47,28 @@ describe('useProjectsStore load', () => {
     expect(store.quota).toEqual(listProjectsByRole.owner.quota)
   })
 
-  it('does not call the server when projects are off', async () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+  it('is available after the server lists projects', async () => {
     const store = useProjectsStore()
+    expect(store.available).toBe(false)
 
     await store.load()
 
-    expect(projectsApi.list).not.toHaveBeenCalled()
+    expect(store.available).toBe(true)
+  })
+
+  it('is unavailable, with nothing reported, when the server says projects are off', async () => {
+    const store = useProjectsStore()
+    await store.load()
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('refused', 403, 'projects_not_available')
+    )
+
+    await store.load()
+
+    expect(store.available).toBe(false)
     expect(store.projects).toEqual([])
+    expect(store.createEntry).toBe('hidden')
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('reports a failed load and keeps the previous list', async () => {
@@ -108,6 +126,58 @@ describe('useProjectsStore across requests and workspaces', () => {
     expect(store.quota).toBeNull()
     expect(store.createEntry).toBe('hidden')
   })
+
+  it('keeps the new workspace available when the old one answers off late', async () => {
+    let refuseLate: (cause: unknown) => void = () => {}
+    const store = useProjectsStore()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((_, reject) => {
+        refuseLate = reject
+      })
+    )
+    const late = store.load()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    await store.load()
+    refuseLate(new WorkspaceApiError('refused', 403, 'projects_not_available'))
+    await late
+
+    expect(store.available).toBe(true)
+  })
+
+  it('asks again only after a workspace switch once Projects answered off', async () => {
+    const store = useProjectsStore()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('refused', 403, 'projects_not_available')
+    )
+    await store.load()
+    vi.mocked(projectsApi.list).mockClear()
+
+    await store.load()
+    expect(projectsApi.list).not.toHaveBeenCalled()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    await store.load()
+    expect(projectsApi.list).toHaveBeenCalledOnce()
+    expect(store.available).toBe(true)
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    await store.load()
+    expect(projectsApi.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('is unavailable again after a workspace switch until the server answers', async () => {
+    const store = useProjectsStore()
+    await store.load()
+    expect(store.available).toBe(true)
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+    await nextTick()
+
+    expect(store.available).toBe(false)
+  })
 })
 
 describe('useProjectsStore createEntry', () => {
@@ -122,15 +192,6 @@ describe('useProjectsStore createEntry', () => {
     await store.load()
 
     expect(store.createEntry).toBe(expected)
-  })
-
-  it('is hidden when projects are turned off', async () => {
-    const store = useProjectsStore()
-    await store.load()
-
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
-
-    expect(store.createEntry).toBe('hidden')
   })
 
   it('is hidden before the quota is known', () => {
@@ -155,7 +216,7 @@ describe('useProjectsStore createEntry', () => {
 
 describe('useProjectsStore create', () => {
   it('returns the created project and refreshes the list', async () => {
-    const store = useProjectsStore()
+    const store = await availableStore()
 
     const outcome = await store.create({ name: 'Brand' })
 
@@ -170,8 +231,8 @@ describe('useProjectsStore create', () => {
     vi.mocked(projectsApi.create).mockRejectedValueOnce(
       refusal('project_limit_reached')
     )
+    const store = await availableStore()
     vi.mocked(projectsApi.list).mockResolvedValue(listProjectsAtLimit)
-    const store = useProjectsStore()
 
     const outcome = await store.create({ name: 'Brand' })
 
@@ -184,7 +245,7 @@ describe('useProjectsStore create', () => {
     vi.mocked(projectsApi.create).mockRejectedValueOnce(
       refusal('project_name_taken')
     )
-    const store = useProjectsStore()
+    const store = await availableStore()
 
     const outcome = await store.create({ name: 'Studio' })
 
@@ -195,7 +256,7 @@ describe('useProjectsStore create', () => {
 
   it('reports an unexpected failure once', async () => {
     vi.mocked(projectsApi.create).mockRejectedValueOnce(new Error('offline'))
-    const store = useProjectsStore()
+    const store = await availableStore()
 
     const outcome = await store.create({ name: 'Brand' })
 
@@ -209,7 +270,6 @@ describe('useProjectsStore create', () => {
 
 describe('useProjectsStore when projects are off', () => {
   it('refuses to create or update without calling the server', async () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
     const store = useProjectsStore()
 
     const created = await store.create({ name: 'Brand' })
@@ -224,7 +284,7 @@ describe('useProjectsStore when projects are off', () => {
 
 describe('useProjectsStore update', () => {
   it('sends only the changed fields to that project', async () => {
-    const store = useProjectsStore()
+    const store = await availableStore()
 
     const outcome = await store.update('proj-studio', { name: 'Renamed' })
 
@@ -238,7 +298,7 @@ describe('useProjectsStore update', () => {
     vi.mocked(projectsApi.update).mockRejectedValueOnce(
       new WorkspaceApiError('frozen', 403, 'project_frozen')
     )
-    const store = useProjectsStore()
+    const store = await availableStore()
 
     const outcome = await store.update('proj-frozen', { name: 'x' })
 
@@ -309,15 +369,6 @@ describe('useProjectsStore selection', () => {
 
     await store.load()
     await nextTick()
-
-    expect(currentProjectId()).toBeUndefined()
-  })
-
-  it('falls back to the default when projects are turned off', async () => {
-    const store = await loadedStore()
-    store.select('proj-studio')
-
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
 
     expect(currentProjectId()).toBeUndefined()
   })

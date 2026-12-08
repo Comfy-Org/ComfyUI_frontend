@@ -2,8 +2,9 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { defaultGraph } from '@/scripts/defaultGraph'
+import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
 
 const DEFAULT_WORKFLOW_ROUTE = '/default_workflow'
 const PREFETCH_TIMEOUT_MS = 10_000
@@ -93,6 +94,15 @@ export function initDefaultWorkflow(): Promise<void> {
  * Always free of a document identity, so each caller mints its own.
  */
 export function getDefaultWorkflow(): ComfyWorkflowJSON {
+  const graphOption = useSettingStore().get('Comfy.Workflow.DefaultGraph')
+  switch (graphOption) {
+    case 'Empty':
+      return asTemplate(blankGraph)
+    case 'Default':
+      break
+    default:
+      graphOption satisfies never
+  }
   return asTemplate(remoteDefaultWorkflow ?? defaultGraph)
 }
 
