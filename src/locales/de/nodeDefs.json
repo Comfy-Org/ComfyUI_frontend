@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "Erzeugt mit dem HappyWan-Modell ein Video, das mit einem ersten Frame beginnt, mit einem letzten Frame endet oder beides nutzt.",
+    "display_name": "HappyWan Bild zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "Audio"
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_watermark": {
+        "name": "Wasserzeichen"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "letzter_Frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "Erzeugt mit dem HappyWan-Modell ein Video aus einem Text-Prompt sowie optionalen Referenzbildern, -videos und -audio. Referenzmedien können frei kombiniert und im Prompt als {'@'}Image1, {'@'}Video1, {'@'}Audio1 erwähnt werden.",
+    "display_name": "HappyWan Referenz zu Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "Audio"
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_watermark": {
+        "name": "Wasserzeichen"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "letzter_Frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "Bearbeitet mit dem HappyWan-Modell ein Video anhand von Textanweisungen sowie optionalen Referenzbildern, -videos und -audio. Die Ausgabe behält Länge und Form des Eingabevideos bei.",
+    "display_name": "HappyWan Videobearbeitung",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "Audio"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_watermark": {
+        "name": "Wasserzeichen"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "letzter_Frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "Erweitert ein Video mit dem HappyWan-Modell vorwärts oder rückwärts. Die Ausgabe enthält nur den neuen Teil; fügen Sie ihn mit „Video zusammenführen“ mit dem Original zusammen.",
+    "display_name": "HappyWan Video erweitern",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "model": {
+        "name": "Modell"
+      },
+      "model_audio": {
+        "name": "Audio"
+      },
+      "model_duration": {
+        "name": "Dauer"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_resolution": {
+        "name": "Auflösung"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_watermark": {
+        "name": "Wasserzeichen"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "letztes_Bild",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "Erstellen Sie mit HeyGen Avatar 6 ein sprechendes Video eines HeyGen-Avatars, gesteuert durch ein Textskript oder Ihre eigene Audiodatei.",
     "display_name": "HeyGen Avatar 6 Identity zu Video",

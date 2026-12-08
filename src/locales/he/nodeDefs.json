@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "יוצר וידאו שמתחיל בפריים ראשון, מסתיים בפריים אחרון, או עושה את שניהם, באמצעות מודל HappyWan.",
+    "display_name": "HappyWan מתמונה לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר היצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_audio": {
+        "name": "שמע"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_ratio": {
+        "name": "יחס ממדים"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      },
+      "model_watermark": {
+        "name": "סימן מים"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "פריים_אחרון",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "יוצר וידאו מפרומפט טקסט ומאפשרות לתמונות, סרטונים ושמע להפניה באמצעות מודל HappyWan. ניתן לשלב את חומרי ההפניה באופן חופשי ולהזכיר אותם בפרומפט בתור {'@'}Image1, {'@'}Video1, {'@'}Audio1.",
+    "display_name": "HappyWan מהפניה לווידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר היצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_audio": {
+        "name": "שמע"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_ratio": {
+        "name": "יחס ממדים"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      },
+      "model_watermark": {
+        "name": "סימן מים"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "פריים_אחרון",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "עורך וידאו באמצעות הוראות טקסט ותמונות, סרטונים ושמע אופציונליים להפניה, באמצעות מודל HappyWan. הפלט שומר על האורך והצורה של סרטון הקלט.",
+    "display_name": "עריכת וידאו HappyWan",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר היצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_audio": {
+        "name": "שמע"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      },
+      "model_watermark": {
+        "name": "סימן מים"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "פריים_אחרון",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "מרחיב וידאו קדימה או אחורה באמצעות מודל HappyWan. הפלט מכיל רק את החלק החדש; יש לחבר אותו למקור באמצעות שרשור וידאו.",
+    "display_name": "הרחבת וידאו HappyWan",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר היצירה"
+      },
+      "model": {
+        "name": "מודל"
+      },
+      "model_audio": {
+        "name": "שמע"
+      },
+      "model_duration": {
+        "name": "משך"
+      },
+      "model_prompt": {
+        "name": "פרומפט"
+      },
+      "model_resolution": {
+        "name": "רזולוציה"
+      },
+      "model_seed": {
+        "name": "זרע"
+      },
+      "model_watermark": {
+        "name": "סימן מים"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "הפריים האחרון",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "יצירת וידאו מדבר של אווטאר HeyGen באמצעות HeyGen Avatar 6, המונע על ידי תסריט טקסט או אודיו משלכם.",
     "display_name": "HeyGen Avatar 6 — מזהות לווידאו",

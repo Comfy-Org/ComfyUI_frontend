@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "使用 HappyWan 模型生成视频，可指定首帧、尾帧或同时指定两者。",
+    "display_name": "HappyWan 图像转视频",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_audio": {
+        "name": "音频"
+      },
+      "model_duration": {
+        "name": "时长"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_ratio": {
+        "name": "比例"
+      },
+      "model_resolution": {
+        "name": "分辨率"
+      },
+      "model_seed": {
+        "name": "种子"
+      },
+      "model_watermark": {
+        "name": "水印"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "尾帧",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "使用 HappyWan 模型根据文本提示词以及可选的参考图像、视频和音频生成视频。参考媒体可自由组合，并可在提示词中以 {'@'}Image1、{'@'}Video1、{'@'}Audio1 的形式提及。",
+    "display_name": "HappyWan 参考转视频",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_audio": {
+        "name": "音频"
+      },
+      "model_duration": {
+        "name": "时长"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_ratio": {
+        "name": "比例"
+      },
+      "model_resolution": {
+        "name": "分辨率"
+      },
+      "model_seed": {
+        "name": "种子"
+      },
+      "model_watermark": {
+        "name": "水印"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "尾帧",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "使用 HappyWan 模型通过文本指令以及可选的参考图像、视频和音频编辑视频。输出将保持输入视频的时长和尺寸。",
+    "display_name": "HappyWan 视频编辑",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_audio": {
+        "name": "音频"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_resolution": {
+        "name": "分辨率"
+      },
+      "model_seed": {
+        "name": "种子"
+      },
+      "model_watermark": {
+        "name": "水印"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "尾帧",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "使用 HappyWan 模型向前或向后延展视频。输出仅包含新增部分；请使用 Concatenate Video 将其与原始视频拼接。",
+    "display_name": "HappyWan 视频延展",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型"
+      },
+      "model_audio": {
+        "name": "音频"
+      },
+      "model_duration": {
+        "name": "时长"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_resolution": {
+        "name": "分辨率"
+      },
+      "model_seed": {
+        "name": "种子"
+      },
+      "model_watermark": {
+        "name": "水印"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "最后一帧",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "使用 HeyGen Avatar 6 根据文本脚本或您自己的音频生成 HeyGen 虚拟形象说话视频。",
     "display_name": "HeyGen Avatar 6 身份转视频",

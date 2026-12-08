@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "ينشئ فيديو يبدأ بإطار أول، وينتهي بإطار أخير، أو كليهما، باستخدام نموذج HappyWan.",
+    "display_name": "HappyWan من صورة إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_audio": {
+        "name": "الصوت"
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_ratio": {
+        "name": "النسبة"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      },
+      "model_watermark": {
+        "name": "علامة مائية"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "الإطار الأخير",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "ينشئ فيديو من موجّه نصي وصور وفيديوهات وصوت مرجعية اختيارية باستخدام نموذج HappyWan. يمكن دمج الوسائط المرجعية بحرية والإشارة إليها في الموجّه بصيغة {'@'}Image1، {'@'}Video1، {'@'}Audio1.",
+    "display_name": "HappyWan من مرجع إلى فيديو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_audio": {
+        "name": "الصوت"
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_ratio": {
+        "name": "النسبة"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      },
+      "model_watermark": {
+        "name": "علامة مائية"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "الإطار الأخير",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "يحرّر فيديو باستخدام تعليمات نصية وصور وفيديوهات وصوت مرجعية اختيارية باستخدام نموذج HappyWan. يحافظ الناتج على طول الفيديو المُدخل وأبعاده.",
+    "display_name": "تحرير فيديو HappyWan",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_audio": {
+        "name": "الصوت"
+      },
+      "model_prompt": {
+        "name": "الموجّه"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      },
+      "model_watermark": {
+        "name": "علامة مائية"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "الإطار الأخير",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "يوسّع فيديو إلى الأمام أو الخلف باستخدام نموذج HappyWan. يحتوي الناتج على الجزء الجديد فقط؛ وصّله بالفيديو الأصلي باستخدام دمج الفيديو.",
+    "display_name": "توسيع فيديو HappyWan",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "model": {
+        "name": "النموذج"
+      },
+      "model_audio": {
+        "name": "الصوت"
+      },
+      "model_duration": {
+        "name": "المدة"
+      },
+      "model_prompt": {
+        "name": "موجّه"
+      },
+      "model_resolution": {
+        "name": "الدقة"
+      },
+      "model_seed": {
+        "name": "البذرة"
+      },
+      "model_watermark": {
+        "name": "علامة مائية"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "الإطار الأخير",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "أنشئ فيديو ناطقًا لأفاتار HeyGen باستخدام HeyGen Avatar 6، بالاعتماد على نص مكتوب أو صوتك الخاص.",
     "display_name": "HeyGen Avatar 6 من الهوية إلى الفيديو",

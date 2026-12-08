@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "Genera un video che inizia da un primo fotogramma, termina con un ultimo fotogramma oppure entrambi, usando il modello HappyWan.",
+    "display_name": "HappyWan Da immagine a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "durata"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "rapporto"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      },
+      "model_seed": {
+        "name": "seme"
+      },
+      "model_watermark": {
+        "name": "filigrana"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ultimo_fotogramma",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "Genera un video da un prompt di testo e immagini, video e audio di riferimento facoltativi usando il modello HappyWan. I contenuti multimediali di riferimento possono essere combinati liberamente e menzionati nel prompt come {'@'}Image1, {'@'}Video1, {'@'}Audio1.",
+    "display_name": "HappyWan Da riferimento a video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "durata"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_ratio": {
+        "name": "rapporto"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      },
+      "model_seed": {
+        "name": "seme"
+      },
+      "model_watermark": {
+        "name": "filigrana"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ultimo_fotogramma",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "Modifica un video con istruzioni di testo e immagini, video e audio di riferimento facoltativi usando il modello HappyWan. L'output mantiene la durata e le dimensioni del video di input.",
+    "display_name": "HappyWan Modifica video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      },
+      "model_seed": {
+        "name": "seme"
+      },
+      "model_watermark": {
+        "name": "filigrana"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ultimo_fotogramma",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "Estende un video in avanti o all'indietro usando il modello HappyWan. L'output contiene solo la nuova parte; uniscila all'originale usando Concatena video.",
+    "display_name": "HappyWan Estensione video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "controllo dopo la generazione"
+      },
+      "model": {
+        "name": "modello"
+      },
+      "model_audio": {
+        "name": "audio"
+      },
+      "model_duration": {
+        "name": "durata"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_resolution": {
+        "name": "risoluzione"
+      },
+      "model_seed": {
+        "name": "seme"
+      },
+      "model_watermark": {
+        "name": "filigrana"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ultimo_fotogramma",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "Genera un video parlato di un avatar HeyGen con HeyGen Avatar 6, guidato da uno script di testo o dal tuo audio.",
     "display_name": "HeyGen Avatar 6 da identità a video",

@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "با استفاده از مدل HappyWan، ویدیویی تولید می‌کند که از یک فریم نخست آغاز می‌شود، به یک فریم پایانی ختم می‌شود، یا هر دو را دارد.",
+    "display_name": "HappyWan: تصویر به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "model_audio": {
+        "name": "صدا"
+      },
+      "model_duration": {
+        "name": "مدت‌زمان"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_ratio": {
+        "name": "نسبت"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      },
+      "model_seed": {
+        "name": "بذر"
+      },
+      "model_watermark": {
+        "name": "واترمارک"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "با استفاده از مدل HappyWan، از یک پرامپت متنی و تصاویر، ویدیوها و صدای مرجعِ اختیاری، ویدیو تولید می‌کند. رسانه‌های مرجع را می‌توان آزادانه ترکیب کرد و در پرامپت با {'@'}Image1، {'@'}Video1، {'@'}Audio1 به آن‌ها اشاره کرد.",
+    "display_name": "HappyWan: مرجع به ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "model_audio": {
+        "name": "صدا"
+      },
+      "model_duration": {
+        "name": "مدت‌زمان"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_ratio": {
+        "name": "نسبت"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      },
+      "model_seed": {
+        "name": "بذر"
+      },
+      "model_watermark": {
+        "name": "واترمارک"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "با استفاده از مدل HappyWan، یک ویدیو را با دستورالعمل‌های متنی و تصاویر، ویدیوها و صدای مرجعِ اختیاری ویرایش می‌کند. خروجی، طول و شکل ویدیوی ورودی را حفظ می‌کند.",
+    "display_name": "HappyWan: ویرایش ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "model_audio": {
+        "name": "صدا"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      },
+      "model_seed": {
+        "name": "بذر"
+      },
+      "model_watermark": {
+        "name": "واترمارک"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "last_frame",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "با استفاده از مدل HappyWan، یک ویدیو را به سمت جلو یا عقب گسترش می‌دهد. خروجی فقط بخش جدید را شامل می‌شود؛ آن را با استفاده از Concatenate Video به ویدیوی اصلی متصل کنید.",
+    "display_name": "HappyWan: گسترش ویدیو",
+    "inputs": {
+      "control_after_generate": {
+        "name": "کنترل پس از تولید"
+      },
+      "model": {
+        "name": "مدل"
+      },
+      "model_audio": {
+        "name": "صدا"
+      },
+      "model_duration": {
+        "name": "مدت‌زمان"
+      },
+      "model_prompt": {
+        "name": "پرامپت"
+      },
+      "model_resolution": {
+        "name": "وضوح"
+      },
+      "model_seed": {
+        "name": "بذر"
+      },
+      "model_watermark": {
+        "name": "واترمارک"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "آخرین فریم",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "با HeyGen Avatar ۶، یک ویدیوی سخنگو از یک آواتار HeyGen بسازید که با متن گفتار یا فایل صوتی خودتان هدایت می‌شود.",
     "display_name": "تبدیل هویت HeyGen Avatar ۶ به ویدیو",
