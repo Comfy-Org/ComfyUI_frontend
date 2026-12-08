@@ -453,9 +453,6 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
     const capabilities = useBillingCapabilities()
-    // Until capabilities answer, the fact reads false without being known, so
-    // wait for them rather than ask a member's balance first. If they never
-    // resolve, the read goes ahead and the server's refusal still decides.
     if (!capabilities.hasResolvedCapabilities.value) {
       isLoading.value = true
       await capabilities.initialize()
