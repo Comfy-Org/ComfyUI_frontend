@@ -1,0 +1,170 @@
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
+import { groupedHistoryTest as test } from '@e2e/fixtures/agentChatHistoryGroupedFixture'
+import {
+  GROUPED_HISTORY_THREADS,
+  GROUPED_HISTORY_WORKFLOWS
+} from '@e2e/fixtures/data/agent/chatHistoryGrouped'
+
+test.describe(
+  'Agent chat history grouped by workflow',
+  { tag: ['@cloud', '@agent'] },
+  () => {
+    test('pins current chat in 5-item Recent section, orders open and closed workflow groups, and reopens closed workflows', async ({
+      groupedHistory
+    }) => {
+      await groupedHistory.openWorkflowFromHistory(
+        GROUPED_HISTORY_THREADS.productCurrent.title,
+        GROUPED_HISTORY_WORKFLOWS.product.name
+      )
+      await groupedHistory.openWorkflowFromHistory(
+        GROUPED_HISTORY_THREADS.portraitOlder.title,
+        GROUPED_HISTORY_WORKFLOWS.portrait.name
+      )
+      await groupedHistory.openHistory()
+
+      await test.step('Recent caps at 5 chats with current pinned first, workflow subtitle, and no 3|5 toggle', async () => {
+        await expect(
+          groupedHistory.panel.root.getByRole('button', { name: /^[35]$/ })
+        ).toHaveCount(0)
+
+        const recentButtons =
+          groupedHistory.panel.historyRecentRegion.getByRole('button', {
+            name: new RegExp(
+              `^(?!${enMessages.agent.copyMarkdown}$|${enMessages.agent.chatOptions}$).+`
+            )
+          })
+        await expect(recentButtons).toHaveCount(5)
+        await expect(recentButtons.nth(0)).toHaveAccessibleName(
+          GROUPED_HISTORY_THREADS.portraitOlder.title
+        )
+        await expect(recentButtons.nth(0)).toContainText(
+          GROUPED_HISTORY_WORKFLOWS.portrait.name
+        )
+        await expect(recentButtons.nth(1)).toHaveAccessibleName(
+          GROUPED_HISTORY_THREADS.portraitCurrent.title
+        )
+        await expect(recentButtons.nth(2)).toHaveAccessibleName(
+          GROUPED_HISTORY_THREADS.productCurrent.title
+        )
+        await expect(recentButtons.nth(2)).toContainText(
+          GROUPED_HISTORY_WORKFLOWS.product.name
+        )
+      })
+
+      await test.step('Workflows orders current open workflow first, other open workflows expanded, and closed workflows collapsed', async () => {
+        const groupHeaders =
+          groupedHistory.panel.historyWorkflowsRegion.locator(
+            'button[aria-expanded][aria-controls]'
+          )
+        await expect(groupHeaders).toHaveText([
+          GROUPED_HISTORY_WORKFLOWS.portrait.name,
+          GROUPED_HISTORY_WORKFLOWS.product.name,
+          GROUPED_HISTORY_WORKFLOWS.logo.name,
+          GROUPED_HISTORY_WORKFLOWS.music.name,
+          GROUPED_HISTORY_WORKFLOWS.controlnet.name,
+          GROUPED_HISTORY_WORKFLOWS.lora.name,
+          GROUPED_HISTORY_WORKFLOWS.bgswap.name,
+          enMessages.agent.historyUntitledWorkflow
+        ])
+
+        await expect(
+          groupedHistory.workflowHeader(GROUPED_HISTORY_WORKFLOWS.portrait.name)
+        ).toHaveAttribute('aria-expanded', 'true')
+        await expect(
+          groupedHistory.workflowHeader(GROUPED_HISTORY_WORKFLOWS.product.name)
+        ).toHaveAttribute('aria-expanded', 'true')
+        await expect(
+          groupedHistory.workflowHeader(
+            GROUPED_HISTORY_WORKFLOWS.controlnet.name
+          )
+        ).toHaveAttribute('aria-expanded', 'false')
+        await expect(
+          groupedHistory.workflowHeader(
+            enMessages.agent.historyUntitledWorkflow
+          )
+        ).toHaveAttribute('aria-expanded', 'false')
+        await expect(
+          groupedHistory.workflowChatButton(
+            GROUPED_HISTORY_THREADS.controlnetRecent.title
+          )
+        ).toHaveCount(0)
+      })
+
+      await test.step('expanding a closed workflow reveals its chats and clicking one reopens the workflow tab', async () => {
+        const controlnetHeader = groupedHistory.workflowHeader(
+          GROUPED_HISTORY_WORKFLOWS.controlnet.name
+        )
+        await controlnetHeader.click()
+        await expect(controlnetHeader).toHaveAttribute('aria-expanded', 'true')
+
+        const closedChat = groupedHistory.workflowChatButton(
+          GROUPED_HISTORY_THREADS.controlnetRecent.title
+        )
+        await expect(closedChat).toBeVisible()
+        await closedChat.click()
+
+        await expect(
+          groupedHistory.topbar.getWorkflowTab(
+            GROUPED_HISTORY_WORKFLOWS.controlnet.name
+          )
+        ).toBeVisible()
+        await expect(groupedHistory.topbar.getActiveTab()).toContainText(
+          GROUPED_HISTORY_WORKFLOWS.controlnet.name
+        )
+        await expect(groupedHistory.panel.userMessageBubbles).toHaveText([
+          GROUPED_HISTORY_THREADS.controlnetRecent.prompt
+        ])
+      })
+    })
+
+    test('reuses workflow tab status visuals for waiting, failed, working, agent replied, and idle chats', async ({
+      groupedHistory
+    }) => {
+      await groupedHistory.openMixedWorkflowTabsWithStatuses()
+      await groupedHistory.openHistory()
+
+      await expect(
+        groupedHistory.statusIcon(
+          groupedHistory.recentChatButton(
+            GROUPED_HISTORY_THREADS.portraitCurrent.title
+          )
+        )
+      ).toHaveAttribute('data-status', 'waiting')
+
+      await expect(
+        groupedHistory.statusIcon(
+          groupedHistory.recentChatButton(
+            GROUPED_HISTORY_THREADS.productCurrent.title
+          )
+        )
+      ).toHaveAttribute('data-status', 'failed')
+
+      await expect(
+        groupedHistory.statusIcon(
+          groupedHistory.recentChatButton(
+            GROUPED_HISTORY_THREADS.logoCurrent.title
+          )
+        )
+      ).toHaveAttribute('data-status', 'busy')
+
+      await expect(
+        groupedHistory.statusIcon(
+          groupedHistory.recentChatButton(
+            GROUPED_HISTORY_THREADS.musicCurrent.title
+          )
+        )
+      ).toHaveAttribute('data-status', 'unseen')
+
+      await expect(
+        groupedHistory.statusIcon(
+          groupedHistory.recentChatButton(
+            GROUPED_HISTORY_THREADS.portraitOlder.title
+          )
+        )
+      ).toHaveCount(0)
+    })
+  }
+)

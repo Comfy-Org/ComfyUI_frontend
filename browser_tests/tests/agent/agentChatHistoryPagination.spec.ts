@@ -47,15 +47,24 @@ test.describe(
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
 
-      await expect(
-        panel.getByRole('button', { name: /^Chat \d+$/ })
-      ).toHaveCount(30)
+      const workflowsRegion = panel.getByRole('region', {
+        name: enMessages.agent.workflows
+      })
+      await workflowsRegion
+        .getByRole('button', {
+          name: enMessages.agent.historyUntitledWorkflow,
+          exact: true
+        })
+        .click()
+
+      const workflowChatButtons = workflowsRegion.getByRole('button', {
+        name: /^Chat \d+$/
+      })
+      await expect(workflowChatButtons).toHaveCount(30)
       await expect
-        .poll(() =>
-          panel.getByRole('button', { name: /^Chat \d+$/ }).allTextContents()
-        )
+        .poll(() => workflowChatButtons.allTextContents())
         .toEqual(expect.arrayContaining(expectedChatNames))
-      const twentyFirstChat = panel.getByRole('button', {
+      const twentyFirstChat = workflowsRegion.getByRole('button', {
         name: 'Chat 21',
         exact: true
       })
