@@ -53,11 +53,17 @@ export function resolvePackStatusPresentation({
 }
 
 export function isVerifiedVersion({
-  status,
+  packStatus,
+  versionStatus,
   hasConflict
 }: {
-  status: PackStatusType | undefined
+  packStatus: PackStatus | undefined
+  versionStatus: PackStatusType | undefined
   hasConflict: boolean
 }): boolean {
-  return status === 'NodeVersionStatusActive' && !hasConflict
+  return (
+    packStatus === 'NodeStatusActive' &&
+    versionStatus === 'NodeVersionStatusActive' &&
+    !hasConflict
+  )
 }

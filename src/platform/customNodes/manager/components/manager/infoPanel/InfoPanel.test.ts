@@ -9,13 +9,28 @@ import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores/conflictDetectionStore'
+import type { ConflictDetectionResult } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
 import InfoPanel from './InfoPanel.vue'
 import InfoPanelMultiItem from './InfoPanelMultiItem.vue'
 
 vi.mock(import('@/services/comfyRegistryService'), { spy: true })
 
-const pack: components['schemas']['Node'] = {
+type NodePack = components['schemas']['Node']
+type NodeVersion = components['schemas']['NodeVersion']
+
+const getPackByVersion = vi.fn<
+  ReturnType<typeof useComfyRegistryService>['getPackByVersion']
+>(async () => null)
+
+beforeEach(() => {
+  vi.mocked(useComfyRegistryService).mockReturnValue({
+    ...useComfyRegistryService(),
+    getPackByVersion
+  })
+})
+
+const pack: NodePack = {
   id: 'failed-pack',
   name: 'Failed pack',
   status: 'NodeStatusActive',
@@ -106,14 +121,29 @@ describe('verified icon', () => {
     })
     return { promise, resolve }
   }
-  const getPackByVersion =
-    vi.fn<ReturnType<typeof useComfyRegistryService>['getPackByVersion']>()
+
+  function installPacks(versions: Record<string, string>) {
+    useComfyManagerStore().installedPacks = Object.fromEntries(
+      Object.entries(versions).map(([id, ver]) => [
+        id,
+        { ver, cnr_id: id, enabled: true }
+      ])
+    )
+  }
+
+  function conflictReport(
+    conflict: ConflictDetectionResult['conflicts'][number]
+  ): ConflictDetectionResult {
+    return {
+      package_id: 'test-pack',
+      package_name: 'Test pack',
+      has_conflict: true,
+      is_compatible: false,
+      conflicts: [conflict]
+    }
+  }
 
   beforeEach(() => {
-    vi.mocked(useComfyRegistryService).mockReturnValue({
-      ...useComfyRegistryService(),
-      getPackByVersion
-    })
     const registry = useComfyRegistryStore()
     vi.spyOn(registry.getNodeDefs, 'call').mockResolvedValue({
       comfy_nodes: []
@@ -121,7 +151,7 @@ describe('verified icon', () => {
     vi.spyOn(registry.getPacksByIds, 'call').mockResolvedValue([])
   })
 
-  function renderPanel(nodePack: components['schemas']['Node']) {
+  function renderPanel(nodePack: NodePack) {
     return render(InfoPanel, {
       props: { nodePack },
       global: {
@@ -130,95 +160,225 @@ describe('verified icon', () => {
     })
   }
 
-  it('shows the verified icon when the registry marks the installed version Active', async () => {
-    useComfyManagerStore().installedPacks = {
-      'test-pack': { ver: '1.0.0', cnr_id: 'test-pack', enabled: true }
+  it.for<{
+    name: string
+    installed: Record<string, string>
+    latest: NodeVersion
+  }>([
+    {
+      name: 'the installed version is Active while the latest is Flagged',
+      installed: { 'test-pack': '1.0.0' },
+      latest: { version: '1.1.0', status: 'NodeVersionStatusFlagged' }
+    },
+    {
+      name: 'the latest version of a pack that is not installed is Active',
+      installed: {},
+      latest: { version: '1.0.0', status: 'NodeVersionStatusActive' }
     }
-    getPackByVersion.mockResolvedValue({
-      version: '1.0.0',
-      status: 'NodeVersionStatusActive'
-    })
+  ])(
+    'shows the verified icon beside an Active badge when $name',
+    async ({ installed, latest }) => {
+      installPacks(installed)
+      getPackByVersion.mockResolvedValue({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive'
+      })
 
-    renderPanel({
-      id: 'test-pack',
-      status: 'NodeStatusActive',
-      latest_version: { version: '1.1.0', status: 'NodeVersionStatusFlagged' }
-    })
+      renderPanel({
+        id: 'test-pack',
+        status: 'NodeStatusActive',
+        latest_version: latest
+      })
 
-    expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
-  })
-
-  it('shows no verified icon when the installed version is Flagged', async () => {
-    useComfyManagerStore().installedPacks = {
-      'test-pack': { ver: '1.0.0', cnr_id: 'test-pack', enabled: true }
+      expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
+      expect(
+        screen.getByText(en.manager.status.active, { exact: true })
+      ).toBeVisible()
     }
-    getPackByVersion.mockResolvedValue({
-      version: '1.0.0',
-      status: 'NodeVersionStatusFlagged'
-    })
+  )
 
-    renderPanel({
-      id: 'test-pack',
-      status: 'NodeStatusActive',
-      latest_version: { version: '1.1.0', status: 'NodeVersionStatusActive' }
-    })
-    await flushPromises()
-
-    expect(
-      screen.getByText(en.manager.status.active, { exact: true })
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('img', { name: VERIFIED })
-    ).not.toBeInTheDocument()
-  })
-
-  it('shows the verified icon from the latest version of a pack that is not installed', async () => {
-    renderPanel({
-      id: 'test-pack',
-      status: 'NodeStatusActive',
-      latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' }
-    })
-
-    expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
-  })
-
-  it('shows no verified icon for an Active version that conflicts here', async () => {
-    useComfyManagerStore().installedPacks = {
-      'test-pack': { ver: '1.0.0', cnr_id: 'test-pack', enabled: true }
+  it.for<{
+    name: string
+    packStatus: NodePack['status']
+    installed: Record<string, string>
+    reported: ConflictDetectionResult[]
+    lookup: () => Promise<NodeVersion | null>
+    badge: string
+  }>([
+    {
+      name: 'the installed version needs a newer frontend and no conflict analysis ran since the install',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive',
+        supported_comfyui_frontend_version: '>=999.0.0'
+      }),
+      badge: en.manager.status.active
+    },
+    {
+      name: 'the pack is banned and its installed version is Active',
+      packStatus: 'NodeStatusBanned',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive'
+      }),
+      badge: en.manager.status.banned
+    },
+    {
+      name: 'the pack is deleted and its latest version is Active',
+      packStatus: 'NodeStatusDeleted',
+      installed: {},
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive'
+      }),
+      badge: en.manager.status.deleted
+    },
+    {
+      name: 'the pack failed to import',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [
+        conflictReport({
+          type: 'import_failed',
+          current_value: 'failed',
+          required_value: 'loaded'
+        })
+      ],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive'
+      }),
+      badge: en.manager.status.importFailed
+    },
+    {
+      name: 'a conflict is already reported for the pack',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [
+        conflictReport({
+          type: 'os',
+          current_value: 'darwin',
+          required_value: 'linux'
+        })
+      ],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive'
+      }),
+      badge: en.manager.status.conflicting
+    },
+    {
+      name: 'the installed version is Flagged',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusFlagged'
+      }),
+      badge: en.manager.status.active
+    },
+    {
+      name: 'the version lookup returns nothing',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [],
+      lookup: async () => null,
+      badge: en.manager.status.active
+    },
+    {
+      name: 'the version record has not arrived',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': '1.0.0' },
+      reported: [],
+      lookup: () => new Promise<NodeVersion | null>(() => {}),
+      badge: en.manager.status.active
     }
-    useConflictDetectionStore().setConflictedPackages([
-      {
-        package_id: 'test-pack',
-        package_name: 'Test pack',
-        has_conflict: true,
-        is_compatible: false,
-        conflicts: [
-          { type: 'os', current_value: 'darwin', required_value: 'linux' }
-        ]
-      }
-    ])
+  ])(
+    'shows no verified icon when $name',
+    async ({ packStatus, installed, reported, lookup, badge }) => {
+      installPacks(installed)
+      useConflictDetectionStore().setConflictedPackages(reported)
+      getPackByVersion.mockImplementation(lookup)
 
-    renderPanel({
-      id: 'test-pack',
-      status: 'NodeStatusActive',
-      latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' }
-    })
-    await flushPromises()
+      renderPanel({
+        id: 'test-pack',
+        status: packStatus,
+        latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' }
+      })
+      await flushPromises()
 
-    expect(
-      screen.getByText(en.manager.status.conflicting, { exact: true })
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('img', { name: VERIFIED })
-    ).not.toBeInTheDocument()
-  })
-
-  it('hides the verified icon until the newly selected pack version status arrives', async () => {
-    useComfyManagerStore().installedPacks = {
-      'pack-a': { ver: '1.0.0', cnr_id: 'pack-a', enabled: true },
-      'pack-b': { ver: '1.0.0', cnr_id: 'pack-b', enabled: true }
+      expect(screen.getByText(badge, { exact: true })).toBeVisible()
+      expect(
+        screen.queryByRole('img', { name: VERIFIED })
+      ).not.toBeInTheDocument()
     }
-    const packBVersion = deferred<components['schemas']['NodeVersion']>()
+  )
+
+  it.for<{
+    name: string
+    packStatus: NodePack['status']
+    installed: Record<string, string>
+    latest: NodeVersion | undefined
+  }>([
+    {
+      name: 'a nightly install',
+      packStatus: 'NodeStatusActive',
+      installed: { 'test-pack': 'a1b2c3d' },
+      latest: { version: '1.0.0', status: 'NodeVersionStatusActive' }
+    },
+    {
+      name: 'a banned pack',
+      packStatus: 'NodeStatusBanned',
+      installed: { 'test-pack': '1.0.0' },
+      latest: { version: '1.0.0', status: 'NodeVersionStatusActive' }
+    },
+    {
+      name: 'a deleted pack',
+      packStatus: 'NodeStatusDeleted',
+      installed: {},
+      latest: { version: '1.0.0', status: 'NodeVersionStatusActive' }
+    },
+    {
+      name: 'a pack the registry does not know',
+      packStatus: undefined,
+      installed: { 'test-pack': '1.0.0' },
+      latest: undefined
+    },
+    {
+      name: 'a pack with no shown version',
+      packStatus: 'NodeStatusActive',
+      installed: {},
+      latest: undefined
+    }
+  ])(
+    'sends no version lookup for $name',
+    async ({ packStatus, installed, latest }) => {
+      installPacks(installed)
+
+      renderPanel({
+        id: 'test-pack',
+        status: packStatus,
+        latest_version: latest
+      })
+      await flushPromises()
+
+      expect(getPackByVersion).not.toHaveBeenCalled()
+      expect(
+        screen.queryByRole('img', { name: VERIFIED })
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('hides the verified icon until the newly selected pack version record arrives', async () => {
+    installPacks({ 'pack-a': '1.0.0', 'pack-b': '1.0.0' })
+    const packBVersion = deferred<NodeVersion>()
     getPackByVersion
       .mockResolvedValueOnce({
         version: '1.0.0',
@@ -229,10 +389,16 @@ describe('verified icon', () => {
       version: '2.0.0',
       status: 'NodeVersionStatusFlagged'
     } as const
-    const { rerender } = renderPanel({ id: 'pack-a', latest_version })
+    const { rerender } = renderPanel({
+      id: 'pack-a',
+      status: 'NodeStatusActive',
+      latest_version
+    })
     expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
 
-    await rerender({ nodePack: { id: 'pack-b', latest_version } })
+    await rerender({
+      nodePack: { id: 'pack-b', status: 'NodeStatusActive', latest_version }
+    })
 
     expect(
       screen.queryByRole('img', { name: VERIFIED })
@@ -244,12 +410,75 @@ describe('verified icon', () => {
     expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
   })
 
-  it('hides the verified icon until a newly installed version status arrives', async () => {
-    const manager = useComfyManagerStore()
-    manager.installedPacks = {
-      'test-pack': { ver: '1.0.0', cnr_id: 'test-pack', enabled: true }
+  it('looks a version up again when it is shown again after a failed lookup', async () => {
+    installPacks({ 'pack-a': '1.0.0', 'pack-b': '1.0.0' })
+    const activeVersion = {
+      version: '1.0.0',
+      status: 'NodeVersionStatusActive'
+    } as const
+    getPackByVersion
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(activeVersion)
+      .mockResolvedValueOnce(activeVersion)
+    const latest_version = activeVersion
+    const packA: NodePack = {
+      id: 'pack-a',
+      status: 'NodeStatusActive',
+      latest_version
     }
-    const installedVersion = deferred<components['schemas']['NodeVersion']>()
+    const { rerender } = renderPanel(packA)
+    await flushPromises()
+    expect(
+      screen.queryByRole('img', { name: VERIFIED })
+    ).not.toBeInTheDocument()
+
+    await rerender({
+      nodePack: { id: 'pack-b', status: 'NodeStatusActive', latest_version }
+    })
+    expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
+    await rerender({ nodePack: packA })
+
+    expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
+    expect(
+      getPackByVersion.mock.calls.map(
+        ([nodeId, versionId]) => `${nodeId}@${versionId}`
+      )
+    ).toEqual(['pack-a@1.0.0', 'pack-b@1.0.0', 'pack-a@1.0.0'])
+  })
+
+  it('reuses the version record when a pack is shown again', async () => {
+    installPacks({ 'pack-a': '1.0.0', 'pack-b': '1.0.0' })
+    const latest_version = {
+      version: '1.0.0',
+      status: 'NodeVersionStatusActive'
+    } as const
+    getPackByVersion.mockResolvedValue(latest_version)
+    const packA: NodePack = {
+      id: 'pack-a',
+      status: 'NodeStatusActive',
+      latest_version
+    }
+    const { rerender } = renderPanel(packA)
+    expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
+
+    await rerender({
+      nodePack: { id: 'pack-b', status: 'NodeStatusActive', latest_version }
+    })
+    expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
+    await rerender({ nodePack: packA })
+    await flushPromises()
+
+    expect(screen.getByRole('img', { name: VERIFIED })).toBeVisible()
+    expect(
+      getPackByVersion.mock.calls.map(
+        ([nodeId, versionId]) => `${nodeId}@${versionId}`
+      )
+    ).toEqual(['pack-a@1.0.0', 'pack-b@1.0.0'])
+  })
+
+  it('hides the verified icon until a newly installed version record arrives', async () => {
+    installPacks({ 'test-pack': '1.0.0' })
+    const installedVersion = deferred<NodeVersion>()
     getPackByVersion
       .mockResolvedValueOnce({
         version: '1.0.0',
@@ -258,13 +487,12 @@ describe('verified icon', () => {
       .mockReturnValueOnce(installedVersion.promise)
     renderPanel({
       id: 'test-pack',
+      status: 'NodeStatusActive',
       latest_version: { version: '2.0.0', status: 'NodeVersionStatusFlagged' }
     })
     expect(await screen.findByRole('img', { name: VERIFIED })).toBeVisible()
 
-    manager.installedPacks = {
-      'test-pack': { ver: '1.1.0', cnr_id: 'test-pack', enabled: true }
-    }
+    installPacks({ 'test-pack': '1.1.0' })
     await nextTick()
 
     expect(

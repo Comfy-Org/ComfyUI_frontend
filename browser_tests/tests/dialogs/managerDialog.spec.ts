@@ -321,6 +321,27 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       }
     )
 
+    await page.route('**/api.comfy.org/nodes/*/versions/*', (route) => {
+      const [, , nodeId, , version] = new URL(
+        route.request().url()
+      ).pathname.split('/')
+      const latest = [
+        MOCK_PACK_A,
+        MOCK_PACK_B,
+        MOCK_PACK_C,
+        MOCK_PACK_UNSAFE_LINK,
+        ...SIZING_PACKS
+      ].find((pack) => pack.id === nodeId)?.latest_version
+      return latest?.version === version
+        ? route.fulfill({
+            json: {
+              ...latest,
+              node_id: nodeId
+            } satisfies RegistryComponents['schemas']['NodeVersion']
+          })
+        : route.fulfill({ status: 404, json: { message: 'Not found' } })
+    })
+
     await page.route('https://api.comfy.org/bulk/nodes/versions', (route) =>
       route.fulfill({
         json: {

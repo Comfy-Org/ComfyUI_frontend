@@ -80,18 +80,23 @@ describe('resolvePackStatusPresentation', () => {
 
 describe('isVerifiedVersion', () => {
   it.for([
-    ['NodeVersionStatusActive', false, true],
-    ['NodeVersionStatusActive', true, false],
-    ['NodeVersionStatusFlagged', false, false],
-    ['NodeVersionStatusPending', false, false],
-    ['NodeVersionStatusBanned', false, false],
-    ['NodeVersionStatusDeleted', false, false],
-    ['NodeStatusActive', false, false],
-    [undefined, false, false]
+    ['NodeStatusActive', 'NodeVersionStatusActive', false, true],
+    ['NodeStatusActive', 'NodeVersionStatusActive', true, false],
+    ['NodeStatusBanned', 'NodeVersionStatusActive', false, false],
+    ['NodeStatusDeleted', 'NodeVersionStatusActive', false, false],
+    [undefined, 'NodeVersionStatusActive', false, false],
+    ['NodeStatusActive', 'NodeVersionStatusFlagged', false, false],
+    ['NodeStatusActive', 'NodeVersionStatusPending', false, false],
+    ['NodeStatusActive', 'NodeVersionStatusBanned', false, false],
+    ['NodeStatusActive', 'NodeVersionStatusDeleted', false, false],
+    ['NodeStatusActive', 'NodeStatusActive', false, false],
+    ['NodeStatusActive', undefined, false, false]
   ] as const)(
-    'treats %s with hasConflict %s as verified: %s',
-    ([status, hasConflict, verified]) => {
-      expect(isVerifiedVersion({ status, hasConflict })).toBe(verified)
+    'treats pack %s with version %s and hasConflict %s as verified: %s',
+    ([packStatus, versionStatus, hasConflict, verified]) => {
+      expect(
+        isVerifiedVersion({ packStatus, versionStatus, hasConflict })
+      ).toBe(verified)
     }
   )
 })

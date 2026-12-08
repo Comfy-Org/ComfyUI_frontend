@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -64,5 +64,22 @@ describe('PackStatusMessage', () => {
 
     expect(alert).toHaveClass('bg-destructive/10')
     expect(alert).not.toHaveTextContent('Banned')
+  })
+
+  it('puts a passed class on the root that holds the badge and the check', () => {
+    render(PackStatusMessage, {
+      props: { statusType: 'NodeVersionStatusActive', isVersionVerified: true },
+      attrs: { class: 'mt-2', 'data-testid': 'pack-status' },
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      }
+    })
+    const root = screen.getByTestId('pack-status')
+
+    expect(root).toHaveClass('mt-2')
+    expect(within(root).getByRole('alert')).toHaveTextContent('Active')
+    expect(
+      within(root).getByRole('img', { name: en.manager.status.verified })
+    ).toBeVisible()
   })
 })

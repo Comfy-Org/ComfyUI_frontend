@@ -184,10 +184,18 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     await page.route(`**/api.comfy.org/nodes/${VERIFIED_PACK_ID}`, (route) =>
       route.fulfill({ json: VERIFIED_PACK })
     )
-    await page.route(
-      `**/api.comfy.org/nodes/${VERIFIED_PACK_ID}/versions/1.0.0`,
-      (route) => route.fulfill({ json: VERIFIED_PACK_INSTALLED_VERSION })
-    )
+    await page.route('**/api.comfy.org/nodes/*/versions/*', (route) => {
+      const [, , nodeId, , version] = new URL(
+        route.request().url()
+      ).pathname.split('/')
+      const nodeVersion = INSTALLED_VERSIONS.find(
+        (candidate) =>
+          candidate.node_id === nodeId && candidate.version === version
+      )
+      return nodeVersion
+        ? route.fulfill({ json: nodeVersion })
+        : route.fulfill({ status: 404, json: { message: 'Not found' } })
+    })
     await page.route('**/bulk/nodes/versions**', (route) =>
       route.fulfill({
         json: {

@@ -56,26 +56,14 @@
           <span class="text-muted-foreground">{{ item.value }}</span>
         </ModelInfoField>
         <ModelInfoField :label="t('g.status')">
-          <div class="flex items-center gap-2">
-            <PackStatusMessage
-              :has-import-failed="importFailed"
-              :status-type="
-                nodePack.status as components['schemas']['NodeVersionStatus']
-              "
-              :has-compatibility-issues="hasCompatibilityIssues"
-            />
-            <Tooltip v-if="isShownVersionVerified">
-              <TooltipTrigger as-child>
-                <VerifiedIcon
-                  role="img"
-                  :aria-label="t('manager.status.verified')"
-                />
-              </TooltipTrigger>
-              <TooltipContent>{{
-                t('manager.status.verifiedTooltip')
-              }}</TooltipContent>
-            </Tooltip>
-          </div>
+          <PackStatusMessage
+            :has-import-failed="importFailed"
+            :status-type="
+              nodePack.status as components['schemas']['NodeVersionStatus']
+            "
+            :has-compatibility-issues="hasCompatibilityIssues"
+            :is-version-verified="isShownVersionVerified"
+          />
         </ModelInfoField>
         <ModelInfoField :label="t('manager.version')">
           <PackVersionBadge :node-pack="nodePack" :is-selected="true" />
@@ -122,11 +110,7 @@ import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
-import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { useComfyRegistryService } from '@/services/comfyRegistryService'
+import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import PackVersionBadge from '@/platform/customNodes/manager/components/manager/PackVersionBadge.vue'
@@ -175,9 +159,8 @@ whenever(isInstalled, () => {
   isInstalling.value = false
 })
 
-const { canTryNightlyUpdate, isNightlyPack } = usePackUpdateStatus(
-  () => nodePack
-)
+const { canTryNightlyUpdate, isNightlyPack, installedVersion } =
+  usePackUpdateStatus(() => nodePack)
 
 const isAllInstalled = computed(() => isPackInstalled(nodePack.id))
 
@@ -220,47 +203,47 @@ const hasCompatibilityIssues = computed(() => {
   return conflictResult.value?.has_conflict
 })
 
-const registryService = useComfyRegistryService()
+const registryStore = useComfyRegistryStore()
 
-const shownVersion = computed(() =>
-  nodePack.id
-    ? (managerStore.getInstalledPackVersion(nodePack.id) ??
-      nodePack.latest_version?.version)
-    : undefined
-)
-
-const shownVersionStatus = computedAsync(async (onCancel) => {
-  const packId = nodePack.id
-  const version = shownVersion.value
-  if (!packId || !version) return undefined
-
-  const latest = nodePack.latest_version
-  if (version === latest?.version && latest.status) {
-    return { packId, version, status: latest.status }
+const shownVersionPath = computed(() => {
+  const nodeId = nodePack.id
+  const versionId = installedVersion.value ?? nodePack.latest_version?.version
+  if (
+    !nodeId ||
+    !versionId ||
+    nodePack.status !== 'NodeStatusActive' ||
+    isNightlyPack.value
+  ) {
+    return null
   }
+  return { nodeId, versionId }
+})
 
-  const controller = new AbortController()
-  onCancel(() => controller.abort())
-  const fetched = await registryService.getPackByVersion(
-    packId,
-    version,
-    controller.signal
-  )
-  return { packId, version, status: fetched?.status }
+const fetchedShownVersion = computedAsync(async () => {
+  const path = shownVersionPath.value
+  if (!path) return null
+  const record = await registryStore.getPackByVersion.call(path)
+  if (!record) registryStore.getPackByVersion.evict(path)
+  return { path, record }
+}, null)
+
+const shownVersionRecord = computed(() => {
+  const fetched = fetchedShownVersion.value
+  const path = shownVersionPath.value
+  if (!fetched || !path) return null
+  const isCurrent =
+    fetched.path.nodeId === path.nodeId &&
+    fetched.path.versionId === path.versionId
+  return isCurrent ? fetched.record : null
 })
 
 const isShownVersionVerified = computed(() => {
-  const shown = shownVersionStatus.value
-  if (
-    !shown ||
-    shown.packId !== nodePack.id ||
-    shown.version !== shownVersion.value
-  ) {
-    return false
-  }
+  const record = shownVersionRecord.value
+  if (!record) return false
   return isVerifiedVersion({
-    status: shown.status,
-    hasConflict: hasCompatibilityIssues.value === true
+    packStatus: nodePack.status,
+    versionStatus: record.status,
+    hasConflict: checkNodeCompatibility(record).hasConflict
   })
 })
 

@@ -40,6 +40,7 @@ const defaultMockVersions: components['schemas']['NodeVersion'][] = [
 const mockNodePack = {
   id: 'test-pack',
   name: 'Test Pack',
+  status: 'NodeStatusActive' as const,
   latest_version: {
     version: '1.0.0',
     supported_os: ['windows', 'linux'],
@@ -560,6 +561,7 @@ describe('PackVersionSelectorPopover', () => {
       const newNodePack = {
         id: 'another-pack',
         name: 'Another Pack',
+        status: 'NodeStatusActive',
         latest_version: { version: '3.0.0' }
       }
       await rerender({ nodePack: newNodePack })
@@ -651,40 +653,76 @@ describe('PackVersionSelectorPopover', () => {
       expect(warningIcons.length).toBeGreaterThan(0)
     })
 
+    const osConflict = {
+      type: 'os',
+      current_value: 'darwin',
+      required_value: 'linux'
+    } as const
+    const OS_WARNING =
+      'Operating system not supported (current: darwin, required: linux) 0.9.0'
+
     it.for([
       {
+        packStatus: 'NodeStatusActive',
         status: 'NodeVersionStatusActive',
+        hasConflict: false,
         conflicts: [],
         name: `${VERIFIED} 0.9.0`
       },
       {
+        packStatus: 'NodeStatusActive',
         status: 'NodeVersionStatusActive',
-        conflicts: [
-          { type: 'os', current_value: 'darwin', required_value: 'linux' }
-        ],
-        name: 'Operating system not supported (current: darwin, required: linux) 0.9.0'
+        hasConflict: true,
+        conflicts: [osConflict],
+        name: OS_WARNING
       },
-      { status: 'NodeVersionStatusFlagged', conflicts: [], name: '0.9.0' },
       {
+        packStatus: 'NodeStatusActive',
         status: 'NodeVersionStatusFlagged',
-        conflicts: [
-          { type: 'os', current_value: 'darwin', required_value: 'linux' }
-        ],
-        name: 'Operating system not supported (current: darwin, required: linux) 0.9.0'
+        hasConflict: false,
+        conflicts: [],
+        name: '0.9.0'
+      },
+      {
+        packStatus: 'NodeStatusActive',
+        status: 'NodeVersionStatusFlagged',
+        hasConflict: true,
+        conflicts: [osConflict],
+        name: OS_WARNING
+      },
+      {
+        packStatus: 'NodeStatusBanned',
+        status: 'NodeVersionStatusActive',
+        hasConflict: false,
+        conflicts: [],
+        name: '0.9.0'
+      },
+      {
+        packStatus: 'NodeStatusDeleted',
+        status: 'NodeVersionStatusActive',
+        hasConflict: false,
+        conflicts: [],
+        name: '0.9.0'
+      },
+      {
+        packStatus: undefined,
+        status: 'NodeVersionStatusActive',
+        hasConflict: false,
+        conflicts: [],
+        name: '0.9.0'
       }
     ] as const)(
-      'names a $status version with $conflicts.length conflicts "$name"',
-      async ({ status, conflicts, name }) => {
+      'names a $status version of a $packStatus pack with hasConflict $hasConflict "$name"',
+      async ({ packStatus, status, hasConflict, conflicts, name }) => {
         mockGetPackVersions.mockResolvedValueOnce([
           defaultMockVersions[0],
           { version: '0.9.0', status }
         ])
-        mockCheckNodeCompatibility.mockReturnValue({
-          hasConflict: conflicts.length > 0,
-          conflicts
-        })
+        mockCheckNodeCompatibility.mockReturnValue({ hasConflict, conflicts })
 
-        renderComponent()
+        renderComponent({
+          props: { nodePack: { ...mockNodePack, status: packStatus } }
+        })
 
         expect(await screen.findByRole('option', { name })).toBeVisible()
       }

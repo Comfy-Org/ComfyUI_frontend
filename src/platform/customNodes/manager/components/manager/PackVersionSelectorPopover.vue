@@ -338,18 +338,6 @@ const getVersionData = (version: string) => {
     ? (nodePack.latest_version ?? nodePack)
     : nodePack
 }
-// Main function to get version compatibility info
-const getVersionCompatibility = (version: string) => {
-  const versionData = getVersionData(version)
-  const compatibility = checkNodeCompatibility(versionData)
-  const conflictMessage = compatibility.hasConflict
-    ? getJoinedConflictMessages(compatibility.conflicts, t)
-    : ''
-  return {
-    hasConflict: compatibility.hasConflict,
-    conflictMessage
-  }
-}
 const isVersionInstalled = (version: string) => {
   const installed = nodePack.id
     ? managerStore.getInstalledPackVersion(nodePack.id)
@@ -362,15 +350,19 @@ const isVersionInstalled = (version: string) => {
 
 const processedVersionOptions = computed(() => {
   return versionOptions.value.map((option) => {
-    const compatibility = getVersionCompatibility(option.value)
+    const versionData = getVersionData(option.value)
+    const compatibility = checkNodeCompatibility(versionData)
     return {
       ...option,
       isVerified: isVerifiedVersion({
-        status: getVersionData(option.value).status,
+        packStatus: nodePack.status,
+        versionStatus: versionData.status,
         hasConflict: compatibility.hasConflict
       }),
       hasConflict: compatibility.hasConflict,
-      conflictMessage: compatibility.conflictMessage,
+      conflictMessage: compatibility.hasConflict
+        ? getJoinedConflictMessages(compatibility.conflicts, t)
+        : '',
       isDisabled:
         isVersionInstalled(option.value) ||
         (option.value === SelectedVersionValues.LATEST &&

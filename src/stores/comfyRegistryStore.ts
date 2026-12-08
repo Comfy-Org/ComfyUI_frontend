@@ -18,6 +18,7 @@ type GetNodeDefsParams = operations['ListComfyNodes']['parameters']['query'] & {
   version: components['schemas']['NodeVersion']['version']
 }
 type GetPackByIdPath = operations['getNode']['parameters']['path']['nodeId']
+type GetPackByVersionPath = operations['getNodeVersion']['parameters']['path']
 
 const isNodePack = (pack: NodePack | undefined): pack is NodePack => {
   return pack !== undefined && 'id' in pack
@@ -50,6 +51,15 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       if (!params) return null
       return registryService.getPackById(params)
     },
+    { maxSize: PACK_BY_ID_CACHE_SIZE }
+  )
+
+  const getPackByVersion = useCachedRequest<
+    GetPackByVersionPath,
+    components['schemas']['NodeVersion']
+  >(
+    ({ nodeId, versionId }, signal) =>
+      registryService.getPackByVersion(nodeId, versionId, signal),
     { maxSize: PACK_BY_ID_CACHE_SIZE }
   )
 
@@ -122,6 +132,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     getNodeDefs.clear()
     listAllPacks.clear()
     getPackById.clear()
+    getPackByVersion.clear()
     inferPackFromNodeName.clear()
   }
 
@@ -132,6 +143,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     getNodeDefs.cancel()
     listAllPacks.cancel()
     getPackById.cancel()
+    getPackByVersion.cancel()
     inferPackFromNodeName.cancel()
     getPacksByIdController?.abort()
   }
@@ -139,6 +151,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
   return {
     listAllPacks,
     getPackById,
+    getPackByVersion,
     getPacksByIds: {
       call: getPacksByIds,
       cancel: () => getPacksByIdController?.abort()
