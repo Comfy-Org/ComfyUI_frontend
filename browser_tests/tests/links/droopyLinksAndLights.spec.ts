@@ -28,9 +28,11 @@ for (const renderer of ['classic', 'vue'] as const) {
             'Comfy.LinkRenderMode',
             LinkRenderType.DROOPY_LINK
           )
-          await expect
-            .poll(() => linkRender.midpointY(latentLink))
-            .toBeGreaterThan(tautMidpoint + 20)
+          await expect(async () => {
+            const sag = (await linkRender.midpointY(latentLink)) - tautMidpoint
+            expect(sag).toBeGreaterThan(20)
+            expect(sag).toBeLessThan(60)
+          }).toPass({ timeout: 5000 })
         })
 
         await test.step('Drag the Empty Latent Image node down', async () => {
