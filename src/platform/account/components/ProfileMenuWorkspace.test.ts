@@ -255,6 +255,7 @@ describe('ProfileMenuWorkspace', () => {
       })
       renderMenu({ balance: null })
 
+      expect(screen.getByTestId('credits-balance-skeleton')).toBeVisible()
       expect(
         screen.queryByTestId('credits-hidden-note')
       ).not.toBeInTheDocument()

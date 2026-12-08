@@ -98,6 +98,7 @@
             <Skeleton
               v-if="isLoading || !hasResolvedCapabilities"
               class="h-4 w-12"
+              data-testid="credits-balance-skeleton"
             />
             <Tooltip v-else-if="!balance">
               <TooltipTrigger as-child>

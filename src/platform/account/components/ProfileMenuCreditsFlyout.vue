@@ -128,7 +128,7 @@ const planCreditNote = useTopUpPlanCreditCopy()
 const breakdown = computed(() =>
   deriveCreditsFlyout({
     loading: isLoading.value || !hasResolvedCapabilities.value,
-    balance: balance.value,
+    balance: hasResolvedCapabilities.value ? balance.value : null,
     planKind: planRow.value.kind,
     billingStatus: billingStatus.value,
     periodCreditGrant: periodCreditGrant.value,
