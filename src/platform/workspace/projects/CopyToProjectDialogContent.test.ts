@@ -63,6 +63,8 @@ describe('CopyToProjectDialogContent', () => {
     const { user } = await renderDialog()
 
     expect(copyButton()).toBeEnabled()
+    expect(screen.getByText('projects.copy.intro')).toBeVisible()
+    expect(screen.getByText('projects.copy.notCopiedHeading')).toBeVisible()
     await user.click(copyButton())
 
     await waitFor(() =>
@@ -85,6 +87,10 @@ describe('CopyToProjectDialogContent', () => {
 
     expect(copyButton()).toBeDisabled()
     expect(screen.getByText('projects.copy.noProjectsMessage')).toBeVisible()
+    expect(screen.queryByText('projects.copy.intro')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('projects.copy.notCopiedHeading')
+    ).not.toBeInTheDocument()
   })
 
   it('does not fork when the file has no mirrored row', async () => {

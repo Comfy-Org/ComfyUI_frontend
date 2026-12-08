@@ -6,7 +6,7 @@
   >
     <template #title>{{ $t('projects.copy.title') }}</template>
 
-    <p class="text-muted-foreground">
+    <p v-if="options.length" class="text-muted-foreground">
       {{ $t('projects.copy.intro', { name: workflowName }) }}
     </p>
 
@@ -31,7 +31,7 @@
       </span>
     </div>
 
-    <CopyToProjectCarriedOver />
+    <CopyToProjectCarriedOver v-if="options.length" />
 
     <template #footer>
       <Button variant="muted-textonly" @click="close">
