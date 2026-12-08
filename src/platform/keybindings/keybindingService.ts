@@ -2,6 +2,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { isModalOpen } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
@@ -22,6 +23,7 @@ export function useKeybindingService() {
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
+  const fullPageSidebarVisible = useFullPageSidebarVisible()
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
     const keybinding = keybindingStore.getKeybinding(keyCombo)
@@ -33,6 +35,7 @@ export function useKeybindingService() {
   function executeCanvasKeybinding(event: KeyboardEvent): boolean {
     if (event.type !== 'keydown' || event.repeat) return false
     if (isModalOpen(dialogStore.dialogStack.length)) return false
+    if (fullPageSidebarVisible.value) return false
 
     const keybinding = getExecutableKeybinding(KeyComboImpl.fromEvent(event))
     if (keybinding?.targetElementId !== 'graph-canvas-container') return false
@@ -76,15 +79,14 @@ export function useKeybindingService() {
           ? 'graph-canvas-container'
           : keybinding.targetElementId
       if (targetElementId) {
-        const container = document.getElementById(targetElementId)
-        if (!container?.contains(target)) {
-          return
-        }
         if (
           targetElementId === 'graph-canvas-container' &&
-          target instanceof Element &&
-          target.closest('[data-testid="sidebar-full-page"]')
+          fullPageSidebarVisible.value
         ) {
+          return
+        }
+        const container = document.getElementById(targetElementId)
+        if (!container?.contains(target)) {
           return
         }
       }

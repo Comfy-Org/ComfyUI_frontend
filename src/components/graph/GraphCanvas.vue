@@ -231,6 +231,7 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
@@ -304,14 +305,7 @@ const selectionToolboxEnabled = computed(
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
-const isFullPageSidebarOpen = computed(
-  () =>
-    betaMenuEnabled.value &&
-    Boolean(activeSidebarTab.value?.fullPage) &&
-    !isBuilderMode.value &&
-    !workspaceStore.focusMode &&
-    !canvasStore.isPickingNodes
-)
+const isFullPageSidebarOpen = useFullPageSidebarVisible()
 const showUI = computed(
   () => !workspaceStore.focusMode && betaMenuEnabled.value
 )

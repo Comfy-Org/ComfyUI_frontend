@@ -262,6 +262,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
@@ -319,18 +320,7 @@ const graphMeetsAgentPanel = computed(
   () => agentPanelOpen.value && !agentPanelHasOpaqueNeighbor.value
 )
 
-const betaMenuEnabled = computed(
-  () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
-)
-
-const fullPageSidebarVisible = computed(
-  () =>
-    betaMenuEnabled.value &&
-    Boolean(activeSidebarTab.value?.fullPage) &&
-    !isBuilderMode.value &&
-    !focusMode.value &&
-    !agentNodeSelectionActive.value
-)
+const fullPageSidebarVisible = useFullPageSidebarVisible()
 
 const sidebarPanelVisible = computed(
   () =>

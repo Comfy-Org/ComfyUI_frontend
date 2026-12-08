@@ -66,7 +66,7 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await expect(page.locator('#graph-canvas')).toBeVisible()
   })
 
-  test('does not delete a selected graph node when pressing Delete inside the Projects page', async ({
+  test('does not delete a selected graph node when pressing Delete while the Projects page is open', async ({
     page
   }) => {
     await page.route('**/api/projects', (route) =>
@@ -75,30 +75,31 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await page.goto(APP_URL)
     await waitForCloudApp(page)
 
+    await expect
+      .poll(() => page.evaluate(() => window.app?.graph.nodes.length ?? 0))
+      .toBeGreaterThan(0)
+
     const initialNodeCount = await page.evaluate(() => {
       const app = window.app
       if (!app) throw new Error('window.app not ready')
       const nodes = app.graph.nodes
-      if (nodes.length > 0) {
-        app.canvas.selectNode(nodes[0])
-      }
+      app.canvas.selectNode(nodes[0])
       return nodes.length
     })
-    expect(initialNodeCount).toBeGreaterThan(0)
 
     await page.getByTestId('projects-tab-button').click()
     await expect(page.getByTestId('projects-page')).toBeVisible()
 
-    const closeButton = page.getByTestId('projects-page-close')
-    await closeButton.focus()
     await page.keyboard.press('Delete')
+    expect(await page.evaluate(() => window.app?.graph.nodes.length ?? 0)).toBe(
+      initialNodeCount
+    )
 
-    const nodeCountAfterDelete = await page.evaluate(() => {
-      const app = window.app
-      if (!app) throw new Error('window.app not ready')
-      return app.graph.nodes.length
-    })
-    expect(nodeCountAfterDelete).toBe(initialNodeCount)
+    await page.getByTestId('projects-page-close').focus()
+    await page.keyboard.press('Delete')
+    expect(await page.evaluate(() => window.app?.graph.nodes.length ?? 0)).toBe(
+      initialNodeCount
+    )
   })
 
   test('restores the workflow when Comfy.UseNewMenu is set to Disabled while Projects is open', async ({
