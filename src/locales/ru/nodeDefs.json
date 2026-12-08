@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "Создаёт видео, начинающееся с первого кадра, заканчивающееся последним кадром или использующее оба кадра, с помощью модели HappyWan.",
+    "display_name": "HappyWan: изображение в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "model_audio": {
+        "name": "аудио"
+      },
+      "model_duration": {
+        "name": "длительность"
+      },
+      "model_prompt": {
+        "name": "запрос"
+      },
+      "model_ratio": {
+        "name": "соотношение сторон"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      },
+      "model_seed": {
+        "name": "сид"
+      },
+      "model_watermark": {
+        "name": "водяной знак"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "последний кадр",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "Создаёт видео по текстовому запросу и необязательным референсным изображениям, видео и аудио с помощью модели HappyWan. Референсные медиафайлы можно свободно комбинировать и упоминать в запросе как {'@'}Image1, {'@'}Video1, {'@'}Audio1.",
+    "display_name": "HappyWan: референсы в видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "model_audio": {
+        "name": "аудио"
+      },
+      "model_duration": {
+        "name": "длительность"
+      },
+      "model_prompt": {
+        "name": "запрос"
+      },
+      "model_ratio": {
+        "name": "соотношение сторон"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      },
+      "model_seed": {
+        "name": "сид"
+      },
+      "model_watermark": {
+        "name": "водяной знак"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "последний кадр",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "Редактирует видео по текстовым инструкциям и с необязательными референсными изображениями, видео и аудио с помощью модели HappyWan. Результат сохраняет длину и форму входного видео.",
+    "display_name": "HappyWan: редактирование видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "model_audio": {
+        "name": "аудио"
+      },
+      "model_prompt": {
+        "name": "запрос"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      },
+      "model_seed": {
+        "name": "сид"
+      },
+      "model_watermark": {
+        "name": "водяной знак"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "последний кадр",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "Расширяет видео вперёд или назад с помощью модели HappyWan. Результат содержит только новую часть; объедините её с исходным видео с помощью Concatenate Video.",
+    "display_name": "HappyWan: расширение видео",
+    "inputs": {
+      "control_after_generate": {
+        "name": "управление после генерации"
+      },
+      "model": {
+        "name": "модель"
+      },
+      "model_audio": {
+        "name": "аудио"
+      },
+      "model_duration": {
+        "name": "длительность"
+      },
+      "model_prompt": {
+        "name": "промпт"
+      },
+      "model_resolution": {
+        "name": "разрешение"
+      },
+      "model_seed": {
+        "name": "сид"
+      },
+      "model_watermark": {
+        "name": "водяной знак"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "последний кадр",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "Создаёт говорящее видео с аватаром HeyGen Avatar 6 на основе текстового сценария или собственного аудио.",
     "display_name": "HeyGen Avatar 6: идентичность в видео",

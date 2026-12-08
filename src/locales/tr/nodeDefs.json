@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "HappyWan modelini kullanarak bir ilk kareyle başlayan, bir son kareyle biten veya her ikisini de içeren bir video oluşturur.",
+    "display_name": "HappyWan Görüntüden Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_audio": {
+        "name": "ses"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_ratio": {
+        "name": "oran"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_watermark": {
+        "name": "filigran"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "son_kare",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "HappyWan modelini kullanarak bir metin isteminden ve isteğe bağlı referans görüntülerden, videolardan ve seslerden video oluşturur. Referans ortamları serbestçe birleştirilebilir ve istemde {'@'}Image1, {'@'}Video1, {'@'}Audio1 olarak belirtilebilir.",
+    "display_name": "HappyWan Referanstan Videoya",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_audio": {
+        "name": "ses"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_ratio": {
+        "name": "oran"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_watermark": {
+        "name": "filigran"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "son_kare",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "HappyWan modelini kullanarak bir videoyu metin talimatları ve isteğe bağlı referans görüntüler, videolar ve seslerle düzenler. Çıktı, giriş videosunun uzunluğunu ve şeklini korur.",
+    "display_name": "HappyWan Video Düzenleme",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_audio": {
+        "name": "ses"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_watermark": {
+        "name": "filigran"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "son_kare",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "HappyWan modelini kullanarak bir videoyu ileri veya geri yönde uzatır. Çıktı yalnızca yeni bölümü içerir; Concatenate Video kullanarak özgün videoyla birleştirin.",
+    "display_name": "HappyWan Video Uzatma",
+    "inputs": {
+      "control_after_generate": {
+        "name": "oluşturmadan sonra kontrol"
+      },
+      "model": {
+        "name": "model"
+      },
+      "model_audio": {
+        "name": "ses"
+      },
+      "model_duration": {
+        "name": "süre"
+      },
+      "model_prompt": {
+        "name": "istem"
+      },
+      "model_resolution": {
+        "name": "çözünürlük"
+      },
+      "model_seed": {
+        "name": "tohum"
+      },
+      "model_watermark": {
+        "name": "filigran"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "son_kare",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "Bir metin senaryosu veya kendi sesinizle yönlendirilen, HeyGen Avatar 6 kullanan bir HeyGen avatarının konuştuğu video oluşturun.",
     "display_name": "HeyGen Avatar 6 Kimlikten Videoya",

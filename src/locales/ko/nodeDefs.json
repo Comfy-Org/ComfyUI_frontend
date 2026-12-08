@@ -9108,6 +9108,165 @@
       }
     }
   },
+  "HappyWanImageToVideoApi": {
+    "description": "HappyWan 모델을 사용하여 첫 프레임으로 시작하거나 마지막 프레임으로 끝나는(또는 둘 다 해당하는) 비디오를 생성합니다.",
+    "display_name": "HappyWan 이미지-비디오",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_audio": {
+        "name": "오디오"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_ratio": {
+        "name": "비율"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      },
+      "model_watermark": {
+        "name": "워터마크"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "마지막 프레임",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanReferenceToVideoApi": {
+    "description": "HappyWan 모델을 사용하여 텍스트 프롬프트와 선택적 참조 이미지, 비디오 및 오디오로 비디오를 생성합니다. 참조 미디어는 자유롭게 조합할 수 있으며 프롬프트에서 {'@'}Image1, {'@'}Video1, {'@'}Audio1으로 언급할 수 있습니다.",
+    "display_name": "HappyWan 레퍼런스-비디오",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_audio": {
+        "name": "오디오"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_ratio": {
+        "name": "비율"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      },
+      "model_watermark": {
+        "name": "워터마크"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "마지막 프레임",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoEditApi": {
+    "description": "HappyWan 모델을 사용하여 텍스트 지침과 선택적 참조 이미지, 비디오 및 오디오로 비디오를 편집합니다. 출력은 입력 비디오의 길이와 형태를 유지합니다.",
+    "display_name": "HappyWan 비디오 편집",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_audio": {
+        "name": "오디오"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      },
+      "model_watermark": {
+        "name": "워터마크"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "마지막 프레임",
+        "tooltip": null
+      }
+    }
+  },
+  "HappyWanVideoExtendApi": {
+    "description": "HappyWan 모델을 사용하여 비디오를 앞 또는 뒤 방향으로 확장합니다. 출력에는 새 부분만 포함되므로 Concatenate Video를 사용해 원본과 연결하세요.",
+    "display_name": "HappyWan 비디오 확장",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "model": {
+        "name": "모델"
+      },
+      "model_audio": {
+        "name": "오디오"
+      },
+      "model_duration": {
+        "name": "길이"
+      },
+      "model_prompt": {
+        "name": "프롬프트"
+      },
+      "model_resolution": {
+        "name": "해상도"
+      },
+      "model_seed": {
+        "name": "시드"
+      },
+      "model_watermark": {
+        "name": "워터마크"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "마지막_프레임",
+        "tooltip": null
+      }
+    }
+  },
   "HeyGenAvatar6IdentityToVideoNode": {
     "description": "HeyGen Avatar 6를 사용하여 텍스트 스크립트 또는 직접 제공한 오디오로 구동되는 HeyGen 아바타의 말하는 비디오를 생성합니다.",
     "display_name": "HeyGen Avatar 6 아이덴티티-비디오",
