@@ -15,7 +15,15 @@ export function trackCompareTile(
   const telemetry = useTelemetry()
   if (!telemetry) return
 
-  const key = `agent-compare:${action}:${pair.job_id}:${pair.after.node_id}`
+  const { node_id, filename, subfolder, type } = pair.after
+  const key = `agent-compare:${JSON.stringify([
+    action,
+    pair.job_id,
+    node_id,
+    filename,
+    subfolder,
+    type
+  ])}`
   if (captured.has(key)) return
   captured.add(key)
   if (safeSessionStorage.getItem(key)) return

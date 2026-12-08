@@ -135,6 +135,15 @@ test.describe(
           )
           .toBeGreaterThan(0)
       }
+      await page.evaluate(async () => {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        })
+        await window.__captureHostTelemetry?.({
+          event: 'test:host_telemetry_barrier',
+          properties: {}
+        })
+      })
       expect(shown()).toEqual([metadata])
     })
 
