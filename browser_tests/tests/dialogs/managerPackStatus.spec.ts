@@ -241,6 +241,7 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     comfyPage
   }) => {
     const dialog = await openManager(comfyPage)
+
     await test.step('Check the Banned badge and warning', async () => {
       const bannedPanel = await showPackInfo(dialog, 'Banned Pack')
       const badge = bannedPanel.getByRole('alert')
