@@ -276,6 +276,11 @@ test.describe(
   'ECS migration: real model-free execution gaps',
   { tag: ['@canvas', '@workflow'] },
   () => {
+    // Every case boots the app through the comfyPage fixture and then runs a
+    // real backend prompt. The fixture setup counts against the test timeout,
+    // so the budget has to be set here: a test.setTimeout() in the body only
+    // takes effect after setup has already spent the 15s project default.
+    test.describe.configure({ timeout: 90_000 })
     test.use({
       initialSettings: {
         'Comfy.TutorialCompleted': true,
@@ -401,7 +406,6 @@ test.describe(
     test('sanity operations end with a real artifact and no console, page or toast errors', async ({
       comfyPage
     }) => {
-      test.setTimeout(90_000)
       const userData = new UserDataHelper(
         comfyPage.request,
         comfyPage.id,
