@@ -22,7 +22,6 @@ import {
   onMounted,
   provide,
   ref,
-  shallowReactive,
   shallowRef,
   toRaw,
   watch
@@ -732,7 +731,6 @@ function onSelectWorkflowReference(
 }
 const tabActivity = useWorkflowTabActivityStore()
 const executionStore = useExecutionStore()
-const observedWorkflowNames = shallowReactive(new Map<string, string>())
 const CREATING_TAB_MIN_DURATION_MS = 500
 // Opens at the template's view so the follower's first nodes land on screen.
 const agentTabGraph: ComfyWorkflowJSON = {
@@ -2406,9 +2404,6 @@ function buildHistoryWorkflowContext() {
     if (reference.id !== undefined)
       workflowsById.set(reference.id, { name: reference.name, isOpen: false })
   }
-  for (const [id, name] of observedWorkflowNames) {
-    if (!workflowsById.has(id)) workflowsById.set(id, { name, isOpen: false })
-  }
 
   const activeWorkflow = workflowStore.activeWorkflow
   const tabStatusesByWorkflowId = new Map<string, HistoryTabStatusInput>()
@@ -2452,11 +2447,16 @@ function fillStoredClosedWorkflowNames(
     const workflowId = session.workflowId
     if (workflowId === undefined || workflowsById.has(workflowId)) continue
     const stored = storedWorkflowFor(workflowId)
-    if (stored !== null)
+    if (stored !== null) {
       workflowsById.set(workflowId, {
         name: cloudWorkflowName(stored),
         isOpen: false
       })
+      continue
+    }
+    const observed = history.workflowNameFor(workflowId)
+    if (observed !== undefined)
+      workflowsById.set(workflowId, { name: observed, isOpen: false })
   }
 }
 
@@ -2559,8 +2559,7 @@ watch(
     }),
   (openEntries) => {
     for (const [id, name] of openEntries) {
-      if (observedWorkflowNames.get(id) !== name)
-        observedWorkflowNames.set(id, name)
+      history.rememberWorkflowName(id, name)
     }
   },
   { immediate: true }

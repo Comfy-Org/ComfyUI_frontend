@@ -350,4 +350,23 @@ describe('useAgentChatHistoryStore', () => {
     store.rememberSession(staleFromDeleted)
     expect(store.sessions.map(({ id }) => id)).toEqual(['keep'])
   })
+
+  it('retains observed workflow names across reads and clears them when a workflow is dropped', () => {
+    const store = useAgentChatHistoryStore()
+
+    store.rememberWorkflowName('wf-scratch', '  Scratch Draft  ')
+    expect(store.workflowNameFor('wf-scratch')).toBe('Scratch Draft')
+
+    store.rememberWorkflowName('wf-scratch', '   ')
+    expect(store.workflowNameFor('wf-scratch')).toBe('Scratch Draft')
+
+    store.rememberWorkflowName('wf-scratch', 'Renamed Draft')
+    expect(store.workflowNameFor('wf-scratch')).toBe('Renamed Draft')
+
+    store.dropByWorkflow('wf-scratch')
+    expect(store.workflowNameFor('wf-scratch')).toBeUndefined()
+
+    store.rememberWorkflowName('wf-scratch', 'After drop')
+    expect(store.workflowNameFor('wf-scratch')).toBeUndefined()
+  })
 })

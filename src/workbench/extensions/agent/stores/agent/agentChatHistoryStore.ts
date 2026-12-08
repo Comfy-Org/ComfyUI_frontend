@@ -48,6 +48,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   const pendingDeletes = shallowReactive(new Map<string, string | undefined>())
   const committedDeletes = shallowReactive(new Set<string>())
   const deletedWorkflowIds = shallowReactive(new Set<string>())
+  const observedWorkflowNames = shallowReactive(new Map<string, string>())
 
   function isSessionExcluded(session: ChatSession): boolean {
     return (
@@ -173,6 +174,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
       (session) => session.workflowId === workflowId
     )
     deletedWorkflowIds.add(workflowId)
+    observedWorkflowNames.delete(workflowId)
     for (const [id, pendingWorkflowId] of pendingDeletes) {
       if (pendingWorkflowId !== workflowId) continue
       pendingDeletes.delete(id)
@@ -226,11 +228,23 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     pendingServerSessions.value = [session, ...pendingServerSessions.value]
   }
 
+  function workflowNameFor(workflowId: string): string | undefined {
+    return observedWorkflowNames.get(workflowId)
+  }
+
+  function rememberWorkflowName(workflowId: string, name: string): void {
+    const trimmed = name.trim()
+    if (trimmed === '' || deletedWorkflowIds.has(workflowId)) return
+    if (observedWorkflowNames.get(workflowId) !== trimmed)
+      observedWorkflowNames.set(workflowId, trimmed)
+  }
+
   return {
     sessions,
     titledSessions,
     activeId,
     titleFor,
+    workflowNameFor,
     sessionsFor,
     rename,
     remove,
@@ -241,6 +255,7 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     replaceAll,
     setActive,
     isDeleted,
-    rememberSession
+    rememberSession,
+    rememberWorkflowName
   }
 })

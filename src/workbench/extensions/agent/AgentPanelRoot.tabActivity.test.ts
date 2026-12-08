@@ -1884,4 +1884,68 @@ describe('AgentPanelRoot tab activity across chats', () => {
       workflows.getByRole('button', { name: 'Scratch chat' })
     ).toBeVisible()
   })
+
+  it('retains a closed unsaved workflow name in Chat history after closing and reopening the panel', async () => {
+    const unsaved = addTab('workflows/Scratch Draft.json', {
+      isTemporary: true,
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-scratch' })
+    })
+    useAgentWorkflowTabBindingStore().bind('wf-scratch', unsaved.path)
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () =>
+      json(200, {
+        ...threadList,
+        threads: [
+          { ...agentThread('th-1', 'Running chat'), workflow_id: 'wf-42' },
+          {
+            ...agentThread('th-scratch', 'Scratch chat'),
+            workflow_id: 'wf-scratch'
+          }
+        ],
+        pagination: { has_more: false, limit: 2, offset: 0, total: 2 }
+      })
+    )
+    const { unmount } = renderPanel()
+    await nextTick()
+
+    await workflowStore.closeWorkflow(unsaved)
+    await nextTick()
+
+    unmount()
+    renderPanel()
+    await nextTick()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    const scratchRecentRow = await recent.findByRole('button', {
+      name: 'Scratch chat'
+    })
+    expect(scratchRecentRow).toHaveTextContent('Scratch Draft')
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    const scratchHeader = workflows.getByRole('button', {
+      name: 'Scratch Draft'
+    })
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      workflows.queryByRole('button', {
+        name: i18n.global.t('agent.historyUntitledWorkflow')
+      })
+    ).toBeNull()
+
+    await userEvent.click(scratchHeader)
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
+  })
 })
