@@ -485,7 +485,7 @@ export interface AssistantMessage {
   thinking: boolean
   thinkingText?: string
   creditsUsed?: number
-  /** From the server's history row; unset on replies streamed live. */
+  /** The turn's workflow, as recorded on the server's history row. */
   workflowId?: string
 }
 
