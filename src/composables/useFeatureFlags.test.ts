@@ -1055,7 +1055,7 @@ describe('useFeatureFlags', () => {
   })
 
   describe('asset management flags', () => {
-    function serveFlags(served: Record<string, boolean>) {
+    function serveFlags(served: Record<string, unknown>) {
       vi.mocked(api.getServerFeature).mockImplementation(
         (path, defaultValue) => served[path] ?? defaultValue
       )
@@ -1097,6 +1097,21 @@ describe('useFeatureFlags', () => {
       expect(assetFlags()).toEqual({
         management: true,
         folders: true,
+        search: false
+      })
+    })
+
+    it('stays off for a value that is not a literal true', () => {
+      serveFlags({
+        assets: true,
+        asset_management: 'true',
+        asset_folders: 1,
+        asset_search: 'false'
+      })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
         search: false
       })
     })
