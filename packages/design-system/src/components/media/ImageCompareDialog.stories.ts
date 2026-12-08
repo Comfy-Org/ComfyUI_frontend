@@ -1,34 +1,58 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
+import { ref } from 'vue'
 
-import '@/workbench/extensions/agent/agentPanel.css'
+import ImageCompareDialog from './ImageCompareDialog.vue'
 
-import upscaleAfter from './__fixtures__/compare/alhambra-after.webp'
-import upscaleBefore from './__fixtures__/compare/alhambra-before-quarter.webp'
-import kontextAfter from './__fixtures__/compare/alhambra-kontext-graded.webp'
+const upscaleAfter = new URL(
+  './__fixtures__/compare/alhambra-after.webp',
+  import.meta.url
+).href
+const upscaleBefore = new URL(
+  './__fixtures__/compare/alhambra-before-quarter.webp',
+  import.meta.url
+).href
+const kontextAfter = new URL(
+  './__fixtures__/compare/alhambra-kontext-graded.webp',
+  import.meta.url
+).href
 
-import AgentCompareLightbox from './AgentCompareLightbox.vue'
-
-const meta: Meta<typeof AgentCompareLightbox> = {
-  title: 'Agent/AgentCompareLightbox',
-  component: AgentCompareLightbox,
+const meta = {
+  title: 'Components/Media/ImageCompareDialog',
+  component: ImageCompareDialog,
+  tags: ['autodocs'],
   parameters: { layout: 'fullscreen' },
   args: {
     open: true,
     position: 50,
+    align: 'exact',
+    title: 'Before and after',
+    description: 'Drag the divider to compare the images.',
+    dividerLabel: 'Before and after divider',
+    beforeLabel: 'Before',
+    afterLabel: 'After',
+    closeLabel: 'Close',
     'onUpdate:open': fn(),
     'onUpdate:position': fn(),
     onUnavailable: fn()
   },
   argTypes: {
     align: { control: 'select', options: ['exact', 'cover'] }
-  }
-}
+  },
+  render: (args) => ({
+    components: { ImageCompareDialog },
+    setup() {
+      return { args, open: ref(args.open), position: ref(args.position) }
+    },
+    template:
+      '<ImageCompareDialog v-bind="args" v-model:open="open" v-model:position="position" />'
+  })
+} satisfies Meta<typeof ImageCompareDialog>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const UpscaleExact: Story = {
+export const Default: Story = {
   name: 'Upscale (exact)',
   parameters: {
     docs: {
@@ -41,8 +65,7 @@ export const UpscaleExact: Story = {
   args: {
     afterUrl: upscaleAfter,
     beforeUrl: upscaleBefore,
-    align: 'exact',
-    name: 'alhambra_upscaled_00001_.png'
+    afterAlt: 'Upscaled Alhambra courtyard'
   }
 }
 
@@ -60,6 +83,6 @@ export const KontextCover: Story = {
     afterUrl: kontextAfter,
     beforeUrl: upscaleAfter,
     align: 'cover',
-    name: 'kontext_00001_.png'
+    afterAlt: 'Color-graded Alhambra courtyard'
   }
 }

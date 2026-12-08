@@ -26,7 +26,7 @@ test.describe(
         objectInfo: {},
         beforeNavigate: async (page) => {
           const comparePhotos =
-            './src/workbench/extensions/agent/components/agent/message/__fixtures__/compare'
+            './packages/design-system/src/components/media/__fixtures__/compare'
           const runMode: AgentRunMode = {
             mode: 'ask_approval',
             credit_limit: null
@@ -157,10 +157,11 @@ test.describe(
       await test.step('Adjust the reply comparison and open the inspector', async () => {
         await tileDivider.press('ArrowRight')
         await expect(tileDivider).toHaveAttribute('aria-valuetext', '55%')
-        const tile = panel.getByTestId('reply-compare-frame')
-        await tile.click({ position: { x: 20, y: 60 } })
+        await panel
+          .getByRole('button', { name: enMessages.agent.compare.inspect })
+          .click({ position: { x: 20, y: 60 } })
 
-        const after = dialog.getByTestId('agent-compare-after')
+        const after = dialog.getByTestId('compare-image-after')
         await expect
           .poll(() =>
             after.evaluate((image: HTMLImageElement) => image.naturalWidth)
@@ -181,7 +182,7 @@ test.describe(
             screenSplit ?? ''
           )
           const split = await dialog
-            .getByTestId('agent-compare-before')
+            .getByTestId('compare-image-before')
             .evaluate((image: HTMLImageElement) => {
               const rightInsetPercent = Number.parseFloat(
                 image.style.clipPath.split(' ')[1]

@@ -7,18 +7,8 @@ import {
 } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import AgentCompareLightbox from './AgentCompareLightbox.vue'
-
-const i18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  escapeParameter: true,
-  messages: { en: enMessages }
-})
+import ImageCompareDialog from './ImageCompareDialog.vue'
 
 const VIEWPORT = 1000
 
@@ -46,24 +36,29 @@ class FixedResizeObserver {
 function renderLightbox({ position = 50 } = {}) {
   const onOpen = vi.fn()
   const onPosition = vi.fn()
-  const { emitted } = render(AgentCompareLightbox, {
+  const { emitted } = render(ImageCompareDialog, {
     props: {
       open: true,
       afterUrl: '/api/view?filename=up.png&type=output',
       beforeUrl: '/api/view?filename=photo.png&type=input',
       align: 'exact',
-      name: 'up.png',
+      afterAlt: 'up.png',
+      title: 'Before and after: up.png',
+      description: 'Drag the divider to compare the images.',
+      dividerLabel: 'Before and after divider for up.png',
+      beforeLabel: 'Before',
+      afterLabel: 'After',
+      closeLabel: 'Close',
       position,
       'onUpdate:open': onOpen,
       'onUpdate:position': onPosition
-    },
-    global: { plugins: [i18n] }
+    }
   })
   return { emitted, onOpen, onPosition }
 }
 
 async function loadAfter(width = 2000, height = 1000) {
-  const image = await screen.findByTestId('agent-compare-after')
+  const image = await screen.findByTestId('compare-image-after')
   Object.defineProperty(image, 'naturalWidth', { value: width })
   Object.defineProperty(image, 'naturalHeight', { value: height })
   await fireEvent.load(image)
@@ -147,11 +142,11 @@ function transformElement(): HTMLElement {
 }
 
 function visibleBeforePercent(): number {
-  const { clipPath } = screen.getByTestId('agent-compare-before').style
+  const { clipPath } = screen.getByTestId('compare-image-before').style
   return 100 - Number(clipPath.match(/^inset\(0 ([\d.]+)%/)?.[1])
 }
 
-describe('AgentCompareLightbox', () => {
+describe('ImageCompareDialog', () => {
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', FixedResizeObserver)
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
@@ -163,7 +158,7 @@ describe('AgentCompareLightbox', () => {
     renderLightbox()
     expect(
       await screen.findByRole('dialog', { name: 'Before and after: up.png' })
-    ).toBeInTheDocument()
+    ).toHaveAccessibleDescription('Drag the divider to compare the images.')
   })
 
   it('fits both images in one transformed container', async () => {
@@ -171,8 +166,8 @@ describe('AgentCompareLightbox', () => {
     await loadAfter()
 
     const container = transformElement()
-    expect(within(container).getByTestId('agent-compare-after')).toBeVisible()
-    expect(within(container).getByTestId('agent-compare-before')).toBeVisible()
+    expect(within(container).getByRole('img', { name: 'up.png' })).toBeVisible()
+    expect(within(container).getByTestId('compare-image-before')).toBeVisible()
     await waitFor(() =>
       expect(container.style.transform).toBe('translate(0px, 250px) scale(0.5)')
     )
@@ -204,7 +199,7 @@ describe('AgentCompareLightbox', () => {
       )
     )
     expect(
-      within(transformElement()).getByTestId('agent-compare-before')
+      within(transformElement()).getByTestId('compare-image-before')
     ).toBeVisible()
   })
 
@@ -329,7 +324,7 @@ describe('AgentCompareLightbox', () => {
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(27.5)
   })
 
-  it.for(['agent-compare-after', 'agent-compare-before'])(
+  it.for(['compare-image-after', 'compare-image-before'])(
     'reports itself unavailable when %s fails to load',
     async (testId) => {
       const { emitted } = renderLightbox()

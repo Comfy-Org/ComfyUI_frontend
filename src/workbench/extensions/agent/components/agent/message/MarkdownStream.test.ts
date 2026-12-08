@@ -61,11 +61,11 @@ describe('MarkdownStream', () => {
       global: { provide: { [AGENT_TURN_COMPARE_PAIRS]: pairs } }
     })
 
-    expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
+    expect(screen.getByTestId('compare-image-before')).toHaveAttribute(
       'src',
       '/tenant-a/api/view?filename=photo.png&subfolder=&type=input'
     )
-    expect(screen.getByTestId('reply-compare-after')).toHaveAttribute(
+    expect(screen.getByTestId('compare-image-after')).toHaveAttribute(
       'src',
       `${window.location.origin}/tenant-a/api/view?filename=up.png&type=output`
     )

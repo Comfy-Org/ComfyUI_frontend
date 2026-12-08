@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -62,8 +68,8 @@ function renderGroup(
       provide: { [AGENT_TURN_COMPARE_PAIRS]: pairs },
       stubs: {
         MediaLightbox: { template: '<div data-testid="lightbox" />' },
-        AgentCompareLightbox: {
-          props: ['afterUrl', 'beforeUrl', 'align'],
+        ImageCompareDialog: {
+          props: ['afterUrl', 'beforeUrl'],
           emits: ['unavailable'],
           template: `<div data-testid="compare-lightbox" :data-after="afterUrl" :data-before="beforeUrl">
             <button @click="$emit('unavailable')">fail inspector image</button>
@@ -103,7 +109,7 @@ describe('ReplyAssetGroup compare pairs', () => {
     renderGroup([upscaled, unrelated], { pairs: [pair] })
 
     expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(1)
-    expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
+    expect(screen.getByTestId('compare-image-before')).toHaveAttribute(
       'src',
       api.apiURL('/view?filename=photo.png&subfolder=&type=input')
     )
@@ -112,14 +118,22 @@ describe('ReplyAssetGroup compare pairs', () => {
 
   it.for([
     {
+      scenario: 'team output with a workspace ID',
       type: 'team',
       result: asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7'),
       before:
         '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
       ordinary: null
     },
-    { type: 'team', result: upscaled, before: null, ordinary: upscaled.url },
     {
+      scenario: 'team output without a workspace ID',
+      type: 'team',
+      result: upscaled,
+      before: null,
+      ordinary: upscaled.url
+    },
+    {
+      scenario: 'personal output without a workspace ID',
       type: 'personal',
       result: upscaled,
       before:
@@ -127,7 +141,7 @@ describe('ReplyAssetGroup compare pairs', () => {
       ordinary: null
     }
   ] as const)(
-    'renders the comparison according to $type workspace policy for $result.url',
+    'applies comparison policy to $scenario',
     ({ type, result, before, ordinary }) => {
       vi.mocked(useWorkspaceSession).mockReturnValue(
         fromPartial<ReturnType<typeof useWorkspaceSession>>({
@@ -147,7 +161,7 @@ describe('ReplyAssetGroup compare pairs', () => {
       renderGroup([result], { pairs: [pair] })
 
       expect(
-        screen.queryByTestId('reply-compare-before')?.getAttribute('src') ??
+        screen.queryByTestId('compare-image-before')?.getAttribute('src') ??
           null
       ).toBe(before)
       expect(
@@ -175,6 +189,39 @@ describe('ReplyAssetGroup compare pairs', () => {
     const lightbox = screen.getByTestId('compare-lightbox')
     expect(lightbox).toHaveAttribute('data-after', upscaled.url)
     expect(screen.queryByTestId('lightbox')).toBeNull()
+  })
+
+  it('keeps the divider still when a vertical touch starts on the tile', async () => {
+    renderGroup([upscaled], { pairs: [pair] })
+    const tile = screen.getByTestId('reply-compare-asset')
+    const slider = await within(tile).findByRole('slider')
+    const inspect = within(tile).getByRole('button', {
+      name: 'Inspect before and after'
+    })
+    vi.spyOn(
+      within(tile).getByTestId('compare-image-slider'),
+      'getBoundingClientRect'
+    ).mockReturnValue(DOMRect.fromRect({ width: 200, height: 100 }))
+
+    await userEvent.pointer([
+      {
+        keys: '[TouchA>]',
+        target: inspect,
+        coords: { clientX: 150, clientY: 10 }
+      },
+      {
+        pointerName: 'TouchA',
+        target: inspect,
+        coords: { clientX: 150, clientY: 60 }
+      },
+      {
+        keys: '[/TouchA]',
+        target: inspect,
+        coords: { clientX: 150, clientY: 60 }
+      }
+    ])
+
+    expect(slider).toHaveAttribute('aria-valuenow', '50')
   })
 
   it('closes the inspector for a plain tile when its image fails', async () => {
@@ -206,7 +253,7 @@ describe('ReplyAssetGroup compare pairs', () => {
   it('falls back to the plain tile when the Before fails to load', async () => {
     renderGroup([upscaled], { pairs: [pair] })
 
-    await fireEvent.error(screen.getByTestId('reply-compare-before'))
+    await fireEvent.error(screen.getByTestId('compare-image-before'))
 
     expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
     expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
@@ -225,7 +272,7 @@ describe('ReplyAssetGroup compare pairs', () => {
       expect(
         await screen.findByTestId('reply-compare-asset')
       ).toBeInTheDocument()
-      const before = screen.getByTestId('reply-compare-before')
+      const before = screen.getByTestId('compare-image-before')
       expect(before.getAttribute('src')).toMatch(/^blob:/)
       await userEvent.click(
         screen.getByRole('button', { name: 'Inspect before and after' })
