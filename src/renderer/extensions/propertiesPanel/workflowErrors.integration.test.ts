@@ -912,4 +912,7 @@ it('shows the compatible replacements offer only while the Issues search matches
   await user.clear(screen.getByRole('textbox'))
   await user.type(screen.getByRole('textbox'), 'slider')
   expect(offer()).toBeInTheDocument()
+  expect(
+    screen.queryByText('No items match your search')
+  ).not.toBeInTheDocument()
 })
