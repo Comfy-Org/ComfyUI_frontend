@@ -395,12 +395,13 @@ describe('useSlotLinkInteraction', () => {
 
   it('updates snapLinksPos and marks dirty when onPan fires', () => {
     startDrag()
+    capturedHandlers['pointermove'](pointerEvent(460, 300))
     mockSetDirty.mockClear()
 
     mockDs.offset = [-10, -5]
     capturedOnPan.current!(10, 5)
 
-    expect(mockLinkConnector.state.snapLinksPos).toEqual([410, 305])
+    expect(mockLinkConnector.state.snapLinksPos).toEqual([470, 305])
     expect(mockSetDirty).toHaveBeenCalledWith(true, true)
   })
 

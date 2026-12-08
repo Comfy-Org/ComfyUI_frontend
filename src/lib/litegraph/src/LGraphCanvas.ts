@@ -398,6 +398,7 @@ const cursors = {
 } as const
 
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
+const slotPresses = new WeakSet<CanvasPointerEvent>()
 
 const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
 
@@ -2572,7 +2573,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.dirty_bgcanvas = true
   }
 
-  private _linkConnectorDrop(): void {
+  private _linkConnectorDrop(startDrag?: () => void): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
 
@@ -2597,6 +2598,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     })
     pointer.onDragStart = () => {
+      startDrag?.()
       if (this._spaceKeyHeld) return
       this._autoPan?.updatePointer(this.mouse[0], this.mouse[1])
       this._autoPan?.start()
@@ -3260,14 +3262,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       for (const [i, output] of outputs.entries()) {
         const link_pos = node.getOutputPos(i)
         if (isInRectangle(x, y, link_pos[0] - 15, link_pos[1] - 10, 30, 20)) {
+          slotPresses.add(e)
           if (e.shiftKey && outputLinks(graph, node.id, i).length > 0) {
-            linkConnector.moveOutputLink(graph, node, output)
-            this._linkConnectorDrop()
+            this._linkConnectorDrop(() =>
+              linkConnector.moveOutputLink(graph, node, output)
+            )
             return
           }
 
-          linkConnector.dragNewFromOutput(graph, node, output)
-          this._linkConnectorDrop()
+          this._linkConnectorDrop(() =>
+            linkConnector.dragNewFromOutput(graph, node, output)
+          )
 
           if (LiteGraph.shift_click_do_break_link_from) {
             if (e.shiftKey) {
@@ -3302,6 +3307,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             : isInRectangle(x, y, link_pos[0] - 15, link_pos[1] - 10, 30, 20)
 
         if (isInSlot) {
+          slotPresses.add(e)
           pointer.onDoubleClick = () => node.onInputDblClick?.(i, e)
           pointer.onClick = () => {
             node.onInputClick?.(i, e)
@@ -3315,22 +3321,23 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               this.setDirty(true, true)
           }
 
-          if (
+          const hasInputLink =
             inputHasLink(graph, node.id, i) ||
             slotFloatingLinks(graph, 'input', node.id, i).length > 0
-          ) {
-            if (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to) {
-              node.disconnectInput(i, true)
-            } else if (e.shiftKey || this.allow_reconnect_links) {
-              linkConnector.moveInputLink(graph, node, input)
-            }
-          }
+          const breaksLink =
+            hasInputLink &&
+            (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to)
+          if (breaksLink) node.disconnectInput(i, true)
+          const movesLink =
+            hasInputLink &&
+            !breaksLink &&
+            (e.shiftKey || this.allow_reconnect_links)
 
-          if (!linkConnector.isConnecting) {
-            linkConnector.dragNewFromInput(graph, node, input)
-          }
-
-          this._linkConnectorDrop()
+          this._linkConnectorDrop(() => {
+            if (movesLink) linkConnector.moveInputLink(graph, node, input)
+            if (!linkConnector.isConnecting)
+              linkConnector.dragNewFromInput(graph, node, input)
+          })
           this.dirty_bgcanvas = true
 
           return
@@ -4327,9 +4334,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const { eDown } = pointer
     const pressedBadge = eDown && linkBadgePresses.has(eDown)
+    const pressedSlot = eDown && slotPresses.has(eDown)
     const wasConnecting = this.linkConnector.isConnecting
     const isClick = pointer.up(e)
-    if (e.button === 0 && !wasConnecting) {
+    if (e.button === 0 && !wasConnecting && !pressedSlot) {
       this.dirty_canvas = true
       const x = e.canvasX
       const y = e.canvasY

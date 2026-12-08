@@ -588,16 +588,19 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
-    it('starts a link drag from an output slot', () => {
+    it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()
       const dragNewFromOutput = vi
         .spyOn(canvas.linkConnector, 'dragNewFromOutput')
         .mockImplementation(() => {})
-      const outputPosition = a.getOutputPos(0)
+      const [x, y] = a.getOutputPos(0)
 
-      gesture.press([outputPosition[0], outputPosition[1]])
+      gesture.press([x, y])
+      const startedOnPress = dragNewFromOutput.mock.calls.length
+      gesture.move([x + CanvasPointer.maxClickDrift + 1, y])
 
+      expect(startedOnPress).toBe(0)
       expect(dragNewFromOutput).toHaveBeenCalledWith(graph, a, output)
     })
 
