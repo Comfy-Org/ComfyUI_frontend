@@ -162,6 +162,10 @@ import {
   linkHideSnap,
 } from './canvas/linkHideTransition'
 import {
+  addFloatingRerouteAtSlot,
+  isHiddenByLinkReroutePreference,
+} from './canvas/linkReroutePreference'
+import {
   clearRevealedLinks,
   clearRootLinkReveals,
   isLinkRevealed,
@@ -418,21 +422,6 @@ const temp_vec2: Point = [0, 0]
 const tmp_area = new Rectangle()
 const margin_area = new Rectangle()
 const link_bounding = new Rectangle()
-
-function addFloatingRerouteAtSlot(
-  canvas: LGraphCanvas,
-  node: LGraphNode,
-  slot: INodeInputSlot | INodeOutputSlot,
-  pos: Point,
-): void {
-  canvas.emitBeforeChange()
-  try {
-    node.connectFloatingReroute(pos, slot)
-    canvas.setDirty(false, true)
-  } finally {
-    canvas.emitAfterChange()
-  }
-}
 
 function searchBoxOutputSlotIndex(
   node: LGraphNode | SubgraphInputNode,
@@ -6613,8 +6602,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           typeof slotDefault === 'string' ? slotDefault : slotDefault.node
         if (!nodeType) continue
         if (
-          LiteGraph.prefer_link_reroutes &&
-          LiteGraph.registered_node_types[nodeType]?.skip_list
+          isHiddenByLinkReroutePreference(
+            LiteGraph.registered_node_types[nodeType],
+          )
         )
           continue
         options.push(nodeType)
@@ -7269,7 +7259,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const opts = Object.assign(optsDef, optsIn)
           const ctor = LiteGraph.registered_node_types[type]
           if (filter && ctor.filter != filter) return false
-          if (LiteGraph.prefer_link_reroutes && ctor.skip_list) return false
+          if (isHiddenByLinkReroutePreference(ctor)) return false
           if (
             (!options.show_all_if_empty || str) &&
             !type.toLowerCase().includes(str) &&
