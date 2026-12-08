@@ -319,8 +319,13 @@ const graphMeetsAgentPanel = computed(
   () => agentPanelOpen.value && !agentPanelHasOpaqueNeighbor.value
 )
 
+const betaMenuEnabled = computed(
+  () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+)
+
 const fullPageSidebarVisible = computed(
   () =>
+    betaMenuEnabled.value &&
     Boolean(activeSidebarTab.value?.fullPage) &&
     !isBuilderMode.value &&
     !focusMode.value &&

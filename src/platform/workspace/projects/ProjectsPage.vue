@@ -45,13 +45,9 @@
           >
             <TableCell class="py-3.5">
               <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  class="cursor-pointer appearance-none border-0 bg-transparent p-0 text-left text-sm text-foreground hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  @click="openProject(project)"
-                >
+                <span class="text-sm text-foreground">
                   {{ displayName(project) }}
-                </button>
+                </span>
                 <Badge
                   v-if="project.is_default"
                   variant="outline"
@@ -99,10 +95,6 @@ import CreateProjectButton from '@/platform/workspace/projects/CreateProjectButt
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
-const emit = defineEmits<{
-  openProject: [project: Project]
-}>()
-
 const { t, locale } = useI18n()
 const projectsStore = useProjectsStore()
 const sidebarTabStore = useSidebarTabStore()
@@ -127,10 +119,6 @@ function formatCreatedDate(isoDate: string): string {
     day: 'numeric',
     year: 'numeric'
   }).format(date)
-}
-
-function openProject(project: Project): void {
-  emit('openProject', project)
 }
 
 function closePage(): void {

@@ -4,10 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import {
-  listProjectsByRole,
-  projectAsOwner
-} from '@/platform/workspace/api/__fixtures__/projects'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import ProjectsPage from '@/platform/workspace/projects/ProjectsPage.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -38,7 +35,7 @@ beforeEach(() => {
 })
 
 describe('ProjectsPage', () => {
-  it('shows the default project as "Project" with a Default badge and lists other projects', async () => {
+  it('shows the default project as "Project" with a Default badge and lists other projects as plain text', async () => {
     await renderPage()
 
     expect(
@@ -46,24 +43,18 @@ describe('ProjectsPage', () => {
     ).toBeInTheDocument()
 
     const defaultRow = screen.getByTestId('project-row-proj-default')
+    expect(within(defaultRow).getByText('Project')).toBeInTheDocument()
     expect(
-      within(defaultRow).getByRole('button', { name: 'Project' })
-    ).toBeInTheDocument()
+      within(defaultRow).queryByRole('button', { name: 'Project' })
+    ).not.toBeInTheDocument()
     expect(within(defaultRow).getByText('Default')).toBeInTheDocument()
 
     const studioRow = screen.getByTestId('project-row-proj-studio')
+    expect(within(studioRow).getByText('Studio')).toBeInTheDocument()
     expect(
-      within(studioRow).getByRole('button', { name: 'Studio' })
-    ).toBeInTheDocument()
+      within(studioRow).queryByRole('button', { name: 'Studio' })
+    ).not.toBeInTheDocument()
     expect(within(studioRow).queryByText('Default')).not.toBeInTheDocument()
-  })
-
-  it('emits openProject when a project name is clicked', async () => {
-    const { user, emitted } = await renderPage()
-
-    await user.click(screen.getByRole('button', { name: 'Studio' }))
-
-    expect(emitted().openProject).toEqual([[projectAsOwner]])
   })
 
   it('opens the create project dialog when New project is clicked', async () => {

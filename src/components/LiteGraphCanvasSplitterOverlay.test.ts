@@ -339,4 +339,44 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(screen.queryByTestId('full-page-slot')).not.toBeInTheDocument()
     expect(screen.queryByTestId('sidebar-full-page')).not.toBeInTheDocument()
   })
+
+  it('hides the full-page region when Comfy.UseNewMenu is Disabled', async () => {
+    const settingStore = useSettingStore()
+    settingStore.settingValues['Comfy.Sidebar.Location'] = 'left'
+    settingStore.settingValues['Comfy.UseNewMenu'] = 'Top'
+    vi.mocked(settingStore.get).mockImplementation(
+      (id) => settingStore.settingValues[id]
+    )
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-full-page': '<div data-testid="full-page-slot" />'
+      },
+      global: { plugins: [getActivePinia()!, i18n] }
+    })
+    await nextTick()
+    expect(screen.getByTestId('sidebar-full-page')).toBeInTheDocument()
+
+    settingStore.settingValues['Comfy.UseNewMenu'] = 'Disabled'
+    await nextTick()
+
+    expect(screen.queryByTestId('sidebar-full-page')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('full-page-slot')).not.toBeInTheDocument()
+  })
 })

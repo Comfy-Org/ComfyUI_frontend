@@ -37,7 +37,96 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     ).toBeVisible()
   })
 
-  test('hides the project entry without an error when Projects is not available', async ({
+  test('opens Projects from the rail and restores the canvas on close', async ({
+    page
+  }) => {
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_AVAILABLE))
+    )
+    await page.goto(APP_URL)
+    await waitForCloudApp(page)
+
+    const projectsTab = page.getByTestId('projects-tab-button')
+    await expect(projectsTab).toBeVisible()
+    await projectsTab.click()
+
+    await expect(page.getByTestId('projects-page')).toBeVisible()
+    await expect(projectsTab).toHaveClass(/side-bar-button-selected/)
+    await expect(
+      page.locator('#graph-canvas-container > div[inert]')
+    ).toHaveCount(1)
+
+    await page.getByTestId('projects-page-close').click()
+
+    await expect(page.getByTestId('projects-page')).toHaveCount(0)
+    await expect(projectsTab).not.toHaveClass(/side-bar-button-selected/)
+    await expect(
+      page.locator('#graph-canvas-container > div[inert]')
+    ).toHaveCount(0)
+    await expect(page.locator('#graph-canvas')).toBeVisible()
+  })
+
+  test('does not delete a selected graph node when pressing Delete inside the Projects page', async ({
+    page
+  }) => {
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_AVAILABLE))
+    )
+    await page.goto(APP_URL)
+    await waitForCloudApp(page)
+
+    const initialNodeCount = await page.evaluate(() => {
+      const app = window.app
+      if (!app) throw new Error('window.app not ready')
+      const nodes = app.graph.nodes
+      if (nodes.length > 0) {
+        app.canvas.selectNode(nodes[0])
+      }
+      return nodes.length
+    })
+    expect(initialNodeCount).toBeGreaterThan(0)
+
+    await page.getByTestId('projects-tab-button').click()
+    await expect(page.getByTestId('projects-page')).toBeVisible()
+
+    const closeButton = page.getByTestId('projects-page-close')
+    await closeButton.focus()
+    await page.keyboard.press('Delete')
+
+    const nodeCountAfterDelete = await page.evaluate(() => {
+      const app = window.app
+      if (!app) throw new Error('window.app not ready')
+      return app.graph.nodes.length
+    })
+    expect(nodeCountAfterDelete).toBe(initialNodeCount)
+  })
+
+  test('restores the workflow when Comfy.UseNewMenu is set to Disabled while Projects is open', async ({
+    page
+  }) => {
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_AVAILABLE))
+    )
+    await page.goto(APP_URL)
+    await waitForCloudApp(page)
+
+    await page.getByTestId('projects-tab-button').click()
+    await expect(page.getByTestId('sidebar-full-page')).toBeVisible()
+
+    await page.evaluate(async () => {
+      const app = window.app
+      if (!app) throw new Error('window.app not ready')
+      await app.extensionManager.setting.set('Comfy.UseNewMenu', 'Disabled')
+    })
+
+    await expect(page.getByTestId('sidebar-full-page')).toHaveCount(0)
+    await expect(
+      page.locator('#graph-canvas-container > div[inert]')
+    ).toHaveCount(0)
+    await expect(page.locator('#graph-canvas')).toBeVisible()
+  })
+
+  test('hides the Projects rail entry and account menu button without an error when Projects is not available', async ({
     page
   }) => {
     await page.route('**/api/projects', (route) =>
@@ -50,9 +139,12 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     const refusal = page.waitForResponse('**/api/projects')
     await page.goto(APP_URL)
     await waitForCloudApp(page)
+    await (await refusal).finished()
+
+    await expect(page.getByTestId('assets-tab-button')).toBeVisible()
+    await expect(page.getByTestId('projects-tab-button')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Current user' }).click()
-    await (await refusal).finished()
 
     await expect(page.getByTestId('current-user-popover')).toBeVisible()
     await expect(

@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="isFullPageSidebarOpen">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -304,6 +304,14 @@ const selectionToolboxEnabled = computed(
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
+const isFullPageSidebarOpen = computed(
+  () =>
+    betaMenuEnabled.value &&
+    Boolean(activeSidebarTab.value?.fullPage) &&
+    !isBuilderMode.value &&
+    !workspaceStore.focusMode &&
+    !canvasStore.isPickingNodes
+)
 const showUI = computed(
   () => !workspaceStore.focusMode && betaMenuEnabled.value
 )

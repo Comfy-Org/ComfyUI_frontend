@@ -120,6 +120,20 @@ describe('keybindingService - Canvas Keybindings', () => {
     expect(useCommandStore().execute).not.toHaveBeenCalled()
   })
 
+  it('should not execute DeleteSelectedItems when target is inside sidebar-full-page', async () => {
+    const fullPage = document.createElement('div')
+    fullPage.dataset.testid = 'sidebar-full-page'
+    const button = document.createElement('button')
+    fullPage.appendChild(button)
+    canvasContainer.appendChild(fullPage)
+
+    const event = createTestKeyboardEvent('Delete', { target: button })
+
+    await keybindingService.keybindHandler(event)
+
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
+  })
+
   it('should execute SelectAll for Ctrl+A on canvas', async () => {
     const event = createTestKeyboardEvent('a', {
       ctrlKey: true,

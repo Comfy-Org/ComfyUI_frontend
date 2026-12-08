@@ -80,6 +80,13 @@ export function useKeybindingService() {
         if (!container?.contains(target)) {
           return
         }
+        if (
+          targetElementId === 'graph-canvas-container' &&
+          target instanceof Element &&
+          target.closest('[data-testid="sidebar-full-page"]')
+        ) {
+          return
+        }
       }
       if (isModalOpen(dialogStore.dialogStack.length)) {
         if (keyCombo.ctrl) {
