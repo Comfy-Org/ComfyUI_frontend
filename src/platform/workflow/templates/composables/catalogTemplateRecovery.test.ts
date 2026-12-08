@@ -272,6 +272,24 @@ describe('catalog templates recovery after a fallback', () => {
     expect(catalogCalls()).toHaveLength(1)
   })
 
+  it('schedules no retry when Retry-After is longer than a browser timer can wait', async () => {
+    vi.mocked(fetch).mockImplementationOnce(
+      async () =>
+        new Response('', {
+          status: 429,
+          headers: { 'Retry-After': '2592000' }
+        })
+    )
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    const { open } = await startSession()
+    open()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(
+      timers.mock.calls.filter(([, delay]) => (delay ?? 0) > 2 ** 31 - 1)
+    ).toEqual([])
+  })
+
   it('keeps the static cards while the user scrolls, and uses the catalog at the next search', async () => {
     vi.mocked(fetch).mockImplementationOnce(async () => unavailable())
     vi.mocked(fetch).mockImplementation(async () => Response.json(page))
