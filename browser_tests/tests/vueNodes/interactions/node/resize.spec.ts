@@ -69,6 +69,19 @@ test.describe(
       }
     })
 
+    test('Resizing from the top-left grip', async ({ comfyPage }) => {
+      const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      const box = await node.boundingBox()
+      if (!box) throw new Error('KSampler has no bounding box')
+      const grip = node.getResizeHandle('NW').locator('svg')
+
+      await node.dragHandle(grip, -50, -40)
+
+      await expect
+        .poll(async () => (await node.boundingBox())?.width)
+        .toBeGreaterThan(box.width)
+    })
+
     test('should keep a resized width across a save and reload', async ({
       comfyPage
     }) => {

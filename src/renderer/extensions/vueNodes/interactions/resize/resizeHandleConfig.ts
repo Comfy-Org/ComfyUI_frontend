@@ -32,7 +32,7 @@ export const RESIZE_HANDLES: ResizeHandle[] = [
   },
   {
     corner: 'NW',
-    positionClasses: '-left-1 -top-1',
+    positionClasses: '-left-2 -top-2',
     cursorClass: 'cursor-nw-resize',
     i18nKey: 'g.resizeFromTopLeft',
     svgPositionClasses: 'bottom-1 right-1 -scale-100'
