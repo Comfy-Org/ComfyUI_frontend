@@ -513,11 +513,13 @@ async function deleteFromDetails(asset: AssetItem) {
     }
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
-    const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
-    if (isInFolderView.value)
+    if (isInFolderView.value) {
       folderAssets.value = folderAssets.value.filter(
         (item) => item.id !== asset.id
       )
+      return
+    }
+    const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
     if (stillListed) await refreshAssets()
   } finally {
     deletingFromDetails.delete(asset.id)
