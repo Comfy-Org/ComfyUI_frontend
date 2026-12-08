@@ -111,6 +111,28 @@ describe('triageNode', () => {
     }
   )
 
+  it.for(['classic', 'nodes2'] as const)(
+    'does not report a breakage as fixed when %s was measured with requests still open',
+    (renderer) => {
+      const capped = { settleCapped: ['http://pack/never-finishes'] }
+      const raced = {
+        ...surveyed(
+          renderer === 'classic' ? capped : {},
+          renderer === 'nodes2' ? capped : {}
+        ),
+        type: 'Broken Node'
+      }
+
+      const triaged = triageNode(PACK, raced, [entry()])
+
+      expect(triaged.fixed).toEqual([])
+      expect(triaged.unmeasured).toEqual([entry()])
+      expect(triaged.findings.map((item) => item.status)).toEqual([
+        'unavailable'
+      ])
+    }
+  )
+
   it('does not report a click breakage as fixed when Nodes 2.0 could not make the click', () => {
     const clicks = entry({ kind: 'noResponse' })
     const skipped = {

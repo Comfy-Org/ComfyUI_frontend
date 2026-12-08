@@ -7,6 +7,7 @@ import type {
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   NODE_BODY,
+  findingText,
   layoutFindings
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
@@ -170,6 +171,30 @@ describe('layoutFindings', () => {
       )
     ).toEqual(['comparisonUnavailable'])
   })
+
+  const settleCapped =
+    'Comparison unavailable: settle capped, Nodes 2.0 measured with requests still open: http://pack/never-finishes'
+
+  it.for([
+    ['a node that rendered', {}, [settleCapped]],
+    [
+      'a node that did not render',
+      { rendered: false },
+      ['Not rendered', settleCapped]
+    ]
+  ] as const)(
+    'names the requests still open after the survey stopped waiting on %s',
+    ([, nodes2, expected]) => {
+      const findings = layoutFindings(
+        surveyed(
+          {},
+          { ...nodes2, settleCapped: ['http://pack/never-finishes'] }
+        )
+      )
+
+      expect(findings.map(findingText)).toEqual(expected)
+    }
+  )
 
   it.for([
     ['the pack draws its own Nodes 2.0 version', hookDrawingOf(900), 800],

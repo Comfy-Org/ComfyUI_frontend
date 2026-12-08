@@ -168,7 +168,8 @@ async function settleRequests(requests: Request[]): Promise<string[]> {
 
 export async function placeSurveyNode(
   comfyPage: ComfyPage,
-  type: string
+  type: string,
+  onSettleCapped: (urls: string[]) => void = () => {}
 ): Promise<NodeId | null> {
   for (const page of comfyPage.page.context().pages())
     if (page !== comfyPage.page) await page.close()
@@ -188,10 +189,12 @@ export async function placeSurveyNode(
         (request) => !UNSETTLED_RESOURCES.has(request.resourceType())
       )
     )
-    if (pending.length > 0)
+    if (pending.length > 0) {
       console.warn(
         `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
       )
+      onSettleCapped(pending)
+    }
     await comfyPage.nextFrame()
     await comfyPage.nextFrame()
   }
@@ -823,7 +826,8 @@ export async function probeNode(
   comfyPage: ComfyPage,
   type: string,
   probe: ProbeTarget,
-  popupImagePath: string
+  popupImagePath: string,
+  onSettleCapped?: (urls: string[]) => void
 ): Promise<ProbeOutcome> {
   const unavailable = (reason: string): ProbeOutcome => ({
     ...probe,
@@ -832,7 +836,7 @@ export async function probeNode(
     pixels: 0,
     unavailable: reason
   })
-  const id = await placeSurveyNode(comfyPage, type)
+  const id = await placeSurveyNode(comfyPage, type, onSettleCapped)
   if (id === null) return unavailable('Node could not be placed')
   await selectNode(comfyPage, id)
   await comfyPage.nextFrame()
@@ -903,10 +907,14 @@ async function collectSurveyType(
   const collect = (error: Error) =>
     errors.push(error.message.split('\n')[0].slice(0, 200))
   comfyPage.page.on('pageerror', collect)
+  const settleCapped = new Set<string>()
+  const noteSettleCapped = (urls: string[]) => {
+    for (const url of urls) settleCapped.add(url)
+  }
   let measure: NodeMeasure = { ...NOT_RENDERED }
   const probes: ProbeOutcome[] = []
   try {
-    const id = await placeSurveyNode(comfyPage, type)
+    const id = await placeSurveyNode(comfyPage, type, noteSettleCapped)
     if (id !== null)
       measure = await measureSurveyNode(comfyPage, id, imagePath, [], classic)
     for (const [index, target] of targetsFor(measure).entries()) {
@@ -916,7 +924,8 @@ async function collectSurveyType(
             comfyPage,
             type,
             target,
-            imagePath.replace(/\.png$/, `.probe${index}.popup.png`)
+            imagePath.replace(/\.png$/, `.probe${index}.popup.png`),
+            noteSettleCapped
           )
         )
       } catch (error) {
@@ -937,7 +946,11 @@ async function collectSurveyType(
     comfyPage.page.off('pageerror', collect)
   }
   return {
-    measure: { ...measure, errors: [...measure.errors, ...errors] },
+    measure: {
+      ...measure,
+      errors: [...measure.errors, ...errors],
+      ...(settleCapped.size > 0 && { settleCapped: [...settleCapped] })
+    },
     probes
   }
 }

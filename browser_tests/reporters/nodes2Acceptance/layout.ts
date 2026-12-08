@@ -37,9 +37,11 @@ export interface NodeMeasure {
   bodyInteractive: boolean
   errors: string[]
   image: string | null
+  settleCapped?: string[]
 }
 
 export const NODE_BODY = '(node body)'
+const SETTLE_CAPPED = 'settle capped'
 
 export interface ProbeTarget {
   target: string
@@ -268,6 +270,7 @@ export function couldDetect(
 ): boolean {
   const { classic, nodes2, probes } = node
   if (!classic.rendered || !classic.rect) return false
+  if (classic.settleCapped?.length || nodes2.settleCapped?.length) return false
   switch (kind) {
     case 'drawingMissing':
       return (
@@ -293,7 +296,31 @@ export function couldDetect(
   }
 }
 
-export function layoutFindings(node: SurveyedNode): LayoutFinding[] {
+function settleFindings({ classic, nodes2 }: SurveyedNode): LayoutFinding[] {
+  return (
+    [
+      ['classic', classic],
+      ['Nodes 2.0', nodes2]
+    ] as const
+  ).flatMap(([renderer, { settleCapped }]): LayoutFinding[] =>
+    settleCapped?.length
+      ? [
+          {
+            kind: 'comparisonUnavailable',
+            widget: SETTLE_CAPPED,
+            detail: `${renderer} measured with requests still open: ${settleCapped.join(', ')}`
+          }
+        ]
+      : []
+  )
+}
+
+export const layoutFindings = (node: SurveyedNode): LayoutFinding[] => [
+  ...comparisonFindings(node),
+  ...settleFindings(node)
+]
+
+function comparisonFindings(node: SurveyedNode): LayoutFinding[] {
   const { classic, nodes2 } = node
   if (!classic.rendered || !classic.rect)
     return [

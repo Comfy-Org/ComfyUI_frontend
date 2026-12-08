@@ -148,6 +148,7 @@ Criteria the acceptance review marked SKIP (not important), DON’T CARE (the di
 - **Fixed since the baseline**: a known breakage that no longer shows. Check it, then remove the entry.
 - **Could not measure this run**: a known breakage this run had no Litegraph evidence to check, such as a draw hook whose colours other packs also paint. It still counts as a problem.
 - **Could not compare**: Litegraph could not render the node, or a probe could not be made. Not a Nodes 2.0 problem; the node is left out of the usage share.
+- **settle capped** (listed with Could not compare): the survey waits up to 5 s for the requests a node starts when it is placed, and a request was still open, so the measurement may have raced it. The row names the open URLs, and a known breakage on that node counts as not measured rather than fixed. The node stays in the usage share.
 - **By design**: a difference accepted as intended; not counted as a problem.
 
 Each flag is a measurement against Litegraph:
