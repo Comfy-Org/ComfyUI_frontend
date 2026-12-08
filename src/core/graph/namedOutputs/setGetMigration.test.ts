@@ -341,6 +341,26 @@ describe('convertSetGetNodesToNamedLinks', () => {
     })
   })
 
+  it('explains a subgraph Get as missing its Set when one instance graph has no Set node', () => {
+    const inner = createTestSubgraph()
+    const graph = inner.rootGraph
+    const outer = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(inner.id, inner)
+    graph.subgraphs.set(outer.id, outer)
+    graph.add(createTestSubgraphNode(inner))
+    outer.add(createTestSubgraphNode(inner, { parentGraph: outer }))
+    graph.add(createTestSubgraphNode(outer))
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    loader.connect(0, addSetGet(graph, 'SetNode', 'clip'), 0)
+    const innerGetter = addSetGet(inner, 'GetNode', 'clip')
+    innerGetter.connect(0, createTestNode(inner, ['CLIP'], [], 'Encoder'), 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(inner.getNodeById(innerGetter.id)).toBe(innerGetter)
+    expect(setGetSkipReason(innerGetter)).toBe('noSetter')
+  })
+
   it('pairs names exactly, leaving a Get whose name differs by whitespace connected', () => {
     const graph = new LGraph()
     const loader = createTestNode(graph, [], ['CLIP'], 'Loader')

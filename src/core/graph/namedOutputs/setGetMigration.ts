@@ -140,11 +140,10 @@ export function setGetSkipReason(node: LGraphNode): SetGetSkipReason {
   const scopes =
     node.type === family.set || local.length
       ? [local]
-      : instanceGraphs(graph)
-          .map(settersIn)
-          .filter((setters) => setters.length)
+      : instanceGraphs(graph).map(settersIn)
   if (scopes.some((setters) => setters.length > 1)) return 'duplicate'
-  if (!scopes.length) return 'noSetter'
+  if (!scopes.length || scopes.some((setters) => !setters.length))
+    return 'noSetter'
   return scopes.every(([{ scope, setter }]) => inputLink(scope, setter.id, 0))
     ? 'refused'
     : 'unfed'
