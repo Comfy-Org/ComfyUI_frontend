@@ -1,4 +1,11 @@
-import { assert, beforeEach, describe, expect, it } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished
+} from 'vitest'
 
 import {
   LGraph,
@@ -6,6 +13,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLitegraphService } from '@/services/litegraphService'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
@@ -119,6 +127,10 @@ function describeFormat(graph: LGraph, node: LGraphNode) {
   }
 }
 
+function concatenateNodes(graph: LGraph) {
+  return graph.nodes.filter((node) => node.type === 'StringConcatenate')
+}
+
 function titlesIn(graph: LGraph) {
   return graph.nodes.map((node) => node.title).sort()
 }
@@ -167,9 +179,7 @@ describe('folding Concatenate Text chains into Format Text', () => {
     const { applied } = foldAll(graph, [first])
 
     expect(applied).toEqual([true])
-    expect(
-      graph.nodes.filter((node) => node.type === 'StringConcatenate')
-    ).toEqual([])
+    expect(concatenateNodes(graph)).toEqual([])
   })
 
   it('gives a source used twice one input and a linked delimiter its own', () => {
@@ -212,6 +222,60 @@ describe('folding Concatenate Text chains into Format Text', () => {
     expect(graph.getNodeById(sinkLink?.origin_id)?.type).toBe('StringFormat')
   })
 
+  it('converts a node the next one reads twice on its own', () => {
+    const graph = new LGraph()
+    const repeated = concatenate(graph, textSource(graph, 'A'), 'x')
+    concatenate(graph, repeated, repeated, ' ')
+
+    const { applied } = foldAll(graph)
+
+    expect(applied).toEqual([true, true])
+    const formats = formatNodes(graph).map((node) =>
+      describeFormat(graph, node)
+    )
+    expect(formats).toHaveLength(2)
+    expect(formats).toEqual(
+      expect.arrayContaining([
+        { f_string: '{a}x', values: { 'values.a': 'A' } },
+        { f_string: '{a} {a}', values: { 'values.a': 'Format Text' } }
+      ])
+    )
+  })
+
+  it('converts a node created after the node that reads it twice', () => {
+    const graph = new LGraph()
+    const reader = concatenate(graph, 'p', 'q')
+    const repeated = concatenate(graph, 'x', 'y')
+    repeated.connect(0, reader, 0)
+    repeated.connect(0, reader, 1)
+    repeated.connect(0, textSink(graph), 0)
+
+    const { applied } = foldAll(graph)
+
+    expect(applied).toEqual([true, true])
+    expect(concatenateNodes(graph)).toEqual([])
+  })
+
+  it('converts a node on its own when the template of the next one reads it twice', () => {
+    const graph = new LGraph()
+    const repeated = concatenate(graph, 'a', 'b')
+    const reader = concatenate(graph, repeated, 'c')
+
+    const plan = planExpressionFold(graph, graph.nodes, {
+      ...textFormatFold,
+      templates: {
+        StringConcatenate: {
+          template: { expression: '{string_a}{string_b}{string_a}', output: 0 }
+        }
+      }
+    })
+
+    expect(plan.rewrites.map((rewrite) => rewrite.remove)).toEqual([
+      [repeated],
+      [reader]
+    ])
+  })
+
   it('converts a lone Concatenate Text node', () => {
     const graph = new LGraph()
     concatenate(graph, textSource(graph, 'A'), 'x', '-')
@@ -251,25 +315,189 @@ describe('folding Concatenate Text chains into Format Text', () => {
     )
   })
 
-  it('leaves a chain with more sources than Format Text has inputs unchanged', () => {
+  it('leaves a chain with more sources than Format Text has inputs unchanged, and reports every node in it', () => {
     const graph = new LGraph()
     const sources = Array.from({ length: 27 }, (_, index) =>
       textSource(graph, `Source ${index}`)
     )
-    const last = sources
+    sources
       .slice(1)
       .reduce<LGraphNode>(
         (chain, source) => concatenate(graph, chain, source),
         sources[0]
       )
+    const chain = concatenateNodes(graph)
     const before = titlesIn(graph)
 
     const { plan } = foldAll(graph)
 
     expect(plan.rewrites).toEqual([])
-    expect(plan.skipped).toEqual([{ node: last, reason: 'tooManyInputs' }])
+    expect(plan.skipped).toHaveLength(26)
+    expect(plan.skipped).toEqual(
+      expect.arrayContaining(
+        chain.map((node) => ({ node, reason: 'tooManyInputs' }))
+      )
+    )
     expect(titlesIn(graph)).toEqual(before)
   })
+
+  it('reports every node of a chain when one of them holds a value Format Text cannot', () => {
+    const graph = new LGraph()
+    const first = concatenate(graph, 'a', 'b')
+    const last = concatenate(graph, 'x', first)
+    last.widgets![0].value = 7
+
+    const { plan } = foldAll(graph)
+
+    expect(plan.rewrites).toEqual([])
+    expect(plan.skipped).toHaveLength(2)
+    expect(plan.skipped).toEqual(
+      expect.arrayContaining([
+        { node: first, reason: 'unsupportedValue' },
+        { node: last, reason: 'unsupportedValue' }
+      ])
+    )
+  })
+
+  it.for([
+    {
+      loop: 'closed on itself',
+      feedOutside: (_graph: LGraph, _nodes: LGraphNode[]) => {}
+    },
+    {
+      loop: 'that also feeds another node',
+      feedOutside: (graph: LGraph, [first]: LGraphNode[]) => {
+        first.connect(0, textSink(graph), 0)
+      }
+    },
+    {
+      loop: 'whose nodes each also feed another node',
+      feedOutside: (graph: LGraph, nodes: LGraphNode[]) => {
+        for (const node of nodes) node.connect(0, textSink(graph), 0)
+      }
+    }
+  ])(
+    'leaves a loop $loop unchanged, and reports both nodes',
+    ({ feedOutside }) => {
+      const graph = new LGraph()
+      const first = concatenate(graph, 'a', 'b')
+      const second = concatenate(graph, first, 'c')
+      second.connect(0, first, 0)
+      feedOutside(graph, [first, second])
+
+      const { plan } = foldAll(graph)
+
+      expect(plan.rewrites).toEqual([])
+      expect(plan.skipped).toHaveLength(2)
+      expect(plan.skipped).toEqual(
+        expect.arrayContaining([
+          { node: first, reason: 'cycle' },
+          { node: second, reason: 'cycle' }
+        ])
+      )
+    }
+  )
+
+  it('leaves a chosen node unchanged when its loop runs through a node of another type', () => {
+    const graph = new LGraph()
+    const relay = textSource(graph, 'Relay')
+    relay.addInput('text', 'STRING')
+    const node = concatenate(graph, relay, 'b')
+    node.connect(0, relay, 0)
+
+    const { plan } = foldAll(graph, [node])
+
+    expect(plan.rewrites).toEqual([])
+    expect(plan.skipped).toEqual([{ node, reason: 'cycle' }])
+  })
+
+  it('converts a node that reads a loop without being part of it', () => {
+    const graph = new LGraph()
+    const first = concatenate(graph, 'a', 'b')
+    const second = concatenate(graph, first, 'c')
+    second.connect(0, first, 0)
+    for (const node of [first, second]) node.connect(0, textSink(graph), 0)
+    const reader = concatenate(graph, second, 'd')
+    reader.connect(0, textSink(graph), 0)
+
+    const { plan, applied } = foldAll(graph)
+
+    expect(applied).toEqual([true])
+    expect(plan.skipped.map(({ node }) => node)).toEqual(
+      expect.arrayContaining([first, second])
+    )
+    expect(plan.skipped).toHaveLength(2)
+    expect(concatenateNodes(graph)).toEqual([first, second])
+    expect(
+      formatNodes(graph).map((node) => describeFormat(graph, node))
+    ).toEqual([
+      { f_string: '{a}d', values: { 'values.a': 'Concatenate Text' } }
+    ])
+  })
+
+  it.for([
+    {
+      reason: 'locked',
+      blocked: () => {
+        const graph = new LGraph()
+        const node = concatenate(graph, 'a', 'b')
+        node.removable = false
+        return { graph, node }
+      }
+    },
+    {
+      reason: 'floatingLink',
+      blocked: () => {
+        const graph = new LGraph()
+        const node = concatenate(graph, 'a', 'b')
+        const sink = textSink(graph)
+        const link = node.connect(0, sink, 0)
+        assert.exists(link)
+        graph.createReroute([0, 0], link)
+        sink.disconnectInput(0, true)
+        return { graph, node }
+      }
+    },
+    {
+      reason: 'subgraphIO',
+      blocked: () => {
+        const graph = createTestSubgraph({
+          inputs: [{ name: 'text', type: 'STRING' }]
+        })
+        const node = concatenate(graph, 'a', 'b')
+        graph.inputNode.slots[0].connect(node.inputs[0], node)
+        return { graph, node }
+      }
+    },
+    {
+      reason: 'virtualSource',
+      blocked: () => {
+        const graph = new LGraph()
+        const source = textSource(graph, 'Primitive')
+        source.isVirtualNode = true
+        return { graph, node: concatenate(graph, source, 'b') }
+      }
+    },
+    {
+      reason: 'unsupportedValue',
+      blocked: () => {
+        const graph = new LGraph()
+        const node = concatenate(graph, 'a', 'b')
+        node.widgets![0].value = 7
+        return { graph, node }
+      }
+    }
+  ])(
+    'leaves a node unchanged and reports it as $reason',
+    ({ reason, blocked }) => {
+      const { graph, node } = blocked()
+
+      const { plan } = foldAll(graph)
+
+      expect(plan.rewrites).toEqual([])
+      expect(plan.skipped).toEqual([{ node, reason }])
+    }
+  )
 })
 
 describe('applyGraphRewrite', () => {
@@ -291,5 +519,25 @@ describe('applyGraphRewrite', () => {
     expect(formatNodes(graph)).toEqual([])
     expect(inputLink(graph, sink.id, 0)).toBe(consumerLink)
     expect(consumerLink?.origin_id).toBe(last.id)
+  })
+
+  it('refuses a rewrite when the graph cannot hold another node', () => {
+    const graph = new LGraph()
+    const node = concatenate(graph, 'a', 'b')
+    const [rewrite] = planExpressionFold(
+      graph,
+      graph.nodes,
+      textFormatFold
+    ).rewrites
+    const limit = LiteGraph.MAX_NUMBER_OF_NODES
+    onTestFinished(() => {
+      LiteGraph.MAX_NUMBER_OF_NODES = limit
+    })
+    LiteGraph.MAX_NUMBER_OF_NODES = graph.nodes.length
+
+    const applied = applyGraphRewrite(graph, rewrite)
+
+    expect(applied).toBe(false)
+    expect(graph.nodes).toEqual([node])
   })
 })

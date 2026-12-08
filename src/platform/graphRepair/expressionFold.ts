@@ -64,15 +64,18 @@ export type ExpressionFoldSkipReason =
   | 'unsupportedValue'
   | 'noLinkedInput'
   | 'tooManyInputs'
+  | 'cycle'
 
 export interface ExpressionFoldPlan {
   rewrites: GraphRewrite[]
   skipped: { node: LGraphNode; reason: ExpressionFoldSkipReason }[]
 }
 
-type Folded =
-  | { ok: true; text: string }
-  | { ok: false; reason: ExpressionFoldSkipReason }
+interface Refusal {
+  ok: false
+  reason: ExpressionFoldSkipReason
+}
+type Folded = { ok: true; text: string } | Refusal
 
 interface Fold {
   region: Set<LGraphNode>
@@ -87,7 +90,7 @@ function written(text: string): Folded {
   return { ok: true, text }
 }
 
-function refused(reason: ExpressionFoldSkipReason): Folded {
+function refused(reason: ExpressionFoldSkipReason): Refusal {
   return { ok: false, reason }
 }
 
@@ -135,6 +138,26 @@ function skipReason(
   return undefined
 }
 
+function sourceNodes(graph: LGraph, node: LGraphNode): LGraphNode[] {
+  return inputLinks(graph, node).flatMap(
+    (link) => graph.getNodeById(link.origin_id) ?? []
+  )
+}
+
+function feedsItself(graph: LGraph, members: ReadonlySet<LGraphNode>): boolean {
+  const seen = new Set<LGraphNode>()
+  const pending = [...members]
+    .flatMap((node) => sourceNodes(graph, node))
+    .filter((source) => !members.has(source))
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (members.has(node)) return true
+    if (seen.has(node)) continue
+    seen.add(node)
+    pending.push(...sourceNodes(graph, node))
+  }
+  return false
+}
+
 function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   const { target, templates } = rule
 
@@ -163,26 +186,25 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     return skipReason(graph, node) ? undefined : templateOf(node)
   }
 
-  function soleConsumer(node: LGraphNode): LGraphNode | undefined {
+  function soleReader(node: LGraphNode): LGraphNode | undefined {
     const links = allOutputLinks(graph, node)
-    const consumers = new Set(links.map((link) => link.target_id))
-    if (consumers.size !== 1) return undefined
-    const consumer = graph.getNodeById(links[0].target_id)
-    const template = consumer && foldableTemplate(consumer)
+    if (links.length !== 1) return undefined
+    const [link] = links
+    const reader = graph.getNodeById(link.target_id)
+    const template = reader && foldableTemplate(reader)
     if (!template) return undefined
-    const folded = new Set(templateInputs(template.expression))
-    return links.every((link) =>
-      folded.has(consumer.inputs[link.target_slot]?.name)
+    const input = reader.inputs[link.target_slot]?.name
+    const reads = templateInputs(template.expression).filter(
+      (name) => name === input
     )
-      ? consumer
-      : undefined
+    return reads.length === 1 ? reader : undefined
   }
 
   function rootOf(node: LGraphNode): LGraphNode {
     const visited = new Set([node])
     let root = node
     for (;;) {
-      const next = soleConsumer(root)
+      const next = soleReader(root)
       if (!next || visited.has(next)) return root
       visited.add(next)
       root = next
@@ -221,8 +243,9 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     const link = slot === -1 ? undefined : inputLink(graph, node.id, slot)
     if (!link) return literalFor(node, name, slot)
     const origin = graph.getNodeById(link.origin_id)
+    if (origin && fold.region.has(origin)) return refused('cycle')
     const template = origin && foldableTemplate(origin)
-    return template && soleConsumer(origin) === node
+    return template && soleReader(origin) === node
       ? foldNode(origin, template, fold)
       : variableFor(link, fold)
   }
@@ -235,34 +258,38 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     fold.region.add(node)
     const pieces = template.expression.split(placeholder)
     let text = ''
+    let refusal: Refusal | undefined
     for (const [index, piece] of pieces.entries()) {
       if (index % 2 === 0) {
         text += piece
         continue
       }
       const folded = foldInput(node, piece, fold)
-      if (!folded.ok) return folded
-      text += target.embed(folded.text, pieces[index - 1], pieces[index + 1])
+      if (folded.ok)
+        text += target.embed(folded.text, pieces[index - 1], pieces[index + 1])
+      else refusal ??= folded
     }
-    return written(text)
+    return refusal ?? written(text)
   }
 
   function rewriteFrom(
     root: LGraphNode
-  ):
-    | { ok: true; rewrite: GraphRewrite }
-    | { ok: false; reason: ExpressionFoldSkipReason } {
+  ): { ok: true; rewrite: GraphRewrite } | (Refusal & { chain: LGraphNode[] }) {
     const template = foldableTemplate(root)
-    if (!template) return { ok: false, reason: 'unsupportedOperation' }
+    if (!template)
+      return { ok: false, reason: 'unsupportedOperation', chain: [root] }
     const fold: Fold = { region: new Set(), names: new Map(), inputs: [] }
     const folded = foldNode(root, template, fold)
-    if (!folded.ok) return folded
+    const chain = [...fold.region]
+    if (!folded.ok) return { ...folded, chain }
+    if (feedsItself(graph, fold.region))
+      return { ok: false, reason: 'cycle', chain }
     if (fold.inputs.length < target.minInputs)
-      return { ok: false, reason: 'noLinkedInput' }
+      return { ok: false, reason: 'noLinkedInput', chain }
     return {
       ok: true,
       rewrite: {
-        remove: [...fold.region],
+        remove: chain,
         add: [
           {
             key: foldedKey,
@@ -285,9 +312,16 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   return { covers, skipReasonOf, rootOf, rewriteFrom }
 }
 
+function inputSources(graph: LGraph, rewrite: GraphRewrite): LGraphNode[] {
+  return rewrite.rewire.flatMap((rewired) =>
+    'target' in rewired ? (graph.getNodeById(rewired.link.origin_id) ?? []) : []
+  )
+}
+
 /**
  * Plans one rewrite per chain of the rule's nodes reachable from `nodes`: each chain, or node on its own,
- * becomes a single target node whose expression combines it. Lists the nodes it cannot fold, with the reason.
+ * becomes a single target node whose expression combines it. A rewrite comes after the rewrites that feed it.
+ * Lists every node it leaves unchanged, with the reason. A node in a loop of links is one of them.
  */
 export function planExpressionFold(
   graph: LGraph,
@@ -303,10 +337,21 @@ export function planExpressionFold(
     if (reason) plan.skipped.push({ node, reason })
     else roots.add(folder.rootOf(node))
   }
-  for (const root of roots) {
+  const settled = new Set<LGraphNode>()
+  function planUpstreamFirst(root: LGraphNode) {
+    if (settled.has(root)) return
     const planned = folder.rewriteFrom(root)
-    if (planned.ok) plan.rewrites.push(planned.rewrite)
-    else plan.skipped.push({ node: root, reason: planned.reason })
+    const chain = planned.ok ? planned.rewrite.remove : planned.chain
+    for (const node of chain) settled.add(node)
+    if (!planned.ok) {
+      const { reason } = planned
+      plan.skipped.push(...chain.map((node) => ({ node, reason })))
+      return
+    }
+    for (const source of inputSources(graph, planned.rewrite))
+      if (roots.has(source)) planUpstreamFirst(source)
+    plan.rewrites.push(planned.rewrite)
   }
+  for (const root of roots) planUpstreamFirst(root)
   return plan
 }
