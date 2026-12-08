@@ -1537,6 +1537,62 @@ describe('historical workflow restoration', () => {
       expect(panel.targetUnavailable).toBe(false)
       expect(workflows.activeWorkflow?.path).toBe(current.path)
     })
+
+    it.for([
+      {
+        label: '409 no_sidebar_path',
+        error: () =>
+          new AgentApiError('workflow out of sync', 409, {
+            code: 'WORKFLOW_OUT_OF_SYNC',
+            details: { reason: 'no_sidebar_path' }
+          })
+      },
+      {
+        label: '404 missing endpoint',
+        error: () => new AgentApiError('not found', 404, undefined)
+      }
+    ])(
+      'restores a saved tab still bound to its unpromoted draft without failing on sidebar-file $label',
+      async ({ error }) => {
+        const {
+          selection,
+          workflows,
+          bindings,
+          panel,
+          listCloudWorkflows,
+          getWorkflowSidebarFile,
+          getWorkflowDraft,
+          warnRestoreFailed
+        } = setup()
+        const savedAfterDraft = createMockLoadedWorkflow({
+          path: 'workflows/Saved by user.json',
+          filename: 'Saved by user',
+          isTemporary: false
+        })
+        savedAfterDraft.load = vi.fn(async () => savedAfterDraft)
+        workflows.attachWorkflow(savedAfterDraft)
+        workflows.openWorkflowsInBackground({ right: [savedAfterDraft.path] })
+        bindings.bind('wf-draft', savedAfterDraft.path)
+        listCloudWorkflows.mockResolvedValueOnce(
+          listing([{ id: 'wf-saved-new', name: 'Saved by user' }])
+        )
+        getWorkflowSidebarFile.mockRejectedValue(error())
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft'
+        })
+
+        expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
+        expect(getWorkflowDraft).not.toHaveBeenCalled()
+        expect(panel.targetUnavailable).toBe(false)
+        expect(panel.selectedWorkflow?.path).toBe(savedAfterDraft.path)
+        expect(workflows.activeWorkflow?.path).toBe(savedAfterDraft.path)
+        expect(bindings.tabPathFor('wf-draft')).toBe(savedAfterDraft.path)
+        expect(warnRestoreFailed).not.toHaveBeenCalled()
+        expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
+      }
+    )
   })
 })
 

@@ -39,6 +39,14 @@ function moduleLayers(records: DomainRecord[]): LayeredModule[] {
   return layered
 }
 
+function isAllPublic(domain: DomainRecord): boolean {
+  const entries = new Set(domain.publicEntryPoints)
+  return (
+    domain.modules.length > 0 &&
+    domain.modules.every(({ path }) => entries.has(path))
+  )
+}
+
 function domainZones(domain: DomainRecord, layered: LayeredModule[]): Zone[] {
   const own = layered.filter(({ record }) => record === domain)
   const prefix = domain.deepImports === 'inventory' ? INVENTORY : domain.id
@@ -50,7 +58,10 @@ function domainZones(domain: DomainRecord, layered: LayeredModule[]): Zone[] {
       isPublic: true,
       layer: -1
     },
-    ...[...new Set(own.map(({ layer }) => layer))].map((layer) => ({
+    ...(isAllPublic(domain)
+      ? []
+      : [...new Set(own.map(({ layer }) => layer))]
+    ).map((layer) => ({
       domain,
       name: layer ? `${prefix}/outer-${layer}` : prefix,
       patterns: domain.modules

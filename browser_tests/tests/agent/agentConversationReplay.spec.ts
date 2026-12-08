@@ -3,6 +3,8 @@ import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { listRecordedConversations } from '@e2e/fixtures/data/agent/agentConversation'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import {
   expectElementScreenshot,
@@ -90,6 +92,7 @@ test.describe(
 
       test('paints the wire the second turn connects @screenshot', async ({
         agentConversation,
+        comfyPage,
         page
       }) => {
         test.setTimeout(90_000)
@@ -100,6 +103,8 @@ test.describe(
           .poll(() => overlappingNodePairs(agentConversation.vueNodes.nodes))
           .toEqual([])
 
+        await waitForCanvasViewToSettle(page)
+        await fitToViewInstant(comfyPage)
         const region = await screenshotRegion(
           page,
           await agentConversation.vueNodes.nodes.all()

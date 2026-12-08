@@ -19,8 +19,13 @@ export function useSelectionMenuOptions() {
     renameSelection
   } = useSelectionOperations()
 
-  const { alignOptions, distributeOptions, applyAlign, applyDistribute } =
-    useNodeArrangement()
+  const {
+    alignOptions,
+    distributeOptions,
+    applyAlign,
+    applyDistribute,
+    canDistribute
+  } = useNodeArrangement()
 
   const { convertToSubgraph, unpackSubgraph, addSubgraphToLibrary } =
     useSubgraphOperations()
@@ -65,11 +70,7 @@ export function useSelectionMenuOptions() {
     }
 
     const options: MenuOption[] = []
-    const showConvertOption = !hasSubgraphs || hasMultipleSelection
-
-    if (showConvertOption) {
-      options.push(convertOption)
-    }
+    options.push(convertOption)
 
     if (hasSubgraphs) {
       if (!hasMultipleSelection) {
@@ -117,6 +118,7 @@ export function useSelectionMenuOptions() {
       id: 'distribute',
       label: t('contextMenu.Distribute Nodes'),
       icon: 'icon-[lucide--align-center-horizontal]',
+      disabled: !canDistribute.value,
       hasSubmenu: true,
       submenu: distributeOptions.map((distribute) => ({
         label: distribute.localizedName,

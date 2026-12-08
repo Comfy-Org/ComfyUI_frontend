@@ -3,7 +3,9 @@ import { useBillingDialogs } from '@/platform/billing/composables/useBillingDial
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   canManageBillingFact,
-  runDeniedPaymentPastDueFact
+  endingNoticeStartsAtFact,
+  runDeniedPaymentPastDueFact,
+  serveBillingNotices
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import userEvent from '@testing-library/user-event'
@@ -326,6 +328,10 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canReactivate = computed(() => true)
     state.canReactivatePlan = true
     state.shouldUseWorkspaceBilling = true
+    serveBillingNotices(() => ({
+      isTeamPlan: state.isTeamPlan,
+      ...state.subscription
+    }))
   })
 
   describe('on the Billing tab', () => {
@@ -1107,7 +1113,7 @@ describe('BillingStatusBanner', () => {
         screen.getByRole('button', { name: 'Contact sales' })
       )
       expect(open).toHaveBeenCalledWith(
-        'https://comfy.org/cloud/enterprise/',
+        'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=contact_sales',
         '_blank',
         'noopener,noreferrer'
       )
@@ -1172,6 +1178,15 @@ describe('BillingStatusBanner', () => {
       }
     }
 
+    it('shows no banner when the server serves no ending-notice start', () => {
+      enterpriseEndingIn(10)
+      useBillingCapabilities().endingNoticeStartsAt =
+        endingNoticeStartsAtFact(null)
+      renderBanner()
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
     it('shows no banner while the end date is beyond the notice window', () => {
       enterpriseEndingIn(30)
       renderBanner()
@@ -1207,7 +1222,7 @@ describe('BillingStatusBanner', () => {
       )
 
       expect(open).toHaveBeenCalledWith(
-        'https://comfy.org/cloud/enterprise/',
+        'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=contact_sales',
         '_blank',
         'noopener,noreferrer'
       )

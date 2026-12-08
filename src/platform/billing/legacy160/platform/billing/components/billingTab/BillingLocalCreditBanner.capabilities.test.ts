@@ -17,8 +17,8 @@ import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatfo
 import { projectBillingCapabilities } from '@/platform/billing/sdk/billingCapabilitiesView'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { useAuthStore } from '@/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import BillingLocalCreditBanner from './BillingLocalCreditBanner.vue'
 
@@ -94,7 +94,8 @@ function capabilitiesBody(
       can_upgrade: false,
       can_view_pending_invites: false,
       can_view_team_usage: false,
-      can_view_workspace_usage: false
+      can_view_workspace_usage: false,
+      can_view_unallocated_usage: false
     },
     denied_reasons: deniedReasons,
     expires_at: '2099-01-01T00:00:00Z',

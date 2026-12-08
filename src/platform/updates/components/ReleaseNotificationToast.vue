@@ -90,7 +90,10 @@ const shouldShow = computed(
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
-  const changelogBaseUrl = buildDocsUrl('/changelog', { includeLocale: true })
+  const changelogBaseUrl = buildDocsUrl('/changelog', {
+    campaign: 'release_notification',
+    includeLocale: true
+  })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
     return `${changelogBaseUrl}#${versionAnchor}`
@@ -161,13 +164,18 @@ const handleSkip = () => {
 
 const handleLearnMore = () => {
   if (latestRelease.value) {
-    void releaseStore.handleShowChangelog(latestRelease.value.version)
+    void releaseStore.handleShowChangelog(
+      latestRelease.value.version,
+      'release_toast'
+    )
   }
-  // Do not dismiss; anchor will navigate in new tab but keep toast? spec maybe wants dismiss? We'll dismiss.
   dismissToast()
 }
 
 const handleUpdate = async () => {
+  if (latestRelease.value) {
+    releaseStore.handleUpdateClicked(latestRelease.value.version)
+  }
   if (isDesktop) {
     try {
       await useCommandStore().execute('Comfy-Desktop.CheckForUpdates')
@@ -179,20 +187,27 @@ const handleUpdate = async () => {
   }
 
   window.open(
-    buildDocsUrl('/installation/update_comfyui', { includeLocale: true }),
+    buildDocsUrl('/installation/update_comfyui', {
+      campaign: 'release_notification',
+      includeLocale: true
+    }),
     '_blank'
   )
   dismissToast()
 }
 
-// Start auto-hide when toast becomes visible
-watch(shouldShow, (isVisible) => {
-  if (isVisible) {
-    startAutoHide()
-  } else {
-    clearAutoHide()
-  }
-})
+watch(
+  () => (shouldShow.value ? latestRelease.value?.version : undefined),
+  (version) => {
+    if (version) {
+      releaseStore.reportSurfaceShown('release_toast', version)
+      startAutoHide()
+    } else {
+      clearAutoHide()
+    }
+  },
+  { immediate: true }
+)
 
 // Initialize on mount
 onMounted(async () => {

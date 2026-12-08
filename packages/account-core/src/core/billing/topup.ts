@@ -11,7 +11,10 @@
  * observed so a host reads the coded decline and recovery action from it.
  */
 import type {
+  CreateTopupCheckoutRequest,
+  ErrorResponse,
   InteractiveTopupRequest,
+  RecoverTopupCheckoutData,
   TopupAutoTopUpSettings,
   TopupPurchase
 } from '@comfyorg/ingest-types'
@@ -22,6 +25,7 @@ import {
   zCreateTopupRequest,
   zCreateTopupResponse,
   zInteractiveTopupRequest,
+  zRecoverTopupCheckoutBody,
   zTopupPurchase,
   zTopupQuoteResponse
 } from '@comfyorg/ingest-types/zod'
@@ -68,8 +72,15 @@ const INVALID_AMOUNT_SERVER_CODE = 'INVALID_AMOUNT'
 
 const TopupQuoteSchema = zTopupQuoteResponse.extend({
   amount_cents: wireCents,
-  credits: wireCents
+  credits: wireCents,
+  balance_after_credits: wireCents.optional()
 })
+
+/** The server's balance once this top-up lands, and whether runs stay paused at it. */
+export interface TopupBalanceAfter {
+  readonly credits: number
+  readonly runsPaused: boolean
+}
 
 /**
  * What the server says an amount buys. `credits` is the server's display
@@ -82,6 +93,8 @@ export interface TopupQuote {
   readonly expiresAt: string
   /** The provider configuration a pay-once card form mounts with; absent when the server configured none. */
   readonly paymentMethodConfigurationId?: string
+  /** Absent when the server could not read the balance. */
+  readonly balanceAfter?: TopupBalanceAfter
 }
 
 export type TopupQuoteResult =
@@ -144,10 +157,10 @@ export interface TopupNoPaymentMethod {
   readonly recoveryAction: 'replace_payment_method'
 }
 
-/** The amount fails the generated request contract; nothing was sent. */
 export interface TopupInvalidAmount {
   readonly status: 'error'
   readonly code: 'INVALID_AMOUNT'
+  readonly details?: ErrorResponse['details']
 }
 
 export type TopupFailure =
@@ -196,7 +209,13 @@ export type HostedTopupCheckoutResult =
   | HostedTopupCheckout
   | HostedTopupCheckoutFailure
 
+export interface CarriedBalanceCheckoutBinding {
+  readonly purchaseId: string
+  readonly expectedBillingOpId: string
+}
+
 export interface CreateHostedTopupCheckoutInput {
+  readonly carriedBalance?: CarriedBalanceCheckoutBinding
   readonly amountCents: number
   /** Where the provider returns the customer; the backend allowlists its origin. */
   readonly returnUrl: string
@@ -292,6 +311,11 @@ const INVALID_AMOUNT = {
   code: 'INVALID_AMOUNT'
 } as const satisfies TopupInvalidAmount
 
+const ABOVE_MAX = {
+  ...INVALID_AMOUNT,
+  details: { reason: 'above_max' }
+} as const satisfies TopupInvalidAmount
+
 const INVALID_RETURN_URL = {
   status: 'error',
   code: 'INVALID_RETURN_URL'
@@ -310,15 +334,51 @@ function hostedCheckoutBody(input: CreateHostedTopupCheckoutInput) {
   }
 }
 
-function validateHostedCheckoutInput(
+type HostedCheckoutRequest = BillingRequest & {
+  method: 'POST'
+  body: CreateTopupCheckoutRequest
+}
+
+function hostedCheckoutRequest(
   input: CreateHostedTopupCheckoutInput
-): TopupInvalidAmount | TopupInvalidReturnUrl | undefined {
-  const parsed = zCreateTopupCheckoutRequest.safeParse(
-    hostedCheckoutBody(input)
-  )
+): HostedCheckoutRequest {
+  const base = {
+    method: 'POST' as const,
+    route: TOPUP_CHECKOUT_ROUTE,
+    body: hostedCheckoutBody(input),
+    ...(input.signal === undefined ? {} : { signal: input.signal })
+  }
+  const binding = input.carriedBalance
+  if (binding !== undefined) {
+    const body: RecoverTopupCheckoutData['body'] = {
+      ...base.body,
+      purchase_id: binding.purchaseId,
+      expected_billing_op_id: binding.expectedBillingOpId
+    }
+    return {
+      ...base,
+      route: `${TOPUP_CHECKOUT_ROUTE}/recover`,
+      body
+    }
+  }
+  return base
+}
+
+function validateHostedCheckoutRequest(
+  request: HostedCheckoutRequest
+): TopupInvalidAmount | TopupInvalidReturnUrl | BillingFailure | undefined {
+  const schema =
+    request.route === TOPUP_CHECKOUT_ROUTE
+      ? zCreateTopupCheckoutRequest
+      : zRecoverTopupCheckoutBody
+  const parsed = schema.safeParse(request.body)
   if (parsed.success) return undefined
   const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]))
-  return fields.has('amount_cents') ? INVALID_AMOUNT : INVALID_RETURN_URL
+  if (fields.has('amount_cents')) return INVALID_AMOUNT
+  if (fields.has('purchase_id') || fields.has('expected_billing_op_id')) {
+    return { status: 'error', code: 'REQUEST_FAILED' }
+  }
+  return INVALID_RETURN_URL
 }
 
 type PurchaseBody = Pick<
@@ -333,6 +393,15 @@ const SUPERSEDED = {
 
 const PURCHASE_NOT_FOUND_SERVER_CODE = 'PURCHASE_NOT_FOUND'
 
+function mapTopupAmountFailure(
+  failure: BillingFailure
+): BillingFailure | TopupInvalidAmount {
+  return matchesServerCode(failure, INVALID_AMOUNT_SERVER_CODE) &&
+    failure.details?.reason === 'above_max'
+    ? { ...failure, code: 'INVALID_AMOUNT' }
+    : failure
+}
+
 function commandFailure(failure: BillingFailure): TopupFailure {
   if (matchesServerCode(failure, NO_PAYMENT_METHOD_SERVER_CODE)) {
     return {
@@ -346,7 +415,7 @@ function commandFailure(failure: BillingFailure): TopupFailure {
     !matchesServerCode(failure, PURCHASE_NOT_FOUND_SERVER_CODE)
   )
     return NOT_AVAILABLE
-  return failure
+  return mapTopupAmountFailure(failure)
 }
 
 function purchaseStateOf(
@@ -512,7 +581,7 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
       request,
       (raw) => TopupPurchaseSchema.safeParse(raw)
     )
-    if (response.status === 'error') return response
+    if (response.status === 'error') return mapTopupAmountFailure(response)
     return { status: 'ok', value: purchaseStateOf(response.value.data) }
   }
 
@@ -545,21 +614,21 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   }
 
   async function issueHostedCheckout(
-    input: CreateHostedTopupCheckoutInput
+    request: HostedCheckoutRequest
   ): Promise<BillingResult<Pick<HostedTopupCheckout, 'url' | 'sessionId'>>> {
-    const body = {
-      ...hostedCheckoutBody(input),
-      idempotency_key: idempotencyKey()
-    }
+    const key =
+      request.route === TOPUP_CHECKOUT_ROUTE ? idempotencyKey() : undefined
+    const write =
+      key === undefined
+        ? request
+        : {
+            ...request,
+            body: { ...request.body, idempotency_key: key },
+            idempotencyKey: key
+          }
     const response = await readValidatedBillingResponse(
       transport,
-      {
-        method: 'POST',
-        route: TOPUP_CHECKOUT_ROUTE,
-        body,
-        idempotencyKey: body.idempotency_key,
-        ...(input.signal === undefined ? {} : { signal: input.signal })
-      },
+      write,
       (raw) => zCreateTopupCheckoutResponse.safeParse(raw)
     )
     if (response.status === 'error') return response
@@ -581,7 +650,8 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function createHostedTopupCheckout(
     input: CreateHostedTopupCheckoutInput
   ): Promise<HostedTopupCheckoutResult> {
-    const invalid = validateHostedCheckoutInput(input)
+    const request = hostedCheckoutRequest(input)
+    const invalid = validateHostedCheckoutRequest(request)
     if (invalid) return invalid
 
     const refused = await readTopupEligibility(input.signal)
@@ -590,9 +660,16 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
     const baseline = await credits.read()
     if (input.signal?.aborted)
       return { status: 'error', code: 'REQUEST_FAILED' }
-    const session = await issueHostedCheckout(input)
+    const maxCents =
+      baseline.status === 'ok'
+        ? baseline.value.balance.max_topup_cents
+        : undefined
+    if (maxCents !== undefined && input.amountCents > maxCents) return ABOVE_MAX
+    const session = await issueHostedCheckout(request)
     if (session.status === 'error') {
-      return session.httpStatus === 404 ? NOT_AVAILABLE : session
+      return session.httpStatus === 404
+        ? NOT_AVAILABLE
+        : mapTopupAmountFailure(session)
     }
     return {
       status: 'ok',
@@ -618,6 +695,8 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
       (raw) => TopupQuoteSchema.safeParse(raw)
     )
     if (response.status === 'error') {
+      const amountFailure = mapTopupAmountFailure(response)
+      if (amountFailure.code === 'INVALID_AMOUNT') return amountFailure
       if (matchesServerCode(response, INVALID_AMOUNT_SERVER_CODE))
         return INVALID_AMOUNT
       return response.httpStatus === 404 ? NOT_AVAILABLE : response
@@ -634,6 +713,15 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
           : {
               paymentMethodConfigurationId:
                 quote.payment_method_configuration_id
+            }),
+        ...(quote.balance_after_credits === undefined ||
+        quote.runs_paused_after === undefined
+          ? {}
+          : {
+              balanceAfter: {
+                credits: quote.balance_after_credits,
+                runsPaused: quote.runs_paused_after
+              }
             })
       }
     }

@@ -1,35 +1,32 @@
 import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick, toValue } from 'vue'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import { useAppModeStore } from '@/stores/appModeStore'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-vi.mock(
-  import('@/platform/assets/composables/useJobOutputHistory'),
-  async () => {
-    const { mockPagedList } = await import('@/utils/__tests__/pagedListUtils')
-    const { onTestFinished } = await import('vitest')
-    const history = mockPagedList<AssetItem>({})
-    return {
-      useJobOutputHistory: vi.fn(() => {
-        onTestFinished(() => {
-          history.items = []
-        })
-        return history
-      })
-    }
-  }
-)
+const { history } = await vi.hoisted(async () => {
+  const { mockPagedList } = await import('@/utils/__tests__/pagedListUtils')
+  return { history: mockPagedList<AssetItem>({}) }
+})
+
+vi.mock(import('@/platform/assets/composables/useJobOutputHistory'), () => ({
+  useJobOutputHistory: vi.fn(() => {
+    onTestFinished(() => {
+      history.items = []
+    })
+    return history
+  })
+}))
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), () => ({
   getAssetType: (tags?: string[]) =>
@@ -43,7 +40,7 @@ const { jobDetailResults } = vi.hoisted(() => ({
   jobDetailResults: new Map<string, unknown>()
 }))
 
-vi.mock<unknown>(import('@/services/jobOutputCache'), () => ({
+vi.mock<unknown>(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobDetail: (jobId: string) =>
     Promise.resolve(jobDetailResults.get(jobId) ?? undefined)
 }))

@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "أنشئ كلامًا وحوارًا متعدد المتحدثين وأغاني بكلمات، مع أجواء ومؤثرات صوتية وموسيقى محيطة بها، من مطالبة واحدة باستخدام ByteDance Seed Audio 1.5. استنسخ ما يصل إلى 6 أصوات من المقاطع، أو استخدم صوتًا مُعدًا مسبقًا، أو دع صورة شخصية تختار الصوت. حتى 6 دقائق من الصوت.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "pitch_rate": {
+        "name": "معدل طبقة الصوت",
+        "tooltip": "إزاحة طبقة الصوت بأنصاف النغمات."
+      },
+      "prompt": {
+        "name": "مطالبة",
+        "tooltip": "اكتب الكلمات الدقيقة المطلوب نطقها أو غناؤها بين علامتي اقتباس؛ يرفض النموذج المطالبات التي لا تحتوي على كلمات منطوقة، لذا تفشل المطالبات التي تحتوي فقط على مؤثرات صوتية أو موسيقى. صف الأصوات والعاطفة والأصوات خارج علامتي الاقتباس. أشر إلى المقاطع الصوتية باسم @Audio1، @Audio2، ... وفق ترتيب المقابس. لتحديد مدة معيّنة، استخدم طوابع زمنية مثل [0.0s:5.0s] أو اذكر ما يملأ المدة المتبقية (مثلًا: \"تستمر الموسيقى حتى النهاية\")، وإلا فقد يهذي النموذج. حتى 6 دقائق."
+      },
+      "reference_mode": {
+        "name": "وضع المرجع"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج غير حتمية بغض النظر عن البذرة."
+      },
+      "speech_rate": {
+        "name": "معدل الكلام",
+        "tooltip": "يسرّع الكلام النهائي (قيمة موجبة) أو يبطئه (قيمة سالبة)."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "ترجمات نصية",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "يفصل الصوت (من ثانيتين إلى 6 دقائق) إلى غناء ومؤثرات صوتية وموسيقى باستخدام ByteDance Seed Audio 1.5. يعمل بأفضل شكل مع الحوارات والأفلام ومقاطع الفيديو؛ غالبًا ما يرفض مرشح محتوى ByteDance الأغاني.",
+    "display_name": "فصل المسارات الصوتية في ByteDance Seed Audio 1.5",
+    "inputs": {
+      "audio": {
+        "name": "صوت"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج غير حتمية بغض النظر عن البذرة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "غناء",
+        "tooltip": null
+      },
+      "1": {
+        "name": "مؤثرات",
+        "tooltip": null
+      },
+      "2": {
+        "name": "موسيقى",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "أضف صوتًا إلى فيديو باستخدام ByteDance Seed Audio 1.5: كلام متزامن مع الصورة، مع أجواء ومؤثرات صوتية وموسيقى متطابقة. استنسخ ما يصل إلى 6 أصوات من المقاطع أو استخدم صوتًا مُعدًا مسبقًا. يعيد الفيديو بمساره الصوتي الجديد، والمسار الصوتي وحده، والترجمات النصية.",
+    "display_name": "تحويل الفيديو إلى صوت في ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "pitch_rate": {
+        "name": "معدل طبقة الصوت",
+        "tooltip": "إزاحة طبقة الصوت بأنصاف النغمات."
+      },
+      "prompt": {
+        "name": "مطالبة",
+        "tooltip": "اكتب الكلمات الدقيقة المطلوب نطقها أو غناؤها بين علامتي اقتباس؛ يرفض النموذج المطالبات التي لا تحتوي على كلمات منطوقة، لذا تفشل المطالبات التي تحتوي فقط على مؤثرات صوتية أو موسيقى. صف الأصوات والعاطفة والأصوات خارج علامتي الاقتباس. أشر إلى المقاطع الصوتية باسم @Audio1، @Audio2، ... وفق ترتيب المقابس. في فيديو يتحدث فيه شخص ما، اكتب ما يقوله ذلك الشخص؛ وسيحتفظ ذلك الشخص بصوته الخاص. يكون طول الصوت مساويًا لطول الفيديو."
+      },
+      "reference_mode": {
+        "name": "وضع المرجع"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي للعقدة إعادة التشغيل؛ النتائج غير حتمية بغض النظر عن البذرة."
+      },
+      "video": {
+        "name": "فيديو",
+        "tooltip": "من 4 ثوانٍ إلى 6 دقائق. تُصغّر مقاطع الفيديو الأكبر من 1920x1080، ويحافظ فيديو الإخراج على ذلك الحجم."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "ترجمات نصية",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "ترجم الكلام في فيديو إلى لغة أخرى باستخدام ByteDance Seed Audio 1.5، مع الحفاظ على أصوات المتحدثين وموسيقى الخلفية والمؤثرات الصوتية. يعيد الفيديو المدبلج، ومساره الصوتي الجديد، والترجمات النصية باللغتين الهدف والأصلية.",
+    "display_name": "ترجمة الفيديو في ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "dialogue_enhancement": {
+        "name": "تحسين الحوار",
+        "tooltip": "يرفع مستوى الصوت المدبلج فوق موسيقى الخلفية."
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي إعادة تشغيل العقدة؛ النتائج غير حتمية بغض النظر عن البذرة."
+      },
+      "target_language": {
+        "name": "اللغة الهدف"
+      },
+      "translation": {
+        "name": "الترجمة"
+      },
+      "video": {
+        "name": "فيديو",
+        "tooltip": "من 4 ثوانٍ إلى 6 دقائق، مع كلام مسموع. تُصغّر مقاطع الفيديو الأكبر من 1920x1080، ويحافظ فيديو الإخراج على ذلك الحجم."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "الترجمات النصية",
+        "tooltip": null
+      },
+      "3": {
+        "name": "الترجمات النصية المصدرية",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "إنشاء استجابات نصية باستخدام نماذج Seed 2.0 من ByteDance. قدم مطالبة نصية ويمكنك أيضًا إضافة صورة أو أكثر أو فيديوهات للسياق متعدد الوسائط.",
     "display_name": "ByteDance Seed",
@@ -14769,6 +14919,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "حرّك إطارًا أولًا، أو انتقل من إطار أول إلى إطار أخير، لتحويله إلى فيديو بدقة 1080p لمدة من 4 إلى 30 ثانية مع صوت أصلي.",
+    "display_name": "MAGI-2 تحويل صورة إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "يختار auto النسبة الأقرب إلى الإطار الأول. يمدّد MAGI-2 الإطارات إلى النسبة المختارة."
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "يؤدي تغيير seed إلى إعادة تشغيل العقدة؛ تختلف نتائج MAGI-2 حتى عند استخدام seed نفسه."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "أنشئ فيديو بدقة 1080p لمدة من 4 إلى 30 ثانية مع صوت أصلي، مسترشدًا بالصور ومقاطع الفيديو والصوت المرجعية للحفاظ على اتساق الشخصيات أو المواقع أو حركات الكاميرا أو الأصوات.",
+    "display_name": "MAGI-2 تحويل مراجع إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "أشر إلى المراجع بصيغة @Image1 و@Video1 و@Audio1 (مرقمة حسب النوع، وبترتيب الإدخال؛ وتُحتسب كل صورة في الدفعة)."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "تُقصّ المقاطع الأطول من 30 ثانية إلى أول 30 ثانية منها، ويُقصّ كل نوع إلى 30 ثانية إجمالًا. يُملأ الصوت الأقصر من ثانيتين بالصمت؛ ويجب ألا تقل مدة الفيديو عن ثانيتين."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "حتى 10 صور إجمالًا."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "تُقصّ المقاطع الأطول من 30 ثانية إلى أول 30 ثانية منها، ويُقصّ كل نوع إلى 30 ثانية إجمالًا. يُملأ الصوت الأقصر من ثانيتين بالصمت؛ ويجب ألا تقل مدة الفيديو عن ثانيتين."
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "يؤدي تغيير seed إلى إعادة تشغيل العقدة؛ تختلف نتائج MAGI-2 حتى عند استخدام seed نفسه."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "أنشئ فيديو بدقة 1080p لمدة من 4 إلى 30 ثانية مع صوت أصلي من prompt نصي.",
+    "display_name": "MAGI-2 تحويل نص إلى فيديو",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "يؤدي تغيير seed إلى إعادة تشغيل العقدة؛ تختلف نتائج MAGI-2 حتى عند استخدام seed نفسه."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "إعادة إضاءة صورة مع تعديلات الإضاءة وخيار نقل الإضاءة من مرجع.",
     "display_name": "إعادة إضاءة الصورة Magnific",
@@ -20027,6 +20296,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "أنشئ استجابات نصية باستخدام نماذج GPT من OpenAI. وفّر موجّهًا نصيًا، ويمكنك اختياريًا توفير صور أو ملفات كسياق.",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control_after_generate"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "النموذج المستخدم لإنشاء الاستجابة."
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "ينشئ صورًا بشكل متزامن عبر نقطة نهاية GPT Image 2 من OpenAI.",
     "display_name": "OpenAI GPT صورة 2",
@@ -20040,11 +20342,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "يُستخدم فقط عندما تكون القيمة 'مخصص'. يجب أن يكون من مضاعفات ١٦ (GPT Image 2 فقط)."
+        "tooltip": "يُستخدم فقط عندما يكون `size` هو 'Custom'. يجب أن يكون من مضاعفات 16."
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "يُستخدم فقط عندما تكون القيمة 'مخصص'. يجب أن يكون من مضاعفات ١٦ (GPT Image 2 فقط)."
+        "tooltip": "يُستخدم فقط عندما يكون `size` هو 'Custom'. يجب أن يكون من مضاعفات 16."
       },
       "image": {
         "name": "الصورة",
@@ -20075,7 +20377,7 @@
       },
       "size": {
         "name": "الحجم",
-        "tooltip": "حجم الصورة"
+        "tooltip": "حجم الصورة. اختر 'Custom' لاستخدام العرض والارتفاع المخصصين."
       }
     },
     "outputs": {
@@ -22118,7 +22420,7 @@
     "inputs": {
       "fps": {
         "name": "إطارات/ثانية",
-        "tooltip": "يحافظ الخيار 'source' على معدل الفيديو، حتى 60. وتُستوفى المعدلات الأعلى. تكلفة الإخراج فوق 30 fps مضاعفة."
+        "tooltip": "معدل إطارات الإخراج. يحافظ الخيار 'source' على معدل الفيديو، حتى 60. تُجرى استيفاءات للمعدل الأعلى. يكلف الإخراج بأكثر من 30 إطارًا/ث ضعف التكلفة، باستثناء وضع التوربو."
       },
       "target": {
         "name": "الهدف",
@@ -22126,7 +22428,7 @@
       },
       "turbo": {
         "name": "توربو",
-        "tooltip": "رفع دقة أسرع بتفاصيل أنعم، وبالسعر نفسه."
+        "tooltip": "ترقية أسرع مع تفاصيل أنعم، بسعر أقل."
       },
       "video": {
         "name": "فيديو",
@@ -23093,7 +23395,7 @@
       },
       "model": {
         "name": "النموذج",
-        "tooltip": "النموذج المراد استخدامه للتوليد. صُممت نماذج recraftv4_styles لتوليد متسق في الأسلوب، وتتطلب دائمًا style_id أو style_references؛ أما recraftv4_1_flash فهو النموذج الأسرع والأقل تكلفة ولا يدعم أي أنماط على الإطلاق."
+        "tooltip": "النموذج المستخدم للتوليد. صُممت نماذج recraftv4_styles للتوليد المتسق في الأسلوب وتتطلب دائمًا style_id أو style_references؛ يشغّل recraftv4_1_flash نموذج Recraft V4.1 Flash V2، وهو النموذج الأسرع والأقل تكلفة، ولا يدعم أي أنماط على الإطلاق."
       },
       "model_size": {
         "name": "الحجم"
@@ -23204,6 +23506,14 @@
     "inputs": {
       "image": {
         "name": "صورة"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "تضع hierarchical الطبقات والأشكال فوق بعضها بعضًا؛ وينشئ cut_out أشكالًا لا تتداخل أبدًا، لمخططات الرسم وقواطع الفينيل والطباعة بالشاشة الحريرية."
+      },
+      "version": {
+        "name": "version",
+        "tooltip": "يوفر v1_pro ‏(Vectorizer Pro) ملفات SVG أنظف بمنحنيات ناعمة وخطوط مستقيمة وزوايا حادة، وهو الأفضل للنصوص والأشكال المعقدة."
       }
     },
     "outputs": {
@@ -27635,6 +27945,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: صورة/صور إلى نموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "التحكم بعد التوليد"
+      },
+      "face_count": {
+        "name": "عدد الأوجه",
+        "tooltip": "هدف تقريبي؛ قد تختلف النتيجة."
+      },
+      "generate_type": {
+        "name": "نوع التوليد",
+        "tooltip": "يعيد Geometry شبكةً بلا نسيج بصيغة GLB فقط."
+      },
+      "generate_type_bake_lighting": {
+        "name": "إضاءة مدمجة"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "دقة النسيج"
+      },
+      "image": {
+        "name": "صورة",
+        "tooltip": "منظر أمامي."
+      },
+      "image_back": {
+        "name": "الصورة الخلفية"
+      },
+      "image_left": {
+        "name": "الصورة اليسرى"
+      },
+      "image_right": {
+        "name": "الصورة اليمنى"
+      },
+      "seed": {
+        "name": "البذرة",
+        "tooltip": "تتحكم البذرة في ما إذا كان ينبغي إعادة تشغيل العقدة؛ النتائج غير حتمية بغض النظر عن البذرة."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "صورة النسيج",
+        "tooltip": null
+      },
+      "3": {
+        "name": "معدني",
+        "tooltip": null
+      },
+      "4": {
+        "name": "عادي",
+        "tooltip": null
+      },
+      "5": {
+        "name": "الخشونة",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: نص إلى نموذج",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "face_count": {
+        "name": "عدد الأوجه",
+        "tooltip": "هدف تقريبي؛ قد تختلف النتيجة."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "يعيد خيار الهندسة شبكةً بلا نسيج بصيغة GLB فقط."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "الموجّه",
+        "tooltip": "حتى 1024 حرفًا."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "يتحكم seed في ما إذا كانت العقدة ستُعاد تشغيلها؛ والنتائج غير حتمية بغضّ النظر عن seed."
+      },
+      "style": {
+        "name": "النمط",
+        "tooltip": "qinghuaci هو خزف أزرق وأبيض."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "ولّد استجابات نصية باستخدام نموذج Hy4 من Tencent. وفّر موجّهًا نصيًا، وصورة واحدة أو أكثر اختياريًا للسياق.",
     "display_name": "Tencent HY",
@@ -29256,7 +29697,7 @@
       },
       "face_limit": {
         "name": "حد الوجه",
-        "tooltip": "الحد الأقصى لعدد الأوجه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجه في الإصدار القياسي v3.x، و2M في detailed). يفرض Tripo حدودًا بصمت: v2.5 عند 500,000، والشبكات الرباعية عند 150,000."
+        "tooltip": "الحد الأقصى لعدد الوجوه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجهًا في v3.1 و1.9M في v3.5؛ ومع الهندسة التفصيلية 2M و4.7M). يقيّد Tripo الشبكات الرباعية بصمت عند 150,000."
       },
       "geometry_quality": {
         "name": "جودة الهندسة"
@@ -29303,6 +29744,10 @@
       },
       "texture_seed": {
         "name": "بذرة النسيج"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "كبّر الصورة المُدخلة قبل التوليد (في Text to Model، صورة المفهوم المُولَّدة). فائدة كبيرة للصور التي تقل عن نحو 256 px، وقليلة لما فوق ذلك. متاح فقط مع model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29333,7 +29778,7 @@
       },
       "face_limit": {
         "name": "حد الأوجه",
-        "tooltip": "العدد الأقصى للأوجه. تتيح القيمة -1 لـ Tripo الاختيار التكيفي (نحو 1.4M وجه في v3.x standard و2M في detailed). يقيّد Tripo القيم بصمت: v2.5 عند 500,000، والشبكات الرباعية عند 150,000."
+        "tooltip": "الحد الأقصى لعدد الوجوه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجهًا في v3.1 و1.9M في v3.5؛ ومع الهندسة التفصيلية 2M و4.7M). يقيّد Tripo الشبكات الرباعية بصمت عند 150,000."
       },
       "geometry_quality": {
         "name": "جودة الهندسة"
@@ -29376,6 +29821,10 @@
       },
       "texture_seed": {
         "name": "بذرة النسيج"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "كبّر الصورة المُدخلة قبل التوليد (في Text to Model، صورة المفهوم المُولَّدة). فائدة كبيرة للصور التي تقل عن نحو 256 px، وقليلة لما فوق ذلك. متاح فقط مع model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29476,7 +29925,7 @@
       },
       "face_limit": {
         "name": "حد_الوجه",
-        "tooltip": "الحد الأقصى لعدد الأوجه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجه في الإصدار القياسي v3.x، و2M في detailed). يفرض Tripo حدودًا بصمت: v2.5 عند 500,000، والشبكات الرباعية عند 150,000."
+        "tooltip": "الحد الأقصى لعدد الوجوه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجهًا في v3.1 و1.9M في v3.5؛ ومع الهندسة التفصيلية 2M و4.7M). يقيّد Tripo الشبكات الرباعية بصمت عند 150,000."
       },
       "geometry_quality": {
         "name": "جودة الهندسة"
@@ -29528,6 +29977,10 @@
       },
       "texture_seed": {
         "name": "بذرة_الملمس"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "كبّر الصورة المُدخلة قبل التوليد (في Text to Model، صورة المفهوم المُولَّدة). فائدة كبيرة للصور التي تقل عن نحو 256 px، وقليلة لما فوق ذلك. متاح فقط مع model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30248,7 +30701,7 @@
       },
       "face_limit": {
         "name": "حد_الوجه",
-        "tooltip": "الحد الأقصى لعدد الأوجه. تتيح -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجه في معيار v3.x، و2M في detailed). يفرض Tripo حدًا بصمت: v2.5 عند 500,000، والشبكات الرباعية عند 150,000."
+        "tooltip": "الحد الأقصى لعدد الوجوه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجهًا في v3.1 و1.9M في v3.5؛ ومع الهندسة التفصيلية 2M و4.7M). يقيّد Tripo الشبكات الرباعية بصمت عند 150,000."
       },
       "geometry_quality": {
         "name": "جودة الهندسة"
@@ -30295,6 +30748,10 @@
       },
       "texture_seed": {
         "name": "بذرة_الملمس"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "كبّر الصورة المُدخلة قبل التوليد (في Text to Model، صورة المفهوم المُولَّدة). فائدة كبيرة للصور التي تقل عن نحو 256 px، وقليلة لما فوق ذلك. متاح فقط مع model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30325,7 +30782,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "الحد الأقصى لعدد الوجوه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجهًا في v3.x القياسي، و2M في detailed). يقيّد Tripo العدد بصمت: v2.5 عند 500,000، والشبكات الرباعية عند 150,000."
+        "tooltip": "الحد الأقصى لعدد الوجوه. تتيح القيمة -1 لـ Tripo الاختيار تكيفيًا (نحو 1.4M وجهًا في v3.1 و1.9M في v3.5؛ ومع الهندسة التفصيلية 2M و4.7M). يقيّد Tripo الشبكات الرباعية بصمت عند 150,000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30368,6 +30825,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "كبّر الصورة المُدخلة قبل التوليد (في Text to Model، صورة المفهوم المُولَّدة). فائدة كبيرة للصور التي تقل عن نحو 256 px، وقليلة لما فوق ذلك. متاح فقط مع model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30392,8 +30853,7 @@
         "name": "معرف_مهمة_النموذج"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "نموذج الخامة: v3.0 للشبكات المُنشأة باستخدام v3.x، وv2.5 للشبكات المُنشأة باستخدام v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30456,8 +30916,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "نموذج الخامات: v3.0 للشبكات المُنشأة باستخدام v3.x، وv2.5 للشبكات المُنشأة باستخدام v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",

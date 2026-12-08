@@ -78,6 +78,7 @@ interface RunErrorState {
   nodeErrorsJobId: string | null
   executionError: ExecutionErrorWsMessage | null
   promptError: PromptError | null
+  promptErrorRecordedAt: number | null
 }
 
 /** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
@@ -122,6 +123,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       nodeErrorsJobId: null,
       executionError: null,
       promptError: null,
+      promptErrorRecordedAt: null,
       ...runErrorsByWorkflow.value.get(key),
       ...patch
     }
@@ -523,7 +525,18 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     promptError: PromptError,
     key: string | null = activeRunErrorKey.value
   ) {
-    updateRunErrors({ promptError }, key)
+    updateRunErrors({ promptError, promptErrorRecordedAt: null }, key)
+  }
+
+  /** Records a run the server refused at submission; runs queued before it don't clear it. */
+  function recordSubmissionRefusal(
+    promptError: PromptError,
+    key: string | null = activeRunErrorKey.value
+  ) {
+    updateRunErrors(
+      { promptError, promptErrorRecordedAt: performance.now() },
+      key
+    )
   }
 
   function showErrorOverlay() {
@@ -544,17 +557,47 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     isErrorOverlayOpen.value = false
   }
 
-  function clearExecutionStartErrors(
-    key: string | null = activeRunErrorKey.value
+  function promptErrorOutlivesJob(
+    key: string | null,
+    jobSubmittedAt: number | undefined
   ) {
-    updateRunErrors({ executionError: null, promptError: null }, key)
-    if (key === activeRunErrorKey.value && !lastNodeErrors.value) {
+    const recordedAt =
+      key === null
+        ? null
+        : runErrorsByWorkflow.value.get(key)?.promptErrorRecordedAt
+    return (
+      jobSubmittedAt !== undefined &&
+      recordedAt != null &&
+      recordedAt > jobSubmittedAt
+    )
+  }
+
+  /** Clears the errors a job's start makes obsolete; a prompt error recorded after the job was submitted outlives it. */
+  function clearExecutionStartErrors(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    updateRunErrors(
+      promptErrorOutlivesJob(key, jobSubmittedAt)
+        ? { executionError: null }
+        : { executionError: null, promptError: null },
+      key
+    )
+    if (
+      key === activeRunErrorKey.value &&
+      !lastNodeErrors.value &&
+      !lastPromptError.value
+    ) {
       isErrorOverlayOpen.value = false
     }
   }
 
-  /** Clear only prompt-level errors. Called during resetExecutionState. */
-  function clearPromptError(key: string | null = activeRunErrorKey.value) {
+  /** Clears the prompt error when a job ends, unless it was recorded after that job was submitted. */
+  function clearPromptError(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    if (promptErrorOutlivesJob(key, jobSubmittedAt)) return
     updateRunErrors({ promptError: null }, key)
   }
 
@@ -1028,6 +1071,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
+    recordSubmissionRefusal,
 
     // Workflow scoping
     captureRunErrorKey,
