@@ -172,6 +172,7 @@ import WorkflowTreeLeaf from '@/components/sidebar/tabs/workflows/WorkflowTreeLe
 import Button from '@comfyorg/design-system/button/Button'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
 import { useAppMode } from '@/composables/useAppMode'
+import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -180,6 +181,9 @@ import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { mirrorNameOf } from '@/platform/workspace/projects/workflowCopyApi'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
 import {
@@ -313,7 +317,27 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
     icon: 'icon-[lucide--file-output]',
     command: () => workflowService.insertWorkflow(workflow)
   }
-  return [insert, duplicate]
+  const copyToProject = copyToProjectItem(workflow)
+  return copyToProject
+    ? [insert, duplicate, copyToProject]
+    : [insert, duplicate]
+}
+
+const projectsStore = useProjectsStore()
+const { showCopyToProjectDialog } = useProjectDialogs()
+
+function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
+  if (!isCloud || !projectsStore.available) return undefined
+  if (workflow.isTemporary || !workflow.isPersisted || workflow.isModified)
+    return undefined
+  const mirrorName = mirrorNameOf(workflow.key)
+  if (!mirrorName) return undefined
+  const workflowName = workflow.filename
+  return {
+    label: t('projects.copy.menuItem'),
+    icon: 'icon-[lucide--folder-input]',
+    command: () => showCopyToProjectDialog(workflowName, mirrorName)
+  }
 }
 
 function workflowLeafActions(
@@ -374,6 +398,7 @@ const selectionKeys = computed(() => ({
 const workflowBookmarkStore = useWorkflowBookmarkStore()
 onMounted(async () => {
   searchBoxRef.value?.focus()
+  if (isCloud) void projectsStore.load()
   await workflowBookmarkStore.loadBookmarks()
 })
 </script>

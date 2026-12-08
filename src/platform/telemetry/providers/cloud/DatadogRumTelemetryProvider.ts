@@ -119,6 +119,10 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_SESSION_STARTED)
   }
 
+  trackCatalogTemplatesRecovered(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_RECOVERED)
+  }
+
   trackBootstrapComplete({ outcome }: BootstrapCompleteMetadata): void {
     if (outcome !== 'completed') return
 

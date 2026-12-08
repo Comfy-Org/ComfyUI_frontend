@@ -95,7 +95,11 @@
             <span class="flex-1 text-foreground">{{
               $t('profileMenu.credits')
             }}</span>
-            <Skeleton v-if="isLoading" class="h-4 w-12" />
+            <Skeleton
+              v-if="isLoading || !hasResolvedCapabilities"
+              class="h-4 w-12"
+              data-testid="credits-balance-skeleton"
+            />
             <Tooltip v-else-if="!balance">
               <TooltipTrigger as-child>
                 <span
@@ -310,7 +314,8 @@ const {
   isApiKeyLogin
 } = useCurrentUser()
 const { balance, isLoading, fetchBalance } = useBillingContext()
-const { canViewWorkspaceUsage } = useBillingCapabilities()
+const { canViewWorkspaceUsage, hasResolvedCapabilities } =
+  useBillingCapabilities()
 const balanceMissingReason = computed(() =>
   canViewWorkspaceUsage.value
     ? t('profileMenu.balanceUnavailable')

@@ -142,7 +142,7 @@ function useBillingCapabilitiesInternal() {
   const canViewWorkspaceUsage = computed(() =>
     receiveServerFact(
       'can_view_workspace_usage',
-      capabilities.value?.can_view_workspace_usage ?? true
+      capabilities.value?.can_view_workspace_usage ?? false
     )
   )
   const topUpDenial = computed(() =>

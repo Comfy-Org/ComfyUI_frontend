@@ -316,6 +316,7 @@ describe('useBillingCapabilities', () => {
     expect(billingCapabilities.canManageMembers.value).toBe(false)
     expect(billingCapabilities.canDowngradeToPersonal.value).toBe(false)
     expect(billingCapabilities.snapshotAuthoritative.value).toBe(false)
+    expect(billingCapabilities.canViewWorkspaceUsage.value).toBe(false)
 
     const initialization = billingCapabilities.initialize()
     expect(billingCapabilities.hasResolvedCapabilities.value).toBe(false)
