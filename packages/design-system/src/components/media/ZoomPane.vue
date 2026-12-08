@@ -2,7 +2,8 @@
 import { useElementSize } from '@vueuse/core'
 import { computed, useTemplateRef, watch } from 'vue'
 
-import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
+import type { ImageView } from '@comfyorg/shared-frontend-utils/imageViewport'
 import {
   fitScale,
   fittedView,
@@ -10,23 +11,12 @@ import {
   zoomAt
 } from '@comfyorg/shared-frontend-utils/imageViewport'
 
-interface ViewportSize {
-  width: number
-  height: number
-}
-
-interface ViewportTransform {
-  x: number
-  y: number
-  zoom: number
-}
-
-const { natural } = defineProps<{ natural: ViewportSize }>()
+const { natural } = defineProps<{ natural: Size2D }>()
 const emit = defineEmits<{ navigate: [] }>()
-const view = defineModel<ViewportTransform>('view', {
+const view = defineModel<ImageView>('view', {
   default: () => ({ zoom: 1, x: 0, y: 0 })
 })
-const viewport = defineModel<ViewportSize>('viewport', {
+const viewport = defineModel<Size2D>('viewport', {
   default: () => ({ width: 0, height: 0 })
 })
 
@@ -51,7 +41,7 @@ const style = computed(() => ({
   transformOrigin: '0 0'
 }))
 
-function setView(next: ViewportTransform) {
+function setView(next: ImageView) {
   const previous = view.value
   if (!natural.width || !viewport.value.width || !viewport.value.height) return
   if (
