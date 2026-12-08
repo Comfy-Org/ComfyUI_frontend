@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { PostHog } from 'posthog-js'
+
+import type { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
@@ -10,27 +14,25 @@ type FlagCallback = (
 
 const mocks = vi.hoisted(() => ({
   flagOn: true,
-  onFeatureFlags: vi.fn<(callback: FlagCallback) => void>(),
-  reportError: vi.fn(),
-  trackRecovered: vi.fn()
+  onFeatureFlags: vi.fn<(callback: FlagCallback) => () => void>(),
+  trackCatalogTemplatesRecovered: vi.fn<() => void>()
 }))
 
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+vi.mock(import('@comfyorg/telemetry'), () => ({
+  useTelemetry: () =>
+    fromPartial<TelemetryRegistry>({
+      trackCatalogTemplatesSessionStarted: () => {},
+      trackCatalogTemplatesRecovered: mocks.trackCatalogTemplatesRecovered
+    })
 }))
 
-vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
-  useTelemetry: () => ({
-    trackCatalogTemplatesSessionStarted: vi.fn(),
-    trackCatalogTemplatesRecovered: mocks.trackRecovered
-  })
-}))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
-vi.mock<unknown>(import('posthog-js'), () => ({
-  default: {
+vi.mock(import('posthog-js'), () => ({
+  default: fromPartial<PostHog>({
     isFeatureEnabled: () => mocks.flagOn,
     onFeatureFlags: mocks.onFeatureFlags
-  }
+  })
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -93,7 +95,7 @@ describe('catalog templates recovery after a fallback', () => {
       if (!query) throw new Error('useTemplateQuery returned nothing')
       return { ...query, searchText }
     }
-    return { open }
+    return { open, source: source.useCatalogTemplateSource() }
   }
 
   function catalogCalls() {
@@ -132,7 +134,7 @@ describe('catalog templates recovery after a fallback', () => {
       mode: 'server',
       status: 'ready'
     })
-    expect(mocks.trackRecovered).toHaveBeenCalledOnce()
+    expect(mocks.trackCatalogTemplatesRecovered).toHaveBeenCalledOnce()
   })
 
   it('retries after 5 s, 15 s and 60 s, then every 2 minutes', async () => {
@@ -183,6 +185,41 @@ describe('catalog templates recovery after a fallback', () => {
 
     await vi.advanceTimersByTimeAsync(1000)
     expect(catalogCalls()).toHaveLength(2)
+  })
+
+  it('keeps a later, longer Retry-After from a request that was already in flight', async () => {
+    vi.mocked(fetch).mockImplementationOnce(async () => unavailable())
+    vi.mocked(fetch).mockImplementation(async () => Response.json(page))
+    const { open, source } = await startSession()
+    open()
+    await vi.advanceTimersByTimeAsync(0)
+
+    source.fallBackToStatic({
+      reason: 'http',
+      status: 429,
+      retryAfterMs: 30_000
+    })
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(catalogCalls()).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(catalogCalls()).toHaveLength(2)
+  })
+
+  it('keeps an existing longer retry when a later failure asks for a shorter wait', async () => {
+    vi.mocked(fetch).mockImplementationOnce(
+      async () =>
+        new Response('', { status: 429, headers: { 'Retry-After': '30' } })
+    )
+    vi.mocked(fetch).mockImplementation(async () => Response.json(page))
+    const { open, source } = await startSession()
+    open()
+    await vi.advanceTimersByTimeAsync(0)
+
+    source.fallBackToStatic({ reason: 'http', status: 429, retryAfterMs: 1000 })
+    await vi.advanceTimersByTimeAsync(29_000)
+
+    expect(catalogCalls()).toHaveLength(1)
   })
 
   it('keeps the static cards while the user scrolls, and uses the catalog at the next search', async () => {
