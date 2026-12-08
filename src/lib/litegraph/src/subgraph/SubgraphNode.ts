@@ -176,6 +176,21 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     visibility.suppression.byUser = false
   }
 
+  private _hostWidgetVisibilityFrom(
+    id: WidgetId,
+    interiorWidget: IBaseWidget
+  ): WidgetVisibilityComponent {
+    const visibility = cloneDeep(
+      interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
+    )
+    visibility.suppression.byConnection = false
+    const keptHide =
+      useWidgetValueStore().getWidgetVisibility(id)?.suppression.byUser === true
+    if (keptHide) visibility.suppression.byUser = true
+    else delete visibility.suppression.byUser
+    return visibility
+  }
+
   private _parseHiddenInputNames(property: unknown): Set<string> {
     if (!Array.isArray(property)) return new Set()
     return new Set(
@@ -877,13 +892,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
     const id = widgetId(this.rootGraph.id, this.id, subgraphInput.name)
     const store = useWidgetValueStore()
-    const visibility = cloneDeep(
-      interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
-    )
-    visibility.suppression.byConnection = false
-    const keptHide = store.getWidgetVisibility(id)?.suppression.byUser === true
-    if (keptHide) visibility.suppression.byUser = true
-    else delete visibility.suppression.byUser
+    const visibility = this._hostWidgetVisibilityFrom(id, interiorWidget)
     const registered = store.registerWidget(
       id,
       {

@@ -378,6 +378,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   }
 
   /** Shares `visibility` with another owner, such as a host's widget store entry. */
+  // fallow-ignore-next-line unused-class-member
   bindVisibility(visibility: WidgetVisibilityComponent): void {
     this._visibility = visibility
   }
