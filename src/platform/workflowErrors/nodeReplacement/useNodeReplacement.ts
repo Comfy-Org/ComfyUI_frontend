@@ -446,6 +446,11 @@ function replaceWithMapping(
     ),
   )
   claimOutputNames(nodeGraph, newNode)
+  try {
+    newNode.onAdded?.(nodeGraph)
+  } catch (error) {
+    console.error(`Failed to add replacement node ${newNode.id}`, error)
+  }
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
