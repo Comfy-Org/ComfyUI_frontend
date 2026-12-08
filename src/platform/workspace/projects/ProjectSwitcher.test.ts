@@ -29,11 +29,9 @@ describe('ProjectSwitcher', () => {
       new WorkspaceApiError('Projects off', 403, 'projects_not_available')
     )
 
+    await useProjectsStore().load()
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
 
-    await waitFor(() => {
-      expect(listProjects).toHaveBeenCalledOnce()
-    })
     expect(screen.queryByTestId('project-switcher')).not.toBeInTheDocument()
   })
 
@@ -45,6 +43,7 @@ describe('ProjectSwitcher', () => {
     }
     listProjects.mockResolvedValue(defaultOnly)
 
+    await useProjectsStore().load()
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
 
     const trigger = await screen.findByTestId('project-switcher-trigger')
@@ -56,6 +55,7 @@ describe('ProjectSwitcher', () => {
     listProjects.mockResolvedValue(listProjectsByRole.owner)
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
+    await useProjectsStore().load()
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
 
     const trigger = await screen.findByTestId('project-switcher-trigger')

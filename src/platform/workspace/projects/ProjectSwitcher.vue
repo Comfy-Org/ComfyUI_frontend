@@ -40,38 +40,31 @@
         @create="create"
       />
     </Menu>
-    <div class="h-5 w-px bg-border/50" aria-hidden="true" />
+    <div v-if="showDivider" class="h-5 w-px bg-border/50" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
-import { isCloud } from '@/platform/distribution/types'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+const { showDivider = true } = defineProps<{
+  showDivider?: boolean
+}>()
 
 const projectsStore = useProjectsStore()
-const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
 
 const isOpen = ref(false)
 const menu = useTemplateRef('menu')
 const current = computed(() =>
   projectsStore.available ? projectsStore.selectedProject : undefined
-)
-
-watch(
-  () => workspaceStore.activeWorkspaceId,
-  () => {
-    if (isCloud) void projectsStore.load()
-  },
-  { immediate: true }
 )
 
 function focusSearch(event: Event) {
