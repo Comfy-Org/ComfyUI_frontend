@@ -157,10 +157,21 @@ it.for([
   ).toBe(expected)
 })
 
-it('keeps a previous budget grant for the same image over a larger newcomer', () => {
+it.for([
+  {
+    name: 'keeps a previous budget grant over a slightly larger newcomer',
+    heldWidth: 25,
+    expected: [1, 2, 4, 5]
+  },
+  {
+    name: 'moves a previous budget grant from an edge sliver to a clearly larger node',
+    heldWidth: 5,
+    expected: [2, 3, 4, 5]
+  }
+])('$name', ({ heldWidth, expected }) => {
   const nodes = [
-    node(1, 0, 0, 20, 20),
-    node(2, 20, 0, 60, 40),
+    node(1, 0, 0, heldWidth, 40),
+    node(2, heldWidth, 0, 60, 40),
     node(3, 60, 0, 90, 40),
     node(4, 0, 40, 60, 80),
     node(5, 60, 40, 120, 80)
@@ -178,7 +189,5 @@ it('keeps a previous budget grant for the same image over a larger newcomer', ()
       ]),
       new Map([[toNodeId(1), '/view?node=1']])
     )
-  ).toEqual(
-    new Map([1, 2, 4, 5].map((id) => [toNodeId(id), `/view?node=${id}`]))
-  )
+  ).toEqual(new Map(expected.map((id) => [toNodeId(id), `/view?node=${id}`])))
 })

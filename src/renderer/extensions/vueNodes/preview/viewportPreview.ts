@@ -63,6 +63,7 @@ export function findViewportPreviewNode(
 const MEGAPIXEL = 1024 * 1024
 const MAX_IMAGE_PIXELS = 8 * MEGAPIXEL
 const MAX_TOTAL_PIXELS = 32 * MEGAPIXEL
+const HELD_GRANT_ADVANTAGE = 1.5
 
 /** Whether one image is small enough to show at full resolution without filling the viewport. */
 export function fitsImageBudget(pixels: number): boolean {
@@ -88,7 +89,7 @@ function exposedImageNodeAreas(
   return areas
 }
 
-/** Full-resolution grants: the viewport-dominant node for any image, then visible nodes whose reported image fits the pixel budget, keeping previous grants before the largest new ones. */
+/** Full-resolution grants: the viewport-dominant node for any image, then visible nodes whose reported image fits the pixel budget, largest exposed area first, with previous grants weighted 1.5x. */
 export function selectFullResolutionGrants(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges,
@@ -108,17 +109,16 @@ export function selectFullResolutionGrants(
     total += images.get(dominant)?.pixels ?? 0
   }
   if (!images.size) return selected
-  const heldThenLargest = exposedImageNodeAreas(
+  const heldWeightedArea = ({ id, area }: { id: NodeId; area: number }) =>
+    previous.get(id) === images.get(id)?.source
+      ? area * HELD_GRANT_ADVANTAGE
+      : area
+  const largestFirst = exposedImageNodeAreas(
     frontToBack,
     viewport,
     images
-  ).sort(
-    (a, b) =>
-      Number(previous.get(b.id) === images.get(b.id)?.source) -
-        Number(previous.get(a.id) === images.get(a.id)?.source) ||
-      b.area - a.area
-  )
-  for (const { id } of heldThenLargest) {
+  ).sort((a, b) => heldWeightedArea(b) - heldWeightedArea(a))
+  for (const { id } of largestFirst) {
     const image = images.get(id)
     if (selected.has(id) || !image) continue
     const { source, pixels } = image
