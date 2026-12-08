@@ -19,9 +19,11 @@ export function useSelectedNodeActions() {
     const changeTracker = workflowStore.activeWorkflow?.changeTracker
     changeTracker?.beforeChange()
     try {
-      for (const node of getSelectedNodesShallow())
+      for (const node of getSelectedNodesShallow()) {
+        if (node.pinned || node.flags.collapsed) continue
         if (!fitNodeHeight(node.id))
           node.setSize([node.size[0], node.computeSize()[1]])
+      }
     } finally {
       changeTracker?.afterChange()
     }

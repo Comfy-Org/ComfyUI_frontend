@@ -40,6 +40,22 @@ describe('useSelectedNodeActions.fitSelectedNodeHeights', () => {
     expect([...interior.size]).toEqual([210, 900])
   })
 
+  it.for([
+    { name: 'pinned', lock: (node: LGraphNode) => node.pin(true) },
+    { name: 'collapsed', lock: (node: LGraphNode) => node.collapse() }
+  ])('leaves a $name node at its size', ({ lock }) => {
+    const graph = createTestSubgraph().rootGraph
+    const node = new LGraphNode('Locked')
+    graph.add(node)
+    node.size = [250, 640]
+    lock(node)
+    select(graph, node)
+
+    useSelectedNodeActions().fitSelectedNodeHeights()
+
+    expect([...node.size]).toEqual([250, 640])
+  })
+
   it('fits a mounted Vue node with its registered fit instead of litegraph sizing', () => {
     const graph = createTestSubgraph().rootGraph
     const node = new LGraphNode('Mounted')
