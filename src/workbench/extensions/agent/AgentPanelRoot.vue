@@ -2400,15 +2400,12 @@ const currentChatReady = computed(
     selectedTarget.value !== null
 )
 
-const historyGroups = computed(() => {
-  const sessions = history.titledSessions
+function buildHistoryWorkflowContext() {
   const workflowsById = new Map<string, HistoryWorkflowMeta>()
-
   for (const reference of availableWorkflowReferences.value) {
     if (reference.id !== undefined)
       workflowsById.set(reference.id, { name: reference.name, isOpen: false })
   }
-
   for (const [id, name] of observedWorkflowNames) {
     if (!workflowsById.has(id)) workflowsById.set(id, { name, isOpen: false })
   }
@@ -2424,37 +2421,58 @@ const historyGroups = computed(() => {
       name: cloudWorkflowName(tab),
       isOpen: true
     })
-    const isActive = activeWorkflow?.key === tab.key
     tabStatusesByWorkflowId.set(workflowId, {
       awaitingApproval: tabActivity.awaitingApprovalPaths.has(tab.path),
       agentWorking: tabActivity.editingPaths.has(tab.path),
       agentReplied: tabActivity.unseenModifiedPaths.has(tab.path),
       editWaiting: tabActivity.waitingEditPaths.has(tab.path),
-      workflowStatus: isActive
-        ? undefined
-        : executionStore.getWorkflowStatus(tab)
+      workflowStatus:
+        activeWorkflow?.key === tab.key
+          ? undefined
+          : executionStore.getWorkflowStatus(tab)
     })
     const remembered = rememberedOpenChatFor(workflowId)
     if (remembered !== undefined)
       rememberedChatByWorkflowId.set(workflowId, remembered)
   }
 
+  return {
+    activeWorkflow,
+    workflowsById,
+    tabStatusesByWorkflowId,
+    rememberedChatByWorkflowId
+  }
+}
+
+function fillStoredClosedWorkflowNames(
+  sessions: readonly { workflowId?: string }[],
+  workflowsById: Map<string, HistoryWorkflowMeta>
+): void {
   for (const session of sessions) {
     const workflowId = session.workflowId
     if (workflowId === undefined || workflowsById.has(workflowId)) continue
     const stored = storedWorkflowFor(workflowId)
-    if (stored !== null) {
+    if (stored !== null)
       workflowsById.set(workflowId, {
         name: cloudWorkflowName(stored),
         isOpen: false
       })
-    }
   }
+}
+
+const historyGroups = computed(() => {
+  const sessions = history.titledSessions
+  const {
+    activeWorkflow,
+    workflowsById,
+    tabStatusesByWorkflowId,
+    rememberedChatByWorkflowId
+  } = buildHistoryWorkflowContext()
+  fillStoredClosedWorkflowNames(sessions, workflowsById)
 
   const currentWorkflowId = activeWorkflow
     ? (followedCloudIdFor(activeWorkflow) ?? cloudIdFor(activeWorkflow) ?? null)
     : null
-
   const statusBySessionId = resolveHistoryStatuses({
     sessions,
     activeSessionId: history.activeId,
@@ -2462,7 +2480,6 @@ const historyGroups = computed(() => {
     rememberedChatByWorkflowId,
     liveTurnsBySessionId: conversationStore.liveThreadTurns
   })
-
   const grouped = buildHistoryGroups({
     sessions,
     activeSessionId: history.activeId,

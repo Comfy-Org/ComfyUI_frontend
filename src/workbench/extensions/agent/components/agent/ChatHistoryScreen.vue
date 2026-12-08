@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
 import { useTimestamp } from '@vueuse/core'
 import { computed, nextTick, ref, useId } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -15,6 +14,7 @@ import type {
 import { formatCompactRelativeTime } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistoryRow from './ChatHistoryRow.vue'
+import ChatHistoryWorkflowGroup from './ChatHistoryWorkflowGroup.vue'
 
 type HistorySection = 'recent' | 'workflows'
 
@@ -74,6 +74,12 @@ function relativeTimeFor(session: ChatSession): string {
 const renamingTarget = ref<RenamingTarget | null>(null)
 const renameDraft = ref('')
 const selectOnFocus = ref(false)
+
+const renamingWorkflowSessionId = computed(() =>
+  renamingTarget.value?.section === 'workflows'
+    ? renamingTarget.value.sessionId
+    : null
+)
 
 function isRenaming(section: HistorySection, sessionId: string): boolean {
   return (
@@ -191,68 +197,27 @@ function onMenuCloseAutoFocus(event: Event): void {
             {{ t('agent.workflows') }}
           </h3>
           <div class="space-y-3.5">
-            <div v-for="group in groups.workflows" :key="group.key">
-              <Button
-                type="button"
-                variant="textonly"
-                size="unset"
-                :aria-expanded="isGroupExpanded(group)"
-                :aria-controls="groupContentId(group.key)"
-                :class="
-                  cn(
-                    'flex w-full items-center justify-start gap-2 rounded-sm px-2 py-1 text-left text-xs hover:bg-accent',
-                    group.isCurrent
-                      ? 'font-semibold text-foreground'
-                      : group.isOpen
-                        ? 'font-medium text-foreground'
-                        : 'font-normal text-muted-foreground'
-                  )
-                "
-                @click="toggleGroup(group)"
-              >
-                <span
-                  class="inline-flex size-4 shrink-0 items-center justify-center"
-                  aria-hidden="true"
-                >
-                  <i
-                    :class="
-                      cn(
-                        'icon-[lucide--chevron-down] size-3 text-muted-foreground transition-transform',
-                        !isGroupExpanded(group) && '-rotate-90'
-                      )
-                    "
-                  />
-                </span>
-                <span class="min-w-0 flex-1 truncate">{{
-                  group.workflowName
-                }}</span>
-              </Button>
-              <div
-                v-if="isGroupExpanded(group)"
-                :id="groupContentId(group.key)"
-                class="flex flex-col"
-              >
-                <ChatHistoryRow
-                  v-for="item in group.items"
-                  :key="item.session.id"
-                  v-model:rename-draft="renameDraft"
-                  :item
-                  :muted="!group.isOpen"
-                  :loading="loadingId === item.session.id"
-                  :failed="failedId === item.session.id"
-                  :renaming="isRenaming('workflows', item.session.id)"
-                  :relative-time="relativeTimeFor(item.session)"
-                  :focus-input="focusInput"
-                  @select="emit('select', item.session.id)"
-                  @delete="emit('delete', item.session.id)"
-                  @copy-markdown="emit('copyMarkdown', item.session.id)"
-                  @start-rename="startRename('workflows', item.session)"
-                  @commit-rename="commitRename('workflows', item.session)"
-                  @cancel-rename="cancelRename"
-                  @menu-close-auto-focus="onMenuCloseAutoFocus"
-                />
-              </div>
-            </div>
+            <ChatHistoryWorkflowGroup
+              v-for="group in groups.workflows"
+              :key="group.key"
+              v-model:rename-draft="renameDraft"
+              :group
+              :expanded="isGroupExpanded(group)"
+              :content-id="groupContentId(group.key)"
+              :loading-id
+              :failed-id
+              :renaming-session-id="renamingWorkflowSessionId"
+              :relative-time-for="relativeTimeFor"
+              :focus-input="focusInput"
+              @toggle="toggleGroup(group)"
+              @select="emit('select', $event)"
+              @delete="emit('delete', $event)"
+              @copy-markdown="emit('copyMarkdown', $event)"
+              @start-rename="startRename('workflows', $event)"
+              @commit-rename="commitRename('workflows', $event)"
+              @cancel-rename="cancelRename"
+              @menu-close-auto-focus="onMenuCloseAutoFocus"
+            />
           </div>
         </section>
       </template>

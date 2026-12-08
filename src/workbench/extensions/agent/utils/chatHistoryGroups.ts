@@ -89,6 +89,53 @@ function toHistoryWorkflowStatus(
   return status === 'failed' || status === 'running' ? status : undefined
 }
 
+function groupSessionsByWorkflow(
+  ordered: readonly ChatSession[]
+): Map<string, ChatSession[]> {
+  const grouped = new Map<string, ChatSession[]>()
+  for (const session of ordered) {
+    if (session.workflowId === undefined) continue
+    const list = grouped.get(session.workflowId)
+    if (list) list.push(session)
+    else grouped.set(session.workflowId, [session])
+  }
+  return grouped
+}
+
+function pickTabOwnerSessionId(
+  workflowSessions: readonly ChatSession[],
+  activeSessionId: string | null,
+  rememberedId: string | undefined
+): string {
+  const hasSession = (id: string) =>
+    workflowSessions.some((session) => session.id === id)
+  if (activeSessionId !== null && hasSession(activeSessionId))
+    return activeSessionId
+  if (rememberedId !== undefined && hasSession(rememberedId))
+    return rememberedId
+  return workflowSessions[0].id
+}
+
+function resolveSessionStatus(
+  live: LiveThreadTurnState | undefined,
+  tabSignals: HistoryTabStatusInput | undefined,
+  hasLiveTurnInWorkflow: boolean
+): ResolvedTabPrimaryStatus | undefined {
+  if (live === undefined && tabSignals === undefined) return undefined
+  const useWorkflowTurnSignals =
+    tabSignals !== undefined && !hasLiveTurnInWorkflow
+  return resolvePrimaryTabStatus({
+    awaitingApproval:
+      (live?.awaitingApproval ?? false) ||
+      (useWorkflowTurnSignals && tabSignals.awaitingApproval),
+    agentWorking:
+      live !== undefined || (useWorkflowTurnSignals && tabSignals.agentWorking),
+    agentReplied: tabSignals?.agentReplied ?? false,
+    editWaiting: tabSignals?.editWaiting ?? false,
+    workflowStatus: toHistoryWorkflowStatus(tabSignals?.workflowStatus)
+  })
+}
+
 export function resolveHistoryStatuses({
   sessions,
   activeSessionId,
@@ -97,13 +144,7 @@ export function resolveHistoryStatuses({
   liveTurnsBySessionId
 }: ResolveHistoryStatusesOptions): Map<string, ResolvedTabPrimaryStatus> {
   const ordered = sortByRecency(sessions)
-  const sessionsByWorkflowId = new Map<string, ChatSession[]>()
-  for (const session of ordered) {
-    if (session.workflowId === undefined) continue
-    const list = sessionsByWorkflowId.get(session.workflowId)
-    if (list) list.push(session)
-    else sessionsByWorkflowId.set(session.workflowId, [session])
-  }
+  const sessionsByWorkflowId = groupSessionsByWorkflow(ordered)
 
   const tabOwnerByWorkflowId = new Map<string, string>()
   const workflowsWithLiveTurns = new Set<string>()
@@ -111,58 +152,95 @@ export function resolveHistoryStatuses({
     if (workflowSessions.some(({ id }) => liveTurnsBySessionId.has(id)))
       workflowsWithLiveTurns.add(workflowId)
     if (!tabStatusesByWorkflowId.has(workflowId)) continue
-    const activeInWorkflow =
-      activeSessionId !== null &&
-      workflowSessions.some(({ id }) => id === activeSessionId)
-        ? activeSessionId
-        : undefined
-    const remembered = rememberedChatByWorkflowId.get(workflowId)
-    const rememberedInWorkflow =
-      remembered !== undefined &&
-      workflowSessions.some(({ id }) => id === remembered)
-        ? remembered
-        : undefined
-    const owner =
-      activeInWorkflow ?? rememberedInWorkflow ?? workflowSessions[0].id
-    tabOwnerByWorkflowId.set(workflowId, owner)
+    tabOwnerByWorkflowId.set(
+      workflowId,
+      pickTabOwnerSessionId(
+        workflowSessions,
+        activeSessionId,
+        rememberedChatByWorkflowId.get(workflowId)
+      )
+    )
   }
 
   const statuses = new Map<string, ResolvedTabPrimaryStatus>()
   for (const session of ordered) {
-    const live = liveTurnsBySessionId.get(session.id)
     const workflowId = session.workflowId
-    const tabSignals =
-      workflowId !== undefined
-        ? tabStatusesByWorkflowId.get(workflowId)
-        : undefined
     const isTabOwner =
       workflowId !== undefined &&
       tabOwnerByWorkflowId.get(workflowId) === session.id
-    if (live === undefined && (!isTabOwner || tabSignals === undefined))
-      continue
-    const hasLiveTurnInWorkflow =
+    const resolved = resolveSessionStatus(
+      liveTurnsBySessionId.get(session.id),
+      isTabOwner ? tabStatusesByWorkflowId.get(workflowId) : undefined,
       workflowId !== undefined && workflowsWithLiveTurns.has(workflowId)
-    const resolved = resolvePrimaryTabStatus({
-      awaitingApproval:
-        (live?.awaitingApproval ?? false) ||
-        (isTabOwner &&
-          !hasLiveTurnInWorkflow &&
-          (tabSignals?.awaitingApproval ?? false)),
-      agentWorking:
-        live !== undefined ||
-        (isTabOwner &&
-          !hasLiveTurnInWorkflow &&
-          (tabSignals?.agentWorking ?? false)),
-      agentReplied: isTabOwner && (tabSignals?.agentReplied ?? false),
-      editWaiting: isTabOwner && (tabSignals?.editWaiting ?? false),
-      workflowStatus: isTabOwner
-        ? toHistoryWorkflowStatus(tabSignals?.workflowStatus)
-        : undefined
-    })
+    )
     if (resolved !== undefined) statuses.set(session.id, resolved)
   }
 
   return statuses
+}
+
+interface WorkflowGroupDescriptor {
+  key: string
+  workflowId?: string
+  workflowName: string
+  isOpen: boolean
+  isCurrent: boolean
+}
+
+function describeWorkflowGroup(
+  session: ChatSession,
+  workflowsById: ReadonlyMap<string, HistoryWorkflowMeta>,
+  currentWorkflowId: string | null,
+  fallbackWorkflowName: string
+): WorkflowGroupDescriptor {
+  const workflowId = session.workflowId
+  const meta =
+    workflowId !== undefined ? workflowsById.get(workflowId) : undefined
+  const resolvedName = meta?.name?.trim()
+  const isOpen = meta?.isOpen ?? false
+  const hasDedicatedGroup =
+    workflowId !== undefined && (isOpen || Boolean(resolvedName))
+  return {
+    key: hasDedicatedGroup ? workflowId : UNASSIGNED_WORKFLOW_GROUP_KEY,
+    workflowId: hasDedicatedGroup ? workflowId : undefined,
+    workflowName: resolvedName || fallbackWorkflowName,
+    isOpen: hasDedicatedGroup && isOpen,
+    isCurrent: hasDedicatedGroup && isOpen && workflowId === currentWorkflowId
+  }
+}
+
+function pickRecentItems(
+  ordered: readonly ChatSession[],
+  itemsBySessionId: ReadonlyMap<string, ChatHistoryItem>,
+  activeSessionId: string | null
+): ChatHistoryItem[] {
+  const activeSession =
+    activeSessionId !== null
+      ? ordered.find(({ id }) => id === activeSessionId)
+      : undefined
+  const recentSessions = activeSession
+    ? [
+        activeSession,
+        ...ordered
+          .filter(({ id }) => id !== activeSession.id)
+          .slice(0, RECENT_HISTORY_LIMIT - 1)
+      ]
+    : ordered.slice(0, RECENT_HISTORY_LIMIT)
+
+  return recentSessions
+    .map(({ id }) => itemsBySessionId.get(id))
+    .filter((item): item is ChatHistoryItem => item !== undefined)
+}
+
+function compareWorkflowGroups(
+  a: WorkflowHistoryGroup,
+  b: WorkflowHistoryGroup
+): number {
+  const rankDiff = groupRank(a) - groupRank(b)
+  if (rankDiff !== 0) return rankDiff
+  return (
+    (b.items[0]?.session.updatedAt ?? 0) - (a.items[0]?.session.updatedAt ?? 0)
+  )
 }
 
 export function buildHistoryGroups({
@@ -180,72 +258,29 @@ export function buildHistoryGroups({
   const groupsByKey = new Map<string, WorkflowHistoryGroup>()
 
   for (const session of ordered) {
-    const workflowId = session.workflowId
-    const meta =
-      workflowId !== undefined ? workflowsById.get(workflowId) : undefined
-    const resolvedName = meta?.name?.trim()
-    const isOpen = meta?.isOpen ?? false
-    const hasDedicatedGroup =
-      workflowId !== undefined &&
-      (isOpen || (resolvedName !== undefined && resolvedName.length > 0))
-    const groupKey = hasDedicatedGroup
-      ? workflowId
-      : UNASSIGNED_WORKFLOW_GROUP_KEY
-    const workflowName = resolvedName || fallbackWorkflowName
+    const descriptor = describeWorkflowGroup(
+      session,
+      workflowsById,
+      currentWorkflowId,
+      fallbackWorkflowName
+    )
     const item: ChatHistoryItem = {
       session,
-      workflowName,
+      workflowName: descriptor.workflowName,
       isCurrent: session.id === activeSessionId,
       status: statusBySessionId?.get(session.id)
     }
     itemsBySessionId.set(session.id, item)
 
-    const existing = groupsByKey.get(groupKey)
-    if (existing) {
-      existing.items.push(item)
-    } else {
-      groupsByKey.set(groupKey, {
-        key: groupKey,
-        workflowId: hasDedicatedGroup ? workflowId : undefined,
-        workflowName,
-        isOpen: hasDedicatedGroup && isOpen,
-        isCurrent:
-          hasDedicatedGroup &&
-          isOpen &&
-          currentWorkflowId !== null &&
-          workflowId === currentWorkflowId,
-        items: [item]
-      })
-    }
+    const existing = groupsByKey.get(descriptor.key)
+    if (existing) existing.items.push(item)
+    else groupsByKey.set(descriptor.key, { ...descriptor, items: [item] })
   }
 
-  const activeSession =
-    activeSessionId !== null
-      ? ordered.find(({ id }) => id === activeSessionId)
-      : undefined
-  const recentSessions = activeSession
-    ? [
-        activeSession,
-        ...ordered
-          .filter(({ id }) => id !== activeSession.id)
-          .slice(0, RECENT_HISTORY_LIMIT - 1)
-      ]
-    : ordered.slice(0, RECENT_HISTORY_LIMIT)
-
-  const recent = recentSessions
-    .map(({ id }) => itemsBySessionId.get(id))
-    .filter((item): item is ChatHistoryItem => item !== undefined)
-
-  const workflows = [...groupsByKey.values()].sort((a, b) => {
-    const rankDiff = groupRank(a) - groupRank(b)
-    if (rankDiff !== 0) return rankDiff
-    return (
-      (b.items[0]?.session.updatedAt ?? 0) -
-      (a.items[0]?.session.updatedAt ?? 0)
-    )
-  })
-
-  return { recent, workflows }
+  return {
+    recent: pickRecentItems(ordered, itemsBySessionId, activeSessionId),
+    workflows: [...groupsByKey.values()].sort(compareWorkflowGroups)
+  }
 }
 
 export function formatCompactRelativeTime(
