@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { anonymousApiAuthProvider } from './apiAuthProvider'
 import { ComfyApi } from './ComfyApi'
 
 function createApi(
@@ -155,11 +156,8 @@ describe('ComfyApi project header', () => {
     let projectId: string | undefined = 'proj-studio'
     const { api } = createApi(true, () => projectId)
     api.setAuthProvider({
-      getAuthHeader: async () => null,
-      getAuthToken: async () => 'tok-1',
-      getWebSessionWorkspaceId: () => undefined,
-      shouldRetryOn401: async () => false,
-      fetch: (...args) => fetch(...args)
+      ...anonymousApiAuthProvider,
+      getAuthToken: async () => 'tok-1'
     })
 
     await api.init()
