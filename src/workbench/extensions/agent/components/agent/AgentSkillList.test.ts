@@ -70,12 +70,16 @@ describe('AgentSkillList', () => {
     vi.mocked(listSkillPacks).mockResolvedValue([])
   })
 
-  it('shows each skill with its description and no byte size, in the store order', async () => {
+  it('shows each skill under the Your skills heading with its description and no byte size, in the store order', async () => {
     seedCatalog([LANDSCAPE, PORTRAIT])
     vi.mocked(listSkillPacks).mockResolvedValue([LANDSCAPE, PORTRAIT])
     mount()
 
-    const rows = screen.getAllByRole('listitem')
+    const heading = screen.getByRole('heading', { name: 'Your skills' })
+    expect(heading).toBeVisible()
+    expect(heading).toHaveTextContent(/^Your skills$/)
+    const list = screen.getByRole('list', { name: 'Your skills' })
+    const rows = within(list).getAllByRole('listitem')
 
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent(/^landscape/)
@@ -93,11 +97,13 @@ describe('AgentSkillList', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading skills')
     expect(screen.queryByText('No skills yet')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(screen.queryByRole('listitem')).toBeNull()
 
     resolve([PORTRAIT])
 
     expect(await screen.findByText('portrait')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Your skills' })).toBeVisible()
     expect(screen.queryByRole('status')).toBeNull()
   })
 
@@ -137,11 +143,13 @@ describe('AgentSkillList', () => {
     expect(
       screen.getByText('Ask the agent to save a routine you repeat as a skill.')
     ).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
 
     resolve([])
     await waitFor(() => expect(skills.loading).toBe(false))
 
     expect(screen.getByText('No skills yet')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
   })
 
@@ -156,6 +164,7 @@ describe('AgentSkillList', () => {
       'Could not load skills. Try again.'
     )
     expect(screen.queryByText('No skills yet')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
 
     vi.mocked(listSkillPacks).mockResolvedValueOnce([PORTRAIT])
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
@@ -257,6 +266,7 @@ describe('AgentSkillList', () => {
     mount()
 
     expect(screen.getByText("Skills aren't available right now.")).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Create with the agent' })
     ).toBeNull()

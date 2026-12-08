@@ -499,7 +499,7 @@ describe('AgentSkillsScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Back to skills' }))
 
-      await screen.findByRole('list', { name: 'Skills' })
+      await screen.findByRole('list', { name: 'Your skills' })
       expect(screen.queryByText('Draft changes')).toBeNull()
     })
 
@@ -515,7 +515,7 @@ describe('AgentSkillsScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      await screen.findByRole('list', { name: 'Skills' })
+      await screen.findByRole('list', { name: 'Your skills' })
       expect(screen.queryByText('Draft changes')).toBeNull()
     })
 
@@ -535,7 +535,7 @@ describe('AgentSkillsScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      await screen.findByRole('list', { name: 'Skills' })
+      await screen.findByRole('list', { name: 'Your skills' })
       expect(screen.queryByText('Draft changes')).toBeNull()
     })
 
@@ -555,7 +555,9 @@ describe('AgentSkillsScreen', () => {
       vi.mocked(listSkillPacks).mockResolvedValue([updated])
       mount()
 
-      expect(await screen.findByRole('list', { name: 'Skills' })).toBeVisible()
+      expect(
+        await screen.findByRole('list', { name: 'Your skills' })
+      ).toBeVisible()
       expect(screen.queryByText('Draft changes')).toBeNull()
     })
 
@@ -584,7 +586,7 @@ describe('AgentSkillsScreen', () => {
       Object.assign(workspace, { workspaceId: 'workspace-b' })
       seedCatalog([LANDSCAPE])
 
-      await screen.findByRole('list', { name: 'Skills' })
+      await screen.findByRole('list', { name: 'Your skills' })
       expect(screen.queryByText('Draft changes')).toBeNull()
       Object.assign(workspace, { workspaceId: typedWorkspaceId })
       seedCatalog([LANDSCAPE])
@@ -609,7 +611,7 @@ describe('AgentSkillsScreen', () => {
 
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      await screen.findByRole('list', { name: 'Skills' })
+      await screen.findByRole('list', { name: 'Your skills' })
       expect(telemetry.trackAgentSkillSaved).toHaveBeenCalledExactlyOnceWith({
         mode: 'edit',
         outcome: 'saved'

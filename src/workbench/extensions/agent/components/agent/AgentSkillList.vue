@@ -35,6 +35,7 @@ const { operatingPackName, deleteSkillPack } = useSkillPacks()
 const status = useSkillCatalogStatus()
 const backButtonId = useId()
 const createButtonId = useId()
+const yourSkillsHeadingId = useId()
 const rowButtonIdPrefix = useId()
 
 const canCreate = computed(() => skills.enabled && skills.catalogConfirmed)
@@ -202,24 +203,31 @@ onMounted(async () => {
           {{ t('agent.createWithAgent') }}
         </Button>
       </div>
-      <ul
-        v-else
-        :aria-label="t('agent.skills')"
-        class="m-0 flex list-none flex-col p-0"
-      >
-        <AgentSkillRow
-          v-for="pack in skills.packs"
-          :key="pack.name"
-          :pack
-          :button-id="rowButtonId(pack.name)"
-          :busy="operatingPackName === pack.name"
-          :disabled="operatingPackName !== null"
-          :has-draft="drafts.editDraftFor(pack.name) !== undefined"
-          @edit="emit('edit', pack)"
-          @delete="confirmDelete(pack)"
-          @discard-draft="confirmDiscardDraft(pack.name)"
-        />
-      </ul>
+      <template v-else>
+        <h3
+          :id="yourSkillsHeadingId"
+          class="m-0 px-2 pt-1 pb-1.5 text-[11px] font-normal tracking-wider text-muted-foreground uppercase"
+        >
+          {{ t('agent.yourSkills') }}
+        </h3>
+        <ul
+          :aria-labelledby="yourSkillsHeadingId"
+          class="m-0 flex list-none flex-col p-0"
+        >
+          <AgentSkillRow
+            v-for="pack in skills.packs"
+            :key="pack.name"
+            :pack
+            :button-id="rowButtonId(pack.name)"
+            :busy="operatingPackName === pack.name"
+            :disabled="operatingPackName !== null"
+            :has-draft="drafts.editDraftFor(pack.name) !== undefined"
+            @edit="emit('edit', pack)"
+            @delete="confirmDelete(pack)"
+            @discard-draft="confirmDiscardDraft(pack.name)"
+          />
+        </ul>
+      </template>
     </div>
   </div>
 </template>
