@@ -199,6 +199,26 @@ describe('layoutFindings', () => {
     expect(finding).toMatchObject({ kind: 'noResponse', widget: 'slider' })
   })
 
+  it('names the popups a click opened', () => {
+    const [finding] = layoutFindings(
+      surveyed(
+        {},
+        {},
+        {
+          classic: [
+            probe({ popup: true, popups: ['div role=menu "Copy Paste"'] })
+          ],
+          nodes2: [probe()]
+        }
+      )
+    )
+
+    expect(finding).toHaveProperty(
+      'detail',
+      expect.stringContaining('opened a popup (div role=menu "Copy Paste")')
+    )
+  })
+
   it('flags a body click that changes different state on Nodes 2.0', () => {
     const at = { target: NODE_BODY, x: 0.2, y: 0.25 }
     const [finding] = layoutFindings(

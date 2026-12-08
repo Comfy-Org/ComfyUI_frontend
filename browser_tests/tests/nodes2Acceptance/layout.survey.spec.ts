@@ -118,11 +118,12 @@ test.describe(
         height: 3000
       })
 
-      const outcome = await probeNode(comfyPage, 'Note', {
-        target: 'tall widget',
-        x: 0.5,
-        y: 0.9
-      })
+      const outcome = await probeNode(
+        comfyPage,
+        'Note',
+        { target: 'tall widget', x: 0.5, y: 0.9 },
+        'layout/img/survey-probe/offscreen.popup.png'
+      )
 
       expect(outcome).toMatchObject({
         unavailable: 'Probe point is outside the viewport',

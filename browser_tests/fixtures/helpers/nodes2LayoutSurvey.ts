@@ -96,32 +96,54 @@ async function isNodeElementVisible(comfyPage: ComfyPage, id: NodeId) {
   }
 }
 
-const fullScreenLayers = (comfyPage: ComfyPage, remove: boolean) =>
-  comfyPage.page.evaluate((remove) => {
-    const covering = new Set<HTMLElement>()
-    const area = window.innerWidth * window.innerHeight
-    for (const element of document.elementsFromPoint(
-      window.innerWidth / 2,
-      window.innerHeight / 2
-    )) {
-      if (!(element instanceof HTMLElement)) continue
-      if (element.parentElement !== document.body) continue
-      const renderedByApp =
-        element.id === 'vue-app' ||
-        element.getAttribute('role') === 'dialog' ||
-        element.getAttributeNames().some((name) => name.startsWith('data-v-'))
-      const { width, height } = element.getBoundingClientRect()
-      if (
-        !renderedByApp &&
-        getComputedStyle(element).position === 'fixed' &&
-        width * height >= area / 2 &&
-        !element.contains(window.app!.canvas.canvas)
+/** Describes every open popup and full-screen layer; removes the layers when asked. */
+const pagePopups = (comfyPage: ComfyPage, removeLayers: boolean) =>
+  comfyPage.page.evaluate(
+    ({ selector, removeLayers }) => {
+      const describe = (element: HTMLElement) =>
+        [
+          element.tagName.toLowerCase(),
+          element.getAttribute('role') &&
+            `role=${element.getAttribute('role')}`,
+          element.className && `class="${element.className.slice(0, 60)}"`,
+          `"${element.innerText.replace(/\s+/g, ' ').trim().slice(0, 80)}"`
+        ]
+          .filter(Boolean)
+          .join(' ')
+      const covering = new Set<HTMLElement>()
+      const area = window.innerWidth * window.innerHeight
+      for (const element of document.elementsFromPoint(
+        window.innerWidth / 2,
+        window.innerHeight / 2
+      )) {
+        if (!(element instanceof HTMLElement)) continue
+        if (element.parentElement !== document.body) continue
+        const renderedByApp =
+          element.id === 'vue-app' ||
+          element.getAttribute('role') === 'dialog' ||
+          element.getAttributeNames().some((name) => name.startsWith('data-v-'))
+        const { width, height } = element.getBoundingClientRect()
+        if (
+          !renderedByApp &&
+          getComputedStyle(element).position === 'fixed' &&
+          width * height >= area / 2 &&
+          !element.contains(window.app!.canvas.canvas)
+        )
+          covering.add(element)
+      }
+      const layers = [...covering].map(
+        (element) => `layer ${describe(element)}`
       )
-        covering.add(element)
-    }
-    if (remove) for (const element of covering) element.remove()
-    return covering.size
-  }, remove)
+      if (removeLayers) for (const element of covering) element.remove()
+      return [
+        ...layers,
+        ...[...document.querySelectorAll<HTMLElement>(selector)]
+          .filter((element) => element.checkVisibility())
+          .map(describe)
+      ]
+    },
+    { selector: POPUP_SELECTOR, removeLayers }
+  )
 
 export async function placeSurveyNode(
   comfyPage: ComfyPage,
@@ -130,7 +152,7 @@ export async function placeSurveyNode(
   for (const page of comfyPage.page.context().pages())
     if (page !== comfyPage.page) await page.close()
   await comfyPage.page.keyboard.press('Escape')
-  await fullScreenLayers(comfyPage, true)
+  await pagePopups(comfyPage, true)
   const viewport = comfyPage.page.viewportSize()!
   await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
   const started: Request[] = []
@@ -639,16 +661,24 @@ async function nodeState(comfyPage: ComfyPage, id: NodeId): Promise<NodeState> {
   }, id)
 }
 
-const popupCount = async (comfyPage: ComfyPage) =>
-  comfyPage.page.context().pages().length +
-  (await fullScreenLayers(comfyPage, false)) +
-  (await comfyPage.page.evaluate(
-    (selector) =>
-      [...document.querySelectorAll<HTMLElement>(selector)].filter((element) =>
-        element.checkVisibility()
-      ).length,
-    POPUP_SELECTOR
-  ))
+const openPopups = async (comfyPage: ComfyPage) => [
+  ...comfyPage.page
+    .context()
+    .pages()
+    .filter((page) => page !== comfyPage.page)
+    .map((page) => `page ${page.url()}`),
+  ...(await pagePopups(comfyPage, false))
+]
+
+function opened(before: readonly string[], after: readonly string[]) {
+  const unmatched = [...before]
+  return after.filter((popup) => {
+    const index = unmatched.indexOf(popup)
+    if (index === -1) return true
+    unmatched.splice(index, 1)
+    return false
+  })
+}
 
 function differingPixels(a: Buffer, b: Buffer) {
   const before = decodePngBuffer(a)
@@ -738,7 +768,8 @@ const selectNode = (comfyPage: ComfyPage, id: NodeId) =>
 export async function probeNode(
   comfyPage: ComfyPage,
   type: string,
-  probe: ProbeTarget
+  probe: ProbeTarget,
+  popupImagePath: string
 ): Promise<ProbeOutcome> {
   const unavailable = (reason: string): ProbeOutcome => ({
     ...probe,
@@ -776,7 +807,7 @@ export async function probeNode(
   await comfyPage.nextFrame()
   const [stateBefore, popupsBefore, imageBefore] = [
     await nodeState(comfyPage, id),
-    await popupCount(comfyPage),
+    await openPopups(comfyPage),
     await comfyPage.page.screenshot({ clip })
   ]
   await comfyPage.page.mouse.down()
@@ -785,9 +816,10 @@ export async function probeNode(
   await comfyPage.nextFrame()
   const [stateAfter, popupsAfter, imageAfter] = [
     await nodeState(comfyPage, id),
-    await popupCount(comfyPage),
+    await openPopups(comfyPage),
     await comfyPage.page.screenshot({ clip })
   ]
+  const popup = popupsAfter.length > popupsBefore.length
   return {
     ...probe,
     changed: changedKeys(stateBefore, stateAfter),
@@ -797,7 +829,11 @@ export async function probeNode(
         { before: stateBefore[key] ?? null, after: stateAfter[key] ?? null }
       ])
     ),
-    popup: popupsAfter > popupsBefore,
+    popup,
+    ...(popup && {
+      popups: opened(popupsBefore, popupsAfter),
+      popupImage: saveImage(await comfyPage.page.screenshot(), popupImagePath)
+    }),
     pixels: differingPixels(imageBefore, imageAfter)
   }
 }
@@ -819,9 +855,16 @@ async function collectSurveyType(
     const id = await placeSurveyNode(comfyPage, type)
     if (id !== null)
       measure = await measureSurveyNode(comfyPage, id, imagePath, [], classic)
-    for (const target of targetsFor(measure)) {
+    for (const [index, target] of targetsFor(measure).entries()) {
       try {
-        probes.push(await probeNode(comfyPage, type, target))
+        probes.push(
+          await probeNode(
+            comfyPage,
+            type,
+            target,
+            imagePath.replace(/\.png$/, `.probe${index}.popup.png`)
+          )
+        )
       } catch (error) {
         const reason = String(error)
         errors.push(reason)

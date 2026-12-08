@@ -52,6 +52,8 @@ export interface ProbeOutcome extends ProbeTarget {
   transitions?: Record<string, { before: string | null; after: string | null }>
   unavailable?: string
   popup: boolean
+  popups?: string[]
+  popupImage?: string
   pixels: number
 }
 
@@ -161,7 +163,13 @@ function describeResponse(outcome: ProbeOutcome) {
         ? `${key}: ${transition.before} → ${transition.after}`
         : key
     }),
-    ...(outcome.popup ? ['opened a popup'] : []),
+    ...(outcome.popup
+      ? [
+          outcome.popups?.length
+            ? `opened a popup (${outcome.popups.join('; ')})`
+            : 'opened a popup'
+        ]
+      : []),
     ...(outcome.pixels >= MIN_VISUAL_RESPONSE_PIXELS
       ? [`${outcome.pixels} px repainted`]
       : [])
