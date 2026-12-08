@@ -304,4 +304,39 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(screen.getByTestId('full-page-slot')).toBeInTheDocument()
     expect(screen.queryByTestId('side-panel-slot')).not.toBeInTheDocument()
   })
+
+  it('uses the normal side panel and does not mount the full-page area for tabs without fullPage', async () => {
+    vi.mocked(useSettingStore().get).mockImplementation((id) => {
+      if (id === 'Comfy.Sidebar.Location') return 'left'
+      return false
+    })
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'assets',
+        title: 'Assets',
+        type: 'custom',
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'assets'
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-panel': '<div data-testid="side-panel-slot" />',
+        'side-bar-full-page': '<div data-testid="full-page-slot" />'
+      },
+      global: { plugins: [getActivePinia()!, i18n] }
+    })
+    await nextTick()
+
+    expect(screen.getByTestId('side-panel-slot')).toBeInTheDocument()
+    expect(screen.queryByTestId('full-page-slot')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sidebar-full-page')).not.toBeInTheDocument()
+  })
 })
