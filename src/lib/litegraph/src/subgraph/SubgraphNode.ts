@@ -162,10 +162,12 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   private _setInputHidden(name: string, hidden: boolean): void {
+    const input = this.inputs.find((candidate) => candidate.name === name)
     const visibility = this._hostWidgetVisibility(name)
-    if (!visibility) return
+    if (!input || !visibility) return
     if ((visibility.suppression.byUser === true) === hidden) return
     visibility.suppression.byUser = hidden
+    this._syncHostWidgetHide(input)
     this.setDirtyCanvas(true, true)
   }
 
@@ -174,6 +176,16 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
     if (!visibility?.suppression.byUser) return
     visibility.suppression.byUser = false
+    this._syncHostWidgetHide(input)
+  }
+
+  /** The multiline DOM host keeps its own visibility; mirror the Hide onto it. */
+  private _syncHostWidgetHide(input: INodeInputSlot): void {
+    const hostVisibility = input._widget?.visibility
+    if (!hostVisibility || !input.widgetId) return
+    const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
+    if (!visibility || hostVisibility === visibility) return
+    hostVisibility.suppression.byUser = visibility.suppression.byUser === true
   }
 
   private _hostWidgetVisibilityFrom(
@@ -932,6 +944,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const hostWidget = this.createPromotedHostWidget(input, id, interiorWidget)
     if (hostWidget) registered.type = hostWidget.type
     input._widget = hostWidget ?? this._projectPromotedWidget(input)
+    this._syncHostWidgetHide(input)
     orderHostWidgetsByInputs(this)
     store.setWidgetRenderFacts(id, {
       renderer: input._widget && widgetRenderer(input._widget)

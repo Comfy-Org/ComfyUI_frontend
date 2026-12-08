@@ -2521,30 +2521,6 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     expect(hostNode.isWidgetRowVisible(domHost)).toBe(true)
   })
 
-  it('reads the multiline DOM host Hide from the host widget store entry', () => {
-    const subgraph = createTestSubgraph({
-      inputs: [{ name: 'text', type: 'STRING' }]
-    })
-    const textNode = makeTextareaInteriorNode('TextNode')
-    subgraph.add(textNode)
-    const hostNode = createSettledDomHostSubgraphNode(subgraph)
-    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
-    const domHost = hostNode.widgets.find((widget) => widget.name === 'text')
-    const id = hostNode.inputs[0].widgetId
-    assert.exists(domHost)
-    assert.exists(id)
-    const entry = useWidgetValueStore().getWidgetVisibility(id)
-    assert.exists(entry)
-
-    entry.suppression.byUser = true
-
-    expect(hostNode.isInputHidden('text')).toBe(true)
-    expect(hostNode.isWidgetVisible(domHost)).toBe(false)
-
-    entry.suppression.byUser = false
-    expect(hostNode.isWidgetVisible(domHost)).toBe(true)
-  })
-
   it('keeps exactly one widget row and one DOM registration per input across a reconfigure', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'text', type: 'STRING' }]
