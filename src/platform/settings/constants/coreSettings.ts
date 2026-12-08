@@ -442,7 +442,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'boolean',
     defaultValue: true,
     tooltip:
-      'Nodes 2.0 only. Sort model widget options alphabetically regardless of letter case. When off, options keep the order the server sends.'
+      'Nodes 2.0 only. Sort file lists, such as models, alphabetically regardless of letter case, including for control after generate. Lists the server sends in a deliberate order keep it.'
   },
   {
     id: 'Comfy.Node.DownscaleImagePreviews',
@@ -682,6 +682,13 @@ export const CORE_SETTINGS: SettingParams[] = [
       }
       return value
     }
+  },
+  {
+    id: 'Comfy.Workflow.DefaultGraph',
+    name: 'Graph loaded when no workflow is open',
+    type: 'combo',
+    options: ['Default', 'Empty'],
+    defaultValue: 'Default'
   },
   {
     id: 'Comfy.Workflow.WorkflowTabsPosition',
