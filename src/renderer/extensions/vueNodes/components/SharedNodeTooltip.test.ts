@@ -119,45 +119,58 @@ describe('SharedNodeTooltip', () => {
 
   it.for<{
     hover: string
+    padding: number
     headingWidth: number
     topmostAtEnd: string | null
     expected: RegExp
   }>([
     {
       hover: 'value',
+      padding: 0,
       headingWidth: 79.5,
       topmostAtEnd: null,
       expected: /^Full label Row tip$/
     },
     {
       hover: 'value',
+      padding: 0,
       headingWidth: 80,
       topmostAtEnd: null,
       expected: /^Row tip$/
     },
     {
       hover: 'value',
+      padding: 0,
       headingWidth: 80,
       topmostAtEnd: 'cover',
       expected: /^Full label Row tip$/
     },
     {
       hover: 'value',
+      padding: 0,
       headingWidth: 80,
       topmostAtEnd: 'Full label',
       expected: /^Row tip$/
     },
     {
       hover: 'bare value',
+      padding: 0,
       headingWidth: 79.5,
       topmostAtEnd: null,
       expected: /^Bare label$/
+    },
+    {
+      hover: 'value',
+      padding: 20,
+      headingWidth: 79.5,
+      topmostAtEnd: null,
+      expected: /^Full label Row tip$/
     }
   ])(
-    'shows $expected over $hover when 80px of heading text sits in $headingWidth px under $topmostAtEnd',
-    async ({ hover, headingWidth, topmostAtEnd, expected }) => {
+    'shows $expected over $hover when 80px of heading text sits in $headingWidth px after $padding px padding under $topmostAtEnd',
+    async ({ hover, padding, headingWidth, topmostAtEnd, expected }) => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(10, 0, headingWidth, 20)
+        new DOMRect(10 - padding, 0, padding + headingWidth, 20)
       )
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(10, 0, 80, 20)

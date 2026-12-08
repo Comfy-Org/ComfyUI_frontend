@@ -39,8 +39,8 @@ function isCoveredAt(heading: HTMLElement, x: number, y: number) {
 function isHeadingHidden(heading: HTMLElement) {
   const text = document.createRange()
   text.selectNodeContents(heading)
-  const { left, right, top, bottom, width } = text.getBoundingClientRect()
-  if (width > heading.getBoundingClientRect().width) return true
+  const { left, right, top, bottom } = text.getBoundingClientRect()
+  if (right > heading.getBoundingClientRect().right) return true
   const y = (top + bottom) / 2
   return [left + 1, (left + right) / 2, right - 1].some((x) =>
     isCoveredAt(heading, x, y)
