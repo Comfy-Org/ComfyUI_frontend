@@ -34,6 +34,10 @@ export class SelectionResizeHandles {
     return handle.getByTestId(TestIds.selectionResize.mark)
   }
 
+  async anchorOf(handle: Locator): Promise<Position> {
+    return this.centerOf(this.markOf(handle))
+  }
+
   async centerOf(handle: Locator): Promise<Position> {
     const box = await handle.boundingBox()
     if (!box) throw new Error('resize handle should have layout')

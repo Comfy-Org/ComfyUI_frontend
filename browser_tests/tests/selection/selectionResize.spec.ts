@@ -37,6 +37,10 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
         const dragPixels = 90
         const growth = dragPixels / 0.75
         const before = await layout()
+        const belowTopRightCorner = async () => {
+          const corner = await handles.anchorOf(handles.topRight)
+          return { x: corner.x, y: corner.y + 40 }
+        }
 
         await test.step('Select both CLIP Text Encode nodes and KSampler', async () => {
           await comfyPage.nodeOps.selectNodes([
@@ -49,13 +53,13 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
           await expect(handles.all).toHaveCount(8)
         })
 
-        await test.step('Hover the right edge of the selection box', async () => {
+        await test.step('Hover the right edge of the selection box, near its top', async () => {
           await expect(
             handles.markOf(handles.right),
             'handles stay hidden until hovered'
           ).toHaveCSS('opacity', '0')
 
-          await handles.right.hover()
+          await comfyMouse.move(await belowTopRightCorner())
 
           await expect(handles.right).toHaveCSS('cursor', 'ew-resize')
           await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
@@ -65,8 +69,12 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
           ).toHaveCSS('opacity', '0')
         })
 
-        await test.step('Drag the right handle outward', async () => {
-          await comfyMouse.dragElementBy(handles.right, { x: dragPixels })
+        await test.step('Drag the right edge outward from there', async () => {
+          const grip = await belowTopRightCorner()
+          await comfyMouse.dragAndDrop(grip, {
+            x: grip.x + dragPixels,
+            y: grip.y
+          })
 
           await expect
             .poll(async () => {
@@ -234,7 +242,7 @@ test.describe(
   { tag: ['@canvas', '@node'] },
   () => {
     test(
-      'leaves a selected node title under the top handle clickable when zoomed out',
+      'leaves a selected node title under the top edge clickable when zoomed far out',
       { tag: '@vue-nodes' },
       async ({ comfyPage, comfyMouse }) => {
         await comfyPage.workflow.loadWorkflow('default', {
@@ -242,13 +250,14 @@ test.describe(
         })
         const handles = new SelectionResizeHandles(comfyPage.page)
         await comfyPage.vueNodes.selectNodes(['3', '8'])
-        await expect(handles.all).toHaveCount(8)
+        await comfyPage.canvasOps.setScale(0.2)
+        await expect(handles.top).toBeVisible()
         const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
         const title = await sampler.header.boundingBox()
         if (!title) throw new Error('KSampler title should have layout')
         const titleEdge = {
           x: (await handles.centerOf(handles.top)).x,
-          y: title.y + 2
+          y: title.y + 1
         }
 
         await test.step('Right-click the top edge of the KSampler title', async () => {

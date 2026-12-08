@@ -104,30 +104,44 @@ export function resizeHandlesFor(frame: Size2D): ResizeHandle[] {
   return RESIZE_HANDLES.filter((handle) => fitsFrame(handle, frame))
 }
 
-const HIT_REACH = 8
+const CORNER_REACH = 8
+const SIDE_REACH = 4
 
-function reachAlong(
+interface Reach {
+  before: number
+  after: number
+}
+
+function reachAcross(
   edge: SelectionHandle['x'],
-  inward: number
-): { before: number; after: number } {
-  return {
-    before: edge === 'end' ? inward : HIT_REACH,
-    after: edge === 'start' ? inward : HIT_REACH
-  }
+  outward: number,
+  inward: number,
+  alongEdge: number
+): Reach {
+  if (!edge) return { before: alongEdge, after: alongEdge }
+  return edge === 'start'
+    ? { before: outward, after: inward }
+    : { before: inward, after: outward }
+}
+
+interface FrameOnScreen extends Size2D {
+  padding: number
 }
 
 interface HandleHitArea extends Size2D {
   anchor: Point2D
 }
 
-/** A handle's hit area around `anchor`, its point on the frame edge. It reaches into the frame no further than the on-screen `padding` between the frame and the nodes inside it. */
+/** A handle's hit area around `anchor`, its point on the frame edge. A corner's is a square; a side's runs the length of its edge between the corners. Neither reaches into the frame further than the on-screen `padding` between the frame and the nodes inside it. */
 export function hitAreaOf(
   { edges }: ResizeHandle,
-  padding: number
+  { width, height, padding }: FrameOnScreen
 ): HandleHitArea {
-  const inward = Math.min(HIT_REACH, padding)
-  const x = reachAlong(edges.x, inward)
-  const y = reachAlong(edges.y, inward)
+  const cornerInward = Math.min(CORNER_REACH, padding)
+  const outward = edges.x && edges.y ? CORNER_REACH : SIDE_REACH
+  const inward = Math.min(outward, padding)
+  const x = reachAcross(edges.x, outward, inward, width / 2 - cornerInward)
+  const y = reachAcross(edges.y, outward, inward, height / 2 - cornerInward)
   return {
     anchor: { x: x.before, y: y.before },
     width: x.before + x.after,

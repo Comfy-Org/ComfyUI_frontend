@@ -114,7 +114,7 @@ const handles = computed(() => {
   const box = frame.value
   if (!box) return []
   return resizeHandlesFor(box).map((handle) => {
-    const { anchor, width, height } = hitAreaOf(handle, box.padding)
+    const { anchor, width, height } = hitAreaOf(handle, box)
     return {
       ...handle,
       hitAreaStyle: {
