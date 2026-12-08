@@ -493,6 +493,7 @@ import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
 import RunningBuildLink from './RunningBuildLink.vue'
+import { useBuildInstall } from './useBuildInstall'
 import { useRunningBuild } from './useRunningBuild'
 import {
   useBootBuildName,
@@ -706,6 +707,11 @@ const buildFixesAllSetup = computed(
     )
 )
 
+const { installsModelsInFrame } = useBuildInstall(
+  missingPackGroups,
+  missingModelGroups
+)
+
 const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
 const offersCustomDeployment = computed(
   () =>
@@ -855,6 +861,18 @@ watch(selectionEmphasisSignature, () => {
 })
 
 function setupDescription(): string {
+  if (buildFixesAllSetup.value && installsModelsInFrame.value)
+    return bootBuildName.value
+      ? t(
+          'rightSidePanel.addModelsToBuild',
+          { build: bootBuildName.value },
+          { escapeParameter: false }
+        )
+      : t(
+          'rightSidePanel.addModelsToDeploymentBuild',
+          { deployment: bootDeploymentLabel.value },
+          { escapeParameter: false }
+        )
   if (buildFixesAllSetup.value && bootBuildName.value)
     return t(
       'rightSidePanel.addToBuild',

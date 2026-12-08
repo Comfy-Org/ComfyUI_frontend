@@ -479,6 +479,14 @@ export type MessagePart =
   | PausedPart
   | PaywallPart
 
+export interface TurnWaitHint {
+  messageId?: string
+  reason: string
+  position: number
+  limit?: number
+  episode: number
+}
+
 export interface AssistantMessage {
   id: TurnId
   role: 'assistant'
@@ -486,7 +494,10 @@ export interface AssistantMessage {
   streaming: boolean
   thinking: boolean
   thinkingText?: string
+  waitHint?: TurnWaitHint
   creditsUsed?: number
+  /** The turn's workflow, as recorded on the server's history row. */
+  workflowId?: string
 }
 
 export function creditsFromChargeMicroUsd(
@@ -512,5 +523,11 @@ export function createAssistantMessage(id: TurnId): AssistantMessage {
 }
 
 export function snapshotMessage(message: AssistantMessage): AssistantMessage {
-  return { ...message, parts: message.parts.map((part) => ({ ...part })) }
+  return {
+    ...message,
+    parts: message.parts.map((part) => ({ ...part })),
+    ...(message.waitHint !== undefined && {
+      waitHint: { ...message.waitHint }
+    })
+  }
 }
