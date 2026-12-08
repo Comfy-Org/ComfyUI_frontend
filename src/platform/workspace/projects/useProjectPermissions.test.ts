@@ -1,0 +1,303 @@
+import type {
+  ListProjectsResponse,
+  ProjectPermissionLevel
+} from '@comfyorg/ingest-types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  frozenProject,
+  listProjectsAtLimit,
+  listProjectsByRole,
+  projectRoles
+} from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  satisfiesProjectPermission,
+  useProjectPermissions
+} from '@/platform/workspace/projects/useProjectPermissions'
+
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+
+function snapshotCapabilities(
+  can: ReturnType<typeof useProjectPermissions>['can']
+) {
+  return {
+    projectWrite: can('project', 'write'),
+    membersRead: can('project.members', 'read'),
+    membersWrite: can('project.members', 'write'),
+    deploymentsRead: can('project.deployments', 'read'),
+    deploymentsWrite: can('project.deployments', 'write'),
+    workflowWriteOwn: can('project.workflow', 'write_own'),
+    workflowWrite: can('project.workflow', 'write'),
+    queueWriteOwn: can('project.queue', 'write_own'),
+    queueWriteAll: can('project.queue', 'write_all'),
+    assetsWriteOwn: can('project.assets', 'write_own'),
+    assetsWriteAll: can('project.assets', 'write_all'),
+    usageReadOwn: can('project.usage', 'read_own'),
+    usageReadAll: can('project.usage', 'read_all')
+  }
+}
+
+async function loadAndSelect(
+  response: ListProjectsResponse,
+  projectId: string
+) {
+  vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+  const store = useProjectsStore()
+  await store.load()
+  store.select(projectId)
+  return store
+}
+
+beforeEach(() => {
+  setSelectedProjectId(undefined)
+})
+
+describe('satisfiesProjectPermission', () => {
+  it.for<
+    [
+      actual: ProjectPermissionLevel | undefined,
+      required: ProjectPermissionLevel,
+      expected: boolean
+    ]
+  >([
+    [undefined, 'read', false],
+    [undefined, 'read_own', false],
+    ['read', 'read', true],
+    ['read', 'read_own', true],
+    ['read', 'read_all', true],
+    ['read', 'write', false],
+    ['read', 'write_own', false],
+    ['write', 'read', true],
+    ['write', 'write', true],
+    ['write', 'write_own', true],
+    ['write', 'write_all', true],
+    ['read_own', 'read_own', true],
+    ['read_own', 'read_all', false],
+    ['read_own', 'read', false],
+    ['read_own', 'write_own', false],
+    ['read_all', 'read_own', true],
+    ['read_all', 'read_all', true],
+    ['read_all', 'read', true],
+    ['read_all', 'write_own', false],
+    ['read_all', 'write_all', false],
+    ['write_own', 'read_own', true],
+    ['write_own', 'write_own', true],
+    ['write_own', 'read_all', false],
+    ['write_own', 'write_all', false],
+    ['write_own', 'write', false],
+    ['write_all', 'read_own', true],
+    ['write_all', 'read_all', true],
+    ['write_all', 'write_own', true],
+    ['write_all', 'write_all', true],
+    ['write_all', 'write', true]
+  ])(
+    'satisfiesProjectPermission(%s, %s) === %s',
+    ([actual, required, expected]) => {
+      expect(satisfiesProjectPermission(actual, required)).toBe(expected)
+    }
+  )
+})
+
+describe('useProjectPermissions by role in a non-default project', () => {
+  const adminExpectation = {
+    projectWrite: true,
+    membersRead: true,
+    membersWrite: true,
+    deploymentsRead: true,
+    deploymentsWrite: true,
+    workflowWriteOwn: true,
+    workflowWrite: true,
+    queueWriteOwn: true,
+    queueWriteAll: true,
+    assetsWriteOwn: true,
+    assetsWriteAll: true,
+    usageReadOwn: true,
+    usageReadAll: true
+  }
+
+  it.for([
+    [
+      'viewer',
+      listProjectsByRole.viewer,
+      {
+        projectWrite: false,
+        membersRead: true,
+        membersWrite: false,
+        deploymentsRead: true,
+        deploymentsWrite: false,
+        workflowWriteOwn: false,
+        workflowWrite: false,
+        queueWriteOwn: false,
+        queueWriteAll: false,
+        assetsWriteOwn: false,
+        assetsWriteAll: false,
+        usageReadOwn: true,
+        usageReadAll: false
+      }
+    ],
+    [
+      'editor',
+      listProjectsByRole.editor,
+      {
+        projectWrite: false,
+        membersRead: true,
+        membersWrite: false,
+        deploymentsRead: true,
+        deploymentsWrite: true,
+        workflowWriteOwn: true,
+        workflowWrite: true,
+        queueWriteOwn: true,
+        queueWriteAll: false,
+        assetsWriteOwn: true,
+        assetsWriteAll: false,
+        usageReadOwn: true,
+        usageReadAll: false
+      }
+    ],
+    ['project_admin', listProjectsByRole.projectAdmin, adminExpectation],
+    ['workspace_admin', listProjectsByRole.workspaceAdmin, adminExpectation],
+    ['owner', listProjectsByRole.owner, adminExpectation]
+  ] as const)(
+    'matches server permissions for %s',
+    async ([, response, expected]) => {
+      await loadAndSelect(response, 'proj-studio')
+      const { can } = useProjectPermissions()
+
+      expect(snapshotCapabilities(can)).toEqual(expected)
+    }
+  )
+})
+
+describe('useProjectPermissions in default, frozen, and projects-off states', () => {
+  const defaultProjectExpectation = {
+    projectWrite: false,
+    membersRead: true,
+    membersWrite: false,
+    deploymentsRead: true,
+    deploymentsWrite: true,
+    workflowWriteOwn: true,
+    workflowWrite: false,
+    queueWriteOwn: true,
+    queueWriteAll: false,
+    assetsWriteOwn: true,
+    assetsWriteAll: false,
+    usageReadOwn: true,
+    usageReadAll: false
+  }
+
+  it.for([
+    ['viewer', listProjectsByRole.viewer],
+    ['editor', listProjectsByRole.editor],
+    ['project_admin', listProjectsByRole.projectAdmin],
+    ['workspace_admin', listProjectsByRole.workspaceAdmin],
+    ['owner', listProjectsByRole.owner]
+  ] as const)(
+    'keeps default-project permissions identical for %s (including read_own usage)',
+    async ([, response]) => {
+      await loadAndSelect(response, 'proj-default')
+      const { can } = useProjectPermissions()
+
+      expect(snapshotCapabilities(can)).toEqual(defaultProjectExpectation)
+    }
+  )
+
+  it('denies all writes while keeping reads on a frozen project', async () => {
+    await loadAndSelect(listProjectsAtLimit, frozenProject.id)
+    const { can } = useProjectPermissions()
+
+    expect(snapshotCapabilities(can)).toEqual({
+      projectWrite: false,
+      membersRead: true,
+      membersWrite: false,
+      deploymentsRead: true,
+      deploymentsWrite: false,
+      workflowWriteOwn: false,
+      workflowWrite: false,
+      queueWriteOwn: false,
+      queueWriteAll: false,
+      assetsWriteOwn: false,
+      assetsWriteAll: false,
+      usageReadOwn: true,
+      usageReadAll: true
+    })
+  })
+
+  it('returns true for every check when projects are unavailable', async () => {
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('off', 403, 'projects_not_available')
+    )
+    const store = useProjectsStore()
+    await store.load()
+    const { permissions, can } = useProjectPermissions()
+
+    expect(permissions.value).toBeUndefined()
+    expect(snapshotCapabilities(can)).toEqual({
+      projectWrite: true,
+      membersRead: true,
+      membersWrite: true,
+      deploymentsRead: true,
+      deploymentsWrite: true,
+      workflowWriteOwn: true,
+      workflowWrite: true,
+      queueWriteOwn: true,
+      queueWriteAll: true,
+      assetsWriteOwn: true,
+      assetsWriteAll: true,
+      usageReadOwn: true,
+      usageReadAll: true
+    })
+  })
+
+  it('updates reactively when the selected project changes', async () => {
+    const store = await loadAndSelect(listProjectsByRole.viewer, 'proj-default')
+    const { can } = useProjectPermissions()
+
+    expect(can('project.queue', 'write_own')).toBe(true)
+    expect(can('project.workflow', 'write_own')).toBe(true)
+    expect(can('project.assets', 'write_own')).toBe(true)
+
+    store.select('proj-studio')
+
+    expect(can('project.queue', 'write_own')).toBe(false)
+    expect(can('project.workflow', 'write_own')).toBe(false)
+    expect(can('project.assets', 'write_own')).toBe(false)
+
+    store.select('proj-default')
+
+    expect(can('project.queue', 'write_own')).toBe(true)
+    expect(can('project.workflow', 'write_own')).toBe(true)
+    expect(can('project.assets', 'write_own')).toBe(true)
+  })
+
+  it('reads permissions as received rather than deriving from my_role', async () => {
+    const studio = listProjectsByRole.owner.projects[1]
+    const response: ListProjectsResponse = {
+      ...listProjectsByRole.owner,
+      projects: [
+        listProjectsByRole.owner.projects[0],
+        {
+          ...studio,
+          my_role: projectRoles.admin,
+          permissions: {
+            project: 'read',
+            'project.queue': 'read_own',
+            'project.workflow': 'read',
+            'project.assets': 'read_own'
+          }
+        }
+      ]
+    }
+    await loadAndSelect(response, 'proj-studio')
+    const { can } = useProjectPermissions()
+
+    expect(can('project', 'write')).toBe(false)
+    expect(can('project.queue', 'write_own')).toBe(false)
+    expect(can('project.workflow', 'write_own')).toBe(false)
+    expect(can('project.assets', 'write_own')).toBe(false)
+    expect(can('project.members', 'read')).toBe(false)
+  })
+})

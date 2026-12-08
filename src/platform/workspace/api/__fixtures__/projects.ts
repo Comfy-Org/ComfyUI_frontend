@@ -17,6 +17,26 @@ const WORKSPACE_ID = 'workspace-1'
 
 export { projectRoles }
 
+const viewerPermissions = {
+  project: 'read',
+  'project.assets': 'read_own',
+  'project.deployments': 'read',
+  'project.members': 'read',
+  'project.queue': 'read_own',
+  'project.usage': 'read_own',
+  'project.workflow': 'read'
+} as const satisfies ProjectPermissions
+
+const editorPermissions = {
+  project: 'read',
+  'project.assets': 'write_own',
+  'project.deployments': 'write',
+  'project.members': 'read',
+  'project.queue': 'write_own',
+  'project.usage': 'read_own',
+  'project.workflow': 'write'
+} as const satisfies ProjectPermissions
+
 const runnerPermissions = {
   project: 'read',
   'project.assets': 'write_own',
@@ -99,21 +119,30 @@ const quotaAtLimit: ProjectQuota = {
   denied_reasons: { can_create: 'limit_reached' }
 }
 
-function defaultProject(from: ProjectPermissions): Project {
+function defaultProject(): Project {
   return project(
     'proj-default',
     'Default',
     {
-      ...from,
       project: 'read',
-      'project.workflow': 'write_own',
-      ...(from['project.members'] === 'write'
-        ? { 'project.members': 'read' }
-        : {})
+      'project.assets': 'write_own',
+      'project.deployments': 'write',
+      'project.members': 'read',
+      'project.queue': 'write_own',
+      'project.usage': 'read_own',
+      'project.workflow': 'write_own'
     },
     { is_default: true }
   )
 }
+
+const projectAsViewer = project('proj-studio', 'Studio', viewerPermissions, {
+  my_role: projectRoles.viewer
+})
+
+const projectAsEditor = project('proj-studio', 'Studio', editorPermissions, {
+  my_role: projectRoles.editor
+})
 
 const projectAsRunner = project('proj-studio', 'Studio', runnerPermissions, {
   my_role: projectRoles.viewer
@@ -203,13 +232,15 @@ const quotaMemberCannotCreate: ProjectQuota = {
 
 function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
   return {
-    projects: [defaultProject(viewed.permissions), viewed],
+    projects: [defaultProject(), viewed],
     projects_in_use: true,
     quota
   }
 }
 
 export const listProjectsByRole = {
+  viewer: listFor(projectAsViewer, quotaMemberCannotCreate),
+  editor: listFor(projectAsEditor, quotaMemberCannotCreate),
   runner: listFor(projectAsRunner, quotaMemberCannotCreate),
   builder: listFor(projectAsBuilder, quotaMemberCannotCreate),
   projectAdmin: listFor(projectAsProjectAdmin, quotaMemberCannotCreate),
@@ -218,7 +249,7 @@ export const listProjectsByRole = {
 } as const
 
 export const listProjectsAtLimit: ListProjectsResponse = {
-  projects: [defaultProject(adminPermissions), projectAsOwner, frozenProject],
+  projects: [defaultProject(), projectAsOwner, frozenProject],
   projects_in_use: true,
   quota: quotaAtLimit
 }
