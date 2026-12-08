@@ -815,7 +815,8 @@
     "Vertical": "Vertical",
     "new": "new",
     "deprecated": "deprecated",
-    "Extensions": "Extensions"
+    "Extensions": "Extensions",
+    "Repair": "Repair"
   },
   "icon": {
     "bookmark": "Bookmark",
@@ -5782,6 +5783,25 @@
       "replacementInstruction": "Install these nodes to run this workflow, or replace them with installed alternatives. Missing nodes are highlighted in red on the canvas."
     }
   },
+  "rerouteConversion": {
+    "title": "Reroute nodes",
+    "convertSelected": "Convert to Link Reroute | Convert {count} Reroute Nodes to Link Reroutes",
+    "convertAll": "Convert All Reroute Nodes to Link Reroutes",
+    "converted": "Converted {count} Reroute node to a link reroute | Converted {count} Reroute nodes to link reroutes",
+    "leftUnchanged": "Left {count} Reroute node unchanged: {reasons} | Left {count} Reroute nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has an unconnected link reroute",
+      "noInput": "no input connection",
+      "noOutput": "no output connection",
+      "cycle": "part of a loop",
+      "subgraphInput": "fed by a subgraph input",
+      "virtualSource": "fed by a frontend-only node",
+      "typeMismatch": "downstream input type does not match",
+      "failed": "could not be converted"
+    }
+  },
   "nodeReplacement": {
     "quickFixAvailable": "Quick Fix Available",
     "installationRequired": "Installation Required",
@@ -5802,13 +5822,20 @@
     "replaceWarning": "This will permanently modify the workflow. Save a copy first if unsure.",
     "willBeReplacedBy": "This node will be replaced by:",
     "replaceNode": "Replace Node",
+    "replaceWithCoreEquivalent": "Replace with Core Equivalent",
+    "replaceSelectedWithCoreEquivalents": "Replace Eligible Selection with Core Nodes",
+    "useCompatibleReplacement": "Use Compatible Replacement | Use Compatible Replacements for {count} Nodes",
+    "useOriginalNode": "Use Original Node | Restore {count} Original Nodes",
     "replaceAll": "Replace All",
     "unknownNode": "Unknown",
     "replaceAllWarning": "Replaces all available nodes in this group.",
     "swapNodesTitle": "Swap Nodes",
     "deprecatedNodesTitle": "Deprecated Nodes",
     "deprecatedNodesMessage": "These nodes still run, but have newer replacements. Replacing them updates the workflow.",
-    "deprecatedNodesLabel": "Deprecated nodes can be replaced"
+    "deprecatedNodesLabel": "Deprecated nodes can be replaced",
+    "compatibilityOfferTitle": "Compatible Replacements",
+    "compatibilityOfferMessage": "Some nodes in this workflow are incompatible with the latest version of ComfyUI. Would you like to use Comfy compatible replacement nodes until the pack author provides an update?",
+    "compatibilityOfferLabel": "Compatible replacements are available"
   },
   "rightSidePanel": {
     "togglePanel": "Toggle properties panel",
@@ -6559,7 +6586,9 @@
     "hideDevOnly": "Hide Dev-Only Nodes",
     "hideDevOnlyDescription": "Hides nodes marked as dev-only unless dev mode is enabled",
     "hideSubgraph": "Hide Subgraph Nodes",
-    "hideSubgraphDescription": "Temporarily hides subgraph nodes from node library and search"
+    "hideSubgraphDescription": "Temporarily hides subgraph nodes from node library and search",
+    "hideRerouteNode": "Hide Reroute Node",
+    "hideRerouteNodeDescription": "Hides the Reroute node when link reroutes are preferred"
   },
   "secrets": {
     "title": "API Keys & Secrets",

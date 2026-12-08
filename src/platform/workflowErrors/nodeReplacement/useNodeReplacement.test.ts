@@ -1,11 +1,21 @@
 import { fromPartial, fromAny } from '@total-typescript/shoehorn'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { st, t } from '@/i18n'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import {
   canTransferReplacementOwnership,
@@ -28,6 +38,11 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { applyTextReplacements } from '@/utils/searchAndReplace'
 import type { UUID } from '@/utils/uuid'
 import type { MissingNodeType, NodeReplacement } from './types'
 
@@ -41,14 +56,13 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { rootGraph: null }
 }))
 
-vi.mock(import('@/utils/graphTraversalUtil'), () => ({
-  collectAllNodes: vi.fn()
-}))
+vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
 
 import { app } from '@/scripts/app'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from './nodeReplacementStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useNodeReplacement } from './useNodeReplacement'
 
@@ -283,7 +297,375 @@ function seedMissingNodeTypes(types: MissingNodeType[]): void {
   useMissingNodesErrorStore().setMissingNodeTypes(types)
 }
 
+function registerStringFixture(type: string, module: string, widget: string) {
+  class StringNode extends LGraphNode {
+    static override nodeData = new ComfyNodeDefImpl({
+      name: type,
+      display_name: type,
+      description: '',
+      category: 'utils',
+      python_module: module,
+      input: { required: { [widget]: ['STRING', {}] } },
+      output: ['STRING'],
+      output_is_list: [false],
+      output_name: ['STRING'],
+      output_node: false
+    })
+
+    constructor() {
+      super(type, type)
+      this.serialize_widgets = true
+      this.addWidget('text', widget, '', () => {})
+      this.addOutput('STRING', 'STRING')
+    }
+  }
+  LiteGraph.registered_node_types[type] = StringNode
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[type]
+  })
+  return StringNode
+}
+
 describe('useNodeReplacement', () => {
+  it.for([
+    { readOnly: false, type: 'PrimitiveString', widget: 'value' },
+    { readOnly: true, type: 'JWString', widget: 'text' }
+  ])(
+    'preserves the installed node value and link when readOnly is $readOnly',
+    ({ readOnly, type, widget }) => {
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      const SourceNode = registerStringFixture(
+        'JWString',
+        'custom_nodes.comfyui-various',
+        'text'
+      )
+      const TargetNode = registerStringFixture(
+        'PrimitiveString',
+        'comfy_extras.nodes_primitive',
+        'value'
+      )
+      const graph = createReplacementGraph()
+      const previousCanvas = app.canvas
+      Object.assign(app, {
+        canvas: { graph, state: { readOnly }, selectedItems: new Set() }
+      })
+      onTestFinished(() => {
+        Object.assign(app, { canvas: previousCanvas })
+      })
+      const source = new SourceNode()
+      const savedWidget = source.widgets?.[0]
+      assert.exists(savedWidget)
+      savedWidget.value = '  keep me  '
+      graph.add(source)
+      const consumer = new LGraphNode('Consumer')
+      consumer.addInput('text', 'STRING')
+      graph.add(consumer)
+      const link = source.connect(0, consumer, 0)
+      assert.exists(link)
+      vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+      useNodeReplacement().replaceInstalledNodes([source])
+
+      expect(graph.getNodeById(source.id)?.serialize()).toMatchObject({
+        type,
+        widgets_values_named: { [widget]: '  keep me  ' }
+      })
+      expect(inputLink(graph, consumer.id, 0)).toBe(link)
+    }
+  )
+
+  it('replaces two eligible installed nodes and leaves an ineligible node alone', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const SourceNode = registerStringFixture(
+      'JWString',
+      'custom_nodes.comfyui-various',
+      'text'
+    )
+    const TargetNode = registerStringFixture(
+      'PrimitiveString',
+      'comfy_extras.nodes_primitive',
+      'value'
+    )
+    const graph = createReplacementGraph()
+    const previousCanvas = app.canvas
+    Object.assign(app, {
+      canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
+    })
+    onTestFinished(() => {
+      Object.assign(app, { canvas: previousCanvas })
+    })
+    const first = new SourceNode()
+    const second = new SourceNode()
+    const other = new LGraphNode('Other')
+    graph.add(first)
+    graph.add(other)
+    graph.add(second)
+    vi.mocked(LiteGraph.createNode).mockImplementation(() => new TargetNode())
+
+    useNodeReplacement().replaceInstalledNodes([first, other, second])
+
+    expect(graph.getNodeById(first.id)?.type).toBe('PrimitiveString')
+    expect(graph.getNodeById(second.id)?.type).toBe('PrimitiveString')
+    expect(graph.getNodeById(other.id)).toBe(other)
+  })
+
+  describe('pack swaps', () => {
+    function setUpCompatibilitySwap(
+      prepare: (nodes: {
+        source: LGraphNode
+        target: LGraphNode
+      }) => void = () => {}
+    ) {
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const SourceNode = registerStringFixture(
+        'mxSlider',
+        'custom_nodes.ComfyUI-mxToolkit',
+        'value'
+      )
+      const TargetNode = registerStringFixture(
+        'mxSlider (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes',
+        'value'
+      )
+      const store = useNodeReplacementStore()
+      store.replacements = {
+        mxSlider: [
+          {
+            new_node_id: 'mxSlider (Compat)',
+            old_node_id: 'mxSlider',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null,
+            old_pack: 'comfyui-mxtoolkit',
+            kind: 'compatibility'
+          }
+        ]
+      }
+      const graph = createReplacementGraph()
+      const previousCanvas = app.canvas
+      Object.assign(app, {
+        canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
+      })
+      onTestFinished(() => {
+        Object.assign(app, { canvas: previousCanvas })
+      })
+      const source = new SourceNode()
+      const target = new TargetNode()
+      prepare({ source, target })
+      graph.add(source)
+      vi.mocked(LiteGraph.createNode).mockReturnValue(target)
+      function swap() {
+        return useNodeReplacement().replaceInstalledNodes([source], (node) =>
+          store.getInstalledPackSwap(node, 'compatibility')
+        )
+      }
+      return { graph, source, swap }
+    }
+
+    function addConsumer(graph: LGraph) {
+      const consumer = new LGraphNode('Consumer')
+      consumer.addInput('value', 'STRING')
+      graph.add(consumer)
+      return consumer
+    }
+
+    it('keeps the value and link, and replaces the original pack identity with the stand-in’s own', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(
+        ({ source, target }) => {
+          source.widgets![0].value = '0.25'
+          Object.assign(source.properties, {
+            cnr_id: 'comfyui-mxtoolkit',
+            aux_id: 'Smirnov75/ComfyUI-mxToolkit',
+            ver: '0.9.92'
+          })
+          target.properties.cnr_id = 'comfycompatibilitynodes'
+        }
+      )
+      const consumer = addConsumer(graph)
+      const link = source.connect(0, consumer, 0)
+      assert.exists(link)
+
+      swap()
+
+      const swapped = graph.getNodeById(source.id)?.serialize()
+      expect(swapped).toMatchObject({
+        type: 'mxSlider (Compat)',
+        widgets_values_named: { value: '0.25' }
+      })
+      expect(swapped?.properties).toEqual({ cnr_id: 'comfycompatibilitynodes' })
+      expect(inputLink(graph, consumer.id, 0)).toBe(link)
+    })
+
+    it('swaps a node inside a subgraph placed twice, keeping its link', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap()
+      graph.remove(source)
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.add(createTestSubgraphNode(subgraph))
+      graph.add(createTestSubgraphNode(subgraph))
+      subgraph.add(source)
+      const consumer = addConsumer(subgraph)
+      const link = source.connect(0, consumer, 0)
+      assert.exists(link)
+      Object.assign(app.canvas, { graph: subgraph })
+
+      swap()
+
+      expect(subgraph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(inputLink(subgraph, consumer.id, 0)).toBe(link)
+    })
+
+    it('makes the swap one undo step', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap()
+      const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
+      assert.exists(changeTracker)
+      vi.mocked(changeTracker.afterChange).mockImplementation(() => {
+        expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      })
+
+      swap()
+
+      expect(changeTracker.beforeChange).toHaveBeenCalledOnce()
+      expect(changeTracker.afterChange).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the node name that filename patterns refer to', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ source }) => {
+        source.widgets![0].value = '0.25'
+        source.title = 'Slider'
+        source.properties['Node name for S&R'] = 'mxSlider'
+      })
+
+      swap()
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(applyTextReplacements(graph, '%mxSlider.value%')).toBe('0.25')
+    })
+
+    it('runs the stand-in onAdded, as adding a node does', () => {
+      const added: LGraphNode[] = []
+      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onAdded = function () {
+          added.push(this)
+        }
+      })
+      swap()
+      const swapped = graph.getNodeById(source.id)
+      expect(swapped?.type).toBe('mxSlider (Compat)')
+      expect(added).toEqual([swapped])
+    })
+
+    it('swaps the nodes of the graph it is given while the canvas shows another', () => {
+      const { graph, source } = setUpCompatibilitySwap()
+      Object.assign(app.canvas, { graph: new LGraph() })
+
+      useNodeReplacement().replaceInstalledNodes(
+        [source],
+        (node) =>
+          useNodeReplacementStore().getInstalledPackSwap(node, 'compatibility'),
+        graph
+      )
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+    })
+
+    it('keeps a link on the second of two outputs that share a name', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(
+        ({ source, target }) => {
+          source.addOutput('STRING', 'STRING')
+          target.addOutput('STRING', 'STRING')
+        }
+      )
+      const consumer = addConsumer(graph)
+      const link = source.connect(1, consumer, 0)
+      assert.exists(link)
+
+      swap()
+
+      const swapped = graph.getNodeById(source.id)
+      expect(swapped?.type).toBe('mxSlider (Compat)')
+      expect(inputLink(graph, consumer.id, 0)?.origin_slot).toBe(1)
+      expect(outputLinks(graph, source.id, 1)).toEqual([link])
+      expect(outputLinks(graph, source.id, 0)).toEqual([])
+    })
+
+    it('refuses a swap that would drop a link on a slot the stand-in lacks', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ source }) => {
+        source.addInput('extra', 'STRING')
+      })
+      const upstream = new LGraphNode('Upstream')
+      upstream.addOutput('STRING', 'STRING')
+      graph.add(upstream)
+      const link = upstream.connect(0, source, 'extra')
+      assert.exists(link)
+
+      swap()
+
+      expect(graph.getNodeById(source.id)).toBe(source)
+      expect(graph.links.get(link.id)).toBe(link)
+      expect(useToast().error).toHaveBeenCalled()
+    })
+  })
+
+  it('keeps the other pack’s missing-node warning when its node type is the same', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    const TargetNode = registerStringFixture(
+      'PrimitiveString',
+      'comfy_extras.nodes_primitive',
+      'value'
+    )
+    const graph = createReplacementGraph()
+    const known = new LGraphNode('JWString', 'JWString')
+    known.addOutput('STRING', 'STRING')
+    known.properties.aux_id = 'jameswalker55/comfyui-various'
+    graph.add(known)
+    markPlaceholder(known)
+    assert.exists(known.last_serialization)
+    known.last_serialization.widgets_values = ['known value']
+    const other = new LGraphNode('JWString', 'JWString')
+    other.addOutput('STRING', 'STRING')
+    other.properties.aux_id = 'other-pack'
+    graph.add(other)
+    markPlaceholder(other)
+    assert.exists(other.last_serialization)
+    other.last_serialization.widgets_values = ['other value']
+    vi.mocked(collectAllNodes).mockReturnValue([other, known])
+
+    const replacement = useNodeReplacementStore().getMissingNodeReplacement(
+      known.last_serialization
+    )
+    assert.exists(replacement)
+    const knownWarning = {
+      type: 'JWString',
+      nodeId: String(known.id),
+      isReplaceable: true,
+      replacement
+    }
+    const otherWarning = {
+      type: 'JWString',
+      nodeId: String(other.id),
+      cnrId: 'other-pack'
+    }
+    seedMissingNodeTypes([otherWarning, knownWarning])
+    vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+    useNodeReplacement().replaceAllGroups([
+      { type: 'JWString', nodeTypes: [otherWarning, knownWarning] }
+    ])
+
+    expect(graph.getNodeById(known.id)?.serialize()).toMatchObject({
+      type: 'PrimitiveString',
+      widgets_values_named: { value: 'known value' }
+    })
+    expect(graph.getNodeById(other.id)).toBe(other)
+    expect(getActiveWorkflowMock().pendingWarnings?.missingNodeTypes).toEqual([
+      otherWarning
+    ])
+    expect(
+      useMissingNodesErrorStore().visibleMissingNodesError?.nodeTypes
+    ).toEqual([otherWarning])
+  })
+
   describe('replaceNodesInPlace', () => {
     it('should return empty array when no placeholders exist', () => {
       const graph = createMockGraph([])

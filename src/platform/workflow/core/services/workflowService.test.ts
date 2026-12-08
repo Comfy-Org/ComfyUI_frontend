@@ -46,6 +46,7 @@ import {
   useWorkflowService
 } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -412,6 +413,28 @@ describe('useWorkflowService', () => {
         useMissingNodesErrorStore().surfaceMissingNodes
       ).toHaveBeenCalledWith(['CustomNode1'])
       expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
+    })
+
+    it('lists compatible replacements without opening the Issues panel when loading silently', () => {
+      const offer = useCompatibilityOfferStore()
+      const rescan = vi.spyOn(offer, 'rescan').mockReturnValue()
+      const offerOnLoad = vi.spyOn(offer, 'offer')
+
+      useWorkflowService().showPendingWarnings(createWorkflow(null), {
+        silent: true
+      })
+
+      expect(rescan).toHaveBeenCalledWith(app.rootGraph)
+      expect(offerOnLoad).not.toHaveBeenCalled()
+    })
+
+    it('offers compatible replacements when a workflow loads visibly', () => {
+      const offer = vi.spyOn(useCompatibilityOfferStore(), 'offer')
+      const workflow = createWorkflow(null)
+
+      useWorkflowService().showPendingWarnings(workflow)
+
+      expect(offer).toHaveBeenCalledExactlyOnceWith(workflow, app.rootGraph)
     })
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {

@@ -4,6 +4,7 @@ import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
 import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -75,6 +76,8 @@ import {
   createTestDragAndScale,
   setCanvasVisible
 } from '@/utils/__tests__/canvasTestUtils'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
@@ -7745,6 +7748,90 @@ describe('ComfyApp', () => {
           replacement: resizeReplacement
         }
       ])
+    })
+
+    it('reveals compatible replacements that arrive after the workflow loaded, once', async () => {
+      for (const key of [
+        'Comfy.NodeReplacement.Enabled',
+        'Comfy.VueNodes.Enabled',
+        'Comfy.RightSidePanel.ShowErrorsTab'
+      ] as const)
+        useSettingStore().settingValues[key] = true
+      const slider = (name: string, python_module: string) =>
+        class extends LGraphNode {
+          static override nodeData = new ComfyNodeDefImpl({
+            name,
+            display_name: name,
+            description: '',
+            category: 'utils',
+            python_module,
+            input: { required: { value: ['FLOAT', {}] } },
+            output: ['FLOAT'],
+            output_is_list: [false],
+            output_name: ['FLOAT'],
+            output_node: false
+          })
+        }
+      const classes = {
+        mxSlider: slider('mxSlider', 'custom_nodes.ComfyUI-mxToolkit'),
+        'mxSlider (Compat)': slider(
+          'mxSlider (Compat)',
+          'custom_nodes.ComfyCompatibilityNodes'
+        )
+      }
+      Object.assign(LiteGraph.registered_node_types, classes)
+      onTestFinished(() => {
+        for (const name of Object.keys(classes))
+          delete LiteGraph.registered_node_types[name]
+      })
+      const graph = new LGraph()
+      graph.add(new classes.mxSlider('mxSlider', 'mxSlider'))
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/loaded.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      useWorkflowStore().activeWorkflow = workflow
+      const offer = useCompatibilityOfferStore()
+      const reveals = useErrorsTabRequestStore()
+      offer.offer(workflow, graph)
+      const replacementStore = useNodeReplacementStore()
+      vi.spyOn(replacementStore, 'load').mockImplementation(async () => {
+        replacementStore.replacements = {
+          mxSlider: [
+            {
+              new_node_id: 'mxSlider (Compat)',
+              old_node_id: 'mxSlider',
+              old_widget_ids: null,
+              input_mapping: null,
+              output_mapping: null,
+              old_pack: 'comfyui-mxtoolkit',
+              kind: 'compatibility'
+            }
+          ]
+        }
+      })
+      vi.spyOn(api, 'init').mockResolvedValue()
+      const addEventListener = vi.spyOn(api, 'addEventListener')
+      Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
+      const listeners = [...addEventListener.mock.calls]
+      onTestFinished(() => {
+        for (const [event, listener] of listeners)
+          api.removeEventListener(event, listener)
+      })
+      const featureFlagsHandler = listeners.find(
+        ([event]) => event === 'feature_flags'
+      )?.[1] as EventListener | undefined
+
+      expect(reveals.revealRequests).toBe(0)
+      await featureFlagsHandler?.(new CustomEvent('feature_flags'))
+      expect(reveals.revealRequests).toBe(1)
+      await featureFlagsHandler?.(new CustomEvent('feature_flags'))
+      expect(reveals.revealRequests).toBe(1)
+      expect(offer.nodes).toHaveLength(1)
     })
   })
 

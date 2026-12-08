@@ -1,7 +1,19 @@
-import type { NodeReplacementResponse } from './types'
+import type { NodeReplacement, NodeReplacementResponse } from './types'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
@@ -29,6 +41,42 @@ function createStore(settingEnabled = true, serverFeatureEnabled = true) {
   return useNodeReplacementStore()
 }
 
+function installBooleanFixture(source: string, target: string) {
+  const booleanDef = (name: string, python_module: string) =>
+    new ComfyNodeDefImpl({
+      name,
+      display_name: name,
+      description: '',
+      category: 'utils',
+      python_module,
+      input: {},
+      output: ['BOOLEAN'],
+      output_is_list: [false],
+      output_name: ['BOOLEAN'],
+      output_node: false
+    })
+  class SourceNode extends LGraphNode {
+    static override nodeData = booleanDef('BooleanBasic', source)
+
+    constructor() {
+      super('BooleanBasic')
+      this.serialize_widgets = true
+      this.addOutput('BOOLEAN', 'BOOLEAN')
+      this.addWidget('toggle', 'boolean', false, () => {})
+    }
+  }
+  class TargetNode extends LGraphNode {
+    static override nodeData = booleanDef('PrimitiveBoolean', target)
+  }
+  LiteGraph.registerNodeType('BooleanBasic', SourceNode)
+  LiteGraph.registerNodeType('PrimitiveBoolean', TargetNode)
+  const node = LiteGraph.createNode('BooleanBasic')
+  assert.exists(node)
+  new LGraph().add(node)
+  node.properties.cnr_id = 'controlaltai-nodes'
+  return node
+}
+
 describe('useNodeReplacementStore', () => {
   let store: ReturnType<typeof useNodeReplacementStore>
 
@@ -39,6 +87,83 @@ describe('useNodeReplacementStore', () => {
   it('should initialize with empty replacements', () => {
     expect(store.replacements).toEqual({})
     expect(store.isLoaded).toBe(false)
+  })
+
+  it.for([
+    [
+      'custom_nodes.ControlAltAI-Nodes@1.0.0',
+      'comfy_extras.nodes_primitive',
+      true
+    ],
+    ['custom_nodes.lookalike', 'comfy_extras.nodes_primitive', false],
+    ['custom_nodes.ControlAltAI-Nodes', 'custom_nodes.lookalike', false]
+  ] as const)(
+    'offers installed swaps only for the expected live modules (%s, %s)',
+    ([source, target, eligible]) => {
+      const node = installBooleanFixture(source, target)
+      expect(store.getInstalledNodeReplacement(node)?.new_node_id).toBe(
+        eligible ? 'PrimitiveBoolean' : undefined
+      )
+    }
+  )
+
+  it('omits the replacement and reports a custom serializer failure', () => {
+    const node = installBooleanFixture(
+      'custom_nodes.ControlAltAI-Nodes',
+      'comfy_extras.nodes_primitive'
+    )
+    const error = new Error('Custom node serialization failed')
+    node.onSerialize = () => {
+      throw error
+    }
+
+    expect(store.getInstalledNodeReplacement(node)).toBeNull()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
+      surface: 'graph',
+      errorType: 'failure_serializing_installed_node_for_replacement'
+    })
+  })
+
+  it('offers a known missing-node rule without a server feature, but not for another pack', () => {
+    const store = createStore(true, false)
+    const node = {
+      type: 'BooleanBasic',
+      properties: { cnr_id: 'controlaltai-nodes' },
+      outputs: [{ type: 'BOOLEAN' }],
+      widgets_values_named: { boolean: false },
+      widgets_values: [true]
+    }
+    expect(store.getMissingNodeReplacement(node)).toBeNull()
+    LiteGraph.registerNodeType('PrimitiveBoolean', class extends LGraphNode {})
+    try {
+      expect(store.getMissingNodeReplacement(node)).toMatchObject({
+        new_node_id: 'PrimitiveBoolean',
+        input_mapping: [{ old_id: 'boolean', new_id: 'value' }]
+      })
+      expect(
+        store.getMissingNodeReplacement({
+          ...node,
+          properties: { cnr_id: 'other-pack' }
+        })
+      ).toBeNull()
+      expect(
+        store.getMissingNodeReplacement({
+          ...node,
+          outputs: [...node.outputs, { type: 'STRING' }]
+        })
+      ).toBeNull()
+      const server = {
+        old_node_id: node.type,
+        new_node_id: 'ServerBoolean',
+        old_widget_ids: null,
+        input_mapping: null,
+        output_mapping: null
+      }
+      store.replacements = { [node.type]: [server] }
+      expect(store.getMissingNodeReplacement(node)).toEqual(server)
+    } finally {
+      LiteGraph.unregisterNodeType('PrimitiveBoolean')
+    }
   })
 
   describe('getReplacementFor', () => {
@@ -85,6 +210,15 @@ describe('useNodeReplacementStore', () => {
 
       expect(result).toBeNull()
     })
+
+    it.for(['constructor', 'toString'])(
+      'should return null for a type named like an object method (%s)',
+      (nodeType) => {
+        store.replacements = {}
+
+        expect(store.getReplacementFor(nodeType)).toBeNull()
+      }
+    )
 
     it('should return null for empty replacement array', () => {
       store.replacements = {
@@ -244,6 +378,208 @@ describe('useNodeReplacementStore', () => {
       expect(fetchNodeReplacements).toHaveBeenCalledOnce()
     })
   })
+})
+
+function sliderDef(
+  name: string,
+  python_module: string,
+  {
+    max = 10,
+    output = ['FLOAT'],
+    output_is_list = [false],
+    output_name = ['FLOAT']
+  } = {}
+) {
+  return new ComfyNodeDefImpl({
+    name,
+    display_name: name,
+    description: '',
+    category: 'utils',
+    python_module,
+    input: { required: { value: ['FLOAT', { min: 0, max }] } },
+    output,
+    output_is_list,
+    output_name,
+    output_node: false
+  })
+}
+
+function compatTarget(options = {}) {
+  return sliderDef(
+    'mxSlider (Compat)',
+    'custom_nodes.ComfyCompatibilityNodes',
+    options
+  )
+}
+
+function installPackSwapFixture({
+  source = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
+  target = compatTarget(),
+  registerTarget = true
+} = {}) {
+  class SourceNode extends LGraphNode {
+    static override nodeData = source
+  }
+  class TargetNode extends LGraphNode {
+    static override nodeData = target
+  }
+  LiteGraph.registered_node_types[source.name] = SourceNode
+  if (registerTarget) LiteGraph.registered_node_types[target.name] = TargetNode
+  onTestFinished(() => {
+    delete LiteGraph.registered_node_types[source.name]
+    delete LiteGraph.registered_node_types[target.name]
+  })
+  const node = new SourceNode(source.name, source.name)
+  new LGraph().add(node)
+  return node
+}
+
+const compatibility: NodeReplacement = {
+  new_node_id: 'mxSlider (Compat)',
+  old_node_id: 'mxSlider',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'comfyui-mxtoolkit',
+  kind: 'compatibility'
+}
+
+const deprecated: NodeReplacement = {
+  ...compatibility,
+  new_node_id: 'PrimitiveFloat',
+  old_pack: null,
+  kind: 'deprecated'
+}
+
+describe('pack swaps', () => {
+  let store: ReturnType<typeof useNodeReplacementStore>
+
+  beforeEach(() => {
+    store = createStore()
+    store.replacements = { mxSlider: [compatibility] }
+  })
+
+  it('offers the compatible replacement for the installed pack’s node on Nodes 2.0', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    expect(
+      store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
+    ).toEqual(compatibility)
+  })
+
+  it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+    const restore: NodeReplacement = {
+      ...compatibility,
+      new_node_id: 'mxSlider',
+      old_node_id: 'mxSlider (Compat)',
+      old_pack: 'comfycompatibilitynodes',
+      kind: 'restore'
+    }
+    store.replacements = { 'mxSlider (Compat)': [restore] }
+    const swapped = installPackSwapFixture({
+      source: sliderDef(
+        'mxSlider (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes'
+      ),
+      target: sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+    })
+    expect(store.getInstalledPackSwap(swapped, 'compatibility')).toBeNull()
+    expect(store.getInstalledPackSwap(swapped, 'restore')).toEqual(restore)
+  })
+
+  it.for([
+    {
+      case: 'the node comes from another pack',
+      source: sliderDef('mxSlider', 'custom_nodes.lookalike')
+    },
+    {
+      case: 'the node is a core node and the entry names no pack',
+      source: sliderDef('mxSlider', 'comfy_extras.nodes_slider'),
+      entry: { ...compatibility, old_pack: undefined }
+    },
+    {
+      case: 'the entry names no pack',
+      entry: { ...compatibility, old_pack: undefined }
+    },
+    { case: 'the entry is for the other direction', kind: 'restore' as const },
+    { case: 'the replacement is not registered', registerTarget: false },
+    {
+      case: 'the replacement’s inputs differ',
+      target: compatTarget({ max: 5 })
+    },
+    {
+      case: 'the replacement’s output types differ',
+      target: compatTarget({ output: ['INT'] })
+    },
+    {
+      case: 'the replacement’s output is a list',
+      target: compatTarget({ output_is_list: [true] })
+    },
+    {
+      case: 'the replacement’s outputs are named differently',
+      target: compatTarget({ output_name: ['value'] })
+    },
+    { case: 'Nodes 2.0 is off', nodes2: false },
+    { case: 'node replacement is off', replacementsOn: false },
+    {
+      case: 'the node’s class is no longer the registered one',
+      prepare: (node: LGraphNode) => {
+        LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+      }
+    },
+    {
+      case: 'the node is a missing-node placeholder',
+      prepare: (node: LGraphNode) => {
+        node.last_serialization = node.serialize()
+      }
+    },
+    {
+      case: 'the node is not on a graph',
+      prepare: (node: LGraphNode) => node.graph?.remove(node)
+    }
+  ])(
+    'offers nothing when $case',
+    ({
+      kind = 'compatibility' as const,
+      entry = compatibility,
+      nodes2 = true,
+      replacementsOn = true,
+      prepare,
+      ...fixture
+    }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = nodes2
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] =
+        replacementsOn
+      store.replacements = { mxSlider: [entry] }
+      const node = installPackSwapFixture(fixture)
+      prepare?.(node)
+      expect(store.getInstalledPackSwap(node, kind)).toBeNull()
+    }
+  )
+
+  it.for([
+    { order: 'before', first: compatibility, second: deprecated },
+    { order: 'after', first: deprecated, second: compatibility }
+  ])(
+    'keeps the pack swap and the missing-node replacement apart when the swap is listed $order it',
+    ({ first, second }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      store.replacements = { mxSlider: [first, second] }
+      expect(store.getReplacementFor('mxSlider')).toEqual(deprecated)
+      expect(
+        store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
+      ).toEqual(compatibility)
+    }
+  )
+
+  it.for(['compatibility', 'restore'] as const)(
+    'never offers a %s entry as the replacement for a missing node',
+    (kind) => {
+      store.replacements = { mxSlider: [{ ...compatibility, kind }] }
+      expect(store.getReplacementFor('mxSlider')).toBeNull()
+      expect(store.hasReplacement('mxSlider')).toBe(false)
+    }
+  )
 })
 
 vi.mock(import('@/scripts/app'))

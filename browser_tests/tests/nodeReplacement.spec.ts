@@ -3,6 +3,7 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import {
+  mockCompatibilityReplacements,
   mockDeprecatedNodeReplacements,
   mockDynamicInputReplacements,
   mockNodeReplacements,
@@ -20,6 +21,7 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 const renderModes = [
   { name: 'vue nodes', vueNodesEnabled: true },
@@ -29,6 +31,174 @@ const renderModes = [
 test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
   test.use({
     initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true }
+  })
+
+  test.describe('Core equivalents', { tag: ['@vue-nodes', '@oss'] }, () => {
+    const workflow = 'missing/core_equivalents'
+    const replaceOne = 'Replace with Core Equivalent'
+    const replaceSelection = 'Replace Eligible Selection with Core Nodes'
+
+    test.describe('Installed nodes', () => {
+      test.beforeEach(async ({ comfyPage }) => {
+        const definitions = [false, true].map((multiline): ComfyNodeDef => {
+          const name = multiline ? 'JWStringMultiline' : 'JWString'
+          return {
+            name,
+            display_name: name,
+            description: '',
+            category: 'utils',
+            output_node: false,
+            python_module: 'custom_nodes.comfyui-various',
+            input: { required: { text: ['STRING', { multiline }] } },
+            output: ['STRING']
+          }
+        })
+        await comfyPage.page.evaluate(async (defs) => {
+          for (const def of defs)
+            await window.app!.registerNodeDef(def.name, def)
+        }, definitions)
+        await comfyPage.workflow.loadWorkflow(workflow)
+      })
+
+      test('Replaces one installed node outside the selection and keeps its text and connection', async ({
+        comfyPage
+      }) => {
+        await test.step('Select two other nodes', async () => {
+          await comfyPage.vueNodes.selectNodes(['2', '3'])
+        })
+
+        await test.step('Replace the first JWString from its menu', async () => {
+          const { header } =
+            await comfyPage.vueNodes.getFixtureByTitle(/^JWString$/)
+          await comfyPage.contextMenu.openFor(header)
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+          await comfyPage.contextMenu.clickMenuItemExact(replaceOne)
+        })
+
+        await test.step('Only that node becomes a core String', async () => {
+          const saved = await comfyPage.workflow.getExportedWorkflow()
+          expect(saved.nodes).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: 1,
+                type: 'PrimitiveString',
+                widgets_values: ['A quiet forest']
+              }),
+              expect.objectContaining({ id: 2, type: 'JWString' })
+            ])
+          )
+          expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
+        })
+      })
+
+      test('Replaces only eligible selected nodes and undoes the batch in one step', async ({
+        comfyPage
+      }) => {
+        const { header } =
+          await comfyPage.vueNodes.getFixtureByTitle('Concatenate Text')
+
+        await test.step('Select both JWString nodes and Concatenate Text', async () => {
+          await comfyPage.vueNodes.selectNodes(['1', '2', '4'])
+        })
+
+        await test.step('Replace the eligible selection', async () => {
+          await comfyPage.contextMenu.openFor(header)
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+          await comfyPage.contextMenu.clickMenuItemExact(replaceSelection)
+          const swapped = await comfyPage.workflow.getExportedWorkflow()
+          expect(swapped.nodes).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: 1,
+                type: 'PrimitiveString',
+                widgets_values: ['A quiet forest']
+              }),
+              expect.objectContaining({
+                id: 2,
+                type: 'PrimitiveString',
+                widgets_values: ['Warm afternoon light']
+              }),
+              expect.objectContaining({ id: 3, type: 'JWStringMultiline' }),
+              expect.objectContaining({ id: 4, type: 'StringConcatenate' })
+            ])
+          )
+        })
+
+        await test.step('Undo restores both nodes in one step', async () => {
+          await comfyPage.keyboard.undo()
+          await expect(
+            comfyPage.vueNodes.getNodeByTitle(/^JWString$/)
+          ).toHaveCount(2)
+        })
+
+        await test.step('The menu no longer offers replacement', async () => {
+          await comfyPage.contextMenu.openForVueNode(header)
+          await expect(
+            comfyPage.contextMenu.menuItem(replaceSelection)
+          ).toBeHidden()
+          await expect(comfyPage.contextMenu.menuItem(replaceOne)).toBeHidden()
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeHidden()
+        })
+      })
+    })
+
+    test.describe('Missing nodes', () => {
+      test.beforeEach(async ({ comfyPage }) => {
+        await loadWorkflowAndOpenErrorsTab(comfyPage, workflow)
+      })
+
+      for (const { title, action, remainingType } of [
+        {
+          title: 'Replaces one missing type without changing the other',
+          action: 'Replace Node',
+          remainingType: 'JWStringMultiline'
+        },
+        {
+          title: 'Replaces all eligible missing types',
+          action: 'Replace All',
+          remainingType: 'PrimitiveStringMultiline'
+        }
+      ]) {
+        test(title, async ({ comfyPage }) => {
+          const swapGroup = getSwapNodesGroup(comfyPage.page)
+
+          await test.step('Issues lists the missing JWString types', async () => {
+            await expect(swapGroup).toContainText('JWStringMultiline')
+          })
+
+          await test.step(`Click ${action}`, async () => {
+            await swapGroup
+              .getByRole('button', { name: action, exact: true })
+              .first()
+              .click()
+          })
+
+          await test.step('Replaced nodes keep their text and link', async () => {
+            const saved = await comfyPage.workflow.getExportedWorkflow()
+            expect(saved.nodes).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  id: 1,
+                  type: 'PrimitiveString',
+                  widgets_values: ['A quiet forest']
+                }),
+                expect.objectContaining({
+                  id: 2,
+                  type: 'PrimitiveString',
+                  widgets_values: ['Warm afternoon light']
+                }),
+                expect.objectContaining({
+                  id: 3,
+                  type: remainingType,
+                  widgets_values: ['Layered hills\nSoft shadows']
+                })
+              ])
+            )
+            expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
+          })
+        })
+      }
+    })
   })
 
   test.describe('API workflow replacement', () => {
@@ -99,6 +269,123 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
         class_type: 'ControlNetLoader',
         inputs: { control_net_name: 't2iadapter_model.safetensors' }
       })
+    })
+  })
+
+  test.describe('Compatible replacements', () => {
+    const workflow = 'missing/compatibility_offer'
+
+    test.beforeEach(async ({ comfyPage }) => {
+      await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+      const definitions = [
+        ['E2E_Slider', 'custom_nodes.e2e-sliders'],
+        ['E2E_Slider (Compat)', 'custom_nodes.ComfyCompatibilityNodes']
+      ].map(([name, python_module]): ComfyNodeDef => ({
+        name,
+        display_name: name,
+        description: '',
+        category: 'utils',
+        output_node: false,
+        python_module,
+        input: {
+          required: {
+            value: ['FLOAT', { default: 0.5, min: 0, max: 1, step: 0.01 }]
+          }
+        },
+        output: ['FLOAT']
+      }))
+      await comfyPage.page.evaluate(async (defs) => {
+        for (const def of defs) await window.app!.registerNodeDef(def.name, def)
+      }, definitions)
+    })
+
+    test(
+      'Offers compatible replacements on load and swaps them all in one undo step',
+      {
+        tag: '@vue-nodes'
+      },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(workflow)
+        const offer = comfyPage.page.getByTestId(
+          TestIds.dialogs.compatibilityOfferGroup
+        )
+
+        await test.step('The Issues panel opens with the offer', async () => {
+          await expect(offer).toContainText(
+            'Some nodes in this workflow are incompatible with the latest version of ComfyUI.'
+          )
+        })
+
+        await test.step('Accepting swaps both nodes and keeps their values', async () => {
+          await offer
+            .getByRole('button', {
+              name: 'Use Compatible Replacements for 2 Nodes'
+            })
+            .click()
+          await expect(offer).toBeHidden()
+          const saved = await comfyPage.workflow.getExportedWorkflow()
+          expect(saved.nodes).toHaveLength(2)
+          expect(saved.nodes).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: 1,
+                type: 'E2E_Slider (Compat)',
+                widgets_values: [0.25]
+              }),
+              expect.objectContaining({
+                id: 2,
+                type: 'E2E_Slider (Compat)',
+                widgets_values: [0.75]
+              })
+            ])
+          )
+        })
+
+        await test.step('Undo restores both originals in one step', async () => {
+          await comfyPage.keyboard.undo()
+          const saved = await comfyPage.workflow.getExportedWorkflow()
+          expect(saved.nodes.map((node) => node.type)).toEqual([
+            'E2E_Slider',
+            'E2E_Slider'
+          ])
+        })
+      }
+    )
+
+    test(
+      'Skip for Now leaves the workflow unchanged',
+      {
+        tag: '@vue-nodes'
+      },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(workflow)
+        const offer = comfyPage.page.getByTestId(
+          TestIds.dialogs.compatibilityOfferGroup
+        )
+
+        await offer.getByRole('button', { name: 'Skip for Now' }).click()
+
+        await expect(offer).toBeHidden()
+        const saved = await comfyPage.workflow.getExportedWorkflow()
+        expect(saved.nodes.map((node) => node.type)).toEqual([
+          'E2E_Slider',
+          'E2E_Slider'
+        ])
+        expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(false)
+      }
+    )
+
+    test('Never offers compatible replacements on the classic canvas', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(workflow)
+
+      await expect(
+        comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab)
+      ).toBeHidden()
+      await expect(
+        comfyPage.page.getByTestId(TestIds.dialogs.compatibilityOfferGroup)
+      ).toBeHidden()
     })
   })
 

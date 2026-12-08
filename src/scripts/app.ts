@@ -149,6 +149,7 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import { SYSTEM_NODE_DEFS, useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 
@@ -172,7 +173,10 @@ import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { refreshMissingNodeReplacements } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import {
+  missingNodeReplacementFields,
+  refreshMissingNodeReplacements
+} from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
   refreshMissingModelPipeline,
   runMissingModelPipeline
@@ -206,6 +210,7 @@ import {
   migrateLegacyRerouteNodes,
   noNativeReroutes
 } from '@/utils/migration/migrateReroute'
+import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
 import { deserialiseAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
@@ -917,6 +922,9 @@ export class ComfyApp implements IComfyApp {
     api.addEventListener('feature_flags', async () => {
       await useNodeReplacementStore().load()
       useDeprecatedNodesStore().rescan(this.rootGraphOrUndefined)
+      const workflow = useWorkflowStore().activeWorkflow
+      if (workflow)
+        useCompatibilityOfferStore().offer(workflow, this.rootGraphOrUndefined)
       refreshMissingNodeReplacements()
     })
 
@@ -1527,6 +1535,7 @@ export class ComfyApp implements IComfyApp {
         }
         if (
           checkForRerouteMigration &&
+          !useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes') &&
           graphData.version === 0.4 &&
           findLegacyRerouteNodes(graphData).length &&
           noNativeReroutes(graphData)
@@ -1583,9 +1592,6 @@ export class ComfyApp implements IComfyApp {
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
               if (!isMuted) {
-                const replacement = nodeReplacementStore.getReplacementFor(
-                  n.type
-                )
                 const cnrId = getCnrIdFromProperties(n.properties)
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
@@ -1598,8 +1604,7 @@ export class ComfyApp implements IComfyApp {
                   ...(displayName && {
                     hint: t('g.inSubgraph', { name: displayName })
                   }),
-                  isReplaceable: replacement !== null,
-                  replacement: replacement ?? undefined
+                  ...missingNodeReplacementFields(n.type, n)
                 })
               }
 
@@ -1756,6 +1761,11 @@ export class ComfyApp implements IComfyApp {
             configureContext
           )
         )
+        if (
+          !options.restoreHistory &&
+          useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
+        )
+          withGraphIntentSource('load', () => convertRerouteNodesOnLoad(graph))
         if (isCurrent?.() === false) {
           await cancelReplacedLoad()
           return { loaded: false }
