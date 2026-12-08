@@ -145,6 +145,27 @@ const pagePopups = (comfyPage: ComfyPage, removeLayers: boolean) =>
     { selector: POPUP_SELECTOR, removeLayers }
   )
 
+const SETTLE_TIMEOUT_MS = 5_000
+const UNSETTLED_RESOURCES = new Set(['media', 'eventsource'])
+
+async function settleRequests(requests: Request[]): Promise<string[]> {
+  const open = new Set(requests)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    Promise.all(
+      requests.map(async (request) => {
+        await (await request.response())?.finished()
+        open.delete(request)
+      })
+    ),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, SETTLE_TIMEOUT_MS)
+    })
+  ])
+  clearTimeout(timer)
+  return [...open].map((request) => request.url())
+}
+
 export async function placeSurveyNode(
   comfyPage: ComfyPage,
   type: string
@@ -162,9 +183,15 @@ export async function placeSurveyNode(
     return await addSurveyNode(comfyPage, type)
   } finally {
     comfyPage.page.off('request', track)
-    await Promise.all(
-      started.map(async (request) => (await request.response())?.finished())
+    const pending = await settleRequests(
+      started.filter(
+        (request) => !UNSETTLED_RESOURCES.has(request.resourceType())
+      )
     )
+    if (pending.length > 0)
+      console.warn(
+        `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
+      )
     await comfyPage.nextFrame()
     await comfyPage.nextFrame()
   }
