@@ -102,6 +102,8 @@ export function useViewportPreview({
         })
       ).reverse()
       const images = new Map(nodeImages)
+      const previous =
+        preview.value?.graph === graph ? preview.value.grants : undefined
       const grants = selectFullResolutionGrants(
         frontToBack,
         {
@@ -110,9 +112,9 @@ export function useViewportPreview({
           right: bottomRight.x,
           bottom: bottomRight.y
         },
-        images
+        images,
+        previous
       )
-      const previous = preview.value?.grants
       preview.value = {
         graph,
         grants: previous && isEqual(previous, grants) ? previous : grants,

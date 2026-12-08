@@ -135,3 +135,50 @@ it('grants the node that fills the viewport any image and counts it against the 
     )
   ).toEqual(new Map([[toNodeId(1), true]]))
 })
+
+it.for([
+  {
+    name: 'keeps the previously promoted node while it still fills a third of the viewport',
+    left: 50,
+    expected: toNodeId(1)
+  },
+  {
+    name: 'promotes the larger node once the previous one drops below a third',
+    left: 30,
+    expected: toNodeId(2)
+  }
+])('$name', ({ left, expected }) => {
+  expect(
+    findViewportPreviewNode(
+      [node(1, 0, 0, left, 80), node(2, left, 0, 120, 80)],
+      viewport,
+      toNodeId(1)
+    )
+  ).toBe(expected)
+})
+
+it('keeps a previous budget grant for the same image over a larger newcomer', () => {
+  const nodes = [
+    node(1, 0, 0, 20, 20),
+    node(2, 20, 0, 60, 40),
+    node(3, 60, 0, 90, 40),
+    node(4, 0, 40, 60, 80),
+    node(5, 60, 40, 120, 80)
+  ]
+  expect(
+    selectFullResolutionGrants(
+      nodes,
+      viewport,
+      images([
+        [1, 8 * MP],
+        [2, 8 * MP],
+        [3, 8 * MP],
+        [4, 8 * MP],
+        [5, 8 * MP]
+      ]),
+      new Map([[toNodeId(1), '/view?node=1']])
+    )
+  ).toEqual(
+    new Map([1, 2, 4, 5].map((id) => [toNodeId(id), `/view?node=${id}`]))
+  )
+})

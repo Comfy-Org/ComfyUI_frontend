@@ -1,4 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { maxBy } from 'es-toolkit'
 import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   intersectRects,
@@ -25,13 +26,14 @@ function exposedArea(clipped: RectEdges, covers: readonly RectEdges[]): number {
 
 export function findViewportPreviewNode(
   frontToBack: readonly PreviewNode[],
-  viewport: RectEdges
+  viewport: RectEdges,
+  previous?: NodeId
 ): NodeId | undefined {
   const minArea = rectArea(viewport) * MIN_VIEWPORT_SHARE
   const covers: RectEdges[] = []
   let soleVisible: NodeId | undefined
   let multipleVisible = false
-  let largest: { id: NodeId; area: number } | undefined
+  const qualifying: { id: NodeId; area: number }[] = []
 
   for (const { id, bounds, collapsed } of frontToBack) {
     const clipped = intersectRects(bounds, viewport)
@@ -44,15 +46,17 @@ export function findViewportPreviewNode(
 
     const visible = exposedArea(clipped, covers)
     if (visible === 0) continue
-    if (visible >= minArea && visible > (largest?.area ?? 0))
-      largest = { id, area: visible }
+    if (visible >= minArea) qualifying.push({ id, area: visible })
 
     multipleVisible = soleVisible !== undefined
     soleVisible ??= id
     covers.push(clipped)
   }
 
-  if (largest) return largest.id
+  const chosen =
+    qualifying.find(({ id }) => id === previous) ??
+    maxBy(qualifying, ({ area }) => area)
+  if (chosen) return chosen.id
   return multipleVisible ? undefined : soleVisible
 }
 
@@ -84,13 +88,19 @@ function exposedImageNodeAreas(
   return areas
 }
 
-/** Full-resolution grants: the viewport-dominant node for any image, then the largest visible nodes for the reported image whose size fits the pixel budget. */
+/** Full-resolution grants: the viewport-dominant node for any image, then visible nodes whose reported image fits the pixel budget, keeping previous grants before the largest new ones. */
 export function selectFullResolutionGrants(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges,
-  images: ReadonlyMap<NodeId, { source: string; pixels: number }>
+  images: ReadonlyMap<NodeId, { source: string; pixels: number }>,
+  previous: ReadonlyMap<NodeId, true | string> = new Map()
 ): Map<NodeId, true | string> {
-  const dominant = findViewportPreviewNode(frontToBack, viewport)
+  const previousDominant = [...previous].find(([, grant]) => grant === true)
+  const dominant = findViewportPreviewNode(
+    frontToBack,
+    viewport,
+    previousDominant?.[0]
+  )
   const selected = new Map<NodeId, true | string>()
   let total = 0
   if (dominant !== undefined) {
@@ -98,12 +108,17 @@ export function selectFullResolutionGrants(
     total += images.get(dominant)?.pixels ?? 0
   }
   if (!images.size) return selected
-  const largestFirst = exposedImageNodeAreas(
+  const heldThenLargest = exposedImageNodeAreas(
     frontToBack,
     viewport,
     images
-  ).sort((a, b) => b.area - a.area)
-  for (const { id } of largestFirst) {
+  ).sort(
+    (a, b) =>
+      Number(previous.get(b.id) === images.get(b.id)?.source) -
+        Number(previous.get(a.id) === images.get(a.id)?.source) ||
+      b.area - a.area
+  )
+  for (const { id } of heldThenLargest) {
     const image = images.get(id)
     if (selected.has(id) || !image) continue
     const { source, pixels } = image
