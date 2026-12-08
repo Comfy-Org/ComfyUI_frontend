@@ -38,7 +38,6 @@ export const useCopy = () => {
   let keyboardCopy: ReturnType<typeof copyToCanvasClipboard> | undefined
 
   useEventListener(document, 'copy', (e) => {
-    if (fullPageSidebarVisible.value) return
     if (shouldIgnoreCopyPaste(e.target)) {
       if (hasTextSelection(e.target)) {
         discardCanvasCopy(keyboardCopy)
@@ -47,6 +46,7 @@ export const useCopy = () => {
       }
       return
     }
+    if (fullPageSidebarVisible.value) return
     const canvas = canvasStore.canvas
     if (canvas?.selectedItems) {
       const copy = copyToCanvasClipboard(canvas)

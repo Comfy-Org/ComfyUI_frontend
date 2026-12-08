@@ -18,6 +18,19 @@ function isExcludedFromDistribution(keybinding: { commandId: string }) {
   )
 }
 
+function isGraphEditingCommand(
+  commandId: string,
+  targetElementId?: string
+): boolean {
+  return (
+    targetElementId === 'graph-canvas-container' ||
+    commandId === 'Comfy.Undo' ||
+    commandId === 'Comfy.Redo' ||
+    commandId.startsWith('Comfy.Canvas.') ||
+    commandId.startsWith('Comfy.Graph.')
+  )
+}
+
 export function useKeybindingService() {
   const keybindingStore = useKeybindingStore()
   const commandStore = useCommandStore()
@@ -78,13 +91,13 @@ export function useKeybindingService() {
         keybinding.targetElementId === 'graph-canvas'
           ? 'graph-canvas-container'
           : keybinding.targetElementId
+      if (
+        fullPageSidebarVisible.value &&
+        isGraphEditingCommand(keybinding.commandId, targetElementId)
+      ) {
+        return
+      }
       if (targetElementId) {
-        if (
-          targetElementId === 'graph-canvas-container' &&
-          fullPageSidebarVisible.value
-        ) {
-          return
-        }
         const container = document.getElementById(targetElementId)
         if (!container?.contains(target)) {
           return

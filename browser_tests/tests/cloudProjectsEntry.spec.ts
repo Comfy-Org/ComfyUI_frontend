@@ -66,7 +66,7 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await expect(page.locator('#graph-canvas')).toBeVisible()
   })
 
-  test('does not delete a selected graph node when pressing Delete while the Projects page is open', async ({
+  test('blocks graph editing shortcuts while Projects is open and restores them on close', async ({
     page
   }) => {
     await page.route('**/api/projects', (route) =>
@@ -79,30 +79,45 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
       .poll(() => page.evaluate(() => window.app?.graph.nodes.length ?? 0))
       .toBeGreaterThan(0)
 
-    const initialNodeCount = await page.evaluate(() => {
+    const initialState = await page.evaluate(() => {
       const app = window.app
       if (!app) throw new Error('window.app not ready')
       const nodes = app.graph.nodes
       app.canvas.selectNode(nodes[0])
-      return nodes.length
+      return {
+        nodes: nodes.length,
+        groups: app.graph.groups.length
+      }
     })
 
     await page.getByTestId('projects-tab-button').click()
     await expect(page.getByTestId('projects-page')).toBeVisible()
 
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+g')
     await page.keyboard.press('Delete')
-    expect(await page.evaluate(() => window.app?.graph.nodes.length ?? 0)).toBe(
-      initialNodeCount
-    )
 
     await page.getByTestId('projects-page-close').focus()
     await page.keyboard.press('Delete')
-    expect(await page.evaluate(() => window.app?.graph.nodes.length ?? 0)).toBe(
-      initialNodeCount
-    )
+
+    await page.getByTestId('projects-page-close').click()
+    await expect(page.getByTestId('projects-page')).toHaveCount(0)
+
+    expect(
+      await page.evaluate(() => ({
+        nodes: window.app?.graph.nodes.length ?? 0,
+        groups: window.app?.graph.groups.length ?? 0
+      }))
+    ).toEqual(initialState)
+
+    await page.locator('#graph-canvas').focus()
+    await page.keyboard.press('ControlOrMeta+g')
+    await expect
+      .poll(() => page.evaluate(() => window.app?.graph.groups.length ?? 0))
+      .toBe(initialState.groups + 1)
   })
 
-  test('does not paste a copied graph node while the Projects page is open', async ({
+  test('does not paste a copied graph node while Projects is open and pastes normally after close', async ({
     page
   }) => {
     await page.route('**/api/projects', (route) =>
@@ -118,11 +133,14 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     const initialNodeCount = await page.evaluate(() => {
       const app = window.app
       if (!app) throw new Error('window.app not ready')
-      const nodes = app.graph.nodes
-      app.canvas.selectNode(nodes[0])
-      return nodes.length
+      const note = window.LiteGraph?.createNode('Note')
+      if (!note) throw new Error('Note node type unavailable')
+      app.graph.add(note)
+      app.canvas.selectNode(note)
+      return app.graph.nodes.length
     })
 
+    await page.locator('#graph-canvas').focus()
     await page.keyboard.press('ControlOrMeta+c')
 
     await page.getByTestId('projects-tab-button').click()
@@ -137,6 +155,12 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     expect(await page.evaluate(() => window.app?.graph.nodes.length ?? 0)).toBe(
       initialNodeCount
     )
+
+    await page.locator('#graph-canvas').focus()
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect
+      .poll(() => page.evaluate(() => window.app?.graph.nodes.length ?? 0))
+      .toBe(initialNodeCount + 1)
   })
 
   test('restores the workflow when Comfy.UseNewMenu is set to Disabled while Projects is open', async ({

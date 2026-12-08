@@ -520,5 +520,33 @@ describe('useCopy', () => {
       expect(normalEvent.defaultPrevented).toBe(true)
       expect(serializeItems).toHaveBeenCalled()
     })
+
+    it('clears the stored canvas node copy when copying selected text on the full-page sidebar', () => {
+      copyNodeWithKeyboard()
+      expect(readClipboardStorage()).not.toBeNull()
+
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        {
+          id: 'projects',
+          title: 'Projects',
+          type: 'custom',
+          fullPage: true,
+          render: () => {}
+        }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'projects'
+
+      selectDocumentText(10)
+      const event = new ClipboardEvent('copy', {
+        clipboardData: new DataTransfer(),
+        bubbles: true,
+        cancelable: true
+      })
+      document.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(readClipboardStorage()).toBeNull()
+    })
   })
 })

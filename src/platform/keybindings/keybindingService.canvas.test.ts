@@ -177,6 +177,77 @@ describe('keybindingService - Canvas Keybindings', () => {
     )
   })
 
+  it('blocks unscoped graph-mutating shortcuts (Ctrl+G, Ctrl+Shift+E) while full-page sidebar is open and restores them on close', async () => {
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+
+    const groupEvent = createTestKeyboardEvent('g', {
+      ctrlKey: true,
+      target: document.body
+    })
+    await keybindingService.keybindHandler(groupEvent)
+    expect(groupEvent.preventDefault).not.toHaveBeenCalled()
+
+    const subgraphEvent = createTestKeyboardEvent('e', {
+      ctrlKey: true,
+      shiftKey: true,
+      target: document.body
+    })
+    await keybindingService.keybindHandler(subgraphEvent)
+    expect(subgraphEvent.preventDefault).not.toHaveBeenCalled()
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
+
+    sidebarTabStore.activeSidebarTabId = null
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('g', { ctrlKey: true, target: document.body })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Graph.GroupSelectedNodes'
+    )
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('e', {
+        ctrlKey: true,
+        shiftKey: true,
+        target: document.body
+      })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Graph.ConvertToSubgraph'
+    )
+  })
+
+  it('still executes non-editing shortcuts while full-page sidebar is open', async () => {
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent(',', { ctrlKey: true, target: document.body })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.ShowSettingsDialog'
+    )
+  })
+
   it('should execute SelectAll for Ctrl+A on canvas', async () => {
     const event = createTestKeyboardEvent('a', {
       ctrlKey: true,
