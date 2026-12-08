@@ -13,6 +13,8 @@ export type Modifiers = Partial<
 >
 
 export type PointerEventOptions = Modifiers & {
+  bubbles?: boolean
+  cancelable?: boolean
   button?: number
   buttons?: number
   pointerId?: number
