@@ -127,7 +127,7 @@ export function useHeldJobResume() {
         budget: capRefusal.budget
       })
     if (ownerRefusal) {
-      showOwnerBudgetRefusalDialog(ownerRefusal)
+      showOwnerBudgetRefusalDialog(ownerRefusal, { heldJob: true })
       return
     }
     const description = refusalDescription(notResumed, capRefusal)

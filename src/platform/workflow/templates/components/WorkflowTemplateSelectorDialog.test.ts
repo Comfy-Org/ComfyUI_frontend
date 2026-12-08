@@ -2,7 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
@@ -18,6 +18,24 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/scripts/app'))
+
+const sourceMocks = vi.hoisted(() => ({
+  source: 'static' as 'catalog' | 'static'
+}))
+
+vi.mock(
+  import('@/platform/workflow/templates/composables/useCatalogTemplateSource'),
+  () => ({
+    useCatalogTemplateSource: () => ({
+      source: () => sourceMocks.source,
+      fallBackToStatic: () => {
+        sourceMocks.source = 'static'
+      },
+      endpointUrl: '/api/v1/catalog/templates',
+      usageSource: 'comfy-cloud'
+    })
+  })
+)
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
@@ -59,6 +77,7 @@ function renderPicker(askAgentPort?: AskAgentPort, initialCategory?: string) {
 }
 
 beforeEach(() => {
+  sourceMocks.source = 'static'
   useSettingStore().settingValues = {
     'Comfy.Templates.SelectedModels': [],
     'Comfy.Templates.SelectedUseCases': [],
@@ -383,5 +402,193 @@ describe('template search with no results', () => {
     expect(
       screen.queryByRole('button', { name: 'ask agent for help' })
     ).toBeNull()
+  })
+})
+
+const catalogItem = {
+  name: 'from-catalog',
+  title: 'From catalog',
+  description: 'From the catalog',
+  mediaType: 'image',
+  mediaSubtype: 'webp',
+  workflowUrl: '/api/v1/catalog/media/uid/1',
+  workflowSha256: 'sha',
+  thumbnailUrls: [],
+  inputUrls: {},
+  inputSha256: {},
+  category: { key: 'foundation-image', title: 'Image' }
+}
+
+async function settleMicrotasks() {
+  for (let turn = 0; turn < 10; turn++) await Promise.resolve()
+  await nextTick()
+}
+
+function catalogCalls(): string[] {
+  return vi
+    .mocked(fetch)
+    .mock.calls.map(([input]) => String(input))
+    .filter((url) => url.includes('/api/v1/catalog/templates'))
+}
+
+describe('template source', () => {
+  it('makes no catalog call when the flag is off', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPicker()
+    await screen.findByTestId('template-workflow-example')
+
+    await user.type(
+      await screen.findByRole('textbox', { name: /search/i }),
+      'example'
+    )
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(catalogCalls()).toEqual([])
+  })
+
+  it('opens on the requested catalog category once the catalog sidebar loads', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? Response.json({
+            snapshot_id: 's',
+            total: 1,
+            items: [catalogItem],
+            facets: {
+              categories: [
+                { key: 'all', count: 1 },
+                { key: 'popular', count: 1 },
+                { key: 'foundation-image', title: 'Image', count: 1 }
+              ],
+              models: [],
+              tags: [],
+              runs_on: []
+            }
+          })
+        : Response.json({})
+    )
+    renderPicker(undefined, 'foundation-image')
+    await screen.findByTestId('template-workflow-from-catalog')
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Image' })).toHaveAttribute(
+        'aria-current',
+        'true'
+      )
+    )
+    await nextTick()
+
+    expect(
+      catalogCalls().map((url) =>
+        new URL(url, 'https://x').searchParams.get('category')
+      )
+    ).toEqual(['foundation-image'])
+  })
+
+  it('moves a Basics click made while loading to the catalog Basics category', async () => {
+    sourceMocks.source = 'catalog'
+    const firstAnswer = deferred<Response>()
+    const pageWithBasics = () =>
+      Response.json({
+        snapshot_id: 's',
+        total: 1,
+        items: [catalogItem],
+        facets: {
+          categories: [
+            { key: 'all', count: 1 },
+            { key: 'basics-product-&-ads', title: 'Product & Ads', count: 1 }
+          ],
+          models: [],
+          tags: [],
+          runs_on: []
+        }
+      })
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (!String(input).includes('/api/v1/catalog/templates'))
+        return Response.json({})
+      return catalogCalls().length === 1
+        ? firstAnswer.promise
+        : pageWithBasics()
+    })
+    const user = userEvent.setup()
+    renderPicker()
+    await user.click(await screen.findByText('Basics'))
+    firstAnswer.resolve(pageWithBasics())
+
+    await waitFor(() =>
+      expect(
+        catalogCalls().map((url) =>
+          new URL(url, 'https://x').searchParams.get('category')
+        )
+      ).toContain('basics-product-&-ads')
+    )
+  })
+
+  it('keeps the Extensions group in catalog mode and shows its local templates', async () => {
+    sourceMocks.source = 'catalog'
+    const store = useWorkflowTemplatesStore()
+    const custom: typeof store.enhancedTemplates = [
+      {
+        name: 'custom-example',
+        sourceModule: 'my-pack',
+        title: 'Custom example',
+        description: 'From a custom node pack',
+        mediaType: 'image',
+        mediaSubtype: 'png'
+      }
+    ]
+    Object.assign(store, {
+      enhancedTemplates: [...store.enhancedTemplates, ...custom]
+    })
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] })
+        : Response.json({})
+    )
+    const user = userEvent.setup()
+    renderPicker()
+
+    await screen.findByTestId('template-workflow-from-catalog')
+    await user.click(await screen.findByText('my-pack'))
+
+    expect(screen.getByText('Extensions')).toBeTruthy()
+    expect(
+      await screen.findByTestId('template-workflow-custom-example')
+    ).toBeTruthy()
+    expect(catalogCalls()).toHaveLength(1)
+  })
+
+  it('shows skeletons, not the empty state, until the first catalog answer, then its cards', async () => {
+    sourceMocks.source = 'catalog'
+    const answer = deferred<Response>()
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? answer.promise
+        : Response.json({})
+    )
+    const templatesLoad = deferred<void>()
+    vi.mocked(
+      useWorkflowTemplatesStore().loadWorkflowTemplates
+    ).mockReturnValue(templatesLoad.promise)
+    renderPicker()
+    await waitFor(() => expect(catalogCalls()).toHaveLength(1))
+    templatesLoad.resolve()
+    await templatesLoad.promise
+    await settleMicrotasks()
+
+    expect(screen.queryByText('No templates found')).toBeNull()
+
+    answer.resolve(
+      Response.json({
+        snapshot_id: 's',
+        total: 1,
+        items: [catalogItem]
+      })
+    )
+
+    expect(
+      await screen.findByTestId('template-workflow-from-catalog')
+    ).toBeTruthy()
+    expect(screen.queryByTestId('template-workflow-example')).toBeNull()
   })
 })

@@ -14,7 +14,7 @@ import type {
 } from '@/platform/workspace/api/workspaceApi'
 
 import enMessages from '@/locales/en/main.json'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -80,7 +80,7 @@ vi.mock<unknown>(import('@/platform/workspace/api/workspaceApi'), () => ({
   workspaceApi: mockWorkspaceApi
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@comfyorg/telemetry'))
@@ -2035,9 +2035,7 @@ describe('DeploymentSwitcher', () => {
       await openList(user)
 
       await waitFor(() =>
-        expect(rowsIn('Compatible environments')).toEqual([
-          `deployment-row-${D2}`
-        ])
+        expect(rowsIn('Compatible builds')).toEqual([`deployment-row-${D2}`])
       )
       expect(
         mockWorkspaceApi.checkDeploymentCompatibility
@@ -2046,7 +2044,7 @@ describe('DeploymentSwitcher', () => {
         'Power Lora Loader (rgthree)'
       ])
       expect(rowsIn('Running on')).toEqual(['deployment-row-cloud'])
-      expect(rowsIn('Incompatible environments')).toEqual([
+      expect(rowsIn('Incompatible builds')).toEqual([
         `deployment-row-${D1}`,
         `deployment-row-${D9}`
       ])
@@ -2109,7 +2107,7 @@ describe('DeploymentSwitcher', () => {
         cloud: { missing_node_types: [] }
       })
       await waitFor(() =>
-        expect(rowsIn('Incompatible environments')).toEqual([
+        expect(rowsIn('Incompatible builds')).toEqual([
           `deployment-row-${D1}`,
           `deployment-row-${D9}`
         ])
@@ -2135,7 +2133,7 @@ describe('DeploymentSwitcher', () => {
 
       expect(rowsIn('Run on')).toHaveLength(4)
       expect(
-        screen.queryByRole('group', { name: 'Compatible environments' })
+        screen.queryByRole('group', { name: 'Compatible builds' })
       ).toBeNull()
     })
   })
@@ -2991,6 +2989,26 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       expect(screen.getByTestId(`deployment-row-${D1}`)).toHaveTextContent(
         'Starting'
       )
+    }
+  )
+
+  it.for(['building', 'deploying'] as const)(
+    'says Updating on a ready row while its update is %s, and keeps it pickable',
+    async (stage) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, {
+        releaseId: 'r-3',
+        previousReleaseId: 'r-2'
+      })
+      const user = renderSwitcher()
+      await openList(user)
+
+      const updated = screen.getByTestId(`deployment-row-${D2}`)
+      expect(updated).toHaveTextContent('Updating')
+      expect(updated).not.toHaveTextContent('v2')
+      expect(updated).not.toHaveTextContent('Not ready')
+      expect(updated).toBeEnabled()
     }
   )
 

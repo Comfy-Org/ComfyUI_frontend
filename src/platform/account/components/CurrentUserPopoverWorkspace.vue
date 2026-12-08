@@ -84,13 +84,11 @@
       <i class="icon-[lucide--coins] text-sm text-credit" />
       <Skeleton v-if="isLoadingBalance" class="h-5 w-16" />
       <span
-        v-else-if="isBalanceUnavailable"
+        v-else-if="balanceMissingReason"
         class="text-base font-semibold text-muted-foreground"
         data-testid="credits-balance-unavailable"
-        :title="$t('profileMenu.balanceUnavailable')"
-        >—<span class="sr-only">{{
-          $t('profileMenu.balanceUnavailable')
-        }}</span></span
+        :title="balanceMissingReason"
+        >—<span class="sr-only">{{ balanceMissingReason }}</span></span
       >
       <span v-else class="text-base font-semibold text-foreground">{{
         displayedCredits
@@ -277,7 +275,7 @@ import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwi
 import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   canDesktopHostSwitchWorkspace,
   isDesktopHostSignedIn
@@ -322,6 +320,7 @@ const {
   topUpDenial,
   hasResolvedCapabilities,
   canSubscribeSelfServe,
+  canViewWorkspaceUsage,
   paymentRecoveryAvailable
 } = useBillingCapabilities()
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
@@ -377,7 +376,12 @@ const isBalanceUnavailable = computed(
 const isCancelled = computed(() => subscription.value?.isCancelled ?? false)
 const subscriptionDialog = useSubscriptionDialog()
 
-const { locale } = useI18n()
+const { locale, t } = useI18n()
+const balanceMissingReason = computed(() => {
+  if (!canViewWorkspaceUsage.value)
+    return t('profileMenu.balanceHiddenFromMembers')
+  return isBalanceUnavailable.value ? t('profileMenu.balanceUnavailable') : ''
+})
 const isLoadingBalance = isLoading
 
 const displayedCredits = computed(() => {
