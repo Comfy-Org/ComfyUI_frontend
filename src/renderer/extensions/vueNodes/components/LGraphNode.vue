@@ -279,7 +279,10 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
-import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
+import type {
+  CompassCorners,
+  Size2D
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
@@ -359,6 +362,8 @@ import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 
+import { bindMountedNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/mountedNodeResize'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import LivePreview from './LivePreview.vue'
@@ -551,6 +556,13 @@ const handleContextMenu = (event: MouseEvent) => {
   showNodeOptions(event, { nodeId: nodeData.id })
 }
 
+function requestedSize({ width, height }: Size2D): Size2D {
+  return {
+    width,
+    height: removeNodeTitleHeight(height) - imagePreviewGrowth.value
+  }
+}
+
 function resizeNodeTo(
   height: number,
   width = size.value.width,
@@ -558,14 +570,10 @@ function resizeNodeTo(
 ) {
   const node = resolveLGraphNode()
   if (!node) return
-  resizeNodeLayout(
-    node,
-    {
-      width,
-      height: removeNodeTitleHeight(height) - imagePreviewGrowth.value
-    },
-    { position, source: LayoutSource.Vue }
-  )
+  resizeNodeLayout(node, requestedSize({ width, height }), {
+    position,
+    source: LayoutSource.Vue
+  })
 }
 
 const canResizeNode = computed(
@@ -576,6 +584,24 @@ const canResizeNode = computed(
     !nodeData.flags?.pinned &&
     !isSelectMode.value &&
     shouldHandleNodePointerEvents.value
+)
+
+watch(
+  [nodeRef, nodeId, canResizeNode],
+  ([element, id, resizable], _, onCleanup) => {
+    if (!element || !resizable) return
+    onCleanup(
+      bindMountedNodeResize(id, {
+        minimumAt: (width) =>
+          measureNodeMinimum(element, width, {
+            scale: canvasStore.canvas?.ds.scale ?? 1,
+            rowSlack: bodyLayout.value?.slack ?? 0
+          }),
+        requestedSize
+      })
+    )
+  },
+  { immediate: true }
 )
 
 provide(growableRegionsKey, {

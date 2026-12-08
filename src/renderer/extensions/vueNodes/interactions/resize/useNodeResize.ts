@@ -14,8 +14,8 @@ import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
-import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 import { useShiftKeySync } from '@/renderer/extensions/vueNodes/composables/useShiftKeySync'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
@@ -82,18 +82,6 @@ export function useNodeResize(
       height: rect.height / scale
     }
 
-    const measureMinContentHeight = (candidateWidth: number) => {
-      const savedWidth = nodeElement.style.getPropertyValue('--node-width')
-      const savedHeight = nodeElement.style.getPropertyValue('--node-height')
-      nodeElement.style.setProperty('--node-width', `${candidateWidth}px`)
-      nodeElement.style.setProperty('--node-height', '0px')
-      const measured = nodeElement.getBoundingClientRect().height
-      nodeElement.style.setProperty('--node-height', savedHeight || '')
-      nodeElement.style.setProperty('--node-width', savedWidth || '')
-      const currentScale = transformState.camera.z || 1
-      return measured / currentScale - rowSlack()
-    }
-
     const { canvas } = canvasStore
     const resizeSnap =
       canvas && snapItem ? startResizeSnap(canvas, snapItem) : undefined
@@ -128,10 +116,6 @@ export function useNodeResize(
 
       const activeCorner = resizeCorner.value
       const snapToGrid = shouldSnap(moveEvent)
-      const minWidth =
-        parseFloat(
-          nodeElement.style.getPropertyValue('--min-node-width') || '0'
-        ) || MIN_NODE_WIDTH
       function snapBody(box: Bounds, min: Size): Bounds {
         if (!resizeSnap) return box
         const titleBand = box.height - removeNodeTitleHeight(box.height)
@@ -154,10 +138,11 @@ export function useNodeResize(
         {
           grid: snapToGrid ? gridSize.value : 0,
           sizeRounding: 'ceil',
-          minAt: (width) => ({
-            width: minWidth,
-            height: measureMinContentHeight(Math.max(width, minWidth))
-          }),
+          minAt: (width) =>
+            measureNodeMinimum(nodeElement, width, {
+              scale: transformState.camera.z,
+              rowSlack: rowSlack()
+            }),
           snap: snapBody
         }
       )

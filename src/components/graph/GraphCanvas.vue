@@ -45,6 +45,7 @@
     <SelectionRectangle v-if="comfyAppReady" />
     <SmartGuidesOverlay v-if="comfyAppReady && shouldRenderVueNodes" />
     <DistributeGapHandles v-if="comfyAppReady" />
+    <SelectionResizeHandles v-if="comfyAppReady" />
     <NodeTooltip v-if="tooltipEnabled" />
     <NodeSearchboxPopover ref="nodeSearchboxPopoverRef" />
     <NodeDragPreview />
@@ -235,6 +236,7 @@ import { isSubgraph } from '@/utils/typeGuardUtil'
 import SelectionRectangle from './SelectionRectangle.vue'
 import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 import DistributeGapHandles from './DistributeGapHandles.vue'
+import SelectionResizeHandles from './selectionResize/SelectionResizeHandles.vue'
 import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 
