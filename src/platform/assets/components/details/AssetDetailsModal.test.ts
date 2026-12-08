@@ -189,11 +189,11 @@ describe('AssetDetailsModal', () => {
     expect(screen.getByTestId('asset-details-image')).toBeVisible()
   })
 
-  it('leaves arrow keys held with a modifier to the browser', async () => {
+  it('leaves arrow keys held with a modifier alone', async () => {
     const { onStep } = await renderModal(image)
 
     await userEvent.keyboard(
-      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}'
+      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}{Shift>}{ArrowRight}{/Shift}'
     )
 
     expect(onStep).not.toHaveBeenCalled()

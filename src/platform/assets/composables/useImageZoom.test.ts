@@ -197,6 +197,18 @@ describe('useImageZoom', () => {
     expect(zoom.scale.value).toBeLessThanOrEqual(0.25)
   })
 
+  it('zooms by a full step for a wheel that reports whole pages', () => {
+    const zoom = zoomOn(1600, 1200)
+    const event = new WheelEvent('wheel', {
+      deltaY: -1,
+      deltaMode: WheelEvent.DOM_DELTA_PAGE
+    })
+
+    zoom.onWheel(event)
+
+    expect(zoom.scale.value).toBeCloseTo(0.5 * Math.exp(0.3))
+  })
+
   it('limits how far one wheel event zooms', () => {
     const zoom = zoomOn(1600, 1200)
 

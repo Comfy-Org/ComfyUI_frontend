@@ -242,7 +242,7 @@ function onKeydown(event: KeyboardEvent) {
   if (ownsKeys(event.target)) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   const direction = STEP_BY_KEY.get(event.key)
-  if (direction) {
+  if (direction && !event.shiftKey) {
     event.preventDefault()
     emit('step', direction)
     return

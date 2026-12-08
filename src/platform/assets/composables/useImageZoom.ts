@@ -151,13 +151,17 @@ export function useImageZoom(
     )
   }
 
+  function pixelsPerWheelUnit(deltaMode: number) {
+    if (deltaMode === WheelEvent.DOM_DELTA_LINE) return WHEEL_LINE_PX
+    if (deltaMode === WheelEvent.DOM_DELTA_PAGE) return height.value
+    return 1
+  }
+
   function onWheel(event: WheelEvent) {
     if (!view.value) return
     event.preventDefault()
     if (drag.value) return
-    const delta =
-      event.deltaY *
-      (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1)
+    const delta = event.deltaY * pixelsPerWheelUnit(event.deltaMode)
     if (delta === 0) return
     const isTrackpadPinch = event.ctrlKey
     const speed = isTrackpadPinch ? PINCH_SPEED : WHEEL_SPEED
