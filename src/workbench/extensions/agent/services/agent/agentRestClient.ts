@@ -751,24 +751,6 @@ function createOffsetWalk<Item>(idOf: (item: Item) => string) {
   }
 }
 
-/**
- * The queries an offset walk will ask for after its first page if the list does
- * not shift, so they can be requested before their turn. The walk still reads
- * and checks them one by one.
- */
-function expectedOffsetQueries(pageLength: number, total: number): string[] {
-  const stride = pageLength - 1
-  if (stride < 1) return []
-  const count = Math.min(
-    Math.ceil((total - 1) / stride) - 1,
-    MAX_LIST_PAGES - 1
-  )
-  return Array.from(
-    { length: Math.max(0, count) },
-    (_, index) => `&offset=${(index + 1) * stride}`
-  )
-}
-
 type PageStep<Item> = {
   /** Rows this page adds to the listing. */
   rows: Item[]
@@ -817,6 +799,48 @@ function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
       if (!pagination.has_more) return { rows }
       if (pageCount >= MAX_LIST_PAGES) return { rows, stopReason: 'page_limit' }
       return { rows, ...nextQuery(pagination.next_cursor, rows) }
+    }
+  }
+}
+
+/**
+ * Requests the pages an offset walk will ask for before their turn, assuming
+ * the list does not shift. The walk still reads and checks them one by one.
+ */
+function createOffsetReadAhead<Result>(
+  requestPage: (query: string) => Promise<Result>
+) {
+  const requested = new Map<string, Promise<Result>>()
+  let upcoming: string[] = []
+
+  return {
+    take(query: string): Promise<Result> {
+      const page = requested.get(query) ?? requestPage(query)
+      requested.delete(query)
+      return page
+    },
+    plan(firstPageLength: number, total: number): void {
+      const stride = firstPageLength - 1
+      if (stride < 1) return
+      const count = Math.min(
+        Math.ceil((total - 1) / stride) - 1,
+        MAX_LIST_PAGES - 1
+      )
+      upcoming = Array.from(
+        { length: Math.max(0, count) },
+        (_, index) => `&offset=${(index + 1) * stride}`
+      )
+    },
+    fill(): void {
+      for (const query of upcoming.splice(
+        0,
+        OFFSET_PAGES_IN_FLIGHT - requested.size
+      )) {
+        const page = requestPage(query)
+        // A walk that stops first never reads this page.
+        page.catch(() => {})
+        requested.set(query, page)
+      }
     }
   }
 }
@@ -1105,21 +1129,18 @@ export function createAgentRestClient() {
     const separator = path.includes('?') ? '&' : '?'
     const routeFor = (query: string) =>
       `${path}${separator}limit=${LIST_PAGE_SIZE}${query}`
-    const requestPage = (query: string) =>
+    const readAhead = createOffsetReadAhead((query) =>
       requestResult(
         operation,
         routeFor(query),
         { method: 'GET', signal },
         schema
       )
-    const requestedEarly = new Map<string, ReturnType<typeof requestPage>>()
-    let upcoming: string[] = []
+    )
     let pageQuery = ''
     for (;;) {
       const route = routeFor(pageQuery)
-      const result = await (requestedEarly.get(pageQuery) ??
-        requestPage(pageQuery))
-      requestedEarly.delete(pageQuery)
+      const result = await readAhead.take(pageQuery)
       if (signal?.aborted) return { ok: false, cause: signal.reason }
       if (!result.ok)
         return paginationFailure(
@@ -1140,19 +1161,11 @@ export function createAgentRestClient() {
         return { ok: true, value: { items, stopReason: step.stopReason } }
       if (step.query === undefined) return { ok: true, value: { items } }
       if (pageQuery === '' && advancer.byOffset)
-        upcoming = expectedOffsetQueries(
+        readAhead.plan(
           itemsOf(result.value).length,
           result.value.pagination.total
         )
-      for (const query of upcoming.splice(
-        0,
-        OFFSET_PAGES_IN_FLIGHT - requestedEarly.size
-      )) {
-        const page = requestPage(query)
-        // A walk that stops first never reads this page.
-        page.catch(() => {})
-        requestedEarly.set(query, page)
-      }
+      readAhead.fill()
       pageQuery = step.query
     }
   }
