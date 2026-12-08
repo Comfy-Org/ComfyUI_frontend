@@ -27,8 +27,13 @@ export const useCompatibilityOfferStore = defineStore(
 
     const nodes = computed(() => {
       const workflow = useWorkflowStore().activeWorkflow
-      if (workflow && declined.has(workflow)) return []
-      return useApp().rootGraphOrUndefined?.nodes.filter(compatibleSwap) ?? []
+      const types = replacements.compatibilityTypes
+      if (!types.size || (workflow && declined.has(workflow))) return []
+      return (
+        useApp().rootGraphOrUndefined?.nodes.filter(
+          (node) => types.has(node.type) && compatibleSwap(node)
+        ) ?? []
+      )
     })
 
     function offer(): void {
