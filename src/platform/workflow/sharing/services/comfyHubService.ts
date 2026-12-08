@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import {
   zHubAssetUploadUrlResponse,
@@ -49,15 +51,11 @@ async function parseErrorMessage(
   fallbackMessage: string
 ): Promise<string> {
   const body = await response.json().catch(() => null)
-  if (!body || typeof body !== 'object') {
-    return fallbackMessage
+  const error = errorResponseFromBody(body, fallbackMessage)
+  if (error.code === 'project_content_not_publishable') {
+    return t('projects.errors.contentNotPublishable')
   }
-
-  if ('message' in body && typeof body.message === 'string') {
-    return body.message
-  }
-
-  return fallbackMessage
+  return error.message
 }
 
 async function parseRequiredJson<T>(

@@ -10,6 +10,7 @@ import { api } from '@/scripts/api'
 import { getPagedList, usePreemptableQueue } from '@/utils/pagedList'
 import type { SharedPagedListState, PagedList } from '@/utils/pagedList'
 import { encodeParams } from '@comfyorg/assets-core/query'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 interface QueryOptions {
   onError?: (reason: string, error?: unknown) => void
@@ -149,11 +150,12 @@ function assetsQueryInternal(
       ...overrideParams,
       ...cappedTotalParams()
     })
-    const resp = await api
-      .fetchApi(`/assets?${query}`, requestOptions)
-      .catch((e) => onError('asset fetch failed', e))
-
-    if (!resp) {
+    let resp: Response
+    try {
+      resp = await api.fetchApi(`/assets?${query}`, requestOptions)
+    } catch (e) {
+      if (isAbortError(e)) return
+      onError('asset fetch failed', e)
       if (!signal?.aborted) backingOff.value = true
       return
     }

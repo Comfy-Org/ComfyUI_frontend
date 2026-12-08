@@ -135,6 +135,27 @@ describe(useWorkflowShareService, () => {
     )
   })
 
+  it('surfaces project_content_not_publishable when publishing from a project', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        {
+          code: 'project_content_not_publishable',
+          message: 'Project content cannot be published'
+        },
+        false,
+        403
+      )
+    )
+
+    const service = useWorkflowShareService()
+
+    await expect(
+      service.publishWorkflow('test-workflow', mockShareableAssets)
+    ).rejects.toThrow(
+      'Content in a project cannot be published. Switch to the default project to publish.'
+    )
+  })
+
   it('reports published status after publishing', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({

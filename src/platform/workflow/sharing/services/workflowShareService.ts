@@ -15,6 +15,8 @@ import {
   zPublishRecordResponse,
   zSharedWorkflowResponse
 } from '@/platform/workflow/sharing/schemas/shareSchemas'
+import { t } from '@/i18n'
+import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
@@ -184,7 +186,16 @@ export function useWorkflowShareService() {
     )
 
     if (!response.ok) {
-      throw new Error(`Failed to publish workflow: ${response.status}`)
+      const body = await response.json().catch(() => null)
+      const error = errorResponseFromBody(
+        body,
+        `Failed to publish workflow: ${response.status}`
+      )
+      const message =
+        error.code === 'project_content_not_publishable'
+          ? t('projects.errors.contentNotPublishable')
+          : `Failed to publish workflow: ${response.status}`
+      throw new Error(message)
     }
 
     const record = decodePublishRecord(await response.json())

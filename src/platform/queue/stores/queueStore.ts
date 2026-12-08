@@ -9,6 +9,7 @@ import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownlo
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isAbortError } from '@/utils/typeGuardUtil'
 export const useQueueStore = defineStore('queue', () => {
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
@@ -78,7 +79,9 @@ export const useQueueStore = defineStore('queue', () => {
       heldSnapshot = held.map((job) => new TaskItemImpl(job))
       applyHeldSnapshot()
     } catch (error) {
-      console.error('Failed to fetch held jobs:', error)
+      if (!isAbortError(error)) {
+        console.error('Failed to fetch held jobs:', error)
+      }
     } finally {
       heldRefresh.inFlight = false
       if (hasSkippedHeldRefresh()) void refreshHeldTasks()
@@ -115,7 +118,7 @@ export const useQueueStore = defineStore('queue', () => {
         executionStore.recordJobIdsAtLoad(activeJobIds)
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
-      } else {
+      } else if (!isAbortError(queueResult.reason)) {
         console.error('Failed to fetch queue:', queueResult.reason)
       }
       if (historyResult.status === 'fulfilled') {
@@ -149,7 +152,7 @@ export const useQueueStore = defineStore('queue', () => {
           historyTasks.value = nextHistoryTasks
         }
         hasFetchedHistorySnapshot.value = true
-      } else {
+      } else if (!isAbortError(historyResult.reason)) {
         console.error('Failed to fetch history:', historyResult.reason)
       }
       if (includeHeld) {
