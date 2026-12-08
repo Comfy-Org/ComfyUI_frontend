@@ -163,6 +163,7 @@ Each flag is a measurement against Litegraph:
 
 - Requirements and their tests are matched in `browser_tests/reporters/nodes2Acceptance/requirements.ts`; a requirement with no test is listed as NOT TESTED.
 - To pin a pack at a new commit, change it in `nodes2AcceptancePacks.json` and run `setupPacks.ts` again.
+- When a pack's upstream patch deletes one of its frontend extensions, list the extension's name in the pack's `removedByUpstreamPatch`. Run B then expects it to be absent; Run A still expects it.
 - To add a pack, add its entry, then run `setupPacks.ts` with `--resolve-deps --comfyui <ComfyUI dir>`. It loads the packs with ComfyUI's start-up check, installs each missing Python module into the overlay folder, and records it in the pack's `extraPythonModules`. Read a new pack's `__init__.py` first: anything that pip-installs or writes outside the pack folder at import needs an `initStub`. Every backend also runs pip as a dry run, so a pack cannot install into ComfyUI's Python environment.
 - Performance numbers depend on the machine. The ratio checks compare Nodes 2.0 with Litegraph in the same session, so they hold up across machines better than the frame-time limits do.
 - The manual perf project fails on either ratio or absolute-frame assertions. A future ratio-only CI gate must invoke `playwright test performance.ratios.spec.ts --project=nodes2-acceptance-perf`; collect `performance.frames.spec.ts` separately as report-only evidence rather than using the whole project's exit status.

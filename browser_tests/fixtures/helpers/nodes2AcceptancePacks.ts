@@ -34,6 +34,9 @@ export const PACK_TAGS = ['@nodes2-acceptance', '@acceptance-packs'] as const
 
 type PackDirectory = (typeof packData.packs)[number]['directory']
 
+const UPSTREAM_PATCHES_APPLIED =
+  !!process.env.NODES2_ACCEPTANCE_UPSTREAM_PATCHES
+
 function packEntry(directory: PackDirectory) {
   const entry = packData.packs.find((pack) => pack.directory === directory)
   if (!entry) throw new Error(`Pack ${directory} is not pinned`)
@@ -67,9 +70,19 @@ export async function expectPackLoaded(
     }),
     pack.frontendNodeTypes
   )
+  const removedByPatch = UPSTREAM_PATCHES_APPLIED
+    ? (pack.removedByUpstreamPatch ?? [])
+    : []
   expect(
-    pack.extensions.filter((name) => !registered.extensions.includes(name)),
+    pack.extensions.filter(
+      (name) =>
+        !removedByPatch.includes(name) && !registered.extensions.includes(name)
+    ),
     `${directory} frontend extensions not registered`
+  ).toEqual([])
+  expect(
+    removedByPatch.filter((name) => registered.extensions.includes(name)),
+    `${directory} extensions its upstream patch removes are still registered`
   ).toEqual([])
   expect(
     pack.frontendNodeTypes.filter(

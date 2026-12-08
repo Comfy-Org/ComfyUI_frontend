@@ -343,7 +343,8 @@
         "efficiency.widgethider",
         "efficiency.seedcontrol",
         "efficiency.gif_preview"
-      ]
+      ],
+      "removedByUpstreamPatch": ["efficiency.gif_preview"]
     },
     {
       "directory": "ComfyUI_essentials",
