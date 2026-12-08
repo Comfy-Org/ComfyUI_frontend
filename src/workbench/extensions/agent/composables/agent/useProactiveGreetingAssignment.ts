@@ -4,7 +4,7 @@ import { once } from 'es-toolkit'
 import type { User } from 'firebase/auth'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   ingestApiClient,
   requestAuth
@@ -19,7 +19,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import { isCloud } from '@/platform/distribution/types'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 const assignmentConfig = zGetFeaturesResponse.pick({
