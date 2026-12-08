@@ -1603,6 +1603,7 @@
           "src/composables/graph/useNodeMenuOptions.ts",
           "src/composables/graph/useNodeMenuOptions.test.ts",
           "src/composables/graph/useSelectedNodeActions.ts",
+          "src/composables/graph/useSelectedNodeActions.test.ts",
           "src/composables/graph/useSelectionMenuOptions.ts",
           "src/composables/graph/useSelectionMenuOptions.test.ts",
           "src/composables/graph/useSelectionOperations.ts",
