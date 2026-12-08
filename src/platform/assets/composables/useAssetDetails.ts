@@ -86,16 +86,22 @@ export function useAssetDetails(
     return at === -1 ? 0 : list.length - 1 - at
   }
 
-  async function loadPage(loadMore: () => Promise<boolean>) {
+  async function loadPage(loadMore: () => Promise<boolean>, current: number) {
+    const length = toValue(assets).length
+    const last = toValue(assets).at(-1)?.id
+    let loaded = false
     try {
-      return await loadMore()
+      loaded = await loadMore()
     } catch (error) {
       reportError(error, {
         surface: 'assets',
         errorType: 'failure_loading_more_asset_details'
       })
-      return false
     }
+    if (current !== run) return 'superseded'
+    const wasInterrupted = toValue(assets).length !== length
+    if (!loaded && !wasInterrupted) return 'failed'
+    return countAfter(last) > 0 ? 'added' : 'empty'
   }
 
   let isAskedForMore = false
@@ -112,26 +118,22 @@ export function useAssetDetails(
     let pagesAddingNothing = 0
     let tried = false
     while (wantsPage(toValue(more.hasMore))) {
-      if (pagesAddingNothing === MAX_PAGES_ADDING_NOTHING) {
-        if (!isAskedForMore) {
-          moreStatus.value = 'paused'
-          return
-        }
-        pagesAddingNothing = 0
+      const isSpent = pagesAddingNothing === MAX_PAGES_ADDING_NOTHING
+      if (isSpent && !isAskedForMore) {
+        moreStatus.value = 'paused'
+        return
       }
       moreStatus.value = 'loading'
       tried = true
       isAskedForMore = false
-      const length = toValue(assets).length
-      const last = toValue(assets).at(-1)?.id
-      const loaded = await loadPage(() => more.loadMore())
-      if (current !== run) return
-      const wasInterrupted = !loaded && toValue(assets).length !== length
-      if (!loaded && !wasInterrupted) {
+      const outcome = await loadPage(() => more.loadMore(), current)
+      if (outcome === 'superseded') return
+      if (outcome === 'failed') {
         moreStatus.value = 'failed'
         return
       }
-      pagesAddingNothing = countAfter(last) > 0 ? 0 : pagesAddingNothing + 1
+      const emptyBefore = isSpent ? 0 : pagesAddingNothing
+      pagesAddingNothing = outcome === 'added' ? 0 : emptyBefore + 1
     }
     moreStatus.value = tried ? 'idle' : stopped
   }
