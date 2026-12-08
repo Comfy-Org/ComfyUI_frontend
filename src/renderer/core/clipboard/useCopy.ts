@@ -9,6 +9,7 @@ import {
 } from '@/core/graph/clipboard/canvasClipboard'
 import { t } from '@/i18n'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { hasTextSelection } from '@/workbench/eventHelpers'
 
 import { clipboardHtml } from './clipboardHtml'
@@ -33,9 +34,11 @@ function writeClipboardMetadata(
 
 export const useCopy = () => {
   const canvasStore = useCanvasStore()
+  const fullPageSidebarVisible = useFullPageSidebarVisible()
   let keyboardCopy: ReturnType<typeof copyToCanvasClipboard> | undefined
 
   useEventListener(document, 'copy', (e) => {
+    if (fullPageSidebarVisible.value) return
     if (shouldIgnoreCopyPaste(e.target)) {
       if (hasTextSelection(e.target)) {
         discardCanvasCopy(keyboardCopy)

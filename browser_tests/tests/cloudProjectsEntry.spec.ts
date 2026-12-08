@@ -102,6 +102,43 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     )
   })
 
+  test('does not paste a copied graph node while the Projects page is open', async ({
+    page
+  }) => {
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_AVAILABLE))
+    )
+    await page.goto(APP_URL)
+    await waitForCloudApp(page)
+
+    await expect
+      .poll(() => page.evaluate(() => window.app?.graph.nodes.length ?? 0))
+      .toBeGreaterThan(0)
+
+    const initialNodeCount = await page.evaluate(() => {
+      const app = window.app
+      if (!app) throw new Error('window.app not ready')
+      const nodes = app.graph.nodes
+      app.canvas.selectNode(nodes[0])
+      return nodes.length
+    })
+
+    await page.keyboard.press('ControlOrMeta+c')
+
+    await page.getByTestId('projects-tab-button').click()
+    await expect(page.getByTestId('projects-page')).toBeVisible()
+
+    await page.getByTestId('projects-page-close').focus()
+    await page.keyboard.press('ControlOrMeta+v')
+
+    await page.getByTestId('projects-page-close').click()
+    await expect(page.getByTestId('projects-page')).toHaveCount(0)
+
+    expect(await page.evaluate(() => window.app?.graph.nodes.length ?? 0)).toBe(
+      initialNodeCount
+    )
+  })
+
   test('restores the workflow when Comfy.UseNewMenu is set to Disabled while Projects is open', async ({
     page
   }) => {
