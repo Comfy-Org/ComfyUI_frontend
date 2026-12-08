@@ -61,6 +61,7 @@ import {
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -1208,7 +1209,8 @@ function liveCanvasNodeCount(
   return useApp().rootGraphOrUndefined?.nodes.length ?? null
 }
 
-const emptiedByEditTabPaths = new Set<string>()
+const emptiedByEditTabIds = new Set<string>()
+const localRemovalTabIds = new Set<string>()
 
 function reportDispatchedSend(
   clientMessageId: string | undefined,
@@ -1220,8 +1222,8 @@ function reportDispatchedSend(
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
   const target = workflowId === null ? null : boundOrOpenWorkflowFor(workflowId)
-  const cleared = !!target && emptiedByEditTabPaths.has(target.path)
-  emptiedByEditTabPaths.clear()
+  const cleared = !!target && emptiedByEditTabIds.has(target.instanceId)
+  emptiedByEditTabIds.clear()
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
     workflow_id: workflowId,
@@ -1678,13 +1680,22 @@ useEventListener(
   'graphChanged',
   (event: CustomEvent<ComfyWorkflowJSON>) => {
     const count = event.detail.nodes?.length ?? 0
-    const path = workflowStore.activeWorkflow?.path
-    if (path !== undefined) {
-      if (count === 0) emptiedByEditTabPaths.add(path)
-      else emptiedByEditTabPaths.delete(path)
+    const tabId = workflowStore.activeWorkflow?.instanceId
+    if (tabId !== undefined) {
+      if (count > 0) emptiedByEditTabIds.delete(tabId)
+      else if (localRemovalTabIds.has(tabId)) emptiedByEditTabIds.add(tabId)
     }
     if (isBoundWorkflowActive.value) boundCanvasNodeCount.value = count
   }
+)
+onBeforeUnmount(
+  onGraphIntent((event) => {
+    if (event.type !== 'remove_node' && event.type !== 'clear') return
+    const tabId = workflowStore.activeWorkflow?.instanceId
+    if (tabId === undefined) return
+    if (event.source === 'local') localRemovalTabIds.add(tabId)
+    else localRemovalTabIds.delete(tabId)
+  })
 )
 
 const greetingCanvasHasNodes = ref(false)

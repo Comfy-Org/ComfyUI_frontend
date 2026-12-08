@@ -70,6 +70,10 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
+import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
@@ -20036,10 +20040,27 @@ describe('AgentPanelRoot workflow binding', () => {
       )
     })
 
+    function clearCanvas(source: 'local' | 'agent-remote'): void {
+      withGraphIntentSource(source, () =>
+        emitGraphIntent({ type: 'clear', graphId: 'root', nodeIds: [] })
+      )
+      ws.emit('graphChanged', { nodes: [] })
+    }
+
     it('does not report a clear that nodes were added back after', async () => {
       await bindAndSettle()
-      ws.emit('graphChanged', { nodes: [] })
+      clearCanvas('local')
       ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('does not report a clear when an Agent frame removed the last node', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
 
       await sendFromComposer('second message')
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
@@ -20049,7 +20070,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     it('reports a deliberate clear once, on the next send only', async () => {
       await bindAndSettle()
-      ws.emit('graphChanged', { nodes: [] })
+      clearCanvas('local')
 
       await sendFromComposer('second message')
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
