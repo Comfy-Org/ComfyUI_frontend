@@ -34,7 +34,7 @@ export const PACK_TAGS = ['@nodes2-acceptance', '@acceptance-packs'] as const
 
 type PackDirectory = (typeof packData.packs)[number]['directory']
 
-const UPSTREAM_PATCHES_APPLIED =
+export const UPSTREAM_PATCHES_APPLIED =
   !!process.env.NODES2_ACCEPTANCE_UPSTREAM_PATCHES
 
 function packEntry(directory: PackDirectory) {

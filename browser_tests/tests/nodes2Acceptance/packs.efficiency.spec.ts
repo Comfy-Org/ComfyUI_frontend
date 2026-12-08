@@ -19,8 +19,10 @@ import {
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { contains } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
+  GIF_PREVIEW_NAME,
   KSAMPLER,
   SEED_BUTTON,
+  gifPreviewOutput,
   visibleLoraNameRows,
   setLoraCount,
   previewImageBox
@@ -100,18 +102,14 @@ for (const renderer of PACK_RENDERERS) {
         const filename = await uploadSolidImage(
           comfyPage,
           comfyFiles,
-          'n2a_eff_preview.png',
+          GIF_PREVIEW_NAME,
           GREEN,
           [128, 128]
         )
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
-        await test.step('deliver a gifs output through an `executed` message', () =>
-          dispatchExecuted(comfyPage, id, {
-            gifs: [
-              { filename, subfolder: '', type: 'input', format: 'image/png' }
-            ]
-          }))
+        await test.step('deliver the GIF preview output through an `executed` message', () =>
+          dispatchExecuted(comfyPage, id, gifPreviewOutput(filename)))
 
         const node = await nodeScreenRect(comfyPage, id)
         const preview = await previewImageBox(comfyPage, filename)

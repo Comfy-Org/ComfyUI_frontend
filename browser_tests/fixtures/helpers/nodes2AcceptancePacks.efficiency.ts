@@ -1,6 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { UPSTREAM_PATCHES_APPLIED } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export const KSAMPLER = 'KSampler (Efficient)'
 
@@ -44,8 +45,28 @@ export async function setLoraCount(
   )
 }
 
+export const GIF_PREVIEW_NAME = UPSTREAM_PATCHES_APPLIED
+  ? 'n2a_eff_preview.gif'
+  : 'n2a_eff_preview.png'
+
+/** The pristine pack sends `gifs` for its own floating img; the patched pack sends a standard animated preview. */
+export function gifPreviewOutput(filename: string) {
+  if (!UPSTREAM_PATCHES_APPLIED)
+    return {
+      gifs: [{ filename, subfolder: '', type: 'input', format: 'image/png' }]
+    }
+  return {
+    images: [{ filename, subfolder: '', type: 'input', format: 'image/gif' }],
+    animated: [true]
+  }
+}
+
 export async function previewImageBox(comfyPage: ComfyPage, filename: string) {
-  const image = comfyPage.page.locator(`body > img[src*="${filename}"]`)
+  const image = comfyPage.page.locator(
+    UPSTREAM_PATCHES_APPLIED
+      ? `[data-testid="dom-widgets"] img[src*="${filename}"], img[data-testid="main-image"][src*="${filename}"]`
+      : `body > img[src*="${filename}"]`
+  )
   await expect(image).toBeVisible()
   await expect
     .poll(() => image.evaluate((element: HTMLImageElement) => element.complete))
