@@ -7,6 +7,7 @@
         maximized
         class="gap-3 border-0 bg-charcoal-950 p-4 text-white"
         data-testid="asset-details-modal"
+        aria-modal="true"
         @keydown="onKeydown"
       >
         <header class="flex items-center gap-2">
@@ -148,7 +149,10 @@ const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
 const viewport = useTemplateRef<HTMLElement>('viewport')
 const naturalSize = ref<{ width: number; height: number } | null>(null)
 const imageFailed = ref(false)
-const zoomable = computed(() => viewer.value === 'image' && !imageFailed.value)
+const imageHasNoSize = ref(false)
+const zoomable = computed(
+  () => viewer.value === 'image' && !imageFailed.value && !imageHasNoSize.value
+)
 const zoom = useImageZoom(viewport, naturalSize, zoomable)
 
 watch(
@@ -156,6 +160,7 @@ watch(
   () => {
     naturalSize.value = null
     imageFailed.value = false
+    imageHasNoSize.value = false
     zoom.reset()
   }
 )
@@ -216,6 +221,7 @@ function onImageLoad(event: Event) {
   if (!isShownImage(event.target)) return
   const { naturalWidth: width, naturalHeight: height } = event.target
   if (width > 0 && height > 0) naturalSize.value = { width, height }
+  else imageHasNoSize.value = true
 }
 
 function onImageError(event: Event) {

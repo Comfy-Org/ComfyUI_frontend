@@ -118,6 +118,23 @@ describe('AssetDetailsModal', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('shows an image that reports no size without the zoom', async () => {
+    await renderModal(image)
+
+    await fireEvent.load(screen.getByTestId('asset-details-image'))
+
+    expect(screen.getByTestId('asset-details-image')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: /^Zoom/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('is a modal dialog, so the grid behind it leaves select-all alone', async () => {
+    await renderModal(image)
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+  })
+
   it('says so when the image fails to load, and drops the zoom', async () => {
     await renderModal(image)
 
