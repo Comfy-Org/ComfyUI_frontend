@@ -39,7 +39,7 @@ export interface TemplateQuery {
 }
 
 export interface TemplatePage {
-  snapshotId?: string
+  snapshotIds?: Readonly<Record<string, string>>
   items: CatalogTemplatesPage['items']
   total: number
   scopeTotal?: number
@@ -117,9 +117,17 @@ function emptyPage(
   return { ...scope, items: [], total: 0, nextCursor: undefined }
 }
 
+function snapshotIdsOf(
+  answer: CatalogTemplatesPage
+): Readonly<Record<string, string>> {
+  const snapshotId = answer.snapshot_id
+  if (!snapshotId) return {}
+  return Object.fromEntries(answer.items.map(({ name }) => [name, snapshotId]))
+}
+
 function toPage(answer: CatalogTemplatesPage): TemplatePage {
   return {
-    snapshotId: answer.snapshot_id,
+    snapshotIds: snapshotIdsOf(answer),
     items: answer.items,
     total: answer.total,
     scopeTotal: answer.scope_total,
@@ -169,16 +177,18 @@ export function nextTemplateQueryState(
       if (state.status !== 'loading_more' || event.query !== state.query)
         return state
       const shownNames = new Set(state.page.items.map(({ name }) => name))
+      const added = event.page.items.filter(({ name }) => !shownNames.has(name))
       return {
         mode: 'server',
         status: 'ready',
         query: state.query,
         page: {
           ...state.page,
-          items: [
-            ...state.page.items,
-            ...event.page.items.filter(({ name }) => !shownNames.has(name))
-          ],
+          snapshotIds: {
+            ...snapshotIdsOf({ ...event.page, items: added }),
+            ...state.page.snapshotIds
+          },
+          items: [...state.page.items, ...added],
           nextCursor: event.page.next_cursor
         }
       }

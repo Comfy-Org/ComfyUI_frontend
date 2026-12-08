@@ -103,7 +103,7 @@ const browse: TemplateQuery = {
 const search: TemplateQuery = { ...browse, q: 'flux' }
 
 const readyPage: TemplatePage = {
-  snapshotId: 'snap',
+  snapshotIds: { a: 'snap', b: 'snap' },
   items: answer(['a', 'b']).items,
   total: 4,
   scopeTotal: 9,
@@ -264,6 +264,19 @@ describe('nextTemplateQueryState', () => {
         : []
     ).toEqual(['a', 'b', 'c', 'd'])
     expect(next).toMatchObject({ page: { scopeTotal: 9 } })
+  })
+
+  it('keeps the snapshot each shown template was listed in when a later page comes from a new one', () => {
+    const loadingMore = nextTemplateQueryState(ready, { type: 'load_more' })
+    const next = nextTemplateQueryState(loadingMore, {
+      type: 'more_answer',
+      query: browse,
+      page: { ...answer(['b', 'c']), snapshot_id: 'snap-2' }
+    })
+
+    expect(next).toMatchObject({
+      page: { snapshotIds: { a: 'snap', b: 'snap', c: 'snap-2' } }
+    })
   })
 })
 

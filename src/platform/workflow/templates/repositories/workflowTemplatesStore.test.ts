@@ -577,6 +577,25 @@ describe('workflowTemplatesStore browser mode on a server with the catalog', () 
     )
   })
 
+  it('shows the package logos when the server list falls back to the package', async () => {
+    sourceMocks.source = 'static'
+    sourceMocks.serverCatalog = true
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('view=full')
+        ? new Response(null, { status: 503 })
+        : Response.json({ OpenAI: 'logo/openai.png' })
+    )
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
+    const store = useWorkflowTemplatesStore()
+    store.setCatalogLogoUrls({ OpenAI: '/api/v1/catalog/media/logo-uid/1' })
+
+    await store.loadWorkflowTemplates()
+
+    expect(store.getLogoUrl('OpenAI')).toBe(
+      'https://cloud.example/templates/logo/openai.png'
+    )
+  })
+
   it('loads the package when the server has no list', async () => {
     sourceMocks.source = 'static'
     sourceMocks.serverCatalog = true

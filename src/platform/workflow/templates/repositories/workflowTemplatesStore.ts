@@ -150,11 +150,13 @@ export const useWorkflowTemplatesStore = defineStore(
 
     function rememberCatalogTemplates(
       items: CatalogTemplatesPage['items'],
-      snapshotId?: string
+      snapshot?: string | Readonly<Record<string, string>>
     ) {
       const next = new Map(catalogTemplates.value)
       for (const item of items) {
         next.set(item.name, toCatalogTemplateInfo(item))
+        const snapshotId =
+          typeof snapshot === 'string' ? snapshot : snapshot?.[item.name]
         if (snapshotId) catalogSnapshotIds.set(item.name, snapshotId)
       }
       catalogTemplates.value = next
@@ -779,7 +781,8 @@ export const useWorkflowTemplatesStore = defineStore(
     function getLogoUrl(provider: string): string {
       const listFromCatalog =
         useCatalogTemplateSource().source() === 'catalog' ||
-        catalogListOrigin.value !== undefined
+        (catalogListOrigin.value !== undefined &&
+          catalogListOrigin.value.source !== 'bundled')
       const catalogLogo = listFromCatalog
         ? catalogMediaUrl(catalogLogoUrls.value[provider])
         : undefined
