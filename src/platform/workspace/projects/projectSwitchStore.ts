@@ -28,8 +28,10 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   }
 
   async function holdBlankTab(): Promise<ComfyWorkflow | null> {
-    await workflowService.loadBlankWorkflow()
-    return workflowStore.activeWorkflow
+    const before = workflowStore.activeWorkflow
+    if ((await workflowService.loadBlankWorkflow()) === false) return null
+    const holding = workflowStore.activeWorkflow
+    return holding && holding !== before && holding.isTemporary ? holding : null
   }
 
   async function closeTabs(workflows: ComfyWorkflow[]): Promise<void> {
@@ -44,9 +46,9 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     const restorable = paths.filter(
       (path) => workflowStore.getWorkflowByPath(path) !== null
     )
-    const first = workflowStore.getWorkflowByPath(
-      activePath ?? restorable.at(0) ?? ''
-    )
+    const first =
+      (activePath && workflowStore.getWorkflowByPath(activePath)) ||
+      workflowStore.getWorkflowByPath(restorable.at(0) ?? '')
     if (!first || !(await workflowService.openWorkflow(first))) return false
     workflowStore.openWorkflowsInBackground({ left: restorable })
     return true
@@ -66,15 +68,14 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       )
         return false
       const leaving = [...workflowStore.openWorkflows]
-      tabStrips.set(from.id, currentTabStrip())
+      const leavingStrip = currentTabStrip()
+      const holding = await holdBlankTab()
+      if (!holding) return false
+      tabStrips.set(from.id, leavingStrip)
+      await closeTabs(leaving)
       projectsStore.select(to.id)
       await workflowStore.syncWorkflows()
-      const holding = await holdBlankTab()
-      await closeTabs(leaving)
-      if (
-        (await openTabStrip(tabStrips.get(to.id) ?? { paths: [] })) &&
-        holding
-      )
+      if (await openTabStrip(tabStrips.get(to.id) ?? { paths: [] }))
         await closeTabs([holding])
       return true
     } finally {

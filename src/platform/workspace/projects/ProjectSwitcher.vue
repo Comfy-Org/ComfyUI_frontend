@@ -18,7 +18,7 @@
           class="no-drag h-8 shrink-0 gap-1.5 self-center rounded-lg px-2 data-[state=open]:bg-accent/60"
           :tooltip="projectLabel(current)"
           tooltip-side="bottom"
-          :disabled="projectSwitch.isSwitching"
+          :disabled="!canSwitch"
           :aria-label="
             $t('projects.switcher.label', { name: projectLabel(current) })
           "
@@ -64,6 +64,7 @@ import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const projectsStore = useProjectsStore()
@@ -72,10 +73,15 @@ const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
 const { flags } = useFeatureFlags()
 
+const workflowStore = useWorkflowStore()
 const isOpen = ref(false)
 const menu = useTemplateRef('menu')
 const current = computed(() =>
   flags.projectsEnabled ? projectsStore.selectedProject : undefined
+)
+
+const canSwitch = computed(
+  () => workflowStore.tabsRestored && !projectSwitch.isSwitching
 )
 
 watch(

@@ -9,7 +9,7 @@ import {
 import { useApp } from '@/scripts/appInstance'
 
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
-import { getWorkspaceId } from './base/storageKeys'
+import { getWorkflowPersistenceScope } from './base/storageKeys'
 import { useWorkflowTabState } from './composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from './stores/workflowDraftStoreV2'
 
@@ -65,8 +65,8 @@ export function checkpointWorkflowRecovery(): boolean {
     const expected = { paths, activeIndex }
     if (
       !isEqual(tabState.getOpenPaths(), expected) ||
-      !isEqual(readOpenPaths(null, getWorkspaceId()), {
-        workspaceId: getWorkspaceId(),
+      !isEqual(readOpenPaths(null, getWorkflowPersistenceScope()), {
+        workspaceId: getWorkflowPersistenceScope(),
         ...expected
       })
     )

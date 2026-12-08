@@ -9,7 +9,7 @@ import type {
   ActivePathPointer,
   OpenPathsPointer
 } from '@/platform/workflow/persistence/base/draftTypes'
-import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   clearActivePath,
   readActivePath,
@@ -37,7 +37,7 @@ export function useWorkflowTabState() {
    */
   function getActivePath(): string | null {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
 
     const pointer = readActivePath(clientId, workspaceId, api.initialClientId)
     return pointer?.path ?? null
@@ -48,7 +48,7 @@ export function useWorkflowTabState() {
    */
   function setActivePath(path: string): void {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
     if (!clientId) return
 
     const pointer: ActivePathPointer = {
@@ -63,7 +63,7 @@ export function useWorkflowTabState() {
     const clientId = getClientId()
     if (!clientId) return
 
-    clearActivePath(clientId, getWorkspaceId())
+    clearActivePath(clientId, getWorkflowPersistenceScope())
   }
 
   /**
@@ -72,7 +72,7 @@ export function useWorkflowTabState() {
    */
   function getOpenPaths(): { paths: string[]; activeIndex: number } | null {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
 
     const pointer = readOpenPaths(clientId, workspaceId, api.initialClientId)
     if (!pointer) return null
@@ -85,7 +85,7 @@ export function useWorkflowTabState() {
    */
   function setOpenPaths(paths: string[], activeIndex: number): void {
     const clientId = getClientId()
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
     if (!clientId) return
 
     const pointer: OpenPathsPointer = {

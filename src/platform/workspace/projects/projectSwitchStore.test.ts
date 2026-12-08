@@ -22,9 +22,25 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'))
 const tabs = {
   open: [] as string[],
   active: undefined as string | undefined,
-  files: new Set<string>(),
+  files: new Map<string, Set<string>>(),
+  blankFiles: new Set<string>(),
   loadedFrom: new Map<string, string>(),
+  closedIn: new Map<string, string>(),
   blanks: 0
+}
+
+function viewedProject() {
+  return currentProjectId() ?? 'proj-default'
+}
+
+function projectFiles(project = viewedProject()) {
+  const files = tabs.files.get(project) ?? new Set<string>()
+  tabs.files.set(project, files)
+  return files
+}
+
+function hasFile(path: string) {
+  return isBlank(path) ? tabs.blankFiles.has(path) : projectFiles().has(path)
 }
 
 function isBlank(path: string) {
@@ -46,15 +62,14 @@ function showTabs() {
 }
 
 function activate(path: string) {
-  if (!tabs.loadedFrom.has(path))
-    tabs.loadedFrom.set(path, currentProjectId() ?? 'proj-default')
+  if (!tabs.loadedFrom.has(path)) tabs.loadedFrom.set(path, viewedProject())
   if (!tabs.open.includes(path)) tabs.open.push(path)
   tabs.active = path
   showTabs()
 }
 
 function openTabs(paths: string[], active: string) {
-  paths.forEach((path) => tabs.files.add(path))
+  paths.forEach((path) => projectFiles().add(path))
   tabs.open = []
   paths.forEach(activate)
   activate(active)
@@ -63,13 +78,14 @@ function openTabs(paths: string[], active: string) {
 function close(path: string) {
   tabs.open = tabs.open.filter((open) => open !== path)
   tabs.loadedFrom.delete(path)
-  if (isBlank(path)) tabs.files.delete(path)
+  tabs.closedIn.set(path, viewedProject())
+  if (isBlank(path)) tabs.blankFiles.delete(path)
 }
 
 function fakeWorkflowTabs() {
   const workflowStore = useWorkflowStore()
   vi.mocked(workflowStore.getWorkflowByPath).mockImplementation((path) =>
-    tabs.files.has(path) ? workflowAt(path) : null
+    hasFile(path) ? workflowAt(path) : null
   )
   vi.mocked(workflowStore.isOpen).mockImplementation(({ path }) =>
     tabs.open.includes(path)
@@ -93,7 +109,7 @@ function fakeWorkflowTabs() {
   )
   vi.mocked(workflowService.loadBlankWorkflow).mockImplementation(async () => {
     const path = `workflows/Unsaved Workflow (${++tabs.blanks}).json`
-    tabs.files.add(path)
+    tabs.blankFiles.add(path)
     activate(path)
     return true
   })
@@ -115,7 +131,9 @@ beforeEach(() => {
   vi.mocked(useFeatureFlags().flags).projectsEnabled = true
   vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
   tabs.files.clear()
+  tabs.blankFiles.clear()
   tabs.loadedFrom.clear()
+  tabs.closedIn.clear()
   fakeWorkflowTabs()
   openTabs(['workflows/a.json', 'workflows/b.json'], 'workflows/b.json')
 })
@@ -151,7 +169,7 @@ describe('useProjectSwitchStore', () => {
   it('does not bring back a blank tab that closed on the switch', async () => {
     const projectSwitch = await loadedSwitch()
     await projectSwitch.switchTo('proj-studio')
-    tabs.files.add('workflows/studio.json')
+    projectFiles().add('workflows/studio.json')
     activate('workflows/studio.json')
 
     await projectSwitch.switchTo('proj-default')
@@ -180,6 +198,37 @@ describe('useProjectSwitchStore', () => {
 
     expect(tabs.open).toHaveLength(1)
     expect(isBlank(tabs.active ?? '')).toBe(true)
+  })
+
+  it('closes the tabs of the old project before the project changes', async () => {
+    const projectSwitch = await loadedSwitch()
+
+    await projectSwitch.switchTo('proj-studio')
+
+    expect(tabs.closedIn.get('workflows/a.json')).toBe('proj-default')
+    expect(tabs.closedIn.get('workflows/b.json')).toBe('proj-default')
+  })
+
+  it('stays in the project when a blank tab cannot open', async () => {
+    vi.mocked(useWorkflowService().loadBlankWorkflow).mockResolvedValue(false)
+    const projectSwitch = await loadedSwitch()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
+
+    expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
+    expect(tabs.open).toEqual(['workflows/a.json', 'workflows/b.json'])
+    expect(tabs.active).toBe('workflows/b.json')
+  })
+
+  it('opens the first saved tab when the remembered active tab is gone', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+    projectFiles('proj-default').delete('workflows/b.json')
+
+    await projectSwitch.switchTo('proj-default')
+
+    expect(tabs.open).toEqual(['workflows/a.json'])
+    expect(tabs.active).toBe('workflows/a.json')
   })
 
   it('stays in the project when the user cancels the unsaved-work prompt', async () => {
