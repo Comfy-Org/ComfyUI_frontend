@@ -9,8 +9,9 @@ export async function setupNodeReplacement(
   comfyPage: ComfyPage,
   replacements: NodeReplacementResponse
 ): Promise<void> {
-  await comfyPage.page.route('**/api/node_replacements', (route) =>
-    route.fulfill({ json: replacements })
+  await comfyPage.page.route(
+    (url) => url.pathname.endsWith('/api/node_replacements'),
+    (route) => route.fulfill({ json: replacements })
   )
 
   await comfyPage.page.addInitScript(() => {

@@ -39,10 +39,7 @@ import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/mis
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import {
-  getCnrIdFromNode,
-  getRegistryCnrId
-} from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import { getRegistryCnrId } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -267,7 +264,10 @@ function scanSingleNodeModelsAndTypes(
       {
         type: originalType,
         nodeId: execId,
-        cnrId: getCnrIdFromNode(node),
+        cnrId: nodeReplacementStore.getMissingNodePack(
+          originalType,
+          node.properties
+        ),
         isReplaceable: replacement !== null,
         replacement: replacement ?? undefined
       }

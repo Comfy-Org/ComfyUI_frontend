@@ -166,10 +166,7 @@ import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
-import {
-  getCnrIdFromProperties,
-  getRegistryCnrId
-} from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import { getRegistryCnrId } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { refreshMissingNodeReplacements } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
 import {
@@ -1580,7 +1577,10 @@ export class ComfyApp implements IComfyApp {
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
               if (!isMuted) {
-                const cnrId = getCnrIdFromProperties(n.properties)
+                const cnrId = nodeReplacementStore.getMissingNodePack(
+                  n.type,
+                  n.properties
+                )
                 const replacement =
                   nodeReplacementStore.getReplacementForMissing(
                     n.type,
@@ -2411,7 +2411,10 @@ export class ComfyApp implements IComfyApp {
             )
             placeholderEntry = {
               type: data.class_type,
-              cnrId: getCnrIdFromProperties(node.properties),
+              cnrId: nodeReplacementStore.getMissingNodePack(
+                data.class_type,
+                node.properties
+              ),
               isReplaceable: replacement !== null,
               replacement: replacement ?? undefined
             }

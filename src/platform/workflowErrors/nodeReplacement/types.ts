@@ -22,7 +22,7 @@ export interface NodeReplacement {
   input_mapping: InputMap[] | null
   output_mapping: OutputMap[] | null
   old_pack?: string | null
-  kind?: 'deprecated' | 'equivalent'
+  kind?: 'deprecated' | 'equivalent' | 'compatibility' | 'restore'
 }
 
 export type NodeReplacementResponse = Record<string, NodeReplacement[]>

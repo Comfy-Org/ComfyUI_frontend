@@ -8,6 +8,7 @@ import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/wor
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { getCnrIdFromProperties } from './cnrIdUtil'
 import { fetchNodeReplacements } from './nodeReplacementService'
 
 /** A missing node's saved widgets: workflow `widgets_values`, or an API prompt's named inputs. */
@@ -41,6 +42,11 @@ function fitsSavedWidgets(
   return Array.isArray(values) && values.length === widgetIds.length
 }
 
+/** Whether the entry swaps between installed packs' nodes, which never applies to a missing or deprecated node. */
+function isPackSwap(entry: NodeReplacement): boolean {
+  return entry.kind === 'compatibility' || entry.kind === 'restore'
+}
+
 export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const settingStore = useSettingStore()
   const replacements = ref<NodeReplacementResponse>({})
@@ -67,7 +73,9 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
 
   function entriesFor(nodeType: string): NodeReplacement[] {
     if (!isEnabled.value) return []
-    return replacements.value[nodeType] ?? []
+    return (replacements.value[nodeType] ?? []).filter(
+      (entry) => !isPackSwap(entry)
+    )
   }
 
   function matchPack(
@@ -113,8 +121,21 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   }
 
   function hasReplacement(nodeType: string): boolean {
-    if (!isEnabled.value) return false
-    return !!replacements.value[nodeType]?.length
+    return entriesFor(nodeType).length > 0
+  }
+
+  /** The pack a missing node needs: a compatibility stand-in needs its original's pack, other nodes the pack they were saved from. */
+  function getMissingNodePack(
+    nodeType: string,
+    properties: Record<string, unknown> | undefined | null
+  ): string | undefined {
+    const standIn = Object.values(replacements.value)
+      .flat()
+      .find(
+        (entry) =>
+          entry.kind === 'compatibility' && entry.new_node_id === nodeType
+      )
+    return standIn?.old_pack ?? getCnrIdFromProperties(properties)
   }
 
   return {
@@ -124,6 +145,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     load,
     getReplacementForInstalled,
     getReplacementForMissing,
+    getMissingNodePack,
     hasReplacement
   }
 })
