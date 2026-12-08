@@ -1872,17 +1872,12 @@ describe('AgentPanelRoot tab activity across chats', () => {
     const workflows = within(
       screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
     )
-    const scratchHeader = workflows.getByRole('button', {
-      name: 'Scratch Draft'
-    })
-    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
-    expect(workflows.queryByRole('button', { name: 'Scratch chat' })).toBeNull()
-
-    await userEvent.click(scratchHeader)
-    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
     expect(
-      workflows.getByRole('button', { name: 'Scratch chat' })
-    ).toBeVisible()
+      workflows.queryByRole('button', { name: 'Scratch Draft' })
+    ).toBeNull()
+    const scratchRow = workflows.getByRole('button', { name: 'Scratch chat' })
+    expect(scratchRow).toBeVisible()
+    expect(scratchRow).toHaveTextContent('Scratch Draft')
   })
 
   it('retains a closed unsaved workflow name in Chat history after closing and reopening the panel', async () => {
@@ -1933,20 +1928,23 @@ describe('AgentPanelRoot tab activity across chats', () => {
     const workflows = within(
       screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
     )
-    const scratchHeader = workflows.getByRole('button', {
-      name: 'Scratch Draft'
-    })
-    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      workflows.queryByRole('button', { name: 'Scratch Draft' })
+    ).toBeNull()
     expect(
       workflows.queryByRole('button', {
         name: i18n.global.t('agent.historyUntitledWorkflow')
       })
     ).toBeNull()
 
-    await userEvent.click(scratchHeader)
-    expect(
-      workflows.getByRole('button', { name: 'Scratch chat' })
-    ).toBeVisible()
+    const scratchWorkflowRow = workflows.getByRole('button', {
+      name: 'Scratch chat'
+    })
+    expect(scratchWorkflowRow).toBeVisible()
+    expect(scratchWorkflowRow).toHaveTextContent('Scratch Draft')
+    expect(scratchWorkflowRow).not.toHaveTextContent(
+      i18n.global.t('agent.historyUntitledWorkflow')
+    )
   })
 
   it('keeps an active Recent rename on the moved workflow row when a delayed open-history refresh adds a newer 6th chat', async () => {
@@ -2208,8 +2206,12 @@ describe('AgentPanelRoot tab activity across chats', () => {
     const workflows = within(
       screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
     )
-    expect(workflows.getByRole('button', { name: 'A & B' })).toBeVisible()
-    expect(workflows.getByRole('button', { name: 'A & B (2)' })).toBeVisible()
+    expect(
+      workflows.getByRole('button', { name: 'First A & B chat' })
+    ).toHaveTextContent('A & B')
+    expect(
+      workflows.getByRole('button', { name: 'Second A & B chat' })
+    ).toHaveTextContent('A & B (2)')
     expect(screen.queryByText(/&amp;/)).toBeNull()
   })
 })

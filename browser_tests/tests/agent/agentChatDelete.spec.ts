@@ -42,12 +42,12 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
     chatDeleteServer.setFailDeletes(true)
     await agentPanel.historyButton.click()
 
-    const rowTitle = agentPanel.root.getByRole('button', {
+    const rowTitle = agentPanel.historyRecentRegion.getByRole('button', {
       name: 'Duck workflow chat',
       exact: true
     })
     await expect(rowTitle).toBeVisible()
-    await agentPanel.root
+    await agentPanel.historyRecentRegion
       .getByRole('button', { name: enMessages.agent.chatOptions })
       .click()
     await page

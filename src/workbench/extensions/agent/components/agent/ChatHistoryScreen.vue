@@ -8,6 +8,7 @@ import Button from '@comfyorg/design-system/button/Button'
 
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type {
+  ChatHistoryItem,
   HistoryGroups,
   WorkflowHistoryGroup
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
@@ -17,6 +18,19 @@ import ChatHistoryRow from './ChatHistoryRow.vue'
 import ChatHistoryWorkflowGroup from './ChatHistoryWorkflowGroup.vue'
 
 type HistorySection = 'recent' | 'workflows'
+
+type WorkflowSectionEntry =
+  | {
+      kind: 'single'
+      key: string
+      isOpen: boolean
+      item: ChatHistoryItem
+    }
+  | {
+      kind: 'group'
+      key: string
+      group: WorkflowHistoryGroup
+    }
 
 const {
   groups,
@@ -44,6 +58,27 @@ const groupIdPrefix = useId()
 
 const isEmpty = computed(
   () => groups.recent.length === 0 && groups.workflows.length === 0
+)
+
+function isCollapsibleGroup(group: WorkflowHistoryGroup): boolean {
+  return group.items.length > 1
+}
+
+const workflowEntries = computed<WorkflowSectionEntry[]>(() =>
+  groups.workflows.map((group) =>
+    !isCollapsibleGroup(group) && group.items[0] !== undefined
+      ? {
+          kind: 'single',
+          key: group.key,
+          isOpen: group.isOpen,
+          item: group.items[0]
+        }
+      : {
+          kind: 'group',
+          key: group.key,
+          group
+        }
+  )
 )
 
 const expandedOverrides = ref<ReadonlyMap<string, boolean>>(new Map())
@@ -107,8 +142,14 @@ function isRenaming(section: HistorySection, sessionId: string): boolean {
 }
 
 watch(
-  [activeRenameSection, () => renamingWorkflowGroup.value?.key ?? null],
-  ([section, groupKey]) => {
+  [
+    activeRenameSection,
+    () => renamingWorkflowGroup.value?.key ?? null,
+    () =>
+      renamingWorkflowGroup.value !== undefined &&
+      isCollapsibleGroup(renamingWorkflowGroup.value)
+  ],
+  ([section, groupKey, collapsible]) => {
     if (section === null) {
       if (renamingSessionId.value !== null) renamingSessionId.value = null
       return
@@ -116,7 +157,7 @@ watch(
     if (section !== 'workflows' || groupKey === null) return
     preferredRenameSection.value = 'workflows'
     const group = renamingWorkflowGroup.value
-    if (group && !isGroupExpanded(group)) {
+    if (group && collapsible && !isGroupExpanded(group)) {
       const next = new Map(expandedOverrides.value)
       next.set(groupKey, true)
       expandedOverrides.value = next
@@ -235,28 +276,48 @@ function onMenuCloseAutoFocus(event: Event): void {
           >
             {{ t('agent.workflows') }}
           </h3>
-          <div class="space-y-3.5">
-            <ChatHistoryWorkflowGroup
-              v-for="group in groups.workflows"
-              :key="group.key"
-              v-model:rename-draft="renameDraft"
-              :group
-              :expanded="isGroupExpanded(group)"
-              :content-id="groupContentId(group.key)"
-              :loading-id
-              :failed-id
-              :renaming-session-id="renamingWorkflowSessionId"
-              :relative-time-for="relativeTimeFor"
-              :focus-input="focusInput"
-              @toggle="toggleGroup(group)"
-              @select="emit('select', $event)"
-              @delete="emit('delete', $event)"
-              @copy-markdown="emit('copyMarkdown', $event)"
-              @start-rename="startRename('workflows', $event)"
-              @commit-rename="commitRename('workflows', $event)"
-              @cancel-rename="cancelRename"
-              @menu-close-auto-focus="onMenuCloseAutoFocus"
-            />
+          <div class="flex flex-col gap-0.5">
+            <template v-for="entry in workflowEntries" :key="entry.key">
+              <ChatHistoryRow
+                v-if="entry.kind === 'single'"
+                v-model:rename-draft="renameDraft"
+                :item="entry.item"
+                show-workflow-name
+                :muted="!entry.isOpen"
+                :loading="loadingId === entry.item.session.id"
+                :failed="failedId === entry.item.session.id"
+                :renaming="isRenaming('workflows', entry.item.session.id)"
+                :relative-time="relativeTimeFor(entry.item.session)"
+                :focus-input="focusInput"
+                @select="emit('select', entry.item.session.id)"
+                @delete="emit('delete', entry.item.session.id)"
+                @copy-markdown="emit('copyMarkdown', entry.item.session.id)"
+                @start-rename="startRename('workflows', entry.item.session)"
+                @commit-rename="commitRename('workflows', entry.item.session)"
+                @cancel-rename="cancelRename"
+                @menu-close-auto-focus="onMenuCloseAutoFocus"
+              />
+              <ChatHistoryWorkflowGroup
+                v-else
+                v-model:rename-draft="renameDraft"
+                :group="entry.group"
+                :expanded="isGroupExpanded(entry.group)"
+                :content-id="groupContentId(entry.group.key)"
+                :loading-id
+                :failed-id
+                :renaming-session-id="renamingWorkflowSessionId"
+                :relative-time-for="relativeTimeFor"
+                :focus-input="focusInput"
+                @toggle="toggleGroup(entry.group)"
+                @select="emit('select', $event)"
+                @delete="emit('delete', $event)"
+                @copy-markdown="emit('copyMarkdown', $event)"
+                @start-rename="startRename('workflows', $event)"
+                @commit-rename="commitRename('workflows', $event)"
+                @cancel-rename="cancelRename"
+                @menu-close-auto-focus="onMenuCloseAutoFocus"
+              />
+            </template>
           </div>
         </section>
       </template>

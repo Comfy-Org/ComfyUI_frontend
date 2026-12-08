@@ -65,6 +65,14 @@ class GroupedChatHistoryHarness {
       if (route.request().method() !== 'POST') return route.fallback()
       return this.acceptMessage(route)
     })
+    await page.route(/\/api\/agent\/threads\/[^/]+$/, (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback()
+      const threadId = new URL(route.request().url()).pathname.split('/')[4]
+      const index = this.data.threads.findIndex(({ id }) => id === threadId)
+      if (index !== -1) this.data.threads.splice(index, 1)
+      delete this.data.transcripts[threadId]
+      return route.fulfill({ status: 204 })
+    })
     await page.route('**/api/agent/run-mode', (route) =>
       route.fulfill(jsonRoute(agentComposerRunMode))
     )
@@ -216,22 +224,58 @@ class GroupedChatHistoryHarness {
 
   async expectCollapsedWorkflowGroupContainsOnly(
     groupName: string,
-    expectedTitle: string,
+    expectedTitles: string | readonly string[],
     absentTitles: readonly string[]
   ): Promise<void> {
+    const expected =
+      typeof expectedTitles === 'string' ? [expectedTitles] : expectedTitles
     const header = this.workflowHeader(groupName)
     await expect(header).toBeVisible()
     await expect(header).toHaveAttribute('aria-expanded', 'false')
 
     await header.click()
     await expect(header).toHaveAttribute('aria-expanded', 'true')
-    await expect(this.workflowChatButton(expectedTitle)).toBeVisible()
+    await expect(header).toHaveAttribute('aria-controls', /.+/)
+    const controlsId = await header.getAttribute('aria-controls')
+    const groupContent = this.panel.historyWorkflowsRegion.locator(
+      `[id="${controlsId}"]`
+    )
+    for (const expectedTitle of expected) {
+      await expect(
+        groupContent.getByRole('button', { name: expectedTitle, exact: true })
+      ).toBeVisible()
+    }
     for (const absentTitle of absentTitles) {
-      await expect(this.workflowChatButton(absentTitle)).toHaveCount(0)
+      await expect(
+        groupContent.getByRole('button', { name: absentTitle, exact: true })
+      ).toHaveCount(0)
     }
 
     await header.click()
     await expect(header).toHaveAttribute('aria-expanded', 'false')
+  }
+
+  async expectFlatWorkflowRow(
+    title: string,
+    workflowName: string,
+    excludedSubtitles: readonly string[] = []
+  ): Promise<void> {
+    await expect(this.workflowHeader(workflowName)).toHaveCount(0)
+    const row = this.workflowChatButton(title)
+    await expect(row).toBeVisible()
+    await expect(row).not.toHaveAttribute('aria-expanded')
+    await expect(row).toContainText(workflowName)
+    for (const excluded of excludedSubtitles) {
+      await expect(row).not.toContainText(excluded)
+    }
+  }
+
+  async startNewChatInActiveWorkflow(prompt: string): Promise<string> {
+    await this.panel.root
+      .getByRole('button', { name: enMessages.agent.newChat, exact: true })
+      .click()
+    await expect(this.panel.userMessageBubbles).toHaveCount(0)
+    return this.startChatInActiveWorkflow(prompt)
   }
 
   async startChatInActiveWorkflow(prompt: string): Promise<string> {
@@ -294,7 +338,10 @@ class GroupedChatHistoryHarness {
       await recentRow.click()
     } else {
       const groupHeader = this.workflowHeader(workflowName)
-      if ((await groupHeader.getAttribute('aria-expanded')) === 'false')
+      if (
+        (await groupHeader.count()) > 0 &&
+        (await groupHeader.getAttribute('aria-expanded')) === 'false'
+      )
         await groupHeader.click()
       await this.panel.historyWorkflowsRegion
         .getByRole('button', { name: threadTitle, exact: true })
@@ -309,6 +356,26 @@ class GroupedChatHistoryHarness {
       name,
       exact: true
     })
+  }
+
+  workflowPrimaryButtons(): Locator {
+    return this.panel.historyWorkflowsRegion.getByRole('button', {
+      name: new RegExp(
+        `^(?!${enMessages.agent.copyMarkdown}$|${enMessages.agent.chatOptions}$).+`
+      )
+    })
+  }
+
+  workflowFlatRowContainer(title: string): Locator {
+    return this.workflowChatButton(title).locator('..').locator('..')
+  }
+
+  async openWorkflowFlatRowMenu(title: string): Promise<void> {
+    const row = this.workflowFlatRowContainer(title)
+    await row.hover()
+    await row
+      .getByRole('button', { name: enMessages.agent.chatOptions, exact: true })
+      .click()
   }
 
   recentChatButton(title: string): Locator {

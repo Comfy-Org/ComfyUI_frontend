@@ -6367,8 +6367,9 @@ describe('AgentPanelRoot history', () => {
         name: i18n.global.t('agent.showChatHistory')
       })
     )
+    const recent = await recentHistory()
     await userEvent.click(
-      screen.getByRole('button', {
+      within(recent).getByRole('button', {
         name: i18n.global.t('agent.chatOptions')
       })
     )
@@ -6386,7 +6387,9 @@ describe('AgentPanelRoot history', () => {
       skipClick: true
     })
 
-    expect(await screen.findByText('Findable duck chat')).toBeInTheDocument()
+    expect(
+      await within(recent).findByText('Findable duck chat')
+    ).toBeInTheDocument()
     expect(useAgentChatHistoryStore().titleFor('th-active')).toBe(
       'Findable duck chat'
     )
@@ -9807,9 +9810,7 @@ describe('AgentPanelRoot history', () => {
         await settleFollow()
 
         await openHistory()
-        await userEvent.click(
-          await screen.findByRole('button', { name: /Legacy chat/ })
-        )
+        await userEvent.click(await findRecentHistoryChat(/Legacy chat/))
         await vi.waitFor(() =>
           expect(useAgentConversationStore().threadId).toBe('th-legacy')
         )
@@ -12599,7 +12600,7 @@ describe('AgentPanelRoot history', () => {
       await openHistory()
 
       expect(
-        await screen.findByRole('button', { name: 'Clear entire canvas' })
+        await findRecentHistoryChat('Clear entire canvas')
       ).toBeInTheDocument()
       expect(
         screen.queryByText('delete everything on this canvas')
@@ -12613,9 +12614,7 @@ describe('AgentPanelRoot history', () => {
 
       await openHistory()
 
-      expect(
-        await screen.findByRole('button', { name: 'Canvas cleanup' })
-      ).toBeInTheDocument()
+      expect(await findRecentHistoryChat('Canvas cleanup')).toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Clear entire canvas' })
       ).not.toBeInTheDocument()
@@ -12965,7 +12964,7 @@ describe('AgentPanelRoot history', () => {
       { times: 1 }
     )
     await openHistory()
-    await screen.findByRole('button', { name: 'Partial chat refreshed' })
+    await findRecentHistoryChat('Partial chat refreshed')
 
     expect(warnings()).toHaveLength(1)
     expect(truncationReports()).toHaveLength(1)
@@ -13071,9 +13070,7 @@ describe('AgentPanelRoot history', () => {
     respondToFetch(pickedMessagesRoute, () => pickedMessages, { times: 1 })
     const panel = renderWithSelectedTarget()
     await openHistory()
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Picked chat' })
-    )
+    await userEvent.click(await findRecentHistoryChat('Picked chat'))
     await vi.waitFor(() =>
       expect(fetchRequests(pickedMessagesRoute)).toHaveLength(1)
     )
@@ -15410,7 +15407,7 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useAgentChatHistoryStore().activeId).toBeNull()
         expect(workflowStore.activeWorkflow.path).toBe(other.path)
       } else {
-        expect(await screen.findByRole('alert')).toHaveTextContent(
+        expect(await within(recent).findByRole('alert')).toHaveTextContent(
           i18n.global.t('agent.historyOpenFailed')
         )
         expect(useToast().toasts).not.toContainEqual(
@@ -15419,7 +15416,7 @@ describe('AgentPanelRoot workflow binding', () => {
         expect(useAgentChatHistoryStore().activeId).toBe('th-1')
         expect(useAgentPanelStore().selectedWorkflow?.path).toBe(target.path)
         await userEvent.click(
-          screen.getByRole('button', { name: 'Current chat' })
+          within(recent).getByRole('button', { name: 'Current chat' })
         )
         expect(
           await screen.findByTestId('user-message-bubble')
@@ -15567,11 +15564,14 @@ describe('AgentPanelRoot workflow binding', () => {
       return json(200, messages)
     })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    const remountedRecent = await recentHistory()
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Current chat' })
+      await within(remountedRecent).findByRole('button', {
+        name: 'Current chat'
+      })
     )
     expect(
-      screen.getByRole('button', { name: 'Current chat' })
+      within(remountedRecent).getByRole('button', { name: 'Current chat' })
     ).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     finishHistory()
@@ -15824,13 +15824,14 @@ describe('AgentPanelRoot workflow binding', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
+      const recent = await recentHistory()
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Portrait chat' })
+        await within(recent).findByRole('button', { name: 'Portrait chat' })
       )
       await vi.waitFor(() => expect(openWorkflow).toHaveBeenCalledOnce())
       if (outcome === 'failed') {
         finishOpening()
-        await screen.findByRole('alert')
+        await within(recent).findByRole('alert')
       }
       first.unmount()
       render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -15862,9 +15863,7 @@ describe('AgentPanelRoot workflow binding', () => {
         ).not.toBeInTheDocument()
         return
       }
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Portrait chat' })
-      )
+      await userEvent.click(await findRecentHistoryChat('Portrait chat'))
       await screen.findAllByText('Earlier portrait request')
       expect(useAgentChatHistoryStore().activeId).toBe('th-history')
       expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(

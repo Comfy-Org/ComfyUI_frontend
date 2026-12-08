@@ -105,16 +105,17 @@ test.describe(
       )
 
       await bootAgentApp(page, agentFlagEnabled)
-      const panel = await new AgentPanel(page).open(PANEL_MOUNT_TIMEOUT)
+      const agentPanel = new AgentPanel(page)
+      const panel = await agentPanel.open(PANEL_MOUNT_TIMEOUT)
 
       const showHistoryButton = panel.getByRole('button', {
         name: enMessages.agent.showChatHistory
       })
-      const staleRow = panel.getByRole('button', {
+      const staleRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: STALE_PREVIEW,
         exact: true
       })
-      const realTitleRow = panel.getByRole('button', {
+      const realTitleRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: REAL_FIRST_MESSAGE,
         exact: true
       })
