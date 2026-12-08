@@ -47,4 +47,17 @@ describe('measureNodeMinimum', () => {
       { width: MIN_NODE_WIDTH, height: 120 }
     )
   })
+
+  it('leaves the width and height the node had before the measurement', () => {
+    const element = nodeElement(() => 150)
+    element.style.setProperty('--node-width', '350px')
+    element.style.setProperty('--node-height', '400px')
+
+    measureNodeMinimum(element, 300, { scale: 1, rowSlack: 0 })
+
+    expect([
+      element.style.getPropertyValue('--node-width'),
+      element.style.getPropertyValue('--node-height')
+    ]).toEqual(['350px', '400px'])
+  })
 })

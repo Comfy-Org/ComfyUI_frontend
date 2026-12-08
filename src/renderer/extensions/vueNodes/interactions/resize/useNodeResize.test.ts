@@ -437,17 +437,6 @@ describe('useNodeResize', () => {
       expect(payload.size).toEqual({ width: 350, height: 430 })
     })
 
-    it('restores --node-height after measuring (does not clobber state)', async () => {
-      const { el, handle: h, startResize } = await setupDynamic(() => 150)
-      el.style.setProperty('--node-height', '400px')
-
-      startResizeAt(startResize, h, 'SE')
-      simulateMove(10, 10)
-
-      // Probe value should be reverted, not left at '0px'
-      expect(el.style.getPropertyValue('--node-height')).toBe('400px')
-    })
-
     it('measures the minimum height at the candidate width, not the applied one', async () => {
       const element = document.createElement('div')
       element.style.setProperty('--min-node-width', `${MIN_NODE_WIDTH}px`)
@@ -470,16 +459,6 @@ describe('useNodeResize', () => {
       simulateMove(-60, -300)
 
       expect(cb.mock.lastCall?.[0].size).toEqual({ width: 240, height: 240 })
-    })
-
-    it('restores --node-width after probing (does not clobber state)', async () => {
-      const { el, handle: h, startResize } = await setupDynamic(() => 150)
-      el.style.setProperty('--node-width', '350px')
-
-      startResizeAt(startResize, h, 'SE')
-      simulateMove(10, 10)
-
-      expect(el.style.getPropertyValue('--node-width')).toBe('350px')
     })
   })
 })

@@ -224,48 +224,57 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
     comfyPage
   }) => {
     const handles = new SelectionResizeHandles(comfyPage.page)
-    const clip = await comfyPage.nodeOps.getNodeRefById(6)
+    const upperClip = await comfyPage.nodeOps.getNodeRefById(6)
+    const lowerClip = await comfyPage.nodeOps.getNodeRefById(7)
     const sampler = await comfyPage.nodeOps.getNodeRefById(3)
-
-    await test.step('Select KSampler alone', async () => {
-      await sampler.click('title')
-      await expect(handles.all, 'a single node has its own resize').toHaveCount(
-        0
-      )
-    })
-
-    await test.step('Add CLIP Text Encode to the selection and hover the right edge of the box', async () => {
-      await clip.click('title', { modifiers: ['Control'] })
+    const selectBothClips = async () => {
+      await upperClip.click('title')
+      await lowerClip.click('title', { modifiers: ['Control'] })
       await expect(handles.all).toHaveCount(8)
+    }
+
+    await test.step('Select both CLIP Text Encode nodes and hover the right edge of the box', async () => {
+      await selectBothClips()
       await handles.right.hover()
       await handles.expectRevealed(handles.right)
     })
 
     await test.step('Select KSampler alone and press P to pin it', async () => {
       await sampler.click('title')
+      await expect(handles.all, 'a single node has its own resize').toHaveCount(
+        0
+      )
       await comfyPage.keyboard.press('KeyP')
       await expect(sampler).toBePinned()
     })
 
-    await test.step('Add CLIP Text Encode to the selection again', async () => {
-      await clip.click('title', { modifiers: ['Control'] })
+    await test.step('Select both CLIP Text Encode nodes again', async () => {
+      await selectBothClips()
+    })
+
+    await test.step('Add the pinned KSampler to the selection', async () => {
+      await sampler.click('title', { modifiers: ['Control'] })
       await expect
         .poll(() => comfyPage.nodeOps.getSelectedGraphNodesCount())
-        .toBe(2)
+        .toBe(3)
       await expect(
         handles.all,
         'one pinned node keeps the whole selection from resizing'
       ).toHaveCount(0)
     })
 
-    await test.step('Select KSampler alone and press P to unpin it', async () => {
-      await sampler.click('title')
+    await test.step('Remove both CLIP Text Encode nodes from the selection and press P to unpin KSampler', async () => {
+      await upperClip.click('title', { modifiers: ['Control'] })
+      await lowerClip.click('title', { modifiers: ['Control'] })
+      await expect
+        .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+        .toEqual(['3'])
       await comfyPage.keyboard.press('KeyP')
       await expect(sampler).not.toBePinned()
     })
 
-    await test.step('Add CLIP Text Encode once more and hover the right edge', async () => {
-      await clip.click('title', { modifiers: ['Control'] })
+    await test.step('Add a CLIP Text Encode node to the selection again and hover the right edge', async () => {
+      await upperClip.click('title', { modifiers: ['Control'] })
       await expect(handles.all).toHaveCount(8)
       await handles.right.hover()
       await handles.expectRevealed(handles.right)
@@ -302,6 +311,11 @@ test.describe(
           x: (await handles.anchorOf(handles.right)).x,
           y: slot.y + slot.height / 2
         }
+        await handles.expectCovers(
+          handles.right,
+          onBoxEdge,
+          'the press lands on the right handle'
+        )
 
         await comfyMouse.move(onBoxEdge)
         await comfyMouse.drag({ x: onBoxEdge.x + 120, y: onBoxEdge.y + 30 })
@@ -366,14 +380,15 @@ test.describe(
       comfyPage,
       comfyMouse
     }) => {
-      const clipTop = 186
-      const clipRight = 413 + 425
+      const clip = { x: 400, y: 200, width: 430, height: 180 }
       await comfyPage.workflow.loadWorkflow('default', {
         nodes: {
+          '6': { pos: [clip.x, clip.y], size: [clip.width, clip.height] },
+          '7': { pos: [clip.x, clip.y + 240], size: [clip.width, clip.height] },
           '3': {
             pos: [
-              clipRight + SELECTION_BOUNDS_PADDING,
-              clipTop - SELECTION_BOUNDS_PADDING
+              clip.x + clip.width + SELECTION_BOUNDS_PADDING,
+              clip.y - SELECTION_BOUNDS_PADDING
             ]
           }
         },
@@ -382,9 +397,13 @@ test.describe(
       const handles = new SelectionResizeHandles(comfyPage.page)
       await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
       await expect(handles.all).toHaveCount(8)
-      const corner = await handles.centerOf(handles.topRight)
+      const corner = await requireBoundingBox(handles.topRight)
 
-      await comfyMouse.click(corner.x + 5, corner.y + 5, { button: 'right' })
+      await comfyMouse.click(
+        corner.x + corner.width * 0.75,
+        corner.y + corner.height * 0.75,
+        { button: 'right' }
+      )
 
       await expect(
         comfyPage.contextMenu.menuItem('Properties Panel')

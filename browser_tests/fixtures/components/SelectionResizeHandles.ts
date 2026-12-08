@@ -45,6 +45,17 @@ export class SelectionResizeHandles {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
 
+  async expectCovers(handle: Locator, point: Position, message?: string) {
+    const box = await requireBoundingBox(handle)
+    expect(
+      {
+        x: point.x >= box.x && point.x <= box.x + box.width,
+        y: point.y >= box.y && point.y <= box.y + box.height
+      },
+      message
+    ).toEqual({ x: true, y: true })
+  }
+
   async expectRevealed(handle: Locator, message?: string) {
     await expect(this.markOf(handle), message).toHaveCSS('opacity', '1')
   }
