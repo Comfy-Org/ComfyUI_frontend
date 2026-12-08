@@ -80,4 +80,19 @@ describe('packSwapRepair', () => {
     expect(nodes).toEqual([slider])
     expect(resolve?.(slider)).toEqual(compatibility)
   })
+
+  it('counts the eligible nodes in the label', () => {
+    const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+    register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
+    const graph = new LGraph()
+    const sliders = [
+      new Slider('mxSlider', 'mxSlider'),
+      new Slider('mxSlider', 'mxSlider')
+    ]
+    for (const slider of sliders) graph.add(slider)
+
+    expect(packSwapRepair(sliders, 'compatibility')?.label).toBe(
+      'Use Compatible Replacements for 2 Nodes'
+    )
+  })
 })

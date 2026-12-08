@@ -38,6 +38,11 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { applyTextReplacements } from '@/utils/searchAndReplace'
 import type { UUID } from '@/utils/uuid'
 import type { MissingNodeType, NodeReplacement } from './types'
 
@@ -450,10 +455,11 @@ describe('useNodeReplacement', () => {
       prepare({ source, target })
       graph.add(source)
       vi.mocked(LiteGraph.createNode).mockReturnValue(target)
-      const swap = () =>
-        useNodeReplacement().replaceInstalledNodes([source], (node) =>
+      function swap() {
+        return useNodeReplacement().replaceInstalledNodes([source], (node) =>
           store.getInstalledPackSwap(node, 'compatibility')
         )
+      }
       return { graph, source, swap }
     }
 
@@ -470,6 +476,7 @@ describe('useNodeReplacement', () => {
           source.widgets![0].value = '0.25'
           Object.assign(source.properties, {
             cnr_id: 'comfyui-mxtoolkit',
+            aux_id: 'Smirnov75/ComfyUI-mxToolkit',
             ver: '0.9.92'
           })
           target.properties.cnr_id = 'comfycompatibilitynodes'
@@ -484,11 +491,68 @@ describe('useNodeReplacement', () => {
       const swapped = graph.getNodeById(source.id)?.serialize()
       expect(swapped).toMatchObject({
         type: 'mxSlider (Compat)',
-        widgets_values_named: { value: '0.25' },
-        properties: { cnr_id: 'comfycompatibilitynodes' }
+        widgets_values_named: { value: '0.25' }
       })
-      expect(swapped?.properties).not.toHaveProperty('ver')
+      expect(swapped?.properties).toEqual({ cnr_id: 'comfycompatibilitynodes' })
       expect(inputLink(graph, consumer.id, 0)).toBe(link)
+    })
+
+    it('swaps a node inside a subgraph placed twice, keeping its link', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap()
+      graph.remove(source)
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.add(createTestSubgraphNode(subgraph))
+      graph.add(createTestSubgraphNode(subgraph))
+      subgraph.add(source)
+      const consumer = addConsumer(subgraph)
+      const link = source.connect(0, consumer, 0)
+      assert.exists(link)
+      Object.assign(app.canvas, { graph: subgraph })
+
+      swap()
+
+      expect(subgraph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(inputLink(subgraph, consumer.id, 0)).toBe(link)
+    })
+
+    it('makes the swap one undo step', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap()
+      const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
+      assert.exists(changeTracker)
+      vi.mocked(changeTracker.afterChange).mockImplementation(() => {
+        expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      })
+
+      swap()
+
+      expect(changeTracker.beforeChange).toHaveBeenCalledOnce()
+      expect(changeTracker.afterChange).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the node name that filename patterns refer to', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ source }) => {
+        source.widgets![0].value = '0.25'
+        source.title = 'Slider'
+        source.properties['Node name for S&R'] = 'mxSlider'
+      })
+
+      swap()
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(applyTextReplacements(graph, '%mxSlider.value%')).toBe('0.25')
+    })
+
+    it('runs the stand-in onAdded, as adding a node does', () => {
+      const added: LGraphNode[] = []
+      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+        target.onAdded = function () {
+          added.push(this)
+        }
+      })
+      swap()
+      const swapped = graph.getNodeById(source.id)
+      expect(swapped?.type).toBe('mxSlider (Compat)')
+      expect(added).toEqual([swapped])
     })
 
     it('keeps a link on the second of two outputs that share a name', () => {
@@ -499,12 +563,16 @@ describe('useNodeReplacement', () => {
         }
       )
       const consumer = addConsumer(graph)
-      source.connect(1, consumer, 0)
+      const link = source.connect(1, consumer, 0)
+      assert.exists(link)
 
       swap()
 
-      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      const swapped = graph.getNodeById(source.id)
+      expect(swapped?.type).toBe('mxSlider (Compat)')
       expect(inputLink(graph, consumer.id, 0)?.origin_slot).toBe(1)
+      expect(outputLinks(graph, source.id, 1)).toEqual([link])
+      expect(outputLinks(graph, source.id, 0)).toEqual([])
     })
 
     it('refuses a swap that would drop a link on a slot the stand-in lacks', () => {
