@@ -43,8 +43,7 @@ const errorId = useId()
       :disabled="loading"
       :class="
         cn(
-          'min-w-0 justify-start gap-2 text-left text-xs font-normal hover:bg-transparent',
-          failed ? 'pt-2 pb-1' : 'py-2',
+          'min-w-0 justify-start gap-2 py-2 text-left text-xs font-normal hover:bg-transparent',
           subtitle ? 'items-start' : 'items-center',
           muted
             ? 'text-muted-foreground'
@@ -89,7 +88,7 @@ const errorId = useId()
       v-if="failed"
       :id="errorId"
       role="alert"
-      class="pb-2 pl-6 text-xs whitespace-normal text-destructive"
+      class="-mt-1 pb-2 pl-6 text-xs whitespace-normal text-destructive"
       >{{ t('agent.historyOpenFailed') }}</span
     >
   </div>
