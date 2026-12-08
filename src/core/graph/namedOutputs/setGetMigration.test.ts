@@ -188,6 +188,18 @@ describe('convertSetGetNodesToNamedLinks', () => {
       reason: 'unfed'
     },
     {
+      node: 'a Get of a Set without an input',
+      name: 'idle',
+      set: false,
+      reason: 'unfed'
+    },
+    {
+      node: 'a Get of a Set fed only by an unfed Set',
+      name: 'chained',
+      set: false,
+      reason: 'unfed'
+    },
+    {
       node: 'a Get of a name set twice',
       name: 'twice',
       set: false,
@@ -199,6 +211,12 @@ describe('convertSetGetNodesToNamedLinks', () => {
     const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
     loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
     loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
+    addSetGet(graph, 'SetNode', 'idle')
+    addSetGet(graph, 'SetNode', 'head').connect(
+      0,
+      addSetGet(graph, 'SetNode', 'chained'),
+      0
+    )
     const node = addSetGet(graph, set ? 'SetNode' : 'GetNode', name)
 
     convertSetGetNodesToNamedLinks(createHost(), graph)
@@ -460,6 +478,26 @@ describe('convertSetGetNodesToNamedLinks', () => {
     })
   })
 
+  it('explains a subgraph Get as missing its Set when one instance graph has no Set node', () => {
+    const inner = createTestSubgraph()
+    const graph = inner.rootGraph
+    const outer = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(inner.id, inner)
+    graph.subgraphs.set(outer.id, outer)
+    graph.add(createTestSubgraphNode(inner))
+    outer.add(createTestSubgraphNode(inner, { parentGraph: outer }))
+    graph.add(createTestSubgraphNode(outer))
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    loader.connect(0, addSetGet(graph, 'SetNode', 'clip'), 0)
+    const innerGetter = addSetGet(inner, 'GetNode', 'clip')
+    innerGetter.connect(0, createTestNode(inner, ['CLIP'], [], 'Encoder'), 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(inner.getNodeById(innerGetter.id)).toBe(innerGetter)
+    expect(setGetSkipReason(innerGetter)).toBe('noSetter')
+  })
+
   it('pairs names exactly, leaving a Get whose name differs by whitespace connected', () => {
     const graph = new LGraph()
     const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
@@ -562,5 +600,6 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(inputLink(subgraph, innerEncoder.id, 0)).toBe(original)
     expect(graph.getNodeById(setter.id)).toBe(setter)
     expect(getOutputLabels(graph, { node: loader, slot: 0 })).toEqual([])
+    expect(setGetSkipReason(innerGetter)).toBe('refused')
   })
 })
