@@ -83,15 +83,42 @@ describe('useCompatibilityOfferStore', () => {
     expect(useErrorsTabRequestStore().revealRequests).toBe(1)
   })
 
-  it('never offers on the classic canvas', () => {
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+  it.for([
+    {
+      when: 'on the classic canvas',
+      arrange: () => {
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      }
+    },
+    {
+      when: 'with node replacement suggestions off',
+      arrange: () => {
+        useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = false
+      }
+    },
+    {
+      when: 'when no replacement is a compatible one',
+      arrange: () => {
+        useNodeReplacementStore().replacements = {
+          mxSlider: [{ ...COMPATIBLE_SLIDER, kind: 'restore' }]
+        }
+      }
+    }
+  ])('never offers, and never checks a node, $when', ({ arrange }) => {
+    arrange()
+    const checkNode = vi.spyOn(
+      useNodeReplacementStore(),
+      'getInstalledPackSwap'
+    )
     const offer = useCompatibilityOfferStore()
-    loadedGraph()
+    const { graph, Slider } = loadedGraph()
 
     offer.offer()
+    graph.add(new Slider())
 
     expect(offer.nodes).toEqual([])
     expect(useErrorsTabRequestStore().revealRequests).toBe(0)
+    expect(checkNode).not.toHaveBeenCalled()
   })
 
   it.for(['Comfy.VueNodes.Enabled', 'Comfy.NodeReplacement.Enabled'] as const)(
@@ -107,6 +134,17 @@ describe('useCompatibilityOfferStore', () => {
       expect(offer.nodes).toEqual([])
     }
   )
+
+  it('checks only the nodes whose type has a compatible replacement', () => {
+    const checkNode = vi.spyOn(
+      useNodeReplacementStore(),
+      'getInstalledPackSwap'
+    )
+    const { sliders } = loadedGraph()
+
+    expect(useCompatibilityOfferStore().nodes).toEqual(sliders)
+    expect(checkNode.mock.calls.map(([node]) => node)).toEqual(sliders)
+  })
 
   it('lists the nodes without a reveal request when the Issues tab is turned off', () => {
     useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
