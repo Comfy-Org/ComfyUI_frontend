@@ -663,6 +663,19 @@ describe('WidgetSelectDefault', () => {
     }
   )
 
+  it('moves the search caret with Home and End while a search is typed', async () => {
+    const { user } = renderComponent(createWidget(studioFolders), '')
+    await openDropdown(user)
+    const search = screen.getByRole('combobox', { name: 'Search' })
+    await user.type(search, 'png')
+    await expectHighlightedOption('archive/old.png')
+    await user.keyboard('{Home}')
+    expect(search).toHaveProperty('selectionStart', 0)
+    await user.keyboard('{End}')
+    expect(search).toHaveProperty('selectionStart', 3)
+    await expectHighlightedOption('archive/old.png')
+  })
+
   it('opens the folder highlighted now after the options change while open', async () => {
     const widgetId = createWidget(['alpha/x.png', 'beta/y.png'])
     const { user } = renderComponent(widgetId, '')
