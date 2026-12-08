@@ -14,6 +14,7 @@ perf_port="${NODES2_ACCEPTANCE_PERF_PORT:-18463}"
 layout_shards="${NODES2_ACCEPTANCE_LAYOUT_SHARDS:-3}"
 test_build="${NODES2_ACCEPTANCE_TEST_BUILD:-}"
 prod_build="${NODES2_ACCEPTANCE_PROD_BUILD:-}"
+compat_pack="${NODES2_ACCEPTANCE_COMPAT_PACK:-}"
 grep_args=()
 [[ -n ${NODES2_ACCEPTANCE_GREP:-} ]] && grep_args=(--grep "$NODES2_ACCEPTANCE_GREP")
 
@@ -135,6 +136,10 @@ if wants inputs; then
 fi
 if wants packs || wants layout; then
   read -r -a packs <"$work/packs/packs.txt" || true
+  if [[ -n $compat_pack ]]; then
+    ln -sfn "$(cd "$compat_pack" && pwd)" "$work/packs/custom_nodes/ComfyCompatibilityNodes"
+    packs+=(ComfyCompatibilityNodes)
+  fi
   serve "$packs_port" "$work/packs" "$prod_build" "${packs[@]}"
   if wants packs; then run_project nodes2-acceptance-packs "$packs_port" "$work/packs" || status=$?; fi
   if wants layout; then run_layout_shards; fi

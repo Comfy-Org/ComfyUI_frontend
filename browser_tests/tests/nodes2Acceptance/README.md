@@ -68,6 +68,7 @@ NODES2_ACCEPTANCE_PROJECTS=layout NODES2_ACCEPTANCE_GREP=rgthree COMFYUI_DIR=~/C
 | `NODES2_ACCEPTANCE_INPUTS_PORT`, `NODES2_ACCEPTANCE_PACKS_PORT`, `NODES2_ACCEPTANCE_PERF_PORT` | 18461, 18462, 18463             | Backend ports                                                             |
 | `NODES2_ACCEPTANCE_LAYOUT_SHARDS`                                                              | 3                               | Layout survey backends run side by side, on the packs port plus 10, 20…   |
 | `NODES2_ACCEPTANCE_WORK_DIR`                                                                   | `temp/nodes2-acceptance`        | Builds, backends and packs                                                |
+| `NODES2_ACCEPTANCE_COMPAT_PACK`                                                                | none                            | A ComfyCompatibilityNodes checkout to install beside the packs            |
 
 ## Compare two frontends
 
