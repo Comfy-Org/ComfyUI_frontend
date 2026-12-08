@@ -605,7 +605,9 @@ test.describe(
       await comfyPage.page.mouse.click(renamedTitle.x, renamedTitle.y)
       const renamedMenu = await openMoreOptions(comfyPage)
       await renamedMenu.getByText('Color', { exact: true }).click()
-      await comfyPage.page.getByTitle('Red').first().click()
+      await comfyPage.page
+        .getByRole('menuitem', { name: 'Red', exact: true })
+        .click()
       const groupBefore = await comfyPage.page.evaluate(() => {
         const group = window.app!.graph.groups.find(
           ({ title }) => title === 'Sanity Pair'
