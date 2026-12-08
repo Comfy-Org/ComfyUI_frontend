@@ -291,7 +291,7 @@ describe('AgentSkillList', () => {
     })
 
     expect(buttons).toHaveLength(1)
-    expect(buttons[0]).toContainHTML('icon-[lucide--astroid]')
+    expect(buttons[0]).toContainHTML('icon-[lucide--astroid] size-3')
     expect(buttons[0]).not.toContainHTML('icon-[lucide--sparkles]')
     await userEvent.click(buttons[0])
 
@@ -306,7 +306,7 @@ describe('AgentSkillList', () => {
     })
 
     expect(buttons).toHaveLength(1)
-    expect(buttons[0]).toContainHTML('icon-[lucide--astroid]')
+    expect(buttons[0]).toContainHTML('icon-[lucide--astroid] size-3')
     expect(buttons[0]).not.toContainHTML('icon-[lucide--sparkles]')
     await userEvent.click(buttons[0])
 
