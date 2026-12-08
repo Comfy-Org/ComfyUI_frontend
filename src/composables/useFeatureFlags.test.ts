@@ -1055,7 +1055,7 @@ describe('useFeatureFlags', () => {
   })
 
   describe('asset management flags', () => {
-    function serveFlags(served: Record<string, boolean>) {
+    function serveFlags(served: Record<string, unknown>) {
       vi.mocked(api.getServerFeature).mockImplementation(
         (path, defaultValue) => served[path] ?? defaultValue
       )
@@ -1100,6 +1100,30 @@ describe('useFeatureFlags', () => {
         search: false
       })
     })
+
+    it.for([
+      { served: { assets: true, asset_management: 'true' } },
+      {
+        served: {
+          assets: true,
+          asset_management: true,
+          asset_folders: 1,
+          asset_search: 'false'
+        },
+        management: true
+      }
+    ])(
+      'counts only a literal true: $served',
+      ({ served, management = false }) => {
+        serveFlags(served)
+
+        expect(assetFlags()).toEqual({
+          management,
+          folders: false,
+          search: false
+        })
+      }
+    )
 
     it('uses the remote config on cloud, where assets is always on', () => {
       vi.mocked(distributionTypes).isCloud = true
