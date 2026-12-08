@@ -6,7 +6,7 @@ import type { SkillPack } from '@/platform/skills/types'
 
 import { useSkillDraft } from './useSkillDraft'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 
 const PORTRAIT: SkillPack = {

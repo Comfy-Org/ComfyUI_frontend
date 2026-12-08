@@ -15,7 +15,7 @@ import type {
 // oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
 import { datadogRum } from '@datadog/browser-rum'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
@@ -113,6 +113,10 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     datadogRum.addAction(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
+  }
+
+  trackCatalogTemplatesSessionStarted(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_SESSION_STARTED)
   }
 
   trackBootstrapComplete({ outcome }: BootstrapCompleteMetadata): void {

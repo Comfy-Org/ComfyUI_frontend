@@ -35,13 +35,14 @@ function serveCanSetBudgets(granted: () => boolean) {
 function renderDialog(
   refusal: OwnerBudgetRefusal,
   onClose = vi.fn(),
-  canSetBudgets = true
+  canSetBudgets = true,
+  heldJob = false
 ) {
   serveCanSetBudgets(() => canSetBudgets)
   return {
     onClose,
     ...render(OwnerBudgetRefusalDialog, {
-      props: { refusal, onClose },
+      props: { refusal, onClose, heldJob },
       global: { plugins: [i18n] }
     })
   }
@@ -94,6 +95,46 @@ describe('OwnerBudgetRefusalDialog', () => {
     expect(
       screen.getByText(
         "This workspace has used its budget: 5,000 of 5,000 credits this month. Raise the budget to run now, or wait until Dec 15. Jobs that are already running may also stop if they need more of this budget. Buying credits doesn't raise a budget."
+      )
+    ).toBeVisible()
+  })
+
+  it.for([
+    [
+      true,
+      "This job's API key has used its budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15."
+    ],
+    [
+      false,
+      "This job's API key has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15."
+    ]
+  ] as const)(
+    "words a held job's API key cap as that job's, can_set_budgets %s",
+    ([canSetBudgets, sentence]) => {
+      renderDialog(
+        { ...workspaceRefusal, cap: 'apiKey' },
+        vi.fn(),
+        canSetBudgets,
+        true
+      )
+
+      expect(
+        screen.getByRole('heading', { name: 'This job is still on hold' })
+      ).toBeVisible()
+      expect(screen.getByText(sentence, { exact: false })).toBeVisible()
+    }
+  )
+
+  it('keeps the run refusal wording when a run is refused', () => {
+    renderDialog({ ...workspaceRefusal, cap: 'apiKey' })
+
+    expect(
+      screen.getByRole('heading', { name: "Your workflow didn't run" })
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        "The API key you're using has used its budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15.",
+        { exact: false }
       )
     ).toBeVisible()
   })

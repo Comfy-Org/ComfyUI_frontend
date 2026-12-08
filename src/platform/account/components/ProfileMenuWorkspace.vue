@@ -105,7 +105,7 @@
                 >
               </TooltipTrigger>
               <TooltipContent side="left">{{
-                $t('profileMenu.balanceUnavailable')
+                balanceMissingReason
               }}</TooltipContent>
             </Tooltip>
             <span
@@ -126,6 +126,7 @@
           />
         </HoverCardContent>
       </HoverCard>
+      <ProfileMenuCreditsHiddenNote />
       <PopoverRoot
         :open="flyout === 'creditsPinned'"
         @update:open="unpinCredits"
@@ -238,8 +239,9 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import ProfileMenuCreditsFlyout from '@/platform/account/components/ProfileMenuCreditsFlyout.vue'
+import ProfileMenuCreditsHiddenNote from '@/platform/account/components/ProfileMenuCreditsHiddenNote.vue'
 import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
 import { profileMenuRowClass } from '@/platform/account/components/profileMenuRow'
 import {
@@ -251,6 +253,7 @@ import {
   canDesktopHostSwitchWorkspace,
   isDesktopHostSignedIn
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
@@ -307,6 +310,12 @@ const {
   isApiKeyLogin
 } = useCurrentUser()
 const { balance, isLoading, fetchBalance } = useBillingContext()
+const { canViewWorkspaceUsage } = useBillingCapabilities()
+const balanceMissingReason = computed(() =>
+  canViewWorkspaceUsage.value
+    ? t('profileMenu.balanceUnavailable')
+    : t('profileMenu.balanceHiddenFromMembers')
+)
 const settingsDialog = useSettingsDialog()
 const { showCreateWorkspaceDialog } = useWorkspaceDialogs()
 

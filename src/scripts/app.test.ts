@@ -11,12 +11,12 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   startDesktopHostSession,
   stopDesktopHostSession
 } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
   afterEach,
   assert,
@@ -110,6 +110,8 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -812,6 +814,40 @@ describe('ComfyApp', () => {
       const [migrated] = reload.mock.calls[0]
       expect(migrated?.nodes.map((node) => node.type)).not.toContain('Reroute')
       expect(useToast().toasts).toEqual([])
+    })
+
+    it('sends one workflow import event to the Desktop bridge per load', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+      const capture = vi.fn()
+      const previousBridge = window.__comfyDesktop2
+      window.__comfyDesktop2 = { isRemote: () => false, Telemetry: { capture } }
+      const registry = new TelemetryRegistry()
+      registry.registerProvider(new HostTelemetrySink())
+      setTelemetryRegistry(registry)
+      onTestFinished(() => {
+        setTelemetryRegistry(null)
+        if (previousBridge) window.__comfyDesktop2 = previousBridge
+        else delete window.__comfyDesktop2
+      })
+
+      await app.loadGraphData(createWorkflowGraphData(), true, true, null, {
+        openSource: 'file_drop',
+        fileDrop: { fileKind: 'video', altHeld: false }
+      })
+
+      expect(capture).toHaveBeenCalledExactlyOnceWith(
+        TelemetryEvents.WORKFLOW_IMPORTED,
+        {
+          missing_node_count: 0,
+          missing_node_types: [],
+          missing_node_packs: [],
+          open_source: 'file_drop',
+          file_kind: 'video',
+          alt_held: false
+        }
+      )
     })
 
     it('reports the dropped file kind and Alt state on workflow_opened', async () => {
@@ -4867,9 +4903,9 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const executionErrorStore = useExecutionErrorStore()
       const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
-      const recordPromptError = vi.spyOn(
+      const recordSubmissionRefusal = vi.spyOn(
         executionErrorStore,
-        'recordPromptError'
+        'recordSubmissionRefusal'
       )
       let rejectQueue: (error: PromptExecutionError) => void = () => {}
       vi.spyOn(api, 'queuePrompt').mockImplementation(
@@ -4893,7 +4929,7 @@ describe('ComfyApp', () => {
       )
 
       await expect(submission).resolves.toBe(true)
-      expect(recordPromptError).toHaveBeenCalledWith(
+      expect(recordSubmissionRefusal).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'prompt_no_outputs' }),
         queuedRunErrorKey
       )
