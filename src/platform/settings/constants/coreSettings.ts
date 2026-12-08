@@ -1383,9 +1383,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionModified: '1.44.5',
     onChange: async (_value, oldValue) => {
       if (oldValue === undefined) return
-      const { reloadMissingNodeReplacements } =
-        await import('@/platform/workflowErrors/nodeReplacement/missingNodeScan')
-      await reloadMissingNodeReplacements()
+      const [{ reloadMissingNodeReplacements }, { useApp }] = await Promise.all(
+        [
+          import('@/platform/workflowErrors/nodeReplacement/missingNodeScan'),
+          import('@/scripts/appInstance')
+        ]
+      )
+      await reloadMissingNodeReplacements(useApp().rootGraphOrUndefined)
     }
   },
   {

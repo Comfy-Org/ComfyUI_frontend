@@ -4336,7 +4336,6 @@
     "replaceWarning": "Questa operazione modificherà permanentemente il workflow. Salva una copia prima se non sei sicuro.",
     "replaceable": "Sostituibile",
     "replaced": "Sostituito",
-    "replacedAllNodes": "Sostituiti {count} tipi di nodo",
     "replacedNode": "Nodo sostituito: {nodeType}",
     "selectAll": "Seleziona tutto",
     "skipForNow": "Salta per ora",
