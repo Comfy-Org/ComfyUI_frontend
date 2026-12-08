@@ -27,9 +27,9 @@ export function useWorkflowDownload() {
     data: unknown,
     defaultName: string
   ): Promise<boolean> {
-    const filename = await promptFilename(defaultName)
-    if (!filename) return false
     const json = JSON.stringify(data, null, 2)
+    const filename = await promptFilename(defaultName)
+    if (filename === null) return false
     downloadBlob(filename, new Blob([json], { type: 'application/json' }))
     return true
   }

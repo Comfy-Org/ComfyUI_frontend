@@ -55,6 +55,31 @@ describe('workflowActionsService.exportWorkflowAction', () => {
     expect(downloadBlob).toHaveBeenCalledWith('default.json', expect.any(Blob))
   })
 
+  it('downloads an empty default filename instead of reporting a cancel', async () => {
+    useSettingStore().settingValues['Comfy.PromptFilename'] = false
+    const { exportWorkflowAction } = useWorkflowActionsService()
+
+    const result = await exportWorkflowAction(minimalWorkflow, '')
+
+    expect(result).toEqual({ success: true })
+    expect(downloadBlob).toHaveBeenCalledWith('', expect.any(Blob))
+  })
+
+  it('downloads the workflow as it was when the filename prompt opened', async () => {
+    useSettingStore().settingValues['Comfy.PromptFilename'] = true
+    const workflow: ComfyWorkflowJSON = { ...minimalWorkflow, last_node_id: 1 }
+    vi.mocked(useDialogService().prompt).mockImplementation(async () => {
+      workflow.last_node_id = 2
+      return 'custom'
+    })
+    const { exportWorkflowAction } = useWorkflowActionsService()
+
+    await exportWorkflowAction(workflow, 'wf.json')
+
+    const blob = vi.mocked(downloadBlob).mock.calls[0][1]
+    expect(JSON.parse(await blob.text())).toMatchObject({ last_node_id: 1 })
+  })
+
   it('returns the no-workflow error when given null', async () => {
     const { exportWorkflowAction } = useWorkflowActionsService()
 
