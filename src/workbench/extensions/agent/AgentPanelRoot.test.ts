@@ -13011,6 +13011,49 @@ describe('AgentPanelRoot feedback capture', () => {
     ])
   })
 
+  it('keeps the workflow of a reply restored from server history', async () => {
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    useAgentConversationStore().hydrate([
+      {
+        id: 'row-user',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        content: { text: 'make a cat' },
+        workflow_id: 'wf-restored'
+      },
+      {
+        id: 'row-assistant',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        content: { text: 'Here is a cat' },
+        workflow_id: 'wf-restored'
+      }
+    ])
+    await nextTick()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Helpful' })
+    )
+
+    expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
+      [
+        {
+          message_id: 'turn-12',
+          turn_id: 'turn-12',
+          vote: 'up',
+          workflow_id: 'wf-restored'
+        }
+      ]
+    ])
+  })
+
   it('reports a null workflow when the rated message never linked a tab', async () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 

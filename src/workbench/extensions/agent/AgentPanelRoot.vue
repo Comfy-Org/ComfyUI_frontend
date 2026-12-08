@@ -2102,7 +2102,9 @@ function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
     message?.role === 'assistant'
       ? (message.parts
           .flatMap((part) => (part.type === 'tabLink' ? [part.workflowId] : []))
-          .at(-1) ?? null)
+          .at(-1) ??
+        message.workflowId ??
+        null)
       : null
 
   useTelemetry()?.trackAgentMessageFeedback({
