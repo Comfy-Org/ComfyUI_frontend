@@ -457,10 +457,14 @@ function opensInDetailsModal(asset: AssetItem): boolean {
 const detailsAssets = computed(() =>
   visibleAssets.value.filter(opensInDetailsModal)
 )
-const assetDetails = useAssetDetails(detailsAssets, loading, {
-  hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
-  loadMore: () => currentAssets.value.loadMore()
-})
+const assetDetails = useAssetDetails(
+  detailsAssets,
+  () => loading.value || isFolderLoading.value,
+  {
+    hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
+    loadMore: () => currentAssets.value.loadMore()
+  }
+)
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
