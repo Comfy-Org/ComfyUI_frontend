@@ -506,11 +506,9 @@ async function deleteFromDetails(asset: AssetItem) {
   deletingFromDetails.add(asset.id)
   try {
     const deleted = await deleteAssets(asset)
-    if (!deleted) return
-    if (deleted !== 'complete') {
+    if (!deleted || deleted === 'failed') return
+    if (deleted === 'partial') {
       await refreshAssets()
-      const isGone = !detailsAssets.value.some((item) => item.id === asset.id)
-      if (isGone) assetDetails.leave(asset)
       return
     }
     assetDetails.leave(asset)

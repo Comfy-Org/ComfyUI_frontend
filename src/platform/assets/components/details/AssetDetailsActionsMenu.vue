@@ -78,7 +78,7 @@ const items = computed<MenuItem[]>(() => [
         }),
         icon: 'icon-[lucide--plus]',
         disabled: () => !canEditCanvas(),
-        command: () => thenLeave(addWorkflow(asset))
+        command: () => thenLeave(canEditCanvas() && addWorkflow(asset))
       },
       {
         label: t('assetDetails.intoSelectedNode'),
