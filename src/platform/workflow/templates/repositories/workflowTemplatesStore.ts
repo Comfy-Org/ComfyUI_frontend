@@ -192,10 +192,7 @@ export const useWorkflowTemplatesStore = defineStore(
           rememberCatalogTemplates(result.value.items)
         return
       }
-      source.fallBackToStatic(
-        result.failure.reason,
-        result.failure.reason === 'http' ? result.failure.status : undefined
-      )
+      source.fallBackToStatic(result.failure)
       await loadStaticTemplates()
     }
 
@@ -217,10 +214,7 @@ export const useWorkflowTemplatesStore = defineStore(
           rememberCatalogTemplates(result.value.items)
         return
       }
-      source.fallBackToStatic(
-        result.failure.reason,
-        result.failure.reason === 'http' ? result.failure.status : undefined
-      )
+      source.fallBackToStatic(result.failure)
       await loadStaticTemplates()
     }
 
@@ -675,7 +669,10 @@ export const useWorkflowTemplatesStore = defineStore(
     }
 
     function getLogoUrl(provider: string): string {
-      const catalogLogo = catalogMediaUrl(catalogLogoUrls.value[provider])
+      const catalogLogo =
+        useCatalogTemplateSource().source() === 'catalog'
+          ? catalogMediaUrl(catalogLogoUrls.value[provider])
+          : undefined
       if (catalogLogo) return catalogLogo
       const logoPath = logoIndex.value[provider]
       if (!logoPath) return ''

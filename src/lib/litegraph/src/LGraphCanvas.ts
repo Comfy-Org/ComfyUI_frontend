@@ -43,10 +43,7 @@ import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import {
-  getSlotLayoutAtPoint,
-  getSlotPosition
-} from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -2518,12 +2515,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       canvas: this,
       maxPanSpeed: this.auto_pan_speed,
       onPan: () => {
-        const rect = this.canvas.getBoundingClientRect()
-        const { scale } = this.ds
-        this.graph_mouse[0] =
-          (this.mouse[0] - rect.left) / scale - this.ds.offset[0]
-        this.graph_mouse[1] =
-          (this.mouse[1] - rect.top) / scale - this.ds.offset[1]
+        const lastEvent = pointer.eMove ?? pointer.eDown
+        if (lastEvent) this.processMouseMove(lastEvent)
         this._dirty()
       }
     })
@@ -3645,11 +3638,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )
 
     const node =
-      LiteGraph.vueNodesMode && !isSubgraphIOLink
-        ? null
-        : hoveredBadge !== undefined
-          ? nodeAtPoint
-          : graph.getNodeOnPos(x, y, this.visible_nodes)
+      hoveredBadge !== undefined
+        ? nodeAtPoint
+        : graph.getNodeOnPos(x, y, this.visible_nodes)
 
     const dragRect = this.dragging_rectangle
     if (dragRect) {
@@ -3676,32 +3667,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.updateMouseOverNodes(node, e)
 
       if (node) {
-        underPointer |= CanvasItem.Node
+        if (!LiteGraph.vueNodesMode) underPointer |= CanvasItem.Node
 
         if (node.redraw_on_mouse) this.dirty_canvas = true
 
-        const pos: Point = [0, 0]
-
-        let inputId: number = -1
-        let outputId: number = -1
-
-        if (LiteGraph.vueNodesMode) {
-          const slotLayout = getSlotLayoutAtPoint(graph, { x, y }, node)
-          if (slotLayout) {
-            if (slotLayout.type === 'input') {
-              inputId = slotLayout.index
-              pos[0] = slotLayout.position.x
-              pos[1] = slotLayout.position.y
-            } else {
-              outputId = slotLayout.index
-              pos[0] = slotLayout.position.x
-              pos[1] = slotLayout.position.y
-            }
-          }
-        } else {
-          inputId = isOverNodeInput(node, x, y, pos)
-          outputId = isOverNodeOutput(node, x, y, pos)
-        }
+        const inputPos: Point = [0, 0]
+        const outputPos: Point = [0, 0]
+        const inputId = isOverNodeInput(node, x, y, inputPos)
+        const outputId = isOverNodeOutput(node, x, y, outputPos)
         const overWidget = node.getWidgetOnPos(x, y, true) ?? undefined
 
         if (!node.mouseOver) {
@@ -3772,7 +3745,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     node.inputs[inputId].type
                   )
                 ) {
-                  highlightPos = pos
+                  highlightPos = inputPos
                   highlightInput = node.inputs[inputId]
                 } else if (inputId != -1) {
                   const result = node.findInputByType(firstLink.fromSlot.type)
@@ -3809,7 +3782,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     node.outputs[outputId].type
                   )
                 ) {
-                  highlightPos = pos
+                  highlightPos = outputPos
                 }
               }
             }
@@ -3821,7 +3794,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
 
         if (!pointer.eDown) {
-          if (inputId === -1 && outputId === -1 && !overWidget) {
+          if (
+            !LiteGraph.vueNodesMode &&
+            inputId === -1 &&
+            outputId === -1 &&
+            !overWidget
+          ) {
             pointer.resizeDirection = node.findResizeDirection(x, y)
           } else {
             pointer.resizeDirection &&= undefined

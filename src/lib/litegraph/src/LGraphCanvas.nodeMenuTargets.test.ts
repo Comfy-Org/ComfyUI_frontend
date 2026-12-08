@@ -1,15 +1,61 @@
-import { screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { ContextMenu, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphEventMode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
 
 import { addNode, createCanvas } from './__fixtures__/canvasHarness'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 
-describe('LGraphCanvas native node menu targets', () => {
+function clickSubmenuEntry(menu: ContextMenu, label: string) {
+  const entry = [
+    ...(menu.current_submenu?.root.querySelectorAll('.litemenu-entry') ?? [])
+  ].find((element) => element.textContent.trim() === label)
+  entry?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+}
+
+describe.for([
+  {
+    action: 'collapse',
+    run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) =>
+      LGraphCanvas.onMenuNodeCollapse(
+        { content: 'Collapse' },
+        {},
+        event,
+        menu,
+        node
+      ),
+    applied: (node: LGraphNode) => node.collapsed
+  },
+  {
+    action: 'mode',
+    run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) => {
+      LGraphCanvas.onMenuNodeMode({ content: 'Mode' }, {}, event, menu, node)
+      clickSubmenuEntry(menu, 'Never')
+    },
+    applied: (node: LGraphNode) => node.mode === LGraphEventMode.NEVER
+  },
+  {
+    action: 'colors',
+    run: (event: MouseEvent, menu: ContextMenu, node: LGraphNode) => {
+      LGraphCanvas.onMenuNodeColors(
+        { content: 'Colors' },
+        {},
+        event,
+        menu,
+        node
+      )
+      clickSubmenuEntry(menu, 'red')
+    },
+    applied: (node: LGraphNode) =>
+      node.color === LGraphCanvas.node_colors.red.color
+  }
+])('LGraphCanvas native node menu $action', ({ run, applied }) => {
   it.for([
     {
       name: 'the whole selection when it holds several nodes',
@@ -26,7 +72,7 @@ describe('LGraphCanvas native node menu targets', () => {
       selected: [],
       expected: [true, false, false]
     }
-  ])('collapse applies to $name', ({ selected, expected }) => {
+  ])('applies to $name', ({ selected, expected }) => {
     const graph = new LGraph()
     const canvas = createCanvas(graph)
     onTestFinished(() => {
@@ -45,64 +91,14 @@ describe('LGraphCanvas native node menu targets', () => {
     const menu = new LiteGraph.ContextMenu([], { event })
     onTestFinished(() => menu.close())
 
-    LGraphCanvas.onMenuNodeCollapse(
-      { content: 'Collapse' },
-      {},
-      event,
-      menu,
-      nodes[0]
-    )
+    run(event, menu, nodes[0])
 
-    expect(nodes.map((node) => node.collapsed)).toEqual(expected)
+    expect(nodes.map(applied)).toEqual(expected)
   })
+})
 
-  it.for([
-    {
-      name: 'Mode › Never changes every selected node',
-      open: (event: MouseEvent, node: LGraphNode) => {
-        const parent = new LiteGraph.ContextMenu([], { event })
-        LGraphCanvas.onMenuNodeMode(
-          { content: 'Mode' },
-          {},
-          event,
-          parent,
-          node
-        )
-        return parent
-      },
-      item: 'Never',
-      read: (node: LGraphNode) => node.mode,
-      expected: [2, 2, 0]
-    },
-    {
-      name: 'Colors › red colours every selected node',
-      open: (event: MouseEvent, node: LGraphNode) => {
-        const parent = new LiteGraph.ContextMenu<string | null>([], { event })
-        LGraphCanvas.onMenuNodeColors(
-          { content: 'Colors' },
-          {},
-          event,
-          parent,
-          node
-        )
-        return parent
-      },
-      item: 'red',
-      read: (node: LGraphNode) => node.color,
-      expected: ['#322', '#322', undefined]
-    },
-    {
-      name: 'Align Selected To › Top aligns the selection to the menu node',
-      open: (event: MouseEvent, node: LGraphNode) => {
-        const parent = new LiteGraph.ContextMenu<string>([], { event })
-        LGraphCanvas.onNodeAlign({ content: 'Align' }, {}, event, parent, node)
-        return parent
-      },
-      item: 'Top',
-      read: (node: LGraphNode) => node.pos[1],
-      expected: [120, 120, 240]
-    }
-  ])('$name', async ({ open, item, read, expected }) => {
+describe('LGraphCanvas native node menu align', () => {
+  it('aligns the selection to the menu node', () => {
     const graph = new LGraph()
     const canvas = createCanvas(graph)
     onTestFinished(() => {
@@ -117,10 +113,12 @@ describe('LGraphCanvas native node menu targets', () => {
     ]
     canvas.selectNodes([nodes[0], nodes[1]])
 
-    const menu = open(new MouseEvent('contextmenu'), nodes[1])
+    const event = new MouseEvent('contextmenu')
+    const menu = new LiteGraph.ContextMenu([], { event })
     onTestFinished(() => menu.close())
-    await userEvent.click(screen.getByRole('menuitem', { name: item }))
+    LGraphCanvas.onNodeAlign({ content: 'Align' }, {}, event, menu, nodes[1])
+    clickSubmenuEntry(menu, 'Top')
 
-    expect(nodes.map((node) => read(node))).toEqual(expected)
+    expect(nodes.map((node) => node.pos[1])).toEqual([120, 120, 240])
   })
 })
