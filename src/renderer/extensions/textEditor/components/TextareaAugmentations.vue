@@ -42,12 +42,10 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
-import type {
-  TextSuggestion,
-  WidgetAugmentationTarget
-} from '@/platform/extensions/widgetAugmentation'
+import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugmentation'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
-import type { TextareaCompletion } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
+import { textCompletions } from '@/renderer/extensions/textEditor/textCompletion'
+import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
 const {
@@ -114,57 +112,16 @@ function apply(action: (typeof actions.value)[number]) {
     )
 }
 
-function queryStart(before: string, delimiter: string): number {
-  const index = before.lastIndexOf(delimiter)
-  return index < 0 ? 0 : index + delimiter.length
-}
-
-function completionQuery(before: string, delimiters: string): string {
-  const start = Math.max(
-    0,
-    ...Array.from(delimiters, (delimiter) => queryStart(before, delimiter))
-  )
-  return before.slice(start).trimStart()
-}
-
-function readSuggestion(entry: unknown): TextSuggestion {
-  if (typeof entry === 'string') return { label: entry, insert: entry }
-  if (typeof entry === 'object' && entry !== null) {
-    const { label, insert }: { label?: unknown; insert?: unknown } = entry
-    if (typeof label === 'string' && typeof insert === 'string')
-      return { label, insert }
-  }
-  throw new TypeError(
-    'Widget completion must return strings or { label, insert } items'
-  )
-}
-
 function suggest(text: string, caret: number): TextareaCompletion[] {
-  const current = widget.value
-  if (!current) return []
-  const before = text.slice(0, caret)
-  const textAfter = text.slice(caret)
+  const widgetTarget = widget.value
+  if (!widgetTarget) return []
   const suggestions = contributions.value.flatMap((item) => {
     const augmentation = item.augmentation
     if (augmentation.kind !== 'text-completion') return []
     return (
-      evaluate(item, () => {
-        const { delimiters = ',;\n', minQueryLength = 2 } = augmentation
-        const query = completionQuery(before, delimiters)
-        if (Array.from(query).length < minQueryLength) return []
-        const result: unknown = augmentation.suggest(query, {
-          widget: { ...current },
-          textAfter
-        })
-        if (!Array.isArray(result))
-          throw new TypeError('Widget completion must return an array')
-        const from = caret - query.length
-        return result
-          .map(readSuggestion)
-          .filter(({ label, insert }) => label !== '' && insert !== '')
-          .slice(0, 8)
-          .map((suggestion) => ({ ...suggestion, from }))
-      }) ?? []
+      evaluate(item, () =>
+        textCompletions(augmentation, { text, caret, widget: widgetTarget })
+      ) ?? []
     )
   })
   return uniqWith(suggestions, isEqual).slice(0, 8)
