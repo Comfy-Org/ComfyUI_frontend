@@ -2501,6 +2501,47 @@ export const zCccPagesPage = z.object({
 })
 
 /**
+ * A model or service provider row and its logo pin, for catalog staff.
+ */
+export const zCccProvider = z.object({
+  aliases: z.array(z.string()),
+  display_name: z.string(),
+  key: z.string(),
+  logo: z
+    .object({
+      uid: z.uuid(),
+      version: z.uuid()
+    })
+    .nullable(),
+  usage: z.object({
+    models: z.int().gte(0),
+    templates: z.int().gte(0)
+  }),
+  version: z.string().regex(/^[a-f0-9]{64}$/)
+})
+
+/**
+ * Every provider row, for the editor's Logos picker.
+ */
+export const zCccProviderList = z.object({
+  providers: z.array(
+    z.object({
+      aliases: z.array(z.string()),
+      display_name: z.string(),
+      key: z.string(),
+      logo: z
+        .object({
+          public: z.boolean(),
+          uid: z.uuid(),
+          version: z.uuid()
+        })
+        .nullable(),
+      version: z.string().regex(/^[a-f0-9]{64}$/)
+    })
+  )
+})
+
+/**
  * Holds when field equals equals (a bool or string). if_absent decides when field is absent or null; a value of another shape holds.
  */
 export const zCccPublicationCondition = z.object({
@@ -2777,6 +2818,26 @@ export const zCccWebsiteRootTabs = z.object({
   apps: zCccWebsiteRootTab,
   models: zCccWebsiteRootTab,
   workflows: zCccWebsiteRootTab
+})
+
+export const zCccWebsiteSectionDirectory = z.object({
+  items: z
+    .array(
+      z.object({
+        slug: z.string(),
+        title: z.string(),
+        uid: z.uuid()
+      })
+    )
+    .max(50000),
+  revision_id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
 })
 
 /**
@@ -5441,6 +5502,15 @@ export const zRateLimitExceededError = z.object({
 })
 
 /**
+ * What a refused request charged. Present on `402` refusals only; treat a missing object as unknown. Facts cover the refused request, not earlier requests of the same turn.
+ */
+export const zRefusalCharge = z.object({
+  credits_charged: z.enum(['yes', 'no', 'unknown']),
+  free_run_consumed: z.enum(['yes', 'no', 'unknown']),
+  gpu_billed: z.enum(['yes', 'no', 'unknown'])
+})
+
+/**
  * One declared pack that failed to import on the Release's build, as comfy-builder names it.
  */
 export const zReleaseUnsupportedPack = z.object({
@@ -5682,6 +5752,7 @@ export const zSpendBudgetDetail = z.object({
 export const zAgentAdmissionError = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  charge: zRefusalCharge.optional(),
   denied_reason: z.string().optional(),
   error: z.object({
     message: z.string(),
@@ -5697,11 +5768,24 @@ export const zAgentAdmissionError = z.object({
 })
 
 /**
+ * A deployment start refused on billing grounds. `code` and `message` are always present; the hard-cap fields are present only when a budget refused the start.
+ */
+export const zDeploymentStartPaymentRequired = z.object({
+  blocking_budgets: z.array(zSpendBudgetDetail).optional(),
+  budget: zSpendBudgetDetail.optional(),
+  code: z.string(),
+  denied_reason: z.string().optional(),
+  error_type: z.string().optional(),
+  message: z.string()
+})
+
+/**
  * Payment or hard-budget refusal for ComfyUI prompt execution.
  */
 export const zPromptPaymentRequired = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  charge: zRefusalCharge.optional(),
   denied_reason: z.string().optional(),
   error: z.unknown().optional(),
   error_type: z.string().optional()
@@ -9579,11 +9663,6 @@ export const zGetCccActivityQuery = z.object({
 export const zGetCccActivityResponse = zCccActivityPage
 
 /**
- * Editing instructions from this deployed catalog API build; private no-store
- */
-export const zGetCatalogAgentInstructionsResponse = z.string()
-
-/**
  * Current verified authoring context; private no-store
  */
 export const zGetCccAuthoringContextResponse = zCccAuthoringContext
@@ -9873,7 +9952,9 @@ export const zPublishCccDraftHeaders = z.object({
 export const zPublishCccDraftResponse = zCccjson
 
 export const zGetCccStagingQuery = z.object({
-  representation: z.enum(['page', 'selection', 'detail']).optional(),
+  representation: z
+    .enum(['page', 'selection', 'detail', 'publication'])
+    .optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional(),
   sort: z.enum(['name', 'latest']).optional().default('name'),
@@ -10167,6 +10248,52 @@ export const zHeadCccPreviewMediaBytesPath = z.object({
 })
 
 /**
+ * Every provider
+ */
+export const zListCccProvidersResponse = zCccProviderList
+
+export const zCreateCccProviderBody = z.object({
+  name: z.string().min(1).max(100)
+})
+
+export const zCreateCccProviderHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200)
+})
+
+/**
+ * Existing provider the name resolves to
+ */
+export const zCreateCccProviderResponse = zCccProvider
+
+export const zGetCccProviderPath = z.object({
+  name: z.string().min(1).max(100)
+})
+
+/**
+ * Provider
+ */
+export const zGetCccProviderResponse = zCccProvider
+
+export const zReplaceCccProviderLogoBody = z.object({
+  expected_version: z.string().min(1),
+  media_uid: z.uuid(),
+  media_version: z.uuid()
+})
+
+export const zReplaceCccProviderLogoHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200)
+})
+
+export const zReplaceCccProviderLogoPath = z.object({
+  name: z.string().min(1).max(100)
+})
+
+/**
+ * Provider pinned to the published logo
+ */
+export const zReplaceCccProviderLogoResponse = zCccProvider
+
+/**
  * Current public authority and its next time boundary; no private identifiers
  */
 export const zGetCccPublicCacheAuthorityResponse = z.object({
@@ -10260,6 +10387,36 @@ export const zGetCccTypeSchemaQuery = z.object({
  * Build-coupled OpenAPI 3.0 schema object, type, version and API environment
  */
 export const zGetCccTypeSchemaResponse = zCccTypeSchema
+
+export const zListCccWebsiteSectionDirectoryHeaders = z.object({
+  'X-Comfy-Catalog-Authority': z.string().optional()
+})
+
+export const zListCccWebsiteSectionDirectoryQuery = z.object({
+  kind: z.enum(['WORKFLOW', 'APP']),
+  locale: z
+    .enum([
+      'en',
+      'zh-CN',
+      'ja',
+      'zh-TW',
+      'ko',
+      'es',
+      'pt-BR',
+      'ru',
+      'fr',
+      'tr',
+      'ar'
+    ])
+    .optional()
+    .default('en')
+})
+
+/**
+ * Complete eligible directory of one record kind
+ */
+export const zListCccWebsiteSectionDirectoryResponse =
+  zCccWebsiteSectionDirectory
 
 export const zListCccStaffAppsQuery = z.object({
   limit: z.int().gte(1).lte(100).optional().default(100),

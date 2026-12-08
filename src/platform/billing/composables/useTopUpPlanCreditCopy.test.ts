@@ -1,11 +1,17 @@
 import { fromPartial } from '@total-typescript/shoehorn'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, h, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import enMessages from '@/locales/en/main.json'
+import {
+  usePlanCreditLine,
+  usePlanRequiredNote
+} from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
@@ -51,5 +57,61 @@ describe('usePlanCreditLine', () => {
     vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
 
     expect(line.value).toBe('planRequiredContactSales')
+  })
+})
+
+function endedSelfServeWorkspace(canOpenPlans: boolean) {
+  vi.mocked(useBillingContext).mockReturnValue(
+    fromPartial({
+      isInitialized: ref(true),
+      subscriptionState: computed(() => 'ended' as const)
+    })
+  )
+  vi.mocked(useBillingCapabilities).mockReturnValue(
+    fromPartial({
+      canTopUp: computed(() => true),
+      canOpenPlans: computed(() =>
+        receiveServerFact('can_open_plans', canOpenPlans)
+      ),
+      planKind: computed(() => receiveServerFact('plan_kind', 'self_serve'))
+    })
+  )
+}
+
+function renderNoteAction() {
+  render(
+    {
+      setup() {
+        const note = usePlanRequiredNote()
+        return () => h('p', note.value?.action ?? 'no action')
+      }
+    },
+    {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: enMessages }
+          })
+        ]
+      }
+    }
+  )
+}
+
+describe('usePlanRequiredNote', () => {
+  it('offers Choose a plan when the server allows opening Plans', () => {
+    endedSelfServeWorkspace(true)
+    renderNoteAction()
+
+    expect(screen.getByText('Choose a plan')).toBeInTheDocument()
+  })
+
+  it('offers no action when the server denies opening Plans', () => {
+    endedSelfServeWorkspace(false)
+    renderNoteAction()
+
+    expect(screen.getByText('no action')).toBeInTheDocument()
   })
 })

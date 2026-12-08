@@ -23,7 +23,7 @@ import {
   DEFAULT_POSTHOG_API_HOST
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
@@ -189,6 +189,8 @@ function stampPlatformAxes(event: CaptureResult | null): CaptureResult | null {
   if (!event) return null
   event.properties.client = window.__comfyDesktop2 ? 'desktop' : 'web'
   event.properties.deployment = 'cloud'
+  event.properties.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  event.properties.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return event
 }
 

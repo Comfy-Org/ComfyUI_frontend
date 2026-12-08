@@ -8,7 +8,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -79,7 +79,7 @@ const hoisted = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock<unknown>(import('posthog-js'), () => hoisted.mockPosthog)
 
@@ -341,7 +341,7 @@ describe('PostHogTelemetryProvider', () => {
     })
   })
 
-  describe('platform axes (client / deployment)', () => {
+  describe('platform axes and frontend build', () => {
     afterEach(() => {
       delete window.__comfyDesktop2
     })
@@ -359,7 +359,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'web',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
 
@@ -380,7 +382,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'desktop',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
   })
@@ -505,7 +509,9 @@ describe('PostHogTelemetryProvider', () => {
             source_app: 'desktop',
             desktop_device_id: 'previous-device',
             client: 'web',
-            deployment: 'cloud'
+            deployment: 'cloud',
+            frontend_version: __COMFYUI_FRONTEND_VERSION__,
+            frontend_commit: __COMFYUI_FRONTEND_COMMIT__
           }
         }
       ])
@@ -2277,6 +2283,8 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.properties).toEqual({
         client: 'web',
         deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
         source_app: 'desktop',
         desktop_device_id: 'device-abc'
       })

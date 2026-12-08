@@ -21,6 +21,7 @@ import type {
   AgentSessionRefusalReason,
   AgentStopClickedMetadata,
   AgentStopMethod,
+  AgentSyncRefusalCode,
   AgentThreadStartSource,
   AgentWorkflowBindSource,
   AgentWorkflowSyncErrorCode
@@ -441,6 +442,7 @@ export function trackAgentError(
      */
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
+    syncRefusalCode?: AgentSyncRefusalCode
     chatOpenFailureReason?: AgentChatOpenFailureReason
   } = {}
 ): void {
@@ -448,6 +450,9 @@ export function trackAgentError(
     ...overrides.diagnostics,
     ...(overrides.syncErrorCode !== undefined && {
       sync_error_code: overrides.syncErrorCode
+    }),
+    ...(overrides.syncRefusalCode !== undefined && {
+      sync_refusal_code: overrides.syncRefusalCode
     }),
     ...(overrides.chatOpenFailureReason !== undefined && {
       chat_open_failure_reason: overrides.chatOpenFailureReason
