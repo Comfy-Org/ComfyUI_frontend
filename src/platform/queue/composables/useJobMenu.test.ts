@@ -864,6 +864,22 @@ describe('useJobMenu', () => {
     expect(queueStoreMock.delete).toHaveBeenCalledWith(taskRef)
   })
 
+  it('offers a cancelled job no error actions and removes it', async () => {
+    const taskRef = { id: 'task-1' }
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(createJobItem({ state: 'cancelled', taskRef }))
+
+    await nextTick()
+    const keys = jobMenuEntries.value
+      .filter((entry) => !entry.separator)
+      .map((entry) => entry.key)
+    expect(keys).toEqual(['open-workflow', 'copy-id', 'delete'])
+
+    await runCommand(findActionEntry(jobMenuEntries.value, 'delete'))
+
+    expect(queueStoreMock.delete).toHaveBeenCalledWith(taskRef)
+  })
+
   it('ignores failed job delete when taskRef missing', async () => {
     const { jobMenuEntries } = mountJobMenu()
     setCurrentItem(createJobItem({ state: 'failed' }))

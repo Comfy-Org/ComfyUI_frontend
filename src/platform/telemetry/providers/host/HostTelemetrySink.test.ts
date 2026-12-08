@@ -150,6 +150,33 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards lightbox video load failures to the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'lightbox_video',
+      vhs_preview: true,
+      probe_outcome: 'probed',
+      status: 404
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.IMAGE_LOAD_FAILED,
+      {
+        source: 'lightbox_video',
+        vhs_preview: true,
+        probe_outcome: 'probed',
+        status: 404
+      }
+    )
+  })
+
+  it('keeps node preview load failures off the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'node_video_preview'
+    })
+
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards add-credit clicks with their source', () => {
     new HostTelemetrySink().trackAddApiCreditButtonClicked({
       source: 'avatar_menu'
@@ -322,7 +349,10 @@ describe('HostTelemetrySink', () => {
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
           starter_prompt_click_id: 'click-1',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }),
       properties: {
         attachment_count: 2,
@@ -334,7 +364,10 @@ describe('HostTelemetrySink', () => {
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
         starter_prompt_click_id: 'click-1',
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       }
     },
     {
@@ -350,7 +383,10 @@ describe('HostTelemetrySink', () => {
           input_method: 'typed',
           starter_prompt_id: null,
           starter_prompt_click_id: null,
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }),
       properties: {
         attachment_count: 0,
@@ -362,7 +398,10 @@ describe('HostTelemetrySink', () => {
         input_method: 'typed',
         starter_prompt_id: null,
         starter_prompt_click_id: null,
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       }
     },
     {

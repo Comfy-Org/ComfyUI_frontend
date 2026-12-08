@@ -131,7 +131,7 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'

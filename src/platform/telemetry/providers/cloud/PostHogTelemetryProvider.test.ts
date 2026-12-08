@@ -8,7 +8,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -79,7 +79,7 @@ const hoisted = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock<unknown>(import('posthog-js'), () => hoisted.mockPosthog)
 
@@ -693,7 +693,10 @@ describe('PostHogTelemetryProvider', () => {
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
         starter_prompt_click_id: 'click-1',
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       })
 
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
@@ -708,7 +711,10 @@ describe('PostHogTelemetryProvider', () => {
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
           starter_prompt_click_id: 'click-1',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }
       )
     })

@@ -123,18 +123,30 @@ export interface ImageLoadFailureMetadata {
    * Under Vue nodes, an upload widget still loads its preview through the
    * canvas loader, so one broken upload can report under both a `canvas_*`
    * and a `node_*` source. Count per source rather than summing them.
+   * `lightbox_video` is the centered video player opened from the queue,
+   * the assets panel or an Agent panel reply.
    */
   source:
     | 'node_image_preview'
     | 'node_video_preview'
     | 'canvas_node_image'
     | 'canvas_node_video'
+    | 'lightbox_video'
   /** Load attempts made before giving up, including the first. */
   attempts?: number
   /** True when the load timed out rather than erroring — a stall, not a rejection. */
   timed_out?: boolean
   /** `MediaError.code` of the failed load. Code 4 alone does not prove a format failure; see `status`. */
   media_error_code?: number
+  /**
+   * Lightbox only. `true`: the VideoHelperSuite advanced preview
+   * (`/api/viewvideo`) failed and the lightbox retries the plain URL.
+   * `false`: the plain URL failed, so the player had nothing left to try.
+   * Count `false` reports for dead players; each report stands alone and does
+   * not depend on arrival order or on a later report. That count misses one
+   * case: a `true` report with no plain URL to retry leaves the player dead.
+   */
+  vhs_preview?: boolean
   /** HTTP status of the follow-up probe. Absent unless `probe_outcome` is `probed`. */
   status?: number
   probe_outcome?:
@@ -855,6 +867,10 @@ export type CustomDeploymentOfferBasis =
   | 'editor_missing_list'
   | 'no_builds'
 
+export type CustomDeploymentSwitchTarget = 'comfy_cloud' | 'deployment'
+
+export type CustomDeploymentFailedStep = 'build' | 'deploy' | 'unknown'
+
 export type CustomDeploymentSwitchVia =
   | 'run_on'
   | 'build_offer'
@@ -908,8 +924,21 @@ export type CustomDeploymentTelemetryEvent =
       readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_SWITCH_CLICKED
       readonly properties: {
         readonly via: CustomDeploymentSwitchVia
+        readonly to: CustomDeploymentSwitchTarget
         readonly deployment_id: string | null
         readonly workspace_id: string | null
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.CUSTOM_DEPLOYMENT_BUILD_FAILED
+      readonly properties: {
+        readonly kind: 'new' | 'update'
+        readonly failed: CustomDeploymentFailedStep
+        readonly workspace_id: string | null
+        readonly deployment_id: string | null
+        readonly release_id: string
+        readonly build_id: string
+        readonly version: number
       }
     }
 
@@ -1387,6 +1416,12 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_click_id: string | null
   /** Canvas stale cause at dispatch. Null means no stale cause was reported. */
   canvas_stale_cause: AgentSendCanvasStaleCause | null
+  /** Root nodes in the draft the turn request carried, `null` when no draft was sent. */
+  canvas_node_count: number | null
+  /** Root nodes on the live canvas when the targeted bound tab is on screen, else `null`. */
+  canvas_live_node_count: number | null
+  /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
+  canvas_cleared_since_last_send: boolean
 }
 /** Stale causes reported by the Agent follower. */
 export type AgentSendCanvasStaleCause =
@@ -1403,7 +1438,10 @@ export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
   /** Nodes this one action referenced: always 1 from the `@` picker, can be more from a box select. */
   node_count: number
 }
-export type AgentSkillSelectionSource = 'slash_picker' | 'add_menu'
+export type AgentSkillSelectionSource =
+  | 'slash_picker'
+  | 'add_menu'
+  | 'skills_button'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
   source: AgentSkillSelectionSource
 }
@@ -1615,6 +1653,26 @@ export type AgentWorkflowSyncErrorCode =
   | 'unsupported'
   | 'stale_client_schema'
   | 'stale_host_schema'
+  | 'retry_exhausted'
+  | 'timeout'
+  | 'other'
+
+export type AgentSyncRefusalCode =
+  | 'unauthorized'
+  | 'not_found'
+  | 'doc_not_found'
+  | 'retry'
+  | 'resubscribe'
+  | 'unavailable'
+  | 'overloaded'
+  | 'error'
+  | 'conflict'
+  | 'forbidden'
+  | 'too_many'
+  | 'too_large'
+  | 'engine_mismatch'
+  | 'invalid_frame'
+  | 'none'
   | 'other'
 
 export type AgentRequestPath =
@@ -1661,6 +1719,8 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_error?: AgentRequestErrorName
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
+  sync_refusal_code?: AgentSyncRefusalCode
   /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
   chat_open_failure_reason?: AgentChatOpenFailureReason
 }
@@ -1880,7 +1940,10 @@ export type AgentPaywallReason =
  * being refused. Without the split, "the paywall is showing more" is
  * ambiguous between the fix working and the product getting worse.
  */
-export type AgentPaywallSurface = 'refused_send' | 'credits_exhausted'
+export type AgentPaywallSurface =
+  | 'refused_send'
+  | 'credits_exhausted'
+  | 'low_allowance'
 
 export interface AgentPaywallShownMetadata {
   reason: AgentPaywallReason
@@ -2027,6 +2090,8 @@ export interface TelemetryProvider {
   ): void
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
+  trackCatalogTemplatesSessionStarted?(): void
+  trackCatalogTemplatesRecovered?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
 
   // Subscription flow events
@@ -2257,6 +2322,8 @@ export const TelemetryEvents = {
   USER_AUTH_COMPLETED: AUTH_TELEMETRY_EVENT.authCompleted,
   USER_AUTH_FAILED: AUTH_TELEMETRY_EVENT.authFailed,
   USER_LOGGED_IN: 'app:user_logged_in',
+  CATALOG_TEMPLATES_SESSION_STARTED: 'app:catalog_templates_session_started',
+  CATALOG_TEMPLATES_RECOVERED: 'app:catalog_templates_recovered',
   UNIFIED_AUTH_RETRY_SUCCEEDED: 'auth.unified.request_retry.succeeded',
   UNIFIED_AUTH_RETRY_FAILED: 'auth.unified.request_retry.failed',
   UNIFIED_AUTH_REFRESH_SUCCEEDED: SESSION_TELEMETRY_EVENT.refreshSucceeded,
@@ -2457,6 +2524,7 @@ export const TelemetryEvents = {
   CUSTOM_DEPLOYMENT_OFFER_SHOWN: 'platform:editor_build_offer_shown',
   CUSTOM_DEPLOYMENT_OFFER_CLICKED: 'platform:editor_build_offer_clicked',
   CUSTOM_DEPLOYMENT_SWITCH_CLICKED: 'platform:editor_deployment_switch_clicked',
+  CUSTOM_DEPLOYMENT_BUILD_FAILED: 'platform:editor_build_failed',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch'
 } as const

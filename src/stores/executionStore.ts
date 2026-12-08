@@ -766,7 +766,10 @@ export const useExecutionStore = defineStore('execution', () => {
     })
 
     rememberStampedWorkflowId(jobId, e.detail.workflow_id)
-    executionErrorStore.clearExecutionStartErrors(runErrorKeyForJob(jobId))
+    executionErrorStore.clearExecutionStartErrors(
+      runErrorKeyForJob(jobId),
+      queuedJobs.value[jobId].submissionAcceptedAt
+    )
     activateIfIdle(jobId)
     activateOverForeignJob(jobId)
     if (!queuedJobs.value[jobId].nodeLookup) void adoptRunningPrompt(jobId)
@@ -1339,10 +1342,13 @@ export const useExecutionStore = defineStore('execution', () => {
   function resetExecutionState(jobIdParam?: JobId | null) {
     const jobId = jobIdParam ?? activeJobId.value ?? null
     const runErrorKey = jobId ? runErrorKeyForJob(jobId) : undefined
+    const jobSubmittedAt = jobId
+      ? queuedJobs.value[jobId]?.submissionAcceptedAt
+      : undefined
     if (jobId) forgetJob(jobId)
     else cancelPendingProgressUpdates()
     if (!activeJobId.value || jobId === activeJobId.value) handOffActiveJob()
-    executionErrorStore.clearPromptError(runErrorKey)
+    executionErrorStore.clearPromptError(runErrorKey, jobSubmittedAt)
   }
 
   function storeJob({
