@@ -6,7 +6,7 @@ import type {
   AgentThreadSummary
 } from '@comfyorg/ingest-types'
 import type { User } from 'firebase/auth'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
@@ -242,7 +242,12 @@ async function openChat(title: string, threadId: string): Promise<void> {
       name: i18n.global.t('agent.showChatHistory')
     })
   )
-  await userEvent.click(await screen.findByRole('button', { name: title }))
+  const recent = await screen.findByRole('region', {
+    name: i18n.global.t('agent.historyRecent')
+  })
+  await userEvent.click(
+    await within(recent).findByRole('button', { name: title })
+  )
   await vi.waitFor(() =>
     expect(useAgentChatHistoryStore().activeId).toBe(threadId)
   )
@@ -1806,5 +1811,77 @@ describe('AgentPanelRoot tab activity across chats', () => {
 
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect([...useWorkflowTabActivityStore().editingPaths]).toEqual([])
+  })
+
+  it('shows tab statuses in Chat history and keeps closed unsaved tabs reachable under their workflow name', async () => {
+    const other = addBoundTab(otherTab, 'wf-other')
+    const unsaved = addTab('workflows/Scratch Draft.json', {
+      isTemporary: true,
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-scratch' })
+    })
+    useAgentWorkflowTabBindingStore().bind('wf-scratch', unsaved.path)
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () =>
+      json(200, {
+        ...threadList,
+        threads: [
+          { ...agentThread('th-1', 'Running chat'), workflow_id: 'wf-42' },
+          { ...agentThread('th-2', 'Other chat'), workflow_id: 'wf-other' },
+          {
+            ...agentThread('th-scratch', 'Scratch chat'),
+            workflow_id: 'wf-scratch'
+          }
+        ],
+        pagination: { has_more: false, limit: 3, offset: 0, total: 3 }
+      })
+    )
+    renderPanel()
+    await nextTick()
+
+    await workflowStore.closeWorkflow(unsaved)
+    useWorkflowTabActivityStore().markModified(other.path)
+    await send('add an upscaler')
+    emitRunApproval()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    const runningRow = await recent.findByRole('button', {
+      name: 'Running chat'
+    })
+    expect(
+      within(runningRow).getByRole('img', {
+        name: i18n.global.t('g.agentNeedsApproval')
+      })
+    ).toBeVisible()
+
+    const otherRow = recent.getByRole('button', { name: 'Other chat' })
+    expect(
+      within(otherRow).getByRole('img', {
+        name: i18n.global.t('g.agentFinishedUnseen')
+      })
+    ).toBeVisible()
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    const scratchHeader = workflows.getByRole('button', {
+      name: 'Scratch Draft'
+    })
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(workflows.queryByRole('button', { name: 'Scratch chat' })).toBeNull()
+
+    await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
   })
 })

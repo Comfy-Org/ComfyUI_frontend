@@ -29,7 +29,7 @@ function mount(props: Partial<ComponentProps<typeof AgentPanel>> = {}) {
   return render(AgentPanel, {
     props: {
       entries: [],
-      historyGroups: { current: [], today: [], yesterday: [], earlier: [] },
+      historyGroups: { recent: [], workflows: [] },
       ...props
     },
     global: { plugins: [i18n], stubs: { WorkflowSelectorChip: true } }

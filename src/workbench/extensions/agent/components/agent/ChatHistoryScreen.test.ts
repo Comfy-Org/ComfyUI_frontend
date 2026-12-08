@@ -3,61 +3,87 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
+import { WORKFLOW_STATUS_I18N_KEYS } from '@/stores/executionStore'
+import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type {
-  ChatSession,
-  HistoryGroups
-} from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+  ChatHistoryItem,
+  HistoryGroups,
+  WorkflowHistoryGroup
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+import {
+  buildHistoryGroups,
+  EMPTY_HISTORY_GROUPS
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistoryScreen from './ChatHistoryScreen.vue'
-
-const emptyGroups: HistoryGroups = {
-  current: [],
-  today: [],
-  yesterday: [],
-  earlier: []
-}
 
 const originalSession: ChatSession = {
   id: 'thread-1',
   title: 'Original title',
   updatedAt: 1,
-  titleSource: 'server'
+  titleSource: 'server',
+  workflowId: 'wf-1'
 }
 
 const secondSession: ChatSession = {
   id: 'thread-2',
   title: 'Second title',
   updatedAt: 2,
-  titleSource: 'server'
+  titleSource: 'server',
+  workflowId: 'wf-1'
 }
 
-const bucketLabels = /^(Current|Today|Yesterday|Earlier)$/
+function itemOf(
+  session: ChatSession,
+  overrides: Partial<Omit<ChatHistoryItem, 'session'>> = {}
+): ChatHistoryItem {
+  return {
+    session,
+    workflowName: 'Portrait retouch',
+    isCurrent: false,
+    ...overrides
+  }
+}
+
+function closedGroup(
+  key: string,
+  workflowName: string,
+  items: ChatHistoryItem[]
+): WorkflowHistoryGroup {
+  return {
+    key,
+    workflowId: key,
+    workflowName,
+    isOpen: false,
+    isCurrent: false,
+    items
+  }
+}
 
 function groupsWithTitle(title: string): HistoryGroups {
+  const item = itemOf({ ...originalSession, title })
   return {
-    ...emptyGroups,
-    today: [{ ...originalSession, title }]
+    recent: [item],
+    workflows: [closedGroup('wf-1', 'Portrait retouch', [item])]
   }
 }
 
 function groupsWithTwoRows(secondTitle: string): HistoryGroups {
+  const first = itemOf(originalSession)
+  const second = itemOf({ ...secondSession, title: secondTitle })
   return {
-    ...emptyGroups,
-    today: [originalSession, { ...secondSession, title: secondTitle }]
+    recent: [first, second],
+    workflows: [closedGroup('wf-1', 'Portrait retouch', [first, second])]
   }
 }
 
-function renderScreen(groups: HistoryGroups = emptyGroups) {
+function renderScreen(groups: HistoryGroups = EMPTY_HISTORY_GROUPS) {
   return render(ChatHistoryScreen, {
     props: { groups },
     global: {
       plugins: [i18n]
     }
   })
-}
-
-function renderedBucketLabels(): (string | null)[] {
-  return screen.getAllByText(bucketLabels).map((label) => label.textContent)
 }
 
 async function openRename(
@@ -77,7 +103,7 @@ describe('ChatHistoryScreen', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('renders a separate back control and Chat History heading', () => {
+  it('renders a separate back control and Chat history heading without a Recent limit toggle', () => {
     renderScreen()
 
     expect(
@@ -85,6 +111,8 @@ describe('ChatHistoryScreen', () => {
     ).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Chat history' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Chat history' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '3' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '5' })).toBeNull()
   })
 
   it('shows the exact back tooltip after hovering the control', async () => {
@@ -113,43 +141,109 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().back).toEqual([[]])
   })
 
-  it('orders populated bucket labels current, today, yesterday, earlier', () => {
-    renderScreen({
-      current: [
-        { id: 'thread-c', title: 'Alpha', updatedAt: 4, titleSource: 'server' }
-      ],
-      today: [
-        { id: 'thread-t', title: 'Bravo', updatedAt: 3, titleSource: 'server' }
-      ],
-      yesterday: [
+  it('renders Recent with workflow subtitles and Workflows with open expanded and closed collapsed by default', async () => {
+    const user = userEvent.setup()
+    const now = Date.now()
+    const groups = buildHistoryGroups({
+      sessions: [
         {
-          id: 'thread-y',
-          title: 'Charlie',
-          updatedAt: 2,
-          titleSource: 'server'
+          id: 'th-1',
+          title: 'Fix skin tone',
+          updatedAt: now - 4 * 60_000,
+          titleSource: 'server',
+          workflowId: 'wf-portrait'
+        },
+        {
+          id: 'th-2',
+          title: 'Try ControlNet depth',
+          updatedAt: now - 38 * 60_000,
+          titleSource: 'server',
+          workflowId: 'wf-archviz'
+        },
+        {
+          id: 'th-3',
+          title: 'Smooth motion loop',
+          updatedAt: now - 2 * 3_600_000,
+          titleSource: 'server',
+          workflowId: 'wf-closed'
+        },
+        {
+          id: 'th-4',
+          title: 'Older closed chat',
+          updatedAt: now - 2 * 86_400_000,
+          titleSource: 'server',
+          workflowId: 'wf-closed'
         }
       ],
-      earlier: [
-        { id: 'thread-e', title: 'Delta', updatedAt: 1, titleSource: 'server' }
-      ]
+      activeSessionId: 'th-1',
+      currentWorkflowId: 'wf-portrait',
+      workflowsById: new Map([
+        ['wf-portrait', { name: 'Portrait retouch', isOpen: true }],
+        ['wf-archviz', { name: 'ArchViz LoRA', isOpen: true }],
+        ['wf-closed', { name: 'AnimateDiff test', isOpen: false }]
+      ]),
+      statusBySessionId: new Map([
+        ['th-2', { kind: 'waiting', labelKey: 'g.agentNeedsApproval' }],
+        ['th-3', { kind: 'failed', labelKey: WORKFLOW_STATUS_I18N_KEYS.failed }]
+      ]),
+      fallbackWorkflowName: 'Untitled workflow'
     })
 
-    expect(renderedBucketLabels()).toEqual([
-      'Current',
-      'Today',
-      'Yesterday',
-      'Earlier'
-    ])
+    renderScreen(groups)
+
+    const recentSection = screen.getByRole('region', { name: 'Recent' })
+    const workflowsSection = screen.getByRole('region', { name: 'Workflows' })
+
+    expect(
+      within(recentSection).getByRole('button', { name: 'Fix skin tone' })
+    ).toBeVisible()
+    expect(within(recentSection).getByText('Portrait retouch')).toBeVisible()
+    expect(within(recentSection).getByText('ArchViz LoRA')).toBeVisible()
+    expect(
+      within(recentSection)
+        .getAllByTestId('workflow-tab-status')
+        .map((icon) => icon.getAttribute('data-status'))
+    ).toEqual(['waiting', 'failed'])
+
+    const portraitToggle = within(workflowsSection).getByRole('button', {
+      name: 'Portrait retouch'
+    })
+    const archvizToggle = within(workflowsSection).getByRole('button', {
+      name: 'ArchViz LoRA'
+    })
+    const closedToggle = within(workflowsSection).getByRole('button', {
+      name: 'AnimateDiff test'
+    })
+
+    expect(portraitToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(archvizToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(closedToggle).toHaveAttribute('aria-expanded', 'false')
+
+    expect(
+      within(workflowsSection).getByRole('button', { name: 'Fix skin tone' })
+    ).toBeVisible()
+    expect(
+      within(workflowsSection).queryByRole('button', {
+        name: 'Older closed chat'
+      })
+    ).toBeNull()
+
+    await user.click(closedToggle)
+    expect(closedToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(workflowsSection).getByRole('button', {
+        name: 'Older closed chat'
+      })
+    ).toBeVisible()
+
+    await user.click(portraitToggle)
+    expect(portraitToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(
+      within(workflowsSection).queryByRole('button', { name: 'Fix skin tone' })
+    ).toBeNull()
   })
 
-  it('renders no label for an empty bucket', () => {
-    renderScreen({ ...emptyGroups, earlier: [originalSession] })
-
-    expect(renderedBucketLabels()).toEqual(['Earlier'])
-    expect(screen.queryByText('Today')).toBeNull()
-  })
-
-  it('shows the empty state only while every bucket is empty', async () => {
+  it('shows the empty state only while both sections are empty', async () => {
     const { rerender } = renderScreen()
 
     expect(screen.getByText('No conversations yet')).toBeVisible()
@@ -175,6 +269,45 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().delete).toEqual([['thread-2']])
     expect(screen.getByRole('button', { name: 'Original title' })).toBeVisible()
     expect(emitted().rename).toBeUndefined()
+  })
+
+  it('opens a single rename editor when a chat appears in both Recent and an open workflow', async () => {
+    const user = userEvent.setup()
+    const item = itemOf(originalSession, { isCurrent: true })
+    const { emitted } = renderScreen({
+      recent: [item],
+      workflows: [
+        {
+          key: 'wf-1',
+          workflowId: 'wf-1',
+          workflowName: 'Portrait retouch',
+          isOpen: true,
+          isCurrent: true,
+          items: [item]
+        }
+      ]
+    })
+
+    const recentSection = screen.getByRole('region', { name: 'Recent' })
+    const workflowsSection = screen.getByRole('region', { name: 'Workflows' })
+
+    await user.click(
+      within(recentSection).getByRole('button', { name: 'Chat options' })
+    )
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+
+    expect(screen.getAllByRole('textbox', { name: 'Rename' })).toHaveLength(1)
+    expect(
+      within(workflowsSection).getByRole('button', { name: 'Original title' })
+    ).toBeVisible()
+
+    const input = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Rename'
+    })
+    await user.clear(input)
+    await user.type(input, 'Updated title{Enter}')
+
+    expect(emitted().rename).toEqual([['thread-1', 'Updated title']])
   })
 
   it('opens and commits a rename on the invoked row only', async () => {
@@ -259,9 +392,6 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toBeUndefined()
   })
 
-  // Behaviour deliberately changed: blur used to discard the draft, which threw
-  // typed input away on an ordinary tab or window switch with no recovery. The
-  // sibling inline rename in LayerPanel.vue commits on blur; this now matches.
   it('commits a history-row rename when focus leaves the input', async () => {
     const user = userEvent.setup()
     const { emitted } = renderScreen(groupsWithTitle('Original title'))
@@ -275,9 +405,6 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toEqual([['thread-1', 'Kept on blur']])
   })
 
-  // The close-auto-focus fence is conditional: it must not eat the focus
-  // restore when the menu is dismissed without starting a rename, or keyboard
-  // users lose their place to <body>.
   it('returns focus to the options trigger when the menu closes without a rename', async () => {
     const user = userEvent.setup()
     renderScreen(groupsWithTitle('Original title'))
@@ -305,16 +432,41 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toBeUndefined()
   })
 
-  it('keeps the editor focused and the draft intact when the row changes bucket mid-rename', async () => {
+  it('keeps the editor focused and the draft intact when the row moves workflow group mid-rename', async () => {
     const user = userEvent.setup()
-    const { rerender } = renderScreen(groupsWithTitle('Original title'))
+    const item = itemOf(originalSession)
+    const { rerender } = renderScreen({
+      recent: [],
+      workflows: [
+        {
+          key: 'wf-1',
+          workflowId: 'wf-1',
+          workflowName: 'Portrait retouch',
+          isOpen: true,
+          isCurrent: false,
+          items: [item]
+        }
+      ]
+    })
     const input = await openRename(user)
 
     await user.clear(input)
     await user.type(input, 'Half typed')
 
     await rerender({
-      groups: { ...emptyGroups, yesterday: [originalSession] }
+      groups: {
+        recent: [],
+        workflows: [
+          {
+            key: 'wf-2',
+            workflowId: 'wf-2',
+            workflowName: 'Lighting study',
+            isOpen: true,
+            isCurrent: false,
+            items: [itemOf({ ...originalSession, workflowId: 'wf-2' })]
+          }
+        ]
+      }
     })
 
     const moved = await screen.findByRole<HTMLInputElement>('textbox', {
@@ -355,20 +507,41 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toBeUndefined()
   })
 
-  // Deliberately asserts only that nothing is silently committed. Whether the
-  // editor should survive a regroup is unsettled, so this test does not pin it.
-  it('commits nothing when the row changes bucket mid-rename', async () => {
+  it('commits nothing when the row moves workflow group mid-rename', async () => {
     const user = userEvent.setup()
-    const { emitted, rerender } = renderScreen(
-      groupsWithTitle('Original title')
-    )
+    const item = itemOf(originalSession)
+    const { emitted, rerender } = renderScreen({
+      recent: [],
+      workflows: [
+        {
+          key: 'wf-1',
+          workflowId: 'wf-1',
+          workflowName: 'Portrait retouch',
+          isOpen: true,
+          isCurrent: false,
+          items: [item]
+        }
+      ]
+    })
     const input = await openRename(user)
 
     await user.clear(input)
     await user.type(input, 'Renamed mid-move')
 
     await rerender({
-      groups: { ...emptyGroups, yesterday: [originalSession] }
+      groups: {
+        recent: [],
+        workflows: [
+          {
+            key: 'wf-2',
+            workflowId: 'wf-2',
+            workflowName: 'Lighting study',
+            isOpen: true,
+            isCurrent: false,
+            items: [itemOf({ ...originalSession, workflowId: 'wf-2' })]
+          }
+        ]
+      }
     })
 
     expect(emitted().rename).toBeUndefined()

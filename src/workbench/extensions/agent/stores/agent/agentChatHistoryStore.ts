@@ -1,4 +1,3 @@
-import { useTimestamp } from '@vueuse/core'
 import { orderBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive } from 'vue'
@@ -25,55 +24,14 @@ export interface ChatDeleteSnapshot {
   pending?: boolean
 }
 
-export interface HistoryGroups {
-  current: ChatSession[]
-  today: ChatSession[]
-  yesterday: ChatSession[]
-  earlier: ChatSession[]
-}
-
-function startOfLocalDay(now: number): number {
-  const date = new Date(now)
-  date.setHours(0, 0, 0, 0)
-  return date.getTime()
-}
-
-export function groupSessionsByRecency(
-  sessions: ChatSession[],
-  activeId: string | null,
-  now: number
-): HistoryGroups {
-  const startToday = startOfLocalDay(now)
-  const startYesterday = startOfLocalDay(startToday - 1)
-  const groups: HistoryGroups = {
-    current: [],
-    today: [],
-    yesterday: [],
-    earlier: []
-  }
-  const ordered = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)
-  for (const session of ordered) {
-    if (session.id === activeId) groups.current.push(session)
-    else if (session.updatedAt >= startToday) groups.today.push(session)
-    else if (session.updatedAt >= startYesterday) groups.yesterday.push(session)
-    else groups.earlier.push(session)
-  }
-  return groups
-}
-
 export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   const serverSessions = ref<ChatSession[]>([])
   const pendingServerSessions = ref<ChatSession[]>([])
   const activeId = ref<string | null>(null)
-  const now = useTimestamp({ interval: 60_000 })
   const workspaceId = getWorkspaceId()
 
   clearLegacyAgentStorage()
 
-  // The server owns thread titles but has no rename endpoint yet (BE-3130),
-  // so renames live in a local overlay applied over the server titles. Deletes
-  // go to the server; the local tombstone set only hides chats the server
-  // could not delete for this browser (no endpoint yet, or already gone).
   const customTitles = useSafeLocalStorage<Partial<Record<string, string>>>(
     StorageKeys.agentChatTitles(workspaceId),
     {}
@@ -101,15 +59,11 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     )
   )
 
-  const titled = computed(() =>
+  const titledSessions = computed(() =>
     sessions.value.map((session) => {
       const custom = customTitles.value[session.id]
       return custom === undefined ? session : { ...session, title: custom }
     })
-  )
-
-  const grouped = computed(() =>
-    groupSessionsByRecency(titled.value, activeId.value, now.value)
   )
 
   function titleFor(id: string | null): string | undefined {
@@ -118,7 +72,9 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   function sessionsFor(workflowId: string): ChatSession[] {
     return orderBy(
-      titled.value.filter((session) => session.workflowId === workflowId),
+      titledSessions.value.filter(
+        (session) => session.workflowId === workflowId
+      ),
       [({ lastActivityAt }) => lastActivityAt ?? Number.NEGATIVE_INFINITY],
       ['desc']
     )
@@ -268,8 +224,8 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   return {
     sessions,
+    titledSessions,
     activeId,
-    grouped,
     titleFor,
     sessionsFor,
     rename,

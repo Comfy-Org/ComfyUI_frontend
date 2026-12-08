@@ -37,40 +37,52 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function createHistoryGroups() {
   return {
-    current: [],
-    today: [],
-    yesterday: [],
-    earlier: []
+    recent: [],
+    workflows: []
   }
 }
 
 function mountHistory(
   selectHistory: (id: string, isCurrent: () => boolean) => Promise<boolean>
 ) {
+  const sessions = [
+    {
+      id: 'first',
+      title: 'First chat',
+      updatedAt: 1,
+      titleSource: 'server' as const
+    },
+    {
+      id: 'second',
+      title: 'Second chat',
+      updatedAt: 2,
+      titleSource: 'server' as const
+    },
+    {
+      id: 'previous',
+      title: 'Previous chat',
+      updatedAt: 3,
+      titleSource: 'server' as const
+    }
+  ]
+  const items = sessions.map((session) => ({
+    session,
+    workflowName: 'Untitled workflow',
+    isCurrent: session.id === 'previous'
+  }))
   return render(AgentPanel, {
     props: {
       entries: [],
       sessionId: 'previous',
       historyGroups: {
-        ...createHistoryGroups(),
-        today: [
+        recent: items,
+        workflows: [
           {
-            id: 'first',
-            title: 'First chat',
-            updatedAt: 1,
-            titleSource: 'server'
-          },
-          {
-            id: 'second',
-            title: 'Second chat',
-            updatedAt: 2,
-            titleSource: 'server'
-          },
-          {
-            id: 'previous',
-            title: 'Previous chat',
-            updatedAt: 3,
-            titleSource: 'server'
+            key: '__unassigned__',
+            workflowName: 'Untitled workflow',
+            isOpen: false,
+            isCurrent: false,
+            items
           }
         ]
       },

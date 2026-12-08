@@ -3,15 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import type { ChatSession } from './agentChatHistoryStore'
-import {
-  groupSessionsByRecency,
-  useAgentChatHistoryStore
-} from './agentChatHistoryStore'
+import { useAgentChatHistoryStore } from './agentChatHistoryStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const NOW = new Date(2026, 2, 15, 12, 0, 0).getTime()
-const DAY = 86_400_000
 
 const session = (
   id: string,
@@ -24,54 +20,13 @@ const session = (
   titleSource
 })
 
-describe('groupSessionsByRecency', () => {
-  it('buckets by recency, newest first, with the active session as Current', () => {
-    const sessions = [
-      session('now', NOW - 1_000),
-      session('active', NOW - 5 * DAY),
-      session('earlyToday', NOW - 6 * 3_600_000),
-      session('yesterday', NOW - DAY),
-      session('lastWeek', NOW - 4 * DAY)
-    ]
-    const groups = groupSessionsByRecency(sessions, 'active', NOW)
-
-    expect(groups.current.map((s) => s.id)).toEqual(['active'])
-    expect(groups.today.map((s) => s.id)).toEqual(['now', 'earlyToday'])
-    expect(groups.yesterday.map((s) => s.id)).toEqual(['yesterday'])
-    expect(groups.earlier.map((s) => s.id)).toEqual(['lastWeek'])
-  })
-
-  it('places everything in earlier when nothing is recent and none is active', () => {
-    const groups = groupSessionsByRecency(
-      [session('old', NOW - 30 * DAY)],
-      null,
-      NOW
-    )
-    expect(groups.current).toHaveLength(0)
-    expect(groups.earlier.map((s) => s.id)).toEqual(['old'])
-  })
-
-  it('buckets the prior evening as yesterday across a spring-forward midnight', () => {
-    const now = new Date(2026, 2, 8, 2, 30).getTime()
-    const priorEvening = new Date(2026, 2, 7, 23, 30).getTime()
-    const groups = groupSessionsByRecency(
-      [session('priorEvening', priorEvening)],
-      null,
-      now
-    )
-
-    expect(groups.yesterday.map((s) => s.id)).toEqual(['priorEvening'])
-    expect(groups.earlier).toHaveLength(0)
-  })
-})
-
 describe('useAgentChatHistoryStore', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
   })
 
-  it('overlays a rename onto the grouped list and titleFor', () => {
+  it('overlays a rename onto titledSessions and titleFor', () => {
     const store = useAgentChatHistoryStore()
     store.replaceAll([session('a', NOW - 1_000)])
     store.setActive('a')
@@ -79,7 +34,7 @@ describe('useAgentChatHistoryStore', () => {
     store.rename('a', '  Duck pipeline  ')
 
     expect(store.titleFor('a')).toBe('Duck pipeline')
-    expect(store.grouped.current[0]).toMatchObject({
+    expect(store.titledSessions[0]).toMatchObject({
       id: 'a',
       title: 'Duck pipeline'
     })
@@ -290,7 +245,12 @@ describe('useAgentChatHistoryStore', () => {
     store.restoreDelete('a', snapshot)
 
     expect(store.sessions.map(({ id }) => id)).toEqual(['a', 'b'])
-    expect(store.grouped.earlier.map(({ id }) => id)).toEqual(['b', 'a'])
+    expect(
+      store.titledSessions.map(({ id, title }) => ({ id, title }))
+    ).toEqual([
+      { id: 'a', title: 'Custom title' },
+      { id: 'b', title: 'b' }
+    ])
     expect(store.titleFor('a')).toBe('Custom title')
     expect(
       JSON.parse(

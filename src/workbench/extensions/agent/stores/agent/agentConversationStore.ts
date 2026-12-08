@@ -3224,6 +3224,33 @@ export const useAgentConversationStore = defineStore(
       const sending = pendingSendTurnTabs(new Set(live.map(({ path }) => path)))
       return sending.length === 0 ? live : [...live, ...sending]
     })
+    const liveThreadTurns = computed<
+      ReadonlyMap<string, { awaitingApproval: boolean }>
+    >(() => {
+      const turns = new Map<string, { awaitingApproval: boolean }>()
+      const slot = activeSlot.value
+      if (slot !== null && isStreaming.value && slot.threadId !== null) {
+        turns.set(slot.threadId, {
+          awaitingApproval: activeTurnAwaitsAnswer.value
+        })
+      }
+      for (const entry of backgroundTurns.values()) {
+        if (entry.settled) continue
+        const existing = turns.get(entry.threadId)
+        turns.set(entry.threadId, {
+          awaitingApproval:
+            (existing?.awaitingApproval ?? false) ||
+            awaitsAnswer(entry.pendingAskIds)
+        })
+      }
+      for (const send of pendingSends.values()) {
+        if (send.status !== 'sending' || send.origin.kind !== 'thread') continue
+        if (!turns.has(send.origin.threadId)) {
+          turns.set(send.origin.threadId, { awaitingApproval: false })
+        }
+      }
+      return turns
+    })
     const knownChats = new Map<string, KnownChatState>()
 
     function threadHasLiveTurn(id: string): boolean {
@@ -3913,6 +3940,7 @@ export const useAgentConversationStore = defineStore(
       activeMessageId,
       activeTurnTabPath,
       turnTabs,
+      liveThreadTurns,
       awaitingApproval,
       pendingAskIds,
       askExpiresAtMs,

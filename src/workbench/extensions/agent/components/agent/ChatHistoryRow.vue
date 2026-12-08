@@ -1,0 +1,181 @@
+<script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+
+import WorkflowTabStatus from '@/components/topbar/WorkflowTabStatus.vue'
+import type { ChatHistoryItem } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+
+import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
+
+const MAX_TITLE_LENGTH = 200
+
+const {
+  item,
+  showWorkflowName = false,
+  muted = false,
+  loading = false,
+  failed = false,
+  renaming = false,
+  relativeTime = '',
+  focusInput
+} = defineProps<{
+  item: ChatHistoryItem
+  showWorkflowName?: boolean
+  muted?: boolean
+  loading?: boolean
+  failed?: boolean
+  renaming?: boolean
+  relativeTime?: string
+  focusInput: (el: Element | ComponentPublicInstance | null) => void
+}>()
+
+const renameDraft = defineModel<string>('renameDraft', { default: '' })
+
+const emit = defineEmits<{
+  select: []
+  delete: []
+  copyMarkdown: []
+  startRename: []
+  commitRename: []
+  cancelRename: []
+  menuCloseAutoFocus: [event: Event]
+}>()
+
+const { t } = useI18n()
+const menuOpen = ref(false)
+
+const menuItems = computed<MenuItem[]>(() => [
+  {
+    label: t('g.rename'),
+    icon: 'icon-[lucide--pencil]',
+    command: () => emit('startRename')
+  },
+  { separator: true },
+  {
+    label: t('g.delete'),
+    icon: 'icon-[lucide--trash-2]',
+    variant: 'destructive',
+    command: () => emit('delete')
+  }
+])
+
+function onRenameKeydown(event: KeyboardEvent): void {
+  if (event.isComposing) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    emit('commitRename')
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    emit('cancelRename')
+  }
+}
+</script>
+
+<template>
+  <div
+    :class="
+      cn(
+        'group relative flex min-w-0 gap-2 rounded-sm px-2 hover:bg-accent',
+        showWorkflowName ? 'items-start py-1.5' : 'items-center py-1',
+        item.isCurrent && !renaming && 'bg-foreground/7 hover:bg-foreground/11'
+      )
+    "
+  >
+    <div v-if="renaming" class="flex min-w-0 flex-1 items-center gap-2">
+      <WorkflowTabStatus :status="item.status" :reserve-space="true" />
+      <Input
+        :ref="focusInput"
+        v-model="renameDraft"
+        type="text"
+        :aria-label="t('g.rename')"
+        :maxlength="MAX_TITLE_LENGTH"
+        class="h-6 flex-1 px-2 py-1 text-xs"
+        @keydown="onRenameKeydown"
+        @blur="emit('commitRename')"
+      />
+    </div>
+    <template v-else>
+      <ChatHistorySelectButton
+        :title="item.session.title"
+        :subtitle="showWorkflowName ? item.workflowName : undefined"
+        :status="item.status"
+        :loading
+        :failed
+        :muted
+        :soft="!showWorkflowName && !muted && !item.isCurrent"
+        :class="
+          cn(
+            'group-focus-within:pr-13 group-hover:pr-13 pointer-coarse:pr-13',
+            menuOpen && 'pr-13'
+          )
+        "
+        @select="emit('select')"
+      />
+      <span
+        v-if="relativeTime"
+        :class="
+          cn(
+            'shrink-0 text-xs text-muted-foreground tabular-nums group-focus-within:hidden group-hover:hidden pointer-coarse:hidden',
+            showWorkflowName && 'mt-0.5',
+            menuOpen && 'hidden'
+          )
+        "
+      >
+        {{ relativeTime }}
+      </span>
+      <div
+        :class="
+          cn(
+            'absolute right-1 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
+            showWorkflowName ? 'top-1.5' : 'top-1/2 -translate-y-1/2',
+            menuOpen && 'opacity-100'
+          )
+        "
+      >
+        <Button
+          :tooltip="t('agent.copyMarkdown')"
+          type="button"
+          variant="muted-textonly"
+          size="icon-sm"
+          class="size-6 shrink-0"
+          :aria-label="t('agent.copyMarkdown')"
+          :disabled="loading"
+          @click="emit('copyMarkdown')"
+        >
+          <i aria-hidden="true" class="icon-[lucide--copy] size-3.5" />
+        </Button>
+        <Menu
+          v-model:open="menuOpen"
+          :items="menuItems"
+          side="bottom"
+          align="end"
+          :side-offset="4"
+          class="agent-scope"
+          @close-auto-focus="emit('menuCloseAutoFocus', $event)"
+        >
+          <template #trigger>
+            <Button
+              variant="muted-textonly"
+              size="icon-sm"
+              class="size-6 shrink-0"
+              :aria-label="t('agent.chatOptions')"
+              :disabled="loading"
+            >
+              <i
+                aria-hidden="true"
+                class="icon-[lucide--chevron-down] size-3"
+              />
+            </Button>
+          </template>
+        </Menu>
+      </div>
+    </template>
+  </div>
+</template>
