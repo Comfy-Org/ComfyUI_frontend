@@ -566,17 +566,51 @@ describe('useAssetDetails', () => {
       expect(more.loadMore).toHaveBeenCalledTimes(5)
     })
 
-    it('keeps the failure when a requested try cannot be made', async () => {
+    it('makes a requested try once more pages are available again', async () => {
       const { list, more, details } = paged(30)
       details.open(list.value[29])
       await flushPromises()
       more.hasMore.value = false
 
-      void details.loadMore()
+      details.loadMore()
       await flushPromises()
-
       expect(more.loadMore).toHaveBeenCalledOnce()
       expect(details.moreStatus.value).toBe('failed')
+
+      more.hasMore.value = true
+      await flushPromises()
+      expect(more.loadMore).toHaveBeenCalledTimes(2)
+    })
+
+    it('loads a page on request however far the open asset is from the end', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await flushPromises()
+      details.open(list.value[0])
+      await flushPromises()
+
+      details.loadMore()
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(2)
+    })
+
+    it('counts a page as adding nothing when the old end left the list', async () => {
+      const list = shallowRef(assetsNamed('n', 30))
+      let reloads = 0
+      const loadMore = vi.fn(async () => {
+        list.value = [...list.value.slice(0, 29), asset(`reloaded${reloads++}`)]
+        return true
+      })
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore
+      })
+
+      details.open(list.value[28])
+      await flushPromises()
+
+      expect(loadMore).toHaveBeenCalledTimes(5)
     })
 
     it('does not take a step back during a load for a page that added something', async () => {
@@ -616,7 +650,7 @@ describe('useAssetDetails', () => {
       details.open(list.value[29])
       await flushPromises()
 
-      void details.loadMore()
+      details.loadMore()
       await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledTimes(2)

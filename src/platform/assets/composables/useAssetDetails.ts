@@ -83,7 +83,7 @@ export function useAssetDetails(
   function countAfter(id: string | undefined) {
     const list = toValue(assets)
     const at = list.findIndex((item) => item.id === id)
-    return at === -1 ? list.length : list.length - 1 - at
+    return at === -1 ? 0 : list.length - 1 - at
   }
 
   async function loadPage(loadMore: () => Promise<boolean>) {
@@ -98,22 +98,30 @@ export function useAssetDetails(
     }
   }
 
+  let isAskedForMore = false
+
+  function wantsPage(hasMore: boolean) {
+    const isAsked = isAskedForMore && hasMore && index.value !== -1
+    return isAsked || isNearEnd(hasMore)
+  }
+
   async function loadWhileNearEnd() {
     if (!more || moreStatus.value === 'loading') return
     const current = ++run
     const stopped = moreStatus.value
     let pagesAddingNothing = 0
     let tried = false
-    while (isNearEnd(toValue(more.hasMore))) {
+    while (wantsPage(toValue(more.hasMore))) {
       if (pagesAddingNothing === MAX_PAGES_ADDING_NOTHING) {
         moreStatus.value = 'paused'
         return
       }
       moreStatus.value = 'loading'
       tried = true
+      isAskedForMore = false
       const length = toValue(assets).length
       const last = toValue(assets).at(-1)?.id
-      const loaded = await loadPage(more.loadMore)
+      const loaded = await loadPage(() => more.loadMore())
       if (current !== run) return
       const wasInterrupted = !loaded && toValue(assets).length !== length
       if (!loaded && !wasInterrupted) {
@@ -125,8 +133,15 @@ export function useAssetDetails(
     moreStatus.value = tried ? 'idle' : stopped
   }
 
+  /** Loads at least one more page, now or once more pages are available. */
+  function loadMore() {
+    isAskedForMore = true
+    void loadWhileNearEnd()
+  }
+
   function stopLoadingMore() {
     run++
+    isAskedForMore = false
     moreStatus.value = 'idle'
   }
 
@@ -138,10 +153,11 @@ export function useAssetDetails(
         () => toValue(more.hasMore),
         () => toValue(assets).at(-1)?.id
       ],
-      ([, , , last], [, , , lastBefore]) => {
+      ([, , hasMore, last], [, , , lastBefore]) => {
         const hasStopped =
           moreStatus.value === 'failed' || moreStatus.value === 'paused'
-        if (hasStopped && last === lastBefore) return
+        const isHeld = last === lastBefore && !(isAskedForMore && hasMore)
+        if (hasStopped && isHeld) return
         if (hasStopped) moreStatus.value = 'idle'
         void loadWhileNearEnd()
       }
@@ -192,7 +208,7 @@ export function useAssetDetails(
     const next =
       index.value === -1 ? placeBeside(direction) : index.value + direction
     if (next >= 0 && next < list.length) open(list[next])
-    else if (next === list.length) void loadWhileNearEnd()
+    else if (next === list.length) loadMore()
   }
 
   return {
@@ -203,6 +219,6 @@ export function useAssetDetails(
     close,
     step,
     leave,
-    loadMore: loadWhileNearEnd
+    loadMore
   }
 }
