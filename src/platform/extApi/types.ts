@@ -1,7 +1,7 @@
 /** Preview stability flag; remains `false` until flagship packs port and pass QA. */
 export const STABLE = false as const
 
-/** Semantic version tuple for the `@comfyorg/ext` Proposal H preview contract. */
+/** Semantic version tuple for the `@comfyorg/ext` preview contract. */
 export const API_VERSION = [0, 2, 0] as const
 
 export type PackId = string & { readonly __brand: 'PackId' }
@@ -95,9 +95,8 @@ export interface DocumentsService {
   ): Promise<DocumentUid | undefined>
   registerImporter(importer: WorkflowImporter): Unsubscribe
   /**
-   * Fires ONLY on local user/extension edits (`source === 'local'`), never on
-   * `'undo'`, `'redo'`, `'remote'`, or `'load'` (prevents CRDT echo loops and
-   * redo-stack wiping). Re-entrant follow-up commits are capped at 4 passes.
+   * Fires only on local edits, never on undo, redo, remote or load.
+   * Re-entrant follow-up commits are capped at 4 passes.
    */
   onLocalCommit(listener: (event: LocalCommitEvent) => void): Unsubscribe
   /** Per ADR-GRAPH-DOCUMENT-0026 D3; undo/redo and reloads never fire these. */
@@ -441,7 +440,7 @@ export interface ComponentsService {
     ) => T | undefined
     readonly persist?: boolean
   }): ComponentRef<T>
-  /** Proposal H typed token registration (single schema -> TS type + runtime parse). */
+  /** Typed token registration (single schema -> TS type + runtime parse). */
   register<T, Target extends ComponentTarget, Persist extends boolean>(
     token: ComponentToken<T, Target, Persist>
   ): ComponentToken<T, Target, Persist>
@@ -453,8 +452,8 @@ export interface DefinitionsService {
   all(): readonly NodeDefInfo[]
   isTypeCompatible(outputType: string, inputType: string): boolean
   /**
-   * Registers a custom slot type color (Ben H2: single-owner per custom type,
-   * refuses overriding core built-in ComfyUI slot types).
+   * Registers a custom slot type color: single owner per custom type,
+   * refuses overriding core built-in ComfyUI slot types.
    */
   setTypeColor(slotType: string, color: string): Unsubscribe
   getTypeColor(slotType: string): string | undefined
@@ -507,7 +506,7 @@ export interface AttachedWidgetDefinition {
   readonly id: string
   readonly sizing?: WidgetSizingSpec
   readonly interaction?: WidgetInteractionSpec
-  /** Companion widgets attached at runtime are always non-serialized (Ben Q16). */
+  /** Companion widgets attached at runtime are always non-serialized. */
   readonly serialize?: false
   render(
     container: HTMLElement,
@@ -518,7 +517,7 @@ export interface AttachedWidgetDefinition {
 
 export interface WidgetsService {
   defineType(type: string, def: WidgetTypeDefinition): Unsubscribe
-  /** Mounts a non-serialized companion preview widget onto existing node types (Op 15). */
+  /** Mounts a non-serialized companion preview widget onto existing node types. */
   attachToNodeTypes(
     nodeTypes: readonly string[],
     def: AttachedWidgetDefinition
@@ -595,7 +594,7 @@ export interface TextCommandDefinition {
 
 export interface EditorsService {
   registerCompletionProvider(provider: CompletionProvider): Unsubscribe
-  /** Single-winner host keymap text command with surfaced conflict warnings (Op 11). */
+  /** Single-winner host keymap text command with surfaced conflict warnings. */
   registerTextCommand(command: TextCommandDefinition): Unsubscribe
 }
 
@@ -725,7 +724,7 @@ export interface InteractionRulesService {
       widget: WidgetRecord
     ) => WidgetPresentation | undefined
   ): Unsubscribe
-  /** Corpus-proven node double-click notification (Ben H2: 57 V1 packs). */
+  /** Node double-click notification. */
   onNodeDoubleClick(
     listener: (event: {
       readonly doc: DocumentReader
@@ -733,8 +732,8 @@ export interface InteractionRulesService {
     }) => void
   ): Unsubscribe
   /**
-   * Pre-commit widget value normalizer (Ben H2: 16 V1 packs).
-   * Runs inside the same edit commit so normalization never creates a 2nd undo step.
+   * Pre-commit widget value normalizer. Runs inside the same edit commit so
+   * normalization never creates a 2nd undo step.
    */
   registerWidgetNormalizer(
     rule: (event: WidgetNormalizeEvent) => JsonValue | undefined
@@ -986,9 +985,8 @@ export interface SettingSchemaMeta {
 }
 
 /**
- * Standard-Schema-compatible + zero-dependency schema descriptor for Proposal H.
- * One schema drives both TypeScript inference (`InferSchema<S>`) and runtime
- * validation, while enforcing strict savable-JSON safety (Q17).
+ * Standard-Schema-compatible schema descriptor: one schema drives TypeScript
+ * inference (`InferSchema<S>`) and runtime validation of savable JSON.
  */
 export interface ExtSchema<T = unknown> {
   readonly kind:
@@ -1073,9 +1071,8 @@ export interface StorageToken<T = unknown> {
 }
 
 /**
- * Optional Python V3 `io.Schema` -> TS node specification for progressive deep type safety.
- * Plain JS packs can pass string node types; TS packs and agents can pass a `NodeSpec`
- * to infer exact widget value types and catch widget-name typos at compile time.
+ * Optional typed node specification mirroring Python V3 `io.Schema`; infers
+ * widget value types and catches widget-name typos at compile time.
  */
 export interface NodeSpec<
   TWidgets extends Record<string, ExtSchema> = Record<string, ExtSchema>,
@@ -1102,7 +1099,7 @@ export interface TypedNodeView<S extends NodeSpec> {
   readonly widgets: NodeSpecWidgets<S>
 }
 
-/** Monotone visibility state for Overlap Rule 1 (`hidden > disabled > visible`). */
+/** Monotone visibility state (`hidden > disabled > visible`). */
 export type WidgetVisibilityState = 'visible' | 'disabled' | 'hidden'
 
 export interface WidgetStateDirective {
@@ -1191,9 +1188,8 @@ export interface AuditedEditRequest {
 }
 
 /**
- * Compile-time read-only / ephemeral presentation writer passed to execution hooks
- * and prompt preparation stages. Persisted edits are unavailable except through the
- * explicit, audited `requestEdit()` escape hatch (Op 14).
+ * Ephemeral presentation writer for execution hooks and prompt stages; persisted
+ * edits go only through the audited `requestEdit()` escape hatch.
  */
 export interface EphemeralPresentWriter {
   setBadge(
@@ -1239,7 +1235,7 @@ export interface PresentService {
       node: NodeRecord
     ) => NodePresentationResult | WidgetDirectiveMap | undefined
   ): Unsubscribe
-  /** Wildcard rule across all nodes; always runs AFTER type-targeted & owning-pack rules (Ben Q9). */
+  /** Wildcard rule across all nodes; always runs AFTER type-targeted & owning-pack rules. */
   forAllNodes(
     rule: (node: NodeRecord) => NodePresentationResult | undefined
   ): Unsubscribe
@@ -1264,10 +1260,8 @@ export interface TrayBadgeEntry extends NodeBadgeSpec {
 }
 
 /**
- * Deterministic staged prompt pipeline (Overlap Rule 3):
- * 1. `prepare` — async pre-queue capture/upload (e.g. webcamCapture, uploadAudio)
- * 2. `expand` — text/wildcard/dynamic prompt expansion (e.g. dynamicPrompts)
- * 3. `template` — `%Node.widget%` save-path templates (e.g. saveImageExtraOutput)
+ * Prompt stages in run order: `prepare` (async capture or upload), `expand`
+ * (text expansion), `template` (`%Node.widget%` save-path templates).
  */
 export type PromptTransformStage = 'prepare' | 'expand' | 'template'
 
@@ -1323,10 +1317,8 @@ export interface PromptTransformDefinition {
 }
 
 /**
- * @deprecated Legacy compatibility bridge for the 5 top packs (KJNodes, rgthree,
- * Use Everywhere, Impact-Pack, Easy-Use) that rewrite virtual nodes or inject
- * synthetic connections at prompt time. Migrate to Python V3 graph expansion so
- * saved workflows execute directly on Cloud/API without frontend JS.
+ * @deprecated Bridge for packs that rewrite virtual nodes at prompt time;
+ * migrate to Python V3 graph expansion.
  */
 export interface LegacyVirtualResolverDefinition {
   readonly id: string
