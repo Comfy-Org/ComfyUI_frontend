@@ -93,6 +93,10 @@ export function canManageBillingFact(granted: boolean) {
   return computed(() => receiveServerFact('can_manage_billing', granted))
 }
 
+export function canOpenPlansFact(granted: boolean) {
+  return computed(() => receiveServerFact('can_open_plans', granted))
+}
+
 export function canManageAutoTopUpFact(granted: boolean) {
   return computed(() => receiveServerFact('can_manage_auto_top_up', granted))
 }
