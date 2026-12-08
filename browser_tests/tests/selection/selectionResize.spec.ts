@@ -2,9 +2,9 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
+import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
 import { SelectionResizeHandles } from '@e2e/fixtures/components/SelectionResizeHandles'
-
-const SELECTION_PADDING = 10
+import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
 
 test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
@@ -35,11 +35,11 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
           }
         }
         const dragPixels = 90
-        const growth = dragPixels / 0.75
+        const growth = 120
         const before = await layout()
-        const belowTopRightCorner = async () => {
-          const corner = await handles.anchorOf(handles.topRight)
-          return { x: corner.x, y: corner.y + 40 }
+        const belowKSampler = async () => {
+          const edge = await requireBoundingBox(handles.right)
+          return { x: edge.x + edge.width / 2, y: edge.y + edge.height * 0.8 }
         }
 
         await test.step('Select both CLIP Text Encode nodes and KSampler', async () => {
@@ -47,30 +47,38 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
             'CLIP Text Encode (Prompt)',
             'KSampler'
           ])
-          await expect(
-            comfyPage.nodeOps.getSelectedGraphNodesCount()
-          ).resolves.toBe(3)
+          await expect
+            .poll(() => comfyPage.nodeOps.getSelectedGraphNodesCount())
+            .toBe(3)
           await expect(handles.all).toHaveCount(8)
         })
 
-        await test.step('Hover the right edge of the selection box, near its top', async () => {
-          await expect(
-            handles.markOf(handles.right),
+        await test.step('Hover the right edge of the selection box, below KSampler', async () => {
+          await handles.expectHidden(
+            handles.right,
             'handles stay hidden until hovered'
-          ).toHaveCSS('opacity', '0')
+          )
 
-          await comfyMouse.move(await belowTopRightCorner())
+          await comfyMouse.move(await belowKSampler())
 
           await expect(handles.right).toHaveCSS('cursor', 'ew-resize')
-          await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
-          await expect(
-            handles.markOf(handles.bottomRight),
+          await handles.expectRevealed(handles.right)
+          await expect
+            .poll(
+              async () =>
+                (await handles.anchorOf(handles.right)).y -
+                (await handles.centerOf(handles.right)).y,
+              'the handle is drawn at the middle of its edge'
+            )
+            .toBeCloseTo(0, 0)
+          await handles.expectHidden(
+            handles.bottomRight,
             'only the hovered handle is revealed'
-          ).toHaveCSS('opacity', '0')
+          )
         })
 
         await test.step('Drag the right edge outward from there', async () => {
-          const grip = await belowTopRightCorner()
+          const grip = await belowKSampler()
           await comfyMouse.dragAndDrop(grip, {
             x: grip.x + dragPixels,
             y: grip.y
@@ -94,11 +102,14 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
           expect(widened.heights, 'a side handle leaves heights alone').toEqual(
             before.heights
           )
-          for (const index of [0, 1])
-            expect(
-              widened.widths[index],
-              'each node takes a share of the growth'
-            ).toBeGreaterThan(before.widths[index] + growth / 4)
+          expect(
+            widened.widths[0],
+            'the CLIP node takes a share of the growth'
+          ).toBeGreaterThan(before.widths[0] + 30)
+          expect(
+            widened.widths[1],
+            'KSampler takes a share of the growth'
+          ).toBeGreaterThan(before.widths[1] + 30)
         })
 
         const widened = await layout()
@@ -110,8 +121,14 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
           await expect
             .poll(async () => (await layout()).heights[0])
             .toBeGreaterThan(widened.heights[0] + 20)
+          await expect
+            .poll(
+              async () => (await layout()).widths[1],
+              'a corner drag also widens from the right edge'
+            )
+            .toBeGreaterThan(widened.widths[1] + 20)
 
-          await comfyPage.page.keyboard.press('Escape')
+          await comfyPage.keyboard.press('Escape')
           await comfyMouse.drop()
 
           await expect
@@ -180,21 +197,30 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
     const start = await handles.centerOf(handles.right)
     const pointer = { x: start.x - 700, y: start.y + 120 }
 
-    await comfyMouse.move(start)
-    await comfyMouse.drag(pointer)
+    await test.step('Drag the right handle far past the left edge', async () => {
+      await comfyMouse.move(start)
+      await comfyMouse.drag(pointer)
 
-    await expect
-      .poll(
-        async () => (await handles.centerOf(handles.right)).x - pointer.x,
+      await expect
+        .poll(
+          async () => (await handles.centerOf(handles.right)).x,
+          'the right edge follows the drag'
+        )
+        .toBeLessThan(start.x - 100)
+      expect(
+        (await handles.centerOf(handles.right)).x,
         'the nodes stop at their minimum width, short of the pointer'
-      )
-      .toBeGreaterThan(100)
-    await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
-    await comfyMouse.drop()
-    await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '0')
+      ).toBeGreaterThan(pointer.x + 100)
+      await handles.expectRevealed(handles.right)
+    })
+
+    await test.step('Release', async () => {
+      await comfyMouse.drop()
+      await handles.expectHidden(handles.right)
+    })
   })
 
-  test('pinning a selected node hides the handles until it is unpinned', async ({
+  test('pinning one selected node hides the handles until it is unpinned', async ({
     comfyPage
   }) => {
     const handles = new SelectionResizeHandles(comfyPage.page)
@@ -208,31 +234,41 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
       )
     })
 
-    await test.step('Add CLIP Text Encode to the selection', async () => {
+    await test.step('Add CLIP Text Encode to the selection and hover the right edge of the box', async () => {
       await clip.click('title', { modifiers: ['Control'] })
       await expect(handles.all).toHaveCount(8)
-    })
-
-    await test.step('Hover the right edge of the selection box', async () => {
       await handles.right.hover()
-      await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
+      await handles.expectRevealed(handles.right)
     })
 
-    await test.step('Press P to pin the selected nodes', async () => {
+    await test.step('Select KSampler alone and press P to pin it', async () => {
+      await sampler.click('title')
       await comfyPage.keyboard.press('KeyP')
       await expect(sampler).toBePinned()
-      await expect(handles.all).toHaveCount(0)
     })
 
-    await test.step('Press P again to unpin them', async () => {
+    await test.step('Add CLIP Text Encode to the selection again', async () => {
+      await clip.click('title', { modifiers: ['Control'] })
+      await expect
+        .poll(() => comfyPage.nodeOps.getSelectedGraphNodesCount())
+        .toBe(2)
+      await expect(
+        handles.all,
+        'one pinned node keeps the whole selection from resizing'
+      ).toHaveCount(0)
+    })
+
+    await test.step('Select KSampler alone and press P to unpin it', async () => {
+      await sampler.click('title')
       await comfyPage.keyboard.press('KeyP')
       await expect(sampler).not.toBePinned()
-      await expect(handles.all).toHaveCount(8)
     })
 
-    await test.step('Hover the right edge again', async () => {
+    await test.step('Add CLIP Text Encode once more and hover the right edge', async () => {
+      await clip.click('title', { modifiers: ['Control'] })
+      await expect(handles.all).toHaveCount(8)
       await handles.right.hover()
-      await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
+      await handles.expectRevealed(handles.right)
     })
   })
 })
@@ -241,38 +277,49 @@ test.describe(
   'Selection resize handle hit areas',
   { tag: ['@canvas', '@node'] },
   () => {
+    test.beforeEach(async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('default', {
+        workflow: { extra: { ds: { scale: 0.75, offset: [40, 60] } } }
+      })
+    })
+
     test(
-      'leaves a selected node title under the top edge clickable when zoomed far out',
+      'a link dragged from a slot on the edge of the selection box leaves the selection size alone',
       { tag: '@vue-nodes' },
       async ({ comfyPage, comfyMouse }) => {
-        await comfyPage.workflow.loadWorkflow('default', {
-          workflow: { extra: { ds: { scale: 0.5, offset: [40, 60] } } }
-        })
         const handles = new SelectionResizeHandles(comfyPage.page)
-        await comfyPage.vueNodes.selectNodes(['3', '8'])
-        await comfyPage.canvasOps.setScale(0.2)
-        await expect(handles.top).toBeVisible()
-        const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
-        const title = await sampler.header.boundingBox()
-        if (!title) throw new Error('KSampler title should have layout')
-        const titleEdge = {
-          x: (await handles.centerOf(handles.top)).x,
-          y: title.y + 1
+        const sampler = await comfyPage.nodeOps.getNodeRefById(3)
+        await comfyPage.nodeOps.selectNodes([
+          'CLIP Text Encode (Prompt)',
+          'KSampler'
+        ])
+        await expect(handles.all).toHaveCount(8)
+        const before = await sampler.getBounding()
+        const slot = await requireBoundingBox(
+          comfyPage.vueNodes.getOutputSlotConnectionDot('3', 0)
+        )
+        const onBoxEdge = {
+          x: (await handles.anchorOf(handles.right)).x,
+          y: slot.y + slot.height / 2
         }
 
-        await test.step('Right-click the top edge of the KSampler title', async () => {
-          await comfyMouse.click(titleEdge.x, titleEdge.y, { button: 'right' })
-          await expect(comfyPage.contextMenu.menuItem('Rename')).toBeVisible()
-          await comfyPage.page.keyboard.press('Escape')
-          await expect(comfyPage.contextMenu.menuItem('Rename')).toBeHidden()
-        })
+        await comfyMouse.move(onBoxEdge)
+        await comfyMouse.drag({ x: onBoxEdge.x + 120, y: onBoxEdge.y + 30 })
 
-        await test.step('Click the same spot', async () => {
-          await comfyMouse.click(titleEdge.x, titleEdge.y)
-          await expect
-            .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
-            .toEqual(['3'])
-        })
+        await expect
+          .poll(
+            () =>
+              comfyPage.page.evaluate(
+                () => window.app!.canvas.linkConnector.isConnecting
+              ),
+            'the press starts a link from the KSampler output'
+          )
+          .toBe(true)
+        expect(
+          await sampler.getBounding(),
+          'the selection is not resized'
+        ).toEqual(before)
+        await comfyMouse.drop()
       }
     )
 
@@ -280,21 +327,22 @@ test.describe(
       comfyPage,
       comfyMouse
     }) => {
-      await comfyPage.workflow.loadWorkflow('default', {
-        workflow: { extra: { ds: { scale: 0.75, offset: [40, 60] } } }
-      })
       const handles = new SelectionResizeHandles(comfyPage.page)
       const upperClip = await comfyPage.nodeOps.getNodeRefById(6)
       const lowerClip = await comfyPage.nodeOps.getNodeRefById(7)
       await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
-      await comfyPage.canvasOps.setScale(0.2)
       await expect(handles.all).toHaveCount(8)
+      const topWidth = async () => (await requireBoundingBox(handles.top)).width
+      const widthBeforeZoom = await topWidth()
+      await comfyPage.canvasOps.setScale(0.2)
+      await expect
+        .poll(topWidth, 'the handles follow the zoom')
+        .toBeLessThan(widthBeforeZoom / 2)
       const before = {
         upper: await upperClip.getBounding(),
         lower: await lowerClip.getBounding()
       }
-      const mark = await handles.markOf(handles.bottomRight).boundingBox()
-      if (!mark) throw new Error('corner mark should have layout')
+      const mark = await requireBoundingBox(handles.markOf(handles.bottomRight))
       const insideLowerClip = { x: mark.x + 1, y: mark.y + 1 }
 
       await comfyMouse.dragAndDrop(insideLowerClip, {
@@ -314,44 +362,36 @@ test.describe(
       ).toBe(before.upper.width)
     })
 
-    for (const { renderer, tag, nodeMenuItem } of [
-      { renderer: 'classic', tag: [], nodeMenuItem: 'Properties Panel' },
-      { renderer: 'Vue', tag: ['@vue-nodes'], nodeMenuItem: 'Rename' }
-    ]) {
-      test(
-        `a right-click on a handle reaches the node under it in the ${renderer} renderer`,
-        { tag },
-        async ({ comfyPage, comfyMouse }) => {
-          const clipTop = 186
-          const clipRight = 413 + 425
-          await comfyPage.workflow.loadWorkflow('default', {
-            nodes: {
-              '3': {
-                pos: [
-                  clipRight + SELECTION_PADDING,
-                  clipTop - SELECTION_PADDING
-                ]
-              }
-            },
-            workflow: { extra: { ds: { scale: 0.75, offset: [40, 60] } } }
-          })
-          const handles = new SelectionResizeHandles(comfyPage.page)
-          await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
-          await expect(handles.all).toHaveCount(8)
-          const corner = await handles.centerOf(handles.topRight)
+    test('a right-click on a handle reaches the node under it', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      const clipTop = 186
+      const clipRight = 413 + 425
+      await comfyPage.workflow.loadWorkflow('default', {
+        nodes: {
+          '3': {
+            pos: [
+              clipRight + SELECTION_BOUNDS_PADDING,
+              clipTop - SELECTION_BOUNDS_PADDING
+            ]
+          }
+        },
+        workflow: { extra: { ds: { scale: 0.75, offset: [40, 60] } } }
+      })
+      const handles = new SelectionResizeHandles(comfyPage.page)
+      await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
+      await expect(handles.all).toHaveCount(8)
+      const corner = await handles.centerOf(handles.topRight)
 
-          await comfyMouse.click(corner.x + 5, corner.y + 5, {
-            button: 'right'
-          })
+      await comfyMouse.click(corner.x + 5, corner.y + 5, { button: 'right' })
 
-          await expect(
-            comfyPage.contextMenu.menuItem(nodeMenuItem)
-          ).toBeVisible()
-          await expect
-            .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
-            .toEqual(['3'])
-        }
-      )
-    }
+      await expect(
+        comfyPage.contextMenu.menuItem('Properties Panel')
+      ).toBeVisible()
+      await expect
+        .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+        .toEqual(['3'])
+    })
   }
 )

@@ -1,7 +1,9 @@
+import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position } from '@e2e/fixtures/types'
+import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
 
 export class SelectionResizeHandles {
   public readonly all: Locator
@@ -39,8 +41,15 @@ export class SelectionResizeHandles {
   }
 
   async centerOf(handle: Locator): Promise<Position> {
-    const box = await handle.boundingBox()
-    if (!box) throw new Error('resize handle should have layout')
+    const box = await requireBoundingBox(handle)
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+
+  async expectRevealed(handle: Locator, message?: string) {
+    await expect(this.markOf(handle), message).toHaveCSS('opacity', '1')
+  }
+
+  async expectHidden(handle: Locator, message?: string) {
+    await expect(this.markOf(handle), message).toHaveCSS('opacity', '0')
   }
 }
