@@ -508,6 +508,20 @@ describe('invokeExtensionsAsync', () => {
     expect(then).toHaveBeenCalledOnce()
   })
 
+  it('subscribes to a callable thenable once when another hook rejects', async () => {
+    const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
+    const callableThenable = Object.assign(() => {}, { then })
+    register(
+      { name: 'callable', [HOOK]: () => callableThenable },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    const results = await invoke()
+
+    expect(results).toEqual(['done', undefined])
+    expect(then).toHaveBeenCalledOnce()
+  })
+
   it('logs a rejection while another hook is still pending', async () => {
     let release = noop
     register(
@@ -643,7 +657,6 @@ describe('invokeExtensionsAsync', () => {
     expect(results).toEqual(['async', 'sync', 'sync', 'sync'])
     const [pending] = promiseAll.mock.calls[0]
     expect([...pending]).toHaveLength(4)
-    expect([...pending].filter((p) => p instanceof Promise)).toHaveLength(1)
   })
 
   describe('legacy menu compat tracking for setup', () => {

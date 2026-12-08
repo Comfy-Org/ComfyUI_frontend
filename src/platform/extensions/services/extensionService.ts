@@ -23,15 +23,6 @@ import { useApp } from '@/scripts/appInstance'
 import { provideExtensionService } from '@/platform/extensions/services/extensionServiceAccess'
 import { captureLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return (
-    value instanceof Promise ||
-    (typeof value === 'object' &&
-      value !== null &&
-      typeof (value as { then?: unknown }).then === 'function')
-  )
-}
-
 const graphLoadLifecycleHooks = new Set<string>([
   'beforeLoadGraph',
   'beforeConfigureGraph',
@@ -350,17 +341,16 @@ export const useExtensionService = () => {
         { args }
       )
 
-    const called: ComfyExtension[] = []
-    const pending: unknown[] = []
+    const calls: { ext: ComfyExtension; result: Promise<unknown> }[] = []
     for (const ext of extensionStore.enabledExtensions) {
       try {
         const fn = ext[method]
         if (typeof fn !== 'function') continue
 
         if (method === 'setup') {
-          called.push(ext)
-          pending.push(
-            (async () => {
+          calls.push({
+            ext,
+            result: (async () => {
               legacyMenuCompat.setCurrentExtension(ext.name)
               try {
                 return await sidebarTabStore.attributeRegistrationsTo(
@@ -374,7 +364,7 @@ export const useExtensionService = () => {
                 legacyMenuCompat.setCurrentExtension(null)
               }
             })().catch((error) => logError(ext, error))
-          )
+          })
           continue
         }
 
@@ -384,22 +374,18 @@ export const useExtensionService = () => {
           method,
           () => fn.call(ext, ...argsWithApp(method, args, app))
         )
-        const normalized = isPromiseLike(result)
-          ? Promise.resolve(result)
-          : result
-        called.push(ext)
-        pending.push(normalized)
+        calls.push({ ext, result: Promise.resolve(result) })
       } catch (error) {
         logError(ext, error)
       }
     }
     try {
-      return await Promise.all(pending)
+      return await Promise.all(calls.map(({ result }) => result))
     } catch {
       return await Promise.all(
-        pending.map((result, index) =>
-          Promise.resolve(result).catch((error) => {
-            logError(called[index], error)
+        calls.map(({ ext, result }) =>
+          result.catch((error) => {
+            logError(ext, error)
             return undefined
           })
         )
