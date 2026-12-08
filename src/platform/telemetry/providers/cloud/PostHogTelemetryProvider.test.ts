@@ -2635,6 +2635,7 @@ describe('PostHogTelemetryProvider', () => {
         starter_prompt_id: null,
         starter_prompt_click_id: null,
         skill_count: 0,
+        canvas_stale_cause: null,
         proactive_greeting: context
       })
       expect(hoisted.mockCapture).toHaveBeenLastCalledWith(
