@@ -148,7 +148,7 @@ onMounted(async () => {
         :disabled="!canCreate"
         @click="emit('createWithAgent')"
       >
-        <i aria-hidden="true" class="icon-[lucide--sparkles]" />
+        <i aria-hidden="true" class="icon-[lucide--astroid]" />
         {{ t('agent.createWithAgent') }}
       </Button>
     </div>
@@ -204,7 +204,7 @@ onMounted(async () => {
           :disabled="!canCreate"
           @click="emit('createWithAgent')"
         >
-          <i aria-hidden="true" class="icon-[lucide--sparkles]" />
+          <i aria-hidden="true" class="icon-[lucide--astroid]" />
           {{ t('agent.createWithAgent') }}
         </Button>
       </div>
