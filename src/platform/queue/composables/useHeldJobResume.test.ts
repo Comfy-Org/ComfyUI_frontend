@@ -10,6 +10,7 @@ import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { api } from '@/scripts/api'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
@@ -22,6 +23,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/platform/billing/budgetRefusalDialog'))
 
 function recordBillingEvents() {
   const trackBillingEvent = vi.fn()
@@ -192,6 +194,43 @@ describe('useHeldJobResume', () => {
           'This workspace has used its budget for this month. You can run again on Jan 1, or contact a workspace owner to raise it.'
       })
     ])
+  })
+
+  it('opens the owner refusal with Raise budget when the budget carries its amounts', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: [],
+      not_resumed: [
+        {
+          job_id: 'held-1',
+          reason: 'budget_exceeded',
+          denied_reason: 'workspace_cap_exceeded',
+          budget: {
+            scope_kind: 'workspace',
+            spent_credits: 5000,
+            limit_credits: 5000,
+            resets_at: '2027-01-01T12:00:00Z'
+          }
+        }
+      ]
+    })
+    const { resumeJobs } = setupComposable()
+
+    await resumeJobs(['held-1'], 'row')
+
+    expect(showOwnerBudgetRefusalDialog).toHaveBeenCalledWith(
+      {
+        reason: 'workspace_cap_exceeded',
+        cap: 'workspace',
+        scopeKind: 'workspace',
+        spentCredits: 5000,
+        limitCredits: 5000,
+        resetsAt: '2027-01-01T12:00:00Z',
+        otherBudgets: []
+      },
+      { heldJob: true }
+    )
+    expect(useToast().toasts).toEqual([])
   })
 
   it('uses the sentence without a date when the budget names no reset', async () => {

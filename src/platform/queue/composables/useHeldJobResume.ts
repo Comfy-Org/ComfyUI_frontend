@@ -10,6 +10,8 @@ import {
   trackHeldJobsEvent
 } from '@/platform/queue/components/heldJobsTelemetry'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
+import { ownerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { api } from '@/scripts/api'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
@@ -102,10 +104,10 @@ export function useHeldJobResume() {
     return t(base, { resetDate })
   }
 
-  function refusalDescription(notResumed: BudgetHeldJobNotResumed[]) {
-    const capRefusal = notResumed.find(
-      ({ reason }) => reason === 'budget_exceeded'
-    )
+  function refusalDescription(
+    notResumed: BudgetHeldJobNotResumed[],
+    capRefusal: BudgetHeldJobNotResumed | undefined
+  ) {
     if (capRefusal) return budgetRefusalSentence(capRefusal)
     const retryKey = notResumed
       .map(({ reason }) => RETRY_KEY_BY_REASON[reason])
@@ -114,7 +116,21 @@ export function useHeldJobResume() {
   }
 
   function showRefusal(notResumed: BudgetHeldJobNotResumed[]) {
-    const description = refusalDescription(notResumed)
+    const capRefusal = notResumed.find(
+      ({ reason }) => reason === 'budget_exceeded'
+    )
+    const ownerRefusal =
+      capRefusal &&
+      ownerBudgetRefusal({
+        error_type: capRefusal.reason,
+        denied_reason: capRefusal.denied_reason,
+        budget: capRefusal.budget
+      })
+    if (ownerRefusal) {
+      showOwnerBudgetRefusalDialog(ownerRefusal, { heldJob: true })
+      return
+    }
+    const description = refusalDescription(notResumed, capRefusal)
     if (description) {
       toast.warning(t('queue.held.stillOnHold'), { description })
     }
