@@ -2,6 +2,8 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import type { Component } from 'vue'
+import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
@@ -80,7 +82,11 @@ const previewStub = (testId: string) => ({
   template: `<div data-testid="${testId}">{{ src }}</div>`
 })
 
-async function renderModal(open: AssetItem | undefined, list = assets) {
+async function renderModal(
+  open: AssetItem | undefined,
+  list = assets,
+  hdrPreview: Component = previewStub('hdr-preview')
+) {
   const onClose = vi.fn()
   const onStep = vi.fn()
   const onSelect = vi.fn()
@@ -104,7 +110,7 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
         },
         ResultAudio: viewerStub('audio-viewer'),
         ResultText: viewerStub('text-viewer'),
-        AssetDetailsHdrPreview: previewStub('hdr-preview'),
+        AssetDetailsHdrPreview: hdrPreview,
         AssetDetails3dPreview: previewStub('model-preview')
       }
     }
@@ -283,6 +289,40 @@ describe('AssetDetailsModal', () => {
       expect(onOpenControls).toHaveBeenCalledWith(open)
     }
   )
+
+  it('zooms an HDR image from the menu and the keyboard', async () => {
+    const fit = vi.fn()
+    const zoomTo = vi.fn()
+    const onKey = vi.fn(() => true)
+    const hdrPreview = defineComponent({
+      setup(_, { expose }) {
+        expose({
+          zoomAvailable: true,
+          zoomReady: true,
+          scale: 1.37,
+          fit,
+          zoomTo,
+          onKey
+        })
+        return () => h('div')
+      }
+    })
+    const open = asset('sky.exr')
+    await renderModal(open, [open], hdrPreview)
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Zoom: 137%' })
+    )
+    await userEvent.click(screen.getByRole('menuitemradio', { name: '200%' }))
+    expect(zoomTo).toHaveBeenCalledWith(2)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom: 137%' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Fit' }))
+    expect(fit).toHaveBeenCalledOnce()
+
+    await userEvent.keyboard('+')
+    expect(onKey).toHaveBeenCalledWith('+')
+  })
 
   it('offers no Controls for an image', async () => {
     await renderModal(image)

@@ -452,7 +452,10 @@ function opensInDetailsModal(asset: AssetItem): boolean {
 const detailsAssets = computed(() =>
   visibleAssets.value.filter(opensInDetailsModal)
 )
-const assetDetails = useAssetDetails(detailsAssets, loading)
+const assetDetails = useAssetDetails(
+  detailsAssets,
+  () => loading.value || isFolderLoading.value
+)
 
 const refreshAssets = async () => {
   await currentAssets.value.invalidate()
