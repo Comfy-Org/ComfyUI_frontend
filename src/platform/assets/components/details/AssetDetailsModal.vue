@@ -195,10 +195,8 @@ const { width: toolsWidth } = useElementSize(tools)
 
 function onImageLoad(event: Event) {
   if (!(event.target instanceof HTMLImageElement)) return
-  naturalSize.value = {
-    width: event.target.naturalWidth,
-    height: event.target.naturalHeight
-  }
+  const { naturalWidth: width, naturalHeight: height } = event.target
+  if (width > 0 && height > 0) naturalSize.value = { width, height }
 }
 
 function onOpenChange(open: boolean) {
