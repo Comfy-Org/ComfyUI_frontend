@@ -8,7 +8,7 @@ import type {
   CustomDeploymentFailedStep
 } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
@@ -37,6 +37,7 @@ import {
   isOwnedBy,
   isReadyNewsFor,
   isStale,
+  isSupersededUpdate,
   keepBuild,
   keepForBrowser,
   keepResolvedForBrowser,
@@ -85,7 +86,7 @@ import { captureOpenWorkflow } from '@/platform/workspace/platformWorkflowHandof
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { createUuidv4 } from '@/utils/uuid'
@@ -531,17 +532,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (followed.kind === 'update') return isSupersededUpdate(followed, listed)
     return (
       listed.status === 'stopped' || listed.release_id !== followed.releaseId
-    )
-  }
-
-  function isSupersededUpdate(
-    update: FollowedBuild,
-    listed: WorkspaceDeployment
-  ): boolean {
-    return (
-      listed.release_id !== update.releaseId &&
-      listed.release_version !== undefined &&
-      listed.release_version > update.version
     )
   }
 
