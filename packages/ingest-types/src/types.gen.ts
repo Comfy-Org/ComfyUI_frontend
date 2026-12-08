@@ -144,6 +144,7 @@ export type AgentAdmissionError = {
    */
   blocking_budgets?: Array<SpendBudgetDetail>
   budget?: SpendBudgetDetail
+  charge?: RefusalCharge
   denied_reason?: string
   error: {
     /**
@@ -5022,6 +5023,68 @@ export type CccPagesState = {
   previous_live_rev: number | null
 }
 
+/**
+ * A model or service provider row and its logo pin, for catalog staff.
+ */
+export type CccProvider = {
+  /**
+   * Other lowercase names that resolve to this provider
+   */
+  aliases: Array<string>
+  display_name: string
+  /**
+   * Lowercase provider name
+   */
+  key: string
+  /**
+   * The pinned logo media version; null when the provider has no logo. It is public only once that version is published.
+   */
+  logo: {
+    uid: string
+    version: string
+  } | null
+  usage: {
+    models: number
+    templates: number
+  }
+  /**
+   * Edit version for a later replace
+   */
+  version: string
+}
+
+/**
+ * Every provider row, for the editor's Logos picker.
+ */
+export type CccProviderList = {
+  providers: Array<{
+    /**
+     * Other lowercase names that resolve to this provider
+     */
+    aliases: Array<string>
+    display_name: string
+    /**
+     * Lowercase provider name
+     */
+    key: string
+    /**
+     * The pinned logo media version; null when the provider has no logo.
+     */
+    logo: {
+      /**
+       * True when the catalog serves this pinned version to everyone now. False while that version is not published. It does not say whether a model or template shows the logo.
+       */
+      public: boolean
+      uid: string
+      version: string
+    } | null
+    /**
+     * Edit version for a later replace
+     */
+    version: string
+  }>
+}
+
 export type CccPublicItemsPage = ContentCatalogProjection & {
   has_more: boolean
   /**
@@ -5445,6 +5508,21 @@ export type CccWebsiteRootTabs = {
   apps: CccWebsiteRootTab
   models: CccWebsiteRootTab
   workflows: CccWebsiteRootTab
+}
+
+export type CccWebsiteSectionDirectory = {
+  items: Array<{
+    /**
+     * Canonical Hub path without a trailing slash, by the cards route rule: an authored slug that already starts with /hub/ is kept, any other gets /hub/workflows/ or /hub/apps/
+     */
+    slug: string
+    /**
+     * Localized title when reviewed, otherwise source title
+     */
+    title: string
+    uid: string
+  }>
+  revision_id: number
 }
 
 /**
@@ -6414,6 +6492,28 @@ export type DeploymentNodeCompatibility = {
    * True when the node list of the Release this deployment runs could not be read, so it was not checked: comfy-builder answered its catalog not found within the last 30 seconds (its build has no ready target yet, or the Release is gone; read again after that), comfy-builder could not be reached or refused the caller, its catalog is partial (a declared pack failed to load) and the build's list of unsupported packs could not be read (with the list, a node the partial catalog lacks is answered as a submit to it is: present when Comfy Cloud has it from one of those packs), its extensions list could not be read, a browser that picked the deployment failed to load it on the same ingest pod (for good when its archive is corrupt or too large to ever load, see below; for any other fault, the catalog not found or an archive missing from storage among them, only within its 30-second retry window, after which the check follows what a browser's next load gets), its catalog fails to build (in each of the last three a browser that picked the deployment is served Comfy Cloud's catalog), it is past the 16 distinct Releases one check reads (ready deployments' Releases are read first, then the rest, newest first in each), or the request ended before it was read. The check reads the catalog and the extensions list but not the extensions archive: a Release whose archive fails to load (missing from storage, corrupt, too large, past 64 MiB unpacked, or an entry whose path escapes the extensions folder) is answered from its catalog, not unknown, until a browser that picked it has failed to load it on the same ingest pod (each pod keeps its own record).
    */
   unknown: boolean
+}
+
+/**
+ * A deployment start refused on billing grounds. `code` and `message` are always present; the hard-cap fields are present only when a budget refused the start.
+ */
+export type DeploymentStartPaymentRequired = {
+  /**
+   * All exhausted hard budgets, visible to workspace Owners.
+   */
+  blocking_budgets?: Array<SpendBudgetDetail>
+  budget?: SpendBudgetDetail
+  code: string
+  /**
+   * The billing policy reason for a hard-budget refusal.
+   */
+  denied_reason?: string
+  /**
+   * For a hard-budget refusal, this is `budget_exceeded`.
+   */
+  error_type?: string
+  message: string
+  [key: string]: unknown
 }
 
 /**
@@ -8258,7 +8358,7 @@ export type ListWorkspacesResponse = {
   default_workspace_id?: string
   denied_reasons?: WorkspaceCreationDenials
   /**
-   * Owner membership count at which new workspace creation is refused, including the personal workspace. This is a creation-only threshold; other owner assignments can raise the actual count above it.
+   * This account's owner membership count at which new workspace creation is refused, including the personal workspace. Staff can set it per account, so it differs between accounts: render this value and never a client-side constant. Served for every account, including one an SSO organization manages, where can_create_workspace is false for that reason instead. This is a creation-only threshold; other owner assignments can raise the actual count above it.
    */
   max_owned_workspaces: number
   workspaces: Array<WorkspaceWithRole>
@@ -9853,6 +9953,7 @@ export type PromptPaymentRequired = {
    */
   blocking_budgets?: Array<SpendBudgetDetail>
   budget?: SpendBudgetDetail
+  charge?: RefusalCharge
   /**
    * The billing policy reason for a hard-budget refusal.
    */
@@ -10137,6 +10238,18 @@ export type QueueManageResponse = {
  */
 export type RateLimitExceededError = {
   error: string
+}
+
+/**
+ * What a refused request charged. Present on `402` refusals only; treat a missing object as unknown. Facts cover the refused request, not earlier requests of the same turn.
+ */
+export type RefusalCharge = {
+  /**
+   * Whether the refused request took credits. A one-time free grant added while the request was being checked is not counted.
+   */
+  credits_charged: 'yes' | 'no' | 'unknown'
+  free_run_consumed: 'yes' | 'no' | 'unknown'
+  gpu_billed: 'yes' | 'no' | 'unknown'
 }
 
 /**
@@ -11888,7 +12001,7 @@ export type WorkspaceCreationLimitError = {
   code: 'OWNED_WORKSPACE_LIMIT'
   denied_reasons: WorkspaceCreationDenials
   /**
-   * Owner membership threshold for new workspace creation, including the personal workspace. Other owner assignments can raise the actual count above it.
+   * The threshold this refusal applied: this account's owner membership limit for new workspace creation, including the personal workspace. Staff can set it per account, so it differs between accounts. Other owner assignments can raise the actual count above it.
    */
   max_owned_workspaces: number
   message: string
@@ -21646,7 +21759,7 @@ export type ExecutePromptErrors = {
    */
   401: ErrorResponse
   /**
-   * The account cannot run this submission; nothing was queued and retrying unchanged will not resolve the refusal. Disambiguated by the body's `error.type`, NOT by parsing `error.message`: `PAYMENT_REQUIRED` (no active subscription, no funds, blocked tier), `CLOUD_SUBSCRIPTION_REQUIRED`, `FREE_TIER_EXHAUSTED`, `PARTNER_NODE_PAYMENT_REQUIRED`, or `MODEL_PAYMENT_REQUIRED`. A `PAYMENT_REQUIRED` body may also carry `error.reason`, the billing policy's reason for the refusal, e.g. `subscription_inactive`, `no_funds` or `manual_block`; treat an absent or unknown reason as the generic refusal. When the free-tier master switch is enabled, `CLOUD_SUBSCRIPTION_REQUIRED` may carry `error.reason: google_sign_in_required` for the Google-session gate. This identifies the gate hit, not a promise of unused allowance or partner-node eligibility; later free-tier checks still apply. A hard cap responds with top-level `error_type: budget_exceeded`, `denied_reason` and `budget`. Only workspace Owners receive amounts and `blocking_budgets`.
+   * The account cannot run this submission; nothing was queued and retrying unchanged will not resolve the refusal. Disambiguated by the body's `error.type`, NOT by parsing `error.message`: `PAYMENT_REQUIRED` (no active subscription, no funds, blocked tier), `CLOUD_SUBSCRIPTION_REQUIRED`, `FREE_TIER_EXHAUSTED`, `PARTNER_NODE_PAYMENT_REQUIRED`, or `MODEL_PAYMENT_REQUIRED`. A `PAYMENT_REQUIRED` body may also carry `error.reason`, the billing policy's reason for the refusal, e.g. `subscription_inactive`, `no_funds` or `manual_block`; treat an absent or unknown reason as the generic refusal. When the free-tier master switch is enabled, `CLOUD_SUBSCRIPTION_REQUIRED` may carry `error.reason: google_sign_in_required` for the Google-session gate. This identifies the gate hit, not a promise of unused allowance or partner-node eligibility; later free-tier checks still apply. A hard cap responds with top-level `error_type: budget_exceeded`, `denied_reason` and `budget`. Only workspace Owners receive amounts and `blocking_budgets`. The response includes `charge` facts when submission is refused because of a hard budget, subscription requirement, missing workspace, workspace billing gate, exhausted free allowance, or paid-only partner node or model. A job sent to a developer-platform deployment that the platform refuses because a budget was reached answers the same hard-cap body, with the member's view of `budget` (kind, reset time and who set it) whatever the caller's role; its job is put into error, as for any platform refusal. Any other platform 402 is `PLATFORM_REFUSED` with `error.details: insufficient_credits`.
    */
   402: PromptPaymentRequired
   /**
@@ -23550,45 +23663,6 @@ export type GetCccActivityResponses = {
 export type GetCccActivityResponse =
   GetCccActivityResponses[keyof GetCccActivityResponses]
 
-export type GetCatalogAgentInstructionsData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/v1/catalog/agents'
-}
-
-export type GetCatalogAgentInstructionsErrors = {
-  /**
-   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
-   */
-  400: ErrorResponse
-  /**
-   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
-   */
-  401: ErrorResponse
-  /**
-   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
-   */
-  403: ForbiddenError
-  /**
-   * Catalog disabled or unavailable
-   */
-  503: unknown
-}
-
-export type GetCatalogAgentInstructionsError =
-  GetCatalogAgentInstructionsErrors[keyof GetCatalogAgentInstructionsErrors]
-
-export type GetCatalogAgentInstructionsResponses = {
-  /**
-   * Editing instructions from this deployed catalog API build; private no-store
-   */
-  200: string
-}
-
-export type GetCatalogAgentInstructionsResponse =
-  GetCatalogAgentInstructionsResponses[keyof GetCatalogAgentInstructionsResponses]
-
 export type GetCccAuthoringContextData = {
   body?: never
   path?: never
@@ -24553,7 +24627,7 @@ export type GetCccStagingData = {
   body?: never
   path?: never
   query?: {
-    representation?: 'page' | 'selection' | 'detail'
+    representation?: 'page' | 'selection' | 'detail' | 'publication'
     limit?: number
     cursor?: string
     sort?: 'name' | 'latest'
@@ -25259,9 +25333,13 @@ export type ResolveCccStaffAccountErrors = {
    */
   403: ForbiddenError
   /**
-   * No unique active account matches that email
+   * No active account matches that email
    */
   404: unknown
+  /**
+   * More than one active account matches that email; no candidate is returned
+   */
+  409: unknown
   /**
    * Email verification body exceeds 2 KiB
    */
@@ -25375,6 +25453,230 @@ export type HeadCccPreviewMediaBytesResponses = {
    */
   200: unknown
 }
+
+export type ListCccProvidersData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/providers'
+}
+
+export type ListCccProvidersErrors = {
+  /**
+   * Query parameters are not accepted
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * Catalog unavailable
+   */
+  503: unknown
+}
+
+export type ListCccProvidersError =
+  ListCccProvidersErrors[keyof ListCccProvidersErrors]
+
+export type ListCccProvidersResponses = {
+  /**
+   * Every provider
+   */
+  200: CccProviderList
+}
+
+export type ListCccProvidersResponse =
+  ListCccProvidersResponses[keyof ListCccProvidersResponses]
+
+export type CreateCccProviderData = {
+  body: {
+    name: string
+  }
+  headers: {
+    'Idempotency-Key': string
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/providers'
+}
+
+export type CreateCccProviderErrors = {
+  /**
+   * Malformed JSON, unknown fields, query parameters or missing Idempotency-Key
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * Idempotency key reused with a different body
+   */
+  409: ErrorResponse
+  /**
+   * application/json required
+   */
+  415: unknown
+  /**
+   * Name cannot be stored (blank, over 100 characters, or control characters). Outer spaces are trimmed first
+   */
+  422: ErrorResponse
+  /**
+   * Catalog unavailable
+   */
+  503: unknown
+}
+
+export type CreateCccProviderError =
+  CreateCccProviderErrors[keyof CreateCccProviderErrors]
+
+export type CreateCccProviderResponses = {
+  /**
+   * Existing provider the name resolves to
+   */
+  200: CccProvider
+  /**
+   * Provider created with no logo
+   */
+  201: CccProvider
+}
+
+export type CreateCccProviderResponse =
+  CreateCccProviderResponses[keyof CreateCccProviderResponses]
+
+export type GetCccProviderData = {
+  body?: never
+  path: {
+    /**
+     * Provider name or alias, matched ignoring case.
+     */
+    name: string
+  }
+  query?: never
+  url: '/api/v1/catalog/providers/{name}'
+}
+
+export type GetCccProviderErrors = {
+  /**
+   * Query parameters are not accepted
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * No provider has this name or alias
+   */
+  404: ErrorResponse
+  /**
+   * Invalid provider name
+   */
+  422: ErrorResponse
+  /**
+   * Catalog unavailable
+   */
+  503: unknown
+}
+
+export type GetCccProviderError =
+  GetCccProviderErrors[keyof GetCccProviderErrors]
+
+export type GetCccProviderResponses = {
+  /**
+   * Provider
+   */
+  200: CccProvider
+}
+
+export type GetCccProviderResponse =
+  GetCccProviderResponses[keyof GetCccProviderResponses]
+
+export type ReplaceCccProviderLogoData = {
+  body: {
+    /**
+     * The provider's version from the last read
+     */
+    expected_version: string
+    media_uid: string
+    /**
+     * The Media file's Draft head revision
+     */
+    media_version: string
+  }
+  headers: {
+    'Idempotency-Key': string
+  }
+  path: {
+    /**
+     * Provider name or alias, matched ignoring case.
+     */
+    name: string
+  }
+  query?: never
+  url: '/api/v1/catalog/providers/{name}/logo'
+}
+
+export type ReplaceCccProviderLogoErrors = {
+  /**
+   * Malformed JSON, unknown fields, a missing field, a media_uid or media_version that is not a UUID, query parameters or missing Idempotency-Key
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * No provider has this name or alias
+   */
+  404: ErrorResponse
+  /**
+   * expected_version is stale, media_version is not the file's Draft head, the idempotency key was reused with a different body, or a large template removal is pending (code PENDING_LARGE_REMOVAL), which a publisher must publish first
+   */
+  409: ErrorResponse
+  /**
+   * application/json required
+   */
+  415: unknown
+  /**
+   * A provider name the catalog cannot store, not a Media file of this catalog, a file that is not an image, or a file that does not pass publication checks
+   */
+  422: Cccjson
+  /**
+   * Catalog unavailable
+   */
+  503: unknown
+}
+
+export type ReplaceCccProviderLogoError =
+  ReplaceCccProviderLogoErrors[keyof ReplaceCccProviderLogoErrors]
+
+export type ReplaceCccProviderLogoResponses = {
+  /**
+   * Provider pinned to the published logo
+   */
+  200: CccProvider
+}
+
+export type ReplaceCccProviderLogoResponse =
+  ReplaceCccProviderLogoResponses[keyof ReplaceCccProviderLogoResponses]
 
 export type GetCccPublicCacheAuthorityData = {
   body?: never
@@ -25584,6 +25886,58 @@ export type GetCccTypeSchemaResponses = {
 
 export type GetCccTypeSchemaResponse =
   GetCccTypeSchemaResponses[keyof GetCccTypeSchemaResponses]
+
+export type ListCccWebsiteSectionDirectoryData = {
+  body?: never
+  headers?: {
+    /**
+     * Optional exact public cache version; unchanged before and after the complete directory fill. Invalid, repeated or superseded tokens fail with 409 and no response body.
+     */
+    'X-Comfy-Catalog-Authority'?: string
+  }
+  path?: never
+  query: {
+    kind: 'WORKFLOW' | 'APP'
+    locale?:
+      | 'en'
+      | 'zh-CN'
+      | 'ja'
+      | 'zh-TW'
+      | 'ko'
+      | 'es'
+      | 'pt-BR'
+      | 'ru'
+      | 'fr'
+      | 'tr'
+      | 'ar'
+  }
+  url: '/api/v1/catalog/section-directory'
+}
+
+export type ListCccWebsiteSectionDirectoryErrors = {
+  /**
+   * Invalid, repeated or unsupported query parameter
+   */
+  400: unknown
+  /**
+   * Public cache version changed; restart from current authority
+   */
+  409: unknown
+  /**
+   * Catalog unavailable or directory budget exceeded
+   */
+  503: unknown
+}
+
+export type ListCccWebsiteSectionDirectoryResponses = {
+  /**
+   * Complete eligible directory of one record kind
+   */
+  200: CccWebsiteSectionDirectory
+}
+
+export type ListCccWebsiteSectionDirectoryResponse =
+  ListCccWebsiteSectionDirectoryResponses[keyof ListCccWebsiteSectionDirectoryResponses]
 
 export type ListCccStaffAppsData = {
   body?: never
@@ -27920,7 +28274,7 @@ export type CreateWorkspaceErrors = {
    */
   404: ErrorResponse
   /**
-   * The account already owns the maximum number of live workspaces
+   * The account already owns its limit of live workspaces (max_owned_workspaces)
    */
   409: WorkspaceCreationLimitError
   /**
@@ -28937,9 +29291,9 @@ export type StartWorkspaceDeploymentErrors = {
    */
   401: ErrorResponse
   /**
-   * comfy-deploy refused the start on billing grounds (`code` `PAYMENT_REQUIRED`): no credit balance or subscription, or a spend block
+   * comfy-deploy refused the start on billing grounds (`code` `PAYMENT_REQUIRED`): no credit balance or subscription, or a spend block. When comfy-deploy names a hard budget as the reason (`denied_reason`), the answer also carries the hard-cap fields of a prompt refusal: `error_type: budget_exceeded`, `denied_reason` and `budget`, and, for workspace Owners, the budget's amounts and `blocking_budgets`. Buying credits does not lift a budget.
    */
-  402: ErrorResponse
+  402: DeploymentStartPaymentRequired
   /**
    * An API key (starting needs a signed-in session), or the rollout flag is off for this account. For a web session, `code` may also be one of the SessionWriteForbidden refusals (`csrf_invalid`, `workspace_access_denied`, `origin_not_allowed`, `cross_site_request`).
    */

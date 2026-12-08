@@ -558,20 +558,74 @@ describe('agentRestClient route + method', () => {
       expect(listing.complete).toBe(false)
     })
 
+    // PM-2754: one page at a time, a large library outlasts the pre-send wait.
+    function holdPages() {
+      const held = new Map<string, (response: Response) => void>()
+      vi.mocked(api.fetchApi).mockImplementation(
+        (route) => new Promise<Response>((resolve) => held.set(route, resolve))
+      )
+      return {
+        requested: () => [...held.keys()],
+        async answer(offset: number, response: Response) {
+          const route =
+            offset === 0
+              ? '/workflows?limit=100'
+              : `/workflows?limit=100&offset=${offset}`
+          await vi.waitFor(() => expect(held.has(route)).toBe(true))
+          held.get(route)!(response)
+        }
+      }
+    }
+    const pageAt = (offset: number, total: number) =>
+      offsetPage(
+        offset,
+        [0, 1, 2].map((i) => `wf-${offset + i}`),
+        offset + 3 < total,
+        total
+      )
+
+    it('requests four later pages at a time and lists them in order', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await vi.waitFor(() => expect(pages.requested()).toHaveLength(5))
+      for (const offset of [8, 6, 4, 2])
+        await pages.answer(offset, pageAt(offset, 13))
+      await pages.answer(10, pageAt(10, 13))
+
+      const { entries, complete } = await listing
+      expect(entries.map(({ id }) => id)).toEqual(
+        Array.from({ length: 13 }, (_, i) => `wf-${i}`)
+      )
+      expect(complete).toBe(true)
+      expect(pages.requested()).toHaveLength(6)
+    })
+
+    it('reports a shift seen by a page requested early as incomplete', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 7))
+      await pages.answer(4, pageAt(4, 7))
+      await pages.answer(2, offsetPage(2, ['wf-3', 'wf-4'], true, 7))
+
+      const { entries, complete } = await listing
+      expect(entries.map(({ id }) => id)).toEqual(['wf-0', 'wf-1', 'wf-2'])
+      expect(complete).toBe(false)
+    })
+
     it('stops an endless walk at the page limit', async () => {
-      let served = 0
-      vi.mocked(api.fetchApi).mockImplementation(async () => {
-        const offset = Math.max(0, served * 2 - 1)
-        const ids =
-          served === 0
-            ? ['wf-0', 'wf-1']
-            : [
-                `wf-${served * 2 - 1}`,
-                `wf-${served * 2}`,
-                `wf-${served * 2 + 1}`
-              ]
-        served++
-        return offsetPage(offset, ids, true, 1_000_000)
+      vi.mocked(api.fetchApi).mockImplementation(async (route) => {
+        const offset = Number(
+          new URL(route, 'http://test').searchParams.get('offset') ?? 0
+        )
+        return offsetPage(
+          offset,
+          [`wf-${offset}`, `wf-${offset + 1}`],
+          true,
+          1_000_000
+        )
       })
 
       const listing = await makeClient().listCloudWorkflows()

@@ -210,6 +210,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     )
   }
 
+  trackCatalogTemplatesRecovered(): void {
+    this.dispatch((provider) => provider.trackCatalogTemplatesRecovered?.())
+  }
+
   trackSubscription(
     event: 'modal_opened' | 'subscribe_clicked',
     metadata?: SubscriptionMetadata
