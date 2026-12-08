@@ -230,7 +230,7 @@ All architectural decisions are documented in `docs/adr/`. Code changes must be 
 
 When working from a TDD or design doc, record its tradeoffs, alternatives considered, and rejected options as a new ADR, keeping only the context a future maintainer cannot read off the code, and model its structure on an existing ADR in `docs/adr/`.
 
-ADR files are named `<DOMAIN>[-<SUBDOMAIN>]-<NNNN>-descriptive-title.md`: at most two tags ordered broad-to-narrow, the first naming the subsystem that owns the invariant, then the next unused four-digit sequence number. Each ADR opens with `# ADR-<IDENTIFIER>: Title`, a `Date: YYYY-MM-DD` line, and a `## Status` section (`Proposed`, `Accepted`, `Rejected`, `Deprecated`, or `Superseded`). `pnpm adr:check` enforces the filename, heading, date, status, and identifier uniqueness. There is no index file; list the directory to find ADRs.
+ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as many upper-case tags as the name needs to be descriptive and no more, ordered broad-to-narrow, the first naming the subsystem that owns the invariant (a compound term such as `SERVER-FACTS` counts as one), then the next unused four-digit sequence number. Each ADR opens with `# ADR-<IDENTIFIER>: Title`, a `Date: YYYY-MM-DD` line, and a `## Status` section (`Proposed`, `Accepted`, `Rejected`, `Deprecated`, or `Superseded`). `pnpm adr:check` enforces the filename, heading, date, status, and identifier uniqueness. There is no index file; list the directory to find ADRs.
 
 ### Entity Architecture Constraints (ADR-CRDT-LAYOUT-0003 + ADR-ECS-0008)
 
@@ -276,15 +276,19 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>]-<NNNN>-descriptive-title.md`: at mos
 - NEVER circumvent quality checks
 - NEVER add code comments. No `//` lines, no `/* */` blocks, no Vue or HTML
   `<!-- -->` comments, in source, tests, or stories.
-  - That includes JSDoc, even on an exported API.
-  - The only exception is a machine instruction with no prose after it:
+  - That includes JSDoc, except on an exported symbol in a file the
+    `@comfyorg/comfyui-frontend-types` entry reaches. Extension authors read
+    that JSDoc, so `comfy/no-comments` exempts it; keep it only for a contract
+    the name and type cannot show, and keep `@deprecated` replacement pointers
+    and `@internal` there (see ADR DEVEX-LINT-0132).
+  - The other exception is a machine instruction with no prose after it:
     `oxlint-disable-next-line`, `@ts-expect-error`, `fallow-ignore`,
     `@vitest-environment`, `@deprecated`, `// falls through`, and the others
     `comfy/no-comments` accepts. The suppression rules above govern them.
     A licence that must ship with copied code stays as a `/*!` comment;
     attribution goes in `THIRD_PARTY_NOTICES.md`.
   - `comfy/no-comments` (oxlint) and `template-comments/no-template-comments`
-    (ESLint) enforce this. The comments that remain are counted in
+    (ESLint) enforce this. The other comments that remain are counted in
     `oxlint-suppressions.json`; never raise those counts. Use the
     `delete-comment` skill to purge an area.
   - Rationale, history, ticket links, workarounds, TODOs, and "why" belong in

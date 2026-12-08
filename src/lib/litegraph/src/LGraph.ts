@@ -441,11 +441,13 @@ export class LGraph
   static serialisedSchemaVersion: typeof GRAPH_SCHEMA_VERSION =
     GRAPH_SCHEMA_VERSION
 
+  /** @internal */
   static proxyWidgetMigrationFlush?: (
     hostNode: SubgraphNode,
     nodeData: ISerialisedNode | undefined
   ) => void
 
+  /** @internal */
   static autoExposePreviewNodes?: (hostNode: SubgraphNode) => void
 
   /** List of LGraph properties that are manually handled by {@link LGraph.configure}. */

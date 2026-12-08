@@ -504,6 +504,7 @@ function getConfig(this: LGraphNode, widgetName: string) {
   )
 }
 
+/** @deprecated */
 export function convertToInput(
   node: LGraphNode,
   widget: IBaseWidget

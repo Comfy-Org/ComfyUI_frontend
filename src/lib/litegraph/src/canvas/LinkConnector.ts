@@ -844,6 +844,7 @@ export class LinkConnector {
     return { node, output, links }
   }
 
+  /** @internal */
   _connectOutputToReroute(reroute: Reroute, renderLink: RenderLinkUnion): void {
     const results = reroute.findTargetInputs()
     if (!results?.length) return

@@ -3737,6 +3737,7 @@ export class LGraphNode
     }
   }
 
+  /** @internal */
   _setConcreteSlots(): void {
     const { outputs } = this
     const inputs: (INodeInputSlot | undefined)[] = this.inputs

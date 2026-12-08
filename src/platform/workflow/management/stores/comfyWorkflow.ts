@@ -175,6 +175,7 @@ interface WorkflowStateProbe {
 
 const reportedAnomalies = new Set<string>()
 
+/** @internal */
 export function resetReportedWorkflowStateAnomaliesForTests(): void {
   reportedAnomalies.clear()
 }
