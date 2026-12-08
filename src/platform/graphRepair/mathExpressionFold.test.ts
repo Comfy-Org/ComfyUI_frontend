@@ -319,7 +319,7 @@ describe('folding pack math nodes into Math Expression', () => {
       choice: 'Nand',
       operands: (x) => ({ a: x, b: true }),
       sourceType: 'BOOLEAN',
-      expression: 'not (a and True)',
+      expression: 'not (a & True)',
       output: 'BOOL'
     },
     {
@@ -351,6 +351,45 @@ describe('folding pack math nodes into Math Expression', () => {
 
       expect(expressions(graph)).toEqual([
         { expression, values: { 'values.a': 'X' }, linkedOutputs: [output] }
+      ])
+    }
+  )
+
+  it.for([
+    { choice: 'And', expression: 'a & (b >= 0.5)' },
+    { choice: 'Or', expression: 'a | (b >= 0.5)' },
+    { choice: 'Nand', expression: 'not (a & (b >= 0.5))' },
+    { choice: 'Nor', expression: 'not (a | (b >= 0.5))' }
+  ])(
+    'writes $choice with an operator that still evaluates a folded second operand',
+    ({ choice, expression }) => {
+      const graph = new LGraph()
+      const flag = source(graph, 'Flag', 'BOOLEAN')
+      const level = source(graph, 'Level', 'FLOAT')
+      const compared = mathNode(
+        graph,
+        'CM_FloatBinaryCondition',
+        { a: level, b: 0.5 },
+        'Gte'
+      )
+      sink(
+        graph,
+        mathNode(
+          graph,
+          'CM_BoolBinaryOperation',
+          { a: flag, b: compared },
+          choice
+        )
+      )
+
+      convertAll(graph)
+
+      expect(expressions(graph)).toEqual([
+        {
+          expression,
+          values: { 'values.a': 'Flag', 'values.b': 'Level' },
+          linkedOutputs: ['BOOL']
+        }
       ])
     }
   )

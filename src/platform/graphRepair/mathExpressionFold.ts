@@ -133,12 +133,12 @@ const comfyMath = fromPack(['comfymath', 'customnodecomfymath'], {
   }),
   CM_BoolUnaryOperation: chosenBy('op', bool, { Not: 'not {a}' }),
   CM_BoolBinaryOperation: chosenBy('op', bool, {
-    Nor: 'not ({a} or {b})',
+    Nor: 'not ({a} | {b})',
     Xor: '{a} ^ {b}',
-    Nand: 'not ({a} and {b})',
-    And: '{a} and {b}',
+    Nand: 'not ({a} & {b})',
+    And: '{a} & {b}',
     Xnor: 'not ({a} ^ {b})',
-    Or: '{a} or {b}',
+    Or: '{a} | {b}',
     Eq: '{a} == {b}',
     Neq: '{a} != {b}'
   }),
