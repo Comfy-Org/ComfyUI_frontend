@@ -209,6 +209,26 @@ describe('PrimitiveCombo', () => {
     }
   )
 
+  it('refuses a link to a combo input whose options callback throws', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph, 'KSampler.sampler_name')
+    const target = new LGraphNode('BrokenSelector', 'BrokenSelector')
+    target.addWidget('combo', 'sampler', 'euler', () => {}, {
+      values: () => {
+        throw new Error('broken')
+      }
+    })
+    target.addInput('sampler', 'COMBO', { widget: { name: 'sampler' } })
+    graph.add(target)
+
+    expect(node.connect(0, target, 0)).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(
+      '[PrimitiveCombo] Failed to read combo options',
+      expect.any(Error)
+    )
+  })
+
   it('links an unbound Combo to any combo input', () => {
     seedKSampler()
     const graph = new LGraph()

@@ -17,12 +17,13 @@ import { t } from '@/i18n'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { INodeInputSlot, ISlotType } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { resolveComboValues } from '@/utils/litegraphUtil'
 
 const SOURCE = 'source'
 const VALUE = 'value'
@@ -138,10 +139,14 @@ function bindableSources(): string[] {
     .map(({ source }) => source)
 }
 
-function comboValues(widget: IBaseWidget | undefined): unknown[] {
-  const values = widget?.options.values
-  const resolved = typeof values === 'function' ? values() : values
-  return Array.isArray(resolved) ? resolved : []
+function comboValueSet(widget: IBaseWidget | undefined): Set<unknown> {
+  if (!widget || !isComboWidget(widget)) return new Set()
+  try {
+    return new Set(resolveComboValues(widget))
+  } catch (error) {
+    console.error('[PrimitiveCombo] Failed to read combo options', error)
+    return new Set()
+  }
 }
 
 function acceptsTarget(
@@ -154,7 +159,7 @@ function acceptsTarget(
   const source = findWidget(node, SOURCE)?.value
   if (!parseComboSource(source) && !node.outputs[0]?.links?.length) return true
   if (source === linkedComboSource(target, widgetName)) return true
-  const targetValues = new Set(comboValues(findWidget(target, widgetName)))
+  const targetValues = comboValueSet(findWidget(target, widgetName))
   return sourceOptions(node).every((option) => targetValues.has(option))
 }
 
