@@ -1266,14 +1266,14 @@ describe('useAttachment', () => {
     await addFiles([fileOfSize('holiday-shot.png', 2048, 'image/png')])
 
     const options = vi.mocked(reportError).mock.calls[0][1]
-    expect(options?.tags).toMatchObject({
+    expect(options.tags).toMatchObject({
       upload_failure_cause: 'http_400',
       upload_error_code: 'invalid_image',
       upload_error_detail:
         'Invalid image file <file> at <redacted> cannot identify image'
     })
-    expect(JSON.stringify(options?.tags)).not.toContain('holiday-shot')
-    expect(JSON.stringify(options?.tags)).not.toContain('/data/inputs')
+    expect(JSON.stringify(options.tags)).not.toContain('holiday-shot')
+    expect(JSON.stringify(options.tags)).not.toContain('/data/inputs')
   })
 
   it.for([
@@ -1302,7 +1302,7 @@ describe('useAttachment', () => {
 
       await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
 
-      const tags = vi.mocked(reportError).mock.calls[0][1]?.tags
+      const tags = vi.mocked(reportError).mock.calls[0][1].tags
       expect(tags?.upload_error_code).toBeUndefined()
       expect(tags?.upload_error_detail).toBeUndefined()
     }
