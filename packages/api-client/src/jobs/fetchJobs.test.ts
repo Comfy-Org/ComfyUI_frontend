@@ -130,45 +130,40 @@ describe('fetchJobs', () => {
       expect(result).toHaveLength(1)
     })
 
-    it('ends the episode when a probe hits a non-auth 5xx, resuming polling', async () => {
-      const mockFetch = vi
-        .fn()
-        .mockResolvedValueOnce({
+    const serverError = {
+      ok: false,
+      status: 500,
+      text: () => Promise.resolve('boom')
+    }
+    const networkError = new TypeError('Failed to fetch')
+
+    it.for([
+      { status: 401, failure: '5xx' },
+      { status: 401, failure: 'network error' },
+      { status: 403, failure: '5xx' },
+      { status: 403, failure: 'network error' }
+    ] as const)(
+      'ends an auth $status episode when a probe hits a $failure, logging every later failure',
+      async ({ status, failure }) => {
+        const errorSpy = vi.mocked(console.error)
+        const authFailure = {
           ok: false,
-          status: 401,
+          status,
           text: () => Promise.resolve('')
-        })
-        .mockResolvedValue({
-          ok: false,
-          status: 500,
-          text: () => Promise.resolve('boom')
-        })
+        }
+        const mockFetch = vi.fn().mockResolvedValueOnce(authFailure)
+        if (failure === '5xx') mockFetch.mockResolvedValue(serverError)
+        else mockFetch.mockRejectedValue(networkError)
 
-      for (let i = 0; i < 4; i++) await fetchHistory(mockFetch)
-      const afterProbe = mockFetch.mock.calls.length
+        for (let i = 0; i < 4; i++) await fetchHistory(mockFetch)
+        expect(mockFetch).toHaveBeenCalledTimes(2)
+        expect(errorSpy).toHaveBeenCalledTimes(2)
 
-      await fetchHistory(mockFetch)
-      await fetchHistory(mockFetch)
-      expect(mockFetch.mock.calls.length).toBe(afterProbe + 2)
-    })
-
-    it('ends the episode when a probe hits a network error, resuming polling', async () => {
-      const mockFetch = vi
-        .fn()
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 403,
-          text: () => Promise.resolve('')
-        })
-        .mockRejectedValue(new TypeError('Failed to fetch'))
-
-      for (let i = 0; i < 4; i++) await fetchHistory(mockFetch)
-      const afterProbe = mockFetch.mock.calls.length
-
-      await fetchHistory(mockFetch)
-      await fetchHistory(mockFetch)
-      expect(mockFetch.mock.calls.length).toBe(afterProbe + 2)
-    })
+        for (let i = 0; i < 3; i++) await fetchHistory(mockFetch)
+        expect(mockFetch).toHaveBeenCalledTimes(5)
+        expect(errorSpy).toHaveBeenCalledTimes(5)
+      }
+    )
   })
 
   describe('throwOnError while backing off', () => {
