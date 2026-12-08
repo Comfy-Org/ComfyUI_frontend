@@ -2,7 +2,7 @@
   <div class="relative size-full">
     <div
       ref="container"
-      class="absolute size-full"
+      class="absolute size-full touch-none"
       data-testid="asset-details-hdr"
     />
     <div

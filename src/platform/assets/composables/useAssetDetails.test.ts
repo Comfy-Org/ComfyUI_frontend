@@ -93,55 +93,102 @@ describe('useAssetDetails', () => {
     expect(details.asset.value).toBe(b)
   })
 
-  it('keeps the open asset while the list reloads and picks it up again', async () => {
-    const list = shallowRef([a, b, c])
-    const details = useAssetDetails(list)
-    details.open(b)
-    await nextTick()
-
-    list.value = []
-    await nextTick()
-    expect(details.asset.value).toBe(b)
-    expect(details.index.value).toBe(-1)
-
-    list.value = [a, b, c]
-    await nextTick()
-    expect(details.asset.value).toBe(b)
-    expect(details.index.value).toBe(1)
-  })
-
-  it('stays on the open asset when a reload does not reach it', async () => {
-    const list = shallowRef([a, b, c])
-    const details = useAssetDetails(list)
-    details.open(c)
-    await nextTick()
-
-    list.value = []
-    await nextTick()
-    list.value = [a]
-    await nextTick()
-    expect(details.asset.value).toBe(c)
-
-    details.step(-1)
-    expect(details.asset.value).toBe(a)
-  })
-
-  it('closes when a reload ends with nothing left', async () => {
+  it('closes when the list empties without a reload', async () => {
     const list = shallowRef([a])
-    const loading = ref(false)
-    const details = useAssetDetails(list, loading)
+    const details = useAssetDetails(list)
     details.open(a)
     await nextTick()
 
     list.value = []
-    loading.value = true
     await nextTick()
-    expect(details.asset.value).toBe(a)
 
-    loading.value = false
-    await nextTick()
     expect(details.asset.value).toBeUndefined()
-    expect(details.index.value).toBe(-1)
+  })
+
+  describe('while the list reloads', () => {
+    async function reloading(shown: AssetItem) {
+      const list = shallowRef([a, b, c])
+      const loading = ref(false)
+      const details = useAssetDetails(list, loading)
+      details.open(shown)
+      await nextTick()
+      list.value = []
+      loading.value = true
+      await nextTick()
+
+      async function finish(loaded: AssetItem[]) {
+        list.value = loaded
+        loading.value = false
+        await nextTick()
+      }
+      return { details, list, finish }
+    }
+
+    it('keeps the open asset and picks it up again', async () => {
+      const { details, finish } = await reloading(b)
+      expect(details.asset.value).toBe(b)
+      expect(details.index.value).toBe(-1)
+
+      await finish([a, b, c])
+
+      expect(details.asset.value).toBe(b)
+      expect(details.index.value).toBe(1)
+    })
+
+    it('stays on the open asset when the reload does not reach it', async () => {
+      const { details, finish } = await reloading(c)
+
+      await finish([a])
+
+      expect(details.asset.value).toBe(c)
+      expect(details.index.value).toBe(-1)
+    })
+
+    it('keeps the latest record of an asset the reload does not reach', async () => {
+      const list = shallowRef([a, b, c])
+      const loading = ref(false)
+      const details = useAssetDetails(list, loading)
+      details.open(c)
+      await nextTick()
+      const renamed = { ...c, name: 'renamed.png' }
+      list.value = [a, b, renamed]
+      await nextTick()
+
+      list.value = []
+      loading.value = true
+      await nextTick()
+      list.value = [a]
+      loading.value = false
+      await nextTick()
+
+      expect(details.asset.value).toBe(renamed)
+    })
+
+    it('closes when the reload ends with nothing left', async () => {
+      const { details, finish } = await reloading(a)
+
+      await finish([])
+
+      expect(details.asset.value).toBeUndefined()
+      expect(details.index.value).toBe(-1)
+    })
+
+    it.for([
+      { shown: c, loaded: [a], direction: 1, lands: c },
+      { shown: c, loaded: [a], direction: -1, lands: a },
+      { shown: b, loaded: [a, c], direction: -1, lands: a },
+      { shown: b, loaded: [a, c], direction: 1, lands: c }
+    ] as const)(
+      'steps $direction from the place the missing asset had',
+      async ({ shown, loaded, direction, lands }) => {
+        const { details, finish } = await reloading(shown)
+        await finish([...loaded])
+
+        details.step(direction)
+
+        expect(details.asset.value).toBe(lands)
+      }
+    )
   })
 
   it('closes on request', () => {

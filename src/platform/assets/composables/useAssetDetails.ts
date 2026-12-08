@@ -4,7 +4,7 @@ import { computed, shallowRef, toValue, watch } from 'vue'
 
 /**
  * Previous and next follow the list as it is now, not as it was on open.
- * A reload that empties the list keeps the open asset until it is back.
+ * While the list is loading, an open asset that is missing from it is kept.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -28,26 +28,34 @@ export function useAssetDetails(
     return list[Math.min(Math.max(lastIndex, 0), list.length - 1)]
   }
 
-  watch([index, () => toValue(assets).length], ([current, length]) => {
-    if (!openAsset.value) return
-    if (current !== -1) {
-      lastIndex = current
-      heldThroughReload = false
-      return
-    }
-    if (length === 0) {
-      heldThroughReload = true
-      return
-    }
-    if (!heldThroughReload) openAsset.value = neighbor(toValue(assets))
-  })
-
   watch(
-    () => toValue(isLoading),
-    (loading) => {
-      if (!loading && openAsset.value && toValue(assets).length === 0) close()
+    [
+      index,
+      () => toValue(assets).length,
+      () => toValue(isLoading),
+      () => toValue(assets)[index.value]
+    ],
+    ([current, length, loading]) => {
+      if (!openAsset.value) return
+      if (current !== -1) {
+        lastIndex = current
+        heldThroughReload = false
+        openAsset.value = toValue(assets)[current]
+        return
+      }
+      if (loading) {
+        heldThroughReload = true
+        return
+      }
+      if (length === 0) close()
+      else if (!heldThroughReload) openAsset.value = neighbor(toValue(assets))
     }
   )
+
+  function placeBeside(direction: -1 | 1) {
+    if (direction === 1) return lastIndex
+    return Math.min(lastIndex, toValue(assets).length) - 1
+  }
 
   function open(target: AssetItem) {
     const at = toValue(assets).findIndex((item) => item.id === target.id)
@@ -65,11 +73,8 @@ export function useAssetDetails(
   function step(direction: -1 | 1) {
     const list = toValue(assets)
     if (!openAsset.value || list.length === 0) return
-    if (index.value === -1) {
-      open(neighbor(list))
-      return
-    }
-    const next = index.value + direction
+    const next =
+      index.value === -1 ? placeBeside(direction) : index.value + direction
     if (next >= 0 && next < list.length) open(list[next])
   }
 
