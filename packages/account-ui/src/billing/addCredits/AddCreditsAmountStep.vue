@@ -140,6 +140,7 @@ const {
   bounds,
   negativeBalanceCredits,
   planLine,
+  canChoosePlan = false,
   supportUrl,
   translate,
   format,
@@ -150,6 +151,7 @@ const {
   bounds: AddCreditsBounds
   negativeBalanceCredits?: number
   planLine?: AddCreditsPlanLine
+  canChoosePlan?: boolean
   supportUrl: string
   translate: AddCreditsTranslate
   format: AddCreditsFormat
@@ -171,9 +173,9 @@ const planNote = computed(() =>
         title: translate(`planTitle.${planLine}`),
         body: translate(`planLine.${planLine}`),
         action:
-          planLine === 'ended_sales_managed'
-            ? undefined
-            : translate('choosePlan')
+          canChoosePlan && planLine !== 'ended_sales_managed'
+            ? translate('choosePlan')
+            : undefined
       }
 )
 const selectedPreset = computed(() =>

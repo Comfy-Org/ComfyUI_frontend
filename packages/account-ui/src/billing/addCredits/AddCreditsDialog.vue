@@ -54,6 +54,7 @@
       :bounds
       :negative-balance-credits
       :plan-line
+      :can-choose-plan
       :support-url
       :translate
       :format
@@ -185,6 +186,7 @@ const {
   quoteScope,
   pendingTopup,
   planLine,
+  canChoosePlan = false,
   autoTopUp = { kind: 'hidden' },
   billingUrl,
   autoTopUpSetupHidden = false,
@@ -207,6 +209,8 @@ const {
   quoteScope?: string
   pendingTopup?: AddCreditsPendingTopup
   planLine?: AddCreditsPlanLine
+  /** Offers "Choose a plan" in the plan callout; pass the server's `can_open_plans` fact. */
+  canChoosePlan?: boolean
   autoTopUp?: AddCreditsAutoTopUpOffer
   billingUrl?: string
   /** Withdraws a setup link the dialog already holds, e.g. once Platform links stop being offered. */

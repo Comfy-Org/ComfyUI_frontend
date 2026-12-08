@@ -10,6 +10,7 @@
     :quote-scope="`${workspaceIdentity.workspaceTransitionGeneration}:${workspaceIdentity.activeWorkspaceId}`"
     :pending-topup="pendingTopup"
     :plan-line="planLine"
+    :can-choose-plan="canOpenPlans"
     :auto-top-up="autoTopUpChoice.offer.value"
     :billing-url="autoTopUpChoice.billingUrl.value"
     :host-opens-billing="opensLocalBillingHandoff()"
@@ -116,7 +117,7 @@ const { flags } = useFeatureFlags()
 const telemetry = useTelemetry()
 const workspaceIdentity = useWorkspaceIdentity()
 const { balance, fetchBalance, fetchStatus } = useBillingContext()
-const { canTopUp, topUpDenial } = useBillingCapabilities()
+const { canTopUp, topUpDenial, canOpenPlans } = useBillingCapabilities()
 const autoTopUpOffer = useAutoTopUpSetupOffer()
 const autoTopUpChoice = useAddCreditsAutoTopUpOffer()
 const { payment: processingPayment } = useProcessingTopupPayment()

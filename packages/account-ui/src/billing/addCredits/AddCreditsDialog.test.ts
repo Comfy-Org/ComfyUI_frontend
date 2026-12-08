@@ -420,7 +420,10 @@ describe('AddCreditsDialog amount step', () => {
   })
 
   it('leads the plan callout with the Cloud plan requirement', async () => {
-    const { user, emitted } = renderDialog({ planLine: 'no_plan' })
+    const { user, emitted } = renderDialog({
+      planLine: 'no_plan',
+      canChoosePlan: true
+    })
 
     const callout = screen.getByTestId('add-credits-plan-line')
     expect(callout.textContent).toMatch(
@@ -431,6 +434,13 @@ describe('AddCreditsDialog amount step', () => {
     await user.click(screen.getByRole('button', { name: 'Choose a plan' }))
 
     expect(emitted('choosePlan')).toHaveLength(1)
+  })
+
+  it('offers no Choose a plan without the can_open_plans fact', () => {
+    renderDialog({ planLine: 'ended' })
+
+    expect(screen.getByTestId('add-credits-plan-line')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
   })
 
   it('renders the plan line it is given', () => {
@@ -445,7 +455,7 @@ describe('AddCreditsDialog amount step', () => {
   })
 
   it('tells an ended sales-managed workspace to contact sales', () => {
-    renderDialog({ planLine: 'ended_sales_managed' })
+    renderDialog({ planLine: 'ended_sales_managed', canChoosePlan: true })
 
     expect(screen.getByTestId('add-credits-plan-line')).toHaveTextContent(
       "Buying credits doesn't restart your plan. Contact sales to renew it."

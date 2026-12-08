@@ -76,17 +76,14 @@ const PLAN_CALLOUT_KEYS = {
 export function usePlanRequiredNote() {
   const { t } = useI18n()
   const line = usePlanCreditLine()
+  const { canOpenPlans } = useBillingCapabilities()
   return computed<PlanRequiredNote | null>(() => {
     if (line.value === null) return null
     const keys = PLAN_CALLOUT_KEYS[line.value]
-    return {
-      title: t(keys.title),
-      body: t(keys.body),
-      action:
-        line.value === 'planRequiredContactSales'
-          ? undefined
-          : t('credits.topUp.planCallout.choosePlan')
-    }
+    const note = { title: t(keys.title), body: t(keys.body) }
+    if (line.value === 'planRequiredContactSales') return note
+    if (!canOpenPlans.value) return note
+    return { ...note, action: t('credits.topUp.planCallout.choosePlan') }
   })
 }
 

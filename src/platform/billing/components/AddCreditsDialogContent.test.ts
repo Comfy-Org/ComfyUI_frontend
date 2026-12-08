@@ -29,7 +29,8 @@ import {
 } from '@/platform/billing/composables/__mocks__/useBillingAutoTopUpCard'
 import {
   autoTopUpEnabledFact,
-  canManageAutoTopUpFact
+  canManageAutoTopUpFact,
+  canOpenPlansFact
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -1076,8 +1077,22 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
     }
   )
 
+  it('offers no Choose a plan when the server denies opening Plans', async () => {
+    hoisted.planLine = 'ended'
+    onTestFinished(() => {
+      hoisted.planLine = undefined
+    })
+    renderDialog({ atCheckout: false, inGlobalDialog: true })
+
+    expect(
+      await screen.findByTestId('add-credits-plan-line')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Choose a plan' })).toBeNull()
+  })
+
   it('closes Add credits and opens the plans from Choose a plan', async () => {
     hoisted.planLine = 'no_plan'
+    useBillingCapabilities().canOpenPlans = canOpenPlansFact(true)
     onTestFinished(() => {
       hoisted.planLine = undefined
     })
@@ -1098,6 +1113,7 @@ describe('AddCreditsDialogContent top-up telemetry', () => {
 
   it('shows an error and reopens Add credits when the plans dialog cannot open', async () => {
     hoisted.planLine = 'no_plan'
+    useBillingCapabilities().canOpenPlans = canOpenPlansFact(true)
     hoisted.showSubscription.mockResolvedValueOnce(false)
     onTestFinished(() => {
       hoisted.planLine = undefined

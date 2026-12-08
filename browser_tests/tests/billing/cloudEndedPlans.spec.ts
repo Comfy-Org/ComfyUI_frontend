@@ -137,6 +137,34 @@ test.describe('Ended Cloud Billing plans', { tag: '@cloud' }, () => {
           .getByText('Choose a plan')
       ).toHaveCount(0)
     })
+
+    test('offers no Choose a plan in the credits flyout', async ({
+      billing,
+      page
+    }) => {
+      await billing.openPlanAndCreditsSettings('Billing')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Current user' }).click()
+      await page.getByTestId('credits-menu-item').hover()
+      const note = page.getByTestId('credits-flyout-plan-note')
+      await expect(note).toContainText(
+        'You need an active Cloud plan to run workflows on Cloud'
+      )
+      await expect(note.getByText('Choose a plan')).toHaveCount(0)
+    })
+
+    test('offers no Choose a plan in Add credits', async ({
+      billing,
+      page
+    }) => {
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      await content.getByRole('button', { name: 'Add credits' }).click()
+      const line = page.getByTestId('add-credits-plan-line')
+      await expect(line).toContainText(
+        'You need an active Cloud plan to run workflows on Cloud'
+      )
+      await expect(line.getByText('Choose a plan')).toHaveCount(0)
+    })
   })
 
   test.describe('for Enterprise', () => {
