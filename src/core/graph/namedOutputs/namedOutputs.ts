@@ -365,13 +365,16 @@ export function setOutputName(
   })
 }
 
-/** Removes a name from an output as one undo step; its getters keep their label. */
+/** Removes a name from an output and disconnects its getters, like deleting a Set node, as one undo step. */
 export function removeOutputName(
   host: LinkMutationHost,
   graph: LGraph,
   named: NamedSlot
 ): void {
-  mutateLink(host, () => removeName(graph, named, named.label))
+  mutateLink(host, () => {
+    for (const link of getters(graph, named)) graph.removeLink(link.id)
+    removeName(graph, named, named.label)
+  })
 }
 
 /** Moves the name `holder` gives its output, with its getters, onto `output`, as one undo step. */
