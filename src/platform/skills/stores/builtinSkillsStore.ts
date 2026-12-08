@@ -4,12 +4,16 @@ import { computed, ref, watch } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { isCloud } from '@/platform/distribution/types'
 import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
 import {
   isLoopbackOnlyRefusal,
   listBuiltinSkills
 } from '@/platform/skills/api/skillsApi'
+import {
+  filterVisibleBuiltinSkills,
+  filterVisibleUserPacks,
+  findCatalogSkill
+} from '@/platform/skills/skillCatalogLookup'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -44,21 +48,35 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
 
   const scope = ref(currentScope())
 
-  const visibleSkills = computed<BuiltinSkill[]>(() => {
-    if (!isCloud) return skills.value
-    const userSkillNames = new Set(skillPacks.packs.map((pack) => pack.name))
-    return skills.value.filter((skill) => !userSkillNames.has(skill.name))
-  })
+  const visibleSkills = computed<BuiltinSkill[]>(() =>
+    filterVisibleBuiltinSkills(skills.value, skillPacks.packs)
+  )
 
-  const visibleUserPacks = computed<SkillPack[]>(() => {
-    if (isCloud || skills.value.length === 0) return skillPacks.packs
-    const builtinSkillNames = new Set(
-      skills.value.map((skill) => skill.name.toLowerCase())
-    )
-    return skillPacks.packs.filter(
-      (pack) => !builtinSkillNames.has(pack.name.toLowerCase())
-    )
-  })
+  const visibleUserPacks = computed<SkillPack[]>(() =>
+    filterVisibleUserPacks(skillPacks.packs, skills.value)
+  )
+
+  function findVisibleSkill(
+    name: string
+  ): BuiltinSkill | SkillPack | undefined {
+    return findCatalogSkill(name, {
+      visibleSkills: visibleSkills.value,
+      visibleUserPacks: visibleUserPacks.value
+    })
+  }
+
+  function resolveCatalogSkill(
+    name: string
+  ): BuiltinSkill | SkillPack | undefined {
+    return findCatalogSkill(name, {
+      visibleSkills: visibleSkills.value,
+      visibleUserPacks: visibleUserPacks.value,
+      builtinConfirmed: catalogConfirmed.value,
+      builtinSettled:
+        !routesAvailable.value || catalogConfirmed.value || loadFailed.value,
+      userConfirmed: skillPacks.catalogConfirmed
+    })
+  }
 
   function invalidateCatalog(): void {
     fetchGeneration++
@@ -215,6 +233,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     skills,
     visibleSkills,
     visibleUserPacks,
+    findVisibleSkill,
+    resolveCatalogSkill,
     loading,
     hasLoaded,
     catalogConfirmed,

@@ -25,8 +25,7 @@ const unavailable = computed(
     skills.enabled &&
     skills.catalogConfirmed &&
     builtinCatalogSettled.value &&
-    !builtinSkills.visibleUserPacks.some((pack) => pack.name === skill.name) &&
-    !builtinSkills.visibleSkills.some((item) => item.name === skill.name)
+    !builtinSkills.findVisibleSkill(skill.name)
 )
 </script>
 

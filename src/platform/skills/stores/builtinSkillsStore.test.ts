@@ -310,6 +310,15 @@ describe('builtinSkillsStore', () => {
       'batch-generation',
       'product-ad'
     ])
+    expect(store.findVisibleSkill('Product-Ad')).toMatchObject({
+      name: 'Product-Ad',
+      description: 'User product ad skill'
+    })
+    expect(store.findVisibleSkill('product-ad')).toMatchObject({
+      name: 'product-ad',
+      description: 'Built-in product ad'
+    })
+    expect(store.findVisibleSkill('Batch-Generation')).toBeUndefined()
 
     skillPacks.upsertPack(makePack({ name: 'product-ad' }))
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
@@ -362,6 +371,15 @@ describe('builtinSkillsStore', () => {
       'portrait',
       'Product-Ad'
     ])
+    expect(store.findVisibleSkill('Product-Ad')).toMatchObject({
+      name: 'product-ad',
+      description: 'Built-in product ad'
+    })
+    expect(store.resolveCatalogSkill('Product-Ad')).toMatchObject({
+      name: 'product-ad',
+      description: 'Built-in product ad'
+    })
+    expect(store.findVisibleSkill('Portrait')).toBeUndefined()
   })
 
   it('clears state and discards stale responses when workspace scope changes', async () => {

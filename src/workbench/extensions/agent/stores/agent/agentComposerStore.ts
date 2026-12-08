@@ -11,6 +11,7 @@ import {
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
+import { matchesBuiltinSkillName } from '@/platform/skills/skillCatalogLookup'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import {
   getWorkspaceId,
@@ -536,7 +537,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       !previous?.resolvePastedName ||
       !resolved ||
       resolved.resolvePastedName ||
-      previous.name !== resolved.name ||
+      !matchesBuiltinSkillName(previous.name, resolved.name) ||
       previous.scope !== resolved.scope
     )
       return

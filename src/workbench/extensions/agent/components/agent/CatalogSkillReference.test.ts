@@ -178,26 +178,59 @@ it.for([
   {
     backend: 'local',
     isCloud: false,
+    packs: [pack('cased-id', 'Old-Name')],
+    builtins: [builtinSameName],
+    caseLabel: 'a clashing user pack and built-in',
+    expected: 'available',
+    accessibleDescription: 'Original description'
+  },
+  {
+    backend: 'local',
+    isCloud: false,
+    packs: [],
+    builtins: [builtinSameName],
+    caseLabel: 'only a case-variant built-in',
+    expected: 'available',
+    accessibleDescription: 'Original description'
+  },
+  {
+    backend: 'local',
+    isCloud: false,
+    packs: [pack('lower-id', 'old-name')],
+    builtins: [],
+    caseLabel: 'only a case-variant non-colliding user pack',
     expected: 'unavailable',
     accessibleDescription: 'Not available'
   },
   {
     backend: 'cloud',
     isCloud: true,
+    packs: [pack('cased-id', 'Old-Name')],
+    builtins: [builtinSameName],
+    caseLabel: 'an exact-name user pack beside a case-variant built-in',
     expected: 'available',
     accessibleDescription: 'Original description'
+  },
+  {
+    backend: 'cloud',
+    isCloud: true,
+    packs: [],
+    builtins: [builtinSameName],
+    caseLabel: 'only a case-variant built-in',
+    expected: 'unavailable',
+    accessibleDescription: 'Not available'
   }
-] as const)(
-  'marks a case-insensitively clashing user pack reference $expected on $backend',
-  ({ isCloud, accessibleDescription }) => {
+])(
+  'marks a mixed-case reference $expected on $backend with $caseLabel',
+  ({ isCloud, packs, builtins, accessibleDescription }) => {
     distribution.isCloud = isCloud
     Object.assign(useSkillPacksStore(), {
       flagsEnabled: true,
       catalogConfirmed: true,
-      packs: [pack('cased-id', 'Old-Name')]
+      packs
     })
     Object.assign(useBuiltinSkillsStore(), {
-      skills: [builtinSameName],
+      skills: builtins,
       catalogConfirmed: true
     })
     render(CatalogSkillReference, {

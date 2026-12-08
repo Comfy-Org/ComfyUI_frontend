@@ -18,7 +18,6 @@ import {
 import { default as DOMPurify } from 'dompurify'
 import { useI18n } from 'vue-i18n'
 
-import { isCloud } from '@/platform/distribution/types'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
@@ -165,47 +164,17 @@ function referenceClipboardText(node: Node): string {
     : assetReferenceText(name)
 }
 
-function findLocalCatalogSkill(
-  name: string
-): SkillReferenceMetadata | undefined {
-  if (builtinSkills.catalogConfirmed) {
-    const builtin = builtinSkills.visibleSkills.find(
-      (item) => item.name === name
-    )
-    if (builtin) return builtin
-  }
-  const builtinSettled =
-    !builtinSkills.routesAvailable ||
-    builtinSkills.catalogConfirmed ||
-    builtinSkills.loadFailed
-  if (!builtinSettled || !skillPacks.catalogConfirmed) return undefined
-  return builtinSkills.visibleUserPacks.find((item) => item.name === name)
-}
-
-function findCloudCatalogSkill(
-  name: string
-): SkillReferenceMetadata | undefined {
-  if (!skillPacks.catalogConfirmed) return undefined
-  const pack = builtinSkills.visibleUserPacks.find((item) => item.name === name)
-  if (pack) return pack
-  if (!builtinSkills.catalogConfirmed) return undefined
-  return builtinSkills.visibleSkills.find((item) => item.name === name)
-}
-
-function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
-  return isCloud ? findCloudCatalogSkill(name) : findLocalCatalogSkill(name)
-}
-
 function resolvePastedSkillDescription(): void {
   if (!view || !skillPacks.enabled) return
   const transaction = view.state.tr
   view.state.doc.forEach((node, position) => {
     if (!node.attrs.resolvePastedName || node.attrs.scope !== skillPacks.scope)
       return
-    const skill = findCatalogSkill(node.attrs.name)
+    const skill = builtinSkills.resolveCatalogSkill(node.attrs.name)
     if (skill) {
       transaction.setNodeMarkup(position, undefined, {
         ...node.attrs,
+        name: skill.name,
         description: skill.description,
         resolvePastedName: false
       })
@@ -243,11 +212,11 @@ function insertPastedContent(
     const leading = pastedSkillCommand(state.doc, state.selection.from, text)
     if (leading && !hasSkill && skillPacks.enabled) {
       const { name, suffix } = leading
-      const skill = findCatalogSkill(name)
+      const skill = builtinSkills.resolveCatalogSkill(name)
       if (!skill) void builtinSkills.ensureSkills()
       const description = skill?.description ?? ''
       const node = inlinePromptSchema.nodes.skill.create({
-        name,
+        name: skill?.name ?? name,
         description,
         scope: skillScope,
         resolvePastedName: !skill
@@ -280,7 +249,6 @@ function insertPastedContent(
     )
       usedIds.add(node.attrs.id)
   })
-  // The default clipboard parser collapses whitespace in inline slices.
   const pasted = DOMParser.fromSchema(inlinePromptSchema).parseSlice(
     DOMPurify.sanitize(clipboard.getData('text/html'), {
       RETURN_DOM_FRAGMENT: true

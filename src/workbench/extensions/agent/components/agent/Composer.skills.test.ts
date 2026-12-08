@@ -765,21 +765,80 @@ describe('Composer skill selection', () => {
     ])
   })
 
-  it('does not resolve a case-insensitively clashing user pack when pasting on local', async () => {
+  it('resolves a pasted case-variant skill to the winning built-in on local', async () => {
     distribution.isCloud = false
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [{ name: 'portrait', description: 'Built-in portrait' }]
+      skills: [{ name: 'review', description: 'Built-in review' }]
     })
     const { composer, skills } = mount()
-    skills.packs = [pack('Portrait', 'User uppercase portrait')]
+    skills.packs = [pack('Review', 'User review')]
     const builtinSkills = useBuiltinSkillsStore()
     await waitFor(() => expect(builtinSkills.catalogConfirmed).toBe(true))
     await userEvent.click(screen.getByRole('textbox'))
-    await userEvent.paste('/Portrait now')
+    await userEvent.paste('/Review now')
     expect(composer.prompt.references).toMatchObject([
-      { name: 'Portrait', description: '' }
+      { name: 'review', description: 'Built-in review' }
     ])
+    const chip = screen.getByTestId('skill-reference')
+    expect(chip).toHaveTextContent('/review')
+    expect(chip).toHaveAccessibleDescription('Built-in review')
+  })
+
+  it('resolves a pasted case-variant skill to the winning built-in when built-in skills finish loading on local', async () => {
+    distribution.isCloud = false
+    let resolveBuiltins: (result: BuiltinSkillsListResult) => void = () => {}
+    vi.mocked(listBuiltinSkills).mockReturnValueOnce(
+      new Promise<BuiltinSkillsListResult>((settle) => {
+        resolveBuiltins = settle
+      })
+    )
+    const { composer, skills } = mount()
+    skills.packs = [pack('Review', 'User review')]
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('/Review now')
+    expect(composer.prompt.references).toMatchObject([
+      { name: 'Review', description: '' }
+    ])
+
+    resolveBuiltins({
+      status: 'ok',
+      skills: [{ name: 'review', description: 'Built-in review' }]
+    })
+    await waitFor(() =>
+      expect(composer.prompt.references).toMatchObject([
+        { name: 'review', description: 'Built-in review' }
+      ])
+    )
+    const chip = screen.getByTestId('skill-reference')
+    expect(chip).toHaveTextContent('/review')
+    expect(chip).toHaveAccessibleDescription('Built-in review')
+  })
+
+  it.for([
+    {
+      scenario: 'keeps the exact-name user pack over a case-variant built-in',
+      packs: [pack('Review', 'User review')],
+      expected: { name: 'Review', description: 'User review' }
+    },
+    {
+      scenario: 'does not match a case-variant built-in without an exact pack',
+      packs: [],
+      expected: { name: 'Review', description: '' }
+    }
+  ])('on cloud, pasting /Review $scenario', async ({ packs, expected }) => {
+    distribution.isCloud = true
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'ok',
+      skills: [{ name: 'review', description: 'Built-in review' }]
+    })
+    const { composer, skills } = mount()
+    skills.packs = packs
+    const builtinSkills = useBuiltinSkillsStore()
+    await waitFor(() => expect(builtinSkills.catalogConfirmed).toBe(true))
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('/Review now')
+    expect(composer.prompt.references).toMatchObject([expected])
   })
 
   it('keeps the copied description of a rich in-app paste over the catalog one', async () => {
