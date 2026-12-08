@@ -121,7 +121,7 @@ export async function pointsStore(
 export async function helpButtonCentre(comfyPage: ComfyPage, nodeId: NodeId) {
   const button = comfyPage.vueNodes
     .getNodeLocator(nodeId)
-    .locator('.kj-help-btn')
+    .getByRole('button', { name: 'Show help' })
   await expect(button).toBeVisible()
   const box = await button.boundingBox()
   if (!box) throw new Error('help button has no box')
