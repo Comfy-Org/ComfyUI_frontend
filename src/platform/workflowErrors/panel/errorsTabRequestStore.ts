@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 
-/**
- * Requests other surfaces make of the errors tab: reveal it, focus one node's
- * errors, or open the details of specific error groups. GraphView answers each
- * reveal; the errors tab consumes and clears the other requests.
- */
+/** Requests other surfaces make of the errors tab: reveal it (GraphView answers), focus one node's errors, or open error groups' details (the tab consumes and clears these). */
 export const useErrorsTabRequestStore = defineStore('errorsTabRequest', () => {
   const focusedNodeId = ref<string | null>(null)
   const detailsRequest = shallowRef<readonly string[] | null>(null)
