@@ -178,7 +178,9 @@ test.describe('Agent reply assets', { tag: '@cloud' }, () => {
     getAgentSocket
   }) => {
     await page.route('**/api/view?*', (route) => {
-      const filename = new URL(route.request().url()).searchParams.get('filename')
+      const filename = new URL(route.request().url()).searchParams.get(
+        'filename'
+      )
       if (filename === 'available.png') {
         return route.fulfill({
           contentType: 'image/png',
