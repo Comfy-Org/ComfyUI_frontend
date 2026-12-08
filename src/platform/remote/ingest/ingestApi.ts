@@ -61,8 +61,9 @@ function cancelOnProjectChange(
     })
 }
 
-export async function requestAuth() {
-  const project = currentProjectScope()
+/** `inSelectedProject: false` acts in the default project and ignores selection changes. */
+export async function requestAuth({ inSelectedProject = true } = {}) {
+  const project = inSelectedProject ? currentProjectScope() : undefined
   const headers = project ? { 'X-Comfy-Project-ID': project.projectId } : {}
   if (webSessionRequests()) {
     const send = await webSessionSend()
@@ -110,7 +111,8 @@ export function handleAxiosError(err: unknown, operation: string): never {
       undefined,
       operation,
       retryAfterSeconds(err.response?.headers['retry-after']),
-      details
+      details,
+      err.response?.data
     )
   }
   throw err

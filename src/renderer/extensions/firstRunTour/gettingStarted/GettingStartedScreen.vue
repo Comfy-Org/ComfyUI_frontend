@@ -47,7 +47,7 @@
                 v-if="tab.value === 'templates'"
                 class="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4"
               >
-                <template v-if="templatesStore.isLoaded">
+                <template v-if="showCards">
                   <GettingStartedTemplateCard
                     v-for="template in cards"
                     :key="template.name"
@@ -138,6 +138,7 @@ import { useFirstRunEntry } from './firstRunEntry'
 import type { TutorialCard } from './tutorialCards'
 import {
   CURATED_TEMPLATE_IDS,
+  FALLBACK_TEMPLATE_IDS,
   TUTORIAL_BADGE_ICON,
   resolveCuratedTemplates,
   tutorialCards
@@ -171,6 +172,7 @@ const { loadWorkflowTemplate, getTemplateThumbnailUrl, loadingTemplateId } =
 const activeTab = ref<TabValue>('templates')
 const failedTemplateId = ref<string | null>(null)
 const catalogFailed = ref(false)
+const resolvingCards = ref(false)
 
 const screenRef = useTemplateRef<HTMLElement>('screenRef')
 
@@ -179,15 +181,36 @@ const cards = computed(() =>
   resolveCuratedTemplates(templatesStore, CURATED_TEMPLATE_IDS.length)
 )
 
+const showCards = computed(
+  () =>
+    templatesStore.isLoaded && (cards.value.length > 0 || !resolvingCards.value)
+)
+
+async function resolveCards() {
+  resolvingCards.value = true
+  try {
+    await templatesStore.resolveTemplatesByName([
+      ...CURATED_TEMPLATE_IDS,
+      ...FALLBACK_TEMPLATE_IDS
+    ])
+    if (cards.value.length < CURATED_TEMPLATE_IDS.length)
+      await templatesStore.resolvePopularTemplates(CURATED_TEMPLATE_IDS.length)
+  } finally {
+    resolvingCards.value = false
+  }
+}
+
 async function loadCatalog() {
   catalogFailed.value = false
+  resolvingCards.value = true
   await templatesStore.loadWorkflowTemplates()
+  await resolveCards()
   catalogFailed.value = !templatesStore.isLoaded
 }
 
 // Nothing else loads the catalog on this path, so load it (and take focus) on open.
 onMounted(() => {
-  if (!templatesStore.isLoaded) void loadCatalog()
+  void (templatesStore.isLoaded ? resolveCards() : loadCatalog())
   void nextTick(() => {
     if (!dialogOpen.value) screenRef.value?.focus()
   })

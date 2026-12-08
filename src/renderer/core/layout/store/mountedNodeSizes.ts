@@ -29,6 +29,51 @@ interface MountedNodeSize {
   retire: () => void
 }
 
+interface MountWaiter {
+  ids: readonly NodeId[]
+  notify: () => void
+}
+
+const waiters = new WeakMap<object, Map<string | null, Set<MountWaiter>>>()
+
+function notifyMounted(graph: MountedGraph) {
+  const scope = mountedGraphScope(graph)
+  const waiting = waiters.get(graph.rootGraph)?.get(scope)
+  if (!waiting) return
+  const mounted = views.get(graph.rootGraph)?.get(scope)
+  for (const waiter of waiting) {
+    if (!waiter.ids.every((id) => mounted?.get(id)?.size)) continue
+    waiting.delete(waiter)
+    waiter.notify()
+  }
+}
+
+/**
+ * Runs `notify` once, when every node has reported the size it mounted at.
+ * Never runs if one of them is removed first.
+ */
+export function onceNodeSizesMounted(
+  graph: MountedGraph,
+  ids: readonly NodeId[],
+  notify: () => void
+) {
+  const scope = mountedGraphScope(graph)
+  let scopes = waiters.get(graph.rootGraph)
+  if (!scopes) waiters.set(graph.rootGraph, (scopes = new Map()))
+  let waiting = scopes.get(scope)
+  if (!waiting) scopes.set(scope, (waiting = new Set()))
+  waiting.add({ ids, notify })
+  notifyMounted(graph)
+}
+
+function forgetWaitersFor(graph: MountedGraph, id: NodeId) {
+  const waiting = waiters.get(graph.rootGraph)?.get(mountedGraphScope(graph))
+  if (!waiting) return
+  for (const waiter of waiting) {
+    if (waiter.ids.includes(id)) waiting.delete(waiter)
+  }
+}
+
 export function readMountedNodeSize(
   graph: MountedGraph,
   id: NodeId,
@@ -66,6 +111,7 @@ export function bindMountedNodeSize(
       view.collapsed = collapsed
       view.size = size
       revision.value++
+      notifyMounted(graph)
       return true
     },
     dispose() {
@@ -78,6 +124,7 @@ export function bindMountedNodeSize(
 }
 
 export function retireMountedNodeSize(graph: MountedGraph, id: NodeId) {
+  forgetWaitersFor(graph, id)
   const nodes = views.get(graph.rootGraph)?.get(mountedGraphScope(graph))
   const view = nodes?.get(id)
   if (view && nodes?.delete(id)) {
@@ -87,9 +134,11 @@ export function retireMountedNodeSize(graph: MountedGraph, id: NodeId) {
 }
 
 export function retireMountedGraphSizes(graph: MountedGraph) {
+  const scope = mountedGraphScope(graph)
+  if (graph.isRootGraph) waiters.delete(graph.rootGraph)
+  else waiters.get(graph.rootGraph)?.delete(scope)
   const graphs = views.get(graph.rootGraph)
   if (!graphs) return
-  const scope = mountedGraphScope(graph)
   const groups = graph.isRootGraph ? [...graphs.values()] : [graphs.get(scope)]
   if (graph.isRootGraph) views.delete(graph.rootGraph)
   else graphs.delete(scope)

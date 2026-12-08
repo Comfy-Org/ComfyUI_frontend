@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, watchEffect } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -10,6 +10,10 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import type {
@@ -18,6 +22,13 @@ import type {
 } from '@/types/treeExplorerTypes'
 import { flattenTree } from '@/utils/treeUtil'
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 
 beforeEach(() => {
   useSettingStore().settingValues['Comfy.Workflow.WorkflowTabsPosition'] =
@@ -283,5 +294,79 @@ describe('BaseWorkflowsSidebarTab', () => {
       workflow,
       { initiator: 'user' }
     )
+  })
+
+  describe('copy to project', () => {
+    async function menuFor(workflow: ComfyWorkflow) {
+      Object.assign(useWorkflowStore(), { workflows: [workflow] })
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'source')
+      await nextTick()
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      const contextMenuItems = leafNode.contextMenuItems
+      assert(typeof contextMenuItems === 'function')
+      return contextMenuItems(
+        fromPartial<RenderedTreeExplorerNode<ComfyWorkflow>>(leafNode)
+      )
+    }
+
+    const savedWorkflow = ({ isTemporary = false, isModified = false } = {}) =>
+      fromPartial<ComfyWorkflow>({
+        path: 'workflows/source.json',
+        key: 'source.json',
+        filename: 'source',
+        isModified,
+        isPersisted: true,
+        isTemporary,
+        suffix: 'json',
+        directory: 'workflows'
+      })
+
+    beforeEach(async () => {
+      distribution.isCloud = true
+      vi.mocked(projectsApi.list).mockResolvedValue(
+        structuredClone(listProjectsByRole.owner)
+      )
+      await useProjectsStore().load()
+    })
+
+    afterEach(() => {
+      distribution.isCloud = false
+    })
+
+    it('opens the copy dialog for a saved workflow on Cloud', async () => {
+      const item = (await menuFor(savedWorkflow())).find(
+        ({ label }) => label === 'projects.copy.menuItem'
+      )
+      assert.exists(item)
+      await item.command?.({ originalEvent: new Event('click'), item })
+
+      expect(useDialogStore().showDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: 'copy-to-project',
+          props: { workflowName: 'source', mirrorName: 'source' }
+        })
+      )
+    })
+
+    it.for([
+      { case: 'off Cloud', cloud: false, state: {} },
+      { case: 'for a new workflow', cloud: true, state: { isTemporary: true } },
+      {
+        case: 'while it has unsaved edits',
+        cloud: true,
+        state: { isModified: true }
+      }
+    ])('is not offered $case', async ({ cloud, state }) => {
+      distribution.isCloud = cloud
+      const labels = (await menuFor(savedWorkflow(state))).map(
+        ({ label }) => label
+      )
+
+      expect(labels).not.toContain('projects.copy.menuItem')
+    })
   })
 })

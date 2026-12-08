@@ -24,6 +24,7 @@ export function resolveCuratedTemplates<T extends TemplateInfo>(
   store: {
     getTemplateByName: (name: string) => T | undefined
     enhancedTemplates: T[]
+    catalogTemplateList?: T[]
   },
   count: number
 ): T[] {
@@ -36,7 +37,8 @@ export function resolveCuratedTemplates<T extends TemplateInfo>(
       [
         ...resolve(CURATED_TEMPLATE_IDS),
         ...resolve(FALLBACK_TEMPLATE_IDS),
-        ...store.enhancedTemplates
+        ...store.enhancedTemplates,
+        ...(store.catalogTemplateList ?? [])
       ],
       (template) => template.name
     ),

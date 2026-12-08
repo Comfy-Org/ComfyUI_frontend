@@ -158,7 +158,7 @@ vi.mock<unknown>(import('@/composables/graph/useSubgraphOperations'), () => ({
 
 let mockWorkflowStore: ReturnType<typeof useWorkflowStore>
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 

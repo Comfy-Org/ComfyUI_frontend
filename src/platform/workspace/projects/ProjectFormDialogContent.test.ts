@@ -6,8 +6,7 @@ import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   frozenProject,
@@ -16,12 +15,12 @@ import {
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogStore } from '@/stores/dialogStore'
 
-vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 vi.mock(
@@ -72,8 +71,9 @@ function refuse(
   )
 }
 
-beforeEach(() => {
-  vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+beforeEach(async () => {
+  await useProjectsStore().load()
+  vi.mocked(projectsApi.list).mockClear()
   Object.assign(useCurrentUser(), {
     userDisplayName: computed(() => 'Alice C'),
     userEmail: computed(() => 'alice@example.com'),
