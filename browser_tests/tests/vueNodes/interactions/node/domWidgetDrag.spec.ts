@@ -26,6 +26,11 @@ test.describe(
           }
         )
         handleWidget.onPointerDown = () => true
+        const { canvas } = window.app!
+        handle.addEventListener('pointerdown', (e) =>
+          canvas.processMouseDown(e)
+        )
+        handle.addEventListener('pointerup', (e) => canvas.processMouseUp(e))
 
         const textarea = document.createElement('textarea')
         textarea.setAttribute('aria-label', 'notes')
@@ -54,7 +59,7 @@ test.describe(
       return [(after[0] - before[0]) * scale, (after[1] - before[1]) * scale]
     }
 
-    test('a DOM widget with onPointerDown drags its node', async ({
+    test('a DOM widget with onPointerDown that forwards to the canvas drags its node', async ({
       comfyPage
     }) => {
       const [dx, dy] = await dragNodeFromWidget(comfyPage, 'drag-handle')

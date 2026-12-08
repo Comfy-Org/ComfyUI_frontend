@@ -1407,4 +1407,169 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(posOf(a)).toEqual([20, 40])
     })
   })
+
+  describe('press an extension forwards from DOM over a node', () => {
+    /** Right of node A, outside its bounds. */
+    const PAST_A: Point = [125, 70]
+
+    function forwardingNodeElement() {
+      const nodeElement = document.createElement('div')
+      const widgetElement = document.createElement('div')
+      nodeElement.append(widgetElement)
+      document.body.append(nodeElement)
+      onTestFinished(() => nodeElement.remove())
+
+      const reachedNode: string[] = []
+      for (const type of ['pointerdown', 'pointerup', 'contextmenu'])
+        nodeElement.addEventListener(type, () => reachedNode.push(type))
+      widgetElement.addEventListener('pointerdown', (e) =>
+        canvas.processMouseDown(e)
+      )
+      widgetElement.addEventListener('contextmenu', (e) =>
+        canvas.processMouseDown(e)
+      )
+      widgetElement.addEventListener('pointerup', (e) =>
+        canvas.processMouseUp(e)
+      )
+      canvas.visible_nodes = [...graph.nodes]
+      return { widgetElement, reachedNode }
+    }
+
+    it.for([
+      {
+        press: 'Vue nodes primary',
+        vueNodesMode: true,
+        button: 0,
+        buttons: 1,
+        canvasHoldsPress: false,
+        reachedNode: ['pointerdown', 'pointerup'],
+        selected: []
+      },
+      {
+        press: 'Vue nodes middle',
+        vueNodesMode: true,
+        button: 1,
+        buttons: 4,
+        canvasHoldsPress: true,
+        reachedNode: [],
+        selected: []
+      },
+      {
+        press: 'classic primary',
+        vueNodesMode: false,
+        button: 0,
+        buttons: 1,
+        canvasHoldsPress: true,
+        reachedNode: [],
+        selected: ['A']
+      }
+    ])(
+      '$press: the canvas holds the press: $canvasHoldsPress',
+      ({
+        vueNodesMode,
+        button,
+        buttons,
+        canvasHoldsPress,
+        reachedNode,
+        selected
+      }) => {
+        LiteGraph.vueNodesMode = vueNodesMode
+        const onMouseDown = vi.fn()
+        canvas.onMouseDown = onMouseDown
+        const forwarding = forwardingNodeElement()
+        const options = { bubbles: true, cancelable: true, button }
+        const press = pointerEvent('pointerdown', ...A_BODY, {
+          ...options,
+          buttons
+        })
+
+        forwarding.widgetElement.dispatchEvent(press)
+        expect(canvas.pointer.isDown).toBe(canvasHoldsPress)
+        expect(canvas.canvas.hasPointerCapture(1)).toBe(canvasHoldsPress)
+        expect(press.defaultPrevented).toBe(true)
+        expect(onMouseDown).toHaveBeenCalledOnce()
+        forwarding.widgetElement.dispatchEvent(
+          pointerEvent('pointerup', ...A_BODY, options)
+        )
+
+        expect(forwarding.reachedNode).toEqual(reachedNode)
+        expect(selectedTitles(canvas)).toEqual(selected)
+      }
+    )
+
+    it('Vue nodes: the release of a declined press reaches the node off its bounds', () => {
+      LiteGraph.vueNodesMode = true
+      const forwarding = forwardingNodeElement()
+
+      forwarding.widgetElement.dispatchEvent(
+        pointerEvent('pointerdown', ...A_BODY, { bubbles: true, buttons: 1 })
+      )
+      forwarding.widgetElement.dispatchEvent(
+        pointerEvent('pointerup', ...PAST_A, { bubbles: true })
+      )
+
+      expect(forwarding.reachedNode).toEqual(['pointerdown', 'pointerup'])
+    })
+
+    it('Vue nodes: a hover after a declined drag is not reported as dragging', () => {
+      LiteGraph.vueNodesMode = true
+      gesture.drag(A_BODY, FAR)
+      const hover = pointerEvent('pointermove', ...EMPTY, { buttons: 0 })
+
+      canvas.processMouseMove(hover)
+
+      expect(hover.dragging).toBe(false)
+    })
+
+    it('Vue nodes: a release the canvas holds no press for still reaches the node capturing input', () => {
+      LiteGraph.vueNodesMode = true
+      canvas.node_capturing_input = a
+
+      gesture.release(EMPTY)
+
+      expect(callbackArgs.get('node.onMouseUp')).toHaveLength(1)
+    })
+
+    it('classic: a release the canvas holds no press for is still stopped', () => {
+      const forwarding = forwardingNodeElement()
+
+      forwarding.widgetElement.dispatchEvent(
+        pointerEvent('pointerup', ...PAST_A, { bubbles: true })
+      )
+
+      expect(forwarding.reachedNode).toEqual([])
+    })
+
+    it('Vue nodes: a press the canvas takes keeps its release over a node', () => {
+      LiteGraph.vueNodesMode = true
+      const forwarding = forwardingNodeElement()
+
+      forwarding.widgetElement.dispatchEvent(
+        pointerEvent('pointerdown', ...EMPTY, { bubbles: true, buttons: 1 })
+      )
+      forwarding.widgetElement.dispatchEvent(
+        pointerEvent('pointerup', ...A_BODY, { bubbles: true })
+      )
+
+      expect(forwarding.reachedNode).toEqual([])
+      expect(canvas.pointer.isDown).toBe(false)
+    })
+
+    it('Vue nodes contextmenu forward still selects the node and stops there', () => {
+      LiteGraph.vueNodesMode = true
+      const forwarding = forwardingNodeElement()
+
+      forwarding.widgetElement.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          button: 2,
+          clientX: A_BODY[0],
+          clientY: A_BODY[1]
+        })
+      )
+
+      expect(forwarding.reachedNode).toEqual([])
+      expect(selectedTitles(canvas)).toEqual(['A'])
+    })
+  })
 })
