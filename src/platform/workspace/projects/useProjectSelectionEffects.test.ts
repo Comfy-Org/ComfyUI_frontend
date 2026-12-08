@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
+import type { EffectScope } from 'vue'
+
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
+
+describe('useProjectSelectionEffects', () => {
+  let scope: EffectScope
+
+  beforeEach(async () => {
+    setSelectedProjectId(undefined)
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    vi.spyOn(api, 'reconnectSocket').mockResolvedValue(undefined)
+    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
+    vi.spyOn(useAssetsStore(), 'invalidateAll').mockResolvedValue(undefined)
+    vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
+
+    await useProjectsStore().load()
+    scope = effectScope()
+    scope.run(() => useProjectSelectionEffects())
+  })
+
+  afterEach(() => {
+    scope.stop()
+  })
+
+  it('reloads workflows, assets, and queue and reconnects the socket on select() without any switcher mounted', async () => {
+    useProjectsStore().select('proj-studio')
+    await nextTick()
+
+    expect(api.reconnectSocket).toHaveBeenCalledOnce()
+    expect(useWorkflowStore().syncWorkflows).toHaveBeenCalledOnce()
+    expect(useAssetsStore().invalidateAll).toHaveBeenCalledOnce()
+    expect(useQueueStore().update).toHaveBeenCalledOnce()
+  })
+
+  it('does not reload project lists when the workspace itself switches', async () => {
+    useProjectsStore().select('proj-studio')
+    await nextTick()
+    vi.mocked(api.reconnectSocket).mockClear()
+    vi.mocked(useWorkflowStore().syncWorkflows).mockClear()
+    vi.mocked(useAssetsStore().invalidateAll).mockClear()
+    vi.mocked(useQueueStore().update).mockClear()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
+    await nextTick()
+
+    expect(api.reconnectSocket).not.toHaveBeenCalled()
+    expect(useWorkflowStore().syncWorkflows).not.toHaveBeenCalled()
+    expect(useAssetsStore().invalidateAll).not.toHaveBeenCalled()
+    expect(useQueueStore().update).not.toHaveBeenCalled()
+  })
+})

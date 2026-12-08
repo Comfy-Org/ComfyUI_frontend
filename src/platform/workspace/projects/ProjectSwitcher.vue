@@ -53,15 +53,12 @@ import { isCloud } from '@/platform/distribution/types'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
-import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
-
-useProjectSelectionEffects()
 
 const isOpen = ref(false)
 const menu = useTemplateRef('menu')
