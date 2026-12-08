@@ -1,6 +1,7 @@
 <template>
   <div
     v-if="handles.length"
+    ref="overlay"
     class="pointer-events-none absolute inset-0 z-2 overflow-hidden"
   >
     <div
@@ -11,22 +12,22 @@
       :data-handle="handle.id"
       :aria-label="t(handle.i18nKey)"
       :class="
-        cn(
-          'group pointer-events-auto absolute flex size-4 -translate-1/2 touch-none items-center justify-center',
-          handle.cursorClass
-        )
+        cn('group pointer-events-auto absolute touch-none', handle.cursorClass)
       "
-      :style="{ left: `${handle.left}px`, top: `${handle.top}px` }"
+      :style="handle.hitAreaStyle"
       @pointerdown="startDrag($event, handle)"
+      @contextmenu="passToElementBeneath"
       @wheel="forwardEventToCanvas"
     >
       <span
+        data-testid="selection-resize-handle-mark"
         :class="
           cn(
-            'rounded-full bg-smoke-400 shadow-sm ring-1 ring-background transition-transform group-hover:scale-125',
+            'absolute -translate-1/2 rounded-full bg-smoke-400 opacity-0 shadow-sm ring-1 ring-background transition-opacity group-hover:opacity-100',
             handle.markClass
           )
         "
+        :style="handle.markStyle"
       />
     </div>
   </div>
@@ -35,12 +36,21 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import { isEqual } from 'es-toolkit'
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  shallowRef,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
-import { resizeHandlesFor } from '@/components/graph/selectionResize/selectionResizeHandles'
+import {
+  hitAreaOf,
+  resizeHandlesFor
+} from '@/components/graph/selectionResize/selectionResizeHandles'
 import type { ResizeHandle } from '@/components/graph/selectionResize/selectionResizeHandles'
 import {
   resizableSelection,
@@ -58,9 +68,15 @@ const canvasStore = useCanvasStore()
 const { forwardEventToCanvas } = useCanvasInteractions()
 const session = useSelectionResizeSession()
 
-const frame = shallowRef<Bounds | null>(null)
+const overlay = useTemplateRef<HTMLElement>('overlay')
 
-function selectionFrame(canvas: LGraphCanvas): Bounds | null {
+interface SelectionFrame extends Bounds {
+  padding: number
+}
+
+const frame = shallowRef<SelectionFrame | null>(null)
+
+function selectionFrame(canvas: LGraphCanvas): SelectionFrame | null {
   const movingNodes =
     !session.isResizing.value &&
     (canvas.isDragging || layoutStore.isDraggingVueNodes.value)
@@ -70,7 +86,13 @@ function selectionFrame(canvas: LGraphCanvas): Bounds | null {
   const [x, y, width, height] = bounds
   const [left, top] = canvas.ds.convertOffsetToCanvas([x, y])
   const { scale } = canvas.ds
-  return { x: left, y: top, width: width * scale, height: height * scale }
+  return {
+    x: left,
+    y: top,
+    width: width * scale,
+    height: height * scale,
+    padding: SELECTION_BOUNDS_PADDING * scale
+  }
 }
 
 watch(
@@ -91,12 +113,31 @@ watch(
 const handles = computed(() => {
   const box = frame.value
   if (!box) return []
-  return resizeHandlesFor(box).map((handle) => ({
-    ...handle,
-    left: box.x + box.width * handle.across,
-    top: box.y + box.height * handle.down
-  }))
+  return resizeHandlesFor(box).map((handle) => {
+    const { anchor, width, height } = hitAreaOf(handle, box.padding)
+    return {
+      ...handle,
+      hitAreaStyle: {
+        left: `${box.x + box.width * handle.across - anchor.x}px`,
+        top: `${box.y + box.height * handle.down - anchor.y}px`,
+        width: `${width}px`,
+        height: `${height}px`
+      },
+      markStyle: { left: `${anchor.x}px`, top: `${anchor.y}px` }
+    }
+  })
 })
+
+function passToElementBeneath(event: MouseEvent) {
+  const beneath = document
+    .elementsFromPoint(event.clientX, event.clientY)
+    .find((element) => !overlay.value?.contains(element))
+  if (!beneath) return
+  event.stopPropagation()
+  const EventType = event instanceof PointerEvent ? PointerEvent : MouseEvent
+  if (!beneath.dispatchEvent(new EventType(event.type, event)))
+    event.preventDefault()
+}
 
 let dragListeners: AbortController | undefined
 
@@ -114,7 +155,7 @@ watch(
 )
 
 function startDrag(event: PointerEvent, handle: ResizeHandle) {
-  if (event.button !== 0) return forwardEventToCanvas(event)
+  if (event.button !== 0) return passToElementBeneath(event)
   const { canvas } = canvasStore
   if (!canvas || !session.start(handle.edges)) return
   event.preventDefault()

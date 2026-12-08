@@ -4,6 +4,8 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { SelectionResizeHandles } from '@e2e/fixtures/components/SelectionResizeHandles'
 
+const SELECTION_PADDING = 10
+
 test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('default', {
@@ -45,6 +47,22 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
             comfyPage.nodeOps.getSelectedGraphNodesCount()
           ).resolves.toBe(3)
           await expect(handles.all).toHaveCount(8)
+        })
+
+        await test.step('Hover the right edge of the selection box', async () => {
+          await expect(
+            handles.markOf(handles.right),
+            'handles stay hidden until hovered'
+          ).toHaveCSS('opacity', '0')
+
+          await handles.right.hover()
+
+          await expect(handles.right).toHaveCSS('cursor', 'ew-resize')
+          await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
+          await expect(
+            handles.markOf(handles.bottomRight),
+            'only the hovered handle is revealed'
+          ).toHaveCSS('opacity', '0')
         })
 
         await test.step('Drag the right handle outward', async () => {
@@ -141,6 +159,33 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
     })
   })
 
+  test('keeps the dragged handle revealed when the pointer outruns it', async ({
+    comfyPage,
+    comfyMouse
+  }) => {
+    const handles = new SelectionResizeHandles(comfyPage.page)
+    await comfyPage.nodeOps.selectNodes([
+      'CLIP Text Encode (Prompt)',
+      'KSampler'
+    ])
+    await expect(handles.all).toHaveCount(8)
+    const start = await handles.centerOf(handles.right)
+    const pointer = { x: start.x - 700, y: start.y + 120 }
+
+    await comfyMouse.move(start)
+    await comfyMouse.drag(pointer)
+
+    await expect
+      .poll(
+        async () => (await handles.centerOf(handles.right)).x - pointer.x,
+        'the nodes stop at their minimum width, short of the pointer'
+      )
+      .toBeGreaterThan(100)
+    await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
+    await comfyMouse.drop()
+    await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '0')
+  })
+
   test('pinning a selected node hides the handles until it is unpinned', async ({
     comfyPage
   }) => {
@@ -160,6 +205,11 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
       await expect(handles.all).toHaveCount(8)
     })
 
+    await test.step('Hover the right edge of the selection box', async () => {
+      await handles.right.hover()
+      await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
+    })
+
     await test.step('Press P to pin the selected nodes', async () => {
       await comfyPage.keyboard.press('KeyP')
       await expect(sampler).toBePinned()
@@ -171,5 +221,90 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
       await expect(sampler).not.toBePinned()
       await expect(handles.all).toHaveCount(8)
     })
+
+    await test.step('Hover the right edge again', async () => {
+      await handles.right.hover()
+      await expect(handles.markOf(handles.right)).toHaveCSS('opacity', '1')
+    })
   })
 })
+
+test.describe(
+  'Selection resize handle hit areas',
+  { tag: ['@canvas', '@node'] },
+  () => {
+    test(
+      'leaves a selected node title under the top handle clickable when zoomed out',
+      { tag: '@vue-nodes' },
+      async ({ comfyPage, comfyMouse }) => {
+        await comfyPage.workflow.loadWorkflow('default', {
+          workflow: { extra: { ds: { scale: 0.5, offset: [40, 60] } } }
+        })
+        const handles = new SelectionResizeHandles(comfyPage.page)
+        await comfyPage.vueNodes.selectNodes(['3', '8'])
+        await expect(handles.all).toHaveCount(8)
+        const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+        const title = await sampler.header.boundingBox()
+        if (!title) throw new Error('KSampler title should have layout')
+        const titleEdge = {
+          x: (await handles.centerOf(handles.top)).x,
+          y: title.y + 2
+        }
+
+        await test.step('Right-click the top edge of the KSampler title', async () => {
+          await comfyMouse.click(titleEdge.x, titleEdge.y, { button: 'right' })
+          await expect(comfyPage.contextMenu.menuItem('Rename')).toBeVisible()
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(comfyPage.contextMenu.menuItem('Rename')).toBeHidden()
+        })
+
+        await test.step('Click the same spot', async () => {
+          await comfyMouse.click(titleEdge.x, titleEdge.y)
+          await expect
+            .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+            .toEqual(['3'])
+        })
+      }
+    )
+
+    for (const { renderer, tag, nodeMenuItem } of [
+      { renderer: 'classic', tag: [], nodeMenuItem: 'Properties Panel' },
+      { renderer: 'Vue', tag: ['@vue-nodes'], nodeMenuItem: 'Rename' }
+    ]) {
+      test(
+        `a right-click on a handle reaches the node under it in the ${renderer} renderer`,
+        { tag },
+        async ({ comfyPage, comfyMouse }) => {
+          const clipTop = 186
+          const clipRight = 413 + 425
+          await comfyPage.workflow.loadWorkflow('default', {
+            nodes: {
+              '3': {
+                pos: [
+                  clipRight + SELECTION_PADDING,
+                  clipTop - SELECTION_PADDING
+                ]
+              }
+            },
+            workflow: { extra: { ds: { scale: 0.75, offset: [40, 60] } } }
+          })
+          const handles = new SelectionResizeHandles(comfyPage.page)
+          await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
+          await expect(handles.all).toHaveCount(8)
+          const corner = await handles.centerOf(handles.topRight)
+
+          await comfyMouse.click(corner.x + 5, corner.y + 5, {
+            button: 'right'
+          })
+
+          await expect(
+            comfyPage.contextMenu.menuItem(nodeMenuItem)
+          ).toBeVisible()
+          await expect
+            .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+            .toEqual(['3'])
+        }
+      )
+    }
+  }
+)

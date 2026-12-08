@@ -192,7 +192,8 @@ export const TestIds = {
     progressFill: 'node-progress-fill'
   },
   selectionResize: {
-    handle: 'selection-resize-handle'
+    handle: 'selection-resize-handle',
+    mark: 'selection-resize-handle-mark'
   },
   selectionToolbox: {
     root: 'selection-toolbox',

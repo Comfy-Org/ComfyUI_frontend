@@ -1,5 +1,5 @@
 import type { SelectionHandle } from '@comfyorg/graph-model/arrange/selectionResize'
-import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
+import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
 
 export interface ResizeHandle {
   id: string
@@ -102,4 +102,35 @@ function fitsFrame({ edges }: ResizeHandle, { width, height }: Size2D) {
 /** The handles a selection frame of this on-screen size has room for: none when it is tiny, corners only when a side is short. */
 export function resizeHandlesFor(frame: Size2D): ResizeHandle[] {
   return RESIZE_HANDLES.filter((handle) => fitsFrame(handle, frame))
+}
+
+const HIT_REACH = 8
+
+function reachAlong(
+  edge: SelectionHandle['x'],
+  inward: number
+): { before: number; after: number } {
+  return {
+    before: edge === 'end' ? inward : HIT_REACH,
+    after: edge === 'start' ? inward : HIT_REACH
+  }
+}
+
+interface HandleHitArea extends Size2D {
+  anchor: Point2D
+}
+
+/** A handle's hit area around `anchor`, its point on the frame edge. It reaches into the frame no further than the on-screen `padding` between the frame and the nodes inside it. */
+export function hitAreaOf(
+  { edges }: ResizeHandle,
+  padding: number
+): HandleHitArea {
+  const inward = Math.min(HIT_REACH, padding)
+  const x = reachAlong(edges.x, inward)
+  const y = reachAlong(edges.y, inward)
+  return {
+    anchor: { x: x.before, y: y.before },
+    width: x.before + x.after,
+    height: y.before + y.after
+  }
 }
