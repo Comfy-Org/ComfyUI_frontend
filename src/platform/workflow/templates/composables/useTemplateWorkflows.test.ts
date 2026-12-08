@@ -848,6 +848,40 @@ describe('useTemplateWorkflows', () => {
       ).toHaveBeenCalledWith(['template1'])
     })
 
+    it('releases the load when the static graph stalls after a catalog error', async () => {
+      const { loader } = mountTemplateWorkflows()
+      mockWorkflowTemplatesStore.isLoaded = true
+      Object.assign(mockWorkflowTemplatesStore, {
+        enhancedTemplates: [catalogTemplate(catalogGraph)]
+      })
+      const timeouts: AbortController[] = []
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+        const timeout = new AbortController()
+        timeouts.push(timeout)
+        return timeout.signal
+      })
+      vi.mocked(fetch)
+        .mockImplementationOnce(async () => new Response('', { status: 403 }))
+        .mockImplementation(
+          (_input, init) =>
+            new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () =>
+                reject(init.signal?.reason)
+              )
+            })
+        )
+
+      let result: string | undefined
+      void loader
+        .loadWorkflowTemplate('template1', 'default')
+        .then((value) => (result = value))
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+      for (const timeout of timeouts) timeout.abort()
+      await settleMicrotasks()
+
+      expect(result).toBe('not-started')
+    })
+
     it('tries the static graph once when the catalog takes too long', async () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
