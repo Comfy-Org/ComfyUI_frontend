@@ -355,6 +355,37 @@ describe('folding pack math nodes into Math Expression', () => {
     }
   )
 
+  it('converts each node on its own when the next one reads it more than once', () => {
+    const graph = new LGraph()
+    const cubes = ['first', 'second', 'third'].reduce<LGraphNode>(
+      (previous) =>
+        mathNode(graph, 'CM_IntUnaryOperation', { a: previous }, 'Cube'),
+      source(graph, 'X', 'INT')
+    )
+    sink(graph, cubes)
+
+    const { applied } = convertAll(graph)
+
+    expect(applied).toEqual([true, true, true])
+    expect(expressions(graph)).toEqual([
+      {
+        expression: 'a * a * a',
+        values: { 'values.a': 'X' },
+        linkedOutputs: ['INT']
+      },
+      {
+        expression: 'a * a * a',
+        values: { 'values.a': 'Math Expression' },
+        linkedOutputs: ['INT']
+      },
+      {
+        expression: 'a * a * a',
+        values: { 'values.a': 'Math Expression' },
+        linkedOutputs: ['INT']
+      }
+    ])
+  })
+
   it('keeps a node with an operation Math Expression lacks, reports it, and reads it as an input', () => {
     const graph = new LGraph()
     const x = source(graph, 'X', 'INT')
