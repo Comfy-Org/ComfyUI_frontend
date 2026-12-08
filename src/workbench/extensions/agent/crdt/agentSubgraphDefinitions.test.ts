@@ -5,7 +5,7 @@ import {
   OPAQUE_WIDGETS_KEY,
   WIDGET_FORM_KEY
 } from '@comfyorg/comfy-multi-player'
-import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import type { WidgetCatalog, WorkflowNode } from '@comfyorg/comfy-multi-player'
 import { assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
@@ -639,8 +639,9 @@ describe('docRoutesInteriorThroughHost', () => {
       nodes: [interiorNode(1), interiorNode(2)],
       links: [interiorLink(5, 1, 2)]
     })
-    const hosts = Array.from({ length: hostCount }, (_, index) =>
-      interiorNode(10 + index, definition.id)
+    const hosts: WorkflowNode[] = Array.from(
+      { length: hostCount },
+      (_, index) => ({ id: 10 + index, type: definition.id })
     )
     const doc = mint(
       { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
