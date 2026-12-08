@@ -202,7 +202,7 @@ function onMenuCloseAutoFocus(event: Event): void {
           >
             {{ t('agent.historyRecent') }}
           </h3>
-          <div class="flex flex-col">
+          <div class="flex flex-col gap-0.5">
             <ChatHistoryRow
               v-for="item in groups.recent"
               :key="item.session.id"
