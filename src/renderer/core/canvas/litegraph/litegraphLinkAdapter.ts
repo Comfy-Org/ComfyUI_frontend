@@ -20,6 +20,7 @@ import {
   LinkMarkerShape,
   LinkRenderType
 } from '@comfyorg/graph-model/globalEnums'
+import { DroopyRopes } from '@/renderer/core/canvas/droopyRopes'
 import { CanvasPathRenderer } from '@/renderer/core/canvas/pathRenderer'
 import type {
   ArrowShape,
@@ -51,10 +52,14 @@ export interface LinkRenderContext {
 
   // Pattern for disabled links (optional)
   disabledPattern?: CanvasPattern | null
+
+  /** Areas droopy links rest on instead of passing through */
+  ropeObstacles?: readonly Bounds[]
 }
 
 export class LitegraphLinkAdapter {
   private readonly pathRenderer = new CanvasPathRenderer()
+  private readonly ropes = new DroopyRopes()
   private readonly pathContexts = new WeakMap<
     LinkRenderContext,
     PathRenderContext
@@ -156,6 +161,8 @@ export class LitegraphLinkAdapter {
         return 'linear'
       case LinkRenderType.STRAIGHT_LINK:
         return 'straight'
+      case LinkRenderType.DROOPY_LINK:
+        return 'droopy'
       case LinkRenderType.SPLINE_LINK:
       default:
         return 'spline'
@@ -254,7 +261,16 @@ export class LitegraphLinkAdapter {
       disabled: extras.disabled || false
     }
 
-    if (context.renderMode === LinkRenderType.SPLINE_LINK) {
+    if (context.renderMode === LinkRenderType.DROOPY_LINK) {
+      const ropeKey = `${link?.id ?? 'dragging'}:${extras.reroute?.id ?? 'end'}`
+      linkData.ropePoints = this.ropes.pointsFor(
+        ropeKey,
+        linkData.startPoint,
+        linkData.endPoint,
+        litegraph().getTime(),
+        context.ropeObstacles
+      )
+    } else if (context.renderMode === LinkRenderType.SPLINE_LINK) {
       const hasStartCtrl = !!extras.startControl
       const hasEndCtrl = !!extras.endControl
 
@@ -359,6 +375,11 @@ export class LitegraphLinkAdapter {
     }
   }
 
+  /** Whether any droopy link is still swinging and needs another frame. */
+  hasSwingingRopes(): boolean {
+    return this.ropes.isSwinging()
+  }
+
   renderDraggingLink(
     ctx: CanvasRenderingContext2D,
     from: Readonly<Point>,
@@ -402,17 +423,16 @@ export class LitegraphLinkAdapter {
     let minY = Math.min(startPos[1], endPos[1])
     let maxY = Math.max(startPos[1], endPos[1])
 
-    // Include control points if they exist (for spline links)
-    if (linkData.controlPoints) {
-      for (const cp of linkData.controlPoints) {
-        minX = Math.min(minX, cp.x)
-        maxX = Math.max(maxX, cp.x)
-        minY = Math.min(minY, cp.y)
-        maxY = Math.max(maxY, cp.y)
-      }
+    for (const cp of [
+      ...(linkData.controlPoints ?? []),
+      ...(linkData.ropePoints ?? [])
+    ]) {
+      minX = Math.min(minX, cp.x)
+      maxX = Math.max(maxX, cp.x)
+      minY = Math.min(minY, cp.y)
+      maxY = Math.max(maxY, cp.y)
     }
 
-    // Add padding for line width and hit tolerance
     const padding = 20
 
     return {

@@ -27,6 +27,7 @@ LiteGraphGlobal {
   ],
   "DEFAULT_SHADOW_COLOR": "rgba(0,0,0,0.5)",
   "DOWN": 2,
+  "DROOPY_LINK": 3,
   "DragAndScale": [Function],
   "EVENT": -1,
   "EVENT_LINK_COLOR": "#A86",

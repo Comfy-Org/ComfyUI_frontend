@@ -194,6 +194,7 @@
       "Straight": "Straight",
       "Linear": "Linear",
       "Spline": "Spline",
+      "Droopy": "Droopy",
       "Hidden": "Hidden"
     }
   },

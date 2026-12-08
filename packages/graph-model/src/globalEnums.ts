@@ -60,7 +60,9 @@ export enum LinkRenderType {
   /** 90° angles, clean and box-like */
   LINEAR_LINK = 1,
   /** Smooth curved links - default */
-  SPLINE_LINK = 2
+  SPLINE_LINK = 2,
+  /** Ropes that sag under gravity and swing when their ends move */
+  DROOPY_LINK = 3
 }
 
 /** The marker in the middle of a link */

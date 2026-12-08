@@ -1,7 +1,7 @@
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 export type Direction = 'left' | 'right' | 'up' | 'down' | 'none'
-export type RenderMode = 'spline' | 'straight' | 'linear'
+export type RenderMode = 'spline' | 'straight' | 'linear' | 'droopy'
 export type ArrowShape = 'triangle' | 'circle' | 'square'
 
 export interface LinkRenderData {
@@ -13,6 +13,8 @@ export interface LinkRenderData {
   color?: string
   type?: string
   controlPoints?: Point[]
+  /** Points the link passes through in droopy mode */
+  ropePoints?: Point[]
   flow?: boolean
   disabled?: boolean
   // Optional multi-segment support
@@ -182,6 +184,15 @@ function pointOnCurve(
   }
 }
 
+function pointAlong(points: Point[], t: number): Point {
+  const position = Math.min(Math.max(t, 0), 1) * (points.length - 1)
+  const index = Math.min(Math.floor(position), points.length - 2)
+  const a = points[index]
+  const b = points[index + 1]
+  const f = position - index
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }
+}
+
 function sampleCurve(start: Point, controls: Point[], end: Point): Point[] {
   return Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) =>
     pointOnCurve(start, controls, end, i / CURVE_SAMPLES)
@@ -306,8 +317,9 @@ export class CanvasPathRenderer {
     const start = link.startPoint
     const end = link.endPoint
 
-    // Build the path based on render mode
-    if (context.style.mode === 'linear') {
+    if (link.ropePoints) {
+      this.buildRopePath(path, link.ropePoints)
+    } else if (context.style.mode === 'linear') {
       this.buildPolylinePath(
         path,
         this.linearPoints(start, end, link.startDirection, link.endDirection)
@@ -367,7 +379,24 @@ export class CanvasPathRenderer {
     for (const point of rest) path.lineTo(point.x, point.y)
   }
 
+  private buildRopePath(path: Path2D, points: Point[]): void {
+    const [first, ...rest] = points
+    const last = rest.pop()
+    path.moveTo(first.x, first.y)
+    for (const [i, point] of rest.entries()) {
+      const next = rest.at(i + 1) ?? last ?? point
+      path.quadraticCurveTo(
+        point.x,
+        point.y,
+        (point.x + next.x) / 2,
+        (point.y + next.y) / 2
+      )
+    }
+    if (last) path.lineTo(last.x, last.y)
+  }
+
   polylineOf(link: LinkRenderData, mode: RenderMode): Point[] {
+    if (link.ropePoints) return link.ropePoints
     const { startPoint, endPoint, startDirection, endDirection } = link
     if (mode === 'linear')
       return this.linearPoints(
@@ -495,6 +524,8 @@ export class CanvasPathRenderer {
     t: number,
     _context: RenderContext
   ): Point {
+    if (link.ropePoints) return pointAlong(link.ropePoints, t)
+
     const { startPoint, endPoint, startDirection, endDirection } = link
 
     // Match original behavior: always use bezier math with spline offsets
@@ -678,7 +709,16 @@ export class CanvasPathRenderer {
     const { startPoint, endPoint, controlPoints } = link
     const wantsAngle = context.style.centerMarkerShape === 'arrow'
 
-    if (
+    if (link.ropePoints) {
+      link.centerPos = pointAlong(link.ropePoints, 0.5)
+      if (wantsAngle) {
+        const justPastCenter = pointAlong(link.ropePoints, 0.51)
+        link.centerAngle = Math.atan2(
+          justPastCenter.y - link.centerPos.y,
+          justPastCenter.x - link.centerPos.x
+        )
+      }
+    } else if (
       context.style.mode === 'spline' &&
       controlPoints &&
       controlPoints.length >= 2

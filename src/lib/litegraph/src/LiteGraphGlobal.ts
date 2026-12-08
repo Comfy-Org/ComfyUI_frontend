@@ -179,6 +179,7 @@ export class LiteGraphGlobal {
   STRAIGHT_LINK = LinkRenderType.STRAIGHT_LINK
   LINEAR_LINK = LinkRenderType.LINEAR_LINK
   SPLINE_LINK = LinkRenderType.SPLINE_LINK
+  DROOPY_LINK = LinkRenderType.DROOPY_LINK
 
   NORMAL_TITLE = TitleMode.NORMAL_TITLE
   NO_TITLE = TitleMode.NO_TITLE

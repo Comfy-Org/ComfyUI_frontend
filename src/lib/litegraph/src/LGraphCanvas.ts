@@ -6147,6 +6147,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (hasLinkHideTransitions(graphScope.rootGraphId, now)) {
         this.dirty_bgcanvas = true
       }
+      if (
+        this.links_render_mode === LinkRenderType.DROOPY_LINK &&
+        this.linkRenderer?.hasSwingingRopes()
+      ) {
+        this.setDirty(true, true)
+      }
 
       ctx.globalAlpha = 1
     } finally {
@@ -6452,7 +6458,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       defaultLinkColor: this.default_link_color,
       linkTypeColors: LGraphCanvas.link_type_colors,
 
-      disabledPattern: this._pattern
+      disabledPattern: this._pattern,
+      ropeObstacles:
+        this.links_render_mode === LinkRenderType.DROOPY_LINK
+          ? (this.graph?.nodes ?? []).map(
+              ({ boundingRect: [x, y, width, height] }) => ({
+                x,
+                y,
+                width,
+                height
+              })
+            )
+          : undefined
     }
   }
 
