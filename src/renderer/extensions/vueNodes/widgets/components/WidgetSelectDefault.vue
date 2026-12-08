@@ -45,6 +45,7 @@
       :reset-search-term-on-select="false"
       @update:model-value="selectOption"
       @update:open="handleOpenChange"
+      @highlight="highlighted = $event"
     >
       <ComboboxAnchor as-child>
         <div
@@ -156,6 +157,8 @@
               :aria-activedescendant="activeDescendant"
               data-testid="widget-select-default-search-input"
               class="w-full border-none bg-transparent text-xs outline-none"
+              @keydown.left="browseToParentDirectory"
+              @keydown.right="browseIntoHighlightedFolder"
             />
           </div>
 
@@ -288,7 +291,8 @@ import {
   ComboboxTrigger,
   ComboboxVirtualizer
 } from 'reka-ui'
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { isEqual } from 'es-toolkit'
+import { computed, nextTick, ref, shallowRef, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -350,6 +354,7 @@ const combobox = useTemplateRef('combobox')
 const anchor = useTemplateRef('anchor')
 const popup = useTemplateRef('popup')
 const isOpen = ref(false)
+const highlighted = shallowRef<{ ref: HTMLElement; value: ComboItem | null }>()
 const openWidth = ref(0)
 const retainSearchInput = ref(false)
 const searchInputContainerRef = ref<HTMLElement>()
@@ -460,11 +465,32 @@ async function handleOptionSelect(event: Event, option: ComboItem) {
   await browseDirectory(option.directory)
 }
 
+function browseToParentDirectory(event: KeyboardEvent) {
+  const parent = parentDirectory.value
+  if (event.isComposing || !parent) return
+  event.preventDefault()
+  void browseDirectory(parent)
+}
+
+function browseIntoHighlightedFolder(event: KeyboardEvent) {
+  const item = highlighted.value
+  if (event.isComposing || !item?.ref.isConnected) return
+  if (item.value?.kind !== 'folder') return
+  event.preventDefault()
+  void browseDirectory(item.value.directory)
+}
+
 async function browseDirectory(path: string[]) {
+  const departedFolder = directory.value.slice(0, path.length + 1)
   directory.value = path
   await nextTick()
   focusSearchInput()
-  combobox.value?.highlightFirstItem?.()
+  const folderRow = browseOptions.value.find(
+    (option) =>
+      option.kind === 'folder' && isEqual(option.directory, departedFolder)
+  )
+  if (folderRow) combobox.value?.highlightItem?.(folderRow)
+  else combobox.value?.highlightFirstItem?.()
 }
 
 function selectOption(option: ComboItem | null) {

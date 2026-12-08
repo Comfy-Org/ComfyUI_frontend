@@ -585,6 +585,48 @@ describe('WidgetSelectDefault', () => {
     expect(onUpdate).toHaveBeenCalledWith('studio/models/portrait.safetensors')
   })
 
+  it('opens folders with ArrowRight and returns to the folder it left with ArrowLeft', async () => {
+    const { user, onUpdate } = renderComponent(
+      createWidget([
+        'archive/old.png',
+        'studio/drafts/sketch.png',
+        'studio/models/portrait.safetensors',
+        'studio/cover.png'
+      ]),
+      ''
+    )
+    await openDropdown(user)
+    expect(optionLabels()).toEqual(['archive', 'studio'])
+    await user.keyboard('{End}{ArrowRight}')
+    await expectHighlightedOption('Folder: drafts')
+    expect(optionLabels()).toEqual(['drafts', 'models', 'cover.png'])
+
+    await user.keyboard('{ArrowDown}')
+    await expectHighlightedOption('Folder: models')
+    await user.keyboard('{ArrowRight}')
+    await expectHighlightedOption('portrait.safetensors')
+
+    await user.keyboard('{ArrowLeft}')
+    await expectHighlightedOption('Folder: models')
+    await user.keyboard('{ArrowLeft}')
+    await expectHighlightedOption('Folder: studio')
+    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus()
+
+    await user.keyboard('{ArrowLeft}{ArrowRight}')
+    await expectHighlightedOption('Folder: drafts')
+    await user.keyboard('{End}')
+    await expectHighlightedOption('cover.png')
+    await user.keyboard('{ArrowRight}')
+    await expectHighlightedOption('cover.png')
+    expect(optionLabels()).toEqual(['drafts', 'models', 'cover.png'])
+    expect(onUpdate).not.toHaveBeenCalled()
+
+    const search = screen.getByRole('combobox', { name: 'Search' })
+    await user.type(search, 'cov{ArrowLeft}')
+    await user.clear(search)
+    expect(optionLabels()).toEqual(['drafts', 'models', 'cover.png'])
+  })
+
   it.for([
     {
       values: ['schedule/custom', 'N/A'],
