@@ -1,4 +1,5 @@
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +15,7 @@ import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/projects/workflowCopyApi'), () => ({
   workflowCopyApi: { findMirror: vi.fn(), fork: vi.fn() }
 }))
@@ -117,5 +119,24 @@ describe('CopyToProjectDialogContent', () => {
     )
     expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
     expect(copyButton()).toBeEnabled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports an unexpected failure and still shows the error', async () => {
+    const failure = new Error('Network Error')
+    vi.mocked(workflowCopyApi.fork).mockRejectedValueOnce(failure)
+    const { user } = await renderDialog()
+
+    await user.click(copyButton())
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
+      })
+    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'Network Error' })
+    ])
   })
 })

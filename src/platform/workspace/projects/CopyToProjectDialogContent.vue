@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -60,6 +61,7 @@ import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -126,6 +128,17 @@ async function copy() {
     })
     if (!disposed) close()
   } catch (cause) {
+    // A refusal (4xx) is the server's answer, not a fault.
+    const refused =
+      cause instanceof WorkspaceApiError &&
+      cause.status !== undefined &&
+      cause.status < 500
+    if (!refused) {
+      reportError(cause, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
+      })
+    }
     toast.error(
       cause instanceof Error && cause.message
         ? cause.message
