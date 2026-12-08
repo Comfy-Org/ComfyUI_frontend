@@ -21,6 +21,7 @@ import {
   paintKnobMagenta,
   nodeSize,
   widgetValues,
+  clickCanvasBelow,
   clickTitleButton,
   expectTitleButtonDrawn
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.mxToolkit'
@@ -128,7 +129,7 @@ for (const renderer of PACK_RENDERERS) {
           await nodeValue(comfyPage, id, ['properties', 'seed']),
           'the first click after load re-runs the saved seed'
         ).toBe(0)
-        await comfyPage.canvasOps.clickEmptySpace()
+        await clickCanvasBelow(comfyPage, id)
         await clickTitleButton(comfyPage, id, 'New seed')
 
         await expect

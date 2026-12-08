@@ -8,7 +8,8 @@ import {
 import {
   MAGENTA,
   countColour,
-  graphToClient
+  graphToClient,
+  nodeBodyPoint
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 import { acceptCompatibilityOffer } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
@@ -134,6 +135,16 @@ async function titleButtonIconPixels(comfyPage: ComfyPage, id: NodeId) {
     MAGENTA,
     30
   )
+}
+
+/** Clicks the empty canvas one node height below the node. */
+export async function clickCanvasBelow(comfyPage: ComfyPage, id: NodeId) {
+  const point = await nodeBodyPoint(comfyPage, id, 0.5, 2)
+  const canvas = await comfyPage.canvas.boundingBox()
+  if (!canvas) throw new Error('the canvas has no box')
+  await comfyPage.canvas.click({
+    position: { x: point.x - canvas.x, y: point.y - canvas.y }
+  })
 }
 
 export async function expectTitleButtonDrawn(
