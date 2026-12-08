@@ -1303,6 +1303,12 @@
     "removeFromBookmarks": "Remove from Bookmarks"
   },
   "templateWorkflows": {
+    "catalogNotice": {
+      "bundled": "Can't reach the template catalog. Showing the templates that came with ComfyUI.",
+      "cache": "Can't reach the template catalog. Showing templates from {date}.",
+      "cacheUndated": "Can't reach the template catalog. Showing previously saved templates.",
+      "retry": "Retry"
+    },
     "preparingMedia": "Preparing example media...",
     "title": "Get Started with a Template",
     "loadingMore": "Loading more templates...",

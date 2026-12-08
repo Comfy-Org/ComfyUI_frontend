@@ -76,6 +76,7 @@ export interface TemplateInfo {
   workflowSha256?: string
   /** One or two thumbnails in catalog media. Empty when the static thumbnails are current. */
   thumbnailUrls?: string[]
+  inputUrls?: Record<string, string>
 }
 
 export enum TemplateIncludeOnDistributionEnum {

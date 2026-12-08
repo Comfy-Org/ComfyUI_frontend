@@ -503,6 +503,8 @@ export interface TemplateMetadata {
   template_models?: string[]
   template_use_case?: string
   template_license?: string
+  template_catalog_source?: string
+  template_catalog_version?: string
 }
 
 /**

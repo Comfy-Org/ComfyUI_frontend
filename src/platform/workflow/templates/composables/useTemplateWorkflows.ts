@@ -226,6 +226,7 @@ export function useTemplateWorkflows() {
   async function withPreparedSampleInputs(
     workflow: ComfyWorkflowJSON,
     inputs: TemplateInput[],
+    inputUrls: Readonly<Record<string, string>> | undefined,
     signal: AbortSignal
   ) {
     const toast = useToast()
@@ -237,6 +238,7 @@ export function useTemplateWorkflows() {
         restoreNamed: useSettingStore().get(
           'Comfy.Workflow.NamedValuesRestore'
         ),
+        inputUrls,
         onStart: () => {
           toast.loading(t('templateWorkflows.preparingMedia'), {
             id: progressToastId
@@ -403,6 +405,7 @@ export function useTemplateWorkflows() {
       json: await withPreparedSampleInputs(
         data.json,
         getPendingTemplateSampleInputs(inputs, inputAssets),
+        data.template?.inputUrls,
         signal
       )
     }
@@ -436,7 +439,9 @@ export function useTemplateWorkflows() {
 
       useTelemetry()?.trackTemplate({
         workflow_name: id,
-        template_source: sourceModule
+        template_source: sourceModule,
+        ...(sourceModule === 'default' &&
+          workflowTemplatesStore.catalogTelemetry(id))
       })
 
       dialogStore.closeDialog()

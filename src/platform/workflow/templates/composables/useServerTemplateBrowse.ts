@@ -143,7 +143,7 @@ export function useServerTemplateBrowse(
 
   watch(page, (shown) => {
     if (!shown) return
-    store.rememberCatalogTemplates(shown.items)
+    store.rememberCatalogTemplates(shown.items, shown.snapshotId)
     if (shown.logoUrls) store.setCatalogLogoUrls(shown.logoUrls)
   })
 
