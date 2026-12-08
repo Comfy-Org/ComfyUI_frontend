@@ -287,7 +287,7 @@
     {
       "directory": "cg-use-everywhere",
       "repo": "https://github.com/chrisgoringe/cg-use-everywhere",
-      "commit": "ffc99037eea8eac4d4ad20bb72a12a87740279a9",
+      "commit": "c598ea8287d605b7798e2aa1f5e7ed5c3116f8c8",
       "extraPythonModules": [],
       "initStub": null,
       "serverNodeTypes": ["Anything Everywhere"],
