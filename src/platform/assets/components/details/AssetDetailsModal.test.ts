@@ -457,6 +457,16 @@ describe('AssetDetailsModal', () => {
         source: 'Imported'
       },
       {
+        name: 'stored by hash in a nested folder',
+        fields: {
+          hash: 'blake3:abc',
+          loader_path: 'renders/day-2/a.png',
+          preview_url: '/api/assets/a/content'
+        },
+        folder: 'output/renders/day-2',
+        source: 'Generated'
+      },
+      {
         name: 'generated as a temporary preview',
         fields: { preview_url: '/view?filename=a.png&type=temp' },
         folder: 'temp',

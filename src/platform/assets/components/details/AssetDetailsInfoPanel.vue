@@ -42,8 +42,8 @@
           :aria-label="$t('assetDetails.fileFacts')"
         >
           <li
-            v-for="fact in facts"
-            :key="fact"
+            v-for="(fact, at) in facts"
+            :key="at"
             class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
           >
             {{ fact }}
@@ -94,7 +94,6 @@ import {
   getAssetMetadataDimensions,
   getAssetSubfolder,
   getAssetType,
-  getOutputSubfolder,
   INPUT_TAG
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
@@ -229,7 +228,10 @@ const savedIn = computed(() => {
   const imported =
     !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
   const root = temp ? 'temp' : imported ? 'input' : 'output'
-  const subfolder = getAssetSubfolder(asset) || getOutputSubfolder(asset)
+  const loaderPath = asset.loader_path ?? ''
+  const subfolder =
+    getAssetSubfolder(asset) ||
+    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
   return {
     folder: subfolder ? `${root}/${subfolder}` : root,
     source: t(
