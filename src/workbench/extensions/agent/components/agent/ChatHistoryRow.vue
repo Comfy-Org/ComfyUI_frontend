@@ -76,6 +76,11 @@ function onRenameKeydown(event: KeyboardEvent): void {
     emit('cancelRename')
   }
 }
+
+function onRenameBlur(event: FocusEvent): void {
+  if (event.target instanceof HTMLElement && !event.target.isConnected) return
+  emit('commitRename')
+}
 </script>
 
 <template>
@@ -98,7 +103,7 @@ function onRenameKeydown(event: KeyboardEvent): void {
         :maxlength="MAX_TITLE_LENGTH"
         class="h-6 flex-1 px-2 py-1 text-xs"
         @keydown="onRenameKeydown"
-        @blur="emit('commitRename')"
+        @blur="onRenameBlur"
       />
     </div>
     <template v-else>

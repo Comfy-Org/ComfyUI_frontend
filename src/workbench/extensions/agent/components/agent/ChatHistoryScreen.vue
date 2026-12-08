@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTimestamp } from '@vueuse/core'
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -17,11 +17,6 @@ import ChatHistoryRow from './ChatHistoryRow.vue'
 import ChatHistoryWorkflowGroup from './ChatHistoryWorkflowGroup.vue'
 
 type HistorySection = 'recent' | 'workflows'
-
-interface RenamingTarget {
-  section: HistorySection
-  sessionId: string
-}
 
 const {
   groups,
@@ -71,25 +66,67 @@ function relativeTimeFor(session: ChatSession): string {
   return formatCompactRelativeTime(session.updatedAt, now.value, t)
 }
 
-const renamingTarget = ref<RenamingTarget | null>(null)
+const renamingSessionId = ref<string | null>(null)
+const preferredRenameSection = ref<HistorySection>('recent')
 const renameDraft = ref('')
 const selectOnFocus = ref(false)
 
+const renamingInRecent = computed(
+  () =>
+    renamingSessionId.value !== null &&
+    groups.recent.some(({ session }) => session.id === renamingSessionId.value)
+)
+
+const renamingWorkflowGroup = computed(() => {
+  const id = renamingSessionId.value
+  if (id === null) return undefined
+  return groups.workflows.find((group) =>
+    group.items.some(({ session }) => session.id === id)
+  )
+})
+
+const activeRenameSection = computed<HistorySection | null>(() => {
+  if (renamingSessionId.value === null) return null
+  if (preferredRenameSection.value === 'recent') {
+    if (renamingInRecent.value) return 'recent'
+    return renamingWorkflowGroup.value ? 'workflows' : null
+  }
+  if (renamingWorkflowGroup.value) return 'workflows'
+  return renamingInRecent.value ? 'recent' : null
+})
+
 const renamingWorkflowSessionId = computed(() =>
-  renamingTarget.value?.section === 'workflows'
-    ? renamingTarget.value.sessionId
-    : null
+  activeRenameSection.value === 'workflows' ? renamingSessionId.value : null
 )
 
 function isRenaming(section: HistorySection, sessionId: string): boolean {
   return (
-    renamingTarget.value?.section === section &&
-    renamingTarget.value.sessionId === sessionId
+    activeRenameSection.value === section &&
+    renamingSessionId.value === sessionId
   )
 }
 
+watch(
+  [activeRenameSection, () => renamingWorkflowGroup.value?.key ?? null],
+  ([section, groupKey]) => {
+    if (section === null) {
+      if (renamingSessionId.value !== null) renamingSessionId.value = null
+      return
+    }
+    if (section !== 'workflows' || groupKey === null) return
+    preferredRenameSection.value = 'workflows'
+    const group = renamingWorkflowGroup.value
+    if (group && !isGroupExpanded(group)) {
+      const next = new Map(expandedOverrides.value)
+      next.set(groupKey, true)
+      expandedOverrides.value = next
+    }
+  }
+)
+
 function startRename(section: HistorySection, session: ChatSession): void {
-  renamingTarget.value = { section, sessionId: session.id }
+  preferredRenameSection.value = section
+  renamingSessionId.value = session.id
   renameDraft.value = session.title
   selectOnFocus.value = true
 }
@@ -101,25 +138,27 @@ function focusInput(el: Element | ComponentPublicInstance | null): void {
   selectOnFocus.value = false
   void nextTick(() => {
     if (!input.isConnected) return
+    if (document.activeElement === input && !shouldSelect) return
     input.focus()
     if (shouldSelect) input.select()
+    else input.setSelectionRange(input.value.length, input.value.length)
   })
 }
 
 function cancelRename(): void {
-  renamingTarget.value = null
+  renamingSessionId.value = null
 }
 
 function commitRename(section: HistorySection, session: ChatSession): void {
   if (!isRenaming(section, session.id)) return
-  renamingTarget.value = null
+  renamingSessionId.value = null
   const title = renameDraft.value.trim()
   if (title !== '' && title !== session.title.trim())
     emit('rename', session.id, title)
 }
 
 function onMenuCloseAutoFocus(event: Event): void {
-  if (renamingTarget.value !== null) event.preventDefault()
+  if (renamingSessionId.value !== null) event.preventDefault()
 }
 </script>
 

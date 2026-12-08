@@ -568,4 +568,128 @@ describe('ChatHistoryScreen', () => {
     expect(screen.getByRole('button', { name: 'Original title' })).toBeVisible()
     expect(emitted().rename).toBeUndefined()
   })
+
+  it.for([
+    { state: 'open', isOpen: true },
+    { state: 'closed', isOpen: false }
+  ])(
+    'moves the active rename editor and draft to the $state workflow row when a newer chat pushes the 5th Recent chat out',
+    async ({ isOpen }) => {
+      const user = userEvent.setup()
+      const cachedSessions: ChatSession[] = [
+        {
+          id: 'thread-1',
+          title: 'Chat 1',
+          updatedAt: 500,
+          titleSource: 'server',
+          workflowId: 'wf-1'
+        },
+        {
+          id: 'thread-2',
+          title: 'Chat 2',
+          updatedAt: 400,
+          titleSource: 'server',
+          workflowId: 'wf-1'
+        },
+        {
+          id: 'thread-3',
+          title: 'Chat 3',
+          updatedAt: 300,
+          titleSource: 'server',
+          workflowId: 'wf-1'
+        },
+        {
+          id: 'thread-4',
+          title: 'Chat 4',
+          updatedAt: 200,
+          titleSource: 'server',
+          workflowId: 'wf-1'
+        },
+        {
+          id: 'thread-5',
+          title: 'Chat 5',
+          updatedAt: 100,
+          titleSource: 'server',
+          workflowId: 'wf-target'
+        }
+      ]
+      const workflowsById = new Map([
+        ['wf-1', { name: 'Portrait retouch', isOpen: true }],
+        ['wf-target', { name: 'Target workflow', isOpen }]
+      ])
+      const { emitted, rerender } = renderScreen(
+        buildHistoryGroups({
+          sessions: cachedSessions,
+          activeSessionId: null,
+          currentWorkflowId: 'wf-1',
+          workflowsById,
+          fallbackWorkflowName: 'Untitled workflow'
+        })
+      )
+
+      const recentSection = screen.getByRole('region', { name: 'Recent' })
+      await user.click(
+        within(recentSection).getAllByRole('button', {
+          name: 'Chat options'
+        })[4]
+      )
+      await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
+      const input = await screen.findByRole<HTMLInputElement>('textbox', {
+        name: 'Rename'
+      })
+      await user.clear(input)
+      await user.type(input, 'Draft title')
+
+      const refreshedSessions: ChatSession[] = [
+        {
+          id: 'thread-6',
+          title: 'Newest chat',
+          updatedAt: 600,
+          titleSource: 'server',
+          workflowId: 'wf-1'
+        },
+        ...cachedSessions
+      ]
+      await rerender({
+        groups: buildHistoryGroups({
+          sessions: refreshedSessions,
+          activeSessionId: null,
+          currentWorkflowId: 'wf-1',
+          workflowsById,
+          fallbackWorkflowName: 'Untitled workflow'
+        })
+      })
+
+      const workflowsSection = screen.getByRole('region', { name: 'Workflows' })
+      const movedInput = await within(
+        workflowsSection
+      ).findByRole<HTMLInputElement>('textbox', { name: 'Rename' })
+      expect(screen.getAllByRole('textbox', { name: 'Rename' })).toHaveLength(1)
+      expect(movedInput).toHaveFocus()
+      expect(movedInput.value).toBe('Draft title')
+      expect(emitted().rename).toBeUndefined()
+
+      await user.type(movedInput, ' saved{Enter}')
+      expect(emitted().rename).toEqual([['thread-5', 'Draft title saved']])
+    }
+  )
+
+  it('clears the active rename when the renamed chat is removed from history', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = renderScreen(
+      groupsWithTwoRows('Second title')
+    )
+    const input = await openRename(user, 1)
+
+    await user.clear(input)
+    await user.type(input, 'Half typed')
+
+    await rerender({ groups: groupsWithTitle('Original title') })
+
+    expect(screen.queryByRole('textbox', { name: 'Rename' })).toBeNull()
+    expect(emitted().rename).toBeUndefined()
+
+    await rerender({ groups: groupsWithTwoRows('Second title') })
+    expect(screen.queryByRole('textbox', { name: 'Rename' })).toBeNull()
+  })
 })
