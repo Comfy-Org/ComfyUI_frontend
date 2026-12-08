@@ -13,6 +13,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 import type { MenuOption, SubMenuOption } from './menuOption'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import {
@@ -342,6 +343,20 @@ export function getSlotLinkOptions(
   ]
 }
 
+function connectToOpenInputsReportingRefusals(
+  host: LinkMutationHost,
+  graph: LGraph,
+  output: SlotRef,
+  label?: string
+): void {
+  const { offered, connected } = connectToOpenInputs(host, graph, output, label)
+  if (connected < offered)
+    useToast().warning(
+      t('contextMenu.Connected some open inputs', { connected, offered }),
+      { duration: 4000 }
+    )
+}
+
 function openInputsOptions(
   host: LinkMutationHost,
   graph: LGraph,
@@ -357,7 +372,10 @@ function openInputsOptions(
   const names = getOutputLabels(graph, output)
   if (names.length < 2)
     return [
-      { ...option, action: () => connectToOpenInputs(host, graph, output) }
+      {
+        ...option,
+        action: () => connectToOpenInputsReportingRefusals(host, graph, output)
+      }
     ]
   return [
     {
@@ -365,7 +383,8 @@ function openInputsOptions(
       hasSubmenu: true,
       submenu: names.map((label) => ({
         label,
-        action: () => connectToOpenInputs(host, graph, output, label)
+        action: () =>
+          connectToOpenInputsReportingRefusals(host, graph, output, label)
       }))
     }
   ]

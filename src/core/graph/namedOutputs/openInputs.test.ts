@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -115,6 +116,38 @@ describe('Connect to Open Inputs', () => {
       from: loader.id,
       getter: 'sdxl vae'
     })
+  })
+
+  it.for([
+    { output: 'a plain output', name: undefined },
+    { output: 'a named output', name: 'vae' }
+  ])('warns once when a node refuses a link from $output', ({ name }) => {
+    const { graph, loader, encode } = encodeGraph()
+    if (name)
+      setOutputName(createHost(), graph, { node: loader, slot: 0 }, name)
+    const refusing = createTestNode(graph, ['VAE'], [], 'Refusing Encode')
+    refusing.onConnectInput = () => false
+    const events: string[] = []
+
+    openInputsOption(graph, loader, events)?.action?.()
+
+    expect(events).toEqual(['before', 'after'])
+    expect(feeds(graph, encode, 1)).toEqual({ from: loader.id, getter: name })
+    expect(feeds(graph, refusing, 0)).toBeUndefined()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'warning',
+        title: 'Connected 1 of 2 open inputs. The other nodes refused the link.'
+      })
+    ])
+  })
+
+  it('shows no warning when every open input connects', () => {
+    const { graph, loader } = encodeGraph()
+
+    openInputsOption(graph, loader)?.action?.()
+
+    expect(useToast().toasts).toEqual([])
   })
 
   it('leaves out inputs whose link would close a cycle', () => {

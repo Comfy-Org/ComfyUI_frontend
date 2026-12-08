@@ -33,11 +33,12 @@ export interface LinkRenameHost extends LinkMutationHost {
   ): unknown
 }
 
-export function mutateLink(host: LinkMutationHost, mutation: () => void): void {
+export function mutateLink<T>(host: LinkMutationHost, mutation: () => T): T {
   host.emitBeforeChange()
   try {
-    mutation()
+    const result = mutation()
     host.setDirty(false, true)
+    return result
   } finally {
     host.emitAfterChange()
   }
