@@ -51,7 +51,7 @@ describe('useSkillCatalogStatus', () => {
       status: 'failed'
     },
     {
-      when: 'the listing was refused by the loopback-only fence',
+      when: 'refused with a reason by the loopback-only fence',
       state: {
         loadFailed: true,
         loopbackRefused: true,
@@ -60,7 +60,7 @@ describe('useSkillCatalogStatus', () => {
       status: 'refused'
     },
     {
-      when: 'the listing was refused by the loopback-only fence without a reason',
+      when: 'refused without a reason by the loopback-only fence',
       state: { loadFailed: true, loopbackRefused: true },
       status: 'refused'
     }
