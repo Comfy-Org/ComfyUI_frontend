@@ -2282,6 +2282,112 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     expect(within(stagingRow()).getByText('Starting')).toBeVisible()
   })
 
+  describe('when a budget refuses the Start', () => {
+    const budgetMessage = "This deployment's budget has been reached."
+    const deploymentLine =
+      "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again."
+    const memberBudget = {
+      scope_kind: 'deployment',
+      resets_at: '2027-01-15T12:00:00Z',
+      set_by: 'user-owner'
+    }
+    const ownerBudget = {
+      ...memberBudget,
+      limit_credits: 1000,
+      spent_credits: 1250
+    }
+
+    function served(fields: Record<string, unknown>) {
+      return {
+        code: 'PAYMENT_REQUIRED',
+        message: budgetMessage,
+        error_type: 'budget_exceeded',
+        denied_reason: 'deployment_cap_exceeded',
+        error: {
+          message: budgetMessage,
+          type: 'PAYMENT_REQUIRED',
+          reason: 'budget_exceeded'
+        },
+        budget: memberBudget,
+        ...fields
+      }
+    }
+
+    function refusedWith(body: unknown) {
+      return new WorkspaceApiError(
+        budgetMessage,
+        402,
+        'PAYMENT_REQUIRED',
+        undefined,
+        'startDeployment',
+        undefined,
+        undefined,
+        body
+      )
+    }
+
+    const memberView = served({})
+    const ownerView = served({
+      budget: ownerBudget,
+      blocking_budgets: [ownerBudget]
+    })
+    const workspaceView = served({
+      denied_reason: 'workspace_cap_exceeded',
+      budget: { ...memberBudget, scope_kind: 'workspace' }
+    })
+
+    it.for([
+      {
+        served: 'a member view of a deployment budget',
+        body: memberView,
+        fix: deploymentLine
+      },
+      {
+        served: "an Owner's amounts",
+        body: ownerView,
+        fix: deploymentLine
+      },
+      {
+        served: 'a workspace budget',
+        body: workspaceView,
+        fix: 'This workspace has used its budget for this month. You can run again on Jan 15, or contact a workspace owner to raise it.'
+      },
+      {
+        served: 'a refusal that names no budget',
+        body: { code: 'PAYMENT_REQUIRED', message: budgetMessage },
+        fix: 'Add credits, then retry.'
+      }
+    ])(
+      'says what to do when the server answers with $served',
+      async ({ body, fix }) => {
+        offerStart()
+        Object.assign(useFeatureFlags().flags, {
+          workspaceBudgetsHardCapsEnabled: true,
+          billingNewUxEnabled: true
+        })
+        mockWorkspaceApi.listDeployments.mockResolvedValue(
+          withStaging('stopped')
+        )
+        mockWorkspaceApi.startDeployment.mockRejectedValue(refusedWith(body))
+        const user = renderSwitcher()
+        await openList(user)
+
+        await startStaging(user)
+
+        const problem = await screen.findByTestId('deployment-row-problem')
+        expect(problem).toHaveTextContent(fix)
+        expect(problem.textContent.includes('Add credits')).toBe(
+          fix.startsWith('Add credits')
+        )
+        expect(
+          screen.getByRole('menuitemradio', {
+            name: 'Retry starting Studio Build · staging'
+          })
+        ).toBeVisible()
+      }
+    )
+  })
+
   function startStaging(user: ReturnType<typeof userEvent.setup>) {
     return user.click(
       screen.getByRole('menuitemradio', {

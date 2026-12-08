@@ -31,6 +31,7 @@ vi.mock(
       fallBackToStatic: () => {
         sourceMocks.source = 'static'
       },
+      resumeCatalog: () => sourceMocks.source === 'catalog',
       endpointUrl: '/api/v1/catalog/templates',
       usageSource: 'comfy-cloud'
     })

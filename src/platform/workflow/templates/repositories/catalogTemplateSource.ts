@@ -43,7 +43,7 @@ export function toCatalogLocale(locale: string): CatalogLocale {
 
 export type CatalogFetchFailure =
   | { reason: 'timeout' | 'offline' | 'parse' | 'aborted' }
-  | { reason: 'http'; status: number }
+  | { reason: 'http'; status: number; retryAfterMs?: number }
 
 export type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
 type CatalogTemplatesFullList = z.output<typeof zCatalogTemplatesFullList>
@@ -70,12 +70,21 @@ function searchParams(query: Record<string, unknown>): URLSearchParams {
   return params
 }
 
+function retryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined
+  const seconds = Number(header)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000)
+  const date = Date.parse(header)
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now())
+}
+
 async function fetchCatalog<T>(
   query: Record<string, unknown>,
   schema: z.ZodType<T>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs = TIMEOUT_MS
 ): Promise<CatalogFetchResult<T>> {
-  const timeout = createTimeoutSignal(TIMEOUT_MS)
+  const timeout = createTimeoutSignal(timeoutMs)
   const stopped = (): CatalogFetchResult<T> | undefined => {
     if (signal.aborted) return { ok: false, failure: { reason: 'aborted' } }
     if (timeout.aborted) return { ok: false, failure: { reason: 'timeout' } }
@@ -95,7 +104,14 @@ async function fetchCatalog<T>(
     return stopped() ?? { ok: false, failure: { reason: 'offline' } }
   }
   if (!response.ok) {
-    return { ok: false, failure: { reason: 'http', status: response.status } }
+    return {
+      ok: false,
+      failure: {
+        reason: 'http',
+        status: response.status,
+        retryAfterMs: retryAfterMs(response.headers.get('Retry-After'))
+      }
+    }
   }
   let body: unknown
   try {
@@ -113,12 +129,14 @@ async function fetchCatalog<T>(
 export function fetchCatalogTemplatePage(
   query: CatalogTemplateQuery,
   locale: CatalogLocale,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs?: number
 ): Promise<CatalogFetchResult<CatalogTemplatesPage>> {
   return fetchCatalog(
     { ...query, surface: SURFACE, locale },
     zCatalogTemplatesPage,
-    signal
+    signal,
+    timeoutMs
   )
 }
 

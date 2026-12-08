@@ -444,6 +444,9 @@ export class LiteGraphGlobal {
    */
   namedValuesRestore: boolean = false
 
+  /** If `true`, numeric widgets hide trailing zeros after the decimal point. */
+  trimNumericTrailingZeros: boolean = false
+
   /**
    * Enable Vue nodes mode for rendering and positioning.
    * When true:

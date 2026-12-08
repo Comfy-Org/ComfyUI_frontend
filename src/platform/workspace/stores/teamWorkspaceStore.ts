@@ -51,6 +51,8 @@ export interface WorkspaceMember {
   isOriginalOwner: boolean
   workspaceAdmin?: boolean
   canGrantWorkspaceAdmin?: boolean
+  canChangeRole?: boolean
+  canRemove?: boolean
   creditsUsedThisMonth?: number
   monthlyCreditLimit?: number | null
 }
@@ -92,6 +94,8 @@ function mapApiMemberToWorkspaceMember(member: Member): WorkspaceMember {
     workspaceAdmin: member.workspace_admin ?? false,
     canGrantWorkspaceAdmin:
       member.capabilities?.can_grant_workspace_admin === true,
+    canChangeRole: member.capabilities?.can_change_role === true,
+    canRemove: member.capabilities?.can_remove === true,
     creditsUsedThisMonth: member.credits_used_this_month,
     monthlyCreditLimit: member.monthly_credit_limit
   }
@@ -990,9 +994,11 @@ export const useTeamWorkspaceStore = defineStore('teamWorkspace', () => {
                 ...m,
                 role: member.role,
                 workspaceAdmin: member.workspaceAdmin,
-                canGrantWorkspaceAdmin: updated.capabilities
-                  ? member.canGrantWorkspaceAdmin
-                  : m.canGrantWorkspaceAdmin
+                ...(updated.capabilities && {
+                  canGrantWorkspaceAdmin: member.canGrantWorkspaceAdmin,
+                  canChangeRole: member.canChangeRole,
+                  canRemove: member.canRemove
+                })
               }
             : m
         )
