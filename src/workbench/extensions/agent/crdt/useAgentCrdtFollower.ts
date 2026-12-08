@@ -62,6 +62,7 @@ import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
 import {
+  docRoutesInteriorThroughHost,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds
 } from './agentSubgraphDefinitions'
@@ -655,6 +656,9 @@ export function useAgentCrdtFollower(
     isPreMintBinding: () => follower.value?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       follower.value?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (hostId: NodeId, definitionId: string) =>
+      follower.value?.docRoutesInteriorThroughHost(hostId, definitionId) ??
+      false,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
@@ -1761,6 +1765,12 @@ function startAgentCrdtFollower(
     isPreMintBinding: () => bridge.isPreMintBaseline,
     docHasSubgraphDefinition: (definitionId: string) =>
       readSubgraphDefinitionIds(bridge.follower.doc).includes(definitionId),
+    docRoutesInteriorThroughHost: (hostId: NodeId, definitionId: string) =>
+      docRoutesInteriorThroughHost(
+        bridge.follower.doc,
+        String(hostId),
+        definitionId
+      ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     subscriptionSent: () =>

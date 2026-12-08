@@ -1,4 +1,5 @@
 import {
+  applyOps,
   mint,
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
@@ -16,8 +17,10 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 
 import {
+  docRoutesInteriorThroughHost,
   readSubgraphDefinitionIds,
-  readSubgraphDefinitions
+  readSubgraphDefinitions,
+  readSubgraphInteriorTypes
 } from './agentSubgraphDefinitions'
 
 const CATALOG: WidgetCatalog = {
@@ -627,5 +630,76 @@ describe('readSubgraphDefinitions', () => {
     expect(projected.nodes?.[0]).not.toHaveProperty('polluted')
     expect(Object.keys(projected)).not.toContain('__proto__')
     expect(Object.keys(projected.nodes?.[0] ?? {})).not.toContain('__proto__')
+  })
+})
+
+describe('docRoutesInteriorThroughHost', () => {
+  function seedHosts(hostCount: number) {
+    const definition = createTestSubgraphData({
+      nodes: [interiorNode(1), interiorNode(2)],
+      links: [interiorLink(5, 1, 2)]
+    })
+    const hosts = Array.from({ length: hostCount }, (_, index) =>
+      interiorNode(10 + index, definition.id)
+    )
+    const doc = mint(
+      { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
+      CATALOG
+    )
+    return { definition, doc }
+  }
+
+  it('routes through the sole legacy host, and the applier accepts that route', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id)).toBe(true)
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'delete_node',
+          path: ['10'],
+          node_id: 2,
+          removed_links: [5],
+          op_id: 'a'.repeat(32),
+          actor: 'human:test:tab',
+          base_version: 1,
+          stamp: [1, 'human:test:tab']
+        }
+      ],
+      CATALOG
+    )
+
+    expect(result.outcomes.map((outcome) => outcome.outcome)).toEqual([
+      'applied'
+    ])
+    expect([
+      ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? [])
+    ]).toEqual(['1'])
+  })
+
+  it('refuses a definition instantiated more than once', () => {
+    const { definition, doc } = seedHosts(2)
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id)).toBe(false)
+  })
+
+  it('refuses a host the document does not hold as that definition', () => {
+    const { definition, doc } = seedHosts(1)
+
+    expect(docRoutesInteriorThroughHost(doc, '11', definition.id)).toBe(false)
+    expect(docRoutesInteriorThroughHost(doc, '10', 'another-definition')).toBe(
+      false
+    )
+  })
+
+  it('refuses a host with a non-legacy incarnation', () => {
+    const { definition, doc } = seedHosts(1)
+    const host = doc.getMap<unknown>('nodes').get('10')
+    assert.instanceOf(host, Y.Map)
+    host.set(NODE_INCARNATION_KEY, 'life-2')
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id)).toBe(false)
   })
 })

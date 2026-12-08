@@ -1,4 +1,9 @@
-import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
+import {
+  LEGACY_NODE_INCARNATION,
+  NODE_INCARNATION_KEY,
+  OPAQUE_WIDGETS_KEY,
+  nodesMap
+} from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
@@ -358,6 +363,40 @@ export function allSubgraphDefinitions(
       allSubgraphDefinitions(definition.definitions?.subgraphs ?? [])
     )
   ]
+}
+
+/**
+ * Whether the document routes an interior edit through the root host
+ * `hostId` into `definitionId`. The applier rejects an interior route whose
+ * head is not that legacy-incarnation instance, and one into a definition
+ * that backs more than one node (schema §5.3). A rejected op aborts the rest
+ * of its batch, so a caller mints an interior route only when this holds.
+ */
+export function docRoutesInteriorThroughHost(
+  doc: Y.Doc,
+  hostId: string,
+  definitionId: string
+): boolean {
+  const nodes = nodesMap(doc)
+  const host = nodes.get(hostId)
+  if (!(host instanceof Y.Map)) return false
+  if (plain(host.get('type')) !== definitionId) return false
+  const incarnation = plain(host.get(NODE_INCARNATION_KEY))
+  if (
+    typeof incarnation === 'string' &&
+    incarnation.length > 0 &&
+    incarnation !== LEGACY_NODE_INCARNATION
+  )
+    return false
+  if (!readSubgraphDefinitionIds(doc).includes(definitionId)) return false
+  let instances = 0
+  nodes.forEach((node) => {
+    if (node instanceof Y.Map && plain(node.get('type')) === definitionId)
+      instances++
+  })
+  for (const types of readSubgraphInteriorTypes(doc).values())
+    for (const type of types.values()) if (type === definitionId) instances++
+  return instances === 1
 }
 
 export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {

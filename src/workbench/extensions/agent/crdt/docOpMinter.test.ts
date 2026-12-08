@@ -365,6 +365,7 @@ describe('attachDocOpMinter', () => {
   let mayWrite: boolean
   let preMint: boolean
   let docDefinitionIds: Set<string>
+  let docRoutesInterior: (hostId: unknown, definitionId: string) => boolean
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -392,6 +393,7 @@ describe('attachDocOpMinter', () => {
     mayWrite = true
     preMint = false
     docDefinitionIds = new Set()
+    docRoutesInterior = () => false
     graphAvailable = true
     unbound = false
     refusals = []
@@ -417,6 +419,8 @@ describe('attachDocOpMinter', () => {
       mayWritePromotedHost: () => mayWrite,
       isPreMintBinding: () => preMint,
       docHasSubgraphDefinition: (id) => docDefinitionIds.has(id),
+      docRoutesInteriorThroughHost: (hostId, definitionId) =>
+        docRoutesInterior(hostId, definitionId),
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName])
     })
@@ -1033,6 +1037,30 @@ describe('attachDocOpMinter', () => {
       expect(
         vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
       ).toEqual(expected.reported)
+    })
+
+    it('mints a restored interior node removal through the routable host', async () => {
+      const { subgraph, host, sink } = seedSubgraphInterior()
+      docRoutesInterior = (hostId, definitionId) =>
+        hostId === host.id && definitionId === subgraph.id
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () => subgraph.remove(sink))
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph)
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: String(sink.id)
+        })
+      ])
+      expect(reportError).not.toHaveBeenCalled()
     })
   })
 
@@ -4042,6 +4070,71 @@ describe('attachDocOpMinter', () => {
       'agent_crdt_unrepresentable_subgraph_connect',
       'agent_crdt_unrepresentable_subgraph_node_delete'
     ])
+  })
+
+  describe('subgraph-interior node removal', () => {
+    function seedRoutedInterior() {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        graph.add(host)
+        subgraph.add(source)
+        subgraph.add(sink)
+        source.connect(0, sink, 0)
+      })
+      return { subgraph, host, source, sink }
+    }
+
+    it('mints a delete_node routed through the sole host the document accepts', async () => {
+      const { subgraph, host, sink } = seedRoutedInterior()
+      const linkId = sink.inputs[0].link
+      docRoutesInterior = (hostId, definitionId) =>
+        hostId === host.id && definitionId === subgraph.id
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id,
+          removed_links: [linkId]
+        }
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('surfaces the removal when the document would reject the route', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
+
+    it('surfaces the removal from a definition with two live instances', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      withGraphIntentSource('load', () =>
+        graph.add(createTestSubgraphNode(subgraph))
+      )
+      docRoutesInterior = () => true
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(
+        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+    })
   })
 
   it('surfaces a subgraph-interior node field write instead of minting it', async () => {
