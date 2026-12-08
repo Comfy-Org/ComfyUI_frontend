@@ -18,7 +18,8 @@
       cn(
         'group/node lg-node absolute isolate touch-none text-xs text-node-foreground',
         'flex flex-col contain-layout contain-style',
-        'drop-shadow-lg outline-none',
+        isTransparentHeaderless ? 'drop-shadow-lg' : ['shadow-xl', shapeClass],
+        'outline-none',
         isRerouteNode
           ? 'h-(--node-height)'
           : compactHeader
@@ -38,7 +39,7 @@
       '--collapsed-node-max-width': `${MIN_NODE_WIDTH}px`,
       transform: nodeTransform,
       zIndex: zIndex,
-      opacity: nodeOpacity
+      opacity: Math.min(nodeOpacity, OPACITY_THAT_KEEPS_NODE_COMPOSITED)
     }"
     :inert="isGhostPlacing"
     v-bind="pointerHandlers"
@@ -274,7 +275,7 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
@@ -444,6 +445,8 @@ const stateAttributes = computed(() => ({
   executing: executing.value ? '' : undefined,
   error: hasAnyError.value ? errorSeverity.value : undefined
 }))
+
+const OPACITY_THAT_KEEPS_NODE_COMPOSITED = 0.999
 
 const nodeOpacity = computed(() => {
   const globalOpacity = settingStore.get('Comfy.Node.Opacity') ?? 1
@@ -842,11 +845,10 @@ const renderedWidgetIds = computed(() => {
   })
 })
 
-const { canSelectInputs, gridRows, nodeType, processedWidgets } =
-  useProcessedWidgets(
-    () => nodeData,
-    () => renderedWidgetIds.value
-  )
+const { canSelectInputs, nodeType, processedWidgets } = useProcessedWidgets(
+  () => nodeData,
+  () => renderedWidgetIds.value
+)
 const measuredLabelsKey = computed(() =>
   [
     nodeData.title,
@@ -872,9 +874,9 @@ watch(
   { immediate: true }
 )
 
-const hasRenderableWidgets = computed(() => gridRows.value.length > 0)
+const hasRenderableWidgets = computed(() => processedWidgets.value.length > 0)
 const processedWidgetModel = computed(() => ({
-  processedWidgets: gridRows.value,
+  processedWidgets: processedWidgets.value,
   nodeType: nodeType.value,
   canSelectInputs: canSelectInputs.value
 }))

@@ -14,6 +14,9 @@ import type { useBillingCapabilities as realUseBillingCapabilities } from '@/pla
 
 const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   canTopUp: computed(() => true),
+  canViewWorkspaceUsage: computed(() =>
+    receiveServerFact('can_view_workspace_usage', true)
+  ),
   topUpDenial: computed(() => undefined),
   canManageBilling: computed(() =>
     receiveServerFact('can_manage_billing', true)
@@ -88,6 +91,10 @@ const capabilities = { ...defaults }
 
 export function canManageBillingFact(granted: boolean) {
   return computed(() => receiveServerFact('can_manage_billing', granted))
+}
+
+export function canOpenPlansFact(granted: boolean) {
+  return computed(() => receiveServerFact('can_open_plans', granted))
 }
 
 export function canManageAutoTopUpFact(granted: boolean) {

@@ -115,6 +115,7 @@ interface Scenario {
   canViewAutoTopUpMemberNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
+  canViewWorkspaceUsage?: boolean
   topUpDenial?: BillingTopUpDenial
   isPaused?: boolean
   billingStatus?: 'paid' | 'paused'
@@ -250,6 +251,12 @@ function arrange(scenario: Scenario = {}) {
         )
       ),
       canTopUp: computed(() => scenario.canTopUp ?? true),
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact(
+          'can_view_workspace_usage',
+          scenario.canViewWorkspaceUsage ?? true
+        )
+      ),
       topUpDenial: computed(() => scenario.topUpDenial),
       canManageAutoTopUp: computed(() =>
         receiveServerFact(
@@ -1365,23 +1372,70 @@ describe('BillingTab', () => {
       it.for([
         {
           planKind: 'sales_managed',
-          note: "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+          body: "Buying credits doesn't restart your plan. Contact sales to renew it.",
+          choosePlan: false
         },
         {
           planKind: 'self_serve',
-          note: "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud."
+          body: "Buying credits doesn't restart your plan.",
+          choosePlan: true
         }
       ] as const)(
         'tells an ended $planKind workspace how its plan comes back under the credit balance',
-        ({ planKind, note }) => {
+        ({ planKind, body, choosePlan }) => {
           vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
           arrangeOnCloud({ ...ended, subscriptionState: 'ended', planKind })
 
+          const note = screen.getByTestId('billing-credits-plan-note')
+          expect(note.textContent.trim()).toMatch(
+            /^You need an active Cloud plan to run workflows on Cloud/
+          )
+          expect(note).toHaveTextContent(body)
           expect(
-            screen.getByTestId('billing-credits-plan-note').textContent.trim()
-          ).toBe(note)
+            within(note).queryByRole('link', { name: 'Choose a plan' }) !== null
+          ).toBe(choosePlan)
         }
       )
+
+      it('links Choose a plan under the credit balance to the Plans page', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve'
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(
+          within(note).getByRole('link', { name: 'Choose a plan' })
+        ).toHaveAttribute(
+          'href',
+          expect.stringContaining(
+            'https://platform.test/profile/billing/plans?workspace=ws_1'
+          )
+        )
+      })
+
+      it('offers no Choose a plan under the credit balance when plans cannot open', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve',
+          canOpenPlans: false
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(note).toHaveTextContent(
+          'You need an active Cloud plan to run workflows on Cloud'
+        )
+        expect(
+          within(note).queryByRole('link', { name: 'Choose a plan' })
+        ).toBeNull()
+        expect(
+          within(note).queryByRole('button', { name: 'Choose a plan' })
+        ).toBeNull()
+      })
 
       it('shows Plan ended with Choose a plan as the white button on both the banner and the plan row', async () => {
         arrangeOnCloud(ended)
@@ -2267,6 +2321,43 @@ describe('BillingTab', () => {
       expect(billingApi.listTopupCheckouts).not.toHaveBeenCalled()
       expect(
         screen.queryByTestId('billing-banner-topupCheckout')
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('credit balance for members', () => {
+    it('shows a member the note instead of the balance', () => {
+      arrange({ canViewWorkspaceUsage: false })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(
+        within(credits).getByTestId('billing-credits-hidden')
+      ).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the credit balance.'
+      )
+      expect(
+        within(credits).queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows neither the balance nor the hidden note until the capability is known', () => {
+      arrange({ canViewWorkspaceUsage: false, capabilitiesResolved: false })
+
+      expect(
+        screen.queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the balance to someone who may see it', () => {
+      arrange()
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(within(credits).getByTestId('billing-credits-card')).toBeVisible()
+      expect(
+        within(credits).queryByTestId('billing-credits-hidden')
       ).not.toBeInTheDocument()
     })
   })

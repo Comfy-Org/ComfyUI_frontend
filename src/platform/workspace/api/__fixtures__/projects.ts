@@ -47,6 +47,10 @@ function project(
   permissions: ProjectPermissions,
   extras: Partial<Project> = {}
 ): Project {
+  const editable =
+    extras.writable !== false &&
+    !extras.is_default &&
+    permissions.project === 'write'
   return {
     id,
     name,
@@ -57,6 +61,11 @@ function project(
     create_time: NOW,
     update_time: NOW,
     permissions,
+    capabilities: {
+      can_edit: editable,
+      can_change_run_on:
+        editable && permissions['project.deployments'] === 'write'
+    },
     ...(extras.is_default ? {} : { member_count: 3 }),
     ...extras
   }
@@ -97,6 +106,7 @@ function defaultProject(from: ProjectPermissions): Project {
     {
       ...from,
       project: 'read',
+      'project.workflow': 'write_own',
       ...(from['project.members'] === 'write'
         ? { 'project.members': 'read' }
         : {})
@@ -128,10 +138,20 @@ const projectAsWorkspaceAdmin = project(
 
 export const projectAsOwner = project('proj-studio', 'Studio', adminPermissions)
 
+const frozenAdminPermissions = {
+  project: 'read',
+  'project.assets': 'read_all',
+  'project.deployments': 'read',
+  'project.members': 'read',
+  'project.queue': 'read_all',
+  'project.usage': 'read_all',
+  'project.workflow': 'read'
+} as const satisfies ProjectPermissions
+
 export const frozenProject = project(
   'proj-frozen',
   'Archived campaign',
-  adminPermissions,
+  frozenAdminPermissions,
   { writable: false, my_role: projectRoles.admin }
 )
 

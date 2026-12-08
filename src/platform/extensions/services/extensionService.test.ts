@@ -9,7 +9,7 @@ import {
 } from 'vitest'
 import type { WatchHandle } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAboutPanelStore } from '@/stores/aboutPanelStore'
@@ -30,7 +30,7 @@ import type { ComfyExtension } from '@/types/comfy'
 
 import { isGraphLoadHookOrigin, useExtensionService } from './extensionService'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('firebase/auth'))
 
 describe('extension setting initialization', () => {

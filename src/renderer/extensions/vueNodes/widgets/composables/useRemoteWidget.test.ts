@@ -21,8 +21,8 @@ import { api } from '@/scripts/api'
 import { useRemoteWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useRemoteWidget'
 import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
-import { useAuthStore } from '@/stores/authStore'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 function createMockWidget(overrides: Partial<IWidget> = {}): IWidget {
   const widget = fromPartial<IWidget>({

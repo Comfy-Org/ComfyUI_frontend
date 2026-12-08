@@ -391,6 +391,44 @@ describe('Autogrow', () => {
     subgraph.inputs[0].disconnect()
     expect(node.inputs.map((input) => input.name)).toEqual(members)
   })
+  test('the group input takes a row and accepts hits only during a compatible subgraph input drag', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'images', type: 'COMFY_AUTOGROW_V3' }]
+    })
+    const node = testNode()
+    subgraph.add(node)
+    addAutogrow(node, { min: 1, input: inputsSpec, prefix: 'test' })
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, subgraph, {
+      skip_render: true,
+      skip_events: true
+    })
+    const hitAtSlot = (slot: number) =>
+      node.getInputOnPos(node.getInputPos(slot))?.name
+    const firstRow = node.getInputPos(1)
+
+    expect(hitAtSlot(0)).toBeUndefined()
+    expect(hitAtSlot(1)).toBe('0.test0')
+
+    canvas.linkConnector.dragNewFromSubgraphInput(
+      subgraph,
+      subgraph.inputNode,
+      subgraph.inputs[0]
+    )
+    canvas.processMouseMove(new PointerEvent('pointermove'))
+
+    expect(node.getInputPos(0)).toEqual(firstRow)
+    expect(hitAtSlot(0)).toBe('0')
+    expect(hitAtSlot(1)).toBe('0.test0')
+
+    canvas.linkConnector.reset(true)
+
+    expect(node.getInputPos(1)).toEqual(firstRow)
+    expect(hitAtSlot(0)).toBeUndefined()
+  })
   test(
     'Disconnecting a just-connected slot still compacts to one spare slot ' +
       '(PM-1496)',
@@ -1182,6 +1220,45 @@ describe('Sibling autogrow groups across a save and restore', () => {
       canvas._serializeItems([node, sources[2]]),
       { position: [300, 300] }
     )
+
+    const pastedNode = pasted?.nodes.get(serializeNodeId(node.id))
+    assert.ok(pastedNode, 'pasted node')
+    expect(
+      inputNames(pastedNode).filter((name) => name.startsWith('ref_images.'))
+    ).toEqual([
+      'ref_images.ref_image_0',
+      'ref_images.ref_image_1',
+      'ref_images.ref_image_2*',
+      'ref_images.ref_image_3'
+    ])
+  })
+
+  test('reconnects a link saved before autogrow groups had their own slot', () => {
+    const { graph, node, sources } = nodeWithImagesConnected(3)
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_render: true,
+      skip_events: true
+    })
+    const copied = canvas._serializeItems([node, sources[2]])
+    const copiedNode = copied.nodes?.find(
+      (info) => info.type === MULTI_AUTOGROW_NODE_TYPE
+    )
+    const copiedLink = copied.links?.find(
+      (link) => link.origin_id === serializeNodeId(sources[2].id)
+    )
+    assert.ok(copiedNode?.inputs && copiedLink, 'copied node and link')
+    copiedNode.inputs = copiedNode.inputs.filter(
+      (input) => !['ref_images', 'ref_audios'].includes(input.name)
+    )
+    copiedLink.target_slot = copiedNode.inputs.findIndex(
+      (input) => input.name === 'ref_images.ref_image_2'
+    )
+
+    const pasted = canvas._deserializeItems(copied, { position: [300, 300] })
 
     const pastedNode = pasted?.nodes.get(serializeNodeId(node.id))
     assert.ok(pastedNode, 'pasted node')

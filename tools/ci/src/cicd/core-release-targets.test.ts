@@ -130,6 +130,29 @@ describe('core release eligibility', () => {
     expect(result.retired).toEqual(['core/1.9', 'core/1.58'])
   })
 
+  it('retires a skipped line even while ComfyUI pins it', () => {
+    const { directory } = repository([
+      { hoursAgo: 240, version: '1.59.8' },
+      { hoursAgo: 100, version: '1.60.1' },
+      { hoursAgo: 1, version: '1.60.2' }
+    ])
+
+    const result = resolveCoreTargets({
+      comfyuiPath: directory,
+      branches,
+      skipped: ['core/1.60'],
+      now: NOW
+    })
+
+    expect(result.active).toEqual(['core/1.61', 'core/2.0'])
+    expect(result.retired).toEqual([
+      'core/1.9',
+      'core/1.58',
+      'core/1.59',
+      'core/1.60'
+    ])
+  })
+
   it('does not restart the retirement window for patch updates', () => {
     const { directory } = repository([
       { hoursAgo: 240, version: '1.59.8' },
