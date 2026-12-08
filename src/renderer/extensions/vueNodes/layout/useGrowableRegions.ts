@@ -151,7 +151,6 @@ interface RegionBounds {
 type FitMediaRegion = Omit<RegionTarget, 'nodeElement'> & MediaFit
 
 interface TextFit {
-  key: string
   region: HTMLElement
   height: number
 }
@@ -209,7 +208,6 @@ export function useGrowableRegions({
         textGrowth: text ? text.height - text.region.offsetHeight : 0
       })
     )
-    if (text) setHeight(text.key, text.height)
     resizeNode(nodeHeight + textGrowth)
   }
 
@@ -221,7 +219,6 @@ export function useGrowableRegions({
     const text = target && regionText(target.region)
     return target && text
       ? {
-          key: target.key,
           region: target.region,
           height: fittedTextHeight(target, text)
         }
@@ -335,7 +332,6 @@ export function useGrowableRegions({
         }))
       })
     )
-    if (text) setHeight(text.key, text.height)
     let heightGrowth = textGrowth
     for (const { key, growth, initial } of regionHeights) {
       setHeight(key, initial + growth)

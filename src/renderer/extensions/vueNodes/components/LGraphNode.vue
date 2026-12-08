@@ -585,9 +585,10 @@ function handleResizeDoubleClick(event: MouseEvent) {
   const sole = soleGrowableWidget.value
   if (sole) return growable.resetWidget(event, sole, growableMinHeight(sole))
   const expanding = expandingWidget.value
-  const text = expanding
-    ? { name: expanding, minHeight: growableMinHeight(expanding) }
-    : undefined
+  const text =
+    expanding && growable.heightOf(expanding) === undefined
+      ? { name: expanding, minHeight: growableMinHeight(expanding) }
+      : undefined
   if (mediaRegions.value.length) return growable.fitNode(event, text)
   if (text && growable.fitWidgetText(event, text.name, text.minHeight)) return
   const layout = bodyLayout.value

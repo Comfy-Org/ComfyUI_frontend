@@ -281,6 +281,31 @@ test.describe('Preview as Text node', () => {
         await expect.poll(isScrollable).toBe(false)
         await expect.poll(getEmptyLines).toBeLessThan(1)
       })
+
+      await test.step('a dragged textarea height survives a corner fit', async () => {
+        await node.root.getByRole('button', { name: 'Plain text' }).click()
+        await expect(preview).toHaveValue(source)
+        await node.getResizeHandle('SE').dblclick()
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+        const row = node.widgetRow('preview_text')
+        const fittedRow = await heightOf(row)
+        const fittedHeight = await heightOf(node.root)
+        await node.dragHandle(node.growableRegionHandle(row), 0, 60)
+        await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
+        await node.resizeFromCorner('SE', 0, 100)
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 160, 0)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 60, 0)
+        await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
+      })
     }
   )
 
