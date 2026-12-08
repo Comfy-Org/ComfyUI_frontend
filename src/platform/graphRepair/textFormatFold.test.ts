@@ -358,12 +358,18 @@ describe('folding Concatenate Text chains into Format Text', () => {
   it.for([
     {
       loop: 'closed on itself',
-      feedOutside: (_graph: LGraph, _node: LGraphNode) => {}
+      feedOutside: (_graph: LGraph, _nodes: LGraphNode[]) => {}
     },
     {
       loop: 'that also feeds another node',
-      feedOutside: (graph: LGraph, node: LGraphNode) => {
-        node.connect(0, textSink(graph), 0)
+      feedOutside: (graph: LGraph, [first]: LGraphNode[]) => {
+        first.connect(0, textSink(graph), 0)
+      }
+    },
+    {
+      loop: 'whose nodes each also feed another node',
+      feedOutside: (graph: LGraph, nodes: LGraphNode[]) => {
+        for (const node of nodes) node.connect(0, textSink(graph), 0)
       }
     }
   ])(
@@ -373,7 +379,7 @@ describe('folding Concatenate Text chains into Format Text', () => {
       const first = concatenate(graph, 'a', 'b')
       const second = concatenate(graph, first, 'c')
       second.connect(0, first, 0)
-      feedOutside(graph, first)
+      feedOutside(graph, [first, second])
 
       const { plan } = foldAll(graph)
 
@@ -387,6 +393,43 @@ describe('folding Concatenate Text chains into Format Text', () => {
       )
     }
   )
+
+  it('leaves a chosen node unchanged when its loop runs through a node of another type', () => {
+    const graph = new LGraph()
+    const relay = textSource(graph, 'Relay')
+    relay.addInput('text', 'STRING')
+    const node = concatenate(graph, relay, 'b')
+    node.connect(0, relay, 0)
+
+    const { plan } = foldAll(graph, [node])
+
+    expect(plan.rewrites).toEqual([])
+    expect(plan.skipped).toEqual([{ node, reason: 'cycle' }])
+  })
+
+  it('converts a node that reads a loop without being part of it', () => {
+    const graph = new LGraph()
+    const first = concatenate(graph, 'a', 'b')
+    const second = concatenate(graph, first, 'c')
+    second.connect(0, first, 0)
+    for (const node of [first, second]) node.connect(0, textSink(graph), 0)
+    const reader = concatenate(graph, second, 'd')
+    reader.connect(0, textSink(graph), 0)
+
+    const { plan, applied } = foldAll(graph)
+
+    expect(applied).toEqual([true])
+    expect(plan.skipped.map(({ node }) => node)).toEqual(
+      expect.arrayContaining([first, second])
+    )
+    expect(plan.skipped).toHaveLength(2)
+    expect(concatenateNodes(graph)).toEqual([first, second])
+    expect(
+      formatNodes(graph).map((node) => describeFormat(graph, node))
+    ).toEqual([
+      { f_string: '{a}d', values: { 'values.a': 'Concatenate Text' } }
+    ])
+  })
 
   it.for([
     {

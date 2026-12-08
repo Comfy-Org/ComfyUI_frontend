@@ -97,6 +97,26 @@ function skipReason(
   return undefined
 }
 
+function sourceNodes(graph: LGraph, node: LGraphNode): LGraphNode[] {
+  return inputLinks(graph, node).flatMap(
+    (link) => graph.getNodeById(link.origin_id) ?? []
+  )
+}
+
+function feedsItself(graph: LGraph, members: ReadonlySet<LGraphNode>): boolean {
+  const seen = new Set<LGraphNode>()
+  const pending = [...members]
+    .flatMap((node) => sourceNodes(graph, node))
+    .filter((source) => !members.has(source))
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (members.has(node)) return true
+    if (seen.has(node)) continue
+    seen.add(node)
+    pending.push(...sourceNodes(graph, node))
+  }
+  return false
+}
+
 function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
   const { target, templates } = rule
 
@@ -202,6 +222,8 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
     const chain = new Set<LGraphNode>()
     const folded = foldNode(root, chain)
     if (!folded.ok) return { ...folded, chain: [...chain] }
+    if (feedsItself(graph, chain))
+      return { ok: false, reason: 'cycle', chain: [...chain] }
     const written = writeExpression(folded.parts)
     if (!written)
       return { ok: false, reason: 'tooManyInputs', chain: [...chain] }
@@ -240,7 +262,7 @@ function inputSources(graph: LGraph, rewrite: GraphRewrite): LGraphNode[] {
 /**
  * Plans one rewrite per chain of the rule's nodes reachable from `nodes`: each chain, or node on its own,
  * becomes a single target node whose expression combines it. A rewrite comes after the rewrites that feed it.
- * Lists every node it cannot fold, with the reason.
+ * Lists every node it leaves unchanged, with the reason. A node in a loop of links is one of them.
  */
 export function planExpressionFold(
   graph: LGraph,
