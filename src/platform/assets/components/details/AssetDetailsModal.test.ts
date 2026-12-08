@@ -190,7 +190,9 @@ describe('AssetDetailsModal', () => {
 
   it('keeps stepping after a step leaves the focus outside the dialog', async () => {
     const { onStep, rerender } = await renderModal(image)
-    screen.getByRole('button', { name: 'Close' }).blur()
+    const close = screen.getByRole('button', { name: 'Close' })
+    close.focus()
+    close.blur()
     expect(document.body).toHaveFocus()
 
     await rerender({ asset: video, index: assets.indexOf(video) })
