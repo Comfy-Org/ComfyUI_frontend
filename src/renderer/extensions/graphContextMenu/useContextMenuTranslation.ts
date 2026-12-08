@@ -69,7 +69,7 @@ function translateMenuLabel(content: string, options: IContextMenuOptions) {
 
 function nodeRepairSection(node: LGraphNode): (IContextMenuValue | null)[] {
   const canvas = useCanvasStore().canvas
-  if (!canvas || getNodeMenuSource(canvas)) return []
+  if (!canvas || (!node.getMenuOptions && getNodeMenuSource(canvas))) return []
   return toLitegraphRepairSection(getNodeRepairItems(canvas, node))
 }
 

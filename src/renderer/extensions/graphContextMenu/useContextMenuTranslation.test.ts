@@ -145,20 +145,38 @@ describe('useContextMenuTranslation', () => {
           () => canvas.getNodeMenuOptions(node)
         ),
       showsRepair: false
+    },
+    {
+      menu: 'a node menu the node supplies itself in Nodes 2.0',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) => {
+        node.getMenuOptions = () => []
+        return withNodeMenuSource(
+          canvas,
+          () => [],
+          () => canvas.getNodeMenuOptions(node)
+        )
+      },
+      showsRepair: true
     }
-  ])('adds the Repair section only to $menu', ({ collect, showsRepair }) => {
-    installMenuHooks()
-    vi.mocked(getNodeRepairItems).mockReturnValue([
-      { id: 'convert', label: 'Convert', action: vi.fn() }
-    ])
-    const graph = new LGraph()
-    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
-    useCanvasStore().canvas = canvas
-    const node = new LGraphNode('Custom node')
-    graph.add(node)
+  ])(
+    'adds the Repair section to $menu: $showsRepair',
+    ({ collect, showsRepair }) => {
+      installMenuHooks()
+      vi.mocked(getNodeRepairItems).mockReturnValue([
+        { id: 'convert', label: 'Convert', action: vi.fn() }
+      ])
+      const graph = new LGraph()
+      const canvas = createTestCanvas(
+        graph,
+        createMockCanvasRenderingContext2D()
+      )
+      useCanvasStore().canvas = canvas
+      const node = new LGraphNode('Custom node')
+      graph.add(node)
 
-    const contents = collect(canvas, node).map((item) => item?.content)
+      const contents = collect(canvas, node).map((item) => item?.content)
 
-    expect(contents.includes('Convert')).toBe(showsRepair)
-  })
+      expect(contents.includes('Convert')).toBe(showsRepair)
+    }
+  )
 })
