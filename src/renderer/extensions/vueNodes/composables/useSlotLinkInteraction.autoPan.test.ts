@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 
 const {
   capturedOnPan,
@@ -13,7 +14,8 @@ const {
   mockLinkConnector,
   mockAdapter,
   mockGetNodeById,
-  scheduledFrame
+  scheduledFrame,
+  dragCandidate
 } = vi.hoisted(() => {
   const capturedHandlers: Record<string, (...args: unknown[]) => void> = {}
   const mockLinkConnector = {
@@ -34,6 +36,7 @@ const {
     },
     capturedHandlers,
     scheduledFrame: { current: null as (() => void) | null },
+    dragCandidate: { current: null as SlotDropCandidate | null },
     mockDs: { offset: [0, 0] as [number, number], scale: 1 },
     mockSetDirty: vi.fn(),
     mockGetNodeById: vi.fn(),
@@ -109,7 +112,9 @@ vi.mock<unknown>(
           pointerId: null,
           source: null,
           pointer,
-          candidate: null,
+          get candidate() {
+            return dragCandidate.current
+          },
           compatible: new Map()
         },
         beginDrag: vi.fn(),
@@ -125,7 +130,9 @@ vi.mock<unknown>(
           pointer.canvas.x = canX
           pointer.canvas.y = canY
         },
-        setCandidate: vi.fn(),
+        setCandidate: vi.fn((candidate: SlotDropCandidate | null) => {
+          dragCandidate.current = candidate
+        }),
         setCompatibleForKey: vi.fn(),
         clearCompatible: vi.fn()
       })
@@ -194,7 +201,7 @@ vi.mock(import('@/renderer/extensions/vueNodes/utils/eventUtils'), () => ({
 
 vi.mock(import('@/renderer/core/canvas/links/linkDropOrchestrator'), () => ({
   resolveSlotTargetCandidate: () => null,
-  resolveNodeSurfaceSlotCandidate: () => null
+  resolveNodeSurfaceSlotCandidate: vi.fn(() => null)
 }))
 
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -226,6 +233,7 @@ vi.mock<unknown>(import('@/utils/rafBatch'), () => ({
 }))
 
 import { selectSlotLinks } from '@/lib/litegraph/src/canvas/linkSelection'
+import { resolveNodeSurfaceSlotCandidate } from '@/renderer/core/canvas/links/linkDropOrchestrator'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 
@@ -274,6 +282,7 @@ describe('useSlotLinkInteraction', () => {
       delete capturedHandlers[k]
     }
     scheduledFrame.current = null
+    dragCandidate.current = null
     mockDs.offset = [0, 0]
     mockDs.scale = 1
     mockLinkConnector.state.snapLinksPos = null
@@ -400,16 +409,51 @@ describe('useSlotLinkInteraction', () => {
     expect(capturedAutoPan.current!.start).toHaveBeenCalledOnce()
   })
 
-  it('re-resolves the snap at the panned pointer position on the next frame', () => {
+  it('drops a snapped candidate once auto-pan moves its node from under the pointer', () => {
+    const nodeElement = document.createElement('div')
+    nodeElement.dataset['nodeId'] = 'node2'
+    vi.mocked(resolveNodeSurfaceSlotCandidate).mockImplementation((target) =>
+      target === nodeElement
+        ? {
+            layout: {
+              nodeId: toNodeId('node2'),
+              index: 1,
+              type: 'input',
+              position: { x: 50, y: 60 },
+              bounds: { x: 40, y: 50, width: 20, height: 20 }
+            },
+            compatible: true
+          }
+        : null
+    )
+    const elementFromPoint = vi
+      .spyOn(document, 'elementFromPoint')
+      .mockReturnValue(nodeElement)
     startDrag()
-    mockSetDirty.mockClear()
+    capturedHandlers['pointermove'](pointerEvent(460, 300))
+    scheduledFrame.current?.()
+    expect(mockLinkConnector.state.snapLinksPos).toEqual([50, 60])
 
+    elementFromPoint.mockReturnValue(null)
     mockDs.offset = [-10, -5]
     capturedOnPan.current!(10, 5)
     scheduledFrame.current?.()
 
-    expect(mockLinkConnector.state.snapLinksPos).toEqual([410, 305])
-    expect(mockSetDirty).toHaveBeenCalledWith(true, true)
+    expect(dragCandidate.current).toBeNull()
+    expect(mockLinkConnector.state.snapLinksPos).toEqual([470, 305])
+  })
+
+  it('keeps a pointer move queued before an auto-pan step', () => {
+    startDrag()
+    capturedHandlers['pointermove'](pointerEvent(460, 300))
+    scheduledFrame.current?.()
+
+    capturedHandlers['pointermove'](pointerEvent(500, 320))
+    mockDs.offset = [-10, -5]
+    capturedOnPan.current!(10, 5)
+    scheduledFrame.current?.()
+
+    expect(mockLinkConnector.state.snapLinksPos).toEqual([510, 325])
   })
 
   it('forwards pointer position to auto-pan during drag', () => {

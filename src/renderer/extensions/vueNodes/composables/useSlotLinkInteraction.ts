@@ -888,7 +888,7 @@ export function useSlotLinkInteraction({
       canvas,
       maxPanSpeed: canvas.auto_pan_speed,
       onPan: () => {
-        dragContext.pendingPointerMove = {
+        dragContext.pendingPointerMove ??= {
           clientX: state.pointer.client.x,
           clientY: state.pointer.client.y,
           target: null
