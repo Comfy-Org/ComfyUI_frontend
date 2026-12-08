@@ -641,9 +641,10 @@ describe('invokeExtensionsAsync', () => {
     expect(added).not.toHaveBeenCalled()
   })
 
-  it('does no work for extensions that do not define the hook', async () => {
+  it('awaits only hook results that can settle later', async () => {
     const all = Array.from({ length: 1000 }, (_, i): TestExtension => {
       if (i === 0) return { name: `ext-${i}`, [HOOK]: async () => 'async' }
+      if (i === 300) return { name: `ext-${i}`, [HOOK]: () => undefined }
       return i % 300 === 0
         ? { name: `ext-${i}`, [HOOK]: () => 'sync' }
         : { name: `ext-${i}` }
@@ -653,10 +654,9 @@ describe('invokeExtensionsAsync', () => {
 
     const results = await invoke()
 
-    // ext-0, ext-300, ext-600 and ext-900 define the hook; only ext-0 is async
-    expect(results).toEqual(['async', 'sync', 'sync', 'sync'])
+    expect(results).toEqual(['async', undefined, 'sync', 'sync'])
     const [pending] = promiseAll.mock.calls[0]
-    expect([...pending]).toHaveLength(4)
+    expect([...pending]).toHaveLength(3)
   })
 
   describe('legacy menu compat tracking for setup', () => {

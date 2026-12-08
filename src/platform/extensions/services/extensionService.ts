@@ -341,7 +341,12 @@ export const useExtensionService = () => {
         { args }
       )
 
-    const calls: { ext: ComfyExtension; result: Promise<unknown> }[] = []
+    const results: unknown[] = []
+    const calls: {
+      ext: ComfyExtension
+      index: number
+      result: Promise<unknown>
+    }[] = []
     for (const ext of extensionStore.enabledExtensions) {
       try {
         const fn = ext[method]
@@ -350,6 +355,7 @@ export const useExtensionService = () => {
         if (method === 'setup') {
           calls.push({
             ext,
+            index: results.push(undefined) - 1,
             result: (async () => {
               legacyMenuCompat.setCurrentExtension(ext.name)
               try {
@@ -374,22 +380,29 @@ export const useExtensionService = () => {
           method,
           () => fn.call(ext, ...argsWithApp(method, args, app))
         )
-        calls.push({ ext, result: Promise.resolve(result) })
+        const index = results.push(result) - 1
+        if (result !== undefined)
+          calls.push({ ext, index, result: Promise.resolve(result) })
       } catch (error) {
         logError(ext, error)
       }
     }
     try {
-      return await Promise.all(calls.map(({ result }) => result))
-    } catch {
-      return await Promise.all(
-        calls.map(({ ext, result }) =>
-          result.catch((error) => {
-            logError(ext, error)
-            return undefined
-          })
-        )
+      const values = await Promise.all(calls.map(({ result }) => result)).catch(
+        () =>
+          Promise.all(
+            calls.map(({ ext, result }) =>
+              result.catch((error) => {
+                logError(ext, error)
+                return undefined
+              })
+            )
+          )
       )
+      calls.forEach(({ index }, position) => {
+        results[index] = values[position]
+      })
+      return results
     } finally {
       graphLoadDispatch?.endDispatch()
     }
