@@ -1692,7 +1692,7 @@ describe('useMediaAssetActions', () => {
       })
       mockInputAssets.items = [asset]
 
-      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
+      await expect(actions.deleteAssets(asset)).resolves.toBe('complete')
 
       expect(mockDeleteAsset).toHaveBeenCalledOnce()
       expect(mockDeleteAsset.mock.calls.map(([id]) => id)).toEqual([asset.id])
@@ -1730,7 +1730,7 @@ describe('useMediaAssetActions', () => {
         user_metadata: { jobId: 'job-1' }
       })
 
-      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
+      await expect(actions.deleteAssets(asset)).resolves.toBe('complete')
 
       expect(api.deleteItem).toHaveBeenCalledWith('history', 'job-1')
       expect(mockDeleteAsset).not.toHaveBeenCalled()
@@ -2335,7 +2335,7 @@ describe('useMediaAssetActions', () => {
         ]
 
         await expect(actions.deleteAssets(deletionTargets())).resolves.toBe(
-          true
+          'complete'
         )
 
         const deletedIds = mockDeleteAsset.mock.calls.map(([id]) => id)
@@ -2985,7 +2985,7 @@ describe('useMediaAssetActions', () => {
       const asset = createMockAsset({ id: 'asset-503', name: 'retry.png' })
       mockInputAssets.items = [asset]
 
-      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
+      await expect(actions.deleteAssets(asset)).resolves.toBe('failed')
 
       expect(mockInputAssets.items.map((item) => item.id)).toEqual([
         'asset-503'
@@ -2997,7 +2997,7 @@ describe('useMediaAssetActions', () => {
       expect(mockMarkMissingMedia).not.toHaveBeenCalled()
       expect(mockClearWidgetValues).not.toHaveBeenCalled()
 
-      await expect(actions.deleteAssets(asset)).resolves.toBe(true)
+      await expect(actions.deleteAssets(asset)).resolves.toBe('complete')
 
       expect(mockDeleteAsset).toHaveBeenCalledTimes(2)
       expect(mockInputAssets.items).toEqual([])

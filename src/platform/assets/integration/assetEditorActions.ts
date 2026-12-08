@@ -27,7 +27,7 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isLGraphNode } from '@/utils/litegraphUtil'
+import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 
 export function useAssetEditorActions() {
@@ -53,8 +53,10 @@ export function useAssetEditorActions() {
     })
     const widget = node.widgets?.find((w) => w.name === widgetName)
     if (widget) {
+      const previous = widget.value
       widget.value = annotated
       widget.callback?.(annotated)
+      node.onWidgetChanged?.(widget.name, annotated, previous, widget)
     }
     node.graph?.setDirtyCanvas(true, true)
   }
@@ -75,13 +77,27 @@ export function useAssetEditorActions() {
     return { kind: 'success', nodeType } as const
   }
 
-  /** The selected node that loads this asset's file type, when exactly one is selected. */
+  /** Whether the canvas accepts edits: not read-only and not in select-only mode. */
+  function canEditCanvas() {
+    const { canvas } = useApp()
+    return !canvas.read_only && !isSelectOnly(canvas)
+  }
+
+  function takesFile(node: LGraphNode, widgetName: string) {
+    const isLinked = node.inputs.some(
+      (input) => input.widget?.name === widgetName && input.link != null
+    )
+    return !isLinked && !!node.widgets?.some((w) => w.name === widgetName)
+  }
+
+  /** The selected node that loads this asset's file type, when the canvas can be edited, exactly one is selected and its file is not set by a link. */
   function findSelectedLoader(asset: AssetItem): LGraphNode | undefined {
-    const { nodeType } = detectNodeTypeFromFilename(asset.name)
-    if (!nodeType) return undefined
+    const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
+    if (!nodeType || !widgetName) return undefined
+    if (!canEditCanvas()) return undefined
     const loaders = [...useApp().canvas.selectedItems]
       .filter(isLGraphNode)
-      .filter((node) => node.type === nodeType)
+      .filter((node) => node.type === nodeType && takesFile(node, widgetName))
     return loaders.length === 1 ? loaders[0] : undefined
   }
 
@@ -135,6 +151,7 @@ export function useAssetEditorActions() {
 
   return {
     insertAssetLoader,
+    canEditCanvas,
     findSelectedLoader,
     loadAssetIntoSelectedNode,
     openAssetWorkflow,

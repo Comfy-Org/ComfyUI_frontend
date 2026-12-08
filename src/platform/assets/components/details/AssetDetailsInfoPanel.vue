@@ -16,6 +16,7 @@
         :can-delete
         :has-workflow
         @delete="emit('delete', $event)"
+        @open-workflow="openAsWorkflow"
         @leave="emit('leave')"
       />
       <DialogClose>
@@ -100,6 +101,7 @@
         variant="secondary"
         class="h-9 bg-white/7 text-sm text-white hover:bg-white/11"
         data-testid="asset-details-open-workflow"
+        :disabled="isOpeningWorkflow"
         @click="openAsWorkflow"
       >
         <i class="icon-[comfy--workflow]" />
@@ -123,7 +125,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
@@ -197,12 +199,24 @@ const hasWorkflow = computed(() => {
   const type = getTagAssetType(asset.tags)
   return (
     type === 'output' ||
+    isGeneratedTempOutput(asset) ||
     (type === 'input' && supportsWorkflowMetadata(asset.name))
   )
 })
 
+const openingWorkflowFor = ref(new Set<string>())
+const isOpeningWorkflow = computed(() => openingWorkflowFor.value.has(asset.id))
+
 async function openAsWorkflow() {
-  if (await openWorkflow(asset)) emit('leave')
+  const requested = asset.id
+  if (openingWorkflowFor.value.has(requested)) return
+  openingWorkflowFor.value.add(requested)
+  try {
+    const opened = await openWorkflow(asset)
+    if (opened && asset.id === requested) emit('leave')
+  } finally {
+    openingWorkflowFor.value.delete(requested)
+  }
 }
 
 const createdAt = computed(() => {

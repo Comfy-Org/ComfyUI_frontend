@@ -508,14 +508,31 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+const deletingFromDetails = new Set<string>()
+
 async function deleteFromDetails(asset: AssetItem) {
-  if (!(await deleteAssets(asset))) return
-  assetDetails.leave(asset)
-  await currentAssets.value.invalidate([])
-  const droppedFromList =
-    !isInFolderView.value &&
-    !mediaAssets.value.some((item) => item.id === asset.id)
-  if (!droppedFromList) await refreshAssets()
+  if (deletingFromDetails.has(asset.id)) return
+  deletingFromDetails.add(asset.id)
+  try {
+    const deleted = await deleteAssets(asset)
+    if (!deleted || deleted === 'failed') return
+    if (deleted === 'partial') {
+      await refreshAssets()
+      return
+    }
+    assetDetails.leave(asset)
+    await currentAssets.value.invalidate([])
+    if (isInFolderView.value) {
+      folderAssets.value = folderAssets.value.filter(
+        (item) => item.id !== asset.id
+      )
+      return
+    }
+    const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
+    if (stillListed) await refreshAssets()
+  } finally {
+    deletingFromDetails.delete(asset.id)
+  }
 }
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
