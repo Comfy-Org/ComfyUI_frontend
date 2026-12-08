@@ -203,6 +203,53 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
     )
   })
 
+  it('reports a missing stand-in with its original pack and no swap', () => {
+    useNodeReplacementStore().replacements = {
+      mxSlider: [
+        {
+          old_node_id: 'mxSlider',
+          new_node_id: 'mxSlider (Compat)',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+          old_pack: 'comfyui-mxtoolkit',
+          kind: 'compatibility'
+        }
+      ],
+      'mxSlider (Compat)': [
+        {
+          old_node_id: 'mxSlider (Compat)',
+          new_node_id: 'mxSlider',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+          old_pack: 'comfycompatibilitynodes',
+          kind: 'restore'
+        }
+      ]
+    }
+    vi.mocked(collectAllNodes).mockReturnValue([
+      mockNode(1, 'mxSlider (Compat)', {
+        properties: { cnr_id: 'comfycompatibilitynodes' }
+      })
+    ])
+    vi.mocked(getExecutionIdByNode).mockReturnValue(null)
+
+    rescanAndSurfaceMissingNodes(mockGraph())
+
+    expect(getMissingNodesError(useMissingNodesErrorStore()).nodeTypes).toEqual(
+      [
+        {
+          type: 'mxSlider (Compat)',
+          nodeId: '1',
+          cnrId: 'comfyui-mxtoolkit',
+          isReplaceable: false,
+          replacement: undefined
+        }
+      ]
+    )
+  })
+
   it('marks node as replaceable when replacement exists', () => {
     vi.mocked(collectAllNodes).mockReturnValue([mockNode(1, 'OldNode')])
     vi.mocked(getExecutionIdByNode).mockReturnValue(null)
@@ -434,6 +481,45 @@ describe('refreshMissingNodeReplacements', () => {
 
     expect(getMissingNodesError(store).nodeTypes).toEqual([
       { type: 'StringConstant', nodeId: '1', isReplaceable: false }
+    ])
+  })
+
+  it("names a surfaced stand-in's original pack once replacements load", () => {
+    const graph = mockGraph()
+    vi.mocked(getNodeByExecutionId).mockImplementation((root, id) =>
+      root === graph && id === '1'
+        ? mockNode(1, 'mxSlider (Compat)', {
+            properties: { cnr_id: 'comfycompatibilitynodes' }
+          })
+        : null
+    )
+    const store = useMissingNodesErrorStore()
+    store.setMissingNodeTypes([
+      {
+        type: 'mxSlider (Compat)',
+        nodeId: '1',
+        cnrId: 'comfycompatibilitynodes',
+        isReplaceable: false
+      }
+    ])
+    useNodeReplacementStore().replacements = {
+      mxSlider: [
+        {
+          old_node_id: 'mxSlider',
+          new_node_id: 'mxSlider (Compat)',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+          old_pack: 'comfyui-mxtoolkit',
+          kind: 'compatibility'
+        }
+      ]
+    }
+
+    refreshMissingNodeReplacements(graph)
+
+    expect(getMissingNodesError(store).nodeTypes).toEqual([
+      expect.objectContaining({ cnrId: 'comfyui-mxtoolkit' })
     ])
   })
 })

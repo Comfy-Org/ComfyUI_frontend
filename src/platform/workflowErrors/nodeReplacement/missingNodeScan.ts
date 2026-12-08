@@ -14,7 +14,7 @@ import {
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
 import {
-  getCnrIdFromNode,
+  getCnrIdFromProperties,
   getRegistryCnrId
 } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 
@@ -47,6 +47,10 @@ function withCurrentReplacement(
       : null
   return {
     ...nodeType,
+    cnrId: useNodeReplacementStore().getMissingNodePack(
+      nodeType.type,
+      nodeType.cnrId
+    ),
     ...replacementFieldsFor(
       nodeType.type,
       placeholder ? getRegistryCnrId(placeholder.properties) : nodeType.cnrId,
@@ -72,7 +76,10 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 
     if (originalType in LiteGraph.registered_node_types) continue
 
-    const cnrId = getCnrIdFromNode(node)
+    const cnrId = useNodeReplacementStore().getMissingNodePack(
+      originalType,
+      getCnrIdFromProperties(node.properties)
+    )
     const executionId = getExecutionIdByNode(rootGraph, node)
 
     missingNodeTypes.push({

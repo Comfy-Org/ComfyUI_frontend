@@ -267,7 +267,10 @@ function scanSingleNodeModelsAndTypes(
       {
         type: originalType,
         nodeId: execId,
-        cnrId: getCnrIdFromNode(node),
+        cnrId: nodeReplacementStore.getMissingNodePack(
+          originalType,
+          getCnrIdFromNode(node)
+        ),
         isReplaceable: replacement !== null,
         replacement: replacement ?? undefined
       }

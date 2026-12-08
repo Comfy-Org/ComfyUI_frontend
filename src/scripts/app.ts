@@ -1580,7 +1580,10 @@ export class ComfyApp implements IComfyApp {
                 n.mode === LGraphEventMode.NEVER ||
                 n.mode === LGraphEventMode.BYPASS
               if (!isMuted) {
-                const cnrId = getCnrIdFromProperties(n.properties)
+                const cnrId = nodeReplacementStore.getMissingNodePack(
+                  n.type,
+                  getCnrIdFromProperties(n.properties)
+                )
                 const replacement =
                   nodeReplacementStore.getReplacementForMissing(
                     n.type,
@@ -2411,7 +2414,10 @@ export class ComfyApp implements IComfyApp {
             )
             placeholderEntry = {
               type: data.class_type,
-              cnrId: getCnrIdFromProperties(node.properties),
+              cnrId: nodeReplacementStore.getMissingNodePack(
+                data.class_type,
+                getCnrIdFromProperties(node.properties)
+              ),
               isReplaceable: replacement !== null,
               replacement: replacement ?? undefined
             }

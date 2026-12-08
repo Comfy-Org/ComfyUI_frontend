@@ -41,6 +41,10 @@ function fitsSavedWidgets(
   return Array.isArray(values) && values.length === widgetIds.length
 }
 
+function isPackSwap(entry: NodeReplacement): boolean {
+  return entry.kind === 'compatibility' || entry.kind === 'restore'
+}
+
 export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const settingStore = useSettingStore()
   const replacements = ref<NodeReplacementResponse>({})
@@ -67,7 +71,9 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
 
   function entriesFor(nodeType: string): NodeReplacement[] {
     if (!isEnabled.value) return []
-    return replacements.value[nodeType] ?? []
+    return (replacements.value[nodeType] ?? []).filter(
+      (entry) => !isPackSwap(entry)
+    )
   }
 
   function matchPack(
@@ -113,8 +119,33 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   }
 
   function hasReplacement(nodeType: string): boolean {
-    if (!isEnabled.value) return false
-    return !!replacements.value[nodeType]?.length
+    return entriesFor(nodeType).length > 0
+  }
+
+  const standInOriginalPacks = computed(
+    () =>
+      new Map(
+        Object.values(replacements.value)
+          .flat()
+          .flatMap((entry) =>
+            entry.kind === 'compatibility' && entry.old_pack
+              ? [[entry.new_node_id, entry.old_pack] as const]
+              : []
+          )
+      )
+  )
+
+  /** The pack of the node a compatibility stand-in runs, or undefined when no loaded compatibility entry names the type with a pack. */
+  function getStandInOriginalPack(nodeType: string): string | undefined {
+    return standInOriginalPacks.value.get(nodeType)
+  }
+
+  /** The pack a missing node needs: a compatibility stand-in needs its original's pack, other nodes the pack they were saved from. */
+  function getMissingNodePack(
+    nodeType: string,
+    savedPack: string | undefined
+  ): string | undefined {
+    return getStandInOriginalPack(nodeType) ?? savedPack
   }
 
   return {
@@ -124,6 +155,8 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     load,
     getReplacementForInstalled,
     getReplacementForMissing,
+    getMissingNodePack,
+    getStandInOriginalPack,
     hasReplacement
   }
 })

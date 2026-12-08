@@ -77,7 +77,10 @@ import {
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
-import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
+import type {
+  NodeReplacement,
+  NodeReplacementResponse
+} from '@/platform/workflowErrors/nodeReplacement/types'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import * as litegraphUtil from '@/utils/litegraphUtil'
@@ -5998,6 +6001,107 @@ describe('ComfyApp', () => {
         ).toBe('Imported prompt text')
       }
     )
+
+    describe('a missing compatibility stand-in', () => {
+      const standInEntries: NodeReplacementResponse = {
+        mxSlider: [
+          {
+            old_node_id: 'mxSlider',
+            new_node_id: 'mxSlider (Compat)',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null,
+            old_pack: 'comfyui-mxtoolkit',
+            kind: 'compatibility'
+          }
+        ]
+      }
+
+      function prepare() {
+        Reflect.set(app, 'rootGraphInternal', new LGraph())
+        const workflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/stand-in.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        useWorkflowStore().activeWorkflow = workflow
+        useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+        const replacementStore = useNodeReplacementStore()
+        replacementStore.isLoaded = true
+        replacementStore.replacements = standInEntries
+        return workflow
+      }
+
+      it('is counted under its original pack when a workflow opens', async () => {
+        prepare()
+        app.canvasElRef.value = document.createElement('canvas')
+        mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
+        const trackWorkflowOpened = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackWorkflowOpened })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+
+        await app.loadGraphData(
+          {
+            ...createWorkflowGraphData(),
+            last_node_id: 1,
+            nodes: [
+              {
+                id: 1,
+                type: 'mxSlider (Compat)',
+                pos: [0, 0],
+                size: [200, 100],
+                flags: {},
+                order: 0,
+                mode: 0,
+                properties: { cnr_id: 'comfycompatibilitynodes' },
+                widgets_values: []
+              }
+            ]
+          },
+          true,
+          true,
+          null
+        )
+
+        expect(trackWorkflowOpened).toHaveBeenCalledWith(
+          expect.objectContaining({
+            missing_node_packs: [
+              {
+                pack_id: 'comfyui-mxtoolkit',
+                node_types: ['mxSlider (Compat)']
+              }
+            ]
+          })
+        )
+      })
+
+      it('is reported from an API prompt with its original pack', async () => {
+        const workflow = prepare()
+
+        await app.loadApiJson(
+          {
+            '1': {
+              class_type: 'mxSlider (Compat)',
+              inputs: {},
+              _meta: { title: 'Slider', cnr_id: 'comfycompatibilitynodes' }
+            }
+          },
+          ''
+        )
+
+        expect(workflow.pendingWarnings?.missingNodeTypes).toContainEqual(
+          expect.objectContaining({
+            type: 'mxSlider (Compat)',
+            cnrId: 'comfyui-mxtoolkit',
+            isReplaceable: false
+          })
+        )
+      })
+    })
 
     it('offers the pack entry to an API node without cnr_id whose inputs fit it', async () => {
       Reflect.set(app, 'rootGraphInternal', new LGraph())
