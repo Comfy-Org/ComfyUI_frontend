@@ -160,13 +160,18 @@ test.describe(
         await expect(samplerNameSlot).toHaveCSS('opacity', '1')
       })
 
-      await test.step('Dropping on scheduler makes no link', async () => {
+      await test.step('Dropping on scheduler links sampler_name instead', async () => {
         await scheduler.hover()
         await comfyMouse.up()
-        await expect(scheduler).toHaveText('normal')
         await expect
-          .poll(() => comfyPage.vueNodes.isSlotConnected(schedulerSlot))
-          .toBe(false)
+          .poll(() =>
+            comfyPage.page.evaluate(async () => {
+              const { output } = await window.app!.graphToPrompt()
+              const { sampler_name, scheduler } = output['3'].inputs
+              return { sampler_name, scheduler }
+            })
+          )
+          .toEqual({ sampler_name: [String(combo.id), 0], scheduler: 'normal' })
       })
     })
 
