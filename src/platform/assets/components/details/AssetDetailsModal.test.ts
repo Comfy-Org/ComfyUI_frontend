@@ -54,7 +54,7 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
   const onClose = vi.fn()
   const onStep = vi.fn()
   const onSelect = vi.fn()
-  render(AssetDetailsModal, {
+  const { rerender } = render(AssetDetailsModal, {
     props: {
       asset: open,
       assets: list,
@@ -77,7 +77,7 @@ async function renderModal(open: AssetItem | undefined, list = assets) {
   })
   // The dialog's portal mounts its content one tick after the dialog opens.
   if (open) await screen.findByRole('dialog')
-  return { onClose, onStep, onSelect }
+  return { onClose, onStep, onSelect, rerender }
 }
 
 describe('AssetDetailsModal', () => {
@@ -135,6 +135,17 @@ describe('AssetDetailsModal', () => {
     await userEvent.keyboard('{ArrowRight}{ArrowLeft}')
 
     expect(onStep.mock.calls).toEqual([[1], [-1]])
+  })
+
+  it('keeps stepping after a step leaves the focus outside the dialog', async () => {
+    const { onStep, rerender } = await renderModal(image)
+    screen.getByRole('button', { name: 'Close' }).blur()
+    expect(document.body).toHaveFocus()
+
+    await rerender({ asset: video, index: assets.indexOf(video) })
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onStep).toHaveBeenCalledWith(1)
   })
 
   it('leaves arrow keys held with a modifier to the browser', async () => {

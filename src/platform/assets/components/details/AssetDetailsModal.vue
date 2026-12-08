@@ -160,6 +160,21 @@ watch(
   }
 )
 
+function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
+  if (!dialog.contains(focused) || focused?.closest('[inert]')) return false
+  return !(focused instanceof HTMLButtonElement && focused.disabled)
+}
+
+watch(
+  () => asset?.id,
+  (id, previousId) => {
+    if (!id || !previousId) return
+    const dialog = viewport.value?.closest<HTMLElement>('[role="dialog"]')
+    if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
+  },
+  { flush: 'post' }
+)
+
 const imageStyle = computed(() => {
   const view = zoom.view.value
   const size = naturalSize.value
