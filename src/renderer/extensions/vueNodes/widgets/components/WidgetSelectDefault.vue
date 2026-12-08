@@ -45,7 +45,6 @@
       :reset-search-term-on-select="false"
       @update:model-value="selectOption"
       @update:open="handleOpenChange"
-      @highlight="highlighted = $event"
     >
       <ComboboxAnchor as-child>
         <div
@@ -157,8 +156,8 @@
               :aria-activedescendant="activeDescendant"
               data-testid="widget-select-default-search-input"
               class="w-full border-none bg-transparent text-xs outline-none"
-              @keydown.left="browseToParentDirectory"
-              @keydown.right="browseIntoHighlightedFolder"
+              @keydown.left.exact="browseToParentDirectory"
+              @keydown.right.exact="browseIntoHighlightedFolder"
             />
           </div>
 
@@ -292,7 +291,7 @@ import {
   ComboboxVirtualizer
 } from 'reka-ui'
 import { isEqual } from 'es-toolkit'
-import { computed, nextTick, ref, shallowRef, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -354,7 +353,6 @@ const combobox = useTemplateRef('combobox')
 const anchor = useTemplateRef('anchor')
 const popup = useTemplateRef('popup')
 const isOpen = ref(false)
-const highlighted = shallowRef<{ ref: HTMLElement; value: ComboItem | null }>()
 const openWidth = ref(0)
 const retainSearchInput = ref(false)
 const searchInputContainerRef = ref<HTMLElement>()
@@ -473,11 +471,11 @@ function browseToParentDirectory(event: KeyboardEvent) {
 }
 
 function browseIntoHighlightedFolder(event: KeyboardEvent) {
-  const item = highlighted.value
-  if (event.isComposing || !item?.ref.isConnected) return
-  if (item.value?.kind !== 'folder') return
+  const index = combobox.value?.highlightedElement?.dataset.index
+  const item = index === undefined ? undefined : browseOptions.value[+index]
+  if (event.isComposing || item?.kind !== 'folder') return
   event.preventDefault()
-  void browseDirectory(item.value.directory)
+  void browseDirectory(item.directory)
 }
 
 async function browseDirectory(path: string[]) {
