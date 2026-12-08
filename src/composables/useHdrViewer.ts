@@ -377,10 +377,15 @@ export function useHdrViewer() {
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
   }
 
   function onPointerMove(event: PointerEvent) {
     if (!camera || !dragStart) return
+    if (event.buttons === 0) {
+      onPointerUp()
+      return
+    }
     const { height } = containerSize()
     const worldPerPixel = 1 / (height * camera.zoom)
     camera.position.x =
@@ -396,6 +401,7 @@ export function useHdrViewer() {
     dragStart = null
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
   }
 
   function onHoverMove(event: PointerEvent) {
@@ -437,6 +443,7 @@ export function useHdrViewer() {
   function dispose() {
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
+    window.removeEventListener('pointercancel', onPointerUp)
 
     if (renderer) {
       renderer.domElement.removeEventListener('wheel', onWheel)

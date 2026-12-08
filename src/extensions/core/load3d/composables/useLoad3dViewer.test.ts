@@ -862,6 +862,26 @@ describe('useLoad3dViewer', () => {
       expect(mockLoad3d.captureThumbnail).not.toHaveBeenCalled()
     })
 
+    it('stays quiet when the load fails after the viewer was cleaned up', async () => {
+      let failLoad: (reason: Error) => void = () => {}
+      vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
+        new Promise((_, reject) => {
+          failLoad = reject
+        })
+      )
+      const viewer = useLoad3dViewer()
+      const pending = viewer.initializeStandaloneViewer(
+        document.createElement('div'),
+        'model.glb'
+      )
+
+      viewer.cleanup()
+      failLoad(new Error('disposed mid-load'))
+      await pending
+
+      expect(useToast().warning).not.toHaveBeenCalled()
+    })
+
     it('does not restore a stale config when the first standalone load resolves cancelled after a second load has already loaded', async () => {
       const viewer = useLoad3dViewer()
       const containerRef = document.createElement('div')

@@ -40,12 +40,12 @@
           <AssetDetailsHdrPreview
             v-else-if="viewer === 'hdr'"
             ref="zoomable"
-            :key="shownFile"
+            :key="getAssetViewUrl(asset)"
             :src="getAssetViewUrl(asset)"
           />
           <AssetDetails3dPreview
             v-else-if="viewer === '3d'"
-            :key="shownFile"
+            :key="getAssetViewUrl(asset)"
             :src="getAssetViewUrl(asset)"
           />
           <component
