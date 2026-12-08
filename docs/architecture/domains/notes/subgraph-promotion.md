@@ -7,6 +7,9 @@ Constraints that code in the `subgraph-promotion` domain must keep. Edit this fi
 - When the interior widget behind a promotion disconnects and another interior widget link remains connected, the input re-resolves to that remaining widget, emits a repromotion event, and keeps the store-backed value (`widgetValueStore.registerWidget`) so the user's edit is not overwritten.
 - `linkIds` resolve in connection order, so the first connected interior widget seeds the store.
 - Nested promotion resolves the deepest interior widget, so an input fed by another promoted input still receives widget state and a `widgetId`.
+- `SubgraphNode` does not register promoted widget state while its id is `UNASSIGNED_NODE_ID`, which every unadded `SubgraphNode` shares, so a discarded clipboard clone cannot leak its value to a later instance; `onAdded()` registers once a real id exists.
+- Subgraph input and output names are deduplicated with an `_N` suffix (`nextUniqueName`: `seed` becomes `seed_1`); extensions matching slots by name must expect it.
+- `reorderSubgraphInputs` and `reorderSubgraphOutputs` change only the definition; instances follow via `inputs-reordered` and `outputs-reordered`. Inputs end up widgetless-first regardless of the requested order.
 - A nested definition's `configure` recreates `SubgraphInput` objects and dispatches `input-added` with new references; the `SubgraphNode` listener matches existing inputs by id and adds no duplicates.
 
 ## Promoted rows

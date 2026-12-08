@@ -9,15 +9,18 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 ## Badges and emphasis
 
 - `nodeBadges` instantiates its source stores before creating the computed, because a store's first instantiation mutates `pinia.state` and would invalidate the computed; new badge sources are instantiated outside the badge computed.
-- Badge draw rows (`badgeDrawObjects`) are rebuilt when the store's badge array identity changes.
-- Badge rows (`registerBadgeRowsProvider`) and node emphasis (`registerNodeEmphasisQuery`) reach litegraph through registered providers with a default that works without the app, so litegraph never imports the badge store, pricing or DOM code.
+- Badge draw rows (`badgeDrawObjects`) are rebuilt only when the rows array identity changes, so a badge rows provider returns a new array on every change and the same array otherwise.
+- Badge rows (`registerBadgeRowsProvider`) and node emphasis (`registerNodeEmphasisQuery`) reach litegraph through registered providers with a default that works without the app, so litegraph never imports the badge store, pricing or DOM code. With no emphasis query installed, only selected nodes are emphasised.
 
 ## Input devices
 
 - `CanvasPointer` detects trackpads from browser wheel behaviour: two-finger panning sends both `deltaX` and `deltaY`, and pinch-to-zoom arrives as a wheel event with `ctrlKey` and a small `deltaY`.
 - `CanvasPointer.trackpadMaxGap` blocks device-mode switches shortly after a flick, whose trailing wheel events are sparse but large.
 - `LGraphCanvas.bindEvents` prevents middle-click `auxclick` so Linux PRIMARY-selection paste does not fire (issue #4464).
-- `LGraphCanvas.bindEvents` binds `keyup` on the document, not on the canvas.
+- `LGraphCanvas.bindEvents` binds `keyup` on the document of the canvas's own window (`getCanvasWindow()`), so a canvas moved into a popup keeps key-up events.
+- `CanvasPointer` wheel-device detection compares `performance.now()` timestamps and schedules no per-event timer; its only timer is the single pending Linux buffer timeout (`maxHighResBufferTime`, 10 ms).
+- `adjustMouseEvent` writes `deltaX` and `deltaY` only when they are missing, because on a `WheelEvent` they are read-only and assigning them throws, which breaks zoom.
+- `InputIndicators` is a devtools-only overlay for recording feature videos: construct it from the console (`LiteGraph.InputIndicators`) and call `dispose()` to remove it.
 - The canvas store's `isReadOnly` mirrors LiteGraph's `read_only`, which LiteGraph also turns on while the space key is held to pan; Vue nodes stop handling pointer events (`shouldHandleNodePointerEvents`) for that time so the drag reaches the canvas.
 - `resolvePointerTarget` uses `document.elementFromPoint` and falls back to `event.target` when it returns null, because touch pointers have implicit pointer capture and `event.target` stays on the element where the touch began.
 
@@ -25,6 +28,7 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 
 - `LGraphCanvas._lastDragModifiers` stores the latest drag modifiers so auto-pan resolves the same item set as pointer movement (Ctrl/Cmd-drag moves a group without its contents).
 - `handleLiveSelect` updates the drag rectangle itself, because `pointer.onDrag` can run before `processMouseMove`.
+- `_startDraggingItems` sets `CanvasPointer.finally` to end the drag and close the undo transaction; its callers must not set their own.
 
 ## Viewport
 
@@ -35,6 +39,16 @@ Constraints that code in the `graph-canvas` domain must keep. Edit this file wit
 ## Context menu compatibility
 
 - `contextMenuFilter` wraps `LiteGraph.ContextMenu` in a Proxy that stays callable, because custom nodes call `orig.call(this, ...)` on the original constructor.
+
+## Legacy and interim APIs
+
+- `LGraphCanvas.drawNodeWidgets` is deprecated in favour of `LGraphNode.drawWidgets`, but extensions override it, so it stays and `drawNode` still calls it.
+- `connect-new-default-node` is an interim cancellable canvas event: cancelling it keeps `createDefaultNodeForSlot` from connecting links to the new node (litegraph.js#946).
+- `LGraphCanvasState.selectionChanged` is no longer updated; read selection from the selection store.
+
+## Slot layout
+
+- Nodes of unregistered types load inputs but no widgets, so `_measureSlots` lays out widget-input slots as normal slots when `node.widgets` is empty.
 
 ## Paint layers
 

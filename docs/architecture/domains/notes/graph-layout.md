@@ -15,7 +15,7 @@ Constraints that code in the `graph-layout` domain must keep. Edit this file wit
 
 ## Layout store ownership and resets
 
-- Derived slot anchors belong to the rendering node, which publishes them with `setDerivedSlotAnchors`; `clearGraph` leaves them alone. An anchor read through `derivedSlotAnchorOf` is an offset from the node's `pos`, not a canvas position.
+- Derived slot anchors belong to the rendering node, which publishes them with `setDerivedSlotAnchors`; `clearGraph` leaves them alone. An anchor read through `derivedSlotAnchorOf` is an offset from the node's `pos`, not a canvas position. In Vue mode `getSlotPosition` uses that anchor and falls back to computing the slot from node geometry when none is published.
 - Layout attachments key nodes, groups and reroutes inside subgraph definitions by the root graph's id, so `clearGraph(rootGraphId)` drops the subgraph definitions' layout along with the root's.
 - `clearViewGeometry` drops only view-local geometry (link geometry, slot offsets, content sizes) and the listeners and queues bound to the graph being left; reroute layouts outlive active-graph switches, and node, group and reroute layout leaves through `detachGraphLayouts`.
 - Link geometry is removed per link by `LLink.disconnect`, so `deleteNode` does not clean it up.

@@ -15,7 +15,9 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 - At most one live link targets an input slot, so the target index answers connectivity in one lookup; floating links are not target-indexed.
 - Slot keys are `${owningGraphId}:${nodeId}:${slot}`, with target and origin keys branded separately.
 - `LLink._state` and `Reroute._chain` are the stores' reactive proxies once registered, so field writes are tracked and store and object always agree.
-- Every site that adds a link or reroute to a graph map calls `registerLinkTopology` or `registerRerouteChain`; `LGraph._addReroute` is the only way to populate `reroutes`.
+- Every site that adds a link or reroute to a graph map calls `registerLinkTopology` or `registerRerouteChain`; `LGraph._addReroute` and `_removeReroute` are the only writers of `reroutes`, so the reroute store cannot silently desync.
+- `unregisterAllLinkTopologies` and `unregisterAllRerouteChains` serve a graph whose links and reroutes leave the store without a whole-bucket wipe: removing a subgraph definition, or clearing a graph that shares its bucket.
+- `graph.links` index access goes through `MapProxyHandler`, which resolves Map member names (`values`, `entries`, `constructor`) before keys, so a key equal to one of those names cannot be reached by index.
 - A link that loses a first-wins id collision stays detached (`_graphScope` unset), and unregistering it is a no-op, so it cannot corrupt the winner.
 - Slot link reads go through the store and never include floating links.
 - A `Reroute` stores only ids and a `WeakRef` to its network and needs no disposal; its link membership (`linkIds`, `RerouteChain`) is derived from the links' `parentId` chains, never stored.
@@ -29,8 +31,9 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 
 - `mintSequentialId` skips reserved ids and wraps to an unused safe integer at the boundary, so a plain increment of `state.lastNodeId` would reuse a reserved id.
 - `observeNodeId` only raises the sequential counter to ids it has seen, which leaves the accepted same-baseline collision gap on non-doc-bound graphs (see ADR-GRAPH-MODEL-0090).
-- `idAllocation.ts` stays pure and context-free; `LGraph` decides the mint mode through `nodeIdMintModeFor` (see ADR-GRAPH-MODEL-0090).
-- `matchesReservedBitConvention` only guarantees that an id failing it has both reserved bits clear; it cannot tell the app's and the agent's mints apart.
+- `idAllocation.ts` stays pure and context-free; `LGraph` decides the mint mode through `nodeIdMintModeFor` (see ADR-GRAPH-MODEL-0090). `'crdt-disjoint'` applies only to a mint directly on a doc-bound root graph; nodes owned by a subgraph keep sequential ids.
+- `'crdt-disjoint'` forces bit 40 clear and bit 41 set. It relies on comfy-cli's `mint_id()` returning `2**40 | random52` (comfy-cli commit aec5220); if comfy-cli stops setting bit 40, the partition breaks silently, and `matchesReservedBitConvention` would not flag an agent id with bit 40 clear and bit 41 set.
+- `matchesReservedBitConvention` accepts any id with bit 41 set and only guarantees that an id failing it has both reserved bits clear; it cannot tell the app's and the agent's mints apart.
 - Nonnumeric legacy ids (`"named"`, `"57:3"`) predate the reserved-bit conventions and return `false` instead of throwing; `isReservedBitRangeNodeId` tells callers whether the convention applies at all.
 - `isExactIntegerLiteral` checks the id's source digits, not `Number(id)`, because `Number('4398046511104.0001')` rounds to an integer.
 - Callers convert the validated safe integer from `safeIntegerValueOf` to `BigInt`, never `BigInt(id)`, because `BigInt` rejects exponent-form strings such as `'2e12'` that `Number` accepts.
@@ -70,9 +73,11 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 - `configure` adopts the payload's graph id (`_configureBase`), while `clear` drops only entries keyed by the previous id, so `configure` clears graph-scoped stores for the incoming id; otherwise leftover entries would be re-adopted instead of read from the payload.
 - `detachSerialisedLinks` removes serialised link ids from slots before configure, because the destination graph's link map may hold unrelated links with the same ids.
 - When a payload node's id collides and `attachNodeToStores` remints it, `configure` records requested → final ids (`remintLinkRemap.ts`) and repoints only payload links, never incumbent links, before nodes configure their slots; otherwise links attach to the incumbent or dangle.
-- The remint remap applies only to unambiguous remints: when several payload nodes request the same id, links stay on the first claimant.
+- The remint remap applies only to unambiguous remints: when several payload nodes request the same id, links stay on the first claimant. Each endpoint is looked up once against requested ids, so chained remints stay correct.
+- `LGraph.configure` wraps its body in `try`/`finally` with no `catch`, so a throw leaves the graph partly populated. `LGraph.failedConfigure.test.ts` pins today's behaviour; its tests titled LEAK describe leaks, not intent.
+- `LGraph.configure` pairs `beginNamedValuesShadowDiffLoad` with `endNamedValuesShadowDiffLoad` in its `finally`; a skipped end leaves `loadDepth` raised and silences every later shadow-diff summary.
 - When a duplicate link id is rejected at registration, slot realignment follows the rejected alias through to the registered link.
-- Group widgets (dynamic combos) name child inputs `<group>.<key>` and hand each link to the new input of the same name when their value changes. `realignGroupWidgetChildLinks` and `realignInputLinkSlots` realign links by name before group values apply, with ordinary inputs in the same atomic batch, because a link on the wrong slot would be dropped and, through a subgraph boundary, demote the promoted widget.
+- Group widgets (dynamic combos) name child inputs `<group>.<key>` and hand each link to the new input of the same name when their value changes. `realignGroupWidgetChildLinks` and `realignInputLinkSlots` realign links by name before group values apply (the definition lays out the default option's children while `target_slot` counts the serialized layout), with ordinary inputs in the same atomic batch, because a link on the wrong slot would be dropped and, through a subgraph boundary, demote the promoted widget.
 - Autogrow groups are excluded from the early realignment pass because they renumber slots during configure; their links are realigned in configure's final pass. Ownership comes from the `applyAutogrow` registry, not from a dotted name, since any input name may contain a dot.
 
 ## Serialisation
@@ -94,6 +99,7 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 ## `widgets_values`
 
 - The workflow schema's `widgets_values` accepts the object form, which VideoHelperSuite nodes use for dynamic widgets, and keeps `null` entries in both forms because `LGraphNode.serialize` writes `val ?? null`. Schema changes keep both.
+- `LiteGraph.namedValuesRestore` is temporary: named widget-value restore is planned to become the default, and the flag removed.
 - Some custom nodes (for example VideoHelperSuite) replace `ISerialisedNode.widgets_values` at runtime with an array-like object offering only length and index access; code does not call array methods on it.
 
 ## Node and group geometry

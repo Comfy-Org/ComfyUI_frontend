@@ -42,7 +42,8 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 
 ## Options shim (`BaseWidget`)
 
-- Extensions assign a widget's options facade back to itself, so `unwrapOptionsShim` unwraps the shim proxy to keep `_rawOptions` from aliasing a proxy and recursing.
+- Extensions assign a widget's options facade back to itself, so `unwrapOptionsShim` unwraps the shim proxy to keep `_rawOptions` from aliasing a proxy, which would make the `hidden` setter recurse.
+- The `BaseWidget` constructor installs options before value, because DOM widgets put value get and set on the options object.
 - Widget adoption copies property descriptors, so the adopter rebinds the shim to itself. The shim can be removed only together with the legacy visibility options.
 
 ## Naming and values
@@ -61,4 +62,4 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 
 - `ColorWidget` reuses one shared colour input because browsers fire no event when the picker is cancelled, so per-use inputs would leak.
 - `ColorWidget` opens the picker on the next animation frame so Chrome positions it at the pointer; Firefox on Windows always opens it top-left.
-- `ComboWidget` adds menu items with `addItem` so duplicate file names stay distinct.
+- When `getOptionLabel` is set, `ComboWidget` adds one menu item per value with `addItem`, so values with duplicate labels (duplicate file names) stay distinct.

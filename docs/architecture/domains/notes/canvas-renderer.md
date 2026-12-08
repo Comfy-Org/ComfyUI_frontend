@@ -12,6 +12,13 @@ Constraints that code in the `canvas-renderer` domain must keep. Edit this file 
 
 - The path renderer's `RenderContext.animation.time` is in seconds; the flow animation places its circles at `(time + i * 0.2) % 1` along the path.
 
+## Legacy node drawing
+
+- `LGraphNode._widgetSlotsDirty` marks nodes whose widget-input slot positions need `arrange()`, so `drawConnections` re-arranges only those nodes instead of every node each frame.
+- `LGraphNode._collapsed_width` is a measured output: `LGraphNode.measure` writes it from `updateArea` each frame while the node is collapsed, so it is not a layout input.
+- `SubgraphIONodeBase.roundedRadius` is 14 to match `NODE_SLOT_HEIGHT * 0.7`, so the corners and slot inset line up with the slots.
+- `DrawWidgetOptions.showText` is false when the node is drawn in low quality.
+
 ## Viewport sizing
 
 - Setting a canvas's size discards its bitmap, so `applyLogicalCanvasStyle` reports whether it resized and a caller that skips work when nothing resized must still repaint when it did.

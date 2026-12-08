@@ -76,6 +76,10 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 - Vitest `toBe` uses `Object.is`, so `-0` and `0` differ; take `Math.abs` before a modulo check on negative values.
 - `legacyMenuCompat` diffs menu items by reference using a set, so base menu items are cached objects and unchanged items compare equal.
 - `createTestSubgraph` never registers the subgraph on the root graph, and `serialize()` emits only definitions in `graph.subgraphs`, so fixtures add it there. A node built with `new` has no `type` (only `createNode` stamps it), and `@comfyorg/comfy-multi-player` drops nodes whose serialized `type` is empty.
+- Compound-undo tests call `serialize()` and `configure()` on one `LGraph` instead of driving `ChangeTracker`, because that is the pair `ChangeTracker` uses and reaching it would mock away graph behaviour. They record current behaviour, not a spec.
+- Widget-label reload tests use `reloadSerializedGraph`: `new LGraph().configure(graph.serialize())` takes the source graph's id, and `widgetValueStore` (keyed `graphId:nodeId:name`) hands back live state, so the test passes without reading the JSON.
+- `LGraphCanvas.clipboard.test.ts` covers paste-time behaviour; `LGraphCanvas.subgraphPasteDelete.test.ts` covers later deletions and asserts both deletion orders separately, because an order-dependent bug is invisible to a one-order test.
+- In `__fixtures__/testExtensions.ts` the `LGraph` fixtures are built per test from a fresh clone, while the serialised-graph fixtures are cloned once at module load and shared by every test, so a test that mutates one clones it first. Litegraph singletons can still carry global state between tests.
 
 ## Clean-room extension fixtures
 
