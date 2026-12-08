@@ -12,7 +12,8 @@ const {
   mockSetDirty,
   mockLinkConnector,
   mockAdapter,
-  mockGetNodeById
+  mockGetNodeById,
+  scheduledFrame
 } = vi.hoisted(() => {
   const capturedHandlers: Record<string, (...args: unknown[]) => void> = {}
   const mockLinkConnector = {
@@ -32,6 +33,7 @@ const {
       } | null
     },
     capturedHandlers,
+    scheduledFrame: { current: null as (() => void) | null },
     mockDs: { offset: [0, 0] as [number, number], scale: 1 },
     mockSetDirty: vi.fn(),
     mockGetNodeById: vi.fn(),
@@ -213,8 +215,12 @@ vi.mock(import('@/lib/litegraph/src/canvas/linkSelection'), { spy: true })
 
 vi.mock<unknown>(import('@/utils/rafBatch'), () => ({
   createRafBatch: (fn: () => void) => ({
-    schedule: () => {},
-    cancel: () => {},
+    schedule: () => {
+      scheduledFrame.current = fn
+    },
+    cancel: () => {
+      scheduledFrame.current = null
+    },
     flush: fn
   })
 }))
@@ -267,6 +273,7 @@ describe('useSlotLinkInteraction', () => {
     for (const k of Object.keys(capturedHandlers)) {
       delete capturedHandlers[k]
     }
+    scheduledFrame.current = null
     mockDs.offset = [0, 0]
     mockDs.scale = 1
     mockLinkConnector.state.snapLinksPos = null
@@ -393,12 +400,13 @@ describe('useSlotLinkInteraction', () => {
     expect(capturedAutoPan.current!.start).toHaveBeenCalledOnce()
   })
 
-  it('updates snapLinksPos and marks dirty when onPan fires', () => {
+  it('re-resolves the snap at the panned pointer position on the next frame', () => {
     startDrag()
     mockSetDirty.mockClear()
 
     mockDs.offset = [-10, -5]
     capturedOnPan.current!(10, 5)
+    scheduledFrame.current?.()
 
     expect(mockLinkConnector.state.snapLinksPos).toEqual([410, 305])
     expect(mockSetDirty).toHaveBeenCalledWith(true, true)

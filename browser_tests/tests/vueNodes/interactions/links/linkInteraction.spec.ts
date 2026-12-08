@@ -1389,6 +1389,79 @@ test.describe(
           .toMatchObject({ id: positiveLink!.id })
       })
     }
+
+    test('auto-pan drops the snap once the target node pans away from the pointer', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      const clipNode =
+        await comfyPage.nodeOps.getNodeRefByType('CLIPTextEncode')
+      const samplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
+      const positiveInput = await samplerNode.getInputByName('positive')
+      await connectSlots(
+        comfyPage.page,
+        { nodeId: clipNode.id, index: 0 },
+        { nodeId: samplerNode.id, index: positiveInput.index },
+        () => comfyPage.nextFrame()
+      )
+      const positiveLink = await getInputLinkDetails(
+        comfyPage.page,
+        samplerNode.id,
+        positiveInput.index
+      )
+      expect(positiveLink, 'CLIP should feed positive').not.toBeNull()
+      const grab = await comfyPage.page.evaluate((linkId) => {
+        const link = window.app!.graph.getLink(linkId)!
+        return window.app!.canvasPosToClientPos([link._pos[0], link._pos[1]])
+      }, positiveLink!.id)
+      const { insidePoint, edgePoint } = await comfyPage.page.evaluate(() => {
+        const rect = window.app!.canvas.canvas.getBoundingClientRect()
+        const y = (rect.top + rect.bottom) / 2
+        return {
+          insidePoint: { x: rect.right - 100, y },
+          edgePoint: { x: rect.right - 15, y }
+        }
+      })
+      const highlightPos = () =>
+        comfyPage.page.evaluate(() => window.app!.canvas._highlight_pos ?? null)
+
+      await comfyMouse.move({ x: grab[0], y: grab[1] })
+      await comfyPage.page.keyboard.down('Shift')
+      try {
+        await comfyMouse.drag({ x: grab[0] + 40, y: grab[1] + 20 })
+        await comfyPage.page.evaluate(
+          ({ nodeId, y }) => {
+            const canvas = window.app!.canvas
+            const node = window.app!.graph.getNodeById(nodeId)!
+            const rect = canvas.canvas.getBoundingClientRect()
+            const { scale } = canvas.ds
+            canvas.ds.offset[0] =
+              (rect.width + 200) / scale - (node.pos[0] + node.size[0])
+            canvas.ds.offset[1] =
+              (y - rect.top) / scale - (node.pos[1] + node.size[1] / 2)
+            canvas.setDirty(true, true)
+          },
+          { nodeId: samplerNode.id, y: edgePoint.y }
+        )
+        await comfyMouse.move(insidePoint)
+        await expect
+          .poll(highlightPos, {
+            message: 'the link should snap to KSampler under the pointer'
+          })
+          .not.toBeNull()
+
+        await comfyMouse.move(edgePoint)
+        await expect
+          .poll(highlightPos, {
+            message: 'auto-pan should clear the snap once KSampler moves away',
+            timeout: 15000
+          })
+          .toBeNull()
+      } finally {
+        await comfyMouse.drop().catch(() => {})
+        await comfyPage.page.keyboard.up('Shift').catch(() => {})
+      }
+    })
   }
 )
 
