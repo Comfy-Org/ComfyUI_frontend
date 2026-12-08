@@ -860,6 +860,30 @@ describe('useNodeReplacement', () => {
       expect(graph._version).toBeGreaterThan(versionBefore)
     })
 
+    it('runs the replacement onAdded hook once it belongs to the graph', () => {
+      const graph = createReplacementGraph()
+      const placeholder = addSlottedNode(graph, 'OldNode', [], [])
+      markPlaceholder(placeholder)
+      const replacement = createSlottedNode('NewNode')
+      const graphsSeenOnAdd: unknown[] = []
+      replacement.onAdded = (addedTo) => {
+        graphsSeenOnAdd.push(addedTo, replacement.graph)
+      }
+      vi.mocked(LiteGraph.createNode).mockReturnValue(replacement)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldNode', {
+          new_node_id: 'NewNode',
+          old_node_id: 'OldNode',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null
+        })
+      ])
+
+      expect(graphsSeenOnAdd).toEqual([graph, graph])
+    })
+
     it('bails out before lifecycle when endpoint validation rejects', () => {
       const link = createMockLink(21, 1, 0, 6, 0)
       const placeholder = createPlaceholderNode(
