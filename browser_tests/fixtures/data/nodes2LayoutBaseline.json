@@ -610,6 +610,7 @@
       "status": "broken",
       "summary": "Drawn as an empty card with two dots instead of a compact reroute line.",
       "ticket": "FRONT-4441",
+      "punted": "SKIP, 8 Dec: mxReroute has no Cloud users and still passes data through; only the classic look is lost",
       "causes": ["NC-13"]
     },
     {

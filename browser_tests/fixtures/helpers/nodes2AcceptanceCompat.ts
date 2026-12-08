@@ -9,14 +9,34 @@ function swapsInThisRun(comfyPage: ComfyPage) {
   return COMPAT_PACK_INSTALLED && comfyPage.isVueNodes
 }
 
+async function standIns(comfyPage: ComfyPage): Promise<Map<string, string>> {
+  const replacements = await comfyPage.page.evaluate(async () => {
+    const response = await window.app!.api.fetchApi(
+      '/node_replacements?kinds=compatibility'
+    )
+    return (await response.json()) as Record<
+      string,
+      { new_node_id: string; kind?: string }[]
+    >
+  })
+  return new Map(
+    Object.entries(replacements).flatMap(([original, entries]) =>
+      entries
+        .filter((entry) => entry.kind === 'compatibility')
+        .slice(0, 1)
+        .map((entry) => [original, entry.new_node_id] as const)
+    )
+  )
+}
+
 async function nodesWithStandIns(comfyPage: ComfyPage): Promise<NodeId[]> {
-  return comfyPage.page.evaluate(() =>
-    window
-      .app!.graph.nodes.filter(
-        (node) =>
-          `${node.type} (Compat)` in window.LiteGraph!.registered_node_types
-      )
-      .map((node) => node.id)
+  const originals = [...(await standIns(comfyPage)).keys()]
+  return comfyPage.page.evaluate(
+    (types) =>
+      window
+        .app!.graph.nodes.filter((node) => types.includes(node.type))
+        .map((node) => node.id),
+    originals
   )
 }
 
@@ -43,15 +63,8 @@ export async function typesOnNodes2(
   types: readonly string[]
 ): Promise<string[]> {
   if (!COMPAT_PACK_INSTALLED) return [...types]
-  return comfyPage.page.evaluate(
-    (originals) =>
-      originals.map((type) =>
-        `${type} (Compat)` in window.LiteGraph!.registered_node_types
-          ? `${type} (Compat)`
-          : type
-      ),
-    types
-  )
+  const standInFor = await standIns(comfyPage)
+  return types.map((type) => standInFor.get(type) ?? type)
 }
 
 /** Run A: accepts the load-time offer, as a user would, when the loaded workflow has nodes with stand-ins. */
