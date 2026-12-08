@@ -160,6 +160,7 @@ LiteGraphGlobal {
   "highlight_selected_group": true,
   "isInsideRectangle": [Function],
   "leftMouseClickBehavior": "panning",
+  "linkLights": false,
   "linkStyle": undefined,
   "macGesturesRequireMac": true,
   "macTrackpadGestures": false,

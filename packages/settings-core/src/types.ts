@@ -44,6 +44,7 @@ export type Settings = {
   'Comfy.Graph.DeduplicateSubgraphNodeIds': boolean
   'Comfy.Graph.LiveSelection': boolean
   'Comfy.Graph.LinkMarkers': LinkMarkerShape
+  'Comfy.Graph.LinkLights': boolean
   'Comfy.Graph.ZoomSpeed': number
   'Comfy.Group.DoubleClickTitleToEdit': boolean
   'Comfy.GroupSelectedNodes.Padding': number

@@ -9,6 +9,7 @@ import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/measure'
 import type { WorkflowImageRender } from '@/platform/workflow/core/services/workflowService'
+import { twinkleStep } from '@/renderer/core/canvas/linkLights'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { createElementRasterizer } from '@/renderer/core/canvas/workflowImage/rasterizeElement'
@@ -268,6 +269,10 @@ function drawGraph(
     ctx.save()
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
     ds.toCanvasContext(ctx)
+    canvas.linkRenderer?.lights.paint(
+      ctx,
+      twinkleStep(LiteGraph.getTime() * 0.001)
+    )
     for (const node of nodes) {
       ctx.save()
       ctx.translate(node.pos[0], node.pos[1])

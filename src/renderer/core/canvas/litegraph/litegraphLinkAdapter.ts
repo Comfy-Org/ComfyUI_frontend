@@ -21,6 +21,7 @@ import {
   LinkRenderType
 } from '@comfyorg/graph-model/globalEnums'
 import { DroopyRopes } from '@/renderer/core/canvas/droopyRopes'
+import { LinkLights } from '@/renderer/core/canvas/linkLights'
 import { CanvasPathRenderer } from '@/renderer/core/canvas/pathRenderer'
 import type {
   ArrowShape,
@@ -60,6 +61,9 @@ export interface LinkRenderContext {
 export class LitegraphLinkAdapter {
   private readonly pathRenderer = new CanvasPathRenderer()
   private readonly ropes = new DroopyRopes()
+  /** The bulbs strung on the links of the latest link pass. */
+  readonly lights = new LinkLights()
+  private passContext: LinkRenderContext | undefined
   private readonly pathContexts = new WeakMap<
     LinkRenderContext,
     PathRenderContext
@@ -325,6 +329,18 @@ export class LitegraphLinkAdapter {
 
     const path = this.pathRenderer.drawLink(ctx, linkData, pathContext)
 
+    if (
+      context === this.passContext &&
+      litegraph().linkLights &&
+      !context.lowQuality &&
+      !linkData.disabled
+    ) {
+      this.lights.string(
+        this.pathRenderer.polylineOf(linkData, pathContext.style.mode),
+        linkData.id
+      )
+    }
+
     const linkSegment = extras.reroute ?? link
     if (linkSegment) {
       linkSegment.path = path
@@ -373,6 +389,12 @@ export class LitegraphLinkAdapter {
         })
       }
     }
+  }
+
+  /** Starts a pass over every link; the links drawn with `context` are the ones that carry lights. */
+  beginLinkPass(context: LinkRenderContext): void {
+    this.passContext = context
+    this.lights.clear()
   }
 
   /** Whether any droopy link is still swinging and needs another frame. */

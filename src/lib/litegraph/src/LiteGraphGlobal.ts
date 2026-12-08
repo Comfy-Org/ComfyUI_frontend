@@ -461,6 +461,7 @@ export class LiteGraphGlobal {
   nodeOpacity = 1
   nodeLightness: number | undefined = undefined
   linkStyle: 'solid' | 'chalk' | undefined = undefined
+  linkLights = false
 
   // TODO: Remove legacy accessors
   LGraph = LGraph

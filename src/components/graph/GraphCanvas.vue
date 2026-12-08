@@ -6,6 +6,14 @@
       tabindex="1"
       class="absolute inset-0 size-full touch-none bg-(image:--bg-img) bg-cover bg-center bg-no-repeat"
     />
+    <LinkLightsCanvas
+      v-if="
+        comfyAppReady &&
+        comfyApp.canvas &&
+        settingStore.get('Comfy.Graph.LinkLights')
+      "
+      :canvas="comfyApp.canvas"
+    />
     <TransformPane
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       ref="transformPaneRef"
@@ -154,6 +162,7 @@ import DomWidgets from '@/components/graph/DomWidgets.vue'
 import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
+import LinkLightsCanvas from '@/components/graph/LinkLightsCanvas.vue'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
 import NodeTooltip from '@/components/graph/NodeTooltip.vue'
 import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'

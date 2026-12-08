@@ -100,6 +100,18 @@ export const useLitegraphSettings = () => {
 
   watch(
     [
+      () => settingStore.get('Comfy.Graph.LinkLights'),
+      () => canvasStore.canvas
+    ],
+    ([linkLights, canvas]) => {
+      LiteGraph.linkLights = linkLights
+      canvas?.setDirty(false, true)
+    },
+    { immediate: true }
+  )
+
+  watch(
+    [
       () => settingStore.get('Comfy.Graph.LinkMarkers'),
       () => canvasStore.canvas
     ],

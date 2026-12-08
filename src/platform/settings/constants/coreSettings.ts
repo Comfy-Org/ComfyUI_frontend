@@ -844,6 +844,15 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.3.42'
   },
   {
+    id: 'Comfy.Graph.LinkLights',
+    category: ['LiteGraph', 'Link', 'LinkLights'],
+    name: 'Festive link lights',
+    tooltip: 'Hangs twinkling coloured bulbs along every link.',
+    type: 'boolean',
+    defaultValue: false,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.DOMClippingEnabled',
     category: ['LiteGraph', 'Node', 'DOMClippingEnabled'],
     name: 'Enable DOM element clipping (enabling may reduce performance)',

@@ -5948,6 +5948,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const linkStore = useLinkStore()
     const graphScope = graphScopeOf(graph)
     this._passLinkRenderContext = this.buildLinkRenderContext()
+    this.linkRenderer?.beginLinkPass(this._passLinkRenderContext)
     try {
       for (const node of nodes) {
         if (node.flags.collapsed || !node._widgetSlotsDirty) continue
