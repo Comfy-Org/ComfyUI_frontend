@@ -220,6 +220,13 @@ export function isOpenAskPart(part: MessagePart): boolean {
   return isPendingAskPart(part) || part.type === 'askUnavailable'
 }
 
+export function hidesTurnWait(part: MessagePart): boolean {
+  if (isOpenAskPart(part)) return true
+  if (!isAskPart(part) || part.type === 'paused' || part.dismissed !== true)
+    return false
+  return part.type === 'runApproval' || part.resolution === undefined
+}
+
 /** A part that tells the user, inline in the transcript, that credits ran out. */
 export function isCreditsStopPart(part: MessagePart): boolean {
   return (

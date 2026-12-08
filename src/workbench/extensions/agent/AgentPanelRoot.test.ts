@@ -13770,6 +13770,69 @@ describe('AgentPanelRoot sending while a run card waits', () => {
     expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(1)
   })
 
+  it('keeps the old turn wait surfaces hidden while a send over the card is pending', async () => {
+    let answerPost = () => {}
+    respondToFetch({}, () => json(200, {}))
+    respondToFetch(
+      { method: 'POST', url: /\/messages/ },
+      () =>
+        new Promise<Response>((resolve) => {
+          answerPost = () =>
+            resolve(
+              json(409, {
+                error: 'a turn is already in progress for this thread',
+                type: 'TURN_IN_PROGRESS',
+                active_message_id: 'turn-approval'
+              })
+            )
+        })
+    )
+    respondToFetch({ method: 'GET', url: /\/messages/ }, () =>
+      json(200, waitingApprovalHistory())
+    )
+    showRunCard()
+    useAgentConversationStore().ingest(
+      zAgentWsEventForTest({
+        type: 'agent_turn_status',
+        data: {
+          phase: 'wait',
+          reason: 'turn_user_full',
+          position: 0,
+          wait_seconds: 0,
+          limit: 4,
+          thread_id: 'th-1',
+          message_id: 'turn-approval'
+        }
+      })
+    )
+    await typeInComposer('make it red instead')
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
+    expect(screen.queryByText(/agents are working/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(
+      await screen.findByText('Dismissed: you sent a new message instead.')
+    ).toBeVisible()
+    await vi.waitFor(() =>
+      expect(fetchRequests({ method: 'POST', url: /\/messages/ })).toHaveLength(
+        1
+      )
+    )
+    expect(useAgentSendGateStore().isSending).toBe(true)
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
+    expect(screen.queryByText(/agents are working/)).not.toBeInTheDocument()
+
+    answerPost()
+
+    expect(
+      await screen.findByText('Answer the card or press Stop first.')
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Run' })).toBeVisible()
+    expect(screen.queryByText('Waiting to start…')).not.toBeInTheDocument()
+    expect(screen.queryByText(/agents are working/)).not.toBeInTheDocument()
+  })
+
   it('queues a message sent while the reload after a refusal is still running', async () => {
     let answerReload = () => {}
     respondToFetch({}, () => json(200, {}))
