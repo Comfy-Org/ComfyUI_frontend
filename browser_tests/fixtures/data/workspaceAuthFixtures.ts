@@ -1,6 +1,6 @@
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspaceAuthStore'
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 // `/api/features` is mocked with no overrides. `team_workspaces_enabled` was
 // set here but is not a key of `RemoteConfig`, and nothing in `src/` reads it —
@@ -33,6 +33,7 @@ export function makeWorkspaceTokenResponse(
   return {
     token,
     expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+    user_id: 'uid-1',
     workspace: {
       id: workspace.id,
       name: workspace.name,

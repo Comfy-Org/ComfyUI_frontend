@@ -1,3 +1,4 @@
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { expect } from '@playwright/test'
 import type { ConsoleMessage, Locator, Page } from '@playwright/test'
 
@@ -6,10 +7,17 @@ import type {
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@/platform/workflow/validation/schemas/workflowSchema'
-import { parseNodeId, toNodeId } from '@/types/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { SubgraphEditor } from '@e2e/fixtures/components/SubgraphEditor'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position, Size } from '@e2e/fixtures/types'
@@ -18,15 +26,85 @@ import { SubgraphSlotReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { getAllHostPromotedWidgets } from '@e2e/fixtures/utils/promotedWidgets'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
 
+type ComfyPageHost = ComfyPageCore & {
+  readonly vueNodes: VueNodeHelpers
+  readonly contextMenu: ContextMenu
+  readonly canvas: Locator
+  readonly canvasOps: CanvasHelper
+  readonly workflow: WorkflowHelper
+  readonly nodeOps: NodeOperationsHelper
+  readonly isVueNodes: boolean
+  readonly selectionToolbox: Locator
+  readonly menu: ComfyMenu
+  readonly command: CommandHelper
+} & ConstructorParameters<typeof SubgraphSlotReference>[2]
+
+interface SubgraphDefinitionRow {
+  name: string
+  nodes: number
+  links: number
+}
+
+type SubgraphDefinitionInventory = SubgraphDefinitionRow[]
+
 export class SubgraphHelper {
   public readonly editor: SubgraphEditor
+  public readonly inputPanel: Locator
+  public readonly outputPanel: Locator
+  public readonly inputPorts: Locator
+  public readonly outputPorts: Locator
+  public readonly addInputSocket: Locator
+  public readonly addOutputSocket: Locator
 
-  constructor(private readonly comfyPage: ComfyPage) {
+  constructor(private readonly comfyPage: ComfyPageHost) {
     this.editor = new SubgraphEditor(comfyPage)
+    const { subgraphIo, node } = TestIds
+    this.inputPanel = comfyPage.page.getByTestId(subgraphIo.inputPanel)
+    this.outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
+    this.inputPorts = this.inputPanel.getByTestId(subgraphIo.inputPort)
+    this.outputPorts = this.outputPanel.getByTestId(subgraphIo.outputPort)
+    this.addInputSocket = this.inputPanel
+      .getByTestId(subgraphIo.addInput)
+      .getByTestId(node.slotConnectionDot)
+    this.addOutputSocket = this.outputPanel
+      .getByTestId(subgraphIo.addOutput)
+      .getByTestId(node.slotConnectionDot)
   }
 
   private get page(): Page {
     return this.comfyPage.page
+  }
+
+  inputPort(name: string): Locator {
+    return this.inputPorts.and(
+      this.inputPanel.getByLabel(name, { exact: true })
+    )
+  }
+
+  inputSocket(name: string): Locator {
+    return this.inputPort(name).getByTestId(TestIds.node.slotConnectionDot)
+  }
+
+  inputWidget(name: string): Locator {
+    return this.inputPanel.locator(`[data-widget-name="${name}"]`)
+  }
+
+  /** The input port's vertical offset on screen relative to the input node. */
+  async inputPortScreenY(name: string): Promise<number> {
+    return this.page.evaluate((name) => {
+      const canvas = window.app?.canvas
+      const port = canvas?.subgraph?.inputNode.slots.find(
+        (slot) => slot.name === name
+      )
+      if (!canvas || !port) throw new Error(`Expected subgraph input ${name}`)
+      return port.pos[1] * canvas.ds.scale
+    }, name)
+  }
+
+  async fillInput(name: string, value: string): Promise<void> {
+    const input = this.inputPanel.getByRole('textbox', { name, exact: true })
+    await input.fill(value)
+    await input.blur()
   }
 
   /**
@@ -82,7 +160,7 @@ export class SubgraphHelper {
         }
 
         type SlotInteractionResult =
-          | { success: true; slotName: string; x: number; y: number }
+          | (Point2D & { success: true; slotName: string })
           | { success: false }
 
         const createCanvasPointerEvent = (
@@ -244,14 +322,43 @@ export class SubgraphHelper {
   }
 
   async getInputBounds(): Promise<Position & Size> {
-    return await this.comfyPage.page.evaluate(() => {
+    return await this.getIoNodeBounds('input')
+  }
+
+  private async getIoNodeBounds(
+    side: 'input' | 'output'
+  ): Promise<Position & Size> {
+    return await this.page.evaluate((side) => {
       const graph = app!.canvas.graph as Subgraph
-      const inputNode = graph.inputNode
-      const [x, y] = app!.canvas.ds.convertOffsetToCanvas(inputNode.pos)
-      const width = inputNode.size[0] * app!.canvas.ds.scale
-      const height = inputNode.size[1] * app!.canvas.ds.scale
+      const ioNode = side === 'input' ? graph.inputNode : graph.outputNode
+      const { pos, size } = ioNode.boundingRect
+      const [x, y] = app!.canvas.ds.convertOffsetToCanvas(pos)
+      const width = size[0] * app!.canvas.ds.scale
+      const height = size[1] * app!.canvas.ds.scale
       return { x, y, width, height }
-    })
+    }, side)
+  }
+
+  /** Asserts each canvas IO node spans exactly its Vue IO panel. */
+  async expectIoNodesOnPanels(when: string): Promise<void> {
+    await expect(async () => {
+      const canvas = await this.comfyPage.canvas.boundingBox()
+      if (!canvas) throw new Error(`Canvas has no box ${when}`)
+      for (const side of ['input', 'output'] as const) {
+        const locator = side === 'input' ? this.inputPanel : this.outputPanel
+        const panel = await locator.boundingBox()
+        if (!panel) throw new Error(`${side} panel has no box ${when}`)
+        const node = await this.getIoNodeBounds(side)
+        const label = `${side} node`
+        expect(node.x, `${label} x ${when}`).toBeCloseTo(panel.x - canvas.x, 0)
+        expect(node.y, `${label} y ${when}`).toBeCloseTo(panel.y - canvas.y, 0)
+        expect(node.width, `${label} width ${when}`).toBeCloseTo(panel.width, 0)
+        expect(node.height, `${label} height ${when}`).toBeCloseTo(
+          panel.height,
+          0
+        )
+      }
+    }).toPass({ timeout: 5000 })
   }
 
   /**
@@ -346,9 +453,24 @@ export class SubgraphHelper {
   }
 
   /**
-   * Disconnects and reconnects the interior link feeding a promoted subgraph
-   * input, forcing every host node of this definition to re-resolve the
-   * promoted widget through `SubgraphNode._setWidget`.
+   * Disconnects the interior link feeding a promoted input.
+   *
+   * Must be called from inside the subgraph.
+   */
+  async disconnectPromotedInput(
+    interiorNode: NodeReference,
+    inputName: string
+  ) {
+    const slot = await interiorNode.getInputByName(inputName)
+    await slot.removeLinks()
+    await this.comfyPage.nextFrame()
+    await slot.expectLinkCount(0, 'Interior link should be disconnected')
+
+    return slot
+  }
+
+  /**
+   * Disconnects and reconnects the interior link feeding a promoted input.
    *
    * Must be called from inside the subgraph.
    */
@@ -356,30 +478,16 @@ export class SubgraphHelper {
     interiorNode: NodeReference,
     inputName: string
   ): Promise<void> {
-    const slotIndex = await this.page.evaluate(
-      ([nodeId, name]) => {
-        const node = window.app!.canvas.graph!.getNodeById(nodeId)
-        if (!node) throw new Error(`Node ${nodeId} not found`)
-        const index = node.inputs.findIndex((input) => input.name === name)
-        if (index === -1) {
-          throw new Error(`Input '${name}' not found on node ${nodeId}`)
-        }
-        return index
-      },
-      [interiorNode.id, inputName] as const
-    )
+    const slot = await this.disconnectPromotedInput(interiorNode, inputName)
 
-    const slot = await interiorNode.getInput(slotIndex)
-    await slot.removeLinks()
-    await this.comfyPage.nextFrame()
-    await slot.expectLinkCount(0, 'Interior link should be detached')
-
-    await this.connectFromInput(interiorNode, slotIndex, inputName)
+    await this.connectFromInput(interiorNode, slot.index, inputName)
     await slot.expectLinkCount(1, 'Interior link should be restored')
   }
 
   async promoteWidget(nodeLocator: Locator, widgetName: string): Promise<void> {
-    const widget = nodeLocator.getByLabel(widgetName, { exact: true })
+    const widget = nodeLocator.getByTestId(TestIds.widgets.widget).filter({
+      has: this.page.getByLabel(widgetName, { exact: true })
+    })
     await this.comfyPage.contextMenu
       .openFor(widget)
       .then((m) => m.clickMenuItemExact(`Promote Widget: ${widgetName}`))
@@ -406,8 +514,11 @@ export class SubgraphHelper {
       )
     const existingIds = new Set(await findSubgraphNodeIds())
 
-    await this.page
-      .getByTestId(TestIds.selectionToolbox.convertSubgraph)
+    await this.comfyPage.selectionToolbox
+      .getByRole('button', {
+        name: 'Convert Selection to Subgraph',
+        exact: true
+      })
       .click()
 
     const findAddedIds = async () =>
@@ -536,6 +647,22 @@ export class SubgraphHelper {
     }, type)
   }
 
+  async getInteriorLinkCounts(): Promise<{
+    ioLinks: number
+    connectedInputs: number
+  }> {
+    return this.page.evaluate(() => {
+      const graph = window.app!.canvas.graph!
+      return {
+        ioLinks: [...graph.links.values()].filter((link) => link.originIsIoNode)
+          .length,
+        connectedInputs: graph.nodes
+          .flatMap((node) => node.inputs)
+          .filter((input) => input.link != null).length
+      }
+    })
+  }
+
   async getSlotLabel(
     type: 'input' | 'output',
     index = 0
@@ -580,6 +707,66 @@ export class SubgraphHelper {
     })
     if (!id) throw new Error('No subgraph node found in current graph')
     return id
+  }
+
+  /** Descends `levels` times, requiring exactly one subgraph node at each level. */
+  async descendSubgraphs(levels: number): Promise<void> {
+    for (let level = 0; level < levels; level++) {
+      await expect.poll(() => this.countSubgraphNodes()).toBe(1)
+      const parentGraphId = await this.getActiveGraphId()
+      await this.enterSubgraphWithFallback(await this.findSubgraphNodeId())
+      await expect.poll(() => this.getActiveGraphId()).not.toBe(parentGraphId)
+    }
+  }
+
+  /** Number of subgraph host nodes in the graph currently shown on the canvas. */
+  async countSubgraphNodes(): Promise<number> {
+    return this.page.evaluate(
+      () =>
+        window.app!.canvas.graph!.nodes.filter((node) => node.isSubgraphNode())
+          .length
+    )
+  }
+
+  /**
+   * Interior node and link counts of every subgraph definition, one row per
+   * definition sorted by name, then node count, then link count. Definitions
+   * sharing a name stay as separate rows, because `Convert to Subgraph` names
+   * every new definition 'New Subgraph'.
+   */
+  async getDefinitionInventory(): Promise<SubgraphDefinitionInventory> {
+    return this.page.evaluate(() =>
+      [...window.app!.rootGraph.subgraphs.values()]
+        .map((definition) => ({
+          name: definition.name,
+          nodes: definition.nodes.length,
+          links: definition.links.size
+        }))
+        .sort(
+          (a, b) =>
+            a.name.localeCompare(b.name) ||
+            a.nodes - b.nodes ||
+            a.links - b.links
+        )
+    )
+  }
+
+  /** Same inventory, read back from a serialized workflow rather than live state. */
+  async getSerializedDefinitionInventory(): Promise<SubgraphDefinitionInventory> {
+    return this.page.evaluate(() =>
+      (window.app!.rootGraph.asSerialisable().definitions?.subgraphs ?? [])
+        .map((definition) => ({
+          name: definition.name,
+          nodes: definition.nodes?.length ?? 0,
+          links: definition.links?.length ?? 0
+        }))
+        .sort(
+          (a, b) =>
+            a.name.localeCompare(b.name) ||
+            a.nodes - b.nodes ||
+            a.links - b.links
+        )
+    )
   }
 
   async getBoundaryLinkSnapshot() {
@@ -642,7 +829,7 @@ export class SubgraphHelper {
 
   async packAllInteriorNodes(hostNodeId: string): Promise<void> {
     await this.comfyPage.vueNodes.enterSubgraph(hostNodeId)
-    await this.comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
+    await this.comfyPage.menu.topbar.setVueNodesEnabled(false)
     await this.comfyPage.canvas.dispatchEvent('pointerdown', {
       bubbles: true,
       cancelable: true,

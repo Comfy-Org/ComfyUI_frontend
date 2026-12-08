@@ -1,9 +1,11 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ReleaseNote } from '@/platform/updates/common/releaseService'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import SidebarHelpCenterIcon from './SidebarHelpCenterIcon.vue'
@@ -64,18 +66,25 @@ const i18n = createI18n({
   }
 })
 
-function renderIcon() {
+function renderIcon(props: { isVisible?: boolean } = {}) {
+  const preventAutofocus = (event: Event) => event.preventDefault()
+  document.addEventListener(
+    'focusScope.autoFocusOnMount',
+    preventAutofocus,
+    true
+  )
+  onTestFinished(() =>
+    document.removeEventListener(
+      'focusScope.autoFocusOnMount',
+      preventAutofocus,
+      true
+    )
+  )
   const user = userEvent.setup()
   const result = render(SidebarHelpCenterIcon, {
-    props: { isSmall: false },
+    props: { isSmall: false, ...props },
     global: {
-      plugins: [i18n],
-      directives: { tooltip: {} },
-      stubs: {
-        Popover: {
-          template: '<div><slot name="button" /><slot /></div>'
-        }
-      }
+      plugins: [i18n]
     }
   })
   return { ...result, user }
@@ -86,10 +95,16 @@ describe('SidebarHelpCenterIcon', () => {
     typeformState.typeformError = false
     typeformState.isValidTypeformId = true
     useCanvasStore().linearMode = true
+    Object.assign(useReleaseStore(), {
+      recentRelease: null,
+      shouldShowRedDot: false
+    })
+    vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   })
 
-  it('mounts the Typeform embed container wired to the feedback form', () => {
-    renderIcon()
+  it('mounts the Typeform embed container wired to the feedback form', async () => {
+    const { user } = renderIcon()
+    await user.click(screen.getByRole('button', { name: 'Give feedback' }))
 
     const embed = screen.getByTestId('feedback-embed')
     expect(embed).toHaveAttribute('data-tf-widget', 'jmmzmlKw')
@@ -97,17 +112,19 @@ describe('SidebarHelpCenterIcon', () => {
     expect(screen.queryByText(FEEDBACK_LOAD_ERROR)).not.toBeInTheDocument()
   })
 
-  it('shows the localized fallback instead of the embed when loading fails', () => {
+  it('shows the localized fallback instead of the embed when loading fails', async () => {
     typeformState.typeformError = true
-    renderIcon()
+    const { user } = renderIcon()
+    await user.click(screen.getByRole('button', { name: 'Give feedback' }))
 
     expect(screen.getByText(FEEDBACK_LOAD_ERROR)).toBeInTheDocument()
     expect(screen.queryByTestId('feedback-embed')).not.toBeInTheDocument()
   })
 
-  it('shows the localized fallback when the form id is invalid', () => {
+  it('shows the localized fallback when the form id is invalid', async () => {
     typeformState.isValidTypeformId = false
-    renderIcon()
+    const { user } = renderIcon()
+    await user.click(screen.getByRole('button', { name: 'Give feedback' }))
 
     expect(screen.getByText(FEEDBACK_LOAD_ERROR)).toBeInTheDocument()
     expect(screen.queryByTestId('feedback-embed')).not.toBeInTheDocument()
@@ -141,5 +158,28 @@ describe('SidebarHelpCenterIcon', () => {
     await user.click(screen.getByRole('button', { name: 'Help Center' }))
 
     expect(helpCenterSpies.toggleHelpCenter).toHaveBeenCalled()
+  })
+
+  it('reports the release red dot only from a visible graph toolbar', async () => {
+    useCanvasStore().linearMode = false
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high'
+      } satisfies ReleaseNote,
+      shouldShowRedDot: true
+    })
+
+    const { rerender } = renderIcon({ isVisible: false })
+    expect(useReleaseStore().reportSurfaceShown).not.toHaveBeenCalled()
+
+    await rerender({ isVisible: true })
+    expect(
+      useReleaseStore().reportSurfaceShown
+    ).toHaveBeenCalledExactlyOnceWith('red_dot', '1.2.3')
   })
 })
