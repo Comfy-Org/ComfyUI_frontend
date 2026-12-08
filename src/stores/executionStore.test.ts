@@ -2999,13 +2999,22 @@ describe('useExecutionStore - WebSocket event handlers', () => {
   })
 
   describe('notification', () => {
-    it('marks a job as initializing when text indicates waiting for a machine', () => {
+    it('marks a job as initializing when it is waiting for a machine', async () => {
+      vi.mocked(api.getJobDetail).mockResolvedValue({
+        id: 'job-9',
+        status: 'pending',
+        create_time: 0,
+        queue_reason: 'capacity'
+      })
+
       fire('notification', {
         id: 'job-9',
         value: 'Waiting for a machine to become available'
       })
 
-      expect(store.initializingJobIds.has('job-9')).toBe(true)
+      await vi.waitFor(() =>
+        expect(store.initializingJobIds.has('job-9')).toBe(true)
+      )
     })
 
     it('ignores notifications without an id', () => {

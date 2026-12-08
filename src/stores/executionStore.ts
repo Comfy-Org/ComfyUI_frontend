@@ -34,6 +34,7 @@ import type {
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
 import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -59,6 +60,8 @@ import { zQueueInfo } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
 type PromptOutputsSkippedData = z.infer<typeof zPromptOutputsSkippedData>
+
+const QUEUE_REASON_TIMEOUT_MS = 5_000
 
 const zRunningQueue = zQueueInfo.pick({ queue_running: true })
 
@@ -258,6 +261,8 @@ export const useExecutionStore = defineStore('execution', () => {
   let jobIdsAtLoad: Set<JobId> | undefined
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
+  const unconfirmedInitializingJobIds = new Set<JobId>()
+  let isConfirmingInitializingJobs = false
 
   const workflowStatus = shallowRef<
     Map<ComfyWorkflow, WorkflowExecutionStatus>
@@ -1232,10 +1237,6 @@ export const useExecutionStore = defineStore('execution', () => {
     return true
   }
 
-  /**
-   * Notification handler used for frontend/cloud initialization tracking.
-   * Marks a job as initializing when cloud notifies it is waiting for a machine.
-   */
   function handleNotification(e: CustomEvent<NotificationWsMessage>) {
     const payload = e.detail
     const text = payload.value || ''
@@ -1243,22 +1244,46 @@ export const useExecutionStore = defineStore('execution', () => {
     if (!id) return
     // Until cloud implements a proper message
     if (text.includes('Waiting for a machine')) {
-      const next = new Set(initializingJobIds.value)
-      next.add(id)
-      initializingJobIds.value = next
+      if (initializingJobIds.value.has(id)) return
+      unconfirmedInitializingJobIds.add(id)
+      void confirmInitializingJobs()
+    }
+  }
+
+  async function confirmInitializingJobs() {
+    if (isConfirmingInitializingJobs) return
+    isConfirmingInitializingJobs = true
+    try {
+      for (const jobId of unconfirmedInitializingJobIds) {
+        const detail = await api.getJobDetail(
+          jobId,
+          createTimeoutSignal(QUEUE_REASON_TIMEOUT_MS)
+        )
+        if (!detail || !unconfirmedInitializingJobIds.has(jobId)) continue
+
+        const isPending = detail.status === 'pending'
+        const reason = detail.queue_reason
+        if (isPending && reason === 'concurrency_limit') break
+        if (isPending && reason !== 'capacity') continue
+
+        unconfirmedInitializingJobIds.delete(jobId)
+        if (isPending)
+          initializingJobIds.value = new Set([
+            ...initializingJobIds.value,
+            jobId
+          ])
+      }
+    } finally {
+      isConfirmingInitializingJobs = false
     }
   }
 
   function clearInitializationByJobId(jobId: JobId | null) {
-    if (!jobId) return
-    if (!initializingJobIds.value.has(jobId)) return
-    const next = new Set(initializingJobIds.value)
-    next.delete(jobId)
-    initializingJobIds.value = next
+    if (jobId) clearInitializationByJobIds([jobId])
   }
 
   function clearInitializationByJobIds(jobIds: JobId[]) {
-    if (!jobIds.length) return
+    for (const id of jobIds) unconfirmedInitializingJobIds.delete(id)
     const current = initializingJobIds.value
     const toRemove = jobIds.filter((id) => current.has(id))
     if (!toRemove.length) return
@@ -1270,10 +1295,12 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function reconcileInitializingJobs(activeJobIds: Set<JobId>) {
-    const orphaned = [...initializingJobIds.value].filter(
-      (id) => !activeJobIds.has(id)
-    )
+    const orphaned = [
+      ...initializingJobIds.value,
+      ...unconfirmedInitializingJobIds
+    ].filter((id) => !activeJobIds.has(id))
     clearInitializationByJobIds(orphaned)
+    void confirmInitializingJobs()
   }
 
   /**
