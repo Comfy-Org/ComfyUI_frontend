@@ -25,6 +25,9 @@ import type {
 /** The server refused the quote the customer consented to; re-price before asking again. */
 const STALE_QUOTE_SERVER_CODES = ['PRORATION_QUOTE_EXPIRED'] as const
 
+const PAUSED_DENIAL = 'topup_purchases_paused'
+const PAUSED_CODE = 'TOPUP_PURCHASES_PAUSED'
+
 /**
  * What a Pay's result asks of the page. `settled` needs nothing from
  * capture; `requote` prices the plan again first; `outcome` is the card
@@ -67,11 +70,24 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
     : { kind: 'outcome', outcome }
 }
 
+function refusalCodeOf(result: {
+  readonly code: string
+  readonly serverCode?: BillingServerCode
+  readonly denial?: string
+}): string {
+  if (result.serverCode !== undefined && isPurchaseRefusal(result))
+    return unwrapServerCode(result.serverCode)
+  if (result.code === 'ACCESS_DENIED' && result.denial === PAUSED_DENIAL)
+    return PAUSED_CODE
+  return result.code
+}
+
 export function refusalVerdict(result: {
   readonly code: string
   readonly serverCode?: BillingServerCode
   readonly serverMessage?: string
   readonly details?: BillingFailure['details']
+  readonly denial?: string
 }): PayVerdict {
   if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
@@ -79,10 +95,7 @@ export function refusalVerdict(result: {
     kind: 'outcome',
     outcome: {
       kind: 'processing_error',
-      code:
-        result.serverCode !== undefined && isPurchaseRefusal(result)
-          ? unwrapServerCode(result.serverCode)
-          : result.code,
+      code: refusalCodeOf(result),
       ...(result.serverMessage === undefined
         ? {}
         : { serverMessage: result.serverMessage }),

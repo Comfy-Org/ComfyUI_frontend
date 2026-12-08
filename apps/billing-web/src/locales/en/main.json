@@ -191,6 +191,11 @@
         "pay": "Pay with WeChat Pay or Alipay",
         "note": "You'll finish paying on Stripe's checkout page."
       },
+      "carriedBalance": {
+        "title": "Finish your top-up in Stripe Checkout",
+        "description": "An earlier invoice balance was added to this payment. This attempt did not charge you. You can still buy the same amount of credits in Stripe Checkout.",
+        "continue": "Continue to Stripe Checkout"
+      },
       "confirmUpgrade": "Confirm upgrade",
       "confirmChange": "Confirm change",
       "planName": "{tier} Plan",
@@ -552,6 +557,7 @@
       "unknown": "Something went wrong. Please try again.",
       "NOT_AUTHENTICATED": "Your session expired. Sign in again to continue.",
       "ACCESS_DENIED": "This account can't manage billing for that workspace.",
+      "TOPUP_PURCHASES_PAUSED": "Buying credits isn't available right now. Try again later, or message support.",
       "WORKSPACE_NOT_FOUND": "This account can't access that workspace. Reopen billing from the app while signed in with the right account.",
       "NOT_FOUND": "We couldn't find that billing record.",
       "CONFLICT": "That change conflicts with your current subscription.",

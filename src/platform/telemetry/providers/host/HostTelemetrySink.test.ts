@@ -159,6 +159,33 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards lightbox video load failures to the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'lightbox_video',
+      vhs_preview: true,
+      probe_outcome: 'probed',
+      status: 404
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.IMAGE_LOAD_FAILED,
+      {
+        source: 'lightbox_video',
+        vhs_preview: true,
+        probe_outcome: 'probed',
+        status: 404
+      }
+    )
+  })
+
+  it('keeps node preview load failures off the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'node_video_preview'
+    })
+
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards add-credit clicks with their source', () => {
     new HostTelemetrySink().trackAddApiCreditButtonClicked({
       source: 'avatar_menu'
@@ -294,6 +321,20 @@ describe('HostTelemetrySink', () => {
       properties: { stage: 'root_resolved_not_mounted' }
     },
     {
+      name: TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentReplyMediaLoadFailed({
+          media_kind: 'image',
+          url_type: 'external',
+          environment: 'desktop'
+        }),
+      properties: {
+        media_kind: 'image',
+        url_type: 'external',
+        environment: 'desktop'
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentEntryButtonClicked({ resulting_state: 'opened' }),
@@ -316,7 +357,8 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 2,
@@ -327,7 +369,8 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null
       }
     },
     {
@@ -342,7 +385,8 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-2',
           input_method: 'typed',
           starter_prompt_id: null,
-          starter_prompt_click_id: null
+          starter_prompt_click_id: null,
+          canvas_stale_cause: null
         }),
       properties: {
         attachment_count: 0,
@@ -353,7 +397,8 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-2',
         input_method: 'typed',
         starter_prompt_id: null,
-        starter_prompt_click_id: null
+        starter_prompt_click_id: null,
+        canvas_stale_cause: null
       }
     },
     {
@@ -574,6 +619,34 @@ describe('HostTelemetrySink', () => {
       }
     },
     {
+      name: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunCostEstimateShown({
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }),
+      properties: {
+        ask_id: 'a1',
+        workflow_id: 'w1',
+        min_credits: 19,
+        max_credits: 19,
+        priced_count: 2,
+        per_unit_count: 0,
+        unpriced_count: 1,
+        coverage: 'partial',
+        is_lower_bound: true,
+        approximate: false
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentRunApprovalResolved({
@@ -751,6 +824,42 @@ describe('HostTelemetrySink', () => {
         droppedLinkId: 7,
         survivorLinkId: 3,
         target: '12:0'
+      }
+    )
+  })
+
+  it('forwards version update surface impressions to the host bridge', () => {
+    new HostTelemetrySink().trackVersionUpdateSurfaceShown({
+      surface: 'release_toast',
+      release_version: '1.2.0',
+      current_version: '1.1.0',
+      attention: 'medium'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN,
+      {
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        current_version: '1.1.0',
+        attention: 'medium'
+      }
+    )
+  })
+
+  it('forwards version update surface resolutions to the host bridge', () => {
+    new HostTelemetrySink().trackVersionUpdateSurfaceResolved({
+      surface: 'release_toast',
+      release_version: '1.2.0',
+      action: 'skipped'
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED,
+      {
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        action: 'skipped'
       }
     )
   })

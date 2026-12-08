@@ -54,15 +54,13 @@ type MenuEntry = IContextMenuValue<string>
 
 describe('LGraphCanvas.onMenuAdd category sorting', () => {
   let graph: LGraph
-  let canvas: LGraphCanvas
   const registeredTypes: string[] = []
   let originalContextMenu: typeof LiteGraph.ContextMenu
   const capturedEntries: MenuEntry[][] = []
 
   beforeEach(() => {
     graph = new LGraph()
-    canvas = createCanvas(graph)
-    LGraphCanvas.active_canvas = canvas
+    createCanvas(graph)
 
     capturedEntries.length = 0
     originalContextMenu = LiteGraph.ContextMenu

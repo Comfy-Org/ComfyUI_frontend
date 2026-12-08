@@ -7,6 +7,7 @@ import {
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentComposerStore } from './agentComposerStore'
 
 describe('composer reference ownership', () => {
@@ -1046,6 +1047,124 @@ describe('composer draft persistence (PM-2002)', () => {
     const reloadedAgain = await reloadPage()
     reloadedAgain.trackDraftThread('b')
     expect(reloadedAgain.hasDraft).toBe(false)
+  })
+
+  it('tracks an error report only while its attachment remains in the draft', () => {
+    const store = useAgentComposerStore()
+    const chipId = store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
+    store.addAttachment({
+      id: 'report',
+      name: 'report.md',
+      ref: 'report.md'
+    })
+    expect(store.errorReportAttached).toBe(false)
+
+    store.updateAttachment('report', { errorReportChipId: chipId })
+    expect(store.errorReportAttached).toBe(true)
+
+    store.removeAttachment('report')
+    expect(store.errorReportAttached).toBe(false)
+    expect(store.errorContext).not.toBeNull()
+  })
+
+  it('does not associate an earlier report with a replacement error chip', () => {
+    const store = useAgentComposerStore()
+    const chipId = store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'first failure' }]
+      }),
+      'Why did this fail?'
+    )
+    store.addAttachment({
+      id: 'report',
+      name: 'report.md',
+      ref: 'report.md',
+      errorReportChipId: chipId
+    })
+    expect(store.errorReportAttached).toBe(true)
+
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'second failure' }]
+      }),
+      'Why did this fail again?'
+    )
+    expect(store.attachments).toHaveLength(1)
+    expect(store.errorReportAttached).toBe(false)
+  })
+
+  it('does not save an untouched entry point ask without its chip', async () => {
+    const store = useAgentComposerStore()
+    store.trackDraftThread('a')
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
+
+    const reloaded = await reloadPage()
+    reloaded.trackDraftThread('a')
+
+    expect(reloaded.hasDraft).toBe(false)
+  })
+
+  it('does not save an untouched ask for a chat left in the background', async () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('thread:a')
+    store.trackDraftThread('a')
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
+    await nextTick()
+    store.activateDraft('thread:b')
+    store.trackDraftThread('b')
+    await nextTick()
+
+    const reloaded = await reloadPage()
+    reloaded.activateDraft('thread:a')
+    reloaded.trackDraftThread('a')
+
+    expect(reloaded.draft).not.toContain('Why did this fail?')
+  })
+
+  it('keeps the rest of the draft when an untouched ask is left out of the save', async () => {
+    const store = useAgentComposerStore()
+    store.trackDraftThread('a')
+    store.applyEditorPrompt({
+      text: '',
+      references: [
+        { kind: 'workflow', id: 'wf-portrait', name: 'portrait', textOffset: 0 }
+      ]
+    })
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
+
+    const reloaded = await reloadPage()
+    reloaded.trackDraftThread('a')
+
+    expect(reloaded.draft).not.toContain('Why did this fail?')
+    expect(reloaded.prompt.references).toMatchObject([
+      { kind: 'workflow', id: 'wf-portrait' }
+    ])
   })
 
   it('does not restore a draft into a different chat', async () => {

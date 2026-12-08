@@ -68,6 +68,15 @@ function isDownloadRecheckable(status: AssetDownloadStatus) {
   return recheckableStatuses.has(status)
 }
 
+export type BuildModelStep =
+  | { kind: 'building'; step?: number; of?: number }
+  | { kind: 'deploying' }
+
+export type BuildModelUpdate =
+  | { status: 'running'; buildStep: BuildModelStep }
+  | { status: 'completed' }
+  | { status: 'failed'; error?: string }
+
 export interface AssetDownload {
   taskId: TaskId
   assetName: string
@@ -80,7 +89,9 @@ export interface AssetDownload {
   error?: string
   modelType?: string
   /** `upload` when the file came from the computer rather than a link. */
-  source?: 'upload'
+  source?: 'upload' | 'build'
+  releaseId?: string
+  buildStep?: BuildModelStep
   acknowledged?: boolean
   /**
    * Reconciliation attempts made since this download entered
@@ -223,7 +234,7 @@ function canCancelDownload(
   download: AssetDownload | undefined,
   isCancelling: boolean
 ) {
-  if (!download || isCancelling) return false
+  if (!download || isCancelling || download.source === 'build') return false
   return activeStatuses.has(download.status) || download.status === 'failed'
 }
 
@@ -294,6 +305,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
   const recheckableDownloads = computed(() =>
     downloadList.value.filter(
       (download) =>
+        download.source !== 'build' &&
         isDownloadRecheckable(download.status) &&
         !unavailableTaskIds.has(download.taskId) &&
         !settledFailureTaskIds.has(download.taskId)
@@ -575,6 +587,63 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     }
   }
 
+  function buildModelsOf(releaseId: string) {
+    return downloadList.value.filter(
+      (download) =>
+        download.source === 'build' && download.releaseId === releaseId
+    )
+  }
+
+  function trackBuildModels(
+    releaseId: string,
+    names: readonly string[],
+    buildStep: BuildModelStep = { kind: 'building' }
+  ) {
+    for (const name of new Set(names)) {
+      const taskId = `build:${releaseId}:${name}`
+      if (downloads.value.has(taskId)) continue
+      downloads.value.set(taskId, {
+        taskId,
+        assetName: name,
+        bytesTotal: 0,
+        bytesDownloaded: 0,
+        progress: 0,
+        status: 'running',
+        source: 'build',
+        releaseId,
+        buildStep,
+        lastUpdate: Date.now()
+      })
+    }
+  }
+
+  function updateBuildModels(releaseId: string, update: BuildModelUpdate) {
+    for (const download of buildModelsOf(releaseId)) {
+      download.status = update.status
+      download.buildStep = 'buildStep' in update ? update.buildStep : undefined
+      download.error = 'error' in update ? update.error : undefined
+      download.progress = update.status === 'completed' ? 1 : 0
+      download.lastUpdate = Date.now()
+    }
+  }
+
+  function dropBuildModels(releaseId: string) {
+    for (const download of buildModelsOf(releaseId)) {
+      if (isDownloadActive(download.status))
+        downloads.value.delete(download.taskId)
+    }
+  }
+
+  function forgetBuildModels(releaseId?: string) {
+    for (const download of downloadList.value) {
+      if (
+        download.source === 'build' &&
+        (releaseId === undefined || download.releaseId === releaseId)
+      )
+        downloads.value.delete(download.taskId)
+    }
+  }
+
   async function cancelDownload(taskId: TaskId): Promise<TaskResult<boolean>> {
     const download = downloads.value.get(taskId)
     if (!canCancelDownload(download, cancellingTaskIds.value.has(taskId))) {
@@ -620,6 +689,10 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
   }
 
   return {
+    trackBuildModels,
+    updateBuildModels,
+    dropBuildModels,
+    forgetBuildModels,
     activeDownloads,
     finishedDownloads,
     hasActiveDownloads,

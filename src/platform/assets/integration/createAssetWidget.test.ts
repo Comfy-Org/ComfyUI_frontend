@@ -75,6 +75,25 @@ describe('createAssetWidget', () => {
     useWorkflowStore().activeWorkflow = workflow
   })
 
+  it('tells the browser which node and widget the pick is for', async () => {
+    const { node } = createAssetWidgetNode()
+    node.title = 'Load Checkpoint'
+    const widget = createAssetWidget({
+      node,
+      widgetName: 'ckpt_name',
+      nodeTypeForBrowser: 'CheckpointLoaderSimple'
+    })
+
+    assertAssetOptions(widget.options)
+    await widget.options.openModal(widget)
+
+    expect(firstShowOptions().pickingFor).toEqual({
+      nodeId: String(node.id),
+      nodeTitle: 'Load Checkpoint',
+      widgetName: 'ckpt_name'
+    })
+  })
+
   it('preserves regular asset widget change handling for the owning widget', async () => {
     const { node, onWidgetChanged } = createAssetWidgetNode()
     const widget = createAssetWidget({

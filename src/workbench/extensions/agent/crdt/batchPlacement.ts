@@ -1,3 +1,4 @@
+import { nearestClearOffset } from '@comfyorg/graph-model/arrange/clearArea'
 import type {
   Bounds as PlacementRect,
   RectEdges
@@ -14,6 +15,7 @@ interface PlacementInput {
   viewport: PlacementRect | null
   incoming: readonly PlacementRect[]
   moveCollisions?: boolean
+  connectedBatch?: boolean
 }
 
 export const DISCONNECTED_GAP_PX = 600
@@ -26,6 +28,10 @@ function hull(rects: readonly PlacementRect[]): RectEdges {
     right: Math.max(a.right, b.right),
     bottom: Math.max(a.bottom, b.bottom)
   }))
+}
+
+function edgesToBounds({ left, top, right, bottom }: RectEdges): PlacementRect {
+  return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
 function intersects(a: RectEdges, b: RectEdges): boolean {
@@ -50,12 +56,14 @@ export function placementOffset(input: PlacementInput): PlacementOffset | null {
   if (input.existing.length === 0 || input.incoming.length === 0) return null
   const anchor = hull(input.existing)
   const batch = hull(input.incoming)
-  const offset = {
-    dx: anchor.right + PLACEMENT_GUTTER_PX - batch.left,
-    dy: anchor.top - batch.top
+  if (input.moveCollisions && collides(input.existing, input.incoming)) {
+    const { x, y } = nearestClearOffset(
+      input.connectedBatch ? input.incoming : [edgesToBounds(batch)],
+      input.existing,
+      PLACEMENT_GUTTER_PX
+    )
+    return { dx: x, dy: y }
   }
-  if (input.moveCollisions && collides(input.existing, input.incoming))
-    return offset
   const inflated = {
     left: anchor.left - DISCONNECTED_GAP_PX,
     top: anchor.top - DISCONNECTED_GAP_PX,
@@ -65,5 +73,8 @@ export function placementOffset(input: PlacementInput): PlacementOffset | null {
   if (intersects(inflated, batch)) return null
   if (input.viewport && intersects(boundsToEdges(input.viewport), batch))
     return null
-  return offset
+  return {
+    dx: anchor.right + PLACEMENT_GUTTER_PX - batch.left,
+    dy: anchor.top - batch.top
+  }
 }

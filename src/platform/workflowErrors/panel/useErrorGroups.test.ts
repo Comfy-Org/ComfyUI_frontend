@@ -393,7 +393,7 @@ describe('useErrorGroups', () => {
       )
     })
 
-    it('names the deployment this page booted on in the missing_node copy', async () => {
+    it('names the Build this page booted on in the missing_node copy', async () => {
       mockIsCloud.value = true
       useDeploymentPickStore().$patch({
         bootDeployment: {
@@ -416,7 +416,7 @@ describe('useErrorGroups', () => {
         (g) => g.type === 'missing_node'
       )
       expect(missingGroup?.displayMessage).toBe(
-        "These nodes aren't on Studio Build v2. Add their packs to its build, or replace them."
+        "These nodes aren't on Studio Build. Add their packs to it, or replace them."
       )
     })
 

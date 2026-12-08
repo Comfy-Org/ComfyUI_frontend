@@ -57,6 +57,13 @@ function createAssetWidgetOptions({
       nodeType: nodeTypeForBrowser,
       inputName,
       currentValue: String(widget.value ?? ''),
+      pickingFor: hasOwnerNode(widget)
+        ? {
+            nodeId: String(widget.node.id),
+            nodeTitle: widget.node.title,
+            widgetName: widget.name
+          }
+        : undefined,
       onAssetSelected: (asset) => {
         const validatedAsset = assetItemSchema.safeParse(asset)
 

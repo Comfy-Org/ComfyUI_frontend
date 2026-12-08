@@ -433,7 +433,8 @@ describe('TelemetryRegistry', () => {
       client_message_id: 'cm-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null
     } satisfies AgentMessageSentMetadata
     const starterPromptClickedMetadata = {
       prompt_id: 'slot_1',
@@ -559,6 +560,24 @@ describe('TelemetryRegistry', () => {
         expected: { stage: 'root_unresolved' },
         invoke: (registry) =>
           registry.trackAgentPanelRenderStalled({ stage: 'root_unresolved' })
+      },
+      {
+        method: 'trackAgentReplyMediaLoadFailed',
+        expected: {
+          media_kind: 'image',
+          url_type: 'api_view',
+          resource_kind: 'output',
+          environment: 'cloud',
+          status: 404
+        },
+        invoke: (registry) =>
+          registry.trackAgentReplyMediaLoadFailed({
+            media_kind: 'image',
+            url_type: 'api_view',
+            resource_kind: 'output',
+            environment: 'cloud',
+            status: 404
+          })
       },
       {
         method: 'trackAgentEntryButtonClicked',
@@ -693,6 +712,34 @@ describe('TelemetryRegistry', () => {
           })
       },
       {
+        method: 'trackAgentRunCostEstimateShown',
+        expected: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
+          })
+      },
+      {
         method: 'trackAgentRunApprovalResolved',
         expected: {
           ask_id: 'a1',
@@ -741,6 +788,22 @@ describe('TelemetryRegistry', () => {
             turn_id: 't1',
             cause: 'reconnect',
             outcome: 'restored'
+          })
+      },
+      {
+        method: 'trackAgentRunApprovalRecoverySkipped',
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          cause: 'reconnect',
+          reason: 'retired'
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoverySkipped({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+            reason: 'retired'
           })
       },
       {

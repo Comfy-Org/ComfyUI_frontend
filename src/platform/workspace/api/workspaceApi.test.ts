@@ -43,6 +43,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import type { IngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import { DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 const auth = {
   getWorkspaceAuthHeader: vi.fn<IngestApiAuth['getWorkspaceAuthHeader']>(),
   getFirebaseAuthHeader: vi.fn<IngestApiAuth['getFirebaseAuthHeader']>(),
@@ -386,7 +387,10 @@ describe('workspaceApi', () => {
       const data = { items: [], builds_visible: true }
       mockAxiosInstance.get.mockResolvedValue({ data })
 
-      const result = await workspaceApi.listDeployments('ws-1', [])
+      const result = await workspaceApi.listDeployments('ws-1', {
+        startedDeploymentIds: [],
+        refusedDeploymentIds: []
+      })
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments',
@@ -570,6 +574,20 @@ describe('workspaceApi', () => {
         message: 'Three deployments are already running.',
         operation: 'startDeployment'
       })
+    })
+
+    it('startDeployment() keeps the body of a refusal on the WorkspaceApiError', async () => {
+      const body = {
+        code: 'PAYMENT_REQUIRED',
+        message: "This deployment's budget has been reached.",
+        error_type: 'budget_exceeded',
+        denied_reason: 'deployment_cap_exceeded'
+      }
+      mockAxiosInstance.post.mockRejectedValue(axiosRejection(402, body))
+
+      await expect(
+        workspaceApi.startDeployment('ws-1', 'dep-1')
+      ).rejects.toMatchObject({ status: 402, response: body })
     })
 
     it('createDeploymentModelUpload() sends POST /workspaces/:id/deployments/:deployment/model-uploads with the file', async () => {
@@ -950,7 +968,7 @@ describe('workspaceApi', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/compatibility',
         { node_types: ['KSampler', 'Power Lora Loader (rgthree)'] },
-        { headers: AUTH_HEADER }
+        { headers: AUTH_HEADER, timeout: DEPLOYMENT_COMPATIBILITY_TIMEOUT_MS }
       )
       expect(result).toEqual(data)
     })
@@ -1167,6 +1185,7 @@ describe('workspaceApi', () => {
           can_view_pending_invites: false,
           can_view_team_usage: false,
           can_view_workspace_usage: false,
+          can_view_unallocated_usage: false,
           can_downgrade_to_personal: false
         }
       }

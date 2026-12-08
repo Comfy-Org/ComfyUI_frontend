@@ -212,7 +212,6 @@ import {
   getAssetSubfolder
 } from '@comfyorg/assets-core/metadata'
 import {
-  getAssetFileUrl,
   getAssetInlineMediaUrl,
   getAssetViewUrl
 } from '@/platform/assets/utils/assetUrlUtil'
@@ -228,9 +227,9 @@ import {
   getMediaTypeFromFilename,
   isPreviewableMediaType
 } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { WrappedList } from '@/utils/pagedList'
 
 const Load3dViewerContent = defineAsyncComponent(
@@ -654,7 +653,7 @@ const handleZoomClick = (asset: AssetItem) => {
       title: getAssetDisplayName(asset),
       component: Load3dViewerContent,
       props: {
-        modelUrl: getAssetFileUrl(asset)
+        modelUrl: getAssetViewUrl(asset)
       },
       dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
     })
