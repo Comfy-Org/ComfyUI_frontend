@@ -16,6 +16,41 @@ import { useModelStore } from '@/stores/modelStore'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 
 type Requirements = ReturnType<typeof extractTemplateModelRequirementDetails>
+type TemplateWorkflow = Parameters<
+  typeof extractTemplateModelRequirementDetails
+>[0]
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isWorkflowNode(
+  value: unknown
+): value is NonNullable<TemplateWorkflow['nodes']>[number] {
+  if (!isRecord(value)) return false
+  return (
+    (typeof value.id === 'string' || typeof value.id === 'number') &&
+    typeof value.type === 'string'
+  )
+}
+
+function isTemplateWorkflow(value: unknown): value is TemplateWorkflow {
+  if (!isRecord(value)) return false
+  if (
+    value.nodes !== undefined &&
+    (!Array.isArray(value.nodes) || !value.nodes.every(isWorkflowNode))
+  )
+    return false
+  if (value.definitions !== undefined) {
+    if (!isRecord(value.definitions)) return false
+    if (
+      value.definitions.subgraphs !== undefined &&
+      !Array.isArray(value.definitions.subgraphs)
+    )
+      return false
+  }
+  return true
+}
 
 const IDLE_DOWNLOADS = {
   stateFor: () => ({ status: 'idle' }),
@@ -53,24 +88,33 @@ async function fetchRequirements(name: string): Promise<Requirements | null> {
       'http',
       new Error(`Template ${name} returned HTTP ${response.status}`)
     )
-  let json: Parameters<typeof extractTemplateModelRequirementDetails>[0]
+  let json: unknown
   try {
     json = await response.json()
   } catch (cause) {
     return requirementsFailed(name, 'parse', cause)
   }
-  return extractTemplateModelRequirementDetails(json)
+  if (!isTemplateWorkflow(json))
+    return requirementsFailed(
+      name,
+      'parse',
+      new Error(`Template ${name} is not a workflow object`)
+    )
+  try {
+    return extractTemplateModelRequirementDetails(json)
+  } catch (cause) {
+    return requirementsFailed(name, 'parse', cause)
+  }
 }
 
 function templateRequirements(name: string): Promise<Requirements | null> {
-  let pending = requirementsByTemplate.get(name)
-  if (!pending) {
-    pending = fetchRequirements(name)
-    requirementsByTemplate.set(name, pending)
-    void pending.then((requirements) => {
-      if (requirements === null) requirementsByTemplate.delete(name)
-    })
-  }
+  const existing = requirementsByTemplate.get(name)
+  if (existing) return existing
+  const pending = fetchRequirements(name).then((requirements) => {
+    if (requirements === null) requirementsByTemplate.delete(name)
+    return requirements
+  })
+  requirementsByTemplate.set(name, pending)
   return pending
 }
 

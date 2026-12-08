@@ -119,6 +119,62 @@ describe('useRemainingDownload', () => {
     expect(reportError).toHaveBeenCalledOnce()
   })
 
+  it('reports a non-workflow template payload and retries on a later attempt', async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json(null))
+      .mockResolvedValueOnce(Response.json({ nodes: [] }))
+
+    const first = useRemainingDownload(() => template('null-template'))
+    await flushPromises()
+
+    expect(first.value).toBeUndefined()
+    expect(extractTemplateModelRequirementDetails).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'error_loading_template_requirements',
+        tags: { reason: 'parse' }
+      })
+    )
+
+    const second = useRemainingDownload(() => template('null-template'))
+    await flushPromises()
+
+    expect(second.value).toBe(GIB)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports a requirement extraction failure without caching the rejection', async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ nodes: [] }))
+      .mockResolvedValueOnce(Response.json({ nodes: [] }))
+    vi.mocked(extractTemplateModelRequirementDetails).mockImplementationOnce(
+      () => {
+        throw new TypeError('bad workflow')
+      }
+    )
+
+    const first = useRemainingDownload(() => template('extraction-failure'))
+    await flushPromises()
+
+    expect(first.value).toBeUndefined()
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(TypeError),
+      expect.objectContaining({
+        errorType: 'error_loading_template_requirements',
+        tags: { reason: 'parse' }
+      })
+    )
+
+    const second = useRemainingDownload(() => template('extraction-failure'))
+    await flushPromises()
+
+    expect(second.value).toBe(GIB)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('skips the model metadata lookup when every model is installed', async () => {
     availability = [{ model: MODEL, status: 'installed' }]
 
