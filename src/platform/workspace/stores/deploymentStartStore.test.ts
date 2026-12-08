@@ -9,6 +9,7 @@ import { useDeploymentStartStore } from './deploymentStartStore'
 
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('firebase/auth'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const DEPLOYMENT = 'dep-1'
@@ -188,4 +189,37 @@ describe('useDeploymentStartStore', () => {
       expect(store.starts.has(DEPLOYMENT)).toBe(false)
     }
   )
+
+  it('still delivers the refusal for its workspace after a switch to another workspace fails', async () => {
+    let refuse: (err: unknown) => void = () => {}
+    vi.mocked(workspaceApi.startDeployment).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject
+      })
+    )
+    const store = useDeploymentStartStore()
+    const handedOn = vi.fn()
+    store.onBudgetRefused(handedOn)
+    const body = budgetRefusal({
+      budget: ownerBudget,
+      blocking_budgets: [ownerBudget]
+    })
+
+    const workspaceStore = useTeamWorkspaceStore()
+    const transitionBefore = workspaceStore.workspaceTransitionGeneration
+
+    const started = store.start(DEPLOYMENT)
+    await expect(workspaceStore.switchWorkspace('ws-missing')).rejects.toThrow()
+    expect(workspaceStore.workspaceTransitionGeneration).toBeGreaterThan(
+      transitionBefore
+    )
+    refuse(refusedWith(body))
+    await started
+
+    expect(handedOn).toHaveBeenCalledExactlyOnceWith(body)
+    expect(store.starts.get(DEPLOYMENT)).toMatchObject({
+      phase: 'refused',
+      reason: 'budget'
+    })
+  })
 })

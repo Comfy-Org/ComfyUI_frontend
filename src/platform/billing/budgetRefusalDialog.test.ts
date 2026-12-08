@@ -1,10 +1,12 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import BudgetCheckUnavailableDialog from './components/BudgetCheckUnavailableDialog.vue'
@@ -17,6 +19,7 @@ import {
 } from './budgetRefusalDialog'
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
+vi.mock(import('firebase/auth'))
 
 const memberRefusal: OwnerBudgetRefusal = {
   reason: 'user_cap_exceeded',
@@ -64,6 +67,50 @@ describe('showOwnerBudgetRefusalDialog', () => {
     showOwnerBudgetRefusalDialog(workspaceRefusal)
 
     expect(useBillingCapabilities).not.toHaveBeenCalled()
+  })
+})
+
+describe('a budget refusal shown when its account or workspace changes', () => {
+  it.for([
+    {
+      change: 'the account changes',
+      move: () => useTeamWorkspaceStore().resetForIdentityChange()
+    },
+    {
+      change: 'the workspace switches',
+      move: () =>
+        Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    }
+  ])('closes the Owner refusal when $change', async ({ move }) => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
+    expect(shownDialogs()).toHaveLength(1)
+
+    move()
+    await nextTick()
+
+    expect(shownDialogs()).toEqual([])
+  })
+
+  it('closes the outage dialog on a Run when the account changes', async () => {
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 1,
+      onTryAgain: resubmits
+    })
+    expect(shownDialogs()).toHaveLength(1)
+
+    useTeamWorkspaceStore().resetForIdentityChange()
+    await nextTick()
+
+    expect(shownDialogs()).toEqual([])
+  })
+
+  it('keeps the refusal open while the account and workspace stay the same', async () => {
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
+
+    await nextTick()
+
+    expect(shownDialogs()).toHaveLength(1)
   })
 })
 

@@ -111,12 +111,12 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
-    const askedIn = workspaceStore.workspaceTransitionGeneration
+    const askedAs = workspaceStore.identityGeneration
     const askedBefore = startAskedAt.get(deploymentId)
     startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
     const outlivedItsWorkspace = () =>
-      workspaceStore.workspaceTransitionGeneration !== askedIn ||
+      workspaceStore.identityGeneration !== askedAs ||
       workspaceStore.workspaceId !== workspaceId
     let answered: string
     try {

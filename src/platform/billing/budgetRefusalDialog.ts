@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import { watch } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -10,13 +11,25 @@ import {
   ownerBudgetRefusal,
   servedBudgetCapRefusal
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'budget-refusal'
 
+let stopWatchingScope = () => {}
+
 function closeBudgetRefusalDialog() {
+  stopWatchingScope()
   useDialogStore().closeDialog({ key: DIALOG_KEY })
+}
+
+function closeWhenWorkspaceScopeChanges() {
+  const identity = useWorkspaceIdentity()
+  return watch(
+    () => [identity.identityGeneration, identity.activeWorkspaceId],
+    closeBudgetRefusalDialog
+  )
 }
 
 function showLatestBudgetRefusal<C extends Component>(
@@ -25,6 +38,7 @@ function showLatestBudgetRefusal<C extends Component>(
 ) {
   closeBudgetRefusalDialog()
   useDialogService().showLayoutDialog({ key: DIALOG_KEY, component, props })
+  stopWatchingScope = closeWhenWorkspaceScopeChanges()
 }
 
 /** Opens the refusal for a hard cap with the amounts Cloud served to the Owner, replacing any refusal already shown; `heldJob` words it for resuming a held job. */

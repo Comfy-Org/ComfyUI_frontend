@@ -196,4 +196,20 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
 
     expect(shownBudgetRefusals()).toEqual([])
   })
+
+  it("removes an open Owner's budget refusal when the account changes", async () => {
+    vi.mocked(workspaceApi.startDeployment).mockRejectedValue(ownerRefusal)
+    const user = renderActionbar()
+    await user.click(await screen.findByTestId('deployment-switcher-trigger'))
+    await user.click(
+      await screen.findByRole('menuitemradio', {
+        name: 'Start Studio Build · staging'
+      })
+    )
+    await waitFor(() => expect(shownBudgetRefusals()).toHaveLength(1))
+
+    useTeamWorkspaceStore().resetForIdentityChange()
+
+    await waitFor(() => expect(shownBudgetRefusals()).toEqual([]))
+  })
 })
