@@ -31,6 +31,7 @@ export type DeploymentStarts = ReadonlyMap<string, DeploymentStart>
 export type DeploymentStartEvent =
   | { type: 'requested'; deploymentId: string }
   | { type: 'taken'; deploymentId: string }
+  | { type: 'abandoned'; deploymentId: string }
   | ({ type: 'refused'; deploymentId: string } & DeploymentStartRefused)
   | { type: 'listed'; deployments: readonly WorkspaceDeployment[] }
 
@@ -77,6 +78,7 @@ export function reduceDeploymentStarts(
       if (starts.get(event.deploymentId)?.phase === 'requested') return starts
       return new Map(starts).set(event.deploymentId, { phase: 'requested' })
     case 'taken':
+    case 'abandoned':
       if (starts.get(event.deploymentId)?.phase !== 'requested') return starts
       return withoutStart(starts, event.deploymentId)
     case 'refused': {

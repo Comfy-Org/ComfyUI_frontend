@@ -10,6 +10,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
+import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -171,5 +172,28 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
         })
       ])
     )
+  })
+
+  it('opens no budget refusal for the previous account when the account changes while Start is pending', async () => {
+    let refuse: (err: unknown) => void = () => {}
+    vi.mocked(workspaceApi.startDeployment).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject
+      })
+    )
+    const user = renderActionbar()
+    const start = vi.spyOn(useDeploymentStartStore(), 'start')
+    await user.click(await screen.findByTestId('deployment-switcher-trigger'))
+    await user.click(
+      await screen.findByRole('menuitemradio', {
+        name: 'Start Studio Build · staging'
+      })
+    )
+
+    useTeamWorkspaceStore().resetForIdentityChange()
+    refuse(ownerRefusal)
+    await start.mock.results[0].value
+
+    expect(shownBudgetRefusals()).toEqual([])
   })
 })

@@ -148,4 +148,44 @@ describe('useDeploymentStartStore', () => {
       expect(handedOn.mock.calls).toEqual(handsBack ? [[body]] : [])
     }
   )
+
+  it.for([
+    {
+      change: 'the account changes',
+      move: () => useTeamWorkspaceStore().resetForIdentityChange()
+    },
+    {
+      change: 'the workspace changes',
+      move: () =>
+        Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
+    }
+  ])(
+    "drops an Owner's budget refusal that arrives after $change",
+    async ({ move }) => {
+      let refuse: (err: unknown) => void = () => {}
+      vi.mocked(workspaceApi.startDeployment).mockReturnValue(
+        new Promise((_resolve, reject) => {
+          refuse = reject
+        })
+      )
+      const store = useDeploymentStartStore()
+      const handedOn = vi.fn()
+      store.onBudgetRefused(handedOn)
+
+      const started = store.start(DEPLOYMENT)
+      move()
+      refuse(
+        refusedWith(
+          budgetRefusal({
+            budget: ownerBudget,
+            blocking_budgets: [ownerBudget]
+          })
+        )
+      )
+      await started
+
+      expect(handedOn).not.toHaveBeenCalled()
+      expect(store.starts.has(DEPLOYMENT)).toBe(false)
+    }
+  )
 })

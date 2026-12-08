@@ -97,9 +97,13 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
+    const askedIn = workspaceStore.workspaceTransitionGeneration
     const askedBefore = startAskedAt.get(deploymentId)
     startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
+    const outlivedItsWorkspace = () =>
+      workspaceStore.workspaceTransitionGeneration !== askedIn ||
+      workspaceStore.workspaceId !== workspaceId
     let answered: string
     try {
       answered = (await workspaceApi.startDeployment(workspaceId, deploymentId))
@@ -113,6 +117,10 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       } else {
         forgetStartAsk(deploymentId, askedBefore)
       }
+      if (outlivedItsWorkspace()) {
+        dispatch({ type: 'abandoned', deploymentId })
+        return
+      }
       const refused = refusalOf(err, {
         readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
       })
@@ -124,6 +132,10 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       ) {
         void budgetRefused.trigger(err.response)
       }
+      return
+    }
+    if (outlivedItsWorkspace()) {
+      dispatch({ type: 'abandoned', deploymentId })
       return
     }
     pickStore.followStart(deploymentId)
