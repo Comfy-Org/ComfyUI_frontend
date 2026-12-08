@@ -94,6 +94,7 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
   can_view_auto_top_up_member_notice: boolean
   can_view_own_usage?: boolean | undefined
   can_view_pending_invites: boolean
+  can_view_projects_owner_notice?: boolean | undefined
   can_view_team_usage: boolean
   can_view_unallocated_usage: boolean
   can_view_workspace_usage: boolean
