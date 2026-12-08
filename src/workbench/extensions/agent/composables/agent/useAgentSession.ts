@@ -20,6 +20,7 @@ import type {
   AgentSessionRefusalReason,
   AgentStopClickedMetadata,
   AgentStopMethod,
+  AgentSyncRefusalCode,
   AgentThreadStartSource,
   AgentWorkflowBindSource,
   AgentWorkflowSyncErrorCode
@@ -431,12 +432,16 @@ export function trackAgentError(
      */
     diagnostics?: AgentRequestFailureDiagnostics
     syncErrorCode?: AgentWorkflowSyncErrorCode
+    syncRefusalCode?: AgentSyncRefusalCode
   } = {}
 ): void {
   useTelemetry()?.trackAgentError({
     ...overrides.diagnostics,
     ...(overrides.syncErrorCode !== undefined && {
       sync_error_code: overrides.syncErrorCode
+    }),
+    ...(overrides.syncRefusalCode !== undefined && {
+      sync_refusal_code: overrides.syncRefusalCode
     }),
     error_class: errorClass,
     failure_stage: stage,

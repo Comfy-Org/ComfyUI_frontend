@@ -17129,6 +17129,54 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  async function exhaustPanelSubscribeRetries() {
+    for (let attempt = 0; attempt < 7; attempt++) {
+      dispatchApiEvent('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: false,
+        code: 'too_large',
+        message: 'the document catch-up exceeds this protocol frame size'
+      })
+      await vi.advanceTimersByTimeAsync(20_000)
+    }
+  }
+
+  it.for([
+    { isOpen: true, panelScreen: 'chat', uiTreatment: 'inline_notice' },
+    { isOpen: true, panelScreen: 'skills', uiTreatment: 'none' },
+    { isOpen: false, panelScreen: 'chat', uiTreatment: 'none' }
+  ] as const)(
+    'reports sync exhaustion as $uiTreatment on $panelScreen (panel open: $isOpen)',
+    async ({ isOpen, panelScreen, uiTreatment }) => {
+      makeTab('wf-42')
+      mockMessagesEndpoint('wf-42')
+
+      await renderAndSend('add a node')
+      const panelStore = useAgentPanelStore()
+      panelStore.isOpen = isOpen
+      panelStore.view = { screen: panelScreen }
+      telemetry.trackAgentError.mockClear()
+
+      vi.useFakeTimers()
+      try {
+        await exhaustPanelSubscribeRetries()
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(telemetry.trackAgentError).toHaveBeenCalledExactlyOnceWith({
+        error_class: 'workflow_sync_failed',
+        failure_stage: 'post_acceptance',
+        retryable: true,
+        turn_accepted: true,
+        ui_treatment: uiTreatment,
+        sync_error_code: 'retry_exhausted',
+        sync_refusal_code: 'too_large'
+      })
+    }
+  )
+
   it('reports a refused subscribe as a workflow sync failure with its code, never the host message', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
