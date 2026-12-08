@@ -358,7 +358,10 @@ describe('HostTelemetrySink', () => {
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
           starter_prompt_click_id: 'click-1',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }),
       properties: {
         attachment_count: 2,
@@ -370,7 +373,10 @@ describe('HostTelemetrySink', () => {
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
         starter_prompt_click_id: 'click-1',
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       }
     },
     {
@@ -386,7 +392,10 @@ describe('HostTelemetrySink', () => {
           input_method: 'typed',
           starter_prompt_id: null,
           starter_prompt_click_id: null,
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }),
       properties: {
         attachment_count: 0,
@@ -398,7 +407,10 @@ describe('HostTelemetrySink', () => {
         input_method: 'typed',
         starter_prompt_id: null,
         starter_prompt_click_id: null,
-        canvas_stale_cause: null
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       }
     },
     {
@@ -978,6 +990,9 @@ describe('proactive greeting host delivery', () => {
       starter_prompt_click_id: null,
       skill_count: 0,
       canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
       proactive_greeting: context
     })
     expect(sent).toBe(true)
@@ -995,6 +1010,9 @@ describe('proactive greeting host delivery', () => {
           starter_prompt_click_id: null,
           skill_count: 0,
           canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false,
           proactive_greeting_user_id: 'user-a',
           proactive_greeting_workspace_id: 'workspace-a',
           proactive_greeting_group_key: '["user-a","workspace-a"]',
@@ -1034,6 +1052,9 @@ describe('proactive greeting host delivery', () => {
       starter_prompt_click_id: null,
       skill_count: 0,
       canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
       proactive_greeting: context
     }
     provider.trackAgentMessageSent(pendingSend)
@@ -1053,7 +1074,10 @@ describe('proactive greeting host delivery', () => {
       starter_prompt_id: null,
       starter_prompt_click_id: null,
       skill_count: 0,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
   })
 
@@ -1159,6 +1183,9 @@ describe('proactive greeting host delivery', () => {
       starter_prompt_click_id: null,
       skill_count: 0,
       canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
       proactive_greeting: context
     }
 
