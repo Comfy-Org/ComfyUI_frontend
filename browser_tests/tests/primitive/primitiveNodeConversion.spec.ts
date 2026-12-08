@@ -20,30 +20,40 @@ test.describe(
     }) => {
       const { links } = await comfyPage.workflow.getExportedWorkflow()
       const seed = comfyPage.vueNodes.getNodeLocator('10')
-      await seed.click()
-      await comfyPage.contextMenu.openFor(seed)
-      await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-      await comfyPage.contextMenu.clickMenuItemExact(convertOne)
 
-      await expect
-        .poll(async () => {
-          const exported = await comfyPage.workflow.getExportedWorkflow()
-          return exported.nodes.find((node) => node.id === 10)
-        })
-        .toMatchObject({
-          type: 'SeedNode',
-          widgets_values: [123456, 'randomize']
-        })
-      const converted = await comfyPage.workflow.getExportedWorkflow()
-      expect(converted.links).toEqual(links)
+      await test.step('Open the node menu of the Seed Primitive', async () => {
+        await seed.click()
+        await comfyPage.contextMenu.openFor(seed)
+        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+      })
 
-      await comfyPage.keyboard.undo()
-      await expect
-        .poll(async () => {
-          const restored = await comfyPage.workflow.getExportedWorkflow()
-          return restored.nodes.find((node) => node.id === 10)?.type
-        })
-        .toBe('PrimitiveNode')
+      await test.step('Choose Repair, Convert to Typed Core Primitive', async () => {
+        await comfyPage.contextMenu.clickMenuItemExact(convertOne)
+      })
+
+      await test.step('Seed becomes a Seed node with its value and link', async () => {
+        await expect
+          .poll(async () => {
+            const exported = await comfyPage.workflow.getExportedWorkflow()
+            return exported.nodes.find((node) => node.id === 10)
+          })
+          .toMatchObject({
+            type: 'SeedNode',
+            widgets_values: [123456, 'randomize']
+          })
+        const converted = await comfyPage.workflow.getExportedWorkflow()
+        expect(converted.links).toEqual(links)
+      })
+
+      await test.step('Undo brings the Primitive back', async () => {
+        await comfyPage.keyboard.undo()
+        await expect
+          .poll(async () => {
+            const restored = await comfyPage.workflow.getExportedWorkflow()
+            return restored.nodes.find((node) => node.id === 10)?.type
+          })
+          .toBe('PrimitiveNode')
+      })
     })
 
     test('Converts every eligible Primitive node from the canvas menu in one undo step', async ({
@@ -71,59 +81,74 @@ test.describe(
         })
       const before = await promptValues()
       const { links } = await comfyPage.workflow.getExportedWorkflow()
-      await comfyPage.canvasOps.rightClick(1150, 250)
-      await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-      await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
 
-      await expect(
-        comfyPage.toast.withText(
-          'Converted 4 Primitive nodes to core primitives'
-        )
-      ).toBeVisible()
-      const converted = await comfyPage.workflow.getExportedWorkflow()
-      const byId = Object.fromEntries(
-        converted.nodes.map((node) => [
-          node.id,
-          { type: node.type, widgets_values: node.widgets_values }
-        ])
-      )
-      expect(byId).toMatchObject({
-        10: { type: 'SeedNode', widgets_values: [123456, 'randomize'] },
-        11: { type: 'PrimitiveInt', widgets_values: [20, 'fixed'] },
-        12: { type: 'PrimitiveFloat', widgets_values: [7.5] },
-        13: { type: 'PrimitiveNode' },
-        14: {
-          type: 'PrimitiveStringMultiline',
-          widgets_values: ['a red fox in snow']
-        },
-        15: { type: 'PrimitiveNode' },
-        16: { type: 'PrimitiveNode' }
+      await test.step('Right-click the canvas', async () => {
+        await comfyPage.canvasOps.rightClick(1150, 250)
+        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
       })
-      expect(converted.links).toEqual(links)
-      expect(await promptValues()).toEqual(before)
 
-      await comfyPage.keyboard.undo()
-      await expect
-        .poll(async () => {
-          const restored = await comfyPage.workflow.getExportedWorkflow()
-          return restored.nodes
-            .filter((node) => node.type === 'PrimitiveNode')
-            .map((node) => node.id)
-            .sort((a, b) => Number(a) - Number(b))
+      await test.step('Choose Convert All Primitive Nodes', async () => {
+        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+      })
+
+      await test.step('Four convert, keeping values and links', async () => {
+        await expect(
+          comfyPage.toast.withText(
+            'Converted 4 Primitive nodes to core primitives'
+          )
+        ).toBeVisible()
+        const converted = await comfyPage.workflow.getExportedWorkflow()
+        const byId = Object.fromEntries(
+          converted.nodes.map((node) => [
+            node.id,
+            { type: node.type, widgets_values: node.widgets_values }
+          ])
+        )
+        expect(byId).toMatchObject({
+          10: { type: 'SeedNode', widgets_values: [123456, 'randomize'] },
+          11: { type: 'PrimitiveInt', widgets_values: [20, 'fixed'] },
+          12: { type: 'PrimitiveFloat', widgets_values: [7.5] },
+          13: { type: 'PrimitiveNode' },
+          14: {
+            type: 'PrimitiveStringMultiline',
+            widgets_values: ['a red fox in snow']
+          },
+          15: { type: 'PrimitiveNode' },
+          16: { type: 'PrimitiveNode' }
         })
-        .toEqual([10, 11, 12, 13, 14, 15, 16])
+        expect(converted.links).toEqual(links)
+        expect(await promptValues()).toEqual(before)
+      })
+
+      await test.step('One Undo restores all seven Primitives', async () => {
+        await comfyPage.keyboard.undo()
+        await expect
+          .poll(async () => {
+            const restored = await comfyPage.workflow.getExportedWorkflow()
+            return restored.nodes
+              .filter((node) => node.type === 'PrimitiveNode')
+              .map((node) => node.id)
+              .sort((a, b) => Number(a) - Number(b))
+          })
+          .toEqual([10, 11, 12, 13, 14, 15, 16])
+      })
     })
 
     for (const title of ['Sampler', 'Denoise', 'Random prompt']) {
       test(`Omits the Repair action for the ${title} Primitive node`, async ({
         comfyPage
       }) => {
-        const { header } = await comfyPage.vueNodes.getFixtureByTitle(
-          new RegExp(`^${title}$`)
-        )
-        await comfyPage.contextMenu.openForVueNode(header)
-        await expect(comfyPage.contextMenu.menuItem('Delete')).toBeVisible()
-        await expect(comfyPage.contextMenu.menuItem(convertOne)).toBeHidden()
+        await test.step(`Open the node menu of the ${title} Primitive`, async () => {
+          const { header } = await comfyPage.vueNodes.getFixtureByTitle(
+            new RegExp(`^${title}$`)
+          )
+          await comfyPage.contextMenu.openForVueNode(header)
+          await expect(comfyPage.contextMenu.menuItem('Delete')).toBeVisible()
+        })
+
+        await test.step('The menu offers no Convert item', async () => {
+          await expect(comfyPage.contextMenu.menuItem(convertOne)).toBeHidden()
+        })
       })
     }
   }

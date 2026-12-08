@@ -62,25 +62,32 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       test('Replaces one installed node outside the selection and keeps its text and connection', async ({
         comfyPage
       }) => {
-        const { header } =
-          await comfyPage.vueNodes.getFixtureByTitle(/^JWString$/)
-        await comfyPage.vueNodes.selectNodes(['2', '3'])
-        await comfyPage.contextMenu.openFor(header)
-        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-        await comfyPage.contextMenu.clickMenuItemExact(replaceOne)
+        await test.step('Select two other nodes', async () => {
+          await comfyPage.vueNodes.selectNodes(['2', '3'])
+        })
 
-        const saved = await comfyPage.workflow.getExportedWorkflow()
-        expect(saved.nodes).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              id: 1,
-              type: 'PrimitiveString',
-              widgets_values: ['A quiet forest']
-            }),
-            expect.objectContaining({ id: 2, type: 'JWString' })
-          ])
-        )
-        expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
+        await test.step('Replace the first JWString from its menu', async () => {
+          const { header } =
+            await comfyPage.vueNodes.getFixtureByTitle(/^JWString$/)
+          await comfyPage.contextMenu.openFor(header)
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+          await comfyPage.contextMenu.clickMenuItemExact(replaceOne)
+        })
+
+        await test.step('Only that node becomes a core String', async () => {
+          const saved = await comfyPage.workflow.getExportedWorkflow()
+          expect(saved.nodes).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: 1,
+                type: 'PrimitiveString',
+                widgets_values: ['A quiet forest']
+              }),
+              expect.objectContaining({ id: 2, type: 'JWString' })
+            ])
+          )
+          expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
+        })
       })
 
       test('Replaces only eligible selected nodes and undoes the batch in one step', async ({
@@ -88,38 +95,48 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       }) => {
         const { header } =
           await comfyPage.vueNodes.getFixtureByTitle('Concatenate Text')
-        await comfyPage.vueNodes.selectNodes(['1', '2', '4'])
-        await comfyPage.contextMenu.openFor(header)
-        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
-        await comfyPage.contextMenu.clickMenuItemExact(replaceSelection)
 
-        const swapped = await comfyPage.workflow.getExportedWorkflow()
-        expect(swapped.nodes).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              id: 1,
-              type: 'PrimitiveString',
-              widgets_values: ['A quiet forest']
-            }),
-            expect.objectContaining({
-              id: 2,
-              type: 'PrimitiveString',
-              widgets_values: ['Warm afternoon light']
-            }),
-            expect.objectContaining({ id: 3, type: 'JWStringMultiline' }),
-            expect.objectContaining({ id: 4, type: 'StringConcatenate' })
-          ])
-        )
+        await test.step('Select both JWString nodes and Concatenate Text', async () => {
+          await comfyPage.vueNodes.selectNodes(['1', '2', '4'])
+        })
 
-        await comfyPage.keyboard.undo()
-        await expect(
-          comfyPage.vueNodes.getNodeByTitle(/^JWString$/)
-        ).toHaveCount(2)
-        await comfyPage.contextMenu.openForVueNode(header)
-        await expect(
-          comfyPage.contextMenu.menuItem(replaceSelection)
-        ).toBeHidden()
-        await expect(comfyPage.contextMenu.menuItem(replaceOne)).toBeHidden()
+        await test.step('Replace the eligible selection', async () => {
+          await comfyPage.contextMenu.openFor(header)
+          await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+          await comfyPage.contextMenu.clickMenuItemExact(replaceSelection)
+          const swapped = await comfyPage.workflow.getExportedWorkflow()
+          expect(swapped.nodes).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: 1,
+                type: 'PrimitiveString',
+                widgets_values: ['A quiet forest']
+              }),
+              expect.objectContaining({
+                id: 2,
+                type: 'PrimitiveString',
+                widgets_values: ['Warm afternoon light']
+              }),
+              expect.objectContaining({ id: 3, type: 'JWStringMultiline' }),
+              expect.objectContaining({ id: 4, type: 'StringConcatenate' })
+            ])
+          )
+        })
+
+        await test.step('Undo restores both nodes in one step', async () => {
+          await comfyPage.keyboard.undo()
+          await expect(
+            comfyPage.vueNodes.getNodeByTitle(/^JWString$/)
+          ).toHaveCount(2)
+        })
+
+        await test.step('The menu no longer offers replacement', async () => {
+          await comfyPage.contextMenu.openForVueNode(header)
+          await expect(
+            comfyPage.contextMenu.menuItem(replaceSelection)
+          ).toBeHidden()
+          await expect(comfyPage.contextMenu.menuItem(replaceOne)).toBeHidden()
+        })
       })
     })
 
@@ -142,33 +159,41 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       ]) {
         test(title, async ({ comfyPage }) => {
           const swapGroup = getSwapNodesGroup(comfyPage.page)
-          await expect(swapGroup).toContainText('JWStringMultiline')
-          await swapGroup
-            .getByRole('button', { name: action, exact: true })
-            .first()
-            .click()
 
-          const saved = await comfyPage.workflow.getExportedWorkflow()
-          expect(saved.nodes).toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({
-                id: 1,
-                type: 'PrimitiveString',
-                widgets_values: ['A quiet forest']
-              }),
-              expect.objectContaining({
-                id: 2,
-                type: 'PrimitiveString',
-                widgets_values: ['Warm afternoon light']
-              }),
-              expect.objectContaining({
-                id: 3,
-                type: remainingType,
-                widgets_values: ['Layered hills\nSoft shadows']
-              })
-            ])
-          )
-          expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
+          await test.step('Issues lists the missing JWString types', async () => {
+            await expect(swapGroup).toContainText('JWStringMultiline')
+          })
+
+          await test.step(`Click ${action}`, async () => {
+            await swapGroup
+              .getByRole('button', { name: action, exact: true })
+              .first()
+              .click()
+          })
+
+          await test.step('Replaced nodes keep their text and link', async () => {
+            const saved = await comfyPage.workflow.getExportedWorkflow()
+            expect(saved.nodes).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  id: 1,
+                  type: 'PrimitiveString',
+                  widgets_values: ['A quiet forest']
+                }),
+                expect.objectContaining({
+                  id: 2,
+                  type: 'PrimitiveString',
+                  widgets_values: ['Warm afternoon light']
+                }),
+                expect.objectContaining({
+                  id: 3,
+                  type: remainingType,
+                  widgets_values: ['Layered hills\nSoft shadows']
+                })
+              ])
+            )
+            expect(saved.links).toEqual([[1, 1, 0, 4, 0, 'STRING']])
+          })
         })
       }
     })

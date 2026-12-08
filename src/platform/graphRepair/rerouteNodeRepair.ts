@@ -92,5 +92,5 @@ export function convertRerouteNodesOnLoad(rootGraph: LGraph): void {
     converted: outcomes.reduce((sum, { converted }) => sum + converted, 0),
     unchanged: outcomes.flatMap(({ unchanged }) => unchanged)
   }
-  if (outcome.converted || outcome.unchanged.length) reportConversion(outcome)
+  reportConversion(outcome)
 }

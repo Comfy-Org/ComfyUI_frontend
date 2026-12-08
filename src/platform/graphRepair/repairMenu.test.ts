@@ -14,6 +14,7 @@ import {
   getNodeRepairItems,
   toLitegraphRepairSection
 } from './repairMenu'
+import { convertRerouteNodesOnLoad } from './rerouteNodeRepair'
 
 function loadFixture(name: string) {
   const graph = new LGraph()
@@ -131,6 +132,18 @@ describe('Repair menu items', () => {
         title: 'Converted 3 Reroute nodes to link reroutes'
       })
     ])
+  })
+
+  it('shows one expiring load report that the next workflow replaces', () => {
+    convertRerouteNodesOnLoad(loadFixture('floating.json'))
+
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'warning', duration: 5000 })
+    ])
+
+    convertRerouteNodesOnLoad(new LGraph())
+
+    expect(useToast().toasts).toEqual([])
   })
 })
 
