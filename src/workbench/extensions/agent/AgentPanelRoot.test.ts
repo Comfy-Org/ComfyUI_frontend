@@ -17188,6 +17188,19 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  async function exhaustPanelSubscribeRetries() {
+    for (let attempt = 0; attempt < 7; attempt++) {
+      dispatchApiEvent('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: false,
+        code: 'too_large',
+        message: 'the document catch-up exceeds this protocol frame size'
+      })
+      await vi.advanceTimersByTimeAsync(20_000)
+    }
+  }
+
   it.for([
     { isOpen: true, panelScreen: 'chat', uiTreatment: 'inline_notice' },
     { isOpen: true, panelScreen: 'skills', uiTreatment: 'none' },
@@ -17206,16 +17219,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
       vi.useFakeTimers()
       try {
-        for (let attempt = 0; attempt < 7; attempt++) {
-          dispatchApiEvent('doc_subscribed', {
-            v: 1,
-            workflow_id: 'wf-42',
-            ok: false,
-            code: 'too_large',
-            message: 'the document catch-up exceeds this protocol frame size'
-          })
-          await vi.advanceTimersByTimeAsync(20_000)
-        }
+        await exhaustPanelSubscribeRetries()
       } finally {
         vi.useRealTimers()
       }
