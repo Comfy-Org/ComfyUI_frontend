@@ -854,11 +854,12 @@ describe('useTemplateWorkflows', () => {
       Object.assign(mockWorkflowTemplatesStore, {
         enhancedTemplates: [catalogTemplate(catalogGraph)]
       })
-      const timeouts: AbortController[] = []
-      vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
-        const timeout = new AbortController()
-        timeouts.push(timeout)
-        return timeout.signal
+      const timeouts: { milliseconds: number; controller: AbortController }[] =
+        []
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+        const controller = new AbortController()
+        timeouts.push({ milliseconds, controller })
+        return controller.signal
       })
       vi.mocked(fetch)
         .mockImplementationOnce(async () => new Response('', { status: 403 }))
@@ -876,10 +877,21 @@ describe('useTemplateWorkflows', () => {
         .loadWorkflowTemplate('template1', 'default')
         .then((value) => (result = value))
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
-      for (const timeout of timeouts) timeout.abort()
+      expect(timeouts.map(({ milliseconds }) => milliseconds)).toEqual([
+        10_000, 10_000
+      ])
+      timeouts[1].controller.abort(
+        new DOMException('The operation timed out.', 'TimeoutError')
+      )
       await settleMicrotasks()
 
       expect(result).toBe('not-started')
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          description: i18n.global.t('templateWorkflows.error.loading')
+        })
+      )
     })
 
     it('tries the static graph once when the catalog takes too long', async () => {
