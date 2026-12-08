@@ -5,6 +5,11 @@
     "declaration": true,
     "types": []
   },
-  "include": ["src/components/**/*.ts", "src/components/**/*.vue"],
+  "include": [
+    "src/components/**/*.ts",
+    "src/components/**/*.vue",
+    "../shared-frontend-utils/src/geometry.ts",
+    "../shared-frontend-utils/src/imageViewport.ts"
+  ],
   "exclude": ["src/**/*.stories.ts", "src/**/*.test.ts"]
 }
