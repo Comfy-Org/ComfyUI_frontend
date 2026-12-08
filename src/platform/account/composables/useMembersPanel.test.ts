@@ -906,6 +906,23 @@ describe('useMembersPanel', () => {
     const actionable = (overrides: Partial<WorkspaceMember> = {}) =>
       createMember({ canChangeRole: true, canRemove: true, ...overrides })
 
+    it('keeps Workspace admin and credit limit actions without role or removal', async () => {
+      const panel = await setup()
+      const items = panel.memberMenuItems(
+        createMember({
+          role: 'member',
+          canChangeRole: false,
+          canRemove: false,
+          canGrantWorkspaceAdmin: true
+        })
+      )
+
+      expect(items.map((item) => item.label)).toEqual([
+        'workspacePanel.members.actions.makeWorkspaceAdmin',
+        'workspacePanel.members.actions.setCreditLimit'
+      ])
+    })
+
     it.for([
       {
         case: 'refused both',

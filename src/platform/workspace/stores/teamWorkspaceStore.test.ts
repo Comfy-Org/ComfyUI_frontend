@@ -2010,6 +2010,19 @@ describe('useTeamWorkspaceStore', () => {
         canChangeRole: true,
         canRemove: false
       })
+
+      const { capabilities: _omitted, ...withoutCapabilities } = listed
+      vi.mocked(projectsApi.grantWorkspaceAdmin).mockResolvedValueOnce({
+        ...withoutCapabilities,
+        workspace_admin: true
+      })
+      await store.setMemberWorkspaceAdmin('user-2', true)
+      expect(store.members[0]).toMatchObject({
+        workspaceAdmin: true,
+        canGrantWorkspaceAdmin: false,
+        canChangeRole: true,
+        canRemove: false
+      })
     })
 
     it('setMemberWorkspaceAdmin returns a failure when the API rejects', async () => {
