@@ -329,9 +329,13 @@ export function useWorkspaceBilling(): WorkspaceBilling {
   )
 
   watch(
-    () => useBillingCapabilities().canViewWorkspaceUsage.value,
-    (canView) => {
-      if (canView) return
+    () => {
+      const capabilities = useBillingCapabilities()
+      if (!capabilities.hasResolvedCapabilities.value) return false
+      return !capabilities.canViewWorkspaceUsage.value
+    },
+    (hidden) => {
+      if (!hidden) return
       latestBillingReadIds.balance++
       balanceData.value = null
       lastBalanceReadFailed.value = false

@@ -369,6 +369,24 @@ describe('useWorkspaceBilling', () => {
       expect(billing.balance.value).toBeNull()
     })
 
+    it('keeps an owner balance while the capabilities reload', async () => {
+      const resolved = ref(true)
+      Object.assign(useBillingCapabilities(), {
+        hasResolvedCapabilities: computed(() => resolved.value),
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', resolved.value)
+        )
+      })
+      mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
+
+      const billing = setupBilling()
+      await billing.fetchBalance()
+      resolved.value = false
+      await nextTick()
+
+      expect(billing.balance.value).not.toBeNull()
+    })
+
     it.for([
       { answer: false, requests: 0 },
       { answer: true, requests: 1 }
