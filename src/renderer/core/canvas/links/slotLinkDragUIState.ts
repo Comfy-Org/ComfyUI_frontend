@@ -38,6 +38,7 @@ interface PointerPosition {
 interface SlotDragState {
   active: boolean
   pointerId: number | null
+  pointerType: string | null
   source: SlotDragSource | null
   pointer: PointerPosition
   candidate: SlotDropCandidate | null
@@ -47,6 +48,7 @@ interface SlotDragState {
 const state = reactive<SlotDragState>({
   active: false,
   pointerId: null,
+  pointerType: null,
   source: null,
   pointer: {
     client: { x: 0, y: 0 },
@@ -72,10 +74,15 @@ function setCandidate(candidate: SlotDropCandidate | null) {
   state.candidate = candidate
 }
 
-function beginDrag(source: SlotDragSource, pointerId: number) {
+function beginDrag(
+  source: SlotDragSource,
+  pointerId: number,
+  pointerType: string
+) {
   state.active = true
   state.source = source
   state.pointerId = pointerId
+  state.pointerType = pointerType
   state.candidate = null
   state.compatible.clear()
 }
@@ -83,6 +90,7 @@ function beginDrag(source: SlotDragSource, pointerId: number) {
 function endDrag() {
   state.active = false
   state.pointerId = null
+  state.pointerType = null
   state.source = null
   state.pointer.client.x = 0
   state.pointer.client.y = 0
