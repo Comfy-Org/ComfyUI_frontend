@@ -3050,14 +3050,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             pointer.onDragEnd = (e) => this._processDraggedItems(e)
           }
         }
-        if (part === 'output' || (part === 'body' && e.shiftKey)) {
-          linkConnector.dragFromReroute(graph, reroute)
-          this._linkConnectorDrop()
-        }
-        if (part === 'input') {
-          linkConnector.dragFromRerouteToOutput(graph, reroute)
-          this._linkConnectorDrop()
-        }
+        if (part === 'output' || (part === 'body' && e.shiftKey))
+          this._linkConnectorDrop(() =>
+            linkConnector.dragFromReroute(graph, reroute)
+          )
+        if (part === 'input')
+          this._linkConnectorDrop(() =>
+            linkConnector.dragFromRerouteToOutput(graph, reroute)
+          )
         reroute.hideSlots()
         this.dirty_bgcanvas = true
         return
