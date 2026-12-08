@@ -154,11 +154,11 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
           node.title = 'HELLO'
-          node.properties.showLabel = false
+          node.setProperty('showLabel', false)
         }, id)
         const withoutLabel = await greyLabelPixels(comfyPage, id)
         await comfyPage.page.evaluate((nodeId) => {
-          window.app!.graph.getNodeById(nodeId)!.properties.showLabel = true
+          window.app!.graph.getNodeById(nodeId)!.setProperty('showLabel', true)
         }, id)
 
         await expect
@@ -188,7 +188,7 @@ for (const renderer of PACK_RENDERERS) {
         )
         await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
-          node.properties.on_muted_inputs = 'ACTIVE'
+          node.setProperty('on_muted_inputs', 'ACTIVE')
           node.setSize([360, 97])
         }, id)
 
@@ -213,7 +213,7 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
           node.title = 'LABEL TEXT'
-          node.properties.fontSize = 40
+          node.setProperty('fontSize', 40)
         }, id)
         await comfyPage.nextFrame()
         const target = await nodeBodyPoint(comfyPage, id, 0.5, 0.5)
