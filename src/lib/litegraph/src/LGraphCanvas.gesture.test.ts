@@ -939,9 +939,14 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.linkConnector.isConnecting).toBe(false)
     })
 
-    it('shift press starts a link drag from the reroute', () => {
+    it('shift drag starts a link drag from the reroute only once the pointer moves past the click drift', () => {
       gesture.press(REROUTE, { shiftKey: true })
+      const connectingOnPress = canvas.linkConnector.isConnecting
+      gesture.move([REROUTE[0] + CanvasPointer.maxClickDrift + 1, REROUTE[1]], {
+        shiftKey: true
+      })
 
+      expect(connectingOnPress).toBe(false)
       expect(canvas.linkConnector.isConnecting).toBe(true)
       expect([...canvas.selectedItems]).toEqual([])
     })
