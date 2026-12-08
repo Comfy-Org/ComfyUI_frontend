@@ -29,7 +29,12 @@ export function useAssetDetails(
   }
 
   watch(
-    [index, () => toValue(assets).length, () => toValue(isLoading)],
+    [
+      index,
+      () => toValue(assets).length,
+      () => toValue(isLoading),
+      () => toValue(assets)[index.value]
+    ],
     ([current, length, loading]) => {
       if (!openAsset.value) return
       if (current !== -1) {

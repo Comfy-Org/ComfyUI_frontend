@@ -149,6 +149,7 @@ describe('useAssetDetails', () => {
       const loading = ref(false)
       const details = useAssetDetails(list, loading)
       details.open(c)
+      await nextTick()
       const renamed = { ...c, name: 'renamed.png' }
       list.value = [a, b, renamed]
       await nextTick()

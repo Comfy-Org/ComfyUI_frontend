@@ -217,7 +217,9 @@ export function useHdrViewer() {
   }
 
   function zoomToPixelScale(scale: number) {
-    if (imageHeight) leaveFit(zoomForPixelScale(scale))
+    if (!imageHeight) return
+    fitted.value = false
+    setCameraZoom(zoomForPixelScale(scale))
   }
 
   function applyUniforms() {
@@ -275,7 +277,8 @@ export function useHdrViewer() {
   }
 
   function resize() {
-    if (!renderer) return
+    const el = containerRef.value
+    if (!renderer || !el?.clientWidth || !el.clientHeight) return
     const { width, height } = containerSize()
     renderer.setSize(width, height, false)
     updateProjection()
