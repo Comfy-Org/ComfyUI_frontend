@@ -120,6 +120,32 @@ describe('useImageZoom', () => {
     expect(zoom.dragging.value).toBe(false)
   })
 
+  it('stays fitted on a wheel event that does not scroll vertically', () => {
+    const zoom = zoomOn(1600, 1200)
+
+    zoom.onWheel(wheel(0, { clientX: 0, clientY: 0 }))
+
+    expect(zoom.fitted.value).toBe(true)
+  })
+
+  it('keeps following the first pointer when a second one touches down', () => {
+    const zoom = zoomOn(1600, 1200)
+    zoom.zoomTo(1)
+    const pointerDown = (pointerId: number) =>
+      new PointerEvent('pointerdown', {
+        pointerId,
+        button: 0,
+        clientX: 100,
+        clientY: 100
+      })
+
+    zoom.onPointerDown(pointerDown(1))
+    zoom.onPointerDown(pointerDown(2))
+    zoom.onPointerUp(new PointerEvent('pointerup', { pointerId: 1 }))
+
+    expect(zoom.dragging.value).toBe(false)
+  })
+
   it('toggles between fit and 100% on double click', () => {
     const zoom = zoomOn(1600, 1200)
     const click = new MouseEvent('dblclick', { clientX: 400, clientY: 300 })

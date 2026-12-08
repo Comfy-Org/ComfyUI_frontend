@@ -156,6 +156,7 @@ export function useImageZoom(
     const delta =
       event.deltaY *
       (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1)
+    if (delta === 0) return
     const isTrackpadPinch = event.ctrlKey
     const speed = isTrackpadPinch ? PINCH_SPEED : WHEEL_SPEED
     zoomBy(Math.exp(-delta * speed), pointOf(event))
@@ -163,7 +164,7 @@ export function useImageZoom(
 
   function onPointerDown(event: PointerEvent) {
     const current = view.value
-    if (event.button !== 0 || !canPan.value || !current) return
+    if (drag.value || event.button !== 0 || !canPan.value || !current) return
     event.preventDefault()
     if (event.currentTarget instanceof Element)
       event.currentTarget.setPointerCapture(event.pointerId)

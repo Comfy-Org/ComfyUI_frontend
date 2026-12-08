@@ -40,7 +40,7 @@
             <span v-if="imageFailed">{{ $t('g.imageFailedToLoad') }}</span>
             <img
               v-else
-              :key="resultItemUrl(result)"
+              :key="asset.id"
               :src="resultItemUrl(result)"
               :alt="getAssetDisplayName(asset)"
               :draggable="false"
@@ -48,7 +48,7 @@
               :style="imageStyle"
               data-testid="asset-details-image"
               @load="onImageLoad"
-              @error="imageFailed = true"
+              @error="onImageError"
             />
           </template>
           <component
@@ -193,10 +193,18 @@ const imageClass = computed(() =>
 const tools = useTemplateRef<HTMLElement>('tools')
 const { width: toolsWidth } = useElementSize(tools)
 
+function isShownImage(target: EventTarget | null): target is HTMLImageElement {
+  return target instanceof HTMLImageElement && target.isConnected
+}
+
 function onImageLoad(event: Event) {
-  if (!(event.target instanceof HTMLImageElement)) return
+  if (!isShownImage(event.target)) return
   const { naturalWidth: width, naturalHeight: height } = event.target
   if (width > 0 && height > 0) naturalSize.value = { width, height }
+}
+
+function onImageError(event: Event) {
+  if (isShownImage(event.target)) imageFailed.value = true
 }
 
 function onOpenChange(open: boolean) {
@@ -209,13 +217,13 @@ function ownsKeys(target: EventTarget | null) {
 
 function onKeydown(event: KeyboardEvent) {
   if (ownsKeys(event.target)) return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   const direction = STEP_BY_KEY.get(event.key)
   if (direction) {
     event.preventDefault()
     emit('step', direction)
     return
   }
-  const hasModifier = event.ctrlKey || event.metaKey || event.altKey
-  if (!hasModifier && zoom.onKey(event.key)) event.preventDefault()
+  if (zoom.onKey(event.key)) event.preventDefault()
 }
 </script>

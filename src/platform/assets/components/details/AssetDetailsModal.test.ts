@@ -137,6 +137,16 @@ describe('AssetDetailsModal', () => {
     expect(onStep.mock.calls).toEqual([[1], [-1]])
   })
 
+  it('leaves arrow keys held with a modifier to the browser', async () => {
+    const { onStep } = await renderModal(image)
+
+    await userEvent.keyboard(
+      '{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowRight}{/Meta}'
+    )
+
+    expect(onStep).not.toHaveBeenCalled()
+  })
+
   it('leaves the arrow keys to a focused video, which seeks with them', async () => {
     const { onStep } = await renderModal(video)
 
