@@ -96,6 +96,55 @@ describe('resumeHeldJobs', () => {
     expect(outcome).toMatchObject({ ok: true, resumed: ids })
   })
 
+  it('keeps what earlier batches resumed when a later batch fails', async () => {
+    const ids = Array.from(
+      { length: 101 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+    )
+    const stayed = {
+      job_id: ids[99],
+      reason: 'budget_exceeded',
+      denied_reason: 'workspace_cap_exceeded'
+    }
+    const fetchApi = respondWith({
+      resumed: ids.slice(0, 99),
+      not_resumed: [stayed],
+      more_held: false
+    })
+    fetchApi.mockResolvedValueOnce(new Response('', { status: 503 }))
+
+    await expect(resumeHeldJobs(fetchApi, ids)).resolves.toEqual({
+      ok: false,
+      reason: 'rejected',
+      status: 503,
+      resumed: ids.slice(0, 99),
+      not_resumed: [stayed]
+    })
+  })
+
+  it('keeps what earlier batches resumed when a later request never answers', async () => {
+    const ids = Array.from(
+      { length: 101 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+    )
+    const fetchApi = respondWith({
+      resumed: ids.slice(0, 100),
+      not_resumed: [],
+      more_held: false
+    })
+    fetchApi.mockRejectedValueOnce(
+      new DOMException('timed out', 'TimeoutError')
+    )
+
+    await expect(resumeHeldJobs(fetchApi, ids)).resolves.toEqual({
+      ok: false,
+      reason: 'unreachable',
+      status: 0,
+      resumed: ids.slice(0, 100),
+      not_resumed: []
+    })
+  })
+
   it('returns the refusal when the server rejects the request', async () => {
     const fetchApi = vi
       .fn<(url: string, init?: RequestInit) => Promise<Response>>()
@@ -104,7 +153,9 @@ describe('resumeHeldJobs', () => {
     await expect(resumeHeldJobs(fetchApi, [JOB_A])).resolves.toEqual({
       ok: false,
       reason: 'rejected',
-      status: 403
+      status: 403,
+      resumed: [],
+      not_resumed: []
     })
   })
 
@@ -114,7 +165,9 @@ describe('resumeHeldJobs', () => {
     await expect(resumeHeldJobs(fetchApi, [JOB_A])).resolves.toEqual({
       ok: false,
       reason: 'malformed',
-      status: 200
+      status: 200,
+      resumed: [],
+      not_resumed: []
     })
   })
 })

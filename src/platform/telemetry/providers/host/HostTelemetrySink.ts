@@ -31,13 +31,16 @@ import type {
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   AgentPaywallCtaMetadata,
   AgentPaywallShownMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
+  AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -55,6 +58,7 @@ import type {
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
+  ImageLoadFailureMetadata,
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
@@ -87,6 +91,8 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
   UiButtonClickMetadata,
+  VersionUpdateSurfaceResolvedMetadata,
+  VersionUpdateSurfaceShownMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowSavedMetadata
@@ -263,10 +269,6 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.WORKFLOW_IMPORTED, metadata)
   }
 
-  trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
-    this.capture(TelemetryEvents.WORKFLOW_OPENED, metadata)
-  }
-
   trackWorkflowSaved(metadata: WorkflowSavedMetadata): void {
     this.capture(TelemetryEvents.WORKFLOW_SAVED, metadata)
   }
@@ -369,6 +371,22 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackAgentPanelClosed(metadata: AgentPanelClosedMetadata): void {
     this.capture(TelemetryEvents.AGENT_PANEL_CLOSED, metadata)
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
+  }
+
+  /**
+   * Only the lightbox player is forwarded. Node previews retry and re-render
+   * constantly, and the host has never received them; the lightbox is opened
+   * one video at a time, so a failure there is one user who saw a dead player.
+   */
+  trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
+    if (metadata.source !== 'lightbox_video') return
+    this.capture(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
 
   trackAgentPanelRenderStalled(
@@ -474,6 +492,12 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
   }
 
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
+  }
+
   trackAgentRunApprovalResolved(
     metadata: AgentRunApprovalResolvedMetadata
   ): void {
@@ -499,6 +523,13 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentRunApprovalRecoveryOutcomeMetadata
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME, metadata)
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  trackAgentRunApprovalRecoverySkipped(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED, metadata)
   }
 
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
@@ -531,6 +562,18 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackLinkDedupDrop(metadata: LinkDedupDropMetadata): void {
     this.capture(TelemetryEvents.LINK_DEDUP_DROP, metadata)
+  }
+
+  trackVersionUpdateSurfaceShown(
+    metadata: VersionUpdateSurfaceShownMetadata
+  ): void {
+    this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN, metadata)
+  }
+
+  trackVersionUpdateSurfaceResolved(
+    metadata: VersionUpdateSurfaceResolvedMetadata
+  ): void {
+    this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
   }
 
   trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {

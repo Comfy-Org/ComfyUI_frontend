@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { downloadFile } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { trackHeldJobsEvent } from '@/platform/queue/components/heldJobsTelemetry'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { isActiveJobState } from '@/platform/queue/presentation/queueDisplay'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
@@ -83,8 +84,18 @@ export function useJobMenu(
   const cancelJob = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    if (isActiveJobState(target.state) || target.state === 'held') {
-      await api.cancelJob(target.id)
+    if (isActiveJobState(target.state)) await api.cancelJob(target.id)
+    if (target.state === 'held') {
+      const response = await api.cancelJob(target.id)
+      if (response?.cancelled) {
+        trackHeldJobsEvent({
+          operation: 'held_jobs',
+          stage: 'cancelled',
+          outcome: 'success',
+          source: 'menu',
+          job_count: 1
+        })
+      }
     }
     executionStore.clearInitializationByJobId(target.id)
     await queueStore.update()
@@ -258,6 +269,30 @@ export function useJobMenu(
           label: jobMenuCopyJobIdLabel.value,
           icon: 'icon-[lucide--copy]',
           command: () => copyJobId()
+        }
+      ])
+    }
+    if (state === 'cancelled') {
+      return handleErrors([
+        {
+          key: 'open-workflow',
+          label: jobMenuOpenWorkflowFailedLabel.value,
+          icon: 'icon-[comfy--workflow]',
+          command: () => openJobWorkflow()
+        },
+        { separator: true, key: 'd1' },
+        {
+          key: 'copy-id',
+          label: jobMenuCopyJobIdLabel.value,
+          icon: 'icon-[lucide--copy]',
+          command: () => copyJobId()
+        },
+        { separator: true, key: 'd2' },
+        {
+          key: 'delete',
+          label: st('queue.jobMenu.removeJob', 'Remove job'),
+          icon: 'icon-[lucide--circle-minus]',
+          command: () => removeFailedJob()
         }
       ])
     }

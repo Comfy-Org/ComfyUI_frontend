@@ -33,6 +33,10 @@ export interface ToolPart {
   skill?: string
   /** The model file a bash `comfy model download` call fetches, named live. */
   download?: string
+  /** Bytes of that download received so far, while the call runs. */
+  downloadBytes?: number
+  /** The download's full size, once the server has said it. */
+  downloadTotalBytes?: number
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
@@ -481,6 +485,8 @@ export interface AssistantMessage {
   thinking: boolean
   thinkingText?: string
   creditsUsed?: number
+  /** The turn's workflow, as recorded on the server's history row. */
+  workflowId?: string
 }
 
 export function creditsFromChargeMicroUsd(

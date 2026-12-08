@@ -116,8 +116,26 @@ function updateSkill(part: ToolPart, skill: string | null | undefined): void {
   if (skill) part.skill = skill
 }
 
-function updateDownload(part: ToolPart, download: string | undefined): void {
+function updateDownload(
+  part: ToolPart,
+  data: AgentToolCallEvent['data']
+): boolean {
+  const before = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  const { download, download_bytes: bytes, download_total_bytes: total } = data
+  const fileChanged = download && part.download && download !== part.download
+
   if (download) part.download = download
+  if (fileChanged || data.status !== 'running') {
+    delete part.downloadBytes
+    delete part.downloadTotalBytes
+  }
+  if (data.status === 'running') {
+    if (bytes !== undefined) part.downloadBytes = bytes
+    if (total !== undefined) part.downloadTotalBytes = total
+    else if (bytes !== undefined) delete part.downloadTotalBytes
+  }
+  const after = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  return after.some((value, index) => value !== before[index])
 }
 
 export function createAgentEventTransport(
@@ -337,7 +355,7 @@ export function createAgentEventTransport(
     }
     part.name = data.tool_name
     updateSkill(part, data.skill)
-    updateDownload(part, data.download)
+    updateDownload(part, data)
     if (data.status !== 'running') {
       resolveToolCallState(part, data.status, data.duration_ms, data)
     }

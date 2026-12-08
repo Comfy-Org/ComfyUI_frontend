@@ -1,5 +1,6 @@
-import type { AxiosInstance } from 'axios'
+import type { AxiosAdapter, AxiosInstance } from 'axios'
 import axios from 'axios'
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import {
   webSessionRequests,
   webSessionSend
@@ -11,6 +12,8 @@ import {
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { createWebSessionAdapter } from './webSessionAdapter'
 import { attachCapabilityRevisionInterceptor } from './capabilityRevision'
+import { currentProjectScope } from './selectedProject'
+import type { ProjectScope } from './selectedProject'
 import {
   NO_WORKSPACE_ACCESS,
   NoWorkspaceAccessError,
@@ -44,12 +47,44 @@ export function requireIngestApiAuth(): IngestApiAuth {
   return ingestApiAuth
 }
 
-export async function requestAuth() {
+function cancelOnProjectChange(
+  adapter: AxiosAdapter,
+  { signal }: ProjectScope
+): AxiosAdapter {
+  return (config) =>
+    adapter({
+      ...config,
+      signal:
+        config.signal instanceof AbortSignal
+          ? combineAbortSignals([config.signal, signal])
+          : signal
+    })
+}
+
+/** `inSelectedProject: false` acts in the default project and ignores selection changes. */
+export async function requestAuth({ inSelectedProject = true } = {}) {
+  const project = inSelectedProject ? currentProjectScope() : undefined
+  const headers = project ? { 'X-Comfy-Project-ID': project.projectId } : {}
   if (webSessionRequests()) {
     const send = await webSessionSend()
-    if (send) return { adapter: createWebSessionAdapter(send) }
+    if (send) {
+      const adapter = createWebSessionAdapter(send)
+      return {
+        adapter: project ? cancelOnProjectChange(adapter, project) : adapter,
+        headers
+      }
+    }
   }
-  return { headers: await requireIngestApiAuth().getWorkspaceAuthHeader() }
+  const authHeader = await requireIngestApiAuth().getWorkspaceAuthHeader()
+  return {
+    headers: { ...authHeader, ...headers },
+    ...(project && {
+      adapter: cancelOnProjectChange(
+        axios.getAdapter(ingestApiClient.defaults.adapter),
+        project
+      )
+    })
+  }
 }
 
 function retryAfterSeconds(header: unknown): number | undefined {

@@ -159,6 +159,26 @@ describe('assetsStore - OSS history pagination', () => {
     ).toEqual([0, 200])
   })
 
+  it('lists input files added since load after invalidating everything', async () => {
+    const inputFiles = ['example.png']
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify(inputFiles))
+    )
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect(toValue(store.inputAssets.items)).toHaveLength(1)
+    )
+
+    inputFiles.push('uploaded-elsewhere.png')
+    await store.invalidateAll()
+
+    expect(toValue(store.inputAssets.items).map(({ name }) => name)).toEqual([
+      'example.png',
+      'uploaded-elsewhere.png'
+    ])
+  })
+
   it('stops looking when history has no more pages', async () => {
     vi.mocked(api.getHistory).mockResolvedValueOnce([])
     const store = useAssetsStore()
