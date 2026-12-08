@@ -445,7 +445,6 @@ describe('showTextEditor', () => {
     const editor = await openCompletionEditor({
       id: 'tags',
       suggest: () => [
-        '',
         { label: 'blue eyes', insert: '' },
         { label: '', insert: 'blue_hair' },
         'blue sky'
@@ -471,6 +470,135 @@ describe('showTextEditor', () => {
     expect(
       screen.getAllByRole('option').map((item) => item.textContent.trim())
     ).toEqual(['blue sky'])
+  })
+
+  it.for([
+    {
+      reason: 'from each provider before merging them',
+      completions: [
+        {
+          id: 'tags',
+          suggest: () => [
+            ...Array.from({ length: 8 }, () => 'blue sky'),
+            'blue hair'
+          ]
+        }
+      ],
+      expected: ['blue sky']
+    },
+    {
+      reason: 'across providers',
+      completions: [
+        {
+          id: 'first',
+          suggest: () => ['blue 0', 'blue 1', 'blue 2', 'blue 3']
+        },
+        {
+          id: 'second',
+          suggest: () => ['blue 4', 'blue 5', 'blue 6', 'blue 7', 'blue 8']
+        }
+      ],
+      expected: Array.from({ length: 8 }, (_, index) => `blue ${index}`)
+    }
+  ])(
+    'keeps at most eight suggestions $reason',
+    async ({ completions, expected }) => {
+      const user = userEvent.setup()
+      await openCompletionEditor(...completions)
+
+      await user.type(await screen.findByRole('textbox'), 'blue')
+
+      expect(
+        screen.getAllByRole('option').map((item) => item.textContent.trim())
+      ).toEqual(expected)
+    }
+  )
+
+  it('reads each suggestion from the provider only once', async () => {
+    const user = userEvent.setup()
+    function readOnce(value: string) {
+      let read = false
+      return () => {
+        if (read) throw new Error('Suggestion read twice')
+        read = true
+        return value
+      }
+    }
+    const editor = await openCompletionEditor({
+      id: 'tags',
+      suggest: () => {
+        const label = readOnce('blue sky')
+        const insert = readOnce('blue_sky')
+        return [
+          {
+            get label() {
+              return label()
+            },
+            get insert() {
+              return insert()
+            }
+          }
+        ]
+      }
+    })
+    stubNativeInsertText(editor)
+
+    await user.type(editor, 'blue')
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim())
+    ).toEqual(['blue sky'])
+    await user.keyboard('{Enter}')
+
+    expect(editor).toHaveValue('blue_sky')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('isolates a provider whose options fail when read', async () => {
+    const user = userEvent.setup()
+    const failure = new Error('Options unavailable')
+    const target = { nodeType: 'TestNode', widgetName: 'prompt' }
+    const source = ref('')
+    let typing = false
+    useExtensionStore().registerExtension({
+      name: 'test.completion',
+      widgetAugmentations: [
+        {
+          id: 'failing-options',
+          kind: 'text-completion',
+          target,
+          get delimiters() {
+            if (typing) throw failure
+            return ','
+          },
+          suggest: () => ['blue eyes']
+        },
+        {
+          id: 'tags',
+          kind: 'text-completion',
+          target,
+          suggest: () => ['blue hair']
+        }
+      ]
+    })
+    renderDialogHost()
+    openEditor({
+      readText: () => source.value,
+      onEdit: (value) => (source.value = value),
+      augmentationTarget: target
+    })
+    const editor = await screen.findByRole('textbox')
+    typing = true
+
+    await user.type(editor, 'blue')
+
+    expect(
+      screen.getAllByRole('option').map((item) => item.textContent.trim())
+    ).toEqual(['blue hair'])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+      errorType: 'error_evaluating_widget_augmentation',
+      surface: 'platform',
+      context: { extension: 'test.completion', augmentation: 'failing-options' }
+    })
   })
 
   it.for([
@@ -632,7 +760,7 @@ describe('showTextEditor', () => {
       expected: ['blue eyes']
     }
   ])(
-    'asks the provider once the query reaches minQueryLength: "$typed" with $options',
+    'offers suggestions once the query reaches minQueryLength: "$typed" with $options',
     async ({ options, typed, expected }) => {
       const user = userEvent.setup()
       const editor = await openCompletionEditor({
