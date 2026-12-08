@@ -376,6 +376,28 @@ describe('AssetDetailsModal', () => {
       expect(openWorkflow).toHaveBeenCalledOnce()
     })
 
+    it('stays open when the user stepped to another asset before the workflow opened', async () => {
+      let finish: (opened: boolean) => void = () => {}
+      vi.mocked(openWorkflow).mockClear()
+      vi.mocked(openWorkflow).mockReturnValue(
+        new Promise((resolve) => (finish = resolve))
+      )
+      const { onClose, rerender } = await renderModal(image)
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as workflow' })
+      )
+      await rerender({ asset: video, index: 1 })
+      finish(true)
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Open as workflow' })
+        ).toBeEnabled()
+      )
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
     it('closes once the menu opens the workflow', async () => {
       vi.mocked(openWorkflow).mockResolvedValue(true)
       const { onClose } = await renderModal(image)

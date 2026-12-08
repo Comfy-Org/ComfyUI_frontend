@@ -27,7 +27,7 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isLGraphNode } from '@/utils/litegraphUtil'
+import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
 
 export function useAssetEditorActions() {
@@ -77,6 +77,12 @@ export function useAssetEditorActions() {
     return { kind: 'success', nodeType } as const
   }
 
+  /** Whether the canvas accepts edits: not read-only and not in select-only mode. */
+  function canEditCanvas() {
+    const { canvas } = useApp()
+    return !canvas.read_only && !isSelectOnly(canvas)
+  }
+
   function takesFile(node: LGraphNode, widgetName: string) {
     const isLinked = node.inputs.some(
       (input) => input.widget?.name === widgetName && input.link != null
@@ -88,9 +94,8 @@ export function useAssetEditorActions() {
   function findSelectedLoader(asset: AssetItem): LGraphNode | undefined {
     const { nodeType, widgetName } = detectNodeTypeFromFilename(asset.name)
     if (!nodeType || !widgetName) return undefined
-    const { canvas } = useApp()
-    if (canvas.read_only) return undefined
-    const loaders = [...canvas.selectedItems]
+    if (!canEditCanvas()) return undefined
+    const loaders = [...useApp().canvas.selectedItems]
       .filter(isLGraphNode)
       .filter((node) => node.type === nodeType && takesFile(node, widgetName))
     return loaders.length === 1 ? loaders[0] : undefined
@@ -146,6 +151,7 @@ export function useAssetEditorActions() {
 
   return {
     insertAssetLoader,
+    canEditCanvas,
     findSelectedLoader,
     loadAssetIntoSelectedNode,
     openAssetWorkflow,

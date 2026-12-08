@@ -499,16 +499,18 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
-let isDeletingFromDetails = false
+const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
-  if (isDeletingFromDetails) return
-  isDeletingFromDetails = true
+  if (deletingFromDetails.has(asset.id)) return
+  deletingFromDetails.add(asset.id)
   try {
     const deleted = await deleteAssets(asset)
     if (!deleted) return
-    if (deleted === 'partial') {
+    if (deleted !== 'complete') {
       await refreshAssets()
+      const isGone = !detailsAssets.value.some((item) => item.id === asset.id)
+      if (isGone) assetDetails.leave(asset)
       return
     }
     assetDetails.leave(asset)
@@ -520,7 +522,7 @@ async function deleteFromDetails(asset: AssetItem) {
       )
     if (stillListed) await refreshAssets()
   } finally {
-    isDeletingFromDetails = false
+    deletingFromDetails.delete(asset.id)
   }
 }
 

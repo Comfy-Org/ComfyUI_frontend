@@ -51,7 +51,7 @@ const {
   exportWorkflow,
   copyFileName
 } = useMediaAssetActions()
-const { findSelectedLoader } = useAssetEditorActions()
+const { canEditCanvas, findSelectedLoader } = useAssetEditorActions()
 
 const loaderNodeType = computed(
   () => detectNodeTypeFromFilename(asset.name).nodeType
@@ -77,6 +77,7 @@ const items = computed<MenuItem[]>(() => [
           nodeType: loaderNodeType.value
         }),
         icon: 'icon-[lucide--plus]',
+        disabled: () => !canEditCanvas(),
         command: () => thenLeave(addWorkflow(asset))
       },
       {

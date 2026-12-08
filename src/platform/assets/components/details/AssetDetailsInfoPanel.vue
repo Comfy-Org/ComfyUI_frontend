@@ -204,15 +204,18 @@ const hasWorkflow = computed(() => {
   )
 })
 
-const isOpeningWorkflow = ref(false)
+const openingWorkflowFor = ref(new Set<string>())
+const isOpeningWorkflow = computed(() => openingWorkflowFor.value.has(asset.id))
 
 async function openAsWorkflow() {
-  if (isOpeningWorkflow.value) return
-  isOpeningWorkflow.value = true
+  const requested = asset.id
+  if (openingWorkflowFor.value.has(requested)) return
+  openingWorkflowFor.value.add(requested)
   try {
-    if (await openWorkflow(asset)) emit('leave')
+    const opened = await openWorkflow(asset)
+    if (opened && asset.id === requested) emit('leave')
   } finally {
-    isOpeningWorkflow.value = false
+    openingWorkflowFor.value.delete(requested)
   }
 }
 

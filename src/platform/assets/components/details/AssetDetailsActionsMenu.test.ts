@@ -12,13 +12,14 @@ import type { useAssetEditorActions } from '@/platform/assets/integration/assetE
 
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
-const selectedLoader = vi.hoisted(() => ({ found: false }))
+const canvas = vi.hoisted(() => ({ editable: true, loaderSelected: false }))
 
 vi.mock(import('@/platform/assets/integration/assetEditorActions'), () => ({
   useAssetEditorActions: () =>
     fromPartial<ReturnType<typeof useAssetEditorActions>>({
+      canEditCanvas: () => canvas.editable,
       findSelectedLoader: () =>
-        selectedLoader.found ? fromPartial<LGraphNode>({}) : undefined
+        canvas.loaderSelected ? fromPartial<LGraphNode>({}) : undefined
     })
 }))
 
@@ -86,7 +87,8 @@ describe('AssetDetailsActionsMenu', () => {
   const actions = useMediaAssetActions()
 
   beforeEach(() => {
-    selectedLoader.found = false
+    canvas.editable = true
+    canvas.loaderSelected = false
     vi.mocked(actions.addWorkflow).mockResolvedValue(true)
     vi.mocked(actions.addToSelectedNode).mockReturnValue(true)
   })
@@ -184,6 +186,15 @@ describe('AssetDetailsActionsMenu', () => {
       await vi.waitFor(() => expect(onLeave).toHaveBeenCalledOnce())
     })
 
+    it('cannot add a node while the canvas cannot be edited', async () => {
+      canvas.editable = false
+      await openInsert(asset('clip.mp4'))
+
+      expect(
+        await screen.findByRole('menuitem', { name: 'As a new LoadVideo node' })
+      ).toHaveAttribute('aria-disabled', 'true')
+    })
+
     it('cannot target a node while no matching loader is selected', async () => {
       await openInsert(asset('photo.png'))
 
@@ -193,7 +204,7 @@ describe('AssetDetailsActionsMenu', () => {
     })
 
     it('puts the file on the selected loader node', async () => {
-      selectedLoader.found = true
+      canvas.loaderSelected = true
       const open = asset('photo.png')
       const { onLeave } = await openInsert(open)
 

@@ -486,7 +486,7 @@ describe('AssetsSidebarTab asset details modal', () => {
     enableFlags('assets', 'asset_management')
     const deleteAssets = vi
       .mocked(useMediaAssetActions().deleteAssets)
-      .mockResolvedValue(false)
+      .mockResolvedValue('failed')
     await openFirstAsset('photo.png')
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
