@@ -27,6 +27,12 @@ Registration supplies behavior without handing the extension an input element.
 
 ![Core resolves and renders targeted contributions](./WIDGET-AUGMENTATION-0057-core-renders-extension-contributions/registration.svg)
 
+A completion provider owns its query: it names the characters after which a
+query starts and the length at which it is asked, and receives the widget and
+the text after the caret. Core replaces only the query of the provider whose
+suggestion is accepted, so providers with different prompt syntaxes can share a
+widget.
+
 An accepted suggestion or transformation goes through core's guarded native
 editing operation, then the input's existing value pipeline. There is no second
 widget-value writer. The node editor and expanded editor share contributions,
@@ -40,8 +46,10 @@ not selection or browser undo history. Refusing an edit leaves the value intact.
 [autocomplete integration](https://github.com/pythongosssss/ComfyUI-Custom-Scripts/blob/609f3afaa74b2f88ef9ce8d939626065e3247469/web/js/autocompleter.js)
 replaces the string-widget factory and attaches an autocomplete engine to each
 eligible textarea. Already-loaded words could supply completion providers whose
-predicate targets select eligible prompt widgets. This migrates cached lookup, not its global widget
-discovery, rich dropdown, or custom escaping and insertion rules.
+predicate targets select eligible prompt widgets. Labelled suggestions carry its
+aliases and escaped insertions, and providers keep its delimiters and
+one-character queries. This migrates cached lookup and insertion text, not its
+global widget discovery or rich dropdown.
 
 **Impact Pack could offer prompt help without mutating prompt widgets.** Its
 [wildcard integration](https://github.com/ltdrdata/ComfyUI-Impact-Pack/blob/9e2d41da75c185bf7638f860d5d004035f378e9b/js/impact-pack.js)
@@ -91,11 +99,11 @@ integration are release gates.
 A `target` is either an exact `{ nodeType, widgetName }` or a predicate that
 receives the same pair for each hosted widget. Exact targets suit authors who
 augment their own nodes. A predicate lets one registration cover a family of
-widgets, such as every VHS path input, without listing each node. Path
-providers also receive the widget they serve, so one provider can apply each
-widget's file filter. Core already decides which kinds a host renders: prompt
-help on multiline textareas and path completion on single-line fields, so a
-predicate only picks widgets within that host.
+widgets, such as every VHS path input, without listing each node. Path and
+text-completion providers also receive the widget they serve, so one provider
+can apply each widget's file filter or word list. Core already decides which
+kinds a host renders: prompt help on multiline textareas and path completion on
+single-line fields, so a predicate only picks widgets within that host.
 
 Core evaluates predicates when a host mounts or the registered extensions
 change. When a predicate throws, core treats it as matching no widget and
