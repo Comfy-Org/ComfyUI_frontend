@@ -13,6 +13,7 @@ const CATALOG_TEMPLATES_FLAG = 'catalog_templates_enabled'
 const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 120_000, 120_000]
 const MAX_RETRIES_PER_SESSION = 5
 const RETRY_TIMEOUT_MS = 30_000
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1
 
 type TemplateSource = 'catalog' | 'static'
 
@@ -40,6 +41,8 @@ function scheduleRetry(retryAfterMs?: number): void {
 
 function startRetryTimer(dueAt: number): void {
   clearTimeout(retryTimer)
+  retryTimer = undefined
+  if (dueAt - Date.now() > MAX_TIMER_DELAY_MS) return
   retryDueAt = dueAt
   retryTimer = setTimeout(() => {
     retryTimer = undefined
