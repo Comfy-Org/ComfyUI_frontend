@@ -494,6 +494,8 @@ export interface AssistantMessage {
   thinkingText?: string
   waitHint?: TurnWaitHint
   creditsUsed?: number
+  /** The turn's workflow, as recorded on the server's history row. */
+  workflowId?: string
 }
 
 export function creditsFromChargeMicroUsd(

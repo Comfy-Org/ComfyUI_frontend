@@ -24,10 +24,14 @@ function showLatestBudgetRefusal<C extends Component>(
   useDialogService().showLayoutDialog({ key: DIALOG_KEY, component, props })
 }
 
-/** Opens the run refusal for a hard cap with the amounts Cloud served to the Owner, replacing any refusal already shown. */
-export function showOwnerBudgetRefusalDialog(refusal: OwnerBudgetRefusal) {
+/** Opens the refusal for a hard cap with the amounts Cloud served to the Owner, replacing any refusal already shown; `heldJob` words it for resuming a held job. */
+export function showOwnerBudgetRefusalDialog(
+  refusal: OwnerBudgetRefusal,
+  { heldJob = false }: { heldJob?: boolean } = {}
+) {
   showLatestBudgetRefusal(OwnerBudgetRefusalDialog, {
     refusal,
+    heldJob,
     onClose: closeBudgetRefusalDialog
   })
 }

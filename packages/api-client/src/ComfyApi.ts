@@ -248,6 +248,10 @@ interface BackendApiCalls {
   'assets.seed.completed': AssetSeedCompletedWsMessage
 }
 
+function isAgentStreamMessageType(type: string): boolean {
+  return type.startsWith('agent_')
+}
+
 /** Dictionary of all api calls */
 interface ApiCalls extends BackendApiCalls, FrontendApiCalls {
   'cm-task-started': ManagerComponents['schemas']['MessageTaskStarted']
@@ -382,6 +386,12 @@ function addHeaderEntry(headers: HeadersInit, key: string, value: string) {
   }
 }
 
+function copyHeaders(headers: HeadersInit | undefined): HeadersInit {
+  if (Array.isArray(headers)) return [...headers]
+  if (headers instanceof Headers) return new Headers(headers)
+  return { ...headers }
+}
+
 /** EventTarget typing has no generic capability. */
 export interface ComfyApi extends EventTarget {
   addEventListener<TEvent extends keyof ApiEvents>(
@@ -465,6 +475,9 @@ export interface ComfyApiPorts {
     featureName: string & { readonly valueType?: T }
   ) => T | undefined
   readonly onFreeMemory: (result: FreeMemoryResult) => void
+  readonly projectScope?: () =>
+    | { readonly projectId: string; readonly signal: AbortSignal }
+    | undefined
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -749,7 +762,8 @@ export class ComfyApi extends EventTarget {
       ...requestOptions
     } = options ?? {}
     const retryPolicy = skipStatusRetry ? NO_RETRY_POLICY : undefined
-    const headers: HeadersInit = requestOptions.headers ?? {}
+    const headers = copyHeaders(requestOptions.headers)
+    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
     let unifiedRetryOn401 = false
     let sendOnWebSession: WebSessionSend | undefined
 
@@ -777,6 +791,8 @@ export class ComfyApi extends EventTarget {
     }
 
     addHeaderEntry(headers, 'Comfy-User', this.user)
+    if (project)
+      addHeaderEntry(headers, 'X-Comfy-Project-ID', project.projectId)
 
     const timeout =
       timeoutMs === null
@@ -805,13 +821,14 @@ export class ComfyApi extends EventTarget {
           )
         }, timeout.duration)
       : undefined
+    const callerSignal =
+      requestOptions.signal && project
+        ? combineAbortSignals([requestOptions.signal, project.signal])
+        : (requestOptions.signal ?? project?.signal)
     const signal =
-      requestOptions.signal && timeout
-        ? combineAbortSignals([
-            requestOptions.signal,
-            timeout.controller.signal
-          ])
-        : (requestOptions.signal ?? timeout?.controller.signal)
+      callerSignal && timeout
+        ? combineAbortSignals([callerSignal, timeout.controller.signal])
+        : (callerSignal ?? timeout?.controller.signal)
 
     let retryTimeoutId: ReturnType<typeof setTimeout> | undefined
     const retrySignalLifecycle = timeout
@@ -843,11 +860,8 @@ export class ComfyApi extends EventTarget {
               )
             }, timeout.duration)
 
-            return requestOptions.signal
-              ? combineAbortSignals([
-                  requestOptions.signal,
-                  retryController.signal
-                ])
+            return callerSignal
+              ? combineAbortSignals([callerSignal, retryController.signal])
               : retryController.signal
           }
         }
@@ -1332,7 +1346,10 @@ export class ComfyApi extends EventTarget {
                 super.dispatchEvent(
                   new CustomEvent(msg.type, { detail: msg.data })
                 )
-              } else if (!this.reportedUnknownMessageTypes.has(msg.type)) {
+              } else if (
+                !isAgentStreamMessageType(msg.type) &&
+                !this.reportedUnknownMessageTypes.has(msg.type)
+              ) {
                 this.reportedUnknownMessageTypes.add(msg.type)
                 console.error(`Unknown message type ${msg.type}`)
               }
@@ -1425,6 +1442,41 @@ export class ComfyApi extends EventTarget {
     return await res.json()
   }
 
+  /** Reads the core template index as data: `ok: false` when neither the localized nor the English file loads as JSON. */
+  async fetchCoreWorkflowTemplates(
+    locale?: string
+  ): Promise<
+    { ok: true; templates: WorkflowTemplates[] } | { ok: false; error: unknown }
+  > {
+    const localized = !!locale && locale !== 'en'
+    const fileName = localized ? `index.${locale}.json` : 'index.json'
+    const read = await this.readTemplateIndex(fileName)
+    if (read.ok || !localized) return read
+    console.warn(
+      `Localized templates for '${locale}' not found, falling back to English`
+    )
+    return this.fetchCoreWorkflowTemplates()
+  }
+
+  private async readTemplateIndex(
+    fileName: string
+  ): Promise<
+    { ok: true; templates: WorkflowTemplates[] } | { ok: false; error: unknown }
+  > {
+    try {
+      const res = await axios.get(this.fileURL(`/templates/${fileName}`))
+      const contentType = String(res.headers['content-type'] ?? '')
+      if (!contentType.includes('application/json'))
+        return {
+          ok: false,
+          error: new Error(`${fileName} is not JSON: ${contentType}`)
+        }
+      return { ok: true, templates: res.data }
+    } catch (error) {
+      return { ok: false, error }
+    }
+  }
+
   /**
    * Gets the index of core workflow templates.
    * @param locale Optional locale code (e.g., 'en', 'fr', 'zh') to load localized templates
@@ -1432,23 +1484,10 @@ export class ComfyApi extends EventTarget {
   async getCoreWorkflowTemplates(
     locale?: string
   ): Promise<WorkflowTemplates[]> {
-    const fileName =
-      locale && locale !== 'en' ? `index.${locale}.json` : 'index.json'
-    try {
-      const res = await axios.get(this.fileURL(`/templates/${fileName}`))
-      const contentType = String(res.headers['content-type'] ?? '')
-      return contentType.includes('application/json') ? res.data : []
-    } catch (error) {
-      // Fallback to default English version if localized version doesn't exist
-      if (locale && locale !== 'en') {
-        console.warn(
-          `Localized templates for '${locale}' not found, falling back to English`
-        )
-        return this.getCoreWorkflowTemplates()
-      }
-      console.error('Error loading core workflow templates:', error)
-      return []
-    }
+    const result = await this.fetchCoreWorkflowTemplates(locale)
+    if (result.ok) return result.templates
+    console.error('Error loading core workflow templates:', result.error)
+    return []
   }
 
   /**

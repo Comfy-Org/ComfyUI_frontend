@@ -464,6 +464,7 @@ function applyAssistantRow(
 ): NormalizedAgentTranscript['pending'] {
   const isLive = row.status === 'streaming'
   message.streaming = isLive
+  if (row.workflow_id) message.workflowId = row.workflow_id
   appendAssistantContent(message, row, text, isLive)
 
   if (!isLive) return undefined
