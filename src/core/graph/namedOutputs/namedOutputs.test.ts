@@ -746,7 +746,7 @@ describe('named outputs', () => {
     ])
   })
 
-  it('outlines the getters of a removed name, like a nametag without getters', () => {
+  it('disconnects the getters of a removed name, like deleting a Set node, and keeps the getters of its other names', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'])
     const [a, b] = [1, 2].map(() => createTestNode(graph, ['MODEL']))
@@ -754,14 +754,15 @@ describe('named outputs', () => {
     const output = { node: source, slot: 0 }
     connectWithHiddenLink(host, graph, output, { node: a, slot: 0 }, 'alpha')
     connectWithHiddenLink(host, graph, output, { node: b, slot: 0 }, 'beta')
-    const bound = outlinedBadgeTexts(graph)
 
     removeOutputName(host, graph, { ...output, label: 'alpha' })
 
-    expect([bound, outlinedBadgeTexts(graph)]).toEqual([
-      new Set(),
-      new Set(['alpha'])
-    ])
+    expect([
+      inputLink(graph, a.id, 0)?.origin_id,
+      inputLink(graph, b.id, 0)?.origin_id,
+      badgeTextCalls(graph),
+      outlinedBadgeTexts(graph)
+    ]).toEqual([undefined, source.id, ['beta', 'beta'], new Set()])
   })
 
   it('rebinds a name to an output without a slot name, leaving links that would connect its node to itself', () => {
