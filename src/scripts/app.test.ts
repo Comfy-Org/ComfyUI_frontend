@@ -8161,8 +8161,12 @@ describe('ComfyApp', () => {
 
       await app.handleFileList(files)
 
-      expect(pasteImageNodes).toHaveBeenCalledWith(mockCanvas, files)
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'BatchImagesNode')
+      expect(pasteImageNodes).toHaveBeenCalledWith(mockCanvas, files, undefined)
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'BatchImagesNode',
+        undefined
+      )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2,
@@ -8213,7 +8217,11 @@ describe('ComfyApp', () => {
 
       await app.handleAudioFileList([file1, file2])
 
-      expect(pasteAudioNodes).toHaveBeenCalledWith(mockCanvas, [file1, file2])
+      expect(pasteAudioNodes).toHaveBeenCalledWith(
+        mockCanvas,
+        [file1, file2],
+        undefined
+      )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2
@@ -8240,7 +8248,11 @@ describe('ComfyApp', () => {
 
       await app.handleVideoFileList([file1, file2])
 
-      expect(pasteVideoNodes).toHaveBeenCalledWith(mockCanvas, [file1, file2])
+      expect(pasteVideoNodes).toHaveBeenCalledWith(
+        mockCanvas,
+        [file1, file2],
+        undefined
+      )
       expect(mockCanvas.selectItems).toHaveBeenCalledWith([
         mockNode1,
         mockNode2
@@ -8309,11 +8321,31 @@ describe('ComfyApp', () => {
 
       await app.handleFile(imageFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined
+      )
       expect(pasteImageNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
         mockNode
+      )
+    })
+
+    it('tags the Load node from a dropped plain image with the file_drop source', async () => {
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({})
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+
+      await app.handleFile(
+        createTestFile('plain.png', 'image/png'),
+        'file_drop'
+      )
+
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        'file_drop'
       )
     })
 
@@ -8327,7 +8359,11 @@ describe('ComfyApp', () => {
 
       await app.handleFile(audioFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadAudio',
+        undefined
+      )
       expect(pasteAudioNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
@@ -8345,7 +8381,11 @@ describe('ComfyApp', () => {
 
       await app.handleFile(videoFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadVideo',
+        undefined
+      )
       expect(pasteVideoNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
@@ -8373,7 +8413,11 @@ describe('ComfyApp', () => {
       await app.handleFile(meshFile)
 
       expect(Load3dUtils.uploadFile).toHaveBeenCalledWith(meshFile, '3d')
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'Load3DAdvanced')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'Load3DAdvanced',
+        undefined
+      )
       expect(modelWidget.value).toBe('3d/model.glb')
       expect(modelWidget.options.values).toContain('3d/model.glb')
     })
@@ -8554,7 +8598,11 @@ describe('ComfyApp', () => {
 
       await app.handleFile(imageFile)
 
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined
+      )
       expect(pasteImageNode).toHaveBeenCalledWith(
         mockCanvas,
         expect.any(DataTransferItemList),
@@ -8824,7 +8872,7 @@ describe('ComfyApp', () => {
 
         if (altKey) {
           await vi.waitFor(() => {
-            expect(handleFileList).toHaveBeenCalledWith([file])
+            expect(handleFileList).toHaveBeenCalledWith([file], 'file_drop_alt')
           })
           expect(handleFile).not.toHaveBeenCalled()
         } else {
