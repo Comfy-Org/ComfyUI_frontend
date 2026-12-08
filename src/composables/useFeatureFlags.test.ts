@@ -1101,20 +1101,31 @@ describe('useFeatureFlags', () => {
       })
     })
 
-    it('stays off for a value that is not a literal true', () => {
-      serveFlags({
-        assets: true,
-        asset_management: 'true',
-        asset_folders: 1,
-        asset_search: 'false'
-      })
+    it.for([
+      { served: { assets: true, asset_management: 'true' } },
+      { served: { assets: 'false', asset_management: true } },
+      { served: { assets: 0, asset_management: true } },
+      {
+        served: {
+          assets: true,
+          asset_management: true,
+          asset_folders: 1,
+          asset_search: 'false'
+        },
+        management: true
+      }
+    ])(
+      'counts only a literal true: $served',
+      ({ served, management = false }) => {
+        serveFlags(served)
 
-      expect(assetFlags()).toEqual({
-        management: false,
-        folders: false,
-        search: false
-      })
-    })
+        expect(assetFlags()).toEqual({
+          management,
+          folders: false,
+          search: false
+        })
+      }
+    )
 
     it('uses the remote config on cloud, where assets is always on', () => {
       vi.mocked(distributionTypes).isCloud = true
