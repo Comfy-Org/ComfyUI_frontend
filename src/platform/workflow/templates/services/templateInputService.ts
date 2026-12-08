@@ -1,3 +1,4 @@
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
 import { zUploadImageResponse } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -32,7 +33,7 @@ const zValues = z.union([
 ])
 const zNamedValues = z.record(z.string(), zWidgetValue)
 
-type InputUrls = Readonly<Record<string, string>>
+type InputUrls = Readonly<CatalogTemplate['inputUrls']>
 
 type PreparationResult = {
   workflow: ComfyWorkflowJSON

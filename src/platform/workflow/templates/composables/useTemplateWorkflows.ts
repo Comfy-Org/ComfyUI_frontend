@@ -16,6 +16,7 @@ import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTra
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TemplateInput } from '@comfyorg/api-client/templateSchema'
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
 import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { usePartnerNodesEducationStore } from '@/platform/workflow/templates/stores/partnerNodesEducationStore'
@@ -226,7 +227,7 @@ export function useTemplateWorkflows() {
   async function withPreparedSampleInputs(
     workflow: ComfyWorkflowJSON,
     inputs: TemplateInput[],
-    inputUrls: Readonly<Record<string, string>> | undefined,
+    inputUrls: Readonly<CatalogTemplate['inputUrls']> | undefined,
     signal: AbortSignal
   ) {
     const toast = useToast()
