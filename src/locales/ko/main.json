@@ -4336,7 +4336,6 @@
     "replaceWarning": "이 작업은 워크플로를 영구적으로 수정합니다. 확실하지 않으면 먼저 복사본을 저장하세요.",
     "replaceable": "교체 가능",
     "replaced": "교체됨",
-    "replacedAllNodes": "{count}개 노드 유형 교체됨",
     "replacedNode": "교체된 노드: {nodeType}",
     "selectAll": "전체 선택",
     "skipForNow": "일단 건너뛰기",
