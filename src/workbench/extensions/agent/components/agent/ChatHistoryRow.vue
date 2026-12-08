@@ -19,7 +19,6 @@ const MAX_TITLE_LENGTH = 200
 const {
   item,
   showWorkflowName = false,
-  muted = false,
   loading = false,
   failed = false,
   renaming = false,
@@ -28,7 +27,6 @@ const {
 } = defineProps<{
   item: ChatHistoryItem
   showWorkflowName?: boolean
-  muted?: boolean
   loading?: boolean
   failed?: boolean
   renaming?: boolean
@@ -117,8 +115,7 @@ function onRenameBlur(event: FocusEvent): void {
         :status="item.status"
         :loading
         :failed
-        :muted
-        :soft="!showWorkflowName && !muted && !item.isCurrent"
+        :soft="!showWorkflowName"
         :class="
           cn(
             'group-focus-within:pr-13 group-hover:pr-13 pointer-coarse:pr-13',

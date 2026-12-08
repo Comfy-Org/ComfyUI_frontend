@@ -228,16 +228,21 @@ describe('ChatHistoryScreen', () => {
     expect(portraitToggle).toHaveAttribute('aria-expanded', 'true')
     expect(archvizToggle).toHaveAttribute('aria-expanded', 'true')
     expect(closedToggle).toHaveAttribute('aria-expanded', 'true')
-    expect(closedToggle).toHaveClass('text-muted-foreground')
+    for (const toggle of [portraitToggle, archvizToggle, closedToggle]) {
+      expect(toggle).toHaveClass('font-medium', 'text-foreground')
+      expect(toggle).not.toHaveClass('text-muted-foreground')
+    }
 
-    expect(
-      within(workflowsSection).getByRole('button', { name: 'Fix skin tone' })
-    ).toBeVisible()
-    expect(
-      within(workflowsSection).getByRole('button', {
-        name: 'Older closed chat'
-      })
-    ).toBeVisible()
+    const openRow = within(workflowsSection).getByRole('button', {
+      name: 'Fix skin tone'
+    })
+    const closedRow = within(workflowsSection).getByRole('button', {
+      name: 'Older closed chat'
+    })
+    expect(openRow).toBeVisible()
+    expect(openRow).toHaveClass('text-foreground/85')
+    expect(closedRow).toBeVisible()
+    expect(closedRow).toHaveClass('text-foreground/85')
 
     await user.click(closedToggle)
     expect(closedToggle).toHaveAttribute('aria-expanded', 'false')

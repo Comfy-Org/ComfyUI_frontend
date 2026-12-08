@@ -51,16 +51,7 @@ const emit = defineEmits<{
       size="unset"
       :aria-expanded="expanded"
       :aria-controls="contentId"
-      :class="
-        cn(
-          'flex w-full items-center justify-start gap-2 rounded-sm px-2 py-2 text-left text-xs hover:bg-accent',
-          group.isCurrent
-            ? 'font-semibold text-foreground'
-            : group.isOpen
-              ? 'font-medium text-foreground'
-              : 'font-normal text-muted-foreground'
-        )
-      "
+      class="flex w-full justify-start rounded-sm px-2 py-2 text-left text-xs"
       @click="emit('toggle')"
     >
       <span
@@ -70,21 +61,20 @@ const emit = defineEmits<{
         <i
           :class="
             cn(
-              'icon-[lucide--chevron-down] size-3 text-muted-foreground transition-transform',
-              !expanded && '-rotate-90'
+              'size-3.5 text-muted-foreground',
+              expanded ? 'icon-[lucide--folder-open]' : 'icon-[lucide--folder]'
             )
           "
         />
       </span>
       <span class="min-w-0 flex-1 truncate">{{ group.workflowName }}</span>
     </Button>
-    <div v-if="expanded" :id="contentId" class="flex flex-col gap-0.5">
+    <div v-if="expanded" :id="contentId" class="flex flex-col gap-0">
       <ChatHistoryRow
         v-for="item in group.items"
         :key="item.session.id"
         v-model:rename-draft="renameDraft"
         :item
-        :muted="!group.isOpen"
         :loading="loadingId === item.session.id"
         :failed="failedId === item.session.id"
         :renaming="renamingSessionId === item.session.id"

@@ -14,7 +14,6 @@ const {
   status,
   loading = false,
   failed = false,
-  muted = false,
   soft = false
 } = defineProps<{
   title: string
@@ -22,7 +21,6 @@ const {
   status?: ResolvedTabPrimaryStatus
   loading?: boolean
   failed?: boolean
-  muted?: boolean
   soft?: boolean
 }>()
 const emit = defineEmits<{ select: [] }>()
@@ -45,11 +43,7 @@ const errorId = useId()
         cn(
           'min-w-0 justify-start gap-2 py-2 text-left text-xs font-normal hover:bg-transparent',
           subtitle ? 'items-start' : 'items-center',
-          muted
-            ? 'text-muted-foreground'
-            : soft
-              ? 'text-foreground/85'
-              : 'text-foreground'
+          soft ? 'text-foreground/85' : 'text-foreground'
         )
       "
       @click="emit('select')"
