@@ -203,6 +203,11 @@ export const useLitegraphSettings = () => {
     )
   })
   watchEffect(() => {
+    LiteGraph.trimNumericTrailingZeros = settingStore.get(
+      'Comfy.TrimFloatTrailingZeros'
+    )
+  })
+  watchEffect(() => {
     LiteGraph.namedValuesRestore = settingStore.get(
       'Comfy.Workflow.NamedValuesRestore'
     )

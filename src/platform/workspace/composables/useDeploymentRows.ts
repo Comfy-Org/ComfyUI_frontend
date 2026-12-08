@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDeploymentLabels'
@@ -17,7 +18,8 @@ import type {
   DeploymentRowAction,
   DeploymentRowReason,
   DeploymentStart,
-  DeploymentStartRefusal
+  DeploymentStartRefusal,
+  DeploymentStartRefused
 } from '@/platform/workspace/deploymentStartState'
 import {
   deploymentRowAction,
@@ -226,8 +228,16 @@ export function useDeploymentRows() {
     return {
       summary: text('deploymentSwitcher.startFailed', label),
       message: start.message,
-      fix: t(FIX_KEYS[start.reason])
+      fix: fixFor(start)
     }
+  }
+
+  function fixFor(refused: DeploymentStartRefused): string {
+    if (refused.reason !== 'budget') return t(FIX_KEYS[refused.reason])
+    const { key, resetsAt } = refused.budgetLine
+    return t(key, {
+      resetDate: resetsAt === undefined ? undefined : formatResetDate(resetsAt)
+    })
   }
 
   function actionFor(

@@ -1647,6 +1647,26 @@ export type AgentWorkflowSyncErrorCode =
   | 'unsupported'
   | 'stale_client_schema'
   | 'stale_host_schema'
+  | 'retry_exhausted'
+  | 'timeout'
+  | 'other'
+
+export type AgentSyncRefusalCode =
+  | 'unauthorized'
+  | 'not_found'
+  | 'doc_not_found'
+  | 'retry'
+  | 'resubscribe'
+  | 'unavailable'
+  | 'overloaded'
+  | 'error'
+  | 'conflict'
+  | 'forbidden'
+  | 'too_many'
+  | 'too_large'
+  | 'engine_mismatch'
+  | 'invalid_frame'
+  | 'none'
   | 'other'
 
 export type AgentRequestPath =
@@ -1693,6 +1713,8 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_error?: AgentRequestErrorName
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
+  sync_refusal_code?: AgentSyncRefusalCode
   /** Only on `chat_open_failed`: the closed-set reason the chat did not open. */
   chat_open_failure_reason?: AgentChatOpenFailureReason
 }
@@ -2063,6 +2085,7 @@ export interface TelemetryProvider {
   trackAssetDownload?(metadata: AssetDownloadMetadata): void
   trackUserLoggedIn?(): void
   trackCatalogTemplatesSessionStarted?(): void
+  trackCatalogTemplatesRecovered?(): void
   trackBootstrapComplete?(metadata: BootstrapCompleteMetadata): void
 
   // Subscription flow events
@@ -2294,6 +2317,7 @@ export const TelemetryEvents = {
   USER_AUTH_FAILED: AUTH_TELEMETRY_EVENT.authFailed,
   USER_LOGGED_IN: 'app:user_logged_in',
   CATALOG_TEMPLATES_SESSION_STARTED: 'app:catalog_templates_session_started',
+  CATALOG_TEMPLATES_RECOVERED: 'app:catalog_templates_recovered',
   UNIFIED_AUTH_RETRY_SUCCEEDED: 'auth.unified.request_retry.succeeded',
   UNIFIED_AUTH_RETRY_FAILED: 'auth.unified.request_retry.failed',
   UNIFIED_AUTH_REFRESH_SUCCEEDED: SESSION_TELEMETRY_EVENT.refreshSucceeded,

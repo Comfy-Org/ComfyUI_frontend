@@ -480,8 +480,7 @@ export function useTemplateWorkflows() {
           createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
         ])
       })
-      if (response.status >= 500) return 'try_static'
-      if (!response.ok) return { ok: false }
+      if (!response.ok) return 'try_static'
       return { ok: true, json: await response.json() }
     } catch {
       throwIfAborted(signal)
@@ -508,7 +507,14 @@ export function useTemplateWorkflows() {
       sourceModule === 'default'
         ? api.fileURL(`/templates/${id}.json`)
         : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
-    const response = await fetch(staticUrl, { signal })
+    const response = await fetch(staticUrl, {
+      signal: catalogUrl
+        ? combineAbortSignals([
+            signal,
+            createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
+          ])
+        : signal
+    })
     if (!response.ok) return { ok: false }
     const json: unknown = await response.json()
     return { ok: true, json }
