@@ -55,6 +55,14 @@ function asset(query: string): ReplyAsset {
 }
 
 const upscaled = asset('filename=up.png&subfolder=&type=output')
+const edited = asset('filename=edit.png&subfolder=&type=output')
+const editPair: ComparePair = {
+  ...pair,
+  kind: 'edit',
+  before: { filename: 'source.png', subfolder: '', type: 'input' },
+  after: { node_id: '12', filename: 'edit.png', subfolder: '', type: 'output' },
+  job_id: 'job-2'
+}
 const unrelated = asset('filename=other.png&subfolder=&type=output')
 
 function renderGroup(
@@ -304,6 +312,44 @@ describe('ReplyAssetGroup compare pairs', () => {
         expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
       }
     )
+
+    it('remembers an overwritten Before across remounts without asking again', async () => {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockResolvedValueOnce(imageResponse(200, AFTER_JOB))
+        .mockResolvedValue(imageResponse(200, BEFORE_JOB))
+      const first = renderGroup([upscaled], { pairs: [pair] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fetchApi).toHaveBeenCalledOnce()
+      first.unmount()
+
+      renderGroup([upscaled], { pairs: [pair] })
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+      expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
+      expect(fetchApi).toHaveBeenCalledOnce()
+    })
+
+    it('does not re-request an unchanged sibling when another compare is dismissed', async () => {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockImplementation(async (route) =>
+          route.includes('source.png')
+            ? imageResponse(200, BEFORE_JOB)
+            : imageResponse(503)
+        )
+      renderGroup([upscaled, edited], { pairs: [pair, editPair] })
+      await screen.findByTestId('reply-compare-asset')
+      expect(fetchApi).toHaveBeenCalledTimes(2)
+
+      await fireEvent.error(screen.getByTestId('compare-image-before'))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
+      expect(screen.getAllByTestId('reply-image-preview')).toHaveLength(2)
+      expect(fetchApi).toHaveBeenCalledTimes(2)
+    })
 
     it.for([null, 'not a date'])(
       'asks again on the next mount after an unusable header (%s)',
