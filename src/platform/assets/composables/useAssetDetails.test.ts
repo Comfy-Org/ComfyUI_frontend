@@ -595,6 +595,26 @@ describe('useAssetDetails', () => {
       expect(more.loadMore).toHaveBeenCalledTimes(2)
     })
 
+    it('keeps looking when asked during the last page before a pause', async () => {
+      const list = shallowRef(assetsNamed('n', 30))
+      const loadMore = vi.fn(async (): Promise<boolean> => {
+        const call = loadMore.mock.calls.length
+        if (call === 5) details.loadMore()
+        if (call === 7) list.value = [...list.value, ...assetsNamed('p', 30)]
+        return true
+      })
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore
+      })
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(loadMore).toHaveBeenCalledTimes(7)
+      expect(details.moreStatus.value).toBe('idle')
+    })
+
     it('counts a page as adding nothing when the old end left the list', async () => {
       const list = shallowRef(assetsNamed('n', 30))
       let reloads = 0

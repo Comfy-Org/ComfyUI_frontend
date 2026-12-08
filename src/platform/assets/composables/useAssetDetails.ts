@@ -113,8 +113,11 @@ export function useAssetDetails(
     let tried = false
     while (wantsPage(toValue(more.hasMore))) {
       if (pagesAddingNothing === MAX_PAGES_ADDING_NOTHING) {
-        moreStatus.value = 'paused'
-        return
+        if (!isAskedForMore) {
+          moreStatus.value = 'paused'
+          return
+        }
+        pagesAddingNothing = 0
       }
       moreStatus.value = 'loading'
       tried = true
