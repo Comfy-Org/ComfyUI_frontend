@@ -68,9 +68,8 @@ export function useAssetDetails(
     show(null)
   }
 
-  function leave() {
-    const gone = openAsset.value
-    if (!gone) return
+  function leave(gone: AssetItem) {
+    if (openAsset.value?.id !== gone.id) return
     const list = toValue(assets)
     if (list.length === 0) {
       leaving = true

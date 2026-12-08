@@ -143,9 +143,10 @@ const mediaLightboxStub = {
 
 const assetDetailsModalStub = {
   props: ['asset'],
-  emits: ['openControls'],
+  emits: ['openControls', 'delete'],
   template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
-    <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>`
+    <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>
+    <button v-if="asset" @click="$emit('delete', asset)">Delete</button>`
 }
 
 function renderTab({ realTemplate = false, realList = false } = {}) {
@@ -445,6 +446,40 @@ describe('AssetsSidebarTab asset details modal', () => {
       'photo.png'
     )
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
+  })
+
+  describe('after deleting the open asset', () => {
+    async function deleteOpenAsset(dropsFromList: boolean) {
+      enableFlags('assets', 'asset_management')
+      const { outputAssets } = useAssetsStore()
+      const invalidate = vi.spyOn(outputAssets, 'invalidate')
+      vi.mocked(useMediaAssetActions().deleteAssets).mockImplementation(
+        async () => {
+          if (dropsFromList) outputAssets.items = []
+          return true
+        }
+      )
+      await openFirstAsset('photo.png')
+      invalidate.mockClear()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+      return invalidate
+    }
+
+    it('keeps the loaded pages when the list already dropped the asset', async () => {
+      const invalidate = await deleteOpenAsset(true)
+
+      await waitFor(() => expect(invalidate).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(invalidate).not.toHaveBeenCalledWith()
+    })
+
+    it('reloads the list when the asset is still in it', async () => {
+      const invalidate = await deleteOpenAsset(false)
+
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith())
+    })
   })
 
   it('keeps the lightbox when asset management is off', async () => {
