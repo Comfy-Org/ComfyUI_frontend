@@ -330,6 +330,248 @@ describe('useAgentConversationStore', () => {
     expect(tabLinkIds(store)).toEqual(['wf-9'])
   })
 
+  it('records a turn wait hint on a stashed background turn and restores it on return', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'work in the background')
+    store.stashActiveTurn()
+    store.setThreadId('th-other')
+    store.hydrate([])
+    store.startTurn(T2)
+
+    store.ingest({
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+
+    const activeAssistant = store.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(activeAssistant?.waitHint).toBeUndefined()
+
+    store.setThreadId('th')
+    store.hydrate([])
+    store.resumeBackgroundTurn()
+    const restoredAssistant = store.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(restoredAssistant?.waitHint).toEqual({
+      messageId: T1,
+      reason: 'turn_user_full',
+      position: 0,
+      limit: 4,
+      episode: 1
+    })
+  })
+
+  it('keeps waitHint.messageId stable when a resumed turn is re-keyed to the server turn_id', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'work in the background')
+    store.ingest({
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+    store.stashActiveTurn()
+
+    store.hydrate([
+      historyRow(1, 'user', 'server-turn-1', 'work in the background', 'u1'),
+      {
+        ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
+        content: {},
+        status: 'streaming'
+      }
+    ])
+    store.resumeBackgroundTurn()
+
+    const restoredAssistant = store.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(restoredAssistant?.id).toBe('server-turn-1')
+    expect(restoredAssistant?.waitHint?.messageId).toBe(T1)
+  })
+
+  it('advances waitHint.episode across hydrate after real work while keeping the same episode across hydrate mid-wait', () => {
+    const store = useAgentConversationStore()
+    const snapshot = () => [
+      historyRow(1, 'user', 'server-turn-1', 'Wait then work', 'u1'),
+      {
+        ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
+        content: {},
+        status: 'streaming' as const
+      }
+    ]
+    const waitFrame = () => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+    const activeWaitEpisode = () => {
+      const assistant = store.entries.find(
+        (entry) => entry.role === 'assistant'
+      )
+      return assistant?.role === 'assistant'
+        ? assistant.waitHint?.episode
+        : undefined
+    }
+
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'Wait then work')
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.ingest(thinking(T1, 'Inspecting graph'))
+    expect(activeWaitEpisode()).toBeUndefined()
+
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(2)
+
+    store.ingest(thinking(T1, 'Second round of work'))
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(3)
+  })
+
+  it('advances waitHint.episode when work then a new wait arrives after mid-wait hydrate without a wait replay', () => {
+    const store = useAgentConversationStore()
+    const snapshot = () => [
+      historyRow(1, 'user', 'server-turn-1', 'Hydrate mid-wait', 'u1'),
+      {
+        ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
+        content: {},
+        status: 'streaming' as const
+      }
+    ]
+    const waitFrame = () => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+    const activeWaitEpisode = () => {
+      const assistant = store.entries.find(
+        (entry) => entry.role === 'assistant'
+      )
+      return assistant?.role === 'assistant'
+        ? assistant.waitHint?.episode
+        : undefined
+    }
+
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'Hydrate mid-wait')
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.hydrate(snapshot())
+    store.ingest(thinking(T1, 'Work starts after mid-wait hydrate'))
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(2)
+
+    store.abortActiveTurn()
+    store.hydrate(snapshot())
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(2)
+
+    store.abortActiveTurn()
+    store.hydrate(snapshot())
+    store.ingest(thinking(T1, 'Work starts after panel close and reopen'))
+    store.ingest(waitFrame())
+    expect(activeWaitEpisode()).toBe(3)
+  })
+
+  it('clears wait episode progress for active and stashed turns when dropTurnsForThread drops their thread', () => {
+    const store = useAgentConversationStore()
+    const snapshot = (turnId: TurnId, serverTurnId: string) => [
+      historyRow(1, 'user', serverTurnId, 'Dropped thread turn', 'u1'),
+      {
+        ...historyRow(2, 'assistant', serverTurnId, '', turnId),
+        content: {},
+        status: 'streaming' as const
+      }
+    ]
+    const waitFrame = (turnId: TurnId) => ({
+      type: 'agent_turn_status' as const,
+      data: {
+        phase: 'wait' as const,
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: turnId
+      }
+    })
+    const activeWaitEpisode = () => {
+      const assistant = store.entries.find(
+        (entry) => entry.role === 'assistant'
+      )
+      return assistant?.role === 'assistant'
+        ? assistant.waitHint?.episode
+        : undefined
+    }
+
+    store.setThreadId('th')
+    store.startTurn(T2)
+    store.recordUser(T2, 'Background turn on dropped thread')
+    store.ingest(waitFrame(T2))
+    store.ingest(thinking(T2, 'Background work before hydrate'))
+    store.hydrate(snapshot(T2, 'server-turn-bg'))
+    store.stashActiveTurn()
+
+    store.startTurn(T1)
+    store.recordUser(T1, 'Active turn on dropped thread')
+    store.ingest(waitFrame(T1))
+    store.ingest(thinking(T1, 'Active work before drop'))
+
+    store.dropTurnsForThread('th')
+
+    store.hydrate(snapshot(T1, 'server-turn-active'))
+    store.ingest(waitFrame(T1))
+    expect(activeWaitEpisode()).toBe(1)
+
+    store.hydrate(snapshot(T2, 'server-turn-bg'))
+    store.ingest(waitFrame(T2))
+    expect(activeWaitEpisode()).toBe(1)
+  })
+
   it('places no tab link when two live stashes on the thread could have sent it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
@@ -3781,6 +4023,130 @@ describe('useAgentConversationStore', () => {
     ])
   })
   describe('a dropped approval ask is reported', () => {
+    it.for<{
+      departedBy: string
+      depart: (store: ReturnType<typeof useAgentConversationStore>) => void
+    }>([
+      { departedBy: 'abort', depart: (store) => store.abortActiveTurn() },
+      {
+        departedBy: 'panel-teardown',
+        depart: (store) => store.abortActiveTurn('panel-teardown')
+      },
+      { departedBy: 'hydrate', depart: (store) => store.hydrate([]) },
+      {
+        departedBy: 'background-dropped',
+        depart: (store) => {
+          store.stashActiveTurn()
+          store.dropBackgroundTurns()
+        }
+      },
+      { departedBy: 'settled', depart: (store) => store.ingest(done('t1')) }
+    ])(
+      'says which ask was lost, how its turn left ($departedBy) and how long ago',
+      ({ departedBy, depart }) => {
+        vi.useFakeTimers()
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.startTurn(T1)
+        depart(store)
+        vi.advanceTimersByTime(10_000)
+
+        store.ingest(runApproval('t1', 'turn-1:call-1'))
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(Error),
+          expect.objectContaining({
+            tags: expect.objectContaining({ departed_by: departedBy }),
+            context: expect.objectContaining({
+              askId: 'turn-1:call-1',
+              msSinceTurnDeparted: 10_000
+            })
+          })
+        )
+        vi.useRealTimers()
+      }
+    )
+
+    it('reports once when a lost approval later reaches the user', () => {
+      vi.useFakeTimers()
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.abortActiveTurn()
+      store.ingest(runApproval('t1', 'turn-1:call-1'))
+      vi.mocked(reportError).mockClear()
+      vi.advanceTimersByTime(4_000)
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_undeliverable_approval_ask_shown',
+          level: 'warning',
+          tags: { reason: 'no-live-turn' },
+          context: { askId: 'turn-1:call-1', msSinceLost: 4_000 }
+        })
+      )
+      vi.useRealTimers()
+    })
+
+    function lose(
+      store: ReturnType<typeof useAgentConversationStore>,
+      overrides: Record<string, unknown> = {}
+    ) {
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.abortActiveTurn()
+      store.ingest(runApproval('t1', 'turn-1:call-1', overrides))
+      vi.mocked(reportError).mockClear()
+    }
+
+    it('still says a lost approval was shown after a new chat', () => {
+      const store = useAgentConversationStore()
+      lose(store)
+      store.reset()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_undeliverable_approval_ask_shown'
+        })
+      )
+    })
+
+    it('does not count a replayed frame for an on-screen card as lost', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+      lose(store)
+      store.reset()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('does not await a card for a question that is not a run approval', () => {
+      const store = useAgentConversationStore()
+      lose(store, { kind: 'ask_user', context: undefined })
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('stays quiet when an approval that was never lost is shown', () => {
+      const store = useAgentConversationStore()
+
+      store.recordApprovalShown('turn-1:call-1', T1, Date.now())
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
     it('reports when the socket-drop teardown left nothing to route the ask to', () => {
       const store = useAgentConversationStore()
       store.setThreadId('th')
@@ -6482,6 +6848,102 @@ describe('useAgentConversationStore', () => {
       expect(store.dropTurnsForThread('th-other')).toEqual([])
       expect(store.liveTurns()).toEqual([])
       expect(store.turnTabs).toEqual([])
+    })
+
+    it('clears latestWorkflowId when setThreadId switches to another thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-first')
+      store.recordAcceptedTurn({
+        threadId: 'th-first',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        workflowId: 'wf-first',
+        text: 'hello'
+      })
+      expect(store.latestWorkflowId).toBe('wf-first')
+
+      store.setThreadId('th-first')
+      expect(store.latestWorkflowId).toBe('wf-first')
+
+      store.setThreadId('th-second')
+      expect(store.latestWorkflowId).toBeUndefined()
+    })
+
+    it('updates knownChats before latestWorkflowId triggers synchronous watchers in recordAcceptedTurn', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-migrate')
+      store.recordAcceptedTurn({
+        threadId: 'th-migrate',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        workflowId: 'wf-draft',
+        text: 'first'
+      })
+
+      let observedKnown: string | undefined
+      const stop = watch(
+        () => store.latestWorkflowId,
+        () => {
+          observedKnown = store.recallKnownChat('th-migrate')?.latestWorkflowId
+        },
+        { flush: 'sync' }
+      )
+      try {
+        store.recordAcceptedTurn({
+          threadId: 'th-migrate',
+          turnId: toTurnId('msg-2'),
+          createdHere: false,
+          workflowId: 'wf-saved',
+          text: 'second'
+        })
+      } finally {
+        stop()
+      }
+
+      expect(observedKnown).toBe('wf-saved')
+      expect(store.latestWorkflowId).toBe('wf-saved')
+      expect(store.recallKnownChat('th-migrate')?.latestWorkflowId).toBe(
+        'wf-saved'
+      )
+    })
+
+    it('updates knownChats before latestWorkflowId triggers synchronous watchers in recordThreadWorkflow', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-active-tab')
+      store.recordAcceptedTurn({
+        threadId: 'th-active-tab',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        text: 'build in alpha'
+      })
+
+      let observedKnown: string | undefined
+      const stop = watch(
+        () => store.latestWorkflowId,
+        () => {
+          observedKnown =
+            store.recallKnownChat('th-active-tab')?.latestWorkflowId
+        },
+        { flush: 'sync' }
+      )
+      try {
+        store.recordThreadWorkflow('th-active-tab', 'wf-alpha')
+      } finally {
+        stop()
+      }
+
+      expect(observedKnown).toBe('wf-alpha')
+      expect(store.latestWorkflowId).toBe('wf-alpha')
+      expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
+        'wf-alpha'
+      )
+
+      store.setThreadId('th-other')
+      store.recordThreadWorkflow('th-active-tab', 'wf-beta')
+      expect(store.latestWorkflowId).toBeUndefined()
+      expect(store.recallKnownChat('th-active-tab')?.latestWorkflowId).toBe(
+        'wf-beta'
+      )
     })
   })
 })

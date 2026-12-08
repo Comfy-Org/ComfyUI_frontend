@@ -4,7 +4,7 @@ import { nextTick, shallowRef, watch } from 'vue'
 
 import { api } from '@/scripts/api'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'

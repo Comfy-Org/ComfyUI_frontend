@@ -1,9 +1,5 @@
 [
   {
-    "id": "playwright:browser_tests/tests/agent/agentTwoSessionCrdtSubscription.spec.ts:returning to the displaced build shows it on the canvas:1",
-    "classification": "live-defect"
-  },
-  {
     "id": "playwright:browser_tests/tests/infrastructure/liveCloudBillingRouting.spec.ts:<expression:`${client} retains the API origin and mutation guards`>:1",
     "classification": "infrastructure-assertion"
   },
@@ -61,10 +57,6 @@
   },
   {
     "id": "playwright:browser_tests/tests/legacyDoNotReplicate/legacyEcosystemVhsActiveGraph.spec.ts:turning the setting off removes preview widgets from every open workflow:1",
-    "classification": "live-defect"
-  },
-  {
-    "id": "playwright:browser_tests/tests/sidebar/assetPanelDragOntoLoadImageWidget.spec.ts:<expression:title>:1",
     "classification": "live-defect"
   },
   {

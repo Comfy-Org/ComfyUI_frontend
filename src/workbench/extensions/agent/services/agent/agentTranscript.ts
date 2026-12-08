@@ -22,6 +22,7 @@ import {
   isOpenAskPart,
   toAskOrNoticePart
 } from './agentMessageParts'
+import { findLast } from '@/utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
@@ -463,6 +464,7 @@ function applyAssistantRow(
 ): NormalizedAgentTranscript['pending'] {
   const isLive = row.status === 'streaming'
   message.streaming = isLive
+  if (row.workflow_id) message.workflowId = row.workflow_id
   appendAssistantContent(message, row, text, isLive)
 
   if (!isLive) return undefined
@@ -554,7 +556,7 @@ function keepAuthoritativeAsk(
   message: AssistantMessage,
   row: AgentMessages[number]
 ): void {
-  const previousAsk = message.parts.findLast(isOpenAskPart)
+  const previousAsk = findLast(message.parts, isOpenAskPart)
   const previousAskId = previousAsk ? askIdOf(previousAsk) : undefined
   const authoritativeAskId =
     row.status === 'streaming'
@@ -589,6 +591,7 @@ function keepAuthoritativeAsk(
  */
 export function settleLiveMessage(message: AssistantMessage): void {
   message.streaming = false
+  message.waitHint = undefined
   message.parts = message.parts.filter((part) => !isOpenAskPart(part))
   for (const part of message.parts) {
     if (part.type !== 'tool' || part.state !== 'streaming') continue

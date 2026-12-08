@@ -128,7 +128,7 @@ const config: StorybookConfig = {
               process.cwd() + '/src/storybook/mocks/teamWorkspaceStore.ts'
           },
           {
-            find: '@/composables/auth/useCurrentUser',
+            find: '@/platform/auth/composables/useCurrentUser',
             replacement:
               process.cwd() + '/src/storybook/mocks/useCurrentUser.ts'
           },
