@@ -4514,7 +4514,7 @@ describe('ComfyApp', () => {
         expect(value).toBe(3)
       })
 
-      it('retires the handle when undo goes back to before the node was added, and the next node added gets a new id', async () => {
+      it('retires the handle when undo goes back to before the node was added, so redo does not bring it back, and the next node added gets a new id', async () => {
         const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
         await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
         const { tracker } = historyOfTheOpenWorkflow()
@@ -4524,6 +4524,13 @@ describe('ComfyApp', () => {
         await tracker.undo()
         await tracker.undo()
         expect(kept.isDeleted).toBe(true)
+        await tracker.redo()
+        const redone = comfy.graph.node(kept.id)
+        assert(redone)
+        expect(redone).not.toBe(kept)
+        expect(redone.isDeleted).toBe(false)
+        expect(kept.isDeleted).toBe(true)
+        await tracker.undo()
         tracker.userActed()
         const next = await addedProbe(comfy)
 
