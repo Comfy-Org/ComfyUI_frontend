@@ -7,6 +7,10 @@ import { createAppRouter } from '@/router'
 import { useUserStore } from '@/platform/localUsers/userStore'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/views/GraphView.vue'), () => ({ default: fromPartial({}) }))
+vi.mock(import('@/platform/localUsers/UserSelectView.vue'), () => ({
+  default: fromPartial({})
+}))
 
 describe('router page views', () => {
   it('counts the first load and URL changes, not graph switches', async () => {
