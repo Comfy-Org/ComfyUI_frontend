@@ -8,14 +8,14 @@ const emit = defineEmits<{ click: [button: LGraphButton] }>()
 
 <template>
   <Button
-    v-for="button in buttons"
-    :key="button.name ?? button.iconClass"
+    v-for="(button, index) in buttons"
+    :key="index"
     size="icon-sm"
     variant="inherit"
     class="z-40 shrink-0"
     :icon="button.iconClass"
     :aria-label="button.label ?? button.name"
-    :title="button.label"
+    :data-node-tooltip="button.label"
     data-testid="node-title-button"
     @pointerdown.stop
     @dblclick.stop

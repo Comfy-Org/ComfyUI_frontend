@@ -24,7 +24,7 @@ describe('NodeTitleButtons', () => {
     })
 
     expect(screen.getByRole('button', { name: 'Show help' })).toHaveAttribute(
-      'title',
+      'data-node-tooltip',
       'Show help'
     )
     await userEvent.click(screen.getByRole('button', { name: 'pin' }))
