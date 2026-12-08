@@ -15,6 +15,25 @@ layout_shards="${NODES2_ACCEPTANCE_LAYOUT_SHARDS:-3}"
 test_build="${NODES2_ACCEPTANCE_TEST_BUILD:-}"
 prod_build="${NODES2_ACCEPTANCE_PROD_BUILD:-}"
 compat_pack="${NODES2_ACCEPTANCE_COMPAT_PACK:-}"
+upstream_patches="${NODES2_ACCEPTANCE_UPSTREAM_PATCHES:-}"
+read -r -a staged_patches <<<"${NODES2_ACCEPTANCE_STAGED_PATCHES:-}"
+if [[ -n $compat_pack && -n $upstream_patches ]]; then
+  echo 'Set NODES2_ACCEPTANCE_COMPAT_PACK (Run A) or NODES2_ACCEPTANCE_UPSTREAM_PATCHES (Run B), not both' >&2
+  exit 2
+fi
+if [[ ${#staged_patches[@]} -gt 0 && -z $upstream_patches ]]; then
+  echo 'NODES2_ACCEPTANCE_STAGED_PATCHES needs NODES2_ACCEPTANCE_UPSTREAM_PATCHES' >&2
+  exit 2
+fi
+packs_backend="$work/packs"
+patch_args=()
+if [[ -n $upstream_patches ]]; then
+  packs_backend="$work/packs-patched"
+  patch_args=(--patched "$packs_backend" --patches "$upstream_patches")
+  for staged in ${staged_patches[@]+"${staged_patches[@]}"}; do
+    patch_args+=(--staged-patch "$staged")
+  done
+fi
 grep_args=()
 [[ -n ${NODES2_ACCEPTANCE_GREP:-} ]] && grep_args=(--grep "$NODES2_ACCEPTANCE_GREP")
 
@@ -82,16 +101,16 @@ run_project() {
 shard_backend() {
   local shard=$1
   if [[ $shard == 1 ]]; then
-    echo "$work/packs"
+    echo "$packs_backend"
     return
   fi
   local backend="$work/packs-shard-$shard"
   mkdir -p "$backend/custom_nodes"
   for pack in "${packs[@]}"; do
-    ln -sfn "$work/packs/custom_nodes/$pack" "$backend/custom_nodes/$pack"
+    ln -sfn "$packs_backend/custom_nodes/$pack" "$backend/custom_nodes/$pack"
   done
-  ln -sfn "$work/packs/python-overlay" "$backend/python-overlay"
-  cp "$work/packs/packs.txt" "$backend/packs.txt"
+  ln -sfn "$packs_backend/python-overlay" "$backend/python-overlay"
+  cp "$packs_backend/packs.txt" "$backend/packs.txt"
   echo "$backend"
 }
 
@@ -125,7 +144,8 @@ if { wants packs || wants layout || wants perf; } && [[ -z $prod_build ]]; then
   prod_build="$work/dist-prod"
 fi
 echo "Installing the pinned packs and ComfyUI's newer requirements"
-pnpm exec tsx "$here/setupPacks.ts" --backend "$work/packs" --python "$python" --comfyui "$COMFYUI_DIR"
+pnpm exec tsx "$here/setupPacks.ts" --backend "$work/packs" --python "$python" --comfyui "$COMFYUI_DIR" \
+  ${patch_args[@]+"${patch_args[@]}"}
 
 status=0
 inputs_pid=""
@@ -135,13 +155,13 @@ if wants inputs; then
   inputs_pid=$!
 fi
 if wants packs || wants layout; then
-  read -r -a packs <"$work/packs/packs.txt" || true
+  read -r -a packs <"$packs_backend/packs.txt" || true
   if [[ -n $compat_pack ]]; then
-    ln -sfn "$(cd "$compat_pack" && pwd)" "$work/packs/custom_nodes/ComfyCompatibilityNodes"
+    ln -sfn "$(cd "$compat_pack" && pwd)" "$packs_backend/custom_nodes/ComfyCompatibilityNodes"
     packs+=(ComfyCompatibilityNodes)
   fi
-  serve "$packs_port" "$work/packs" "$prod_build" "${packs[@]}"
-  if wants packs; then run_project nodes2-acceptance-packs "$packs_port" "$work/packs" || status=$?; fi
+  serve "$packs_port" "$packs_backend" "$prod_build" "${packs[@]}"
+  if wants packs; then run_project nodes2-acceptance-packs "$packs_port" "$packs_backend" || status=$?; fi
   if wants layout; then run_layout_shards; fi
 fi
 if [[ -n $inputs_pid ]]; then wait "$inputs_pid" || status=$?; fi

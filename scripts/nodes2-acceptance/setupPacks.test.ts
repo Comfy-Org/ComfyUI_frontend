@@ -1,4 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { execFileSync } from 'node:child_process'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
   applyInitStub,
@@ -9,6 +20,7 @@ import {
   packagesMissingFrom,
   pipPackageFor,
   reportedInstalls,
+  setUpPatched,
   stubFile
 } from './setupPacks'
 
@@ -157,5 +169,114 @@ describe('packagesMissingFrom', () => {
         'comfyui_embedded_docs-0.5.18.dist-info'
       ])
     ).toEqual(['comfyui-embedded-docs==0.5.19'])
+  })
+})
+
+describe('setUpPatched', () => {
+  const packs = [
+    { directory: 'Patched_Pack', initStub: null },
+    { directory: 'Plain-Pack', initStub: null }
+  ]
+
+  function pinnedPacks() {
+    const root = mkdtempSync(join(tmpdir(), 'nodes2-acceptance-patched-'))
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    const backend = join(root, 'packs')
+    for (const { directory } of packs) {
+      const pack = join(backend, 'custom_nodes', directory)
+      mkdirSync(pack, { recursive: true })
+      writeFileSync(join(pack, 'nodes.py'), 'broken = True\n')
+      for (const args of [
+        ['init', '-q'],
+        ['add', '.'],
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'pin']
+      ])
+        execFileSync('git', ['-C', pack, ...args])
+    }
+    mkdirSync(join(backend, 'python-overlay'))
+    writeFileSync(join(backend, 'packs.txt'), 'Patched_Pack Plain-Pack\n')
+    const compatPack = join(root, 'ComfyCompatibilityNodes')
+    mkdirSync(join(compatPack, 'compat', 'patched-pack'), { recursive: true })
+    writeFileSync(
+      join(compatPack, 'compat', 'patched-pack', 'upstream.patch'),
+      [
+        'diff --git a/nodes.py b/nodes.py',
+        '--- a/nodes.py',
+        '+++ b/nodes.py',
+        '@@ -1 +1 @@',
+        '-broken = True',
+        '+broken = False',
+        ''
+      ].join('\n')
+    )
+    return { backend, compatPack, patched: join(root, 'packs-patched') }
+  }
+
+  const nodesPy = (backend: string, directory: string) =>
+    readFileSync(join(backend, 'custom_nodes', directory, 'nodes.py'), 'utf8')
+
+  it('patches a copy of each pack with an upstream patch, matching its compat folder by name, and links the others unchanged', () => {
+    const { backend, compatPack, patched } = pinnedPacks()
+
+    expect(setUpPatched(packs, backend, patched, compatPack)).toEqual([
+      'Patched_Pack'
+    ])
+
+    expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = False\n')
+    expect(nodesPy(backend, 'Patched_Pack')).toBe('broken = True\n')
+    expect(realpathSync(join(patched, 'custom_nodes', 'Plain-Pack'))).toBe(
+      realpathSync(join(backend, 'custom_nodes', 'Plain-Pack'))
+    )
+  })
+
+  it('rebuilds the patched backend from the pinned packs when run again', () => {
+    const { backend, compatPack, patched } = pinnedPacks()
+    setUpPatched(packs, backend, patched, compatPack)
+
+    expect(setUpPatched(packs, backend, patched, compatPack)).toEqual([
+      'Patched_Pack'
+    ])
+    expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = False\n')
+  })
+
+  it('applies staged patches after the upstream patch, and to packs without one', () => {
+    const { backend, compatPack, patched } = pinnedPacks()
+    const staged = join(compatPack, 'staged.patch')
+    writeFileSync(
+      staged,
+      [
+        'diff --git a/nodes.py b/nodes.py',
+        '--- a/nodes.py',
+        '+++ b/nodes.py',
+        '@@ -1 +1 @@',
+        '-broken = True',
+        '+broken = None',
+        ''
+      ].join('\n')
+    )
+    const later = join(compatPack, 'later.patch')
+    writeFileSync(
+      later,
+      [
+        'diff --git a/nodes.py b/nodes.py',
+        '--- a/nodes.py',
+        '+++ b/nodes.py',
+        '@@ -1 +1 @@',
+        '-broken = False',
+        '+broken = 0',
+        ''
+      ].join('\n')
+    )
+
+    expect(
+      setUpPatched(packs, backend, patched, compatPack, {
+        Patched_Pack: [later],
+        'Plain-Pack': [staged]
+      })
+    ).toEqual(['Patched_Pack', 'Plain-Pack'])
+
+    expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = 0\n')
+    expect(nodesPy(patched, 'Plain-Pack')).toBe('broken = None\n')
+    expect(nodesPy(backend, 'Plain-Pack')).toBe('broken = True\n')
   })
 })

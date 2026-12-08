@@ -1,10 +1,13 @@
 #!/usr/bin/env tsx
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -31,7 +34,7 @@ const CORE_PACKAGES_NOT_NEEDED =
   /^comfyui[-_](frontend[-_]package|workflow[-_]templates)/i
 
 const USAGE =
-  'usage: pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts --backend <dir> --python <ComfyUI python> [--comfyui <ComfyUI dir> [--resolve-deps]]'
+  'usage: pnpm exec tsx scripts/nodes2-acceptance/setupPacks.ts --backend <dir> --python <ComfyUI python> [--comfyui <ComfyUI dir> [--resolve-deps]] [--patched <dir> --patches <ComfyCompatibilityNodes checkout> [--staged-patch <pack directory>=<patch>]...]'
 
 const PIP_NAMES: Record<string, string> = {
   cv2: 'opencv-python-headless',
@@ -127,7 +130,7 @@ function checkoutPinned(pack: PinnedPack, directory: string) {
   git(directory, 'checkout', '-q', '--force', 'FETCH_HEAD')
 }
 
-function writeInitStub(pack: PinnedPack, directory: string) {
+function writeInitStub(pack: Pick<PinnedPack, 'initStub'>, directory: string) {
   const stub: InitStub | null = pack.initStub
   if (!stub) return
   const file = join(directory, stubFile(stub))
@@ -402,6 +405,51 @@ function resolveDependencies(comfyui: string, python: string, backend: string) {
   }
 }
 
+const packKey = (directory: string) =>
+  directory.toLowerCase().replaceAll('_', '-')
+
+/** A backend beside `backend` whose packs have their ComfyCompatibilityNodes upstream.patch and then any staged patches applied, each in its own worktree; packs without a patch are linked unchanged. */
+export function setUpPatched(
+  packs: readonly Pick<PinnedPack, 'directory' | 'initStub'>[],
+  backend: string,
+  patched: string,
+  compatPack: string,
+  stagedPatches: Readonly<Record<string, readonly string[]>> = {}
+): string[] {
+  const compatFolders = new Map(
+    readdirSync(join(compatPack, 'compat')).map((folder) => [
+      packKey(folder),
+      folder
+    ])
+  )
+  rmSync(patched, { recursive: true, force: true })
+  mkdirSync(join(patched, 'custom_nodes'), { recursive: true })
+  const patchedPacks: string[] = []
+  for (const pack of packs) {
+    const source = join(backend, 'custom_nodes', pack.directory)
+    const target = join(patched, 'custom_nodes', pack.directory)
+    const compatFolder = compatFolders.get(packKey(pack.directory))
+    const upstream =
+      compatFolder && join(compatPack, 'compat', compatFolder, 'upstream.patch')
+    const patches = [
+      ...(upstream && existsSync(upstream) ? [upstream] : []),
+      ...(stagedPatches[pack.directory] ?? [])
+    ]
+    if (!patches.length) {
+      symlinkSync(source, target)
+      continue
+    }
+    git(source, 'worktree', 'prune')
+    git(source, 'worktree', 'add', '-q', '--force', '--detach', target, 'HEAD')
+    for (const patch of patches) git(target, 'apply', patch)
+    writeInitStub(pack, target)
+    patchedPacks.push(pack.directory)
+  }
+  symlinkSync(join(backend, 'python-overlay'), join(patched, 'python-overlay'))
+  copyFileSync(join(backend, 'packs.txt'), join(patched, 'packs.txt'))
+  return patchedPacks
+}
+
 function setUp(backend: string, python: string) {
   const customNodes = join(backend, 'custom_nodes')
   for (const pack of packData.packs) {
@@ -432,7 +480,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       backend: { type: 'string' },
       python: { type: 'string' },
       comfyui: { type: 'string' },
-      'resolve-deps': { type: 'boolean' }
+      'resolve-deps': { type: 'boolean' },
+      patched: { type: 'string' },
+      patches: { type: 'string' },
+      'staged-patch': { type: 'string', multiple: true }
     }
   })
   if (!values.backend || !values.python) {
@@ -453,5 +504,28 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       process.exit(2)
     }
     resolveDependencies(resolve(values.comfyui), values.python, backend)
+  }
+  if (values.patched || values.patches) {
+    if (!values.patched || !values.patches) {
+      console.error(USAGE)
+      process.exit(2)
+    }
+    const stagedPatches: Record<string, string[]> = {}
+    for (const entry of values['staged-patch'] ?? []) {
+      const [directory, patch] = entry.split('=')
+      if (!directory || !patch) {
+        console.error(USAGE)
+        process.exit(2)
+      }
+      ;(stagedPatches[directory] ??= []).push(resolve(patch))
+    }
+    const patchedPacks = setUpPatched(
+      packData.packs,
+      backend,
+      resolve(values.patched),
+      resolve(values.patches),
+      stagedPatches
+    )
+    console.log(`patched ${patchedPacks.join(', ') || 'no packs'}`)
   }
 }
