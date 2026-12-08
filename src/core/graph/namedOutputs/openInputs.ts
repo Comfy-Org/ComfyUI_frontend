@@ -7,12 +7,13 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import { inputHasLink, inputLink } from '@/lib/litegraph/src/node/slotLinks'
+import { parseSlotTypes } from '@/lib/litegraph/src/strings'
 
 import { connectGetter, getOutputLabels } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
 
 function isWildcard(type: ISlotType): boolean {
-  return !type || type === '*'
+  return !type || parseSlotTypes(type).includes('*')
 }
 
 function isRequiredWithoutValue(input: INodeInputSlot): boolean {
