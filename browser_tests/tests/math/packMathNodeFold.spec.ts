@@ -2,88 +2,22 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
-const workflow = 'math/pack_math_chain'
-const convertChain = 'Convert 3 Math Nodes to Math Expression'
-const convertAll = 'Convert All Math Nodes to Math Expression'
-const chainExpression = '((a + b) // 2) / b'
-
-function packNode(
-  name: string,
-  python_module: string,
-  required: NonNullable<ComfyNodeDef['input']>['required'],
-  output: string
-): ComfyNodeDef {
-  return {
-    name,
-    display_name: name,
-    description: '',
-    category: 'math',
-    output_node: false,
-    python_module,
-    input: { required },
-    input_order: { required: Object.keys(required ?? {}) },
-    output: [output]
-  }
-}
-
-const packNodes = [
-  packNode(
-    'JWIntegerAdd',
-    'custom_nodes.comfyui-various',
-    { a: ['INT', { default: 0 }], b: ['INT', { default: 0 }] },
-    'INT'
-  ),
-  packNode(
-    'JWIntegerDiv',
-    'custom_nodes.comfyui-various',
-    { a: ['INT', { default: 0 }], b: ['INT', { default: 0 }] },
-    'FLOAT'
-  ),
-  packNode(
-    'CM_IntBinaryOperation',
-    'custom_nodes.ComfyMath',
-    {
-      op: [['Add', 'Sub', 'Mul', 'Div', 'Mod', 'Pow']],
-      a: ['INT', { default: 0 }],
-      b: ['INT', { default: 0 }]
-    },
-    'INT'
-  ),
-  packNode(
-    'CM_FloatBinaryCondition',
-    'custom_nodes.ComfyMath',
-    {
-      op: [['Eq', 'Neq', 'Gt', 'Gte', 'Lt', 'Lte']],
-      a: ['FLOAT', { default: 0 }],
-      b: ['FLOAT', { default: 0 }]
-    },
-    'BOOLEAN'
-  )
-]
-
-async function exportedMath(comfyPage: ComfyPage) {
-  const { nodes, links } = await comfyPage.workflow.getExportedWorkflow()
-  const math = nodes
-    .filter((node) => node.type === 'ComfyMathExpression')
-    .toSorted((a, b) =>
-      String(a.widgets_values).localeCompare(String(b.widgets_values))
-    )
-  const slot = (node: (typeof nodes)[number], name: string) =>
-    node.inputs?.findIndex((input) => input.name === name)
-  return { nodes, links, math, slot }
-}
+import { packMathNodeDefs } from '@e2e/fixtures/data/packMathNodeDefs'
+import { exportedMathExpressions } from '@e2e/fixtures/utils/exportedMathExpressions'
 
 test.describe(
   'Pack math node conversion',
   { tag: ['@vue-nodes', '@node', '@oss'] },
   () => {
+    const workflow = 'math/pack_math_chain'
+    const convertChain = 'Convert 3 Math Nodes to Math Expression'
+    const convertAll = 'Convert All Math Nodes to Math Expression'
+    const chainExpression = '((a + b) // 2) / b'
+
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.page.evaluate(async (defs) => {
         for (const def of defs) await window.app!.registerNodeDef(def.name, def)
-      }, packNodes)
+      }, packMathNodeDefs)
       await comfyPage.workflow.loadWorkflow(workflow)
     })
 
@@ -114,7 +48,8 @@ test.describe(
         await expect(
           comfyPage.toast.withText('Converted 3 math nodes to Math Expression')
         ).toBeVisible()
-        const { nodes, links, math, slot } = await exportedMath(comfyPage)
+        const { nodes, links, math, slot } =
+          await exportedMathExpressions(comfyPage)
         const landscape = nodes.filter((node) => node.id === 7)
         expect(landscape).toHaveLength(1)
         expect(math).toMatchObject([{ widgets_values: [chainExpression] }])
@@ -161,7 +96,8 @@ test.describe(
           'Left 1 math node unchanged: uses an operation Math Expression does not have (1)'
         )
       ).toBeVisible()
-      const { nodes, links, math, slot } = await exportedMath(comfyPage)
+      const { nodes, links, math, slot } =
+        await exportedMathExpressions(comfyPage)
       expect(math).toMatchObject([
         { widgets_values: [chainExpression] },
         { widgets_values: ['a > 1.0'] }
