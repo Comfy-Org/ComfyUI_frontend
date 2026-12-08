@@ -1247,6 +1247,20 @@ const {
         retryable: false,
         syncErrorCode: workflowSyncErrorTelemetryCode(code)
       })
+    },
+    onSyncGaveUp({ reason, refusalCode }) {
+      const showsRetryNotice =
+        agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat'
+      trackAgentError(
+        'workflow_sync_failed',
+        'post_acceptance',
+        showsRetryNotice ? 'inline_notice' : 'none',
+        {
+          retryable: true,
+          syncErrorCode: reason,
+          syncRefusalCode: refusalCode
+        }
+      )
     }
   },
   applierDeps: {

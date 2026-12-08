@@ -1247,6 +1247,26 @@ export type AgentWorkflowSyncErrorCode =
   | 'unsupported'
   | 'stale_client_schema'
   | 'stale_host_schema'
+  | 'retry_exhausted'
+  | 'timeout'
+  | 'other'
+
+export type AgentSyncRefusalCode =
+  | 'unauthorized'
+  | 'not_found'
+  | 'doc_not_found'
+  | 'retry'
+  | 'resubscribe'
+  | 'unavailable'
+  | 'overloaded'
+  | 'error'
+  | 'conflict'
+  | 'forbidden'
+  | 'too_many'
+  | 'too_large'
+  | 'engine_mismatch'
+  | 'invalid_frame'
+  | 'none'
   | 'other'
 
 export type AgentRequestPath =
@@ -1293,6 +1313,8 @@ export interface AgentErrorMetadata extends Record<string, unknown> {
   request_error?: AgentRequestErrorName
   /** Only on `workflow_sync_failed`: the closed-set reason sync stopped. */
   sync_error_code?: AgentWorkflowSyncErrorCode
+  /** Only on a `retry_exhausted`/`timeout` `workflow_sync_failed`: the last refusal code seen. */
+  sync_refusal_code?: AgentSyncRefusalCode
 }
 
 /**

@@ -35,6 +35,7 @@ import {
   STALE_AFTER_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS
 } from './agentCrdtDocLifecycle'
+import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import { createLoggedTransport } from './agentCrdtTransport'
@@ -43,6 +44,7 @@ import { recordDevEvent } from './devPanelLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import { readCrdtSnapshot } from './crdtSnapshot'
 import { DocFrameClient } from './docFrameClient'
+import type { RetryableDocSubscribeRefusalTelemetryCode } from './docFrameCodes'
 import {
   RESEED_CONFLICT,
   SOCKET_CREDENTIAL_REFUSED,
@@ -240,6 +242,10 @@ interface AgentCrdtFollowerEvents {
    * single message for every permanent reason.
    */
   onSyncError?: (message?: string, code?: string) => void
+  onSyncGaveUp?: (event: {
+    reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>
+    refusalCode?: RetryableDocSubscribeRefusalTelemetryCode
+  }) => void
 }
 
 function notifyAppliedUpdate(
@@ -437,9 +443,11 @@ function startAgentCrdtFollower(
   const lifecycle = new AgentCrdtDocLifecycle(
     () => subscribedWorkflowId.value,
     () => bridge.resubscribe(),
-    (reason) => {
+    (reason, report) => {
       connected.value = false
       terminal.value = reason
+      if (report !== undefined && reason !== 'refused')
+        events.onSyncGaveUp?.({ reason, ...report })
     },
     () => transport.reconnect()
   )
@@ -791,6 +799,7 @@ function startAgentCrdtFollower(
     if (credentialReconnectSpent || code !== SOCKET_CREDENTIAL_REFUSED)
       return false
     credentialReconnectSpent = true
+    lifecycle.recordRetryableRefusal(code)
     lifecycle.awaitReconnect()
     recordDevEvent('subscribe_credential_reconnect', {
       workflowId: subscribedWorkflowId.value
