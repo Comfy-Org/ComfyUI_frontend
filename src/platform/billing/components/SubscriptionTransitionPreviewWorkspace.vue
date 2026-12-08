@@ -15,7 +15,11 @@
     @cancel-payment="emit('cancelPayment')"
     @confirm="emit('confirm', $event)"
     @back="emit('back')"
-  />
+  >
+    <template #notice>
+      <ProjectChangeNotice class="mt-4" :change="previewData.project_change" />
+    </template>
+  </CheckoutTransitionConfirm>
 </template>
 
 <script setup lang="ts">
@@ -23,6 +27,7 @@ import { CheckoutTransitionConfirm } from '@comfyorg/account-ui/billing/checkout
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ProjectChangeNotice from '@/platform/billing/components/ProjectChangeNotice.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'

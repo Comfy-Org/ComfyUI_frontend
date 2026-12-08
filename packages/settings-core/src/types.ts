@@ -96,6 +96,7 @@ export type Settings = {
   'Comfy.Workflow.NamedValuesRestore': boolean
   'Comfy.Execution.PreviewMethod': PreviewMethod
   'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' | 'Topbar'
+  'Comfy.Workflow.DefaultGraph': 'Default' | 'Empty'
   'Comfy.Node.DoubleClickTitleToEdit': boolean
   'Comfy.WidgetControlMode': 'before' | 'after'
   'Comfy.Window.UnloadConfirmation': boolean

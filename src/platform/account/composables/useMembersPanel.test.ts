@@ -8,7 +8,7 @@ import { computed, createApp, defineComponent, ref } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -333,7 +333,7 @@ vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(
   import('@/platform/billing/subscription/composables/useSubscriptionDialog')
@@ -848,17 +848,9 @@ describe('useMembersPanel', () => {
             typeof i.label === 'string' && i.label.includes('WorkspaceAdmin')
         )
 
-    it('is hidden unless Projects is on', async () => {
-      const panel = await setup()
-      expect(
-        adminItem(panel, createMember({ canGrantWorkspaceAdmin: true }))
-      ).toBeUndefined()
-    })
-
     it.for([false, undefined])(
       'is hidden when the member fact is %s',
       async (fact) => {
-        vi.mocked(useFeatureFlags().flags).projectsEnabled = true
         const panel = await setup()
         const member = createMember({ canGrantWorkspaceAdmin: fact })
         expect(adminItem(panel, member)).toBeUndefined()
@@ -870,7 +862,6 @@ describe('useMembersPanel', () => {
     )
 
     it('offers Make Workspace admin when the fact is true', async () => {
-      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
       const panel = await setup()
       const member = createMember({
         id: 'mem-7',
@@ -893,7 +884,6 @@ describe('useMembersPanel', () => {
     })
 
     it('offers Remove Workspace admin for an existing admin', async () => {
-      vi.mocked(useFeatureFlags().flags).projectsEnabled = true
       const panel = await setup()
       const member = createMember({
         id: 'mem-7',
