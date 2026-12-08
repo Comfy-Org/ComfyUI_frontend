@@ -7,6 +7,7 @@
         maximized
         class="flex-row gap-2 border-0 bg-charcoal-950 p-2 text-white"
         data-testid="asset-details-modal"
+        aria-modal="true"
         @keydown="onKeydown"
       >
         <div class="flex min-w-0 flex-1 flex-col gap-3 px-4 pt-6 pb-3">
@@ -17,25 +18,25 @@
             <AssetDetailsImage
               v-if="viewer === 'image'"
               ref="zoomable"
-              :key="asset.id"
+              :key="shownFile"
               :src="resultItemUrl(result)"
               :alt="getAssetDisplayName(asset)"
             />
             <AssetDetailsHdrPreview
               v-else-if="viewer === 'hdr'"
               ref="zoomable"
-              :key="asset.id"
+              :key="shownFile"
               :src="getAssetViewUrl(asset)"
             />
             <AssetDetails3dPreview
               v-else-if="viewer === '3d'"
-              :key="asset.id"
+              :key="shownFile"
               :src="getAssetViewUrl(asset)"
             />
             <component
               :is="resultViewer"
               v-else-if="resultViewer"
-              :key="asset.id"
+              :key="shownFile"
               :result
             />
           </div>
@@ -90,7 +91,7 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import { useElementSize } from '@vueuse/core'
 import type { Component } from 'vue'
-import { computed, defineAsyncComponent, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
 
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
@@ -161,6 +162,25 @@ const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
 const tools = useTemplateRef<HTMLElement>('tools')
 const { width: toolsWidth } = useElementSize(tools)
 
+const shownFile = computed(() =>
+  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined
+)
+
+function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
+  if (!dialog.contains(focused) || focused?.closest('[inert]')) return false
+  return !(focused instanceof HTMLButtonElement && focused.disabled)
+}
+
+watch(
+  shownFile,
+  (file, previousFile) => {
+    if (!file || !previousFile) return
+    const dialog = tools.value?.closest<HTMLElement>('[role="dialog"]')
+    if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
+  },
+  { flush: 'post' }
+)
+
 function onOpenChange(open: boolean) {
   if (!open) emit('close')
 }
@@ -170,14 +190,15 @@ function ownsKeys(target: EventTarget | null) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.key.startsWith('Arrow')) event.stopPropagation()
   if (ownsKeys(event.target)) return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   const direction = STEP_BY_KEY.get(event.key)
-  if (direction) {
+  if (direction && !event.shiftKey) {
     event.preventDefault()
     emit('step', direction)
     return
   }
-  const hasModifier = event.ctrlKey || event.metaKey || event.altKey
-  if (!hasModifier && zoomable.value?.onKey(event.key)) event.preventDefault()
+  if (zoomable.value?.onKey(event.key)) event.preventDefault()
 }
 </script>

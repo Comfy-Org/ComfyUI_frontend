@@ -38,6 +38,7 @@ const { src, alt } = defineProps<{
 const viewport = useTemplateRef<HTMLElement>('viewport')
 const naturalSize = ref<{ width: number; height: number } | null>(null)
 const failed = ref(false)
+const hasNoSize = ref(false)
 const zoom = useImageZoom(
   viewport,
   naturalSize,
@@ -77,11 +78,12 @@ function onLoad(event: Event) {
   if (!(event.target instanceof HTMLImageElement)) return
   const { naturalWidth: width, naturalHeight: height } = event.target
   if (width > 0 && height > 0) naturalSize.value = { width, height }
+  else hasNoSize.value = true
 }
 
 defineExpose({
   naturalSize,
-  zoomAvailable: computed(() => !failed.value),
+  zoomAvailable: computed(() => !failed.value && !hasNoSize.value),
   zoomReady: computed(() => zoom.view.value !== null),
   fitted: zoom.fitted,
   scale: zoom.scale,
