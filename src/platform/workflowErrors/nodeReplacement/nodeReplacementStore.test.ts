@@ -580,6 +580,12 @@ describe('pack swaps', () => {
       expect(store.hasReplacement('mxSlider')).toBe(false)
     }
   )
+
+  it("offers an entry of the backend's default unknown kind for a missing node", () => {
+    const unknown = { ...deprecated, kind: 'unknown' as const }
+    store.replacements = { mxSlider: [unknown] }
+    expect(store.getReplacementFor('mxSlider')).toEqual(unknown)
+  })
 })
 
 vi.mock(import('@/scripts/app'))
