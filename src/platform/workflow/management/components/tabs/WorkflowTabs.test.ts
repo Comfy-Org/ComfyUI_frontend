@@ -305,6 +305,11 @@ describe('WorkflowTabs selection and overflow', () => {
     ).toHaveAttribute('aria-selected', 'false')
   })
 
+  it('renders the topbar actions beside the tabs', () => {
+    renderComponent()
+    expect(screen.getByTestId('topbar-actions')).toBeInTheDocument()
+  })
+
   it('renders the overflow menu only while the strip overflows', async () => {
     renderComponent()
     await waitFor(() => expect(overflowObservers).toHaveLength(1))
