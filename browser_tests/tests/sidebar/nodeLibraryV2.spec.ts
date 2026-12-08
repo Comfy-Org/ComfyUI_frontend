@@ -182,16 +182,11 @@ test.describe('Node library sidebar V2', () => {
 
       await tab.searchInput.fill('e')
       await tab.searchInput.press('Enter')
-      const entry = tab.sidebarContent
-        .getByRole('treeitem')
-        .filter({
-          has: comfyPage.page.getByRole('button', { name: 'Bookmark' })
-        })
-        .first()
+      const entry = tab.getBookmarkableNodes().first()
       await expect(entry).toBeVisible()
       await entry.hover()
 
-      const bookmarkButton = entry.getByRole('button', { name: 'Bookmark' })
+      const bookmarkButton = tab.getBookmarkButton(entry)
       await expect(bookmarkButton).toBeVisible()
 
       const scrollContainer = entry.locator(
@@ -230,8 +225,7 @@ test.describe('Node library sidebar V2', () => {
       await expect(tab.getBookmarkedNode('KSampler (Advanced)')).toBeHidden()
 
       await entry.hover()
-      const bookmarkButton = entry.getByRole('button', { name: 'Bookmark' })
-      await bookmarkButton.click()
+      await tab.getBookmarkButton(entry).click()
 
       await expect(tab.getBookmarkedNode('KSampler (Advanced)')).toBeVisible()
     })
@@ -245,20 +239,13 @@ test.describe('Node library sidebar V2', () => {
       await tab.searchInput.press('Enter')
 
       const firstResult = tab
-        .getSection('Comfy Nodes')
-        .getByRole('treeitem')
-        .filter({
-          has: comfyPage.page.getByRole('button', { name: 'Bookmark' })
-        })
+        .getBookmarkableNodes(tab.getSection('Comfy Nodes'))
         .first()
       await expect(firstResult).toBeVisible()
       await expect(tab.bookmarksSection.getByRole('treeitem')).toHaveCount(0)
 
       await firstResult.hover()
-      const bookmarkButton = firstResult.getByRole('button', {
-        name: 'Bookmark'
-      })
-      await bookmarkButton.click()
+      await tab.getBookmarkButton(firstResult).click()
 
       await expect(tab.bookmarksSection.getByRole('treeitem')).toHaveCount(1)
     })

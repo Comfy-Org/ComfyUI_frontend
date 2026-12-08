@@ -173,6 +173,16 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
     return this.bookmarksSection.getByRole('treeitem', { name: nodeName })
   }
 
+  getBookmarkableNodes(scope: Locator = this.sidebarContent) {
+    return scope
+      .getByRole('treeitem')
+      .filter({ has: this.page.getByRole('button', { name: 'Bookmark' }) })
+  }
+
+  getBookmarkButton(entry: Locator) {
+    return entry.getByRole('button', { name: 'Bookmark' })
+  }
+
   async expandFolder(folderName: string) {
     const folder = this.getFolder(folderName)
     const isExpanded = await folder.getAttribute('aria-expanded')
