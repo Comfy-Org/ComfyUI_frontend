@@ -1,6 +1,13 @@
 import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import {
+  ENTRY_PATHS,
+  TOUR_SEEN_SETTING
+} from '@/platform/onboarding/onboardingTours'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
@@ -8,7 +15,229 @@ import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 
+async function requireBox(locator: Locator) {
+  await expect(locator).toBeVisible()
+  const box = await locator.boundingBox()
+  expect(box).not.toBeNull()
+  return box!
+}
+
+async function assertMaximizedAppModeReservation(
+  agentPanel: AgentPanel,
+  comfyPage: ComfyPage,
+  sidebarLocation: 'left' | 'right'
+) {
+  const page = comfyPage.page
+  const rail = page.getByTestId(TestIds.sidebar.toolbar)
+  const workspace = page.getByTestId('linear-workspace-column')
+  const leftPanel = page.getByTestId('linear-left-panel')
+  const rightPanel = page.getByTestId('linear-right-panel')
+  const centerPanel = comfyPage.appMode.centerPanel
+  const runButton = comfyPage.appMode.runButton
+  const workflowTabs = page
+    .getByTestId('workflow-tab-strip')
+    .filter({ visible: true })
+  const viewModeToggle = comfyPage.appMode.workflowActions.viewModeToggle
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(agentPanel.openButton).toBeVisible()
+  await agentPanel.open()
+  await comfyPage.appMode.enterAppModeWithInputs([['3', 'seed']])
+  await comfyPage.menu.assetsTab.open({ waitForAssets: false })
+
+  await expect(leftPanel).toBeVisible()
+  await expect(rightPanel).toBeVisible()
+  await expect(runButton).toBeVisible()
+  await expect(workflowTabs).toBeVisible()
+  await expect(viewModeToggle).toBeVisible()
+
+  const widthBeforeMaximize = (await requireBox(agentPanel.dockedPanel)).width
+
+  await agentPanel.dockedPanel
+    .getByRole('button', { name: enMessages.agent.maximize })
+    .click()
+
+  await expect(async () => {
+    const [
+      workspaceBox,
+      railBox,
+      leftBox,
+      centerBox,
+      rightBox,
+      runButtonBox,
+      workflowTabsBox,
+      viewModeToggleBox,
+      agentBox
+    ] = await Promise.all([
+      requireBox(workspace),
+      requireBox(rail),
+      requireBox(leftPanel),
+      requireBox(centerPanel),
+      requireBox(rightPanel),
+      requireBox(runButton),
+      requireBox(workflowTabs),
+      requireBox(viewModeToggle),
+      requireBox(agentPanel.dockedPanel)
+    ])
+
+    await expect(agentPanel.dockedPanel).not.toHaveCSS('position', 'fixed')
+    expect(agentBox.width).toBeGreaterThanOrEqual(420)
+    expect(agentBox.width).toBeLessThanOrEqual(471)
+    expect(Math.round(agentBox.width)).toBe(470)
+
+    expect(workflowTabsBox.x).toBeGreaterThanOrEqual(-1)
+    expect(workflowTabsBox.x + workflowTabsBox.width).toBeLessThanOrEqual(1441)
+    expect(workflowTabsBox.y + workflowTabsBox.height).toBeLessThanOrEqual(
+      agentBox.y + 1
+    )
+
+    expect(workspaceBox.x).toBeGreaterThanOrEqual(-1)
+    expect(workspaceBox.x + workspaceBox.width).toBeLessThanOrEqual(1441)
+    expect(leftBox.width).toBeGreaterThanOrEqual(311)
+    expect(rightBox.width).toBeGreaterThanOrEqual(311)
+    expect(centerBox.width).toBeGreaterThanOrEqual(287)
+
+    expect(viewModeToggleBox.x).toBeGreaterThanOrEqual(centerBox.x - 1)
+    expect(viewModeToggleBox.x + viewModeToggleBox.width).toBeLessThanOrEqual(
+      centerBox.x + centerBox.width + 1
+    )
+
+    for (const box of [
+      railBox,
+      leftBox,
+      centerBox,
+      rightBox,
+      runButtonBox,
+      viewModeToggleBox
+    ]) {
+      expect(box.x).toBeGreaterThanOrEqual(workspaceBox.x - 1)
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        workspaceBox.x + workspaceBox.width + 1
+      )
+    }
+
+    const overflowPx = await workspace.evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    )
+    expect(overflowPx).toBeLessThanOrEqual(1)
+
+    if (sidebarLocation === 'left') {
+      expect(railBox.x + railBox.width).toBeLessThanOrEqual(leftBox.x + 1)
+      expect(leftBox.x + leftBox.width).toBeLessThanOrEqual(centerBox.x + 1)
+      expect(centerBox.x + centerBox.width).toBeLessThanOrEqual(rightBox.x + 1)
+      expect(rightBox.x + rightBox.width).toBeLessThanOrEqual(agentBox.x + 1)
+    } else {
+      expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(leftBox.x + 1)
+      expect(leftBox.x + leftBox.width).toBeLessThanOrEqual(centerBox.x + 1)
+      expect(centerBox.x + centerBox.width).toBeLessThanOrEqual(rightBox.x + 1)
+      expect(rightBox.x + rightBox.width).toBeLessThanOrEqual(railBox.x + 1)
+    }
+  }).toPass({ timeout: 5_000 })
+
+  await expect(runButton).toBeInViewport({ ratio: 1 })
+
+  await agentPanel.dockedPanel
+    .getByRole('button', { name: enMessages.agent.minimize })
+    .click()
+
+  await expect(async () => {
+    const restoredBox = await requireBox(agentPanel.dockedPanel)
+    expect(
+      Math.abs(restoredBox.width - widthBeforeMaximize)
+    ).toBeLessThanOrEqual(2)
+    const overflowPx = await workspace.evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    )
+    expect(overflowPx).toBeLessThanOrEqual(1)
+  }).toPass({ timeout: 5_000 })
+
+  await agentPanel.dockedPanel
+    .getByRole('button', { name: enMessages.agent.maximize })
+    .click()
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  await expect(async () => {
+    await expect(agentPanel.dockedPanel).toHaveCSS('position', 'fixed')
+
+    const [
+      workspaceBox,
+      railBox,
+      leftBox,
+      centerBox,
+      rightBox,
+      runButtonBox,
+      agentBox
+    ] = await Promise.all([
+      requireBox(workspace),
+      requireBox(rail),
+      requireBox(leftPanel),
+      requireBox(centerPanel),
+      requireBox(rightPanel),
+      requireBox(runButton),
+      requireBox(agentPanel.dockedPanel)
+    ])
+
+    expect(agentBox.x).toBeGreaterThanOrEqual(-1)
+    expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(1281)
+    expect(workspaceBox.width).toBeGreaterThanOrEqual(1279)
+    expect(leftBox.width).toBeGreaterThanOrEqual(311)
+    expect(rightBox.width).toBeGreaterThanOrEqual(311)
+    expect(centerBox.width).toBeGreaterThanOrEqual(255)
+
+    for (const box of [railBox, leftBox, centerBox, rightBox, runButtonBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(-1)
+      expect(box.x + box.width).toBeLessThanOrEqual(1281)
+    }
+
+    const overflowPx = await workspace.evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    )
+    expect(overflowPx).toBeLessThanOrEqual(1)
+  }).toPass({ timeout: 5_000 })
+
+  await comfyPage.menu.assetsTab.close()
+
+  await expect(async () => {
+    await expect(agentPanel.dockedPanel).not.toHaveCSS('position', 'fixed')
+
+    const [workspaceBox, railBox, centerBox, runButtonBox, agentBox] =
+      await Promise.all([
+        requireBox(workspace),
+        requireBox(rail),
+        requireBox(centerPanel),
+        requireBox(runButton),
+        requireBox(agentPanel.dockedPanel)
+      ])
+
+    const controlsPanel = sidebarLocation === 'left' ? rightPanel : leftPanel
+    const controlsBox = await requireBox(controlsPanel)
+
+    expect(agentBox.width).toBeGreaterThanOrEqual(420)
+    expect(agentBox.width).toBeLessThanOrEqual(656)
+    expect(controlsBox.width).toBeGreaterThanOrEqual(311)
+    expect(centerBox.width).toBeGreaterThanOrEqual(255)
+
+    for (const box of [railBox, controlsBox, centerBox, runButtonBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(workspaceBox.x - 1)
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        workspaceBox.x + workspaceBox.width + 1
+      )
+    }
+
+    const overflowPx = await workspace.evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    )
+    expect(overflowPx).toBeLessThanOrEqual(1)
+  }).toPass({ timeout: 5_000 })
+}
+
 test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
+  test.use({
+    initialSettings: {
+      [TOUR_SEEN_SETTING]: [...ENTRY_PATHS]
+    }
+  })
   test.use({ agentPanelInitiallyOpen: false })
 
   test('T-16 / PM-653 / FE-1298 keeps a single docked panel root and active workflow in app mode', async ({
@@ -125,9 +354,18 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
     await expect.poll(storedOpenState).toBe('true')
   })
 
+  test('keeps app-mode workspace controls unclipped when maximizing the agent with sidebar on the left', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    test.setTimeout(30_000)
+    await assertMaximizedAppModeReservation(agentPanel, comfyPage, 'left')
+  })
+
   test.describe('with sidebar on the right', () => {
     test.use({
       initialSettings: {
+        [TOUR_SEEN_SETTING]: [...ENTRY_PATHS],
         'Comfy.Sidebar.Location': 'right'
       }
     })
@@ -207,6 +445,14 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
         'border-right-width',
         '0px'
       )
+    })
+
+    test('keeps app-mode workspace controls unclipped when maximizing the agent with sidebar on the right', async ({
+      agentPanel,
+      comfyPage
+    }) => {
+      test.setTimeout(30_000)
+      await assertMaximizedAppModeReservation(agentPanel, comfyPage, 'right')
     })
   })
 })
