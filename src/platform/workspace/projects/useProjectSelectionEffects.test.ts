@@ -4,6 +4,7 @@ import type { EffectScope } from 'vue'
 
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
@@ -55,6 +56,23 @@ describe('useProjectSelectionEffects', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
     await nextTick()
 
+    expect(api.reconnectSocket).not.toHaveBeenCalled()
+    expect(useWorkflowStore().syncWorkflows).not.toHaveBeenCalled()
+    expect(useAssetsStore().invalidateAll).not.toHaveBeenCalled()
+    expect(useQueueStore().update).not.toHaveBeenCalled()
+  })
+
+  it('does not reload lists or reconnect the socket when projects are unavailable and no project is selected', async () => {
+    setSelectedProjectId(undefined)
+    vi.spyOn(projectsApi, 'list').mockRejectedValueOnce(
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available')
+    )
+
+    await useProjectsStore().load()
+    useProjectsStore().select('proj-studio')
+    await nextTick()
+
+    expect(useProjectsStore().available).toBe(false)
     expect(api.reconnectSocket).not.toHaveBeenCalled()
     expect(useWorkflowStore().syncWorkflows).not.toHaveBeenCalled()
     expect(useAssetsStore().invalidateAll).not.toHaveBeenCalled()
