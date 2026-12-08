@@ -1416,6 +1416,12 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   starter_prompt_click_id: string | null
   /** Canvas stale cause at dispatch. Null means no stale cause was reported. */
   canvas_stale_cause: AgentSendCanvasStaleCause | null
+  /** Root nodes in the draft the turn request carried, `null` when no draft was sent. */
+  canvas_node_count: number | null
+  /** Root nodes on the live canvas when the targeted bound tab is on screen, else `null`. */
+  canvas_live_node_count: number | null
+  /** A recorded edit left the targeted tab empty since the previous send (agent projections excluded). */
+  canvas_cleared_since_last_send: boolean
 }
 /** Stale causes reported by the Agent follower. */
 export type AgentSendCanvasStaleCause =

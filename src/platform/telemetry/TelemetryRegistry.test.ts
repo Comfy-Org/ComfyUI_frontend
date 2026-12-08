@@ -403,7 +403,10 @@ describe('TelemetryRegistry', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     } satisfies AgentMessageSentMetadata
     const starterPromptClickedMetadata = {
       prompt_id: 'slot_1',

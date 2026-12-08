@@ -70,6 +70,10 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
+import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
@@ -3835,7 +3839,10 @@ describe('AgentPanelRoot attach flow', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
 
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
@@ -14058,7 +14065,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ])
@@ -14141,7 +14151,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ],
         [
@@ -14155,7 +14168,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14732,7 +14748,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'suggestion',
             starter_prompt_id: 'slot_2',
             starter_prompt_click_id: 'client-message-1',
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14783,7 +14802,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14820,7 +14842,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14909,7 +14934,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14971,7 +14999,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -19969,8 +20000,88 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
         expect.objectContaining({
           workflow_id: 'wf-42',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         })
+      )
+    })
+
+    it('reports a draft that carries fewer nodes than the live canvas shows', async () => {
+      const tab = makeTab('wf-42')
+      const bodies = mockMessagesEndpoint('wf-42')
+      await renderAndSend('first message')
+      ws.emit('agent_message_done', { message_id: 'm-1', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+      ws.emit('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: true,
+        seq: 1
+      })
+      Object.assign(tab, {
+        activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
+      })
+      appMock.graph.nodes = [{ id: 1 }, { id: 2 }, { id: 3 }]
+      appMock.isGraphReady = true
+
+      await sendFromComposer('second message')
+
+      expect(bodies[1]).toMatchObject({ draft: { content: { nodes: [] } } })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: null,
+          canvas_node_count: 0,
+          canvas_live_node_count: 3,
+          canvas_cleared_since_last_send: false
+        })
+      )
+    })
+
+    function clearCanvas(source: 'local' | 'agent-remote'): void {
+      withGraphIntentSource(source, () =>
+        emitGraphIntent({ type: 'clear', graphId: 'root', nodeIds: [] })
+      )
+      ws.emit('graphChanged', { nodes: [] })
+    }
+
+    it('does not report a clear that nodes were added back after', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('does not report a clear when an Agent frame removed the last node', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('reports a deliberate clear once, on the next send only', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: true })
+      )
+      ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+
+      await sendFromComposer('third message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
       )
     })
 
@@ -21130,7 +21241,10 @@ describe('AgentPanelRoot workflow binding', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
     expect(screen.getByText('VAEDecode #7')).toBeInTheDocument()
     expect(screen.queryByText(/KSampler/)).not.toBeInTheDocument()
