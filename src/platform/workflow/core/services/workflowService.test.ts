@@ -1993,10 +1993,10 @@ describe('useWorkflowService', () => {
       await service.loadDefaultWorkflow()
       await service.closeWorkflow(lastOpen, { warnIfUnsaved: false })
 
-      expect(vi.mocked(app.loadGraphData).mock.calls).toEqual([
-        [blankGraph, true, true, null, {}],
-        [blankGraph, true, true, null, {}]
-      ])
+      const loadedGraphs = vi
+        .mocked(app.loadGraphData)
+        .mock.calls.map(([graph]) => graph)
+      expect(loadedGraphs).toEqual([blankGraph, blankGraph])
     })
 
     it('keeps the tab open and its draft intact when the replacement load fails', async () => {

@@ -94,8 +94,15 @@ export function initDefaultWorkflow(): Promise<void> {
  * Always free of a document identity, so each caller mints its own.
  */
 export function getDefaultWorkflow(): ComfyWorkflowJSON {
-  if (useSettingStore().get('Comfy.Workflow.DefaultGraph') === 'Empty')
-    return asTemplate(blankGraph)
+  const graphOption = useSettingStore().get('Comfy.Workflow.DefaultGraph')
+  switch (graphOption) {
+    case 'Empty':
+      return asTemplate(blankGraph)
+    case 'Default':
+      break
+    default:
+      graphOption satisfies never
+  }
   return asTemplate(remoteDefaultWorkflow ?? defaultGraph)
 }
 
