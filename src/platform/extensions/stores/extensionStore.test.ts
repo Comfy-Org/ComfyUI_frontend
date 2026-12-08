@@ -99,7 +99,19 @@ describe('extensionStore', () => {
     it.for([
       null,
       { id: 'missing-target', kind: 'hint', text: () => 'broken' },
-      { id: 'missing-callback', kind: 'hint', target: {} }
+      { id: 'missing-callback', kind: 'hint', target: {} },
+      ...[
+        { delimiters: 1 },
+        { delimiters: '' },
+        { minQueryLength: 0 },
+        { minQueryLength: 1.5 }
+      ].map((option) => ({
+        id: 'invalid-completion-option',
+        kind: 'text-completion',
+        target: { nodeType: 'TestNode', widgetName: 'prompt' },
+        suggest: () => [],
+        ...option
+      }))
     ])('isolates malformed JavaScript augmentations: %j', (invalid) => {
       const store = useExtensionStore()
       const setup = vi.fn()
