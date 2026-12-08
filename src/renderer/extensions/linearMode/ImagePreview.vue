@@ -41,7 +41,7 @@ function onImageLoad(event: Event) {
         :src
         :style
         draggable="false"
-        class="pointer-events-none absolute top-0 left-0 max-w-none"
+        class="absolute top-0 left-0 max-w-none"
         @load="onImageLoad"
       />
     </ZoomPane>
