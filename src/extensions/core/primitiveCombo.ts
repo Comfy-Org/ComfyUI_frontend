@@ -171,7 +171,7 @@ function syncPresentation(node: LGraphNode) {
   for (const widget of [valueWidget, ...(valueWidget?.linkedWidgets ?? [])])
     if (widget) widget.hidden = !hasSource && !linked
   const picker = findWidget(node, PICKER)
-  if (picker) picker.hidden = hasSource && linked
+  if (picker) picker.hidden = linked && boundSpec(node) !== undefined
   if (picker && typeof source === 'string' && picker.value !== source)
     picker.value = source
   node.setDirtyCanvas(true, true)

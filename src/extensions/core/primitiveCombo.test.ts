@@ -270,6 +270,19 @@ describe('PrimitiveCombo', () => {
 
     expect(picker.hidden).toBe(false)
   })
+
+  it('keeps its source select visible while linked when the source node is not installed', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph, 'MissingPack.choice')
+    const target = comboTarget(graph, 'scheduler', SCHEDULERS)
+    const picker = node.widgets!.find((w) => w.name === 'options_source')!
+
+    node.connect(0, target, 0)
+
+    expect(picker.hidden).toBe(false)
+    expect(picker.value).toBe('MissingPack.choice')
+  })
 })
 
 describe(bindableComboInputs, () => {
