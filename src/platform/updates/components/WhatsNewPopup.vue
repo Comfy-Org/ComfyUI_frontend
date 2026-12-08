@@ -98,7 +98,6 @@ const delivery = gateWhatsNewDelivery(
 )
 onScopeDispose(delivery.stop)
 
-// Show popup when on latest version, not dismissed, and holding the pushed slot
 const shouldShow = computed(
   () =>
     wantedVersion.value !== null &&

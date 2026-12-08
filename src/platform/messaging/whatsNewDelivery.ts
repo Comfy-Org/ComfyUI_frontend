@@ -57,11 +57,7 @@ function whatsNewMessage(version: string): MessageEnvelope {
   }
 }
 
-/**
- * Lets the What's New popup show only while it holds the pushed slot.
- * A refused attempt (slot held in another tab, or today's budget spent)
- * keeps the popup hidden until the wanted version changes or the page reloads.
- */
+/** Allows the wanted What's New version only while it holds the pushed slot. */
 export function gateWhatsNewDelivery(
   wanted: WatchSource<string | null>,
   deps: WhatsNewDeliveryDeps
