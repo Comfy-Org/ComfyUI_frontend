@@ -7,11 +7,14 @@ const config: KnipConfig = {
     '.': {
       entry: [
         '{build,scripts}/**/*.{js,ts}',
+        '.dependency-cruiser.ts',
         'vitest.matrix.config.mts',
+        'vitest.census.config.mts',
         'src/assets/css/style.css',
         'src/scripts/ui/menu/index.ts',
         'src/types/index.ts',
         'src/storybook/mocks/**/*.ts',
+        'src/platform/queue/testing/**/*.ts',
         'tools/oxlint-plugins/comfyIngestTypes.ts',
         'tools/oxlint-plugins/serverFacts.ts',
         'tools/oxlint-plugins/vitestCleanup.ts'
@@ -76,6 +79,10 @@ const config: KnipConfig = {
     'tools/architecture': {
       project: ['src/**/*.ts']
     },
+    'tools/ci': {
+      entry: ['src/**/*.ts'],
+      project: ['src/**/*.ts']
+    },
     'tools/design-system-audits': {
       project: ['src/**/*.ts']
     },
@@ -117,7 +124,7 @@ const config: KnipConfig = {
     config: ['playwright?(.*).config.ts'],
     entry: ['browser_tests/**/*.@(spec|test).?(c|m)[jt]s?(x)']
   },
-  tags: ['-knipIgnoreUnusedButUsedByCustomNodes', '-knipIgnoreUsedByStackedPR']
+  tags: ['-knipIgnoreUnusedButUsedByCustomNodes']
 }
 
 export default config

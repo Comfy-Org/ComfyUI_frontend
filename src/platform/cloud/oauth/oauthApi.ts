@@ -8,7 +8,7 @@ import {
   zOAuthConsentVerifiedClient
 } from '@comfyorg/ingest-types/zod'
 
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 // All OAuth calls are relative-URL (same-origin) on purpose. useSessionCookie
 // POSTs /api/auth/session through the Vite dev-server proxy (or the production
@@ -57,7 +57,8 @@ const verifiedClientIcons: Partial<
   Record<OAuthConsentVerifiedClient['platform'], string>
 > = {
   chatgpt: 'icon-[comfy--openai]',
-  claude: 'icon-[comfy--anthropic]'
+  claude: 'icon-[comfy--anthropic]',
+  cursor: 'icon-[comfy--cursor]'
 }
 
 export function verifiedClientIcon(

@@ -1,7 +1,10 @@
 <template>
-  <div v-if="shouldShow" class="whats-new-popup-container left-4">
+  <div
+    v-if="shouldShow"
+    class="whats-new-popup-container left-4 max-w-[calc(100%-var(--sidebar-default-connected-width)-2rem)] [&.sidebar-left]:left-[calc(var(--sidebar-default-connected-width)+1rem)]"
+  >
     <div
-      class="whats-new-popup relative flex w-100 max-w-100 flex-col rounded-lg border bg-popover shadow-md"
+      class="whats-new-popup relative flex w-100 max-w-full flex-col rounded-lg border bg-popover shadow-md"
       @click.stop
     >
       <Button
@@ -49,7 +52,7 @@
 
 <script setup lang="ts">
 import { default as DOMPurify } from 'dompurify'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
@@ -64,6 +67,7 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 const { buildDocsUrl } = useExternalLink()
 const releaseStore = useReleaseStore()
 const { t } = useI18n()
+const { isVisible = true } = defineProps<{ isVisible?: boolean }>()
 
 // Define emits
 const emit = defineEmits<{
@@ -80,12 +84,23 @@ const latestRelease = computed<ReleaseNote | null>(() => {
 
 // Show popup when on latest version and not dismissed
 const shouldShow = computed(
-  () => releaseStore.shouldShowPopup && !isDismissed.value
+  () => releaseStore.shouldShowPopup && !isDismissed.value && isVisible
+)
+
+watch(
+  () => (shouldShow.value ? latestRelease.value?.version : undefined),
+  (version) => {
+    if (version) releaseStore.reportSurfaceShown('whats_new_popup', version)
+  },
+  { immediate: true }
 )
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
-  const changelogBaseUrl = buildDocsUrl('/changelog', { includeLocale: true })
+  const changelogBaseUrl = buildDocsUrl('/changelog', {
+    campaign: 'whats_new_popup',
+    includeLocale: true
+  })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
     return `${changelogBaseUrl}#${versionAnchor}`

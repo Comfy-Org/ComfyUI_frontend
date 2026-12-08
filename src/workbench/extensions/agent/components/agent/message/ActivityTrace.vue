@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
@@ -51,6 +52,44 @@ function skillLabel(
   return t('agent.toolOutcomeUnknown', { tool: activeLabel })
 }
 
+/**
+ * The running label with what the CLI reports received: a whole percent once
+ * the size is known and at least 1% has arrived, else the size received so
+ * far, so the row never reads "0%".
+ */
+function downloadProgressLabel(
+  row: Extract<ActivityRow, { kind: 'tool' }>,
+  file: string
+): string {
+  const received = row.downloadBytes
+  if (received === undefined) return t('agent.toolDownloadingModel', { file })
+  const total = row.downloadTotalBytes
+  if (total !== undefined) {
+    const percent = Math.min(
+      100,
+      Number((BigInt(received) * 100n) / BigInt(total))
+    )
+    if (percent >= 1)
+      return t('agent.toolDownloadingModelPercent', { file, percent })
+  }
+  if (received === 0) return t('agent.toolDownloadingModel', { file })
+  return t('agent.toolDownloadingModelBytes', {
+    file,
+    size: formatSize(received)
+  })
+}
+
+function downloadLabel(
+  row: Extract<ActivityRow, { kind: 'tool' }>,
+  file: string
+): string {
+  const activeLabel = t('agent.toolDownloadingModel', { file })
+  if (row.state === 'streaming') return downloadProgressLabel(row, file)
+  if (row.ok === true) return t('agent.toolDownloadedModel', { file })
+  if (row.ok === false) return t('agent.toolFailedDownload', { file })
+  return t('agent.toolOutcomeUnknown', { tool: activeLabel })
+}
+
 function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (!toolUsesOutcomeCopy(row.name)) return toolLabel(row.name, row.state, t)
   const activeLabel = toolLabel(row.name, 'streaming', t)
@@ -60,14 +99,29 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 }
 
 function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+  if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
       tool: toolLabel(row.name, row.state, t)
     })
   if (row.name === 'load_skill' && row.skill) return skillLabel(row, row.skill)
+  if (row.download) return downloadLabel(row, row.download)
   if (row.state === 'streaming' || row.ok === true)
     return toolLabel(row.name, row.state, t)
   return settledToolLabel(row)
+}
+
+function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+  return cn(
+    labelClass(row.state),
+    row.runApprovalBlocked ? 'wrap-break-word' : 'truncate'
+  )
+}
+
+function titleOf(
+  row: Extract<ActivityRow, { kind: 'tool' }>
+): string | undefined {
+  return row.download ? labelOf(row) : undefined
 }
 
 function rowSignature(row: ActivityRow): string {
@@ -76,8 +130,12 @@ function rowSignature(row: ActivityRow): string {
         'tool',
         row.name,
         row.skill,
+        row.download,
+        row.downloadBytes,
+        row.downloadTotalBytes,
         row.state,
         row.ok,
+        row.runApprovalBlocked,
         row.canvasConfirmed,
         row.count
       ])
@@ -120,7 +178,7 @@ function rowSignature(row: ActivityRow): string {
           >
         </div>
         <template v-else>
-          <span :class="cn(labelClass(row.state), 'truncate')">{{
+          <span :class="toolLabelClass(row)" :title="titleOf(row)">{{
             labelOf(row)
           }}</span>
           <span

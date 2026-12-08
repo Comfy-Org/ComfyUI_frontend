@@ -39,6 +39,12 @@
       {{ overdrawnLine }}
     </p>
     <p
+      v-else-if="pendingUsage"
+      :class="cn('m-0 text-sm text-muted-foreground', classes?.note)"
+    >
+      {{ pendingUsage }}
+    </p>
+    <p
       v-if="planCreditNote"
       :class="cn('m-0 text-sm text-muted-foreground', classes?.note)"
       data-testid="billing-credits-plan-note"
@@ -56,7 +62,11 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
 
-import { centsToCredits, formatWholeCredits } from './creditsCardCopy'
+import {
+  centsToCredits,
+  formatWholeCredits,
+  pendingUsageLine
+} from './creditsCardCopy'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
 const { state, planCreditNote, copy, locale, classes } = defineProps<{
@@ -82,4 +92,10 @@ const overdrawnLine = computed(() => {
     ? copy.overdrawn(formatWholeCredits(overdrawn, locale), overdrawn)
     : null
 })
+
+const pendingUsage = computed(() =>
+  state.kind === 'plan'
+    ? pendingUsageLine(state.pendingChargesCents, copy, locale)
+    : undefined
+)
 </script>

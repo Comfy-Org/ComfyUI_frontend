@@ -1,4 +1,7 @@
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  createTimeoutSignal
+} from '@comfyorg/api-client/abortSignal'
 import type { BillingHandoffCreateRequest } from '@comfyorg/ingest-types'
 import {
   zBillingHandoffCreateResponse,
@@ -9,7 +12,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { i18n, t } from '@/i18n'
 import {
@@ -23,7 +26,7 @@ import { localSurface } from '@/platform/billing/localBillingWebEnabled'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { tagPlatformUrl } from '@/platform/workspace/utils/platformLink'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 const ISSUE_TIMEOUT_MS = 15_000
 
@@ -245,7 +248,7 @@ function issueForScope(
     )
   const abandonedOrOverdue = combineAbortSignals([
     signal,
-    AbortSignal.timeout(ISSUE_TIMEOUT_MS)
+    createTimeoutSignal(ISSUE_TIMEOUT_MS)
   ])
   return unlessAbandoned(
     () => issueWithFreshToken(scope, request, abandonedOrOverdue),

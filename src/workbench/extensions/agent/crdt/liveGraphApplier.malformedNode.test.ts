@@ -13,6 +13,7 @@ import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { followedDoc } from './__fixtures__/followedDoc'
@@ -127,6 +128,61 @@ describe('LiveGraphApplier malformed node report', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('creates a node whose combo slot type has an empty option list', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [sinkNode({ name: 'sampler', type: [], link: null })],
+      links: []
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))?.inputs[0]?.type).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it.for<unknown>(['tracked', '4', null])(
+    'projects a node whose stored mode is %o with the default mode, without a report',
+    (mode) => {
+      const { graph, doc, applyCollected } = setup({
+        nodes: [sinkNode({ name: 'image', type: 'IMAGE', link: null })],
+        links: []
+      })
+      nodesMap(doc).get(String(NODE_ID))?.set('mode', mode)
+
+      applyCollected()
+
+      expect(graph.getNodeById(toNodeId(NODE_ID))?.mode).toBe(
+        LGraphEventMode.ALWAYS
+      )
+      expect(reportError).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps the live mode when the document mode stops being a number', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [
+        {
+          ...sinkNode({ name: 'image', type: 'IMAGE', link: null }),
+          mode: LGraphEventMode.BYPASS
+        }
+      ],
+      links: []
+    })
+    applyCollected()
+
+    doc.transact(() => {
+      const node = nodesMap(doc).get(String(NODE_ID))
+      node?.set('mode', 'bypass')
+      node?.set('title', 'renamed')
+    })
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+
+    const live = graph.getNodeById(toNodeId(NODE_ID))
+    expect(live?.mode).toBe(LGraphEventMode.BYPASS)
+    expect(live?.title).toBe('renamed')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it('reports an opaque widget record with a length key instead of configuring from it', () => {
     const { graph, doc, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', type: 'IMAGE', link: null })],
@@ -150,7 +206,6 @@ describe('LiveGraphApplier malformed node report', () => {
     [{ name: 'image', type: undefined }, 'invalid_union undefined'],
     [{ name: 'image', type: null }, 'invalid_union null'],
     [{ name: 'image', type: true }, 'invalid_union boolean'],
-    [{ name: 'image', type: [] }, 'too_small array:0[]'],
     [{ name: 'image', type: {} }, 'invalid_union object:0'],
     [{ name: 'image', type: { name: 'IMAGE' } }, 'invalid_union object:1'],
     [{ name: 'image', type: [0, 0] }, 'invalid_union array:2[number,number]'],
@@ -353,12 +408,12 @@ describe('LiveGraphApplier malformed node report', () => {
     }
 
     reslot({ name: 'image', type: 'IMAGE', link: null }, 'repaired')
-    reslot({ name: 'image', type: [], link: null }, 'broken again')
+    reslot({ name: 'image', type: {}, link: null }, 'broken again')
 
     const calls = vi.mocked(reportError).mock.calls
     expect(calls).toHaveLength(2)
     expect(calls[1]?.[1]).toMatchObject({
-      context: { valueShapes: 'inputs.0.type too_small array:0[]' }
+      context: { valueShapes: 'inputs.0.type invalid_union object:0' }
     })
   })
 })

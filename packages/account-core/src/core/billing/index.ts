@@ -336,14 +336,17 @@ export {
   paymentCopyKeys
 } from './paymentCopy'
 export type {
+  CarriedBalanceCheckoutBinding,
   CreateHostedTopupCheckoutInput,
   CreateInteractiveTopupInput,
   CreateTopupCheckoutInput,
+  CreateTopupPurchaseInput,
   HostedTopupCheckout,
   HostedTopupCheckoutFailure,
   HostedTopupCheckoutResult,
   InteractiveTopupPayment,
   QuoteTopupInput,
+  TopupBalanceAfter,
   TopupCommand,
   TopupCommandOptions,
   TopupDeclined,
@@ -353,6 +356,8 @@ export type {
   TopupInvalidReturnUrl,
   TopupNoPaymentMethod,
   TopupNotAvailable,
+  TopupPurchaseResult,
+  TopupPurchaseState,
   TopupQuote,
   TopupQuoteResult,
   TopupResult,
@@ -362,6 +367,7 @@ export type {
 export {
   INTERACTIVE_TOPUP_ROUTE,
   TOPUP_CHECKOUT_ROUTE,
+  TOPUP_PURCHASES_ROUTE,
   TOPUP_QUOTE_ROUTE,
   TOPUP_ROUTE,
   createTopupCommand

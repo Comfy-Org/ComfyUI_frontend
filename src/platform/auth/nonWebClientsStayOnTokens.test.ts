@@ -13,19 +13,18 @@ import { createSessionTokenMint } from '@comfyorg/account-core/sessionTokenMint'
 import { anonymousApiAuthProvider } from '@comfyorg/api-client/apiAuthProvider'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
 import { installDesktopLoginRedemption } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 import * as distributionTypes from '@/platform/distribution/types'
 import { capturePreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
 import { api } from '@/scripts/api'
 import type { ComfyApp } from '@/scripts/app'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
-import { useAuthStore } from '@/stores/authStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import type { useDialogService } from '@/services/dialogService'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import type { ComfyExtension } from '@/types/comfy'
@@ -248,7 +247,7 @@ const apiCalls = (auth: Record<string, string>): RecordedRequest[] => [
   }
 ]
 
-const API_KEY_GOLDEN: RecordedRequest[] = [
+const apiKeyGolden = (): RecordedRequest[] => [
   FEATURES_BOOTSTRAP,
   {
     method: 'POST',
@@ -305,7 +304,6 @@ describe('clients the web session leaves on tokens', () => {
   afterEach(() => {
     hooks?.stop()
     hooks = undefined
-    remoteConfig.value = {}
   })
 
   it("an API-key identity on cloud keeps today's headers and never touches a session", async () => {
@@ -318,7 +316,7 @@ describe('clients the web session leaves on tokens', () => {
     await sendApiCalls()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(recorder.all).toEqual(API_KEY_GOLDEN)
+    expect(recorder.all).toEqual(apiKeyGolden())
     expectNoSessionTraffic(recorder.all)
   })
 

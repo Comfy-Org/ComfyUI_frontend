@@ -3,13 +3,13 @@ import { clamp } from 'es-toolkit'
 import type { Ref } from 'vue'
 import { computed, onScopeDispose, ref } from 'vue'
 
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   normalizeMarqueeRect,
   selectMarqueeIds
-} from '@/platform/assets/utils/marqueeSelectionUtil'
-import { clipRectToBounds } from '@/utils/mathUtil'
+} from '@comfyorg/assets-core/selection'
 import type { ReadOnlyRectEdges as RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
+import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 const DRAG_THRESHOLD_PX = 4
 const CARD_SELECTOR = '[data-asset-id]'

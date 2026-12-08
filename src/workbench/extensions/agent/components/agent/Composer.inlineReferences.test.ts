@@ -42,7 +42,7 @@ function renderComposer() {
   return { ...view, store, selected, send, editor: screen.getByRole('textbox') }
 }
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 describe('inline node and asset references', () => {
   beforeEach(() => vi.useRealTimers())
 

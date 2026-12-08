@@ -8,7 +8,7 @@ import { computed, createApp, defineComponent, ref } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -333,7 +333,7 @@ vi.mock(import('@/platform/distribution/types'), () => mockDistribution)
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(
   import('@/platform/billing/subscription/composables/useSubscriptionDialog')
@@ -833,6 +833,72 @@ describe('useMembersPanel', () => {
       expect(
         useWorkspaceDialogs().showChangeMemberRoleDialog
       ).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Workspace admin menu item', () => {
+    const adminItem = (
+      panel: Awaited<ReturnType<typeof setup>>,
+      member: WorkspaceMember
+    ) =>
+      panel
+        .memberMenuItems(member)
+        .find(
+          (i) =>
+            typeof i.label === 'string' && i.label.includes('WorkspaceAdmin')
+        )
+
+    it.for([false, undefined])(
+      'is hidden when the member fact is %s',
+      async (fact) => {
+        const panel = await setup()
+        const member = createMember({ canGrantWorkspaceAdmin: fact })
+        expect(adminItem(panel, member)).toBeUndefined()
+        panel.handleSetWorkspaceAdmin(member)
+        expect(
+          useWorkspaceDialogs().showWorkspaceAdminDialog
+        ).not.toHaveBeenCalled()
+      }
+    )
+
+    it('offers Make Workspace admin when the fact is true', async () => {
+      const panel = await setup()
+      const member = createMember({
+        id: 'mem-7',
+        name: 'Jane',
+        canGrantWorkspaceAdmin: true
+      })
+      const item = adminItem(panel, member)
+      expect(item?.label).toBe(
+        'workspacePanel.members.actions.makeWorkspaceAdmin'
+      )
+
+      item?.command?.({ originalEvent: new Event('click'), item })
+      expect(
+        useWorkspaceDialogs().showWorkspaceAdminDialog
+      ).toHaveBeenCalledWith({
+        memberId: 'mem-7',
+        memberName: 'Jane',
+        grant: true
+      })
+    })
+
+    it('offers Remove Workspace admin for an existing admin', async () => {
+      const panel = await setup()
+      const member = createMember({
+        id: 'mem-7',
+        workspaceAdmin: true,
+        canGrantWorkspaceAdmin: true
+      })
+      const item = adminItem(panel, member)
+      expect(item?.label).toBe(
+        'workspacePanel.members.actions.removeWorkspaceAdmin'
+      )
+
+      item?.command?.({ originalEvent: new Event('click'), item })
+      expect(
+        useWorkspaceDialogs().showWorkspaceAdminDialog
+      ).toHaveBeenCalledWith(expect.objectContaining({ grant: false }))
     })
   })
 

@@ -222,7 +222,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     await maskEditor.drawStrokeAndExpectPixels(dialog)
 
-    const undoButton = dialog.locator('button[title="Undo"]')
+    const undoButton = dialog.getByRole('button', { name: 'Undo' })
     await expect(undoButton).toBeVisible()
     await undoButton.click()
 
@@ -234,12 +234,12 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
 
     await maskEditor.drawStrokeAndExpectPixels(dialog)
 
-    const undoButton = dialog.locator('button[title="Undo"]')
+    const undoButton = dialog.getByRole('button', { name: 'Undo' })
     await undoButton.click()
 
     await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(0)
 
-    const redoButton = dialog.locator('button[title="Redo"]')
+    const redoButton = dialog.getByRole('button', { name: 'Redo' })
     await expect(redoButton).toBeVisible()
     await redoButton.click()
 
@@ -294,7 +294,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
     expect(dataBefore).not.toBeNull()
     const pixelsBefore = dataBefore!.nonTransparentPixels
 
-    const invertButton = dialog.getByRole('button', { name: 'Invert' })
+    const invertButton = dialog.getByRole('button', { name: 'Invert Mask' })
     await expect(invertButton).toBeVisible()
     await invertButton.click()
 
@@ -496,14 +496,17 @@ wstest(
       )
     }
 
-    executionHelper.executed('', '1', { images: [{ filename: 'test1.png' }] })
+    const jobId = await executionHelper.run()
+    executionHelper.executed(jobId, '1', {
+      images: [{ filename: 'test1.png' }]
+    })
     await comfyPage.page.evaluate(() => app!.canvas.setDirty(true))
     await expect.poll(getNodeOutput).toBe('test1.png')
 
     await comfyPage.menu.topbar.setVueNodesEnabled(true)
 
     const resolvableFile = { filename: 'example.png', type: 'input' }
-    executionHelper.executed('', '1', { images: [resolvableFile] })
+    executionHelper.executed(jobId, '1', { images: [resolvableFile] })
     await expect.poll(getNodeOutput).toBe('example.png')
 
     const node = await comfyPage.vueNodes.getFixtureByTitle('Preview Image')
