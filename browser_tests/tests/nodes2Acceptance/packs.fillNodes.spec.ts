@@ -11,26 +11,27 @@ import {
   RED,
   addPackNode,
   countColour,
-  dispatchPackEvent,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeScreenRect,
   showEmptyGraphAtZoomOne,
   tetrisPiecePixels,
+  uploadSolidImage,
   widgetState
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   clickButtonWidget,
-  nodeLocalPoint,
   nodeLocalRect
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 import {
   BLACK,
   FOLDER_PANEL_GREY,
-  GRADIENT_BAR_LEFT,
-  GRADIENT_BAR_TOP,
-  gradientStops,
-  gradientBarPoint
+  expectImageAdjusterInputsHidden,
+  folderRowPoint,
+  folderTreeRect,
+  gradientBarPoint,
+  gradientBarRect,
+  gradientStops
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.fillNodes'
 
 for (const renderer of PACK_RENDERERS) {
@@ -48,12 +49,7 @@ for (const renderer of PACK_RENDERERS) {
         comfyPage
       }) => {
         const id = await addPackNode(comfyPage, 'FL_GradGenerator', [200, 160])
-        const bar = await nodeLocalRect(comfyPage, id, [
-          GRADIENT_BAR_LEFT,
-          GRADIENT_BAR_TOP,
-          260,
-          40
-        ])
+        const bar = await gradientBarRect(comfyPage, id)
 
         await expect
           .poll(() => countColour(comfyPage, bar, RED, 60), {
@@ -151,7 +147,7 @@ for (const renderer of PACK_RENDERERS) {
           .toBe(true)
       })
 
-      test('Image Adjuster draws the adjusted image it receives (fl_image_adjuster event)', async ({
+      test('Image Adjuster hides its original inputs', async ({
         comfyPage
       }) => {
         const id = await addPackNode(
@@ -160,24 +156,68 @@ for (const renderer of PACK_RENDERERS) {
           [200, 160],
           [300, 420]
         )
-        const image = await comfyPage.page.evaluate(() => {
-          const canvas = document.createElement('canvas')
-          canvas.width = 128
-          canvas.height = 128
-          const context = canvas.getContext('2d')!
-          context.fillStyle = '#ff0000'
-          context.fillRect(0, 0, 128, 128)
-          return canvas.toDataURL('image/png')
-        })
-        await dispatchPackEvent(comfyPage, 'fl_image_adjuster', { image })
+        await expectImageAdjusterInputsHidden(comfyPage, id)
+      })
+
+      test('Image Adjuster shows its adjusted output as the node preview', async ({
+        comfyPage,
+        comfyFiles
+      }) => {
+        const previewPixels = 10_000
+        const hueRedToGreen = 85
+        const filename = await uploadSolidImage(
+          comfyPage,
+          comfyFiles,
+          'fl_image_adjuster.png',
+          RED,
+          [128, 128]
+        )
+        const loadId = await addPackNode(comfyPage, 'LoadImage', [-200, 160])
+        const id = await addPackNode(
+          comfyPage,
+          'FL_ImageAdjuster',
+          [200, 160],
+          [300, 420]
+        )
+        expect(
+          await countColour(
+            comfyPage,
+            await nodeScreenRect(comfyPage, id),
+            GREEN
+          ),
+          'no green preview before the run'
+        ).toBeLessThan(previewPixels)
+
+        await comfyPage.page.evaluate(
+          async ({ loadId, id, filename, hue }) => {
+            const graph = window.app!.graph
+            const load = graph.getNodeById(loadId)!
+            const adjuster = graph.getNodeById(id)
+            if (!adjuster) throw new Error(`node ${id} is missing`)
+            load.widgets!.find((widget) => widget.name === 'image')!.value =
+              filename
+            adjuster.widgets!.find((widget) => widget.name === 'hue')!.value =
+              hue
+            load.connect(0, adjuster, 0)
+            await window.app!.queuePrompt(0)
+          },
+          { loadId, id, filename, hue: hueRedToGreen }
+        )
 
         await expect
           .poll(
             async () =>
-              countColour(comfyPage, await nodeScreenRect(comfyPage, id), RED),
-            { message: 'adjusted image preview' }
+              countColour(
+                comfyPage,
+                await nodeScreenRect(comfyPage, id),
+                GREEN
+              ),
+            {
+              message: 'the red input shown hue-shifted to green',
+              timeout: 60_000
+            }
           )
-          .toBeGreaterThan(20_000)
+          .toBeGreaterThan(previewPixels)
       })
 
       test('Save Images shows its folder tree and removes the folder picked in it', async ({
@@ -195,7 +235,7 @@ for (const renderer of PACK_RENDERERS) {
         }, id)
         await clickButtonWidget(comfyPage, id, 'Refresh Folder Structure')
         await comfyPage.canvasOps.moveMouseToEmptyArea()
-        const panel = await nodeLocalRect(comfyPage, id, [0, 250, 350, 100])
+        const panel = await folderTreeRect(comfyPage, id)
 
         await expect
           .poll(() => countColour(comfyPage, panel, FOLDER_PANEL_GREY, 3), {
@@ -203,7 +243,7 @@ for (const renderer of PACK_RENDERERS) {
           })
           .toBeGreaterThan(9_000)
 
-        const bbb = await nodeLocalPoint(comfyPage, id, [60, 310])
+        const bbb = await folderRowPoint(comfyPage, id, 2)
         await comfyPage.page.mouse.click(bbb.x, bbb.y)
         await clickButtonWidget(comfyPage, id, 'Remove Selected Folder')
 

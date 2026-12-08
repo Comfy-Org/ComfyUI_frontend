@@ -728,10 +728,12 @@ const PACKS: Requirement[] = [
     group: 'comfyui_fill-nodes',
     text: 'Image Adjuster preview',
     causes: ['NC-01', 'NC-08'],
+    ...patchOnlyInRunA(
+      'fixed by the prepared upstream patch compat/comfyui_fill-nodes/upstream.patch; proved in Run B'
+    ),
     tests: [
-      t(
-        'Image Adjuster draws the adjusted image it receives (fl_image_adjuster event)'
-      )
+      t('Image Adjuster hides its original inputs'),
+      t('Image Adjuster shows its adjusted output as the node preview')
     ]
   },
   {
