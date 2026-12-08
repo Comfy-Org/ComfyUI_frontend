@@ -27,16 +27,29 @@ let startedOnCatalog = false
 let catalogAnswered = false
 let retriesSent = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
+let retryDueAt = 0
 const sourceChanges = shallowRef(0)
 
 function scheduleRetry(retryAfterMs?: number): void {
   clearTimeout(retryTimer)
   if (retriesSent >= MAX_RETRIES_PER_SESSION) return
   const delay = Math.max(RETRY_DELAYS_MS[retriesSent], retryAfterMs ?? 0)
-  retryTimer = setTimeout(
-    () => void retryCatalog().catch(() => scheduleRetry()),
-    delay
-  )
+  startRetryTimer(Date.now() + delay)
+}
+
+function startRetryTimer(dueAt: number): void {
+  clearTimeout(retryTimer)
+  retryDueAt = dueAt
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined
+    void retryCatalog().catch(() => scheduleRetry())
+  }, dueAt - Date.now())
+}
+
+function deferRetry(retryAfterMs: number | undefined): void {
+  if (!retryTimer || retryAfterMs === undefined) return
+  const dueAt = Date.now() + retryAfterMs
+  if (dueAt > retryDueAt) startRetryTimer(dueAt)
 }
 
 async function retryCatalog(): Promise<void> {
@@ -97,6 +110,8 @@ export function useCatalogTemplateSource() {
       })
       catalogAnswered = false
       scheduleRetry(failure.retryAfterMs)
+    } else {
+      deferRetry(failure.retryAfterMs)
     }
     sessionSource = 'static'
     sourceChanges.value += 1

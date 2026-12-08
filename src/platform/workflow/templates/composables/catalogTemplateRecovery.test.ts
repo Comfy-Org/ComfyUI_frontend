@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { PostHog } from 'posthog-js'
 
@@ -105,6 +113,10 @@ describe('catalog templates recovery after a fallback', () => {
         String(input).includes('/api/v1/catalog/templates')
       )
   }
+
+  beforeAll(async () => {
+    await import('./useTemplateQuery')
+  })
 
   beforeEach(() => {
     mocks.flagOn = true
