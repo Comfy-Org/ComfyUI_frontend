@@ -423,7 +423,8 @@ function itemRow(item: Item, screenshots: ReadonlyMap<string, Screenshots>) {
 function categoryHtml(
   totals: TestTotals,
   items: Item[],
-  screenshots: ReadonlyMap<string, Screenshots>
+  screenshots: ReadonlyMap<string, Screenshots>,
+  unreliable?: string
 ) {
   const blocking = items.filter((item) => item.blocks).length
   const rows = items
@@ -441,9 +442,16 @@ function categoryHtml(
 ${rows}
 </table>`
     : '<p>Every test in this category passes.</p>'
+  if (unreliable)
+    return `<h2>${escapeHtml(totals.category)}: not counted</h2>
+<p class="unreliable"><b>Unreliable this run, not counted in any total or in the verdict.</b> ${escapeHtml(unreliable)} The results below are for reference only.</p>
+${table}`
   return `<h2>${escapeHtml(totals.category)}: ${totals.pass} of ${totals.total} pass, ${blocking} blocking</h2>
 ${table}`
 }
+
+const notCountedRow = (category: string) =>
+  `<tr class="not-counted"><td>${escapeHtml(category)}</td><td colspan="5">Not counted: unreliable this run</td></tr>`
 
 const totalsRow = (totals: TestTotals) =>
   `<tr><td>${escapeHtml(totals.category)}</td><td>${totals.total}</td><td class="pass">${totals.pass}</td><td class="fail">${totals.fail}</td><td>${totals.noResult}</td><td>${totals.skip}</td></tr>`
@@ -455,14 +463,20 @@ export function renderAcceptance(
   baseline: readonly BaselineEntry[],
   builds: string[],
   generatedAt: string,
-  imageSource: (path: string) => string = (path) => path
+  imageSource: (path: string) => string = (path) => path,
+  unreliable: ReadonlyMap<string, string> = new Map()
 ) {
-  const items = acceptanceItems(sections, triaged, baseline)
+  const items = acceptanceItems(sections, triaged, baseline).map((item) =>
+    unreliable.has(item.category) ? { ...item, blocks: false } : item
+  )
   const blocking = items.filter((item) => item.blocks)
   const blockingWithoutShould = blocking.filter(
     (item) => item.priority !== 'SHOULD' || item.category === PACKS
   )
-  const totals = allTotals(sections, items)
+  const allCategories = allTotals(sections, items)
+  const totals = allCategories.filter(
+    (entry) => !unreliable.has(entry.category)
+  )
   const shown = new Set(
     items
       .filter((item) => item.outcome !== 'PASS' && item.outcome !== 'SKIP')
@@ -503,6 +517,8 @@ td.pass, .pass { color: #080; font-weight: bold; white-space: nowrap; }
 td.fail, .fail { color: #c00; font-weight: bold; white-space: nowrap; }
 td.skip { color: #777; font-weight: bold; white-space: nowrap; }
 tr.failing td { background: #fdecec; }
+tr.not-counted td { color: #777; }
+p.unreliable { background: #fff4d6; border: 1px solid #e0b84a; padding: 8px; }
 tr.overall td { font-weight: bold; }
 .pair { display: inline-block; margin: 4px 16px 0 0; vertical-align: top; }
 figure { display: inline-block; margin: 4px 8px 0 0; }
@@ -517,16 +533,17 @@ figcaption { font-size: 10pt; color: #555; }
 <h2>Summary of all tests</h2>
 <table>
 <tr><th>Category</th><th>Tests</th><th>Pass</th><th>Fail</th><th>No result</th><th>Skip</th></tr>
-${totals.map(totalsRow).join('\n')}
+${allCategories.map((entry) => (unreliable.has(entry.category) ? notCountedRow(entry.category) : totalsRow(entry))).join('\n')}
 <tr class="overall">${totalsRow(overall).slice(4)}
 </table>
 <p>The categories are those of the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
 ${issuesHtml(items)}
 ${CATEGORY_ORDER.map((category) =>
   categoryHtml(
-    totals.find((entry) => entry.category === category)!,
+    allCategories.find((entry) => entry.category === category)!,
     items.filter((item) => item.category === category),
-    screenshots
+    screenshots,
+    unreliable.get(category)
   )
 ).join('\n')}
 </body>

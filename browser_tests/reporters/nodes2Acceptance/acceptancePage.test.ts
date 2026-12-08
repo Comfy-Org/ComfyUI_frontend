@@ -254,4 +254,27 @@ describe('renderAcceptance', () => {
     expect(html).toMatch(/<tr id="NC-03" class="">[\s\S]*?PASS/)
     expect(html).toContain('Cause: <a href="#NC-01">NC-01</a>')
   })
+
+  it('leaves a category marked unreliable out of the totals and the verdict, and says why', () => {
+    const html = renderAcceptance(
+      [
+        section('Performance', [row('fail', { text: 'pan', priority: 'MUST' })])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now',
+      (path) => path,
+      new Map([
+        ['Performance comparable to Litegraph', 'The machine was under load.']
+      ])
+    )
+
+    expect(html).toContain(
+      '<h1>Nodes 2.0 acceptance: <span class="pass">PASS</span>'
+    )
+    expect(html).toContain('Not counted: unreliable this run')
+    expect(html).toContain('The machine was under load.')
+    expect(html).toMatch(/<tr class="overall"><td>All tests<\/td><td>0<\/td>/)
+  })
 })
