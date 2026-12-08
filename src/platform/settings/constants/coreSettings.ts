@@ -687,7 +687,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     id: 'Comfy.Workflow.DefaultGraph',
     name: 'Graph loaded when no workflow is open',
     type: 'combo',
-    options: ['Default', 'Empty'],
+    options: ['Default', 'Empty', 'Stable Diffusion 1.5', 'Z-Image Turbo'],
     defaultValue: 'Default'
   },
   {
