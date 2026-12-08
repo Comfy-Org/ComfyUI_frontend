@@ -61,10 +61,7 @@ function cancelOnProjectChange(
     })
 }
 
-/**
- * `inSelectedProject: false` sends the request in the default project and does
- * not cancel it when the selected project changes.
- */
+/** `inSelectedProject: false` acts in the default project and ignores selection changes. */
 export async function requestAuth({ inSelectedProject = true } = {}) {
   const project = inSelectedProject ? currentProjectScope() : undefined
   const headers = project ? { 'X-Comfy-Project-ID': project.projectId } : {}

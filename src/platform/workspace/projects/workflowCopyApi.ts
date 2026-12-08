@@ -11,16 +11,11 @@ import {
 } from '@/platform/remote/ingest/ingestApi'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 
-// Sidebar files live in the default project, and a copy must not be dropped
-// if the selected project changes while it is in flight.
 const defaultProjectAuth = () => requestAuth({ inSelectedProject: false })
 
 const PAGE = 100
 
-/**
- * The server row a saved sidebar file is mirrored into: the caller's own
- * workflow whose name is the file's path under `workflows/` without `.json`.
- */
+/** The name of the server workflow a saved sidebar file is mirrored into. */
 export function mirrorNameOf(sidebarKey: string): string | undefined {
   if (!sidebarKey.endsWith('.json')) return undefined
   const name = sidebarKey.slice(0, -'.json'.length)
@@ -33,7 +28,6 @@ export const workflowCopyApi = {
     const auth = await defaultProjectAuth()
     const exact: WorkflowResponse[] = []
     try {
-      // `name` is a substring filter, so page until the list ends.
       for (let offset = 0; ; offset += PAGE) {
         const response = await ingestApiClient.get<WorkflowListResponse>(
           ingestApiUrl('/workflows'),

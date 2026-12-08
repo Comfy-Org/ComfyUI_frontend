@@ -128,7 +128,6 @@ async function copy() {
     })
     if (!disposed) close()
   } catch (cause) {
-    // A refusal (4xx) is the server's answer, not a fault.
     const refused =
       cause instanceof WorkspaceApiError &&
       cause.status !== undefined &&

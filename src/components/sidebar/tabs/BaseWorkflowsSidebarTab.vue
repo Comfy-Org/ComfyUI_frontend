@@ -328,7 +328,6 @@ const { showCopyToProjectDialog } = useProjectDialogs()
 
 function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
   if (!isCloud || !projectsStore.available) return undefined
-  // The copy is the last saved version, so unsaved edits would be left out.
   if (workflow.isTemporary || !workflow.isPersisted || workflow.isModified)
     return undefined
   const mirrorName = mirrorNameOf(workflow.key)
