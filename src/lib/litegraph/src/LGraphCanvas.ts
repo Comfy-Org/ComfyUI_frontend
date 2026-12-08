@@ -3702,8 +3702,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         : undefined
     )
 
+    const isCanvasLinkDrag =
+      isSubgraphIOLink || (linkConnector.isConnecting && pointer.isDown)
     const node =
-      LiteGraph.vueNodesMode && !isSubgraphIOLink
+      LiteGraph.vueNodesMode && !isCanvasLinkDrag
         ? null
         : hoveredBadge !== undefined
           ? nodeAtPoint

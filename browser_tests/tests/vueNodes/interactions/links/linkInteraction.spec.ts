@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
@@ -1269,6 +1270,125 @@ test(
         y: 300
       })
     })
+  }
+)
+
+test.describe(
+  'Vue Node canvas-started link drag',
+  { tag: '@vue-nodes' },
+  () => {
+    test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test.beforeEach(async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('vueNodes/simple-triple')
+      await fitToViewInstant(comfyPage)
+    })
+
+    const dragSources = [
+      {
+        source: 'link segment',
+        grabPoint: (linkId: LinkId) => {
+          const link = window.app!.graph.getLink(linkId)!
+          return [link._pos[0], link._pos[1]] satisfies [number, number]
+        }
+      },
+      {
+        source: 'reroute',
+        grabPoint: (linkId: LinkId) => {
+          const graph = window.app!.graph
+          const link = graph.getLink(linkId)!
+          const reroute = graph.createReroute(
+            [link._pos[0], link._pos[1]],
+            link
+          )!
+          return [reroute.pos[0], reroute.pos[1]] satisfies [number, number]
+        }
+      }
+    ]
+
+    for (const { source, grabPoint } of dragSources) {
+      test(`shift-dragging a ${source} snaps to a free compatible input`, async ({
+        comfyPage,
+        comfyMouse
+      }) => {
+        const clipNode =
+          await comfyPage.nodeOps.getNodeRefByType('CLIPTextEncode')
+        const samplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
+        const positiveInput = await samplerNode.getInputByName('positive')
+        const negativeInput = await samplerNode.getInputByName('negative')
+        await connectSlots(
+          comfyPage.page,
+          { nodeId: clipNode.id, index: 0 },
+          { nodeId: samplerNode.id, index: positiveInput.index },
+          () => comfyPage.nextFrame()
+        )
+        const positiveLink = await getInputLinkDetails(
+          comfyPage.page,
+          samplerNode.id,
+          positiveInput.index
+        )
+        expect(positiveLink, 'CLIP should feed positive').not.toBeNull()
+
+        const grabCanvasPoint = await comfyPage.page.evaluate(
+          grabPoint,
+          positiveLink!.id
+        )
+        await comfyPage.nextFrame()
+        const grab =
+          await comfyPage.canvasOps.canvasPosToClientPos(grabCanvasPoint)
+        const negativeCenter = await getSlotCenter(
+          comfyPage.page,
+          samplerNode.id,
+          negativeInput.index,
+          true
+        )
+        const samplerCenter = await getCenter(
+          vueNodeOf(comfyPage, samplerNode.id)
+        )
+
+        await comfyMouse.move(grab)
+        await comfyPage.page.keyboard.down('Shift')
+        try {
+          await comfyMouse.drag(samplerCenter)
+
+          await expect
+            .poll(
+              () =>
+                comfyPage.page.evaluate(({ x, y }) => {
+                  const pos = window.app!.canvas._highlight_pos
+                  if (!pos) return Infinity
+                  const [hx, hy] = window.app!.canvasPosToClientPos(pos)
+                  return Math.hypot(hx - x, hy - y)
+                }, negativeCenter),
+              { message: 'the dragged link should snap to the negative input' }
+            )
+            .toBeLessThan(3)
+
+          await comfyMouse.drop()
+        } finally {
+          await comfyPage.page.keyboard.up('Shift').catch(() => {})
+        }
+
+        await expect
+          .poll(() =>
+            getInputLinkDetails(
+              comfyPage.page,
+              samplerNode.id,
+              negativeInput.index
+            )
+          )
+          .toMatchObject({ originId: clipNode.id, originSlot: 0 })
+        await expect
+          .poll(() =>
+            getInputLinkDetails(
+              comfyPage.page,
+              samplerNode.id,
+              positiveInput.index
+            )
+          )
+          .toMatchObject({ id: positiveLink!.id })
+      })
+    }
   }
 )
 
