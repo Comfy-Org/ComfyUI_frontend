@@ -83,6 +83,7 @@ export interface WorkflowChangeTracker {
   restore(): void
   updateModified(previousState?: ComfyWorkflowJSON): void
   captureCanvasState(): void
+  squashState(): Promise<void>
   markModified(): void
   beginPreview(interrupt: () => void, rollback?: () => void): () => void
   checkState(): void
