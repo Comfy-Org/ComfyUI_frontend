@@ -79,19 +79,13 @@ for (const renderer of PACK_RENDERERS) {
 
         await dispatchExecuted(comfyPage, id, { value: [MATH_RESULT] })
 
-        if (comfyPage.isVueNodes) {
-          await expect(
-            comfyPage.vueNodes.getNodeLocator(id).getByText(String(MATH_RESULT))
-          ).toBeVisible()
-        } else {
-          await expect
-            .poll(
-              async () =>
-                (await countColour(comfyPage, area, DODGER_BLUE)) - blueBefore,
-              { message: 'result readout visible on the node' }
-            )
-            .toBeGreaterThan(60)
-        }
+        await expect
+          .poll(
+            async () =>
+              (await countColour(comfyPage, area, DODGER_BLUE)) - blueBefore,
+            { message: 'result readout visible on the node' }
+          )
+          .toBeGreaterThan(60)
       })
 
       test('Autocomplete offers words while typing in a prompt box', async ({

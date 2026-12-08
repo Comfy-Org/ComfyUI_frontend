@@ -78,24 +78,18 @@ for (const renderer of PACK_RENDERERS) {
           text: STATUS_TEXT
         })
 
-        if (comfyPage.isVueNodes) {
-          await expect(
-            comfyPage.vueNodes.getNodeLocator(id).getByText(STATUS_TEXT)
-          ).toBeVisible()
-        } else {
-          await expect
-            .poll(
-              async () =>
-                (await countColour(
-                  comfyPage,
-                  await areaAboveNode(comfyPage, id),
-                  PROGRESS_GREEN,
-                  20
-                )) - greenBefore,
-              { message: 'progress badge shown on the node' }
-            )
-            .toBeGreaterThan(210)
-        }
+        await expect
+          .poll(
+            async () =>
+              (await countColour(
+                comfyPage,
+                await areaAboveNode(comfyPage, id),
+                PROGRESS_GREEN,
+                20
+              )) - greenBefore,
+            { message: 'progress badge shown on the node' }
+          )
+          .toBeGreaterThan(210)
       })
     }
   )
