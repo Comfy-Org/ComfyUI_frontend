@@ -449,6 +449,10 @@ function routedWidgetOperation(
   }
 }
 
+function isInteriorRoute(route: string[]): route is [string, ...string[]] {
+  return route.length > 0
+}
+
 function withoutCancelledAdd<Op extends PendingOp>(
   pending: Op[],
   nodeId: NodeId
@@ -992,10 +996,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     nodeId: WireNodeId,
     removedLinks: readonly WireNodeId[]
   ): GraphOperation {
-    const [head, ...rest] = route
     return {
       op: 'delete_node',
-      ...(head === undefined ? {} : { path: [head, ...rest] }),
+      ...(isInteriorRoute(route) ? { path: route } : {}),
       node_id: nodeId,
       removed_links: [...removedLinks]
     }
