@@ -432,30 +432,27 @@ export function useFeatureFlags() {
     get assetManagementEnabled(): boolean {
       return (
         this.assetsEnabled &&
-        resolveFlag(
+        resolveStrictBooleanFlag(
           ServerFeatureFlag.ASSET_MANAGEMENT,
-          remoteConfig().asset_management,
-          false
+          remoteConfig().asset_management
         )
       )
     },
     get assetFoldersEnabled(): boolean {
       return (
         this.assetManagementEnabled &&
-        resolveFlag(
+        resolveStrictBooleanFlag(
           ServerFeatureFlag.ASSET_FOLDERS,
-          remoteConfig().asset_folders,
-          false
+          remoteConfig().asset_folders
         )
       )
     },
     get assetSearchEnabled(): boolean {
       return (
         this.assetManagementEnabled &&
-        resolveFlag(
+        resolveStrictBooleanFlag(
           ServerFeatureFlag.ASSET_SEARCH,
-          remoteConfig().asset_search,
-          false
+          remoteConfig().asset_search
         )
       )
     },
