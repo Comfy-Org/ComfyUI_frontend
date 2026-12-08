@@ -31,6 +31,7 @@
     </div>
 
     <div
+      ref="scroller"
       class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
       tabindex="0"
       role="group"
@@ -50,8 +51,8 @@
           :aria-label="$t('assetDetails.fileFacts')"
         >
           <li
-            v-for="fact in facts"
-            :key="fact"
+            v-for="(fact, at) in facts"
+            :key="at"
             class="flex h-6 items-center rounded-md bg-white/6 px-2 text-xs font-normal"
           >
             {{ fact }}
@@ -114,7 +115,7 @@ import {
   getAssetMetadataDimensions,
   getAssetSubfolder,
   getAssetType,
-  getOutputSubfolder
+  INPUT_TAG
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -122,7 +123,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
@@ -183,6 +184,12 @@ function formatClock(seconds: number) {
   const clock = `${hours > 0 ? padded(minutes) : minutes}:${padded(total % 60)}`
   return hours > 0 ? `${hours}:${clock}` : clock
 }
+
+const scroller = useTemplateRef<HTMLElement>('scroller')
+watch(
+  () => asset.id,
+  () => scroller.value?.scrollTo({ top: 0 })
+)
 
 const kind = computed(() => resolveAssetViewer(asset))
 
@@ -269,9 +276,13 @@ const rows = computed(() => {
 const savedIn = computed(() => {
   if (isCloud) return undefined
   const temp = isGeneratedTempOutput(asset)
-  const imported = !temp && getAssetType(asset) === 'input'
+  const imported =
+    !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
   const root = temp ? 'temp' : imported ? 'input' : 'output'
-  const subfolder = getAssetSubfolder(asset) || getOutputSubfolder(asset)
+  const loaderPath = asset.loader_path ?? ''
+  const subfolder =
+    getAssetSubfolder(asset) ||
+    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
   return {
     folder: subfolder ? `${root}/${subfolder}` : root,
     source: t(
