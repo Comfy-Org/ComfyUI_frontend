@@ -25,6 +25,7 @@ import {
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
 import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
+import { yieldToBrowser } from '@/utils/yieldToBrowser'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -385,17 +386,6 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
 }
 
 const REGISTRATIONS_PER_YIELD = 50
-
-function yieldToBrowser(): Promise<void> {
-  return new Promise((resolve) => {
-    const { port1, port2 } = new MessageChannel()
-    port1.onmessage = () => {
-      port1.close()
-      resolve()
-    }
-    port2.postMessage(null)
-  })
-}
 
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
