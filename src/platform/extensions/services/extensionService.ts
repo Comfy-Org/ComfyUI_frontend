@@ -384,8 +384,11 @@ export const useExtensionService = () => {
           method,
           () => fn.call(ext, ...argsWithApp(method, args, app))
         )
+        const normalized = isPromiseLike(result)
+          ? Promise.resolve(result)
+          : result
         called.push(ext)
-        pending.push(isPromiseLike(result) ? Promise.resolve(result) : result)
+        pending.push(normalized)
       } catch (error) {
         logError(ext, error)
       }
@@ -393,12 +396,14 @@ export const useExtensionService = () => {
     try {
       return await Promise.all(pending)
     } catch {
-      const outcomes = await Promise.allSettled(pending)
-      return outcomes.map((outcome, index) => {
-        if (outcome.status === 'fulfilled') return outcome.value
-        logError(called[index], outcome.reason)
-        return undefined
-      })
+      return await Promise.all(
+        pending.map((result, index) =>
+          Promise.resolve(result).catch((error) => {
+            logError(called[index], error)
+            return undefined
+          })
+        )
+      )
     } finally {
       graphLoadDispatch?.endDispatch()
     }

@@ -508,6 +508,55 @@ describe('invokeExtensionsAsync', () => {
     expect(then).toHaveBeenCalledOnce()
   })
 
+  it('logs a rejection while another hook is still pending', async () => {
+    let release = noop
+    register(
+      {
+        name: 'slow',
+        [HOOK]: () =>
+          new Promise<void>((resolve) => {
+            release = resolve
+          })
+      },
+      { name: 'first-reject', [HOOK]: () => Promise.reject(new Error('one')) },
+      { name: 'second-reject', [HOOK]: () => Promise.reject(new Error('two')) }
+    )
+
+    const results = invoke()
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalledTimes(2))
+    release()
+
+    expect(await results).toEqual([undefined, undefined, undefined])
+    expect(
+      vi.mocked(console.error).mock.calls.map(([message]) => message)
+    ).toEqual([
+      `Error calling extension 'first-reject' method '${HOOK}'`,
+      `Error calling extension 'second-reject' method '${HOOK}'`
+    ])
+  })
+
+  it('blames the rejecting hook after a hook whose then getter throws', async () => {
+    const throwingThen = {}
+    Object.defineProperty(throwingThen, 'then', {
+      get() {
+        throw new Error('then getter')
+      }
+    })
+    register(
+      { name: 'bad-then', [HOOK]: () => throwingThen },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    await invoke()
+
+    expect(
+      vi.mocked(console.error).mock.calls.map(([message]) => message)
+    ).toEqual([
+      `Error calling extension 'bad-then' method '${HOOK}'`,
+      `Error calling extension 'async-reject' method '${HOOK}'`
+    ])
+  })
+
   it('isolates a throwing getter', async () => {
     const after = vi.fn()
     const getterExt: TestExtension = { name: 'getter' }

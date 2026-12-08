@@ -7812,7 +7812,12 @@ describe('ComfyApp', () => {
         registered.push(nodeId)
       })
       const progressWhenTaskRan = new Promise<number>((resolve) => {
-        setTimeout(() => resolve(registered.length), 0)
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () => {
+          port1.close()
+          resolve(registered.length)
+        }
+        port2.postMessage(null)
       })
 
       await app.registerNodesFromDefs(nodeDefs(1000))
