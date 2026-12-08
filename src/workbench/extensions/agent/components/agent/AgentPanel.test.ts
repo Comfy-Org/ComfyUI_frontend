@@ -443,13 +443,14 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await recent.findByRole('alert')).toHaveTextContent(
       i18n.global.t('agent.historyOpenFailed')
     )
     expect(screen.getByRole('heading', { name: 'Chat history' })).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
 
     await waitFor(() =>
       expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
@@ -465,8 +466,9 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
+    expect(await recent.findByRole('alert')).toHaveTextContent(
       i18n.global.t('agent.historyOpenFailed')
     )
 
@@ -502,15 +504,16 @@ describe('AgentPanel', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
-      await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
-      expect(screen.getByRole('button', { name: 'First chat' })).toBeDisabled()
-      await userEvent.click(screen.getByRole('button', { name: 'Second chat' }))
+      const recent = within(screen.getByRole('region', { name: 'Recent' }))
+      await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
+      expect(recent.getByRole('button', { name: 'First chat' })).toBeDisabled()
+      await userEvent.click(recent.getByRole('button', { name: 'Second chat' }))
       finishFirst(result)
       await first
       await nextTick()
 
       expect(
-        screen.getByRole('button', { name: 'Second chat' })
+        recent.getByRole('button', { name: 'Second chat' })
       ).toHaveAttribute('aria-busy', 'true')
       expect(screen.queryByRole('alert')).toBeNull()
       expect(
@@ -541,7 +544,8 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
     expect(isCurrent()).toBe(true)
     await userEvent.click(
       screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
@@ -573,7 +577,8 @@ describe('AgentPanel', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Show chat history' })
       )
-      await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+      const recent = within(screen.getByRole('region', { name: 'Recent' }))
+      await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
       await userEvent.click(
         screen.getByRole('button', { name: 'Back to previous chat' })
       )
@@ -602,9 +607,10 @@ describe('AgentPanel', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Show chat history' })
     )
-    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    const recent = within(screen.getByRole('region', { name: 'Recent' }))
+    await userEvent.click(recent.getByRole('button', { name: 'First chat' }))
     await userEvent.click(
-      screen.getAllByRole('button', {
+      recent.getAllByRole('button', {
         name: i18n.global.t('agent.chatOptions')
       })[2]
     )

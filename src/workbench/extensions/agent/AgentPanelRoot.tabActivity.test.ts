@@ -1875,6 +1875,12 @@ describe('AgentPanelRoot tab activity across chats', () => {
     const scratchHeader = workflows.getByRole('button', {
       name: 'Scratch Draft'
     })
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
+
+    await userEvent.click(scratchHeader)
     expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
     expect(workflows.queryByRole('button', { name: 'Scratch chat' })).toBeNull()
 
@@ -1936,14 +1942,22 @@ describe('AgentPanelRoot tab activity across chats', () => {
     const scratchHeader = workflows.getByRole('button', {
       name: 'Scratch Draft'
     })
-    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
     expect(
       workflows.queryByRole('button', {
         name: i18n.global.t('agent.historyUntitledWorkflow')
       })
     ).toBeNull()
+    expect(
+      workflows.getByRole('button', { name: 'Scratch chat' })
+    ).toBeVisible()
 
     await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
+    expect(workflows.queryByRole('button', { name: 'Scratch chat' })).toBeNull()
+
+    await userEvent.click(scratchHeader)
+    expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
     expect(
       workflows.getByRole('button', { name: 'Scratch chat' })
     ).toBeVisible()

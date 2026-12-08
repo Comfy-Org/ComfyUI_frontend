@@ -214,24 +214,41 @@ class GroupedChatHistoryHarness {
       .replace('{index}', String(index))
   }
 
-  async expectCollapsedWorkflowGroupContainsOnly(
+  async workflowGroupContent(groupName: string): Promise<Locator> {
+    const header = this.workflowHeader(groupName)
+    await expect(header).toHaveAttribute('aria-controls', /.+/)
+    const controlsId = await header.getAttribute('aria-controls')
+    return this.panel.historyWorkflowsRegion.locator(`[id="${controlsId}"]`)
+  }
+
+  async expectExpandedWorkflowGroupContainsOnly(
     groupName: string,
     expectedTitle: string,
     absentTitles: readonly string[]
   ): Promise<void> {
     const header = this.workflowHeader(groupName)
     await expect(header).toBeVisible()
-    await expect(header).toHaveAttribute('aria-expanded', 'false')
-
-    await header.click()
     await expect(header).toHaveAttribute('aria-expanded', 'true')
-    await expect(this.workflowChatButton(expectedTitle)).toBeVisible()
+
+    const content = await this.workflowGroupContent(groupName)
+    await expect(
+      content.getByRole('button', { name: expectedTitle, exact: true })
+    ).toBeVisible()
     for (const absentTitle of absentTitles) {
-      await expect(this.workflowChatButton(absentTitle)).toHaveCount(0)
+      await expect(
+        content.getByRole('button', { name: absentTitle, exact: true })
+      ).toHaveCount(0)
     }
 
     await header.click()
     await expect(header).toHaveAttribute('aria-expanded', 'false')
+    await expect(content).toHaveCount(0)
+
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'true')
+    await expect(
+      content.getByRole('button', { name: expectedTitle, exact: true })
+    ).toBeVisible()
   }
 
   async startChatInActiveWorkflow(prompt: string): Promise<string> {

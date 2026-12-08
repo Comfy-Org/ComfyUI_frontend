@@ -50,12 +50,11 @@ test.describe(
       const workflowsRegion = panel.getByRole('region', {
         name: enMessages.agent.workflows
       })
-      await workflowsRegion
-        .getByRole('button', {
-          name: enMessages.agent.historyUntitledWorkflow,
-          exact: true
-        })
-        .click()
+      const untitledHeader = workflowsRegion.getByRole('button', {
+        name: enMessages.agent.historyUntitledWorkflow,
+        exact: true
+      })
+      await expect(untitledHeader).toHaveAttribute('aria-expanded', 'true')
 
       const workflowChatButtons = workflowsRegion.getByRole('button', {
         name: /^Chat \d+$/
@@ -70,6 +69,10 @@ test.describe(
       })
       await twentyFirstChat.scrollIntoViewIfNeeded()
       await expect(twentyFirstChat).toBeVisible()
+
+      await untitledHeader.click()
+      await expect(untitledHeader).toHaveAttribute('aria-expanded', 'false')
+      await expect(workflowChatButtons).toHaveCount(0)
     })
   }
 )

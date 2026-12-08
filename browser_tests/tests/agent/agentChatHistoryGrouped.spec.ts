@@ -54,7 +54,7 @@ test.describe(
         )
       })
 
-      await test.step('Workflows orders current open workflow first, other open workflows expanded, and closed workflows collapsed', async () => {
+      await test.step('Workflows orders current open workflow first and expands all open and closed workflow groups by default', async () => {
         const groupHeaders =
           groupedHistory.panel.historyWorkflowsRegion.locator(
             'button[aria-expanded][aria-controls]'
@@ -80,29 +80,33 @@ test.describe(
           groupedHistory.workflowHeader(
             GROUPED_HISTORY_WORKFLOWS.controlnet.name
           )
-        ).toHaveAttribute('aria-expanded', 'false')
+        ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           groupedHistory.workflowHeader(
             enMessages.agent.historyUntitledWorkflow
           )
-        ).toHaveAttribute('aria-expanded', 'false')
+        ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           groupedHistory.workflowChatButton(
             GROUPED_HISTORY_THREADS.controlnetRecent.title
           )
-        ).toHaveCount(0)
+        ).toBeVisible()
       })
 
-      await test.step('expanding a closed workflow reveals its chats and clicking one reopens the workflow tab', async () => {
+      await test.step('clicking a workflow header collapses and re-expands its chats and clicking a closed workflow chat reopens the tab', async () => {
         const controlnetHeader = groupedHistory.workflowHeader(
           GROUPED_HISTORY_WORKFLOWS.controlnet.name
         )
-        await controlnetHeader.click()
-        await expect(controlnetHeader).toHaveAttribute('aria-expanded', 'true')
-
         const closedChat = groupedHistory.workflowChatButton(
           GROUPED_HISTORY_THREADS.controlnetRecent.title
         )
+
+        await controlnetHeader.click()
+        await expect(controlnetHeader).toHaveAttribute('aria-expanded', 'false')
+        await expect(closedChat).toHaveCount(0)
+
+        await controlnetHeader.click()
+        await expect(controlnetHeader).toHaveAttribute('aria-expanded', 'true')
         await expect(closedChat).toBeVisible()
         await closedChat.click()
 
@@ -214,30 +218,19 @@ test.describe(
           enMessages.agent.historyUntitledWorkflow
         )
         await expect(scratchHeader).toBeVisible()
-        await expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
-        await expect(untitledHeader).toHaveAttribute('aria-expanded', 'false')
-        await expect(
-          groupedHistory.workflowChatButton(scratchPrompt)
-        ).toHaveCount(0)
-
-        await scratchHeader.click()
         await expect(scratchHeader).toHaveAttribute('aria-expanded', 'true')
-        await expect(
-          groupedHistory.workflowChatButton(scratchPrompt)
-        ).toBeVisible()
-
-        await scratchHeader.click()
-        await expect(scratchHeader).toHaveAttribute('aria-expanded', 'false')
-        await untitledHeader.click()
         await expect(untitledHeader).toHaveAttribute('aria-expanded', 'true')
-        await expect(
-          groupedHistory.workflowChatButton(
-            GROUPED_HISTORY_THREADS.unassignedOnly.title
-          )
-        ).toBeVisible()
-        await expect(
-          groupedHistory.workflowChatButton(scratchPrompt)
-        ).toHaveCount(0)
+
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
+          scratchWorkflowName,
+          scratchPrompt,
+          [GROUPED_HISTORY_THREADS.unassignedOnly.title]
+        )
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
+          enMessages.agent.historyUntitledWorkflow,
+          GROUPED_HISTORY_THREADS.unassignedOnly.title,
+          [scratchPrompt]
+        )
       })
     })
 
@@ -286,17 +279,17 @@ test.describe(
         await expect(olderRecentRow).toBeVisible()
         await expect(olderRecentRow).toContainText(secondDefaultGroupName)
 
-        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           defaultWorkflowName,
           secondPrompt,
           [firstPrompt, unassignedTitle]
         )
-        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           secondDefaultGroupName,
           firstPrompt,
           [secondPrompt, unassignedTitle]
         )
-        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           untitledGroupName,
           unassignedTitle,
           [firstPrompt, secondPrompt]
@@ -325,17 +318,17 @@ test.describe(
         await expect(olderRecentRow).toBeVisible()
         await expect(olderRecentRow).toContainText(secondUntitledGroupName)
 
-        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           firstUntitledGroupName,
           secondPrompt,
           [firstPrompt, unassignedTitle]
         )
-        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           secondUntitledGroupName,
           firstPrompt,
           [secondPrompt, unassignedTitle]
         )
-        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+        await groupedHistory.expectExpandedWorkflowGroupContainsOnly(
           thirdUntitledGroupName,
           unassignedTitle,
           [firstPrompt, secondPrompt]

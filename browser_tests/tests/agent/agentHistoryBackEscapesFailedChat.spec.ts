@@ -50,7 +50,7 @@ test.describe(
       const historyHeading = panel.root.getByRole('heading', {
         name: enMessages.agent.history
       })
-      const savedChatRow = panel.root.getByRole('button', {
+      const savedChatRow = panel.historyRecentRegion.getByRole('button', {
         name: agentHistoryBackFailure.threadTitle,
         exact: true
       })
@@ -63,7 +63,7 @@ test.describe(
         await expect(historyHeading).toBeVisible()
         await savedChatRow.click()
         await expect(
-          panel.root.getByRole('alert').filter({
+          panel.historyRecentRegion.getByRole('alert').filter({
             hasText: enMessages.agent.historyOpenFailed
           })
         ).toBeVisible()

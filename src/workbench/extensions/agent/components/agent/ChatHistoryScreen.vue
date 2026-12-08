@@ -49,7 +49,7 @@ const isEmpty = computed(
 const expandedOverrides = ref<ReadonlyMap<string, boolean>>(new Map())
 
 function isGroupExpanded(group: WorkflowHistoryGroup): boolean {
-  return expandedOverrides.value.get(group.key) ?? group.isOpen
+  return expandedOverrides.value.get(group.key) ?? true
 }
 
 function toggleGroup(group: WorkflowHistoryGroup): void {
