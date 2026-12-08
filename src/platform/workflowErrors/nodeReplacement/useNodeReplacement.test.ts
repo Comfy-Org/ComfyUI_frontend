@@ -404,67 +404,125 @@ describe('useNodeReplacement', () => {
     expect(graph.getNodeById(other.id)).toBe(other)
   })
 
-  it('swaps an installed node for its compatible replacement, keeping its value and link and dropping its pack identity', () => {
-    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    const SourceNode = registerStringFixture(
-      'mxSlider',
-      'custom_nodes.ComfyUI-mxToolkit',
-      'value'
-    )
-    const TargetNode = registerStringFixture(
-      'mxSlider (Compat)',
-      'custom_nodes.ComfyCompatibilityNodes',
-      'value'
-    )
-    const store = useNodeReplacementStore()
-    store.replacements = {
-      mxSlider: [
-        {
-          new_node_id: 'mxSlider (Compat)',
-          old_node_id: 'mxSlider',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfyui-mxtoolkit',
-          kind: 'compatibility'
-        }
-      ]
+  describe('pack swaps', () => {
+    function setUpCompatibilitySwap(
+      prepare: (nodes: {
+        source: LGraphNode
+        target: LGraphNode
+      }) => void = () => {}
+    ) {
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const SourceNode = registerStringFixture(
+        'mxSlider',
+        'custom_nodes.ComfyUI-mxToolkit',
+        'value'
+      )
+      const TargetNode = registerStringFixture(
+        'mxSlider (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes',
+        'value'
+      )
+      const store = useNodeReplacementStore()
+      store.replacements = {
+        mxSlider: [
+          {
+            new_node_id: 'mxSlider (Compat)',
+            old_node_id: 'mxSlider',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null,
+            old_pack: 'comfyui-mxtoolkit',
+            kind: 'compatibility'
+          }
+        ]
+      }
+      const graph = createReplacementGraph()
+      const previousCanvas = app.canvas
+      Object.assign(app, {
+        canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
+      })
+      onTestFinished(() => {
+        Object.assign(app, { canvas: previousCanvas })
+      })
+      const source = new SourceNode()
+      const target = new TargetNode()
+      prepare({ source, target })
+      graph.add(source)
+      vi.mocked(LiteGraph.createNode).mockReturnValue(target)
+      const swap = () =>
+        useNodeReplacement().replaceInstalledNodes([source], (node) =>
+          store.getInstalledPackSwap(node, 'compatibility')
+        )
+      return { graph, source, swap }
     }
-    const graph = createReplacementGraph()
-    const previousCanvas = app.canvas
-    Object.assign(app, {
-      canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
-    })
-    onTestFinished(() => {
-      Object.assign(app, { canvas: previousCanvas })
-    })
-    const source = new SourceNode()
-    source.widgets![0].value = '0.25'
-    Object.assign(source.properties, {
-      cnr_id: 'comfyui-mxtoolkit',
-      ver: '0.9.92'
-    })
-    graph.add(source)
-    const consumer = new LGraphNode('Consumer')
-    consumer.addInput('value', 'STRING')
-    graph.add(consumer)
-    const link = source.connect(0, consumer, 0)
-    assert.exists(link)
-    vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
 
-    useNodeReplacement().replaceInstalledNodes([source], (node) =>
-      store.getInstalledPackSwap(node, 'compatibility')
-    )
+    function addConsumer(graph: LGraph) {
+      const consumer = new LGraphNode('Consumer')
+      consumer.addInput('value', 'STRING')
+      graph.add(consumer)
+      return consumer
+    }
 
-    const swapped = graph.getNodeById(source.id)?.serialize()
-    expect(swapped).toMatchObject({
-      type: 'mxSlider (Compat)',
-      widgets_values_named: { value: '0.25' }
+    it('keeps the value and link, and replaces the original pack identity with the stand-in’s own', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(
+        ({ source, target }) => {
+          source.widgets![0].value = '0.25'
+          Object.assign(source.properties, {
+            cnr_id: 'comfyui-mxtoolkit',
+            ver: '0.9.92'
+          })
+          target.properties.cnr_id = 'comfycompatibilitynodes'
+        }
+      )
+      const consumer = addConsumer(graph)
+      const link = source.connect(0, consumer, 0)
+      assert.exists(link)
+
+      swap()
+
+      const swapped = graph.getNodeById(source.id)?.serialize()
+      expect(swapped).toMatchObject({
+        type: 'mxSlider (Compat)',
+        widgets_values_named: { value: '0.25' },
+        properties: { cnr_id: 'comfycompatibilitynodes' }
+      })
+      expect(swapped?.properties).not.toHaveProperty('ver')
+      expect(inputLink(graph, consumer.id, 0)).toBe(link)
     })
-    expect(swapped?.properties).not.toHaveProperty('cnr_id')
-    expect(swapped?.properties).not.toHaveProperty('ver')
-    expect(inputLink(graph, consumer.id, 0)).toBe(link)
+
+    it('keeps a link on the second of two outputs that share a name', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(
+        ({ source, target }) => {
+          source.addOutput('STRING', 'STRING')
+          target.addOutput('STRING', 'STRING')
+        }
+      )
+      const consumer = addConsumer(graph)
+      source.connect(1, consumer, 0)
+
+      swap()
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+      expect(inputLink(graph, consumer.id, 0)?.origin_slot).toBe(1)
+    })
+
+    it('refuses a swap that would drop a link on a slot the stand-in lacks', () => {
+      const { graph, source, swap } = setUpCompatibilitySwap(({ source }) => {
+        source.addInput('extra', 'STRING')
+      })
+      const upstream = new LGraphNode('Upstream')
+      upstream.addOutput('STRING', 'STRING')
+      graph.add(upstream)
+      const link = upstream.connect(0, source, 'extra')
+      assert.exists(link)
+
+      swap()
+
+      expect(graph.getNodeById(source.id)).toBe(source)
+      expect(graph.links.get(link.id)).toBe(link)
+      expect(useToast().error).toHaveBeenCalled()
+    })
   })
 
   it('keeps the other pack’s missing-node warning when its node type is the same', () => {

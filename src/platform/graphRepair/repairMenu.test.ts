@@ -1,11 +1,14 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import fs from 'node:fs'
 import path from 'node:path'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraphCanvas, Positionable } from '@/lib/litegraph/src/litegraph'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -95,6 +98,73 @@ describe('Repair menu items', () => {
       ).toEqual(expected)
     }
   )
+
+  it.for([
+    { type: 'mxSlider', expected: ['Use Compatible Replacement'] },
+    { type: 'mxSlider (Compat)', expected: ['Use Original Node'] }
+  ] as const)('offers $expected for $type', ({ type, expected }) => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    const slider = (name: string, module: string) =>
+      class extends LGraphNode {
+        static override nodeData = new ComfyNodeDefImpl({
+          name,
+          display_name: name,
+          description: '',
+          category: 'utils',
+          python_module: module,
+          input: { required: { value: ['FLOAT', {}] } },
+          output: ['FLOAT'],
+          output_is_list: [false],
+          output_name: ['FLOAT'],
+          output_node: false
+        })
+      }
+    const classes = {
+      mxSlider: slider('mxSlider', 'custom_nodes.ComfyUI-mxToolkit'),
+      'mxSlider (Compat)': slider(
+        'mxSlider (Compat)',
+        'custom_nodes.ComfyCompatibilityNodes'
+      )
+    }
+    Object.assign(LiteGraph.registered_node_types, classes)
+    onTestFinished(() => {
+      for (const name of Object.keys(classes))
+        delete LiteGraph.registered_node_types[name]
+    })
+    const swap = {
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null
+    }
+    useNodeReplacementStore().replacements = {
+      mxSlider: [
+        {
+          ...swap,
+          old_node_id: 'mxSlider',
+          new_node_id: 'mxSlider (Compat)',
+          old_pack: 'comfyui-mxtoolkit',
+          kind: 'compatibility'
+        }
+      ],
+      'mxSlider (Compat)': [
+        {
+          ...swap,
+          old_node_id: 'mxSlider (Compat)',
+          new_node_id: 'mxSlider',
+          old_pack: 'comfycompatibilitynodes',
+          kind: 'restore'
+        }
+      ]
+    }
+    const graph = new LGraph()
+    const target = new classes[type](type, type)
+    graph.add(target)
+
+    expect(
+      getNodeRepairItems(canvasFor(graph), target).map((item) => item.label)
+    ).toEqual(expected)
+  })
 
   it.for([
     {

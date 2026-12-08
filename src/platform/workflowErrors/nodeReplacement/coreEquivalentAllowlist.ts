@@ -1,3 +1,5 @@
+import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
+
 import { getCnrIdFromProperties } from './cnrIdUtil'
 import type { NodeReplacement } from './types'
 
@@ -104,8 +106,7 @@ export function getInstalledCoreEquivalent(
   const rule = rules.find(([, oldId]) => oldId === type)
   if (!rule) return null
   const folder = rule[0].split('/').at(-1)
-  const module = pythonModule.toLowerCase().split('@')[0]
-  if (module !== `custom_nodes.${folder}`) return null
+  if (extractCustomNodeName(pythonModule)?.toLowerCase() !== folder) return null
   const saved = serialize()
   return saved ? validateMapping(saved, rule) : null
 }

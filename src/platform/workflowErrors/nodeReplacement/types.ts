@@ -15,16 +15,9 @@ interface OutputMap {
   old_idx: number
 }
 
-type NodeReplacementKind =
-  | 'deprecated'
-  | 'equivalent'
-  | 'compatibility'
-  | 'restore'
+export const PACK_SWAP_KINDS = ['compatibility', 'restore'] as const
 
-export type PackSwapKind = Extract<
-  NodeReplacementKind,
-  'compatibility' | 'restore'
->
+export type PackSwapKind = (typeof PACK_SWAP_KINDS)[number]
 
 export interface NodeReplacement {
   new_node_id: string
@@ -33,7 +26,7 @@ export interface NodeReplacement {
   input_mapping: InputMap[] | null
   output_mapping: OutputMap[] | null
   old_pack?: string | null
-  kind?: NodeReplacementKind
+  kind?: 'deprecated' | 'equivalent' | PackSwapKind
   editorOnly?: true
 }
 

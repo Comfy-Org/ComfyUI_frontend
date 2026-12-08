@@ -371,7 +371,16 @@ describe('useNodeReplacementStore', () => {
   })
 })
 
-function sliderDef(name: string, python_module: string, max = 10) {
+function sliderDef(
+  name: string,
+  python_module: string,
+  {
+    max = 10,
+    output = ['FLOAT'],
+    output_is_list = [false],
+    output_name = ['FLOAT']
+  } = {}
+) {
   return new ComfyNodeDefImpl({
     name,
     display_name: name,
@@ -379,19 +388,24 @@ function sliderDef(name: string, python_module: string, max = 10) {
     category: 'utils',
     python_module,
     input: { required: { value: ['FLOAT', { min: 0, max }] } },
-    output: ['FLOAT'],
-    output_is_list: [false],
-    output_name: ['FLOAT'],
+    output,
+    output_is_list,
+    output_name,
     output_node: false
   })
 }
 
+const compatTarget = (options = {}) =>
+  sliderDef(
+    'mxSlider (Compat)',
+    'custom_nodes.ComfyCompatibilityNodes',
+    options
+  )
+
 function installPackSwapFixture({
   source = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
-  target = sliderDef(
-    'mxSlider (Compat)',
-    'custom_nodes.ComfyCompatibilityNodes'
-  )
+  target = compatTarget(),
+  registerTarget = true
 } = {}) {
   class SourceNode extends LGraphNode {
     static override nodeData = source
@@ -400,7 +414,7 @@ function installPackSwapFixture({
     static override nodeData = target
   }
   LiteGraph.registered_node_types[source.name] = SourceNode
-  LiteGraph.registered_node_types[target.name] = TargetNode
+  if (registerTarget) LiteGraph.registered_node_types[target.name] = TargetNode
   onTestFinished(() => {
     delete LiteGraph.registered_node_types[source.name]
     delete LiteGraph.registered_node_types[target.name]
@@ -462,27 +476,74 @@ describe('pack swaps', () => {
       source: sliderDef('mxSlider', 'custom_nodes.lookalike')
     },
     {
+      case: 'the node is a core node and the entry names no pack',
+      source: sliderDef('mxSlider', 'comfy_extras.nodes_slider'),
+      entry: { ...compatibility, old_pack: undefined }
+    },
+    { case: 'the entry is for the other direction', kind: 'restore' as const },
+    { case: 'the replacement is not registered', registerTarget: false },
+    {
       case: 'the replacement’s inputs differ',
-      target: sliderDef(
-        'mxSlider (Compat)',
-        'custom_nodes.ComfyCompatibilityNodes',
-        5
-      )
+      target: compatTarget({ max: 5 })
+    },
+    {
+      case: 'the replacement’s output types differ',
+      target: compatTarget({ output: ['INT'] })
+    },
+    {
+      case: 'the replacement’s output is a list',
+      target: compatTarget({ output_is_list: [true] })
+    },
+    {
+      case: 'the replacement’s outputs are named differently',
+      target: compatTarget({ output_name: ['value'] })
+    },
+    { case: 'Nodes 2.0 is off', nodes2: false },
+    { case: 'node replacement is off', replacementsOn: false },
+    {
+      case: 'the node’s class is no longer the registered one',
+      prepare: (node: LGraphNode) => {
+        LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+      }
+    },
+    {
+      case: 'the node is a missing-node placeholder',
+      prepare: (node: LGraphNode) => {
+        node.last_serialization = node.serialize()
+      }
+    },
+    {
+      case: 'the node is not on a graph',
+      prepare: (node: LGraphNode) => node.graph?.remove(node)
     }
-  ])('offers nothing when $case', ({ source, target }) => {
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    expect(
-      store.getInstalledPackSwap(
-        installPackSwapFixture({ source, target }),
-        'compatibility'
-      )
-    ).toBeNull()
-  })
+  ])(
+    'offers nothing when $case',
+    ({
+      kind = 'compatibility' as const,
+      entry = compatibility,
+      nodes2 = true,
+      replacementsOn = true,
+      prepare,
+      ...fixture
+    }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = nodes2
+      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] =
+        replacementsOn
+      store.replacements = { mxSlider: [entry] }
+      const node = installPackSwapFixture(fixture)
+      prepare?.(node)
+      expect(store.getInstalledPackSwap(node, kind)).toBeNull()
+    }
+  )
 
-  it('never offers a pack swap as the replacement for a missing node', () => {
-    expect(store.getReplacementFor('mxSlider')).toBeNull()
-    expect(store.hasReplacement('mxSlider')).toBe(false)
-  })
+  it.for(['compatibility', 'restore'] as const)(
+    'never offers a %s entry as the replacement for a missing node',
+    (kind) => {
+      store.replacements = { mxSlider: [{ ...compatibility, kind }] }
+      expect(store.getReplacementFor('mxSlider')).toBeNull()
+      expect(store.hasReplacement('mxSlider')).toBe(false)
+    }
+  )
 })
 
 vi.mock(import('@/scripts/app'))
