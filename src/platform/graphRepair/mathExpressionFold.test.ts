@@ -460,6 +460,30 @@ describe('folding pack math nodes into Math Expression', () => {
     expect(graph.nodes).toContain(node)
   })
 
+  it('converts a ComfyMath node installed under the folder name Cloud uses', () => {
+    registerPackNode({
+      type: 'CM_IntBinaryOperation',
+      module: 'custom_nodes.CustomNodeComfyMath',
+      inputs: { a: 'INT', b: 'INT' },
+      output: 'INT',
+      choiceWidget: 'op'
+    })
+    const graph = new LGraph()
+    const x = source(graph, 'X', 'INT')
+    sink(graph, mathNode(graph, 'CM_IntBinaryOperation', { a: x, b: 2 }, 'Mul'))
+
+    const { applied } = convertAll(graph)
+
+    expect(applied).toEqual([true])
+    expect(expressions(graph)).toEqual([
+      {
+        expression: 'a * 2',
+        values: { 'values.a': 'X' },
+        linkedOutputs: ['INT']
+      }
+    ])
+  })
+
   it('ignores a node of the same type that another pack defines', () => {
     registerPackNode({
       type: 'JWIntegerAdd',

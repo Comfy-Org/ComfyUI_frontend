@@ -29,8 +29,8 @@ export type ExpressionTemplateSource =
   | ((node: LGraphNode) => ExpressionTemplate | undefined)
 
 export interface FoldableNodeType {
-  /** The folder under custom_nodes that defines the type; omitted for a core node. */
-  pack?: string
+  /** The folders under custom_nodes a pack that defines the type installs to; omitted for a core node. */
+  packs?: readonly string[]
   template: ExpressionTemplateSource
 }
 
@@ -163,8 +163,8 @@ function createFolder(graph: LGraph, rule: ExpressionFoldRule) {
 
   function covers(node: LGraphNode): boolean {
     if (!Object.hasOwn(templates, node.type)) return false
-    const { pack } = templates[node.type]
-    return pack === undefined || isInstalledFrom(node, pack)
+    const { packs } = templates[node.type]
+    return packs === undefined || isInstalledFrom(node, packs)
   }
 
   function templateOf(node: LGraphNode): ExpressionTemplate | undefined {
