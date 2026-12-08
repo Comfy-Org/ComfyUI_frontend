@@ -88,7 +88,7 @@ describe('storageKeys', () => {
   describe('getWorkflowPersistenceScope', () => {
     it.for([
       { projectId: undefined, scope: 'ws-abc-123' },
-      { projectId: 'proj-studio', scope: 'ws-abc-123:project:proj-studio' }
+      { projectId: 'proj-studio', scope: 'ws-abc-123~proj-studio' }
     ])(
       'scopes drafts and tabs to project $projectId',
       async ({ projectId, scope }) => {

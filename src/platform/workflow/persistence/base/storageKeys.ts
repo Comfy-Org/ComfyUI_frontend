@@ -34,7 +34,9 @@ export function getWorkspaceId(): string {
 export function getWorkflowPersistenceScope(): string {
   const projectId = currentProjectId()
   const workspaceId = getWorkspaceId()
-  return projectId ? `${workspaceId}:project:${projectId}` : workspaceId
+  return projectId
+    ? `${workspaceId}~${encodeURIComponent(projectId)}`
+    : workspaceId
 }
 
 /**

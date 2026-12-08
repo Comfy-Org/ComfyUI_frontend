@@ -75,8 +75,10 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       await closeTabs(leaving)
       projectsStore.select(to.id)
       await workflowStore.syncWorkflows()
-      if (await openTabStrip(tabStrips.get(to.id) ?? { paths: [] }))
+      if (await openTabStrip(tabStrips.get(to.id) ?? { paths: [] })) {
         await closeTabs([holding])
+        await workflowStore.syncWorkflows()
+      }
       return true
     } finally {
       isSwitching.value = false
