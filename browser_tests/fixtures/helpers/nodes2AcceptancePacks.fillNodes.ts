@@ -171,25 +171,19 @@ export async function expectImageAdjusterInputsHidden(
     ).toBeHidden()
     return
   }
-  const [hiddenHeight, shownHeight] = await comfyPage.page.evaluate(
+  const [withOriginals, withoutOriginals] = await comfyPage.page.evaluate(
     ({ nodeId, names }) => {
       const node = window.app!.graph.getNodeById(nodeId)!
-      const originals = node.widgets!.filter((widget) =>
-        names.includes(widget.name)
-      )
-      const hiddenHeight = node.computeSize()[1]
-      const wasHidden = originals.map((widget) => widget.hidden)
-      for (const widget of originals) widget.hidden = false
-      const shownHeight = node.computeSize()[1]
-      originals.forEach((widget, index) => {
-        widget.hidden = wasHidden[index]
-      })
-      return [hiddenHeight, shownHeight]
+      const widgets = node.widgets!
+      const withOriginals = node.computeSize()[1]
+      node.widgets = widgets.filter((widget) => !names.includes(widget.name))
+      const withoutOriginals = node.computeSize()[1]
+      node.widgets = widgets
+      return [withOriginals, withoutOriginals]
     },
     { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
   )
-  expect(
-    shownHeight,
-    'the hidden original inputs take no space'
-  ).toBeGreaterThan(hiddenHeight)
+  expect(withOriginals, 'the hidden original inputs take no space').toBe(
+    withoutOriginals
+  )
 }
