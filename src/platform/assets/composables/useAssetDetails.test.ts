@@ -544,6 +544,73 @@ describe('useAssetDetails', () => {
       expect(details.moreStatus.value).toBe('idle')
     })
 
+    it('says it paused after five pages in a row add nothing', async () => {
+      const { list, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(details.moreStatus.value).toBe('paused')
+    })
+
+    it('stays paused when more pages go away and come back', async () => {
+      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+      details.open(list.value[29])
+      await flushPromises()
+
+      more.hasMore.value = false
+      await flushPromises()
+      more.hasMore.value = true
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledTimes(5)
+    })
+
+    it('keeps the failure when a requested try cannot be made', async () => {
+      const { list, more, details } = paged(30)
+      details.open(list.value[29])
+      await flushPromises()
+      more.hasMore.value = false
+
+      void details.loadMore()
+      await flushPromises()
+
+      expect(more.loadMore).toHaveBeenCalledOnce()
+      expect(details.moreStatus.value).toBe('failed')
+    })
+
+    it('does not take a step back during a load for a page that added something', async () => {
+      const list = shallowRef(assetsNamed('n', 30))
+      const loadMore = vi.fn(async (): Promise<boolean> => {
+        details.step(-1)
+        return true
+      })
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore
+      })
+
+      details.open(list.value[29])
+      await flushPromises()
+
+      expect(loadMore).toHaveBeenCalledTimes(5)
+    })
+
+    it('says a load failed when it throws before returning a promise', async () => {
+      const list = shallowRef(assetsNamed('n', 5))
+      const details = useAssetDetails(list, false, {
+        hasMore: ref(true),
+        loadMore: () => {
+          throw new Error('no list')
+        }
+      })
+
+      details.open(list.value[4])
+      await flushPromises()
+
+      expect(details.moreStatus.value).toBe('failed')
+    })
+
     it('tries a failed page again on request', async () => {
       const { list, more, details } = paged(30)
       details.open(list.value[29])

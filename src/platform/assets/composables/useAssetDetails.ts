@@ -6,8 +6,8 @@ import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 const LOAD_MORE_WITHIN = 10
 const MAX_PAGES_ADDING_NOTHING = 5
 
-/** Whether a further page of the list is on its way, or the last try failed. */
-export type MoreAssetsStatus = 'idle' | 'loading' | 'failed'
+/** Whether a further page of the list is on its way, the last try failed, or the search stopped after pages that added nothing. */
+export type MoreAssetsStatus = 'idle' | 'loading' | 'failed' | 'paused'
 
 interface MoreAssets {
   hasMore: MaybeRefOrGetter<boolean>
@@ -19,7 +19,7 @@ interface MoreAssets {
  * While the list is loading, an open asset that is missing from it is kept.
  * `leave` moves off an asset that is going away, such as one just deleted.
  * With `more`, further pages are loaded as the open asset nears the end.
- * After a failed page, the next try waits for `loadMore`, a step past the end or a new end of the list.
+ * Once loading has failed or paused, the next try waits for `loadMore`, a step past the end or a new end of the list.
  */
 export function useAssetDetails(
   assets: MaybeRefOrGetter<readonly AssetItem[]>,
@@ -73,51 +73,60 @@ export function useAssetDetails(
   )
 
   const moreStatus = ref<MoreAssetsStatus>('idle')
-  let gaveUp = false
   let run = 0
 
-  function countAfterOpen() {
-    return toValue(assets).length - 1 - index.value
+  function isNearEnd(hasMore: boolean) {
+    const afterOpen = toValue(assets).length - 1 - index.value
+    return hasMore && index.value !== -1 && afterOpen < LOAD_MORE_WITHIN
   }
 
-  function isNearEnd(hasMore: boolean) {
-    return hasMore && index.value !== -1 && countAfterOpen() < LOAD_MORE_WITHIN
+  function countAfter(id: string | undefined) {
+    const list = toValue(assets)
+    const at = list.findIndex((item) => item.id === id)
+    return at === -1 ? list.length : list.length - 1 - at
+  }
+
+  async function loadPage(loadMore: () => Promise<boolean>) {
+    try {
+      return await loadMore()
+    } catch (error) {
+      reportError(error, {
+        surface: 'assets',
+        errorType: 'failure_loading_more_asset_details'
+      })
+      return false
+    }
   }
 
   async function loadWhileNearEnd() {
     if (!more || moreStatus.value === 'loading') return
     const current = ++run
+    const stopped = moreStatus.value
     let pagesAddingNothing = 0
-    gaveUp = false
+    let tried = false
     while (isNearEnd(toValue(more.hasMore))) {
       if (pagesAddingNothing === MAX_PAGES_ADDING_NOTHING) {
-        gaveUp = true
-        break
+        moreStatus.value = 'paused'
+        return
       }
       moreStatus.value = 'loading'
+      tried = true
       const length = toValue(assets).length
-      const after = countAfterOpen()
-      const loaded = await more.loadMore().catch((error: unknown) => {
-        reportError(error, {
-          surface: 'assets',
-          errorType: 'failure_loading_more_asset_details'
-        })
-        return false
-      })
+      const last = toValue(assets).at(-1)?.id
+      const loaded = await loadPage(more.loadMore)
       if (current !== run) return
       const wasInterrupted = !loaded && toValue(assets).length !== length
       if (!loaded && !wasInterrupted) {
         moreStatus.value = 'failed'
         return
       }
-      pagesAddingNothing = countAfterOpen() > after ? 0 : pagesAddingNothing + 1
+      pagesAddingNothing = countAfter(last) > 0 ? 0 : pagesAddingNothing + 1
     }
-    moreStatus.value = 'idle'
+    moreStatus.value = tried ? 'idle' : stopped
   }
 
   function stopLoadingMore() {
     run++
-    gaveUp = false
     moreStatus.value = 'idle'
   }
 
@@ -129,12 +138,11 @@ export function useAssetDetails(
         () => toValue(more.hasMore),
         () => toValue(assets).at(-1)?.id
       ],
-      ([, , hasMore, last], [, , hadMore, lastBefore]) => {
-        const endChanged = last !== lastBefore
-        if (endChanged && moreStatus.value === 'failed')
-          moreStatus.value = 'idle'
-        if (endChanged || hasMore !== hadMore) gaveUp = false
-        if (moreStatus.value === 'failed' || gaveUp) return
+      ([, , , last], [, , , lastBefore]) => {
+        const hasStopped =
+          moreStatus.value === 'failed' || moreStatus.value === 'paused'
+        if (hasStopped && last === lastBefore) return
+        if (hasStopped) moreStatus.value = 'idle'
         void loadWhileNearEnd()
       }
     )

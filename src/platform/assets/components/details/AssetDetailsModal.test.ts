@@ -55,6 +55,7 @@ const i18n = createI18n({
         filmstrip: 'Assets in this list',
         loadingMore: 'Loading more assets',
         loadMoreRetry: 'Could not load more assets. Try again',
+        loadMoreLookFurther: 'Look for more assets',
         fit: 'Fit',
         zoom: 'Zoom',
         zoomLevel: 'Zoom: {level}'
@@ -297,17 +298,22 @@ describe('AssetDetailsModal', () => {
     ).toBeVisible()
   })
 
-  it('offers another try at the end of the filmstrip after a failed load', async () => {
-    const { onLoadMore } = await renderModal(image, assets, 'failed')
+  it.for([
+    {
+      moreStatus: 'failed' as const,
+      label: 'Could not load more assets. Try again'
+    },
+    { moreStatus: 'paused' as const, label: 'Look for more assets' }
+  ])(
+    'ends the filmstrip with "$label" once loading has $moreStatus',
+    async ({ moreStatus, label }) => {
+      const { onLoadMore } = await renderModal(image, assets, moreStatus)
 
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: 'Could not load more assets. Try again'
-      })
-    )
+      await userEvent.click(screen.getByRole('button', { name: label }))
 
-    expect(onLoadMore).toHaveBeenCalledOnce()
-  })
+      expect(onLoadMore).toHaveBeenCalledOnce()
+    }
+  )
 
   it('ends the filmstrip with the last asset when nothing is loading', async () => {
     await renderModal(image)
