@@ -5,6 +5,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
+export type TextareaCompletion = { label: string; insert: string; from: number }
+
 function caretRectangle(element: HTMLTextAreaElement): DOMRect {
   const mirror = document.createElement('div')
   const style = getComputedStyle(element)
@@ -69,14 +71,13 @@ export function useTextareaAutocomplete({
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
   enabled: () => boolean
-  suggest: (query: string) => string[]
+  suggest: (value: string, caret: number) => TextareaCompletion[]
 }) {
   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
   const query = shallowRef<{
     value: string
-    from: number
     to: number
-    matches: string[]
+    matches: TextareaCompletion[]
   }>()
   const active = ref(0)
   let composing = false
@@ -105,33 +106,26 @@ export function useTextareaAutocomplete({
       return
     }
     const to = input.selectionStart
-    const token = input.value.slice(0, to).match(/[^,;\n]+$/)?.[0] ?? ''
-    const search = token.trimStart()
-    const found = search.length < 2 ? [] : suggest(search)
+    const found = suggest(input.value, to)
     if (!found.length) {
       close()
       return
     }
     const rectangle = caretRectangle(input)
     anchor.value = { getBoundingClientRect: () => rectangle }
-    query.value = {
-      value: input.value,
-      from: to - search.length,
-      to,
-      matches: found
-    }
+    query.value = { value: input.value, to, matches: found }
     active.value = 0
     update()
   }
 
   function accept(index: number) {
     const current = query.value
-    const text = current?.matches[index]
-    if (!current || !text) return
+    const match = current?.matches[index]
+    if (!current || !match) return
     edit.replace(
       { value: current.value, start: current.to, end: current.to },
-      { from: current.from, to: current.to },
-      text
+      { from: match.from, to: current.to },
+      match.insert
     )
     close()
   }

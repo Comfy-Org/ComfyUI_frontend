@@ -19,7 +19,7 @@
         <div
           v-for="(match, index) in matches"
           :id="`${listId}-${index}`"
-          :key="match"
+          :key="index"
           role="option"
           :aria-selected="index === active"
           :class="
@@ -31,7 +31,7 @@
           @pointermove="active = index"
           @click="accept(index)"
         >
-          {{ match }}
+          {{ match.label }}
         </div>
       </div>
     </div>
@@ -46,6 +46,7 @@ import { useId, useTemplateRef, watch, watchEffect } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTextareaAutocomplete } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
+import type { TextareaCompletion } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 
 const {
   element,
@@ -56,7 +57,7 @@ const {
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
-  suggest: (query: string) => string[]
+  suggest: (value: string, caret: number) => TextareaCompletion[]
   providerKey: unknown
   teleported?: boolean
 }>()

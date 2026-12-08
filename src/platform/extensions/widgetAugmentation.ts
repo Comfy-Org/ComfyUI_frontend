@@ -7,6 +7,11 @@ type WidgetAugmentationSelector =
   | WidgetAugmentationTarget
   | ((widget: WidgetAugmentationTarget) => boolean)
 
+export type TextSuggestion = {
+  label: string
+  insert: string
+}
+
 export type PathSuggestion = {
   label: string
   value: string
@@ -38,7 +43,14 @@ export type WidgetAugmentation = {
 } & (
   | {
       kind: 'text-completion'
-      suggest: (query: string) => readonly string[]
+      /** Characters after which a query starts; defaults to `,;` and newline. */
+      delimiters?: string
+      /** Query length, in code points, at which `suggest` is asked; defaults to 2. */
+      minQueryLength?: number
+      suggest: (
+        query: string,
+        options: { widget: WidgetAugmentationTarget; textAfter: string }
+      ) => readonly (string | TextSuggestion)[]
     }
   | {
       kind: 'hint'
@@ -71,6 +83,34 @@ function isWidgetAugmentationSelector(
   return typeof target === 'function' || isWidgetAugmentationTarget(target)
 }
 
+function isValidDelimiters(delimiters: unknown): boolean {
+  return (
+    delimiters === undefined ||
+    (typeof delimiters === 'string' && delimiters.length > 0)
+  )
+}
+
+function isValidMinQueryLength(length: unknown): boolean {
+  return (
+    length === undefined ||
+    (typeof length === 'number' && Number.isInteger(length) && length > 0)
+  )
+}
+
+function isTextCompletion(value: object): boolean {
+  const {
+    suggest,
+    delimiters,
+    minQueryLength
+  }: { suggest?: unknown; delimiters?: unknown; minQueryLength?: unknown } =
+    value
+  return (
+    typeof suggest === 'function' &&
+    isValidDelimiters(delimiters) &&
+    isValidMinQueryLength(minQueryLength)
+  )
+}
+
 export function isWidgetAugmentation(
   value: unknown
 ): value is WidgetAugmentation {
@@ -93,7 +133,7 @@ export function isWidgetAugmentation(
         typeof value.parent === 'function'
       )
     case 'text-completion':
-      return 'suggest' in value && typeof value.suggest === 'function'
+      return isTextCompletion(value)
     case 'hint':
       return 'text' in value && typeof value.text === 'function'
     case 'text-action':
