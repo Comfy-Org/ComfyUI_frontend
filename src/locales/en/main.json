@@ -4525,7 +4525,8 @@
       "defaultBadge": "Default",
       "searchPlaceholder": "Search projects",
       "noResults": "No projects match “{query}”.",
-      "escHint": "ESC"
+      "escHint": "ESC",
+      "disabledReason": "Switching project…"
     },
     "copy": {
       "menuItem": "Copy to project…",

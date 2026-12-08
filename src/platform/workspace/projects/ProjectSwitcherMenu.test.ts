@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
 import Menu from '@comfyorg/design-system/menu/Menu'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import { i18n } from '@/i18n'
 import { listProjectsAtLimit } from '@/platform/workspace/api/__fixtures__/projects'
@@ -11,26 +12,33 @@ import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMe
 
 const projects = listProjectsAtLimit.projects
 
-async function renderMenu(activeProjectId = 'proj-studio', canCreate = false) {
+async function renderMenu(
+  activeProjectId = 'proj-studio',
+  canCreate = false,
+  disabled = false
+) {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   const onSelect = vi.fn()
   const onCreate = vi.fn()
   render(
     () =>
-      h(
-        Menu,
-        { open: true, modal: false },
-        {
-          trigger: () => h('button', 'Open'),
-          default: () =>
-            h(ProjectSwitcherMenu, {
-              projects,
-              activeProjectId,
-              canCreate,
-              onSelect,
-              onCreate
-            })
-        }
+      h(TooltipProvider, { delayDuration: 0 }, () =>
+        h(
+          Menu,
+          { open: true, modal: false },
+          {
+            trigger: () => h('button', 'Open'),
+            default: () =>
+              h(ProjectSwitcherMenu, {
+                projects,
+                activeProjectId,
+                canCreate,
+                disabled,
+                onSelect,
+                onCreate
+              })
+          }
+        )
       ),
     { global: { plugins: [i18n] } }
   )
@@ -126,6 +134,16 @@ describe('ProjectSwitcherMenu', () => {
     await user.click(screen.getByTestId('project-switcher-create'))
 
     expect(onCreate).toHaveBeenCalledOnce()
+  })
+
+  it('shows a tooltip on a disabled row', async () => {
+    const { user } = await renderMenu('proj-studio', false, true)
+
+    await user.hover(screen.getByRole('menuitemradio', { name: /^Project/ }))
+
+    expect(
+      await screen.findByRole('tooltip', { name: 'Switching project…' })
+    ).toBeInTheDocument()
   })
 
   it('moves from the search to the projects with the arrow keys', async () => {

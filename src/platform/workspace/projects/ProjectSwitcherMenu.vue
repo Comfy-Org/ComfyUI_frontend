@@ -19,23 +19,28 @@
     {{ $t('projects.switcher.noResults', { query: noMatchQuery }) }}
   </p>
   <DropdownMenuRadioGroup :model-value="activeProjectId">
-    <MenuRadioItem
+    <TextTooltip
       v-for="project in filteredProjects"
       :key="project.id"
-      :value="project.id"
-      :disabled
-      @select="emit('select', project.id)"
+      :text="disabled ? $t('projects.switcher.disabledReason') : ''"
+      side="right"
     >
-      <span :title="project.label" class="min-w-0 truncate">{{
-        project.label
-      }}</span>
-      <Badge v-if="project.isDefault" variant="square" severity="secondary">
-        {{ $t('projects.switcher.defaultBadge') }}
-      </Badge>
-      <DropdownMenuItemIndicator class="ml-auto flex">
-        <i class="icon-[lucide--check] text-foreground" aria-hidden="true" />
-      </DropdownMenuItemIndicator>
-    </MenuRadioItem>
+      <MenuRadioItem
+        :value="project.id"
+        :disabled
+        @select="emit('select', project.id)"
+      >
+        <span :title="project.label" class="min-w-0 truncate">{{
+          project.label
+        }}</span>
+        <Badge v-if="project.isDefault" variant="square" severity="secondary">
+          {{ $t('projects.switcher.defaultBadge') }}
+        </Badge>
+        <DropdownMenuItemIndicator class="ml-auto flex">
+          <i class="icon-[lucide--check] text-foreground" aria-hidden="true" />
+        </DropdownMenuItemIndicator>
+      </MenuRadioItem>
+    </TextTooltip>
   </DropdownMenuRadioGroup>
   <template v-if="canCreate">
     <MenuSeparator />
@@ -55,6 +60,7 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 
 const {
