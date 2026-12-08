@@ -34,6 +34,7 @@ import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
@@ -901,6 +902,22 @@ function showCompatibleSliderInRootGraph() {
     Object.assign(app, { rootGraphOrUndefined: shownRootGraph })
   })
 }
+
+it('collapses the compatible replacements and deprecated nodes sections independently', async () => {
+  const pinia = getActivePinia()!
+  useDeprecatedNodesStore(pinia).nodeTypes = [
+    { type: 'ImageBatch', nodeId: '1', isReplaceable: true }
+  ]
+  showCompatibleSliderInRootGraph()
+  const { user } = renderList(pinia)
+  const deprecated = screen.getByTestId('deprecated-nodes-group')
+  const offer = screen.getByTestId('compatibility-offer-group')
+
+  await user.click(within(deprecated).getByRole('button', { name: 'Collapse' }))
+
+  expect(isSectionExpanded(deprecated)).toBe(false)
+  expect(isSectionExpanded(offer)).toBe(true)
+})
 
 it('shows the compatible replacements offer only while the Issues search matches the original node type', async () => {
   const pinia = getActivePinia()!
