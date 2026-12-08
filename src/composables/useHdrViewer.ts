@@ -365,11 +365,14 @@ export function useHdrViewer() {
     zoomBy(Math.exp(-event.deltaY * 0.001))
   }
 
-  let dragStart: (Point2D & { camX: number; camY: number }) | null = null
+  let dragStart:
+    | (Point2D & { camX: number; camY: number; pointerId: number })
+    | null = null
 
   function onPointerDown(event: PointerEvent) {
-    if (!camera) return
+    if (!camera || dragStart) return
     dragStart = {
+      pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       camX: camera.position.x,
@@ -381,9 +384,9 @@ export function useHdrViewer() {
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!camera || !dragStart) return
+    if (!camera || event.pointerId !== dragStart?.pointerId) return
     if (event.buttons === 0) {
-      onPointerUp()
+      endDrag()
       return
     }
     const { height } = containerSize()
@@ -397,7 +400,11 @@ export function useHdrViewer() {
     requestRender()
   }
 
-  function onPointerUp() {
+  function onPointerUp(event: PointerEvent) {
+    if (event.pointerId === dragStart?.pointerId) endDrag()
+  }
+
+  function endDrag() {
     dragStart = null
     window.removeEventListener('pointermove', onPointerMove)
     window.removeEventListener('pointerup', onPointerUp)
