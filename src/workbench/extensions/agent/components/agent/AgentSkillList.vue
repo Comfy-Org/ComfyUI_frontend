@@ -189,6 +189,7 @@ onMounted(async () => {
         <i18n-t
           keypath="agent.skillsEmptyBody"
           tag="p"
+          scope="global"
           class="m-0 mt-2 max-w-[300px] text-xs leading-normal text-muted-foreground"
         >
           <template #phrase>

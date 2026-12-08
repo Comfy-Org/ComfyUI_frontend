@@ -160,6 +160,7 @@ describe('AgentSkillList', () => {
     expect(screen.getByText('Teach the agent how you work')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
+    expect(console.warn).not.toHaveBeenCalled()
   })
 
   it('offers a retry instead of an empty state when the first load failed', async () => {
