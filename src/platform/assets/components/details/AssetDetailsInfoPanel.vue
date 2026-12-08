@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="relative flex w-[clamp(340px,27vw,420px)] shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-white/6 text-white"
+    class="relative flex max-h-2/5 w-full shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-white/6 text-white md:max-h-none md:w-[clamp(340px,27vw,420px)]"
     data-testid="asset-details-info"
   >
     <div
@@ -15,6 +15,7 @@
         size="icon"
         variant="muted-textonly"
         class="rounded-full text-white/70 hover:text-white"
+        autofocus
         :aria-label="$t('g.close')"
       >
         <i class="icon-[lucide--x]" />
@@ -82,17 +83,15 @@ import {
   getAssetDisplayName,
   getAssetMetadataDimensions,
   getAssetSubfolder,
-  INPUT_TAG
+  getAssetType,
+  getOutputSubfolder
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import {
-  formatSize,
-  formatTime
-} from '@comfyorg/shared-frontend-utils/formatUtil'
+import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -127,6 +126,15 @@ function positive(value: unknown): number | undefined {
   return typeof value === 'number' && value > 0 ? value : undefined
 }
 
+function formatClock(seconds: number) {
+  const total = Math.round(seconds)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const padded = (value: number) => value.toString().padStart(2, '0')
+  const clock = `${hours > 0 ? padded(minutes) : minutes}:${padded(total % 60)}`
+  return hours > 0 ? `${hours}:${clock}` : clock
+}
+
 const kind = computed(() => resolveAssetViewer(asset))
 
 const createdAt = computed(() => {
@@ -155,8 +163,9 @@ const subtitle = computed(() => {
 })
 
 const extension = computed(() => {
-  const dot = asset.name.lastIndexOf('.')
-  return dot > 0 ? asset.name.slice(dot + 1).toUpperCase() : undefined
+  const filename = asset.name.slice(asset.name.lastIndexOf('/') + 1)
+  const dot = filename.lastIndexOf('.')
+  return dot > 0 ? filename.slice(dot + 1).toUpperCase() : undefined
 })
 
 const facts = computed(() => {
@@ -183,7 +192,7 @@ const rows = computed(() => {
     created && { label: t('assetDetails.dateCreated'), value: created },
     duration && {
       label: t('assetDetails.duration'),
-      value: formatTime(duration)
+      value: formatClock(duration)
     },
     fps && {
       label: t('assetDetails.frameRate'),
@@ -198,9 +207,10 @@ const rows = computed(() => {
 
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const imported = asset.tags.includes(INPUT_TAG)
-  const root = imported ? 'input' : 'output'
-  const subfolder = getAssetSubfolder(asset)
+  const type = getAssetType(asset)
+  const imported = type === 'input'
+  const root = imported || type === 'temp' ? type : 'output'
+  const subfolder = getAssetSubfolder(asset) || getOutputSubfolder(asset)
   return {
     folder: subfolder ? `${root}/${subfolder}` : root,
     source: t(

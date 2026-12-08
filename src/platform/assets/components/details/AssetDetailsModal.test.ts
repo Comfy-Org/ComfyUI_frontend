@@ -193,7 +193,7 @@ describe('AssetDetailsModal', () => {
   it('keeps stepping after a step leaves the focus outside the dialog', async () => {
     const { onStep, rerender } = await renderModal(image)
     const close = screen.getByRole('button', { name: 'Close' })
-    close.focus()
+    expect(close).toHaveFocus()
     close.blur()
     expect(document.body).toHaveFocus()
 
@@ -398,6 +398,20 @@ describe('AssetDetailsModal', () => {
       ])
     })
 
+    it('shows hours for a long video', async () => {
+      const open = asset('film.mp4', { metadata: { duration: 4503.6 } })
+      await renderModal(open, [open])
+
+      expect(rows().slice(1)).toEqual([['Duration', '1:15:04']])
+    })
+
+    it('reads the file type after the last folder of a nested name', async () => {
+      const open = asset('renders.v2/final', { size: 0 })
+      await renderModal(open, [open])
+
+      expect(info().queryByRole('list', { name: 'File facts' })).toBeNull()
+    })
+
     it('leaves out what the asset does not have', async () => {
       const open = asset('voice.flac', { size: 0 })
       await renderModal(open, [open])
@@ -424,6 +438,18 @@ describe('AssetDetailsModal', () => {
         fields: { tags: ['input'] },
         folder: 'input',
         source: 'Imported'
+      },
+      {
+        name: 'imported into a folder known only from its loader path',
+        fields: { tags: ['input'], loader_path: 'portraits/a.png' },
+        folder: 'input/portraits',
+        source: 'Imported'
+      },
+      {
+        name: 'generated as a temporary preview',
+        fields: { preview_url: '/view?filename=a.png&type=temp' },
+        folder: 'temp',
+        source: 'Generated'
       }
     ])(
       'says where an asset $name is saved',
