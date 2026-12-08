@@ -199,6 +199,44 @@ describe('catalog templates recovery after a fallback', () => {
     expect(catalogCalls()).toHaveLength(2)
   })
 
+  it('returns to the catalog after a retry whose answer arrives after the request timeout', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((milliseconds) => {
+      const controller = new AbortController()
+      setTimeout(
+        () =>
+          controller.abort(
+            new DOMException('The operation timed out.', 'TimeoutError')
+          ),
+        milliseconds
+      )
+      return controller.signal
+    })
+    vi.mocked(fetch).mockImplementationOnce(async () => unavailable())
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      new URL(String(input), 'https://x').searchParams.get('limit') === '1'
+        ? new Promise<Response>((resolve, reject) => {
+            const answer = setTimeout(() => resolve(Response.json(page)), 6000)
+            init?.signal?.addEventListener('abort', () => {
+              clearTimeout(answer)
+              reject(init.signal?.reason)
+            })
+          })
+        : Promise.resolve(Response.json(page))
+    )
+    const { open } = await startSession()
+    const dialog = open()
+    await vi.advanceTimersByTimeAsync(5000 + 6000)
+
+    dialog.searchText.value = 'flux'
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(dialog.state.value).toMatchObject({
+      mode: 'server',
+      status: 'ready',
+      query: { q: 'flux' }
+    })
+  })
+
   it('keeps a later, longer Retry-After from a request that was already in flight', async () => {
     vi.mocked(fetch).mockImplementationOnce(async () => unavailable())
     vi.mocked(fetch).mockImplementation(async () => Response.json(page))
