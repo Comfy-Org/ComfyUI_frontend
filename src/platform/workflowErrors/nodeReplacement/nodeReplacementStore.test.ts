@@ -211,6 +211,15 @@ describe('useNodeReplacementStore', () => {
       expect(result).toBeNull()
     })
 
+    it.for(['constructor', 'toString'])(
+      'should return null for a type named like an object method (%s)',
+      (nodeType) => {
+        store.replacements = {}
+
+        expect(store.getReplacementFor(nodeType)).toBeNull()
+      }
+    )
+
     it('should return null for empty replacement array', () => {
       store.replacements = {
         OldNode: []
@@ -395,12 +404,13 @@ function sliderDef(
   })
 }
 
-const compatTarget = (options = {}) =>
-  sliderDef(
+function compatTarget(options = {}) {
+  return sliderDef(
     'mxSlider (Compat)',
     'custom_nodes.ComfyCompatibilityNodes',
     options
   )
+}
 
 function installPackSwapFixture({
   source = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
@@ -432,6 +442,13 @@ const compatibility: NodeReplacement = {
   output_mapping: null,
   old_pack: 'comfyui-mxtoolkit',
   kind: 'compatibility'
+}
+
+const deprecated: NodeReplacement = {
+  ...compatibility,
+  new_node_id: 'PrimitiveFloat',
+  old_pack: null,
+  kind: 'deprecated'
 }
 
 describe('pack swaps', () => {
@@ -478,6 +495,10 @@ describe('pack swaps', () => {
     {
       case: 'the node is a core node and the entry names no pack',
       source: sliderDef('mxSlider', 'comfy_extras.nodes_slider'),
+      entry: { ...compatibility, old_pack: undefined }
+    },
+    {
+      case: 'the entry names no pack',
       entry: { ...compatibility, old_pack: undefined }
     },
     { case: 'the entry is for the other direction', kind: 'restore' as const },
@@ -533,6 +554,21 @@ describe('pack swaps', () => {
       const node = installPackSwapFixture(fixture)
       prepare?.(node)
       expect(store.getInstalledPackSwap(node, kind)).toBeNull()
+    }
+  )
+
+  it.for([
+    { order: 'before', first: compatibility, second: deprecated },
+    { order: 'after', first: deprecated, second: compatibility }
+  ])(
+    'keeps the pack swap and the missing-node replacement apart when the swap is listed $order it',
+    ({ first, second }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      store.replacements = { mxSlider: [first, second] }
+      expect(store.getReplacementFor('mxSlider')).toEqual(deprecated)
+      expect(
+        store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
+      ).toEqual(compatibility)
     }
   )
 

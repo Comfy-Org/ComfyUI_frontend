@@ -288,17 +288,6 @@ function generateDefaultMapping(
   }
 }
 
-/** Pack swaps have identical interfaces, so each output keeps its slot even when two share a name. */
-function samePositionOutputs(
-  serialized: ISerialisedNode
-): NodeReplacement['output_mapping'] {
-  const mapping = (serialized.outputs ?? []).map((_, idx) => ({
-    old_idx: idx,
-    new_idx: idx
-  }))
-  return mapping.length ? mapping : null
-}
-
 function replaceWithMapping(
   node: LGraphNode,
   newNode: LGraphNode,
@@ -321,17 +310,17 @@ function replaceWithMapping(
     return false
   }
 
+  const isExactSwap = replacement.editorOnly || isPackSwap(replacement)
   const serialized = node.last_serialization ?? node.serialize()
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties) {
-    const dropsPackIdentity = replacement.editorOnly || isPackSwap(replacement)
     newNode.properties = {
       ...newNode.properties,
-      ...(dropsPackIdentity
+      ...(isExactSwap
         ? omit(serialized.properties, ['cnr_id', 'aux_id', 'ver'])
         : serialized.properties)
     }
-    if ('Node name for S&R' in newNode.properties) {
+    if (!isPackSwap(replacement) && 'Node name for S&R' in newNode.properties) {
       newNode.properties['Node name for S&R'] = replacement.new_node_id
     }
   }
@@ -349,11 +338,7 @@ function replaceWithMapping(
   )
   newNode.has_errors = false
 
-  if (
-    (replacement.editorOnly || isPackSwap(replacement)) &&
-    topologyPlan.removals.length
-  )
-    return false
+  if (isExactSwap && topologyPlan.removals.length) return false
   if (topologyPlan.error) {
     console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
     return false
@@ -490,6 +475,17 @@ function replaceWithMapping(
     }
   }
 
+  if (isPackSwap(replacement)) {
+    try {
+      newNode.onAdded?.(nodeGraph)
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'failure_notifying_replacement_node_added',
+        tags: { node_type: replacement.new_node_id }
+      })
+    }
+  }
   try {
     nodeGraph.onNodeAdded?.(newNode)
   } catch (error) {
@@ -539,15 +535,15 @@ function replacePlaceholder(
 
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
-  const serialized = node.last_serialization ?? node.serialize()
   const effectiveReplacement = hasMapping
     ? replacement
     : {
         ...replacement,
-        ...generateDefaultMapping(serialized, newNode),
-        ...(isPackSwap(replacement) && {
-          output_mapping: samePositionOutputs(serialized)
-        })
+        ...generateDefaultMapping(
+          node.last_serialization ?? node.serialize(),
+          newNode
+        ),
+        ...(isPackSwap(replacement) && { output_mapping: null })
       }
   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
 }

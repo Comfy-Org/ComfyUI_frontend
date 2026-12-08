@@ -32,7 +32,6 @@ function isCoreTarget(type: string): boolean {
   return registeredDefinition(type)?.isCoreNode === true
 }
 
-/** The definition of a node on a graph whose class is still the one registered for its type. */
 function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | undefined {
   if (!node.graph || node.last_serialization) return undefined
   if (node.constructor !== LiteGraph.registered_node_types[node.type])
@@ -91,11 +90,15 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     return api.getServerFeature(ServerFeatureFlag.NODE_REPLACEMENTS, false)
   }
 
+  function entriesFor(nodeType: string): NodeReplacement[] {
+    return Object.hasOwn(replacements.value, nodeType)
+      ? replacements.value[nodeType]
+      : []
+  }
+
   function replacementsFor(nodeType: string): NodeReplacement[] {
     if (!isEnabled.value) return []
-    return (replacements.value[nodeType] ?? []).filter(
-      (entry) => !isPackSwap(entry)
-    )
+    return entriesFor(nodeType).filter((entry) => !isPackSwap(entry))
   }
 
   function getReplacementFor(nodeType: string): NodeReplacement | null {
@@ -149,7 +152,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     const source = liveDefinition(node)
     const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
     if (!source || !pack) return null
-    const entry = replacements.value[node.type]?.find(
+    const entry = entriesFor(node.type).find(
       (candidate) => candidate.kind === kind && candidate.old_pack === pack
     )
     const target = entry && registeredDefinition(entry.new_node_id)
