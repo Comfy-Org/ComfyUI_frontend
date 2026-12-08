@@ -81,9 +81,10 @@ function retryAfterMs(header: string | null): number | undefined {
 async function fetchCatalog<T>(
   query: Record<string, unknown>,
   schema: z.ZodType<T>,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs = TIMEOUT_MS
 ): Promise<CatalogFetchResult<T>> {
-  const timeout = createTimeoutSignal(TIMEOUT_MS)
+  const timeout = createTimeoutSignal(timeoutMs)
   const stopped = (): CatalogFetchResult<T> | undefined => {
     if (signal.aborted) return { ok: false, failure: { reason: 'aborted' } }
     if (timeout.aborted) return { ok: false, failure: { reason: 'timeout' } }
@@ -128,12 +129,14 @@ async function fetchCatalog<T>(
 export function fetchCatalogTemplatePage(
   query: CatalogTemplateQuery,
   locale: CatalogLocale,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs?: number
 ): Promise<CatalogFetchResult<CatalogTemplatesPage>> {
   return fetchCatalog(
     { ...query, surface: SURFACE, locale },
     zCatalogTemplatesPage,
-    signal
+    signal,
+    timeoutMs
   )
 }
 

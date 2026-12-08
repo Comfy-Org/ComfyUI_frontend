@@ -12,6 +12,7 @@ import {
 const CATALOG_TEMPLATES_FLAG = 'catalog_templates_enabled'
 const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 120_000, 120_000]
 const MAX_RETRIES_PER_SESSION = 5
+const RETRY_TIMEOUT_MS = 30_000
 
 type TemplateSource = 'catalog' | 'static'
 
@@ -57,7 +58,8 @@ async function retryCatalog(): Promise<void> {
   const result = await fetchCatalogTemplatePage(
     { limit: 1 },
     'en',
-    new AbortController().signal
+    new AbortController().signal,
+    RETRY_TIMEOUT_MS
   )
   if (sessionSource !== 'static') return
   if (result.ok && result.value.items.length > 0) {
