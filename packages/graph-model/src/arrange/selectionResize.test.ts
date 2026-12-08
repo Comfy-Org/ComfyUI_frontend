@@ -3,16 +3,25 @@ import { describe, expect, it } from 'vitest'
 import type { Bounds, Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { selectionResizer } from './selectionResize'
-import type { ResizableBox, SelectionHandle } from './selectionResize'
+import type { SelectionBox, SelectionResizeEdges } from './selectionResize'
 
 function box(
   x: number,
   y: number,
   width: number,
   height: number,
-  rest: Partial<ResizableBox> = {}
-): ResizableBox {
-  return { x, y, width, height, minWidth: 10, minHeight: 10, ...rest }
+  minimum: { minWidth?: number; minHeight?: number } = {}
+): SelectionBox {
+  return { x, y, width, height, minWidth: 10, minHeight: 10, ...minimum }
+}
+
+function moveOnlyBox(
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): SelectionBox {
+  return { x, y, width, height, moveOnly: true }
 }
 
 function rects(boxes: Bounds[]) {
@@ -31,15 +40,15 @@ function overlaps(a: Bounds, b: Bounds) {
 describe('selectionResizer', () => {
   it.for<{
     name: string
-    boxes: ResizableBox[]
-    handle: SelectionHandle
+    boxes: SelectionBox[]
+    edges: SelectionResizeEdges
     delta: Point2D
     expected: number[][]
   }>([
     {
       name: 'grows side-by-side boxes in proportion and keeps their gap',
       boxes: [box(0, 0, 100, 50), box(150, 0, 200, 50)],
-      handle: { x: 'end' },
+      edges: { x: 'end' },
       delta: { x: 150, y: 70 },
       expected: [
         [0, 0, 150, 50],
@@ -49,7 +58,7 @@ describe('selectionResizer', () => {
     {
       name: 'anchors on the far side when the near side is dragged',
       boxes: [box(0, 0, 100, 50), box(150, 0, 200, 50)],
-      handle: { x: 'start' },
+      edges: { x: 'start' },
       delta: { x: -150, y: 0 },
       expected: [
         [-150, 0, 150, 50],
@@ -59,7 +68,7 @@ describe('selectionResizer', () => {
     {
       name: 'stretches stacked boxes together and keeps their offset in proportion',
       boxes: [box(0, 0, 200, 50), box(50, 80, 100, 50)],
-      handle: { x: 'end' },
+      edges: { x: 'end' },
       delta: { x: 100, y: 0 },
       expected: [
         [0, 0, 300, 50],
@@ -73,8 +82,8 @@ describe('selectionResizer', () => {
         box(0, 130, 100, 100),
         box(130, 0, 100, 230)
       ],
-      handle: { y: 'end' },
-      delta: { x: 0, y: 100 },
+      edges: { y: 'end' },
+      delta: { x: 70, y: 100 },
       expected: [
         [0, 0, 100, 150],
         [0, 180, 100, 150],
@@ -87,7 +96,7 @@ describe('selectionResizer', () => {
         box(0, 0, 100, 50, { minWidth: 100 }),
         box(150, 0, 200, 50, { minWidth: 50 })
       ],
-      handle: { x: 'end' },
+      edges: { x: 'end' },
       delta: { x: -100, y: 0 },
       expected: [
         [0, 0, 100, 50],
@@ -100,7 +109,7 @@ describe('selectionResizer', () => {
         box(0, 0, 100, 50, { minWidth: 100 }),
         box(150, 0, 200, 50, { minWidth: 50 })
       ],
-      handle: { x: 'end' },
+      edges: { x: 'end' },
       delta: { x: -500, y: 0 },
       expected: [
         [0, 0, 100, 50],
@@ -108,9 +117,114 @@ describe('selectionResizer', () => {
       ]
     },
     {
-      name: 'moves a fixed box without resizing it',
-      boxes: [box(0, 0, 100, 50), box(150, 0, 30, 50, { fixed: true })],
-      handle: { x: 'end' },
+      name: 'stops a shared column at the minimum of its tightest box',
+      boxes: [
+        box(0, 0, 200, 50, { minWidth: 150 }),
+        box(0, 80, 200, 50, { minWidth: 50 })
+      ],
+      edges: { x: 'end' },
+      delta: { x: -500, y: 0 },
+      expected: [
+        [0, 0, 150, 50],
+        [0, 80, 150, 50]
+      ]
+    },
+    {
+      name: 'lets a box keep shrinking beside a neighbour that reached its minimum',
+      boxes: [
+        box(0, 0, 300, 50, { minWidth: 100 }),
+        box(290, 100, 200, 50, { minWidth: 200 })
+      ],
+      edges: { x: 'end' },
+      delta: { x: -100, y: 0 },
+      expected: [
+        [0, 0, 200, 50],
+        [190, 100, 200, 50]
+      ]
+    },
+    {
+      name: 'shrinks a spanning box to its own minimum, not to its neighbours',
+      boxes: [
+        box(0, 0, 1000, 50, { minWidth: 200 }),
+        box(0, 100, 100, 50, { minWidth: 100 }),
+        box(120, 100, 880, 50, { minWidth: 100 })
+      ],
+      edges: { x: 'end' },
+      delta: { x: -5000, y: 0 },
+      expected: [
+        [0, 0, 220, 50],
+        [0, 100, 100, 50],
+        [120, 100, 100, 50]
+      ]
+    },
+    {
+      name: 'stops a box that spans a gap exactly at its minimum',
+      boxes: [
+        box(0, 0, 100, 50),
+        box(150, 0, 100, 50),
+        box(0, 80, 250, 50, { minWidth: 150 })
+      ],
+      edges: { x: 'end' },
+      delta: { x: -500, y: 0 },
+      expected: [
+        [0, 0, 50, 50],
+        [100, 0, 50, 50],
+        [0, 80, 150, 50]
+      ]
+    },
+    {
+      name: 'leaves a box already below its minimum at its size',
+      boxes: [box(0, 0, 100, 50, { minWidth: 150 }), box(150, 0, 200, 50)],
+      edges: { x: 'end' },
+      delta: { x: -60, y: 0 },
+      expected: [
+        [0, 0, 100, 50],
+        [150, 0, 140, 50]
+      ]
+    },
+    {
+      name: 'stops stacked boxes at their minimum heights',
+      boxes: [
+        box(0, 0, 100, 100, { minWidth: 20, minHeight: 100 }),
+        box(0, 150, 100, 200, { minWidth: 20, minHeight: 50 })
+      ],
+      edges: { y: 'end' },
+      delta: { x: 0, y: -500 },
+      expected: [
+        [0, 0, 100, 100],
+        [0, 150, 100, 50]
+      ]
+    },
+    {
+      name: 'stretches a box that sits in the gap between two facing boxes',
+      boxes: [
+        box(0, 0, 100, 100),
+        box(300, 0, 100, 100),
+        box(150, 20, 100, 50)
+      ],
+      edges: { x: 'end' },
+      delta: { x: 150, y: 0 },
+      expected: [
+        [0, 0, 150, 100],
+        [400, 0, 150, 100],
+        [200, 20, 150, 50]
+      ]
+    },
+    {
+      name: 'does not treat boxes whose rows only touch as facing',
+      boxes: [box(0, 0, 100, 50), box(150, 50, 100, 50), box(0, 120, 250, 50)],
+      edges: { x: 'end' },
+      delta: { x: 250, y: 0 },
+      expected: [
+        [0, 0, 200, 50],
+        [300, 50, 200, 50],
+        [0, 120, 500, 50]
+      ]
+    },
+    {
+      name: 'moves a move-only box without resizing it',
+      boxes: [box(0, 0, 100, 50), moveOnlyBox(150, 0, 30, 50)],
+      edges: { x: 'end' },
       delta: { x: 50, y: 0 },
       expected: [
         [0, 0, 150, 50],
@@ -118,13 +232,13 @@ describe('selectionResizer', () => {
       ]
     },
     {
-      name: 'does not push a neighbour into a fixed box when shrinking',
+      name: 'does not push a neighbour into a move-only box when shrinking',
       boxes: [
         box(0, 0, 300, 50),
-        box(0, 80, 100, 30, { fixed: true }),
+        moveOnlyBox(0, 80, 100, 30),
         box(120, 80, 180, 50)
       ],
-      handle: { x: 'end' },
+      edges: { x: 'end' },
       delta: { x: -90, y: 0 },
       expected: [
         [0, 0, 210, 50],
@@ -135,34 +249,32 @@ describe('selectionResizer', () => {
     {
       name: 'resizes both axes from a corner',
       boxes: [box(0, 0, 100, 50), box(150, 100, 200, 100)],
-      handle: { x: 'end', y: 'start' },
+      edges: { x: 'end', y: 'start' },
       delta: { x: 150, y: -75 },
       expected: [
         [0, -75, 150, 75],
         [200, 50, 300, 150]
       ]
     }
-  ])('$name', ({ boxes, handle, delta, expected }) => {
-    expect(rects(selectionResizer(boxes)(handle, delta))).toEqual(expected)
+  ])('$name', ({ boxes, edges, delta, expected }) => {
+    expect(rects(selectionResizer(boxes, edges)(delta))).toEqual(expected)
   })
 
   const limits = { minWidth: 100, minHeight: 60 }
-  const grid: ResizableBox[] = [
+  const grid: SelectionBox[] = [
     box(0, 0, 200, 100, limits),
     box(240, 0, 300, 180, limits),
     box(0, 140, 200, 240, limits),
     box(240, 220, 300, 160, limits)
   ]
 
-  it.for<{ handle: SelectionHandle; delta: Point2D }>([
-    { handle: { x: 'end', y: 'end' }, delta: { x: 300, y: 200 } },
-    { handle: { x: 'end', y: 'end' }, delta: { x: -400, y: -400 } },
-    { handle: { x: 'start', y: 'start' }, delta: { x: 250, y: 150 } },
-    { handle: { x: 'start', y: 'end' }, delta: { x: -120, y: -90 } }
+  it.for<{ edges: SelectionResizeEdges; delta: Point2D }>([
+    { edges: { x: 'end', y: 'end' }, delta: { x: -400, y: -400 } },
+    { edges: { x: 'start', y: 'start' }, delta: { x: 250, y: 150 } }
   ])(
-    'never overlaps separate boxes or shrinks one below its minimum ($handle.x/$handle.y by $delta.x, $delta.y)',
-    ({ handle, delta }) => {
-      const after = selectionResizer(grid)(handle, delta)
+    'never overlaps separate boxes or shrinks one below its minimum ($edges.x/$edges.y by $delta.x, $delta.y)',
+    ({ edges, delta }) => {
+      const after = selectionResizer(grid, edges)(delta)
 
       expect(
         after.flatMap((a, i) => after.slice(i + 1).map((b) => overlaps(a, b)))

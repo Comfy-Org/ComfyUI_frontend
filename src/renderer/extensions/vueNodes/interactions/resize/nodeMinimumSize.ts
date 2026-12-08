@@ -22,7 +22,6 @@ function minContentHeight(
   return measured / (scale || 1) - rowSlack
 }
 
-/** The smallest drawn size a mounted node accepts at `width`, measured from its content. */
 export function measureNodeMinimum(
   element: HTMLElement,
   width: number,

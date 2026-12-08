@@ -3,14 +3,11 @@ import { noop } from 'es-toolkit'
 import { computed, shallowRef, watch } from 'vue'
 
 import { placeBox } from '@comfyorg/graph-model/arrange/arrange'
-import type {
-  Placement,
-  VisualBox
-} from '@comfyorg/graph-model/arrange/arrange'
+import type { Placement } from '@comfyorg/graph-model/arrange/arrange'
 import { selectionResizer } from '@comfyorg/graph-model/arrange/selectionResize'
 import type {
-  ResizableBox,
-  SelectionHandle
+  SelectionBox,
+  SelectionResizeEdges
 } from '@comfyorg/graph-model/arrange/selectionResize'
 import type {
   Bounds,
@@ -19,107 +16,121 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { placementsOf } from '@/lib/litegraph/src/utils/arrange'
+import { isResizable, nodeBox } from '@/lib/litegraph/src/utils/arrange'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { readMountedNodeResize } from '@/renderer/core/layout/store/mountedNodeSizes'
+import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { mountedNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/mountedNodeResize'
 import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
 import type { UUID } from '@/utils/uuid'
 
-interface ResizeTarget {
-  minimum: Size2D
-  requestedSize: (drawn: Size2D) => Size2D
-}
-
-function isResizable(node: LGraphNode): boolean {
-  if (LiteGraph.vueNodesMode) return !!mountedNodeResize(node.id)
-  return !node.flags.collapsed && node.resizable !== false
-}
-
-function resizeTargetOf(
-  node: LGraphNode,
-  { width, titleHeight }: VisualBox
-): ResizeTarget | undefined {
-  if (LiteGraph.vueNodesMode) {
-    const view = mountedNodeResize(node.id)
-    return (
-      view && {
-        minimum: view.minimumAt(width),
-        requestedSize: view.requestedSize
-      }
-    )
-  }
+function classicResizeContractOf(
+  node: LGraphNode
+): NodeResizeContract | undefined {
   if (!isResizable(node)) return
-  const [minWidth, minHeight] = node.computeSize()
+  const box = nodeBox(node)
+  const outside = {
+    width: box.width - node.size[0],
+    height: box.height - node.size[1]
+  }
   return {
-    minimum: { width: minWidth, height: minHeight + titleHeight },
-    requestedSize: (drawn) => ({
-      width: drawn.width,
-      height: drawn.height - titleHeight
+    minAt: () => {
+      const [width, height] = node.computeSize()
+      return { width: width + outside.width, height: height + outside.height }
+    },
+    requestedSize: ({ width, height }) => ({
+      width: width - outside.width,
+      height: height - outside.height
     })
   }
 }
 
-/** The selected nodes a selection resize acts on, or `undefined` when the selection cannot be resized as one. */
+function resizeContractOf(node: LGraphNode): NodeResizeContract | undefined {
+  if (!LiteGraph.vueNodesMode) return classicResizeContractOf(node)
+  return node.graph ? readMountedNodeResize(node.graph, node.id) : undefined
+}
+
+function acceptsResize(canvas: LGraphCanvas, nodes: LGraphNode[]): boolean {
+  return (
+    !canvas.read_only &&
+    !isSelectOnly(canvas) &&
+    !nodes.some((node) => node.pinned)
+  )
+}
+
 export function resizableSelection(
   canvas: LGraphCanvas
 ): LGraphNode[] | undefined {
   const items = [...canvas.selectedItems]
-  if (canvas.read_only || isSelectOnly(canvas)) return
   if (items.length < 2 || !items.every(isLGraphNode)) return
-  if (items.some((node) => node.pinned) || !items.some(isResizable)) return
-  return items
+  if (!acceptsResize(canvas, items)) return
+  return items.some(resizeContractOf) ? items : undefined
 }
 
 interface ResizeMember {
   node: LGraphNode
   placement: Placement
-  stored: Bounds
-  requestedSize?: (drawn: Size2D) => Size2D
+  size: Size2D
+  contract?: NodeResizeContract
 }
 
-interface ResizeDrag {
-  handle: SelectionHandle
-  rootGraphId: UUID
-  members: ResizeMember[]
-  resize: (handle: SelectionHandle, delta: Point2D) => Bounds[]
-  finish: () => void
-}
-
-function memberOf(
-  node: LGraphNode,
-  placement: Placement
-): { member: ResizeMember; box: ResizableBox } {
-  const target = resizeTargetOf(node, placement.box)
+function memberOf(node: LGraphNode): ResizeMember {
   return {
-    member: {
-      node,
-      placement,
-      stored: {
-        x: node.pos[0],
-        y: node.pos[1],
-        width: node.size[0],
-        height: node.size[1]
-      },
-      requestedSize: target?.requestedSize
+    node,
+    placement: {
+      position: { x: node.pos[0], y: node.pos[1] },
+      box: nodeBox(node)
     },
-    box: {
-      ...placement.box,
-      minWidth: target?.minimum.width ?? placement.box.width,
-      minHeight: target?.minimum.height ?? placement.box.height,
-      fixed: !target
-    }
+    size: { width: node.size[0], height: node.size[1] },
+    contract: resizeContractOf(node)
   }
+}
+
+function isFiniteSize({ width, height }: Size2D): boolean {
+  return Number.isFinite(width) && Number.isFinite(height)
+}
+
+function selectionBoxOf({
+  placement: { box },
+  contract
+}: ResizeMember): SelectionBox {
+  const minimum = contract?.minAt(box.width)
+  return minimum && isFiniteSize(minimum)
+    ? { ...box, minWidth: minimum.width, minHeight: minimum.height }
+    : { ...box, moveOnly: true }
 }
 
 function isSameLength(a: number, b: number): boolean {
   return Math.abs(a - b) < 0.01
 }
 
+function boundsAt(
+  { placement, size, contract }: ResizeMember,
+  drawn: Bounds
+): Bounds {
+  const requested = contract?.requestedSize(drawn) ?? size
+  return {
+    ...placeBox(placement, { ...placement.box, ...drawn }).position,
+    width: isSameLength(drawn.width, placement.box.width)
+      ? size.width
+      : requested.width,
+    height: isSameLength(drawn.height, placement.box.height)
+      ? size.height
+      : requested.height
+  }
+}
+
 function isStillInGraph(node: LGraphNode): boolean {
   return node.graph?.getNodeById(node.id) === node
+}
+
+interface ResizeDrag {
+  rootGraphId: UUID
+  members: ResizeMember[]
+  resize: (delta: Point2D) => Bounds[]
+  finish: () => void
 }
 
 function writeBounds(
@@ -137,7 +148,6 @@ function writeBounds(
   )
 }
 
-/** Drives one drag of a selection resize handle: live previews, then one undo step on commit or a full restore on cancel. */
 export function useSelectionResizeSession() {
   const canvasStore = useCanvasStore()
   const workflowStore = useWorkflowStore()
@@ -147,7 +157,11 @@ export function useSelectionResizeSession() {
     const current = drag.value
     if (!current) return
     drag.value = null
-    if (action === 'rollback') writeBounds(current, ({ stored }) => stored)
+    if (action === 'rollback')
+      writeBounds(current, ({ placement, size }) => ({
+        ...placement.position,
+        ...size
+      }))
     current.finish()
   }
 
@@ -159,18 +173,15 @@ export function useSelectionResizeSession() {
     end('commit')
   }
 
-  function start(handle: SelectionHandle): boolean {
-    cancel()
+  function start(edges: SelectionResizeEdges): boolean {
     const { canvas, rootGraphId } = canvasStore
     const nodes = canvas && resizableSelection(canvas)
-    if (!nodes || !rootGraphId) return false
-    const placements = [...placementsOf(nodes).values()]
-    const members = nodes.map((node, i) => memberOf(node, placements[i]))
+    if (drag.value || !nodes || !rootGraphId) return false
+    const members = nodes.map(memberOf)
     drag.value = {
-      handle,
       rootGraphId,
-      members: members.map(({ member }) => member),
-      resize: selectionResizer(members.map(({ box }) => box)),
+      members,
+      resize: selectionResizer(members.map(selectionBoxOf), edges),
       finish:
         workflowStore.activeWorkflow?.changeTracker.beginPreview(cancel) ?? noop
     }
@@ -180,20 +191,11 @@ export function useSelectionResizeSession() {
   function preview(delta: Point2D) {
     const current = drag.value
     if (!current) return
-    const resized = current.resize(current.handle, delta)
-    writeBounds(current, ({ placement, stored, requestedSize }, i) => {
-      const drawn = resized[i]
-      const size = requestedSize?.(drawn) ?? stored
-      return {
-        ...placeBox(placement, { ...placement.box, ...drawn }).position,
-        width: isSameLength(drawn.width, placement.box.width)
-          ? stored.width
-          : size.width,
-        height: isSameLength(drawn.height, placement.box.height)
-          ? stored.height
-          : size.height
-      }
-    })
+    const { canvas } = canvasStore
+    const nodes = current.members.map(({ node }) => node)
+    if (!canvas || !acceptsResize(canvas, nodes)) return cancel()
+    const resized = current.resize(delta)
+    writeBounds(current, (member, i) => boundsAt(member, resized[i]))
   }
 
   watch(() => canvasStore.currentGraph, cancel, { flush: 'sync' })

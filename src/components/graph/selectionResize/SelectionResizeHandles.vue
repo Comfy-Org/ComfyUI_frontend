@@ -1,22 +1,20 @@
 <template>
   <div
     v-if="handles.length"
-    ref="overlay"
-    class="pointer-events-none absolute inset-0 z-2 overflow-hidden"
+    class="pointer-events-none absolute inset-0 overflow-hidden"
   >
     <div
       v-for="handle in handles"
       :key="handle.id"
       role="button"
       data-testid="selection-resize-handle"
-      :data-handle="handle.id"
       :aria-label="t(handle.i18nKey)"
       :class="
         cn('group pointer-events-auto absolute touch-none', handle.cursorClass)
       "
       :style="handle.hitAreaStyle"
-      @pointerdown="startDrag($event, handle)"
-      @contextmenu="passToElementBeneath"
+      @pointerdown="startDrag($event, handle.edges)"
+      @contextmenu.prevent
       @wheel="forwardEventToCanvas"
     >
       <span
@@ -36,22 +34,17 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import { isEqual } from 'es-toolkit'
-import {
-  computed,
-  onBeforeUnmount,
-  shallowRef,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import type { SelectionResizeEdges } from '@comfyorg/graph-model/arrange/selectionResize'
 import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
+import { useWindowDragFollower } from '@/components/graph/pointerDrag/useWindowDragFollower'
 import {
   hitAreaOf,
   resizeHandlesFor
-} from '@/components/graph/selectionResize/selectionResizeHandles'
-import type { ResizeHandle } from '@/components/graph/selectionResize/selectionResizeHandles'
+} from '@/components/graph/selectionResize/selectionResizeHandleLayout'
+import type { FrameOnScreen } from '@/components/graph/selectionResize/selectionResizeHandleLayout'
 import {
   resizableSelection,
   useSelectionResizeSession
@@ -61,26 +54,17 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
 const { forwardEventToCanvas } = useCanvasInteractions()
 const session = useSelectionResizeSession()
+const { follow } = useWindowDragFollower(() => session.isResizing.value)
 
-const overlay = useTemplateRef<HTMLElement>('overlay')
+const frame = shallowRef<FrameOnScreen | null>(null)
 
-interface SelectionFrame extends Bounds {
-  padding: number
-}
-
-const frame = shallowRef<SelectionFrame | null>(null)
-
-function selectionFrame(canvas: LGraphCanvas): SelectionFrame | null {
-  const movingNodes =
-    !session.isResizing.value &&
-    (canvas.isDragging || layoutStore.isDraggingVueNodes.value)
-  if (movingNodes || !resizableSelection(canvas)) return null
+function selectionFrame(canvas: LGraphCanvas): FrameOnScreen | null {
+  if (!resizableSelection(canvas)) return null
   const bounds = createBounds(canvas.selectedItems, SELECTION_BOUNDS_PADDING)
   if (!bounds) return null
   const [x, y, width, height] = bounds
@@ -111,100 +95,44 @@ watch(
 )
 
 const handles = computed(() => {
-  const box = frame.value
-  if (!box) return []
-  return resizeHandlesFor(box).map((handle) => {
-    const { anchor, width, height } = hitAreaOf(handle, box)
+  const frameOnScreen = frame.value
+  if (!frameOnScreen) return []
+  return resizeHandlesFor(frameOnScreen).map((handle) => {
+    const { x, y, width, height, markOffset } = hitAreaOf(
+      handle.edges,
+      frameOnScreen
+    )
     return {
       ...handle,
       hitAreaStyle: {
-        left: `${box.x + box.width * handle.across - anchor.x}px`,
-        top: `${box.y + box.height * handle.down - anchor.y}px`,
+        left: `${x}px`,
+        top: `${y}px`,
         width: `${width}px`,
         height: `${height}px`
       },
-      markStyle: { left: `${anchor.x}px`, top: `${anchor.y}px` }
+      markStyle: { left: `${markOffset.x}px`, top: `${markOffset.y}px` }
     }
   })
 })
 
-function passToElementBeneath(event: MouseEvent) {
-  const beneath = document
-    .elementsFromPoint(event.clientX, event.clientY)
-    .find((element) => !overlay.value?.contains(element))
-  if (!beneath) return
-  event.stopPropagation()
-  const EventType = event instanceof PointerEvent ? PointerEvent : MouseEvent
-  if (!beneath.dispatchEvent(new EventType(event.type, event)))
-    event.preventDefault()
-}
-
-let dragListeners: AbortController | undefined
-
-function stopDragListeners() {
-  dragListeners?.abort()
-  dragListeners = undefined
-}
-
-watch(
-  session.isResizing,
-  (resizing) => {
-    if (!resizing) stopDragListeners()
-  },
-  { flush: 'sync' }
-)
-
-function startDrag(event: PointerEvent, handle: ResizeHandle) {
-  if (event.button !== 0) return passToElementBeneath(event)
+function startDrag(event: PointerEvent, edges: SelectionResizeEdges) {
+  if (event.button !== 0) return forwardEventToCanvas(event)
   const { canvas } = canvasStore
-  if (!canvas || !session.start(handle.edges)) return
+  if (!canvas) return
   event.preventDefault()
   event.stopPropagation()
   if (event.currentTarget instanceof HTMLElement)
     event.currentTarget.setPointerCapture(event.pointerId)
+  if (!session.start(edges)) return
 
-  const { pointerId } = event
   const [startX, startY] = canvas.convertEventToCanvasOffset(event)
-  dragListeners = new AbortController()
-  const { signal } = dragListeners
-  window.addEventListener(
-    'pointermove',
-    (moveEvent) => {
-      if (moveEvent.pointerId !== pointerId) return
+  follow(event.pointerId, {
+    move: (moveEvent) => {
       const [x, y] = canvas.convertEventToCanvasOffset(moveEvent)
       session.preview({ x: x - startX, y: y - startY })
     },
-    { signal }
-  )
-  window.addEventListener(
-    'pointerup',
-    (upEvent) => {
-      if (upEvent.pointerId === pointerId) session.commit()
-    },
-    { signal, capture: true }
-  )
-  window.addEventListener(
-    'pointercancel',
-    (cancelEvent) => {
-      if (cancelEvent.pointerId === pointerId) session.cancel()
-    },
-    { signal, capture: true }
-  )
-  window.addEventListener('blur', session.cancel, { signal })
-  window.addEventListener(
-    'keydown',
-    (keyEvent) => {
-      if (keyEvent.key !== 'Escape') return
-      keyEvent.preventDefault()
-      keyEvent.stopImmediatePropagation()
-      session.cancel()
-    },
-    { signal, capture: true }
-  )
+    commit: session.commit,
+    cancel: session.cancel
+  })
 }
-
-onBeforeUnmount(() => {
-  stopDragListeners()
-  session.cancel()
-})
 </script>

@@ -6,6 +6,7 @@
       tabindex="1"
       class="absolute inset-0 size-full touch-none bg-(image:--bg-img) bg-cover bg-center bg-no-repeat"
     />
+    <SelectionResizeHandles v-if="comfyAppReady" />
     <TransformPane
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       ref="transformPaneRef"
@@ -45,7 +46,6 @@
     <SelectionRectangle v-if="comfyAppReady" />
     <SmartGuidesOverlay v-if="comfyAppReady && shouldRenderVueNodes" />
     <DistributeGapHandles v-if="comfyAppReady" />
-    <SelectionResizeHandles v-if="comfyAppReady" />
     <NodeTooltip v-if="tooltipEnabled" />
     <NodeSearchboxPopover ref="nodeSearchboxPopoverRef" />
     <NodeDragPreview />

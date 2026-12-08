@@ -11,6 +11,7 @@ import type {
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
+import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
@@ -22,7 +23,7 @@ import { useTransformState } from '@/renderer/core/layout/transform/useTransform
 interface ResizeOrigin {
   element: HTMLElement
   position: Point
-  rowSlack?: () => number
+  minAt?: ResizeBoxOptions['minAt']
   snapItem?: Positionable
 }
 
@@ -31,13 +32,6 @@ export interface ResizeCallbackPayload {
   position?: Point
 }
 
-/**
- * Composable for node resizing functionality from any corner.
- *
- * Provides resize handle interaction that integrates with the layout system.
- * Handles pointer capture, coordinate calculations, size constraints,
- * and position adjustments for non-SE corners.
- */
 export function useNodeResize(
   resizeCallback: (payload: ResizeCallbackPayload, element: HTMLElement) => void
 ) {
@@ -63,7 +57,11 @@ export function useNodeResize(
     {
       element: nodeElement,
       position,
-      rowSlack = () => 0,
+      minAt = (width) =>
+        measureNodeMinimum(nodeElement, width, {
+          scale: transformState.camera.z,
+          rowSlack: 0
+        }),
       snapItem
     }: ResizeOrigin
   ) => {
@@ -138,11 +136,7 @@ export function useNodeResize(
         {
           grid: snapToGrid ? gridSize.value : 0,
           sizeRounding: 'ceil',
-          minAt: (width) =>
-            measureNodeMinimum(nodeElement, width, {
-              scale: transformState.camera.z,
-              rowSlack: rowSlack()
-            }),
+          minAt,
           snap: snapBody
         }
       )

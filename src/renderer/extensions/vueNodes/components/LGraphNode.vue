@@ -361,8 +361,8 @@ import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
-import { bindMountedNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/mountedNodeResize'
 import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
@@ -397,6 +397,7 @@ const { handleNodeCollapse, handleNodeTitleUpdate, handleNodeRightClick } =
 const nodeId = computed(() => nodeData.id)
 
 const canvasStore = useCanvasStore()
+const transformState = useTransformState()
 
 const { isGhostPlacing } = storeToRefs(useCanvasStore())
 const isEmphasized = computed(() => {
@@ -486,7 +487,11 @@ const nodeRef = useTemplateRef<HTMLElement>('nodeRef')
 useMountedNodeSize(
   nodeRef,
   () => nodeId.value,
-  () => nodeData.type
+  () => nodeData.type,
+  (element) =>
+    canResizeNode.value
+      ? { minAt: minimumSizeAt(element), requestedSize }
+      : undefined
 )
 const nodeTransform = computed(
   () =>
@@ -586,23 +591,13 @@ const canResizeNode = computed(
     shouldHandleNodePointerEvents.value
 )
 
-watch(
-  [nodeRef, nodeId, canResizeNode],
-  ([element, id, resizable], _, onCleanup) => {
-    if (!element || !resizable) return
-    onCleanup(
-      bindMountedNodeResize(id, {
-        minimumAt: (width) =>
-          measureNodeMinimum(element, width, {
-            scale: canvasStore.canvas?.ds.scale ?? 1,
-            rowSlack: bodyLayout.value?.slack ?? 0
-          }),
-        requestedSize
-      })
-    )
-  },
-  { immediate: true }
-)
+function minimumSizeAt(element: HTMLElement) {
+  return (width: number) =>
+    measureNodeMinimum(element, width, {
+      scale: transformState.camera.z,
+      rowSlack: bodyLayout.value?.slack ?? 0
+    })
+}
 
 provide(growableRegionsKey, {
   heightOf: growable.heightOf,
@@ -658,7 +653,7 @@ const handleResizePointerDown = (
     startResize(event, corner, {
       element,
       position: position.value,
-      rowSlack: () => bodyLayout.value?.slack ?? 0,
+      minAt: minimumSizeAt(element),
       snapItem: resolveLGraphNode() ?? undefined
     })
 }
