@@ -650,8 +650,8 @@
       "pack": "ComfyUI_Fill-Nodes",
       "type": "FL_GradGenerator",
       "kind": "noResponse",
-      "status": "broken",
-      "summary": "The gradient editor and colour picker are not drawn; clicks do nothing.",
+      "status": "by-design",
+      "summary": "When the editor is a widget row (stand-in or patched pack), the survey's body points are skipped, so clicks are measured by the spec row 'Gradient Image Generator adds a stop on click and drops a picked stop on release', which passes on Nodes 2.0. On the pristine pack the editor is not drawn and clicks do nothing; the broken drawingMissing entry (FRONT-4441) keeps that reported.",
       "ticket": null,
       "causes": ["NC-01", "NC-02"]
     },
