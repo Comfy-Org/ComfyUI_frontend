@@ -3729,10 +3729,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         if (node.redraw_on_mouse) this.dirty_canvas = true
 
-        const pos: Point = [0, 0]
-
-        const inputId = isOverNodeInput(node, x, y, pos)
-        const outputId = isOverNodeOutput(node, x, y, pos)
+        const inputPos: Point = [0, 0]
+        const outputPos: Point = [0, 0]
+        const inputId = isOverNodeInput(node, x, y, inputPos)
+        const outputId = isOverNodeOutput(node, x, y, outputPos)
         const overWidget = node.getWidgetOnPos(x, y, true) ?? undefined
 
         if (!node.mouseOver) {
@@ -3803,7 +3803,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     node.inputs[inputId].type
                   )
                 ) {
-                  highlightPos = pos
+                  highlightPos = inputPos
                   highlightInput = node.inputs[inputId]
                 } else if (inputId != -1) {
                   const result = node.findInputByType(firstLink.fromSlot.type)
@@ -3840,7 +3840,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                     node.outputs[outputId].type
                   )
                 ) {
-                  highlightPos = pos
+                  highlightPos = outputPos
                 }
               }
             }

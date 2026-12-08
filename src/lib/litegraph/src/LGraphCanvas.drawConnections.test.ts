@@ -872,6 +872,34 @@ describe('drawConnections hidden links', () => {
     }
   )
 
+  it('previews the input socket when its label overlaps an output socket', () => {
+    const source = new LGraphNode('Source')
+    source.pos = [0, 100]
+    source.size = [150, 60]
+    source.addOutput('out', 'STRING')
+    graph.add(source)
+    const target = new LGraphNode('Target')
+    target.pos = [300, 100]
+    target.size = [150, 60]
+    target.addInput('a_very_long_input_label_name', 'STRING')
+    target.addOutput('out', 'INT')
+    target.updateArea()
+    graph.add(target)
+    canvas.visible_nodes = [source, target]
+    canvas.linkConnector.dragNewFromOutput(graph, source, source.outputs[0])
+
+    const [outputX, outputY] = target.getOutputPos(0)
+    canvas.processMouseMove(
+      new PointerEvent('pointermove', {
+        clientX: outputX,
+        clientY: outputY,
+        isPrimary: false
+      })
+    )
+
+    expect(canvas._highlight_pos).toEqual(target.getInputPos(0))
+  })
+
   it('keeps legacy node hit testing active when badges exist', () => {
     createHiddenLink()
     canvas.drawConnections(createMockCtx())
