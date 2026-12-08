@@ -1,3 +1,4 @@
+import { omit } from 'es-toolkit'
 import {
   canTransferReplacementOwnership,
   transferReplacementOwnership
@@ -287,6 +288,17 @@ function generateDefaultMapping(
   }
 }
 
+/** Pack swaps have identical interfaces, so each output keeps its slot even when two share a name. */
+function samePositionOutputs(
+  serialized: ISerialisedNode
+): NodeReplacement['output_mapping'] {
+  const mapping = (serialized.outputs ?? []).map((_, idx) => ({
+    old_idx: idx,
+    new_idx: idx
+  }))
+  return mapping.length ? mapping : null
+}
+
 function replaceWithMapping(
   node: LGraphNode,
   newNode: LGraphNode,
@@ -312,11 +324,12 @@ function replaceWithMapping(
   const serialized = node.last_serialization ?? node.serialize()
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties) {
-    newNode.properties = { ...newNode.properties, ...serialized.properties }
-    if (replacement.editorOnly || isPackSwap(replacement)) {
-      delete newNode.properties.cnr_id
-      delete newNode.properties.aux_id
-      delete newNode.properties.ver
+    const dropsPackIdentity = replacement.editorOnly || isPackSwap(replacement)
+    newNode.properties = {
+      ...newNode.properties,
+      ...(dropsPackIdentity
+        ? omit(serialized.properties, ['cnr_id', 'aux_id', 'ver'])
+        : serialized.properties)
     }
     if ('Node name for S&R' in newNode.properties) {
       newNode.properties['Node name for S&R'] = replacement.new_node_id
@@ -336,7 +349,11 @@ function replaceWithMapping(
   )
   newNode.has_errors = false
 
-  if (replacement.editorOnly && topologyPlan.removals.length) return false
+  if (
+    (replacement.editorOnly || isPackSwap(replacement)) &&
+    topologyPlan.removals.length
+  )
+    return false
   if (topologyPlan.error) {
     console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
     return false
@@ -522,14 +539,15 @@ function replacePlaceholder(
 
   const hasMapping =
     replacement.input_mapping != null || replacement.output_mapping != null
+  const serialized = node.last_serialization ?? node.serialize()
   const effectiveReplacement = hasMapping
     ? replacement
     : {
         ...replacement,
-        ...generateDefaultMapping(
-          node.last_serialization ?? node.serialize(),
-          newNode
-        )
+        ...generateDefaultMapping(serialized, newNode),
+        ...(isPackSwap(replacement) && {
+          output_mapping: samePositionOutputs(serialized)
+        })
       }
   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
 }

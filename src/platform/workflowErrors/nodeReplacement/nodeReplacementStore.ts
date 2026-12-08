@@ -6,6 +6,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
@@ -20,20 +21,29 @@ import type {
   NodeReplacementResponse,
   PackSwapKind
 } from './types'
+import { PACK_SWAP_KINDS } from './types'
+
+function registeredDefinition(type: string): ComfyNodeDefImpl | undefined {
+  const definition = LiteGraph.registered_node_types[type]?.nodeData
+  return definition instanceof ComfyNodeDefImpl ? definition : undefined
+}
 
 function isCoreTarget(type: string): boolean {
-  const target = LiteGraph.registered_node_types[type]?.nodeData
-  return target instanceof ComfyNodeDefImpl && target.isCoreNode
+  return registeredDefinition(type)?.isCoreNode === true
+}
+
+/** The definition of a node on a graph whose class is still the one registered for its type. */
+function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | undefined {
+  if (!node.graph || node.last_serialization) return undefined
+  if (node.constructor !== LiteGraph.registered_node_types[node.type])
+    return undefined
+  const source = node.constructor.nodeData
+  return source instanceof ComfyNodeDefImpl ? source : undefined
 }
 
 /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
 export function isPackSwap(replacement: NodeReplacement): boolean {
-  return replacement.kind === 'compatibility' || replacement.kind === 'restore'
-}
-
-function installedPackId(pythonModule: string): string | undefined {
-  const [root, folder] = pythonModule.toLowerCase().split('@')[0].split('.')
-  return root === 'custom_nodes' ? folder : undefined
+  return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
 }
 
 function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
@@ -116,14 +126,9 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   }
 
   function getInstalledNodeReplacement(node: LGraphNode) {
-    if (!isEnabled.value || !node.graph || node.last_serialization) return null
-    const source = node.constructor.nodeData
-    if (
-      !(source instanceof ComfyNodeDefImpl) ||
-      source.output_node ||
-      source.output_is_list?.some(Boolean) ||
-      node.constructor !== LiteGraph.registered_node_types[node.type]
-    )
+    if (!isEnabled.value) return null
+    const source = liveDefinition(node)
+    if (!source || source.output_node || source.output_is_list?.some(Boolean))
       return null
     const local = getInstalledCoreEquivalent(
       node.type,
@@ -138,25 +143,17 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     node: LGraphNode,
     kind: PackSwapKind
   ): NodeReplacement | null {
-    if (!isEnabled.value || !node.graph || node.last_serialization) return null
+    if (!isEnabled.value) return null
     if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
       return null
-    const source = node.constructor.nodeData
-    if (
-      !(source instanceof ComfyNodeDefImpl) ||
-      node.constructor !== LiteGraph.registered_node_types[node.type]
-    )
-      return null
-    const pack = installedPackId(source.python_module)
+    const source = liveDefinition(node)
+    const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
+    if (!source || !pack) return null
     const entry = replacements.value[node.type]?.find(
       (candidate) => candidate.kind === kind && candidate.old_pack === pack
     )
-    if (!entry) return null
-    const target = LiteGraph.registered_node_types[entry.new_node_id]?.nodeData
-    return target instanceof ComfyNodeDefImpl &&
-      hasSameInterface(source, target)
-      ? entry
-      : null
+    const target = entry && registeredDefinition(entry.new_node_id)
+    return entry && target && hasSameInterface(source, target) ? entry : null
   }
 
   return {
