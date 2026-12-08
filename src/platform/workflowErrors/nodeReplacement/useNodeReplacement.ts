@@ -21,7 +21,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import {
+  isPackSwap,
+  useNodeReplacementStore
+} from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type {
   MissingNodeType,
   NodeReplacement
@@ -310,7 +313,7 @@ function replaceWithMapping(
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties) {
     newNode.properties = { ...newNode.properties, ...serialized.properties }
-    if (replacement.editorOnly) {
+    if (replacement.editorOnly || isPackSwap(replacement)) {
       delete newNode.properties.cnr_id
       delete newNode.properties.aux_id
       delete newNode.properties.ver
@@ -552,12 +555,15 @@ function replaceMissingNode(
 export function useNodeReplacement() {
   const toast = useToast()
 
-  function replaceInstalledNodes(nodes: readonly LGraphNode[]): void {
+  function replaceInstalledNodes(
+    nodes: readonly LGraphNode[],
+    resolve: (node: LGraphNode) => NodeReplacement | null = (node) =>
+      useNodeReplacementStore().getInstalledNodeReplacement(node)
+  ): void {
     const { canvas, rootGraph } = useApp()
     const graph = canvas.graph
     if (!graph || canvas.state.readOnly) return
 
-    const store = useNodeReplacementStore()
     const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
     changeTracker?.beforeChange()
     let failed = false
@@ -565,7 +571,7 @@ export function useNodeReplacement() {
     try {
       for (const node of nodes) {
         if (node.graph !== graph) continue
-        const replacement = store.getInstalledNodeReplacement(node)
+        const replacement = resolve(node)
         if (!replacement) continue
         try {
           if (!replacePlaceholder(node, replacement)) {
