@@ -3,16 +3,9 @@ import type { Position, Size } from '@e2e/fixtures/types'
 
 type Region = Position & Size
 
-export async function alignCanvasWithExport(
-  comfyPage: ComfyPage,
-  exported: Buffer,
-  region?: Region
-) {
-  const { page } = comfyPage
-  const pixelRatio = await page.evaluate(() => window.devicePixelRatio)
-  const width = exported.readUInt32BE(16)
-  const height = exported.readUInt32BE(20)
-  const bounds = await page.evaluate(() => {
+/** The left, top, right and bottom edges of the box around every node, group and reroute, in graph units. */
+export function graphItemEdges(comfyPage: ComfyPage): Promise<number[]> {
+  return comfyPage.page.evaluate(() => {
     const { graph } = window.app!.canvas
     const bounds = [Infinity, Infinity, -Infinity, -Infinity]
     for (const item of graph!.positionableItems()) {
@@ -24,6 +17,18 @@ export async function alignCanvasWithExport(
     }
     return bounds
   })
+}
+
+export async function alignCanvasWithExport(
+  comfyPage: ComfyPage,
+  exported: Buffer,
+  region?: Region
+) {
+  const { page } = comfyPage
+  const pixelRatio = await page.evaluate(() => window.devicePixelRatio)
+  const width = exported.readUInt32BE(16)
+  const height = exported.readUInt32BE(20)
+  const bounds = await graphItemEdges(comfyPage)
   const scale = Math.min(
     width / (bounds[2] - bounds[0] + 128),
     height / (bounds[3] - bounds[1] + 128)

@@ -322,4 +322,25 @@ export class DroopyRopes {
     }
     return swinging
   }
+
+  /** The box around the ropes drawn before the latest `isSwinging` call and after the one before it. */
+  extent(): Bounds | undefined {
+    const drawn = [...this.ropes.values()]
+      .filter((rope) => rope.missedSweeps === 1)
+      .flatMap((rope) => rope.particles)
+    if (drawn.length === 0) return undefined
+    const edge = (pick: (...values: number[]) => number, axis: 'x' | 'y') =>
+      drawn.reduce(
+        (found, particle) => pick(found, particle[axis]),
+        drawn[0][axis]
+      )
+    const left = edge(Math.min, 'x')
+    const top = edge(Math.min, 'y')
+    return {
+      x: left,
+      y: top,
+      width: edge(Math.max, 'x') - left,
+      height: edge(Math.max, 'y') - top
+    }
+  }
 }

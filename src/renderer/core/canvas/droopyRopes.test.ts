@@ -129,6 +129,38 @@ describe('DroopyRopes', () => {
     expect(ropes.isSwinging()).toBe(false)
   })
 
+  it('measures the box around the ropes drawn in the latest pass', () => {
+    const ropes = new DroopyRopes()
+    ropes.pointsFor('deleted', { x: -900, y: -900 }, { x: -800, y: -900 }, 0)
+    ropes.isSwinging()
+    const drawn = ropes.pointsFor(
+      'link',
+      { x: 10, y: 20 },
+      { x: 410, y: 60 },
+      0
+    )
+    ropes.isSwinging()
+
+    const extent = ropes.extent()
+
+    expect(extent).toEqual({
+      x: 10,
+      y: 20,
+      width: 400,
+      height: Math.max(...drawn.map(({ y }) => y)) - 20
+    })
+    expect(extent?.height).toBeGreaterThan(40)
+  })
+
+  it('measures nothing when no rope was drawn in the latest pass', () => {
+    const ropes = new DroopyRopes()
+    ropes.pointsFor('link', { x: 0, y: 0 }, { x: 200, y: 0 }, 0)
+    ropes.isSwinging()
+    ropes.isSwinging()
+
+    expect(ropes.extent()).toBeUndefined()
+  })
+
   it('keeps a resting rope in place while it is scrolled out of view', () => {
     const ropes = new DroopyRopes()
     const node = { x: 60, y: 10, width: 80, height: 100 }

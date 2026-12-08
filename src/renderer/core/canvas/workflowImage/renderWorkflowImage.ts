@@ -5,6 +5,8 @@ import type {
   RectTuple
 } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createBounds } from '@/lib/litegraph/src/measure'
@@ -30,12 +32,42 @@ type MediaSnapshot = {
   opacity: number
 }
 
+function droopyLinks(
+  canvas: LGraphCanvas,
+  area: ReadOnlyRect
+): HasBoundingRect[] {
+  if (canvas.links_render_mode !== LinkRenderType.DROOPY_LINK) return []
+  const scratch = document.createElement('canvas').getContext('2d')
+  if (!scratch) return []
+  const { visible_area } = canvas
+  const visibleArea = Array.from(visible_area)
+  try {
+    visible_area.set(area)
+    canvas.drawConnections(scratch)
+    const extent = canvas.linkRenderer?.droopyLinkExtent()
+    if (!extent) return []
+    const { x, y, width, height } = extent
+    return [{ boundingRect: [x, y, width, height] }]
+  } catch {
+    return []
+  } finally {
+    visible_area.set(visibleArea)
+  }
+}
+
 function graphBounds(canvas: LGraphCanvas): ReadOnlyRect | undefined {
   const { graph, subgraph } = canvas
   if (!graph) return undefined
   const items: HasBoundingRect[] = [...graph.positionableItems()]
   if (subgraph) items.push(subgraph.inputNode, subgraph.outputNode)
-  return createBounds(items, GRAPH_PADDING) ?? undefined
+  const itemBounds = createBounds(items, 0)
+  if (!itemBounds) return undefined
+  return (
+    createBounds(
+      [...items, ...droopyLinks(canvas, itemBounds)],
+      GRAPH_PADDING
+    ) ?? undefined
+  )
 }
 
 function exportPixelRatio(width: number, height: number): number {

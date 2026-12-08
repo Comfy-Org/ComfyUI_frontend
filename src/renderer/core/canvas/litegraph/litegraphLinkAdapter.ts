@@ -425,6 +425,11 @@ export class LitegraphLinkAdapter {
     return this.ropes.isSwinging()
   }
 
+  /** The box around the droopy links drawn in the link pass that the latest `hasSwingingRopes` call ended. */
+  droopyLinkExtent(): Bounds | undefined {
+    return this.ropes.extent()
+  }
+
   renderDraggingLink(
     ctx: CanvasRenderingContext2D,
     from: Readonly<Point>,

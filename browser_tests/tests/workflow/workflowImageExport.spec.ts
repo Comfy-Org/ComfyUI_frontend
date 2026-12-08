@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+
 import {
   comfyPageFixture as test,
   comfyExpect as expect
@@ -7,7 +9,10 @@ import {
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
-import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
+import {
+  alignCanvasWithExport,
+  graphItemEdges
+} from '@e2e/fixtures/utils/workflowImageExport'
 
 test.use({ launchOptions: { args: ['--disable-lcd-text'] } })
 
@@ -184,6 +189,40 @@ test.describe(
       await expect(
         comfyPage.toast.withText('Failed to export workflow image')
       ).toBeHidden()
+    })
+  }
+)
+
+test.describe(
+  'Workflow image export: Droopy links',
+  { tag: ['@canvas'] },
+  () => {
+    test.use({
+      initialSettings: {
+        'Comfy.PromptFilename': false,
+        'Comfy.LinkRenderMode': LinkRenderType.DROOPY_LINK
+      }
+    })
+
+    test('makes room for a link that hangs below every node', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow('default', {
+        nodes: { 9: { pos: [5451, 189] } }
+      })
+      const [, top, , bottom] = await graphItemEdges(comfyPage)
+      const pixelRatio = await comfyPage.page.evaluate(
+        () => window.devicePixelRatio
+      )
+
+      const downloading = comfyPage.page.waitForEvent('download')
+      await comfyPage.command.executeCommand('Comfy.ExportWorkflowImage')
+      const png = await readFile(await (await downloading).path())
+
+      expect(
+        png.readUInt32BE(20) / pixelRatio,
+        'the link to the far Save Image node hangs over 400 units below the lowest node'
+      ).toBeGreaterThan(bottom - top + 400)
     })
   }
 )
