@@ -1,8 +1,9 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import { app } from '@/scripts/app'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -104,5 +105,34 @@ describe('useWidgetHostNode', () => {
     changingLocatorId.value = createNodeLocatorId(null, locatedNode.id)
 
     expect(node.value).toBe(locatedNode)
+  })
+
+  it('follows the node that replaced its node in place', () => {
+    LiteGraph.registerNodeType('PlacedNode', class extends LGraphNode {})
+    LiteGraph.registerNodeType('ReplacementNode', class extends LGraphNode {})
+    const placed = LiteGraph.createNode('PlacedNode')
+    assert.exists(placed)
+    app.rootGraph.add(placed)
+    placed.last_serialization = placed.serialize()
+    useCanvasStore().currentGraph = app.rootGraph
+    const node = scopedOwner(placed.id)
+
+    useNodeReplacement().replaceNodesInPlace([
+      {
+        type: 'PlacedNode',
+        isReplaceable: true,
+        replacement: {
+          new_node_id: 'ReplacementNode',
+          old_node_id: 'PlacedNode',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null
+        }
+      }
+    ])
+
+    const replacement = app.rootGraph.getNodeById(placed.id)
+    expect(replacement?.type).toBe('ReplacementNode')
+    expect(node.value).toBe(replacement)
   })
 })

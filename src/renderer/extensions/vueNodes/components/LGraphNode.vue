@@ -277,6 +277,7 @@ import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { trackReplacement } from '@/core/graph/graphNodeAttachments'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
@@ -805,7 +806,11 @@ function resolveLGraphNode() {
   return getNodeByLocatorId(rootGraph, locatorId)
 }
 
-const lgraphNode = computed(resolveLGraphNode)
+const lgraphNode = computed(() => {
+  const node = resolveLGraphNode()
+  trackReplacement(node)
+  return node
+})
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
