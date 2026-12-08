@@ -10,13 +10,16 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 export function useFullPageSidebarVisible(): ComputedRef<boolean> {
   const sidebarTabStore = useSidebarTabStore()
   const settingStore = useSettingStore()
+  const workspaceStore = useWorkspaceStore()
+  const canvasStore = useCanvasStore()
+  const { isBuilderMode } = useAppMode()
 
   return computed(
     () =>
       Boolean(sidebarTabStore.activeSidebarTab?.fullPage) &&
       settingStore.get('Comfy.UseNewMenu') !== 'Disabled' &&
-      !useAppMode().isBuilderMode.value &&
-      !useWorkspaceStore().focusMode &&
-      !useCanvasStore().isPickingNodes
+      !isBuilderMode.value &&
+      !workspaceStore.focusMode &&
+      !canvasStore.isPickingNodes
   )
 }

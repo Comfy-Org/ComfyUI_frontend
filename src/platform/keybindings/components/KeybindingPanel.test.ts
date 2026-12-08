@@ -14,6 +14,8 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 import KeybindingPanel from './KeybindingPanel.vue'
 
+vi.mock(import('firebase/auth'))
+
 const editKeybinding = vi.hoisted(() => vi.fn())
 
 vi.mock(
