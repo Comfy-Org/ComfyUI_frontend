@@ -1,8 +1,11 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
 
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 function asset(id: string): AssetItem {
   return {
@@ -476,7 +479,8 @@ describe('useAssetDetails', () => {
     it('says a load failed when it throws, and can try again', async () => {
       const list = shallowRef(assetsNamed('n', 5))
       const loadMore = vi.fn<() => Promise<boolean>>()
-      loadMore.mockRejectedValueOnce(new Error('offline'))
+      const offline = new Error('offline')
+      loadMore.mockRejectedValueOnce(offline)
       loadMore.mockResolvedValue(false)
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
@@ -486,6 +490,10 @@ describe('useAssetDetails', () => {
       details.open(list.value[4])
       await flushPromises()
       expect(details.moreStatus.value).toBe('failed')
+      expect(reportError).toHaveBeenCalledWith(offline, {
+        surface: 'assets',
+        errorType: 'failure_loading_more_asset_details'
+      })
 
       details.step(1)
       await flushPromises()
@@ -652,10 +660,11 @@ describe('useAssetDetails', () => {
 
     it('says a load failed when it throws before returning a promise', async () => {
       const list = shallowRef(assetsNamed('n', 5))
+      const noList = new Error('no list')
       const details = useAssetDetails(list, false, {
         hasMore: ref(true),
         loadMore: () => {
-          throw new Error('no list')
+          throw noList
         }
       })
 
@@ -663,6 +672,10 @@ describe('useAssetDetails', () => {
       await flushPromises()
 
       expect(details.moreStatus.value).toBe('failed')
+      expect(reportError).toHaveBeenCalledWith(noList, {
+        surface: 'assets',
+        errorType: 'failure_loading_more_asset_details'
+      })
     })
 
     it('tries a failed page again on request', async () => {
