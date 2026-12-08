@@ -460,6 +460,18 @@ describe('AssetDetailsModal', () => {
       expect(rows()).toHaveLength(1)
     })
 
+    it('starts the next asset at the top of the details', async () => {
+      const first = asset('a.png')
+      const second = asset('b.png')
+      const { rerender } = await renderModal(first, [first, second])
+      const details = info().getByRole('group', { name: 'Details' })
+      details.scrollTop = 120
+
+      await rerender({ asset: second, index: 1 })
+
+      expect(details.scrollTop).toBe(0)
+    })
+
     it.for([
       {
         name: 'generated into the output root',
@@ -486,6 +498,16 @@ describe('AssetDetailsModal', () => {
         source: 'Imported'
       },
       {
+        name: 'stored by hash in a nested folder',
+        fields: {
+          hash: 'blake3:abc',
+          loader_path: 'renders/day-2/a.png',
+          preview_url: '/api/assets/a/content'
+        },
+        folder: 'output/renders/day-2',
+        source: 'Generated'
+      },
+      {
         name: 'generated as a temporary preview',
         fields: { preview_url: '/view?filename=a.png&type=temp' },
         folder: 'temp',
@@ -500,6 +522,15 @@ describe('AssetDetailsModal', () => {
       {
         name: 'imported, even when it also carries a temp tag',
         fields: { tags: ['input', 'temp'] },
+        folder: 'input',
+        source: 'Imported'
+      },
+      {
+        name: 'imported, even when its preview is served from temp',
+        fields: {
+          tags: ['input'],
+          preview_url: '/view?filename=a.png&type=temp'
+        },
         folder: 'input',
         source: 'Imported'
       }
