@@ -24,7 +24,7 @@
         <Button
           size="icon-sm"
           variant="inherit"
-          class="mx-0.5 shrink-0"
+          class="z-40 mx-0.5 shrink-0"
           data-testid="node-collapse-button"
           data-part="node-collapse-button"
           :aria-label="$t(collapsed ? 'g.expand' : 'g.collapse')"
