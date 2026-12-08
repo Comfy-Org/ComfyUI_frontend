@@ -455,11 +455,14 @@ watch(isDownscaled, (downscaled) => {
   if (downscaled) loadedOriginal.value = undefined
 })
 watch(
-  () =>
-    showFullResolution.value && isDownscaled.value
-      ? currentImageKey.value
-      : undefined,
-  async (key) => {
+  [
+    () =>
+      showFullResolution.value && isDownscaled.value
+        ? currentImageKey.value
+        : undefined,
+    downscaleEnabled
+  ],
+  async ([key]) => {
     if (!key) return
     const decoded = await decodeImage(currentImageUrl.value)
     if (decoded && showFullResolution.value && currentImageKey.value === key)

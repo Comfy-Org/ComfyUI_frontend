@@ -281,6 +281,39 @@ describe('ImagePreview', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('retries a failed original once downscaling is turned off', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const copy = Promise.resolve({
+      source: viewUrl('large.png'),
+      blob: new Blob(['display pixels'])
+    })
+    const { getDisplayImage, peekDisplayImage } = useImagePreviewStore()
+    vi.mocked(getDisplayImage).mockReturnValue(copy)
+    vi.mocked(peekDisplayImage).mockReturnValue(copy)
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockRejectedValueOnce(new DOMException('decode failed', 'EncodingError'))
+      .mockResolvedValue(undefined)
+    renderImagePreview({
+      items: [outputItem('large.png')],
+      fullResolution: true
+    })
+    const image = await screen.findByTestId('main-image')
+    await vi.waitFor(() =>
+      expect(image).toHaveAttribute('src', 'blob:display-copy')
+    )
+    await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce())
+
+    useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] = false
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('main-image')).toHaveAttribute(
+        'src',
+        viewUrl('large.png')
+      )
+    )
+  })
+
   it('downscales a region of a node with several images without waiting for the budget', async () => {
     const store = useImagePreviewStore()
     store.rememberImageSize(viewUrl('first.png'), { width: 2048, height: 1024 })
