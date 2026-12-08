@@ -66,8 +66,8 @@ export function formatOffences(offences: readonly NulByteOffence[]): string {
   ].join('\n')
 }
 
-function gitTextPaths(args: readonly string[]): string[] {
-  const out = execFileSync('git', [...args, '-z'], {
+function trackedTextPaths(): string[] {
+  const out = execFileSync('git', ['ls-files', '-z'], {
     encoding: 'latin1',
     maxBuffer: Number.MAX_SAFE_INTEGER,
     stdio: 'pipe'
@@ -89,7 +89,7 @@ function gitTextPaths(args: readonly string[]): string[] {
 }
 
 function trackedOffences(): NulByteOffence[] {
-  return gitTextPaths(['ls-files'])
+  return trackedTextPaths()
     .filter((path) => statSync(path, { throwIfNoEntry: false })?.isFile())
     .map((path) => findNulByte(path, readFileSync(path)))
     .filter((offence) => offence !== undefined)

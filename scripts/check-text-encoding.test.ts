@@ -166,10 +166,10 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     write('src/review-é.ts', `const sep = '${NUL}'\n`)
     git('add', '.')
 
-    const all = run()
-    expect(all.status).toBe(1)
-    expect(all.stderr).toContain('byte 0x00')
-    expect(all.stderr).toContain('src/review-é.ts:1')
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('byte 0x00')
+    expect(result.stderr).toContain('src/review-é.ts:1')
   })
 
   it('reports an undecodable source path', () => {
@@ -196,18 +196,18 @@ describe.skipIf(process.platform === 'win32')('the CLI', () => {
     write('src/split\nname.ts', `const sep = '${NUL}'\n`)
     git('add', '.')
 
-    const all = run()
-    expect(all.status).toBe(1)
-    expect(all.stderr).toContain('byte 0x00')
-    expect(all.stderr).toContain('src/split\nname.ts:1')
+    const result = run()
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('byte 0x00')
+    expect(result.stderr).toContain('src/split\nname.ts:1')
   })
 
   it('fails outside a repository rather than passing vacuously', () => {
     rmSync(join(repo, '.git'), { recursive: true, force: true })
     const env = { GIT_CEILING_DIRECTORIES: dirname(repo) }
 
-    const all = run(env)
-    expect(all.status).toBe(1)
-    expect(all.stderr).toContain('not a git repository')
+    const result = run(env)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('not a git repository')
   })
 })
