@@ -167,10 +167,13 @@ function workflowWith(...types: string[]): LGraph {
   return graph
 }
 
-function renderSwitcher(plugin = i18n, { onTeamPlan = true } = {}) {
+function renderSwitcher(
+  plugin = i18n,
+  { onTeamPlan = true, canSetBudgets = false } = {}
+) {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   render(DeploymentSwitcher, {
-    props: { onTeamPlan },
+    props: { onTeamPlan, canSetBudgets },
     global: { plugins: [plugin] }
   })
   return user
@@ -2340,26 +2343,38 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
       {
         served: 'a member view of a deployment budget',
         body: memberView,
-        fix: deploymentLine
+        fix: deploymentLine,
+        absent: ['Add credits', 'Raise the budget']
       },
       {
-        served: "an Owner's amounts",
+        served: "an Owner's amounts to an Owner who can set budgets",
         body: ownerView,
-        fix: deploymentLine
+        canSetBudgets: true,
+        fix: "This deployment has used its budget: 1,250 of 1,000 credits this month, so it's paused. Raise the budget, then start the deployment again.",
+        absent: ['Contact a workspace owner', 'Add credits']
+      },
+      {
+        served: "an Owner's amounts to an Owner who cannot set budgets",
+        body: ownerView,
+        canSetBudgets: false,
+        fix: "This deployment has used its budget: 1,250 of 1,000 credits this month, so it's paused. Start it again on Jan 15.",
+        absent: ['Contact a workspace owner', 'Raise the budget', 'Add credits']
       },
       {
         served: 'a workspace budget',
         body: workspaceView,
-        fix: 'This workspace has used its budget for this month. You can run again on Jan 15, or contact a workspace owner to raise it.'
+        fix: 'This workspace has used its budget for this month. You can run again on Jan 15, or contact a workspace owner to raise it.',
+        absent: ['Add credits']
       },
       {
         served: 'a refusal that names no budget',
         body: { code: 'PAYMENT_REQUIRED', message: budgetMessage },
-        fix: 'Add credits, then retry.'
+        fix: 'Add credits, then retry.',
+        absent: ['Contact a workspace owner', 'Raise the budget']
       }
     ])(
       'says what to do when the server answers with $served',
-      async ({ body, fix }) => {
+      async ({ body, canSetBudgets, fix, absent }) => {
         offerStart()
         Object.assign(useFeatureFlags().flags, {
           workspaceBudgetsHardCapsEnabled: true,
@@ -2369,16 +2384,14 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
           withStaging('stopped')
         )
         mockWorkspaceApi.startDeployment.mockRejectedValue(refusedWith(body))
-        const user = renderSwitcher()
+        const user = renderSwitcher(i18n, { canSetBudgets })
         await openList(user)
 
         await startStaging(user)
 
         const problem = await screen.findByTestId('deployment-row-problem')
         expect(problem).toHaveTextContent(fix)
-        expect(problem.textContent.includes('Add credits')).toBe(
-          fix.startsWith('Add credits')
-        )
+        for (const text of absent) expect(problem).not.toHaveTextContent(text)
         expect(
           screen.getByRole('menuitemradio', {
             name: 'Retry starting Studio Build · staging'
