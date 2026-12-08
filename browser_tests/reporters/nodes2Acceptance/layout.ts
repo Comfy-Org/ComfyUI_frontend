@@ -263,8 +263,9 @@ export function couldDetect(
   switch (kind) {
     case 'drawingMissing':
       return (
-        (classic.drawing?.distinctPixels ?? 0) >= MIN_DRAWN_PIXELS &&
-        (nodes2.drawCalls !== 0 || nodes2.drawingFound !== null)
+        (nodes2.rendered && nodes2.drawCalls === null) ||
+        ((classic.drawing?.distinctPixels ?? 0) >= MIN_DRAWN_PIXELS &&
+          (nodes2.drawCalls !== 0 || nodes2.drawingFound !== null))
       )
     case 'noResponse':
     case 'differentResponse':

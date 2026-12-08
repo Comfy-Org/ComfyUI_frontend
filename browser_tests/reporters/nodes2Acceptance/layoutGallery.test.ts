@@ -96,6 +96,21 @@ describe('triageNode', () => {
     expect(hasOpenProblem(triaged)).toBe(true)
   })
 
+  it.for([
+    ['has no draw hook left', { drawCalls: null }, 'fixed'],
+    ['was not rendered', { rendered: false, drawCalls: null }, 'unmeasured']
+  ] as const)(
+    'reports a drawing breakage as %s when the node %s',
+    ([, nodes2, outcome]) => {
+      const drawingHook = entry({ kind: 'drawingMissing' })
+      const patched = { ...surveyed({}, nodes2), type: 'Broken Node' }
+
+      const triaged = triageNode(PACK, patched, [drawingHook])
+
+      expect(triaged[outcome]).toEqual([drawingHook])
+    }
+  )
+
   it('does not report a click breakage as fixed when Nodes 2.0 could not make the click', () => {
     const clicks = entry({ kind: 'noResponse' })
     const skipped = {
