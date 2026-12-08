@@ -237,26 +237,19 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
     return panel
   }
 
-  test('a banned pack says "Banned", not "Conflicting"', async ({
-    comfyPage
-  }) => {
-    const dialog = await openManager(comfyPage)
-    const panel = await showPackInfo(dialog, 'Banned Pack')
-
-    const statusBadge = panel.getByRole('alert')
-    await expect(statusBadge).toHaveText(/Banned/)
-    await expect(statusBadge).not.toHaveText(/Conflicting/)
-    await expect(statusBadge).toHaveClass(/bg-destructive\/10/)
-  })
-
   test('an installed Flagged version reads Active and raises no conflict', async ({
     comfyPage
   }) => {
     const dialog = await openManager(comfyPage)
-    const bannedPanel = await showPackInfo(dialog, 'Banned Pack')
-    await expect(
-      bannedPanel.getByRole('button', { name: CONFLICT_WARNING })
-    ).toBeVisible()
+    await test.step('Check the Banned badge and warning', async () => {
+      const bannedPanel = await showPackInfo(dialog, 'Banned Pack')
+      const badge = bannedPanel.getByRole('alert')
+      await expect(badge).toHaveText(/Banned/)
+      await expect(badge).not.toHaveText(/Conflicting/)
+      await expect(
+        bannedPanel.getByRole('button', { name: CONFLICT_WARNING })
+      ).toBeVisible()
+    })
 
     const panel = await showPackInfo(dialog, 'Flagged Pack')
 

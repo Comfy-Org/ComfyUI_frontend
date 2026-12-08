@@ -167,7 +167,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const registryService = useComfyRegistryService()
 const managerStore = useComfyManagerStore()
-const { checkNodeCompatibility } = useConflictDetection()
+const { checkNodeCompatibility, collectSystemEnvironment, systemEnvironment } =
+  useConflictDetection()
 
 const isQueueing = ref(false)
 const isLoadingVersions = ref(false)
@@ -184,6 +185,7 @@ const isInstallDisabled = computed(
     isVersionInstalled(selectedVersion.value)
 )
 onMounted(() => {
+  void collectSystemEnvironment()
   const initialVersion =
     getInitialSelectedVersion() ?? SelectedVersionValues.LATEST
   selectedVersion.value =
@@ -354,11 +356,13 @@ const processedVersionOptions = computed(() => {
     const compatibility = checkNodeCompatibility(versionData)
     return {
       ...option,
-      isVerified: isVerifiedVersion({
-        packStatus: nodePack.status,
-        versionStatus: versionData.status,
-        hasConflict: compatibility.hasConflict
-      }),
+      isVerified:
+        !!systemEnvironment.value?.comfyui_version &&
+        isVerifiedVersion({
+          packStatus: nodePack.status,
+          versionStatus: versionData.status,
+          hasConflict: compatibility.hasConflict
+        }),
       hasConflict: compatibility.hasConflict,
       conflictMessage: compatibility.hasConflict
         ? getJoinedConflictMessages(compatibility.conflicts, t)

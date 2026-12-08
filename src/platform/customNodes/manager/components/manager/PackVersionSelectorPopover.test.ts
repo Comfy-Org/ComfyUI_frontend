@@ -77,7 +77,9 @@ vi.mock<unknown>(
 
   () => ({
     useConflictDetection: vi.fn(() => ({
-      checkNodeCompatibility: mockCheckNodeCompatibility
+      checkNodeCompatibility: mockCheckNodeCompatibility,
+      collectSystemEnvironment: vi.fn(),
+      systemEnvironment: ref({ comfyui_version: '0.3.10' })
     }))
   })
 )

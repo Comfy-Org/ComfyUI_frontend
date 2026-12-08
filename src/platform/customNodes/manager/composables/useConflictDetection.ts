@@ -82,11 +82,11 @@ export function useConflictDetection() {
       // Get system stats from store (primary source of system information)
       // Wait for systemStats to be initialized if not already
       const systemStatsStore = useSystemStatsStore()
-      const { systemStats } = systemStatsStore
 
       // Wait for initialization using the store's isInitialized property (correct reactive way)
       await until(() => systemStatsStore.isInitialized).toBe(true)
 
+      const { systemStats } = systemStatsStore
       const frontendVersion = getFrontendVersion()
 
       const environment: SystemEnvironment = {

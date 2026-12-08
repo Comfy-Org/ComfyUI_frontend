@@ -105,7 +105,7 @@
 
 <script setup lang="ts">
 import { computedAsync, whenever } from '@vueuse/core'
-import { computed, provide, ref } from 'vue'
+import { computed, onMounted, provide, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
@@ -164,7 +164,12 @@ const { canTryNightlyUpdate, isNightlyPack, installedVersion } =
 
 const isAllInstalled = computed(() => isPackInstalled(nodePack.id))
 
-const { checkNodeCompatibility } = useConflictDetection()
+const { checkNodeCompatibility, collectSystemEnvironment, systemEnvironment } =
+  useConflictDetection()
+
+onMounted(() => {
+  void collectSystemEnvironment()
+})
 
 const conflictInfo = computed<ConflictDetail[]>(() => {
   const compatibility = checkNodeCompatibility(nodePack)
@@ -239,7 +244,7 @@ const shownVersionRecord = computed(() => {
 
 const isShownVersionVerified = computed(() => {
   const record = shownVersionRecord.value
-  if (!record) return false
+  if (!record || !systemEnvironment.value?.comfyui_version) return false
   return isVerifiedVersion({
     packStatus: nodePack.status,
     versionStatus: record.status,

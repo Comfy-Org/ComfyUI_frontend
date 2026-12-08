@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/locales/en/main.json'
+import { api } from '@/scripts/api'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
@@ -144,6 +146,12 @@ describe('verified icon', () => {
   }
 
   beforeEach(() => {
+    vi.spyOn(api, 'getSystemStats').mockResolvedValue(
+      fromPartial({
+        system: { comfyui_version: '0.3.10', os: 'linux', argv: [] },
+        devices: []
+      })
+    )
     const registry = useComfyRegistryStore()
     vi.spyOn(registry.getNodeDefs, 'call').mockResolvedValue({
       comfy_nodes: []
@@ -181,7 +189,8 @@ describe('verified icon', () => {
       installPacks(installed)
       getPackByVersion.mockResolvedValue({
         version: '1.0.0',
-        status: 'NodeVersionStatusActive'
+        status: 'NodeVersionStatusActive',
+        supported_os: ['Linux']
       })
 
       renderPanel({
@@ -205,6 +214,18 @@ describe('verified icon', () => {
     lookup: () => Promise<NodeVersion | null>
     badge: string
   }>([
+    {
+      name: 'an uninstalled Active version excludes the running OS',
+      packStatus: 'NodeStatusActive',
+      installed: {},
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive',
+        supported_os: ['Windows']
+      }),
+      badge: en.manager.status.active
+    },
     {
       name: 'the installed version needs a newer frontend and no conflict analysis ran since the install',
       packStatus: 'NodeStatusActive',

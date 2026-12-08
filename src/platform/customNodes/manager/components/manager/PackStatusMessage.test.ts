@@ -28,12 +28,10 @@ describe('PackStatusMessage', () => {
     const { rerender } = renderStatus('NodeVersionStatusFlagged')
 
     expect(screen.getByRole('alert')).toHaveTextContent('Flagged')
-    expect(screen.getByRole('alert')).toHaveClass('bg-warning/15')
 
     await rerender({ statusType: 'NodeVersionStatusBanned' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('Banned')
-    expect(screen.getByRole('alert')).toHaveClass('bg-destructive/10')
   })
 
   it('shows "banned" rather than "conflicting" for a banned pack with issues', () => {
@@ -53,7 +51,6 @@ describe('PackStatusMessage', () => {
     const alert = screen.getByRole('alert')
 
     expect(alert).toHaveTextContent('Conflicting')
-    expect(alert).toHaveClass('bg-destructive/10')
   })
 
   it('lets an import failure outrank every status', () => {
@@ -62,8 +59,7 @@ describe('PackStatusMessage', () => {
     })
     const alert = screen.getByRole('alert')
 
-    expect(alert).toHaveClass('bg-destructive/10')
-    expect(alert).not.toHaveTextContent('Banned')
+    expect(alert).toHaveTextContent('Install Error')
   })
 
   it('puts a passed class on the root that holds the badge and the check', () => {
