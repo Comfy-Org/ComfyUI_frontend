@@ -166,8 +166,10 @@ function acceptsTarget(
 function syncPresentation(node: LGraphNode) {
   const source = findWidget(node, SOURCE)?.value
   const valueWidget = findWidget(node, VALUE)
-  const hasSource = !!parseComboSource(source)
+  const parsed = parseComboSource(source)
+  const hasSource = !!parsed
   const linked = !!node.outputs[0]?.links?.length
+  if (valueWidget) valueWidget.label = parsed?.inputName
   for (const widget of [valueWidget, ...(valueWidget?.linkedWidgets ?? [])])
     if (widget) widget.hidden = !hasSource && !linked
   const picker = findWidget(node, PICKER)

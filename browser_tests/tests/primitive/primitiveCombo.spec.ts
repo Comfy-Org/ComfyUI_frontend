@@ -47,11 +47,13 @@ test.describe(
         await expect(source.menu).toBeHidden()
       })
 
-      await test.step('The Combo lists the bound input options', async () => {
+      await test.step('The Combo lists the bound input options under its name', async () => {
         await expect(source.trigger).toHaveText(
           'Upscale Image · upscale_method'
         )
-        await expect(value).toHaveText('nearest-exact')
+        await expect(
+          node.getByRole('combobox', { name: 'upscale_method' })
+        ).toHaveText('nearest-exact')
       })
 
       await expect
@@ -84,9 +86,9 @@ test.describe(
         await comfyPage.vueNodes
           .getOutputSlotConnectionDot(String(combo.id), 0)
           .dragTo(sampler.getByRole('combobox', { name: 'scheduler' }))
-        await expect(node.getByRole('combobox', { name: 'value' })).toHaveText(
-          'karras'
-        )
+        await expect(
+          node.getByRole('combobox', { name: 'scheduler' })
+        ).toHaveText('karras')
         await expect(
           new WidgetSelectDefaultFixture(node, 'source').trigger
         ).toBeHidden()
@@ -136,9 +138,9 @@ test.describe(
         await new WidgetSelectDefaultFixture(node, 'source').selectOption(
           'KSampler · sampler_name'
         )
-        await expect(node.getByRole('combobox', { name: 'value' })).toHaveText(
-          'euler'
-        )
+        await expect(
+          node.getByRole('combobox', { name: 'sampler_name' })
+        ).toHaveText('euler')
       })
 
       const output = await comfyPage.vueNodes
@@ -200,7 +202,7 @@ test.describe(
       const source = new WidgetSelectDefaultFixture(node, 'source').trigger
       await expect(source).toHaveText('MissingPack.choice')
       await expect(source).toHaveAttribute('aria-invalid', 'true')
-      await expect(node.getByRole('combobox', { name: 'value' })).toHaveText(
+      await expect(node.getByRole('combobox', { name: 'choice' })).toHaveText(
         'kept'
       )
       const exported = await comfyPage.workflow.getExportedWorkflow()

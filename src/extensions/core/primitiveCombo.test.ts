@@ -163,6 +163,9 @@ describe('PrimitiveCombo', () => {
       source: 'KSampler.scheduler'
     })
     expect(picker.value).toBe('KSampler.scheduler')
+    expect(node.widgets!.find((w) => w.name === 'value')!.label).toBe(
+      'scheduler'
+    )
   })
 
   it.for([
