@@ -471,10 +471,22 @@ async function hookCallsDuringRedraw(comfyPage: ComfyPage, id: NodeId) {
       const node = window.app!.graph.getNodeById(id)
       const counter = { calls: 0 }
       Reflect.set(window, '__layoutSurveyDrawCalls', counter)
+      const backgroundSources = new Map<string, number>()
+      for (const nodeType of Object.values(
+        window.LiteGraph!.registered_node_types
+      )) {
+        const source = String(nodeType.prototype.onDrawBackground)
+        backgroundSources.set(source, (backgroundSources.get(source) ?? 0) + 1)
+      }
+      const [[appBackground]] = [...backgroundSources].toSorted(
+        (a, b) => b[1] - a[1]
+      )
       let wrappedAny = false
       for (const hook of hooks) {
         const original: unknown = node && Reflect.get(node, hook)
         if (!node || typeof original !== 'function') continue
+        if (hook === 'onDrawBackground' && String(original) === appBackground)
+          continue
         wrappedAny = true
         Reflect.set(node, hook, function (this: unknown, ...args: unknown[]) {
           counter.calls++
