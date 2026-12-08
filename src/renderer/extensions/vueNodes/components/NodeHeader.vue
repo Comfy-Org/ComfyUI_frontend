@@ -24,7 +24,7 @@
         <Button
           size="icon-sm"
           variant="textonly"
-          class="mx-0.5 shrink-0 text-inherit hover:bg-transparent"
+          class="z-40 mx-0.5 shrink-0 text-inherit hover:bg-transparent"
           data-testid="node-collapse-button"
           data-part="node-collapse-button"
           :aria-label="$t(collapsed ? 'g.expand' : 'g.collapse')"
