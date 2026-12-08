@@ -1,7 +1,11 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import { snapshotNodeMedia } from './renderWorkflowImage'
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+
+import { renderWorkflowImage, snapshotNodeMedia } from './renderWorkflowImage'
 
 const SRC = 'https://storage.example/image.png'
 
@@ -37,5 +41,32 @@ describe('snapshotNodeMedia', () => {
 
     expect(fetch).toHaveBeenCalledWith(SRC)
     expect(result.ok && result.media[0].image).toBe(bitmap)
+  })
+})
+
+describe('renderWorkflowImage', () => {
+  it('stops the export when the droopy links cannot be measured', async () => {
+    const cause = new Error('slot position unavailable')
+    const scratch: CanvasRenderingContext2D | null = fromPartial({})
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      (() => scratch) as typeof HTMLCanvasElement.prototype.getContext
+    )
+    const canvas = fromPartial<LGraphCanvas>({
+      graph: {
+        positionableItems: function* () {
+          yield fromPartial({ boundingRect: [0, 0, 100, 50] })
+        }
+      },
+      links_render_mode: LinkRenderType.DROOPY_LINK,
+      visible_area: new Float64Array(4),
+      drawConnections: () => {
+        throw cause
+      }
+    })
+
+    await expect(renderWorkflowImage(canvas)).resolves.toEqual({
+      ok: false,
+      cause
+    })
   })
 })

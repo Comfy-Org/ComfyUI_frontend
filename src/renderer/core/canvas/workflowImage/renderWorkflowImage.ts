@@ -35,39 +35,40 @@ type MediaSnapshot = {
 function droopyLinks(
   canvas: LGraphCanvas,
   area: ReadOnlyRect
-): HasBoundingRect[] {
-  if (canvas.links_render_mode !== LinkRenderType.DROOPY_LINK) return []
+): { ok: true; links: HasBoundingRect[] } | Failure {
+  if (canvas.links_render_mode !== LinkRenderType.DROOPY_LINK)
+    return { ok: true, links: [] }
   const scratch = document.createElement('canvas').getContext('2d')
-  if (!scratch) return []
+  if (!scratch) return { ok: false }
   const { visible_area } = canvas
   const visibleArea = Array.from(visible_area)
   try {
     visible_area.set(area)
     canvas.drawConnections(scratch)
     const extent = canvas.linkRenderer?.droopyLinkExtent()
-    if (!extent) return []
+    if (!extent) return { ok: true, links: [] }
     const { x, y, width, height } = extent
-    return [{ boundingRect: [x, y, width, height] }]
-  } catch {
-    return []
+    return { ok: true, links: [{ boundingRect: [x, y, width, height] }] }
+  } catch (cause) {
+    return { ok: false, cause }
   } finally {
     visible_area.set(visibleArea)
   }
 }
 
-function graphBounds(canvas: LGraphCanvas): ReadOnlyRect | undefined {
+function graphBounds(
+  canvas: LGraphCanvas
+): { ok: true; bounds: ReadOnlyRect } | Failure {
   const { graph, subgraph } = canvas
-  if (!graph) return undefined
+  if (!graph) return { ok: false }
   const items: HasBoundingRect[] = [...graph.positionableItems()]
   if (subgraph) items.push(subgraph.inputNode, subgraph.outputNode)
   const itemBounds = createBounds(items, 0)
-  if (!itemBounds) return undefined
-  return (
-    createBounds(
-      [...items, ...droopyLinks(canvas, itemBounds)],
-      GRAPH_PADDING
-    ) ?? undefined
-  )
+  if (!itemBounds) return { ok: false }
+  const droopy = droopyLinks(canvas, itemBounds)
+  if (!droopy.ok) return droopy
+  const bounds = createBounds([...items, ...droopy.links], GRAPH_PADDING)
+  return bounds ? { ok: true, bounds } : { ok: false }
 }
 
 function exportPixelRatio(width: number, height: number): number {
@@ -358,9 +359,9 @@ async function encodePng(
 export async function renderWorkflowImage(
   canvas: LGraphCanvas
 ): Promise<WorkflowImageRender> {
-  const bounds = graphBounds(canvas)
-  if (!bounds) return { ok: false }
-  const [left, top, width, height] = bounds
+  const measured = graphBounds(canvas)
+  if (!measured.ok) return measured
+  const [left, top, width, height] = measured.bounds
   const pixelRatio = exportPixelRatio(width, height)
   const output = document.createElement('canvas')
   output.width = Math.ceil(width * pixelRatio)
