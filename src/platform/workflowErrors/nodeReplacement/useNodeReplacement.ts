@@ -425,6 +425,11 @@ function replaceWithMapping(
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  try {
+    newNode.onAdded?.(nodeGraph)
+  } catch (error) {
+    console.error(`Failed to add replacement node ${newNode.id}`, error)
+  }
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
