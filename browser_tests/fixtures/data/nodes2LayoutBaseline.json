@@ -231,6 +231,14 @@
     {
       "pack": "ComfyUI-VideoHelperSuite",
       "type": "VHS_LoadVideoFFmpegPath",
+      "kind": "tooBig",
+      "status": "by-design",
+      "summary": "Video and image loaders are taller, with empty space for the preview.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-VideoHelperSuite",
+      "type": "VHS_LoadVideoFFmpegPath",
       "kind": "drawingMissing",
       "status": "by-design",
       "summary": "punted: Help buttons: handled by Alex Brown and Austin Mroz's help plan (Ben, 8 Dec).",
