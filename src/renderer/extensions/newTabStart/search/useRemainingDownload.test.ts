@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
@@ -37,11 +38,15 @@ type TestingModelStore = Omit<ReturnType<typeof useModelStore>, 'models'> & {
 let modelStore: TestingModelStore
 const fetchMock = vi.mocked(fetch)
 let remaining = GIB
-const MODEL = { name: 'model.safetensors', directory: 'checkpoints', url: '' }
+const MODEL: ModelFile = {
+  name: 'model.safetensors',
+  directory: 'checkpoints',
+  url: 'https://example.com/model.safetensors'
+}
 let availability: ResolvedTemplateModelAvailability[] = []
 
 function template(name: string): TemplateInfo {
-  return { name, mediaType: 'image', mediaSubtype: 'webp' } as TemplateInfo
+  return { name, description: '', mediaType: 'image', mediaSubtype: 'webp' }
 }
 
 beforeEach(() => {
@@ -52,8 +57,8 @@ beforeEach(() => {
   modelStore.models = []
   vi.mocked(isLocalDesktopHost).mockReturnValue(true)
   vi.mocked(extractTemplateModelRequirementDetails).mockReturnValue([
-    { model: { name: 'model.safetensors', directory: 'checkpoints' } }
-  ] as never)
+    { model: MODEL, usedBy: ['CheckpointLoaderSimple'] }
+  ])
   vi.mocked(useTemplateModelAvailability).mockReturnValue({
     resolveAvailability: vi.fn(async () => availability)
   })
@@ -61,7 +66,10 @@ beforeEach(() => {
     status: 'completed',
     entries: []
   })
-  vi.mocked(deriveTemplateModelSetup).mockReturnValue({ rows: [] } as never)
+  vi.mocked(deriveTemplateModelSetup).mockReturnValue({
+    rows: [],
+    declarationTotal: { bytes: 0, isComplete: true }
+  })
   vi.mocked(remainingModelDownloadTotal).mockImplementation(() => ({
     bytes: remaining,
     isComplete: true
