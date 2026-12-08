@@ -319,8 +319,7 @@ function pendingApprovalFromStreamingRows(
 ): PendingAsk | undefined {
   const row = findLast(
     rows,
-    (row) =>
-      isTerminalTurnStatus(row.status) || openPendingAsk(row) !== undefined
+    (row) => isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
   )
   return row?.status === 'streaming' ? openPendingAsk(row) : undefined
 }

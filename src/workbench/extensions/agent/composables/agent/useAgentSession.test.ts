@@ -65,6 +65,8 @@ import type {
   TurnOrigin,
   WorkflowTurnContext
 } from './useAgentSession'
+import { normalizeAgentTranscript } from '@/workbench/extensions/agent/services/agent/agentTranscript'
+import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { useAgentSession } from './useAgentSession'
 
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -7608,6 +7610,89 @@ describe('useAgentSession (v1 composition root)', () => {
           })
         ]
       )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("(g36c) a newer row whose ask is resolved stops recovery from reviving an older row's ask", async () => {
+    vi.useFakeTimers()
+    try {
+      const ask = (
+        askId: string
+      ): NonNullable<AgentMessages[number]['pending_ask']> => ({
+        message_id: 'msg-1',
+        ask_id: askId,
+        kind: 'ask_user',
+        prompt: 'Which models?',
+        options: [
+          { id: 'sdxl', label: 'SDXL', description: 'Fast' },
+          { id: 'flux', label: 'Flux' }
+        ],
+        min_selections: 1,
+        max_selections: 2,
+        allow_other: true
+      })
+      const older = ask('turn-1:call-1')
+      const newer = ask('turn-1:call-2')
+      const history: AgentMessages = [
+        historyRow(1, 'user', 'msg-1', 'go'),
+        {
+          ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
+          content: {},
+          status: 'streaming',
+          pending_ask: older
+        },
+        {
+          ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+          content: {},
+          status: 'streaming',
+          pending_ask: newer,
+          resolved_asks: [{ ...newer, status: 'answered', selected: ['flux'] }]
+        }
+      ]
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => history)
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      const store = useAgentConversationStore()
+      session.start()
+      status(true)
+
+      const confirmAskPending = vi.spyOn(store, 'confirmAskPending')
+      const ingest = vi.spyOn(store, 'ingest')
+      const olderAskIngests = () =>
+        ingest.mock.calls.filter(
+          ([event]) =>
+            event.type === 'agent_ask' && event.data.ask_id === older.ask_id
+        )
+
+      await session.sendMessage('go')
+      emit(askUser('msg-1', newer.ask_id))
+      emit(askResolved('msg-1', newer.ask_id, ['flux']))
+      await vi.advanceTimersByTimeAsync(0)
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(olderAskIngests()).toHaveLength(0)
+      expect(confirmAskPending).not.toHaveBeenCalled()
+      const assistant = session.entries.value.at(-1)
+      assert(assistant !== undefined && 'parts' in assistant)
+      expect(
+        assistant.parts.some(
+          (part) => part.type === 'askUser' && part.askId === older.ask_id
+        )
+      ).toBe(false)
+
+      const reloaded = normalizeAgentTranscript(history)
+      expect(
+        reloaded.messages.flatMap((message) =>
+          message.parts.filter(isOpenAskPart)
+        )
+      ).toEqual([])
     } finally {
       vi.useRealTimers()
     }
