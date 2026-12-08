@@ -240,5 +240,107 @@ test.describe(
         ).toHaveCount(0)
       })
     })
+
+    test('keeps two closed unnamed unsaved workflows in separate Chat history groups across panel remounts and reload', async ({
+      groupedHistory
+    }) => {
+      const firstPrompt = 'First unnamed draft prompt for contrast pass'
+      const secondPrompt = 'Second unnamed draft prompt for vignette pass'
+      const unassignedTitle = GROUPED_HISTORY_THREADS.unassignedOnly.title
+
+      const defaultWorkflowName =
+        await test.step('create two unnamed unsaved workflows, start one chat in each, and discard both tabs', async () => {
+          const firstTabName = await groupedHistory.openUnsavedWorkflow()
+          await expect(groupedHistory.panel.userMessageBubbles).toHaveCount(0)
+          const firstThreadId =
+            await groupedHistory.startChatInActiveWorkflow(firstPrompt)
+          await groupedHistory.closeUnsavedWorkflowByDiscarding(firstTabName)
+
+          const secondTabName = await groupedHistory.openUnsavedWorkflow()
+          expect(secondTabName).toBe(firstTabName)
+          await expect(groupedHistory.panel.userMessageBubbles).toHaveCount(0)
+          const secondThreadId =
+            await groupedHistory.startChatInActiveWorkflow(secondPrompt)
+          expect(secondThreadId).not.toBe(firstThreadId)
+          await groupedHistory.closeUnsavedWorkflowByDiscarding(secondTabName)
+
+          return firstTabName
+        })
+
+      await test.step('close and reopen the agent panel and verify both closed workflows stay separate groups', async () => {
+        const secondDefaultGroupName = groupedHistory.duplicateWorkflowName(
+          defaultWorkflowName,
+          2
+        )
+        const untitledGroupName = enMessages.agent.historyUntitledWorkflow
+
+        await groupedHistory.panel.close()
+        await groupedHistory.panel.open()
+        await groupedHistory.openHistory()
+
+        const newerRecentRow = groupedHistory.recentChatButton(secondPrompt)
+        const olderRecentRow = groupedHistory.recentChatButton(firstPrompt)
+        await expect(newerRecentRow).toBeVisible()
+        await expect(newerRecentRow).toContainText(defaultWorkflowName)
+        await expect(newerRecentRow).not.toContainText(secondDefaultGroupName)
+        await expect(olderRecentRow).toBeVisible()
+        await expect(olderRecentRow).toContainText(secondDefaultGroupName)
+
+        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+          defaultWorkflowName,
+          secondPrompt,
+          [firstPrompt, unassignedTitle]
+        )
+        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+          secondDefaultGroupName,
+          firstPrompt,
+          [secondPrompt, unassignedTitle]
+        )
+        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+          untitledGroupName,
+          unassignedTitle,
+          [firstPrompt, secondPrompt]
+        )
+      })
+
+      await test.step('reload the page and verify nameless closed workflows remain distinct from each other and from unbound chats', async () => {
+        const firstUntitledGroupName = enMessages.agent.historyUntitledWorkflow
+        const secondUntitledGroupName = groupedHistory.duplicateWorkflowName(
+          firstUntitledGroupName,
+          2
+        )
+        const thirdUntitledGroupName = groupedHistory.duplicateWorkflowName(
+          firstUntitledGroupName,
+          3
+        )
+
+        await groupedHistory.panel.reload()
+        await groupedHistory.openHistory()
+
+        const newerRecentRow = groupedHistory.recentChatButton(secondPrompt)
+        const olderRecentRow = groupedHistory.recentChatButton(firstPrompt)
+        await expect(newerRecentRow).toBeVisible()
+        await expect(newerRecentRow).toContainText(firstUntitledGroupName)
+        await expect(newerRecentRow).not.toContainText(secondUntitledGroupName)
+        await expect(olderRecentRow).toBeVisible()
+        await expect(olderRecentRow).toContainText(secondUntitledGroupName)
+
+        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+          firstUntitledGroupName,
+          secondPrompt,
+          [firstPrompt, unassignedTitle]
+        )
+        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+          secondUntitledGroupName,
+          firstPrompt,
+          [secondPrompt, unassignedTitle]
+        )
+        await groupedHistory.expectCollapsedWorkflowGroupContainsOnly(
+          thirdUntitledGroupName,
+          unassignedTitle,
+          [firstPrompt, secondPrompt]
+        )
+      })
+    })
   }
 )

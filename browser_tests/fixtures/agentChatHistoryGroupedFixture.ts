@@ -35,6 +35,7 @@ class GroupedChatHistoryHarness {
   private agentSocket?: WebSocketRoute
   private comfySocket?: WebSocketRoute
   private acceptedCount = 0
+  private unsavedCount = 0
   private lastAcceptedThreadId?: string
   private readonly lastAssistantMessageId = new Map<string, string>()
 
@@ -138,7 +139,9 @@ class GroupedChatHistoryHarness {
     await route.fulfill({ ...jsonRoute(accepted), status: 202 })
   }
 
-  async openUnsavedWorkflow(name: string): Promise<void> {
+  async openUnsavedWorkflow(name?: string): Promise<string> {
+    this.unsavedCount++
+    const graphId = `e1000000-0000-4000-8000-${String(this.unsavedCount).padStart(12, '0')}`
     await this.page.waitForFunction(() => {
       const workspace = window.app?.extensionManager as
         | WorkspaceStore
@@ -148,35 +151,50 @@ class GroupedChatHistoryHarness {
         workspace.workflow.activeWorkflow != null
       )
     })
-    await this.page.evaluate(async (workflowName) => {
-      const app = window.app!
-      await app.loadGraphData(
-        {
-          id: 'e1000000-0000-4000-8000-000000000001',
-          last_node_id: 0,
-          last_link_id: 0,
-          nodes: [],
-          links: [],
-          groups: [],
-          config: {},
-          extra: {},
-          version: 0.4
-        },
-        true,
-        true,
-        workflowName
-      )
-      const node = window.LiteGraph?.createNode('Note')
-      if (!node) {
-        throw new Error('Expected Note node')
-      }
-      app.graph.add(node)
-      ;(
-        app.extensionManager as WorkspaceStore
-      ).workflow.activeWorkflow?.changeTracker.captureCanvasState()
-    }, name)
+    const tabName = await this.page.evaluate(
+      async ({ id, workflowName }) => {
+        const app = window.app!
+        const workspace = app.extensionManager as WorkspaceStore
+        const active = workspace.workflow.activeWorkflow
+        const target =
+          workflowName ??
+          (active?.path === 'workflows/Unsaved Workflow.json' &&
+          active.isTemporary &&
+          !active.isModified
+            ? active
+            : null)
+        await app.loadGraphData(
+          {
+            id,
+            last_node_id: 0,
+            last_link_id: 0,
+            nodes: [],
+            links: [],
+            groups: [],
+            config: {},
+            extra: {},
+            version: 0.4
+          },
+          true,
+          true,
+          target
+        )
+        const node = window.LiteGraph?.createNode('Note')
+        if (!node) {
+          throw new Error('Expected Note node')
+        }
+        app.graph.add(node)
+        const loaded = workspace.workflow.activeWorkflow
+        loaded?.changeTracker.captureCanvasState()
+        if (!loaded) {
+          throw new Error('Expected active temporary workflow')
+        }
+        return loaded.filename
+      },
+      { id: graphId, workflowName: name ?? null }
+    )
     await expect(
-      this.topbar.getWorkflowTab(name).and(this.topbar.getActiveTab())
+      this.topbar.getWorkflowTab(tabName).and(this.topbar.getActiveTab())
     ).toBeVisible()
     await expect
       .poll(() =>
@@ -187,6 +205,33 @@ class GroupedChatHistoryHarness {
         })
       )
       .toBe(true)
+    return tabName
+  }
+
+  duplicateWorkflowName(name: string, index: number): string {
+    return enMessages.agent.historyDuplicateWorkflowName
+      .replace('{name}', name)
+      .replace('{index}', String(index))
+  }
+
+  async expectCollapsedWorkflowGroupContainsOnly(
+    groupName: string,
+    expectedTitle: string,
+    absentTitles: readonly string[]
+  ): Promise<void> {
+    const header = this.workflowHeader(groupName)
+    await expect(header).toBeVisible()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'true')
+    await expect(this.workflowChatButton(expectedTitle)).toBeVisible()
+    for (const absentTitle of absentTitles) {
+      await expect(this.workflowChatButton(absentTitle)).toHaveCount(0)
+    }
+
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
   }
 
   async startChatInActiveWorkflow(prompt: string): Promise<string> {
