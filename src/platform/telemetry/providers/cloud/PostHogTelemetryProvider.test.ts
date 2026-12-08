@@ -8,7 +8,7 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -79,7 +79,7 @@ const hoisted = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock<unknown>(import('posthog-js'), () => hoisted.mockPosthog)
 
@@ -341,7 +341,7 @@ describe('PostHogTelemetryProvider', () => {
     })
   })
 
-  describe('platform axes (client / deployment)', () => {
+  describe('platform axes and frontend build', () => {
     afterEach(() => {
       delete window.__comfyDesktop2
     })
@@ -359,7 +359,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'web',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
 
@@ -380,7 +382,9 @@ describe('PostHogTelemetryProvider', () => {
 
       expect(result.properties).toMatchObject({
         client: 'desktop',
-        deployment: 'cloud'
+        deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__
       })
     })
   })
@@ -505,7 +509,9 @@ describe('PostHogTelemetryProvider', () => {
             source_app: 'desktop',
             desktop_device_id: 'previous-device',
             client: 'web',
-            deployment: 'cloud'
+            deployment: 'cloud',
+            frontend_version: __COMFYUI_FRONTEND_VERSION__,
+            frontend_commit: __COMFYUI_FRONTEND_COMMIT__
           }
         }
       ])
@@ -686,7 +692,8 @@ describe('PostHogTelemetryProvider', () => {
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null
       })
 
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
@@ -700,7 +707,8 @@ describe('PostHogTelemetryProvider', () => {
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null
         }
       )
     })
@@ -982,6 +990,25 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures reply media load failures', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const metadata = {
+        media_kind: 'video',
+        url_type: 'api_view',
+        resource_kind: 'temp',
+        environment: 'cloud',
+        status: 404
+      } as const
+      provider.trackAgentReplyMediaLoadFailed(metadata)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+        metadata
+      )
+    })
+
     it('captures image load failures', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -1231,6 +1258,34 @@ describe('PostHogTelemetryProvider', () => {
             workflow_id: null
           }),
         properties: { ask_id: 'ask-1', turn_id: 'turn-1', workflow_id: null }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunCostEstimateShown({
+            ask_id: 'a1',
+            workflow_id: 'w1',
+            min_credits: 19,
+            max_credits: 19,
+            priced_count: 2,
+            per_unit_count: 0,
+            unpriced_count: 1,
+            coverage: 'partial',
+            is_lower_bound: true,
+            approximate: false
+          }),
+        properties: {
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }
       },
       {
         event: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
@@ -2228,6 +2283,8 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.properties).toEqual({
         client: 'web',
         deployment: 'cloud',
+        frontend_version: __COMFYUI_FRONTEND_VERSION__,
+        frontend_commit: __COMFYUI_FRONTEND_COMMIT__,
         source_app: 'desktop',
         desktop_device_id: 'device-abc'
       })

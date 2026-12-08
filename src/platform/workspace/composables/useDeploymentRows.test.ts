@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
-import { sectionRows } from './useDeploymentRows'
+import { followedUpdateOf, sectionRows } from './useDeploymentRows'
 
 const runs: DeploymentCompatibilityMark = { kind: 'runs' }
 const missing: DeploymentCompatibilityMark = {
@@ -82,5 +84,105 @@ describe('sectionRows', () => {
         section.rows.map((row) => row.value)
       ])
     ).toEqual(sections)
+  })
+})
+
+describe('followedUpdateOf', () => {
+  const deployment: WorkspaceDeployment = {
+    deployment_id: 'dep-1',
+    release_id: 'rel-1',
+    release_version: 1,
+    build_id: 'build-1',
+    can_start: false,
+    created_at: '2026-12-07T00:00:00Z',
+    status: 'ready'
+  }
+  const update: FollowedBuild = {
+    accountId: 'acct',
+    workspaceId: 'ws',
+    kind: 'update',
+    buildId: 'build-1',
+    deploymentId: 'dep-1',
+    deploymentName: 'face-replacement',
+    releaseId: 'rel-2',
+    version: 2,
+    previousReleaseId: 'rel-1',
+    previousVersion: 1,
+    stage: 'building',
+    progress: null,
+    startedAt: 0
+  }
+
+  it.for([
+    { when: 'it builds', build: update },
+    { when: 'it deploys', build: { ...update, stage: 'deploying' as const } },
+    {
+      when: 'it builds from an unknown release',
+      build: { ...update, previousReleaseId: null, previousVersion: null }
+    },
+    {
+      when: 'it moves to another Build whose versions run lower',
+      build: { ...update, buildId: 'build-2', version: 1 },
+      listed: { ...deployment, release_id: 'rel-b-5', release_version: 5 }
+    },
+    {
+      when: 'the listing still shows an older release than the one it started from',
+      build: { ...update, previousReleaseId: 'rel-0', previousVersion: 0 }
+    }
+  ] satisfies {
+    when: string
+    build: FollowedBuild
+    listed?: WorkspaceDeployment
+  }[])(
+    'follows an update to a ready deployment while $when',
+    ({ build, listed }) => {
+      expect(followedUpdateOf(build, listed ?? deployment)).toBe(build)
+    }
+  )
+
+  it.for([
+    { when: 'nothing is followed', build: null, listed: deployment },
+    {
+      when: 'the build is new',
+      build: { ...update, kind: 'new' as const },
+      listed: deployment
+    },
+    {
+      when: 'the update finished',
+      build: { ...update, stage: 'finishing' as const },
+      listed: deployment
+    },
+    {
+      when: 'the update is for another deployment',
+      build: { ...update, deploymentId: 'dep-2' },
+      listed: deployment
+    },
+    {
+      when: 'the deployment is not ready',
+      build: update,
+      listed: { ...deployment, status: 'starting' as const }
+    },
+    {
+      when: 'the deployment already runs the new release',
+      build: update,
+      listed: { ...deployment, release_id: 'rel-2', release_version: 2 }
+    },
+    {
+      when: 'the listing has no version but runs the new release',
+      build: update,
+      listed: { ...deployment, release_id: 'rel-2', release_version: undefined }
+    },
+    {
+      when: 'a newer update replaced it',
+      build: update,
+      listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
+    },
+    {
+      when: 'a newer update replaced one that started from an unknown release',
+      build: { ...update, previousReleaseId: null, previousVersion: null },
+      listed: { ...deployment, release_id: 'rel-4', release_version: 4 }
+    }
+  ])('follows no update when $when', ({ build, listed }) => {
+    expect(followedUpdateOf(build, listed)).toBeNull()
   })
 })

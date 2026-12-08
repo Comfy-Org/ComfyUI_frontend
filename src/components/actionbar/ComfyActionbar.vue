@@ -74,7 +74,7 @@ import { clamp } from 'es-toolkit/compat'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import PartnerNodesRunCaption from '@/components/actionbar/PartnerNodesRunCaption.vue'
+import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
 import QueueControls from '@/platform/queue/components/QueueControls.vue'
 import QueueInlineProgress from '@/platform/queue/components/QueueInlineProgress.vue'
 import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'

@@ -13,10 +13,13 @@ import {
   vi
 } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
+
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { createI18n } from 'vue-i18n'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import enMessages from '@/locales/en/main.json'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
@@ -27,15 +30,19 @@ import {
 import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
   emits: ['select', 'create'],
@@ -215,6 +222,34 @@ describe('ProfileMenuWorkspace', () => {
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
         "Couldn't load your balance."
       )
+    })
+
+    it('shows a member a dash and the note instead of the balance', async () => {
+      const user = userEvent.setup()
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false)
+        )
+      })
+      renderMenu({ balance: null })
+
+      expect(screen.getByTestId('credits-hidden-note')).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+      const dash = screen.getByTestId('credits-balance-unavailable')
+      expect(dash).toHaveTextContent('—')
+      await user.hover(dash)
+      expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    })
+
+    it('shows no note to someone who may see the balance', () => {
+      renderMenu({ balance: null })
+
+      expect(
+        screen.queryByTestId('credits-hidden-note')
+      ).not.toBeInTheDocument()
     })
 
     it('shows no number while the balance loads', () => {
@@ -520,6 +555,24 @@ describe('ProfileMenuWorkspace', () => {
 
     expect(within(identity).getByText('M')).toBeInTheDocument()
     expect(within(identity).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('offers Create project in the redesigned menu when projects are on', async () => {
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = true
+    renderMenu()
+
+    expect(
+      await screen.findByRole('button', { name: 'Project' })
+    ).toBeInTheDocument()
+  })
+
+  it('has no Create project entry when projects are off', () => {
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+    renderMenu()
+
+    expect(
+      screen.queryByRole('button', { name: 'Project' })
+    ).not.toBeInTheDocument()
   })
 
   it('toggles the workspace switcher from the header row', async () => {
