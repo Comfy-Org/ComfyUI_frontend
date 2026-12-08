@@ -37,15 +37,23 @@ for (const renderer of [
           )
           await comfyPage.menu.propertiesPanel.renameParameterLabel(
             'text',
-            'Temporary promoted label'
+            'Temporary promoted label',
+            'text'
+          )
+          await comfyPage.menu.propertiesPanel.renameParameterLabel(
+            'Temporary promoted label',
+            'Updated promoted label',
+            'text'
           )
           await comfyPage.menu.propertiesPanel.clearParameterLabel(
-            'Temporary promoted label',
+            'Updated promoted label',
             'text'
           )
         })
 
         const workflowName = `${renderer.name.toLowerCase()}-cleared-promoted-label`
+        await using _savedWorkflow =
+          comfyPage.workflow.cleanupPersistedWorkflow(workflowName)
 
         await test.step('Save and reopen the workflow', async () => {
           await comfyPage.workflow.saveWorkflow(workflowName)

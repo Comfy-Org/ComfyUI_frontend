@@ -49,6 +49,8 @@ test.describe('Primitive Node renderers', { tag: ['@node'] }, () => {
           } else {
             const restoredSeed = await ksampler.getWidgetByName('seed')
             await expect.poll(() => restoredSeed.getValue()).toBe(333)
+            await restoredSeed.fillNumber(444)
+            await expect.poll(() => restoredSeed.getValue()).toBe(444)
           }
         })
       })

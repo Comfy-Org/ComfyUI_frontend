@@ -23,6 +23,7 @@ import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
@@ -279,11 +280,24 @@ export class WorkflowHelper {
 
   async reloadAndOpenPersistedWorkflow(workflowName: string): Promise<void> {
     await this.reloadAndWaitForApp()
-    const { workflowsTab } = this.comfyPage.menu
+    const { topbar, workflowsTab } = this.comfyPage.menu
+    if (await topbar.getWorkflowTab(workflowName).isVisible()) {
+      await topbar.closeWorkflowTab(workflowName)
+      await expect(topbar.getWorkflowTab(workflowName)).toHaveCount(0)
+    }
     await workflowsTab.open()
     await workflowsTab.getPersistedItem(workflowName).click()
     await this.waitForWorkflowIdle()
     await workflowsTab.close()
+  }
+
+  cleanupPersistedWorkflow(workflowName: string): AsyncDisposable {
+    const { request, id, apiUrl } = this.comfyPage
+    const userData = new UserDataHelper(request, id, apiUrl)
+    return {
+      [Symbol.asyncDispose]: () =>
+        userData.delete(`workflows/${workflowName}.json`)
+    }
   }
 
   async deleteWorkflow(

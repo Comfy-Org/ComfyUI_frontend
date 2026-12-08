@@ -120,6 +120,8 @@ test.describe(
             }
           })
 
+          const workflowName = 'advanced-promoted-host-value-across-renderers'
+
           test(
             'Promoted advanced widget edits persist across renderers',
             { tag: ['@node', '@slow'] },
@@ -138,8 +140,9 @@ test.describe(
               const input = comfyPage.vueNodes
                 .getNodeLocator(hostId)
                 .getByRole('spinbutton', { name: 'max_shift', exact: true })
-              const workflowName =
-                'advanced-promoted-host-value-across-renderers'
+
+              await using _savedWorkflow =
+                comfyPage.workflow.cleanupPersistedWorkflow(workflowName)
 
               await test.step('Save the Vue edit and reopen the workflow', async () => {
                 await expect(input).toBeVisible()

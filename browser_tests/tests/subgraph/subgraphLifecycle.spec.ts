@@ -365,6 +365,8 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
             })
 
             const workflowName = `${renderer.name.toLowerCase()}-${scenario.survivorName}-survivor`
+            await using _savedWorkflow =
+              comfyPage.workflow.cleanupPersistedWorkflow(workflowName)
 
             await test.step('Save and reopen the workflow', async () => {
               const savedWorkflow =

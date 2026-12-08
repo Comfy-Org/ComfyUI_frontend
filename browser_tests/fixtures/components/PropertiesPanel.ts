@@ -151,13 +151,14 @@ export class PropertiesPanel {
 
   async renameParameterLabel(
     currentLabel: string,
-    nextLabel: string
+    nextLabel: string,
+    defaultLabel: string
   ): Promise<void> {
     await this.root
       .getByRole('tab', { name: 'Parameters', exact: true })
       .click()
     await this.root.getByText(currentLabel, { exact: true }).click()
-    const labelInput = this.root.getByPlaceholder(currentLabel, { exact: true })
+    const labelInput = this.root.getByPlaceholder(defaultLabel, { exact: true })
     await labelInput.fill(nextLabel)
     await labelInput.press('Enter')
     await expect(this.root.getByText(nextLabel, { exact: true })).toBeVisible()
