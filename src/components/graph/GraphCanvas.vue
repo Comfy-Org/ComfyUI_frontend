@@ -82,6 +82,9 @@
         <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
       </div>
     </template>
+    <template v-if="betaMenuEnabled" #side-bar-full-page>
+      <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
+    </template>
     <template v-if="showUI && !isBuilderMode" #topmenu>
       <TopMenuSection />
     </template>

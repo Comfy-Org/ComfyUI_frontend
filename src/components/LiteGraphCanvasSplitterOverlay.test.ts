@@ -269,4 +269,39 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('draft')
   })
+
+  it('renders fullPage sidebar tabs in the full-page slot instead of the side panel', async () => {
+    vi.mocked(useSettingStore().get).mockImplementation((id) => {
+      if (id === 'Comfy.Sidebar.Location') return 'left'
+      return false
+    })
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-panel': '<div data-testid="side-panel-slot" />',
+        'side-bar-full-page': '<div data-testid="full-page-slot" />'
+      },
+      global: { plugins: [getActivePinia()!, i18n] }
+    })
+    await nextTick()
+
+    expect(screen.getByTestId('full-page-slot')).toBeInTheDocument()
+    expect(screen.queryByTestId('side-panel-slot')).not.toBeInTheDocument()
+  })
 })

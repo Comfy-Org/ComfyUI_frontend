@@ -33,7 +33,7 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
     await expect(
       page
         .getByTestId('current-user-popover')
-        .getByRole('button', { name: 'Project', exact: true })
+        .getByRole('button', { name: 'New project', exact: true })
     ).toBeVisible()
   })
 
@@ -56,7 +56,7 @@ test.describe('Cloud projects entry', { tag: '@cloud' }, () => {
 
     await expect(page.getByTestId('current-user-popover')).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Project', exact: true })
+      page.getByRole('button', { name: 'New project', exact: true })
     ).toHaveCount(0)
     await expect(page.getByTestId(TestIds.toast.panel)).toHaveCount(0)
   })

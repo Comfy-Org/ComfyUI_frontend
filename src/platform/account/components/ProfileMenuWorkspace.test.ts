@@ -582,7 +582,7 @@ describe('ProfileMenuWorkspace', () => {
     renderMenu()
 
     expect(
-      await screen.findByRole('button', { name: 'Project' })
+      await screen.findByRole('button', { name: 'New project' })
     ).toBeInTheDocument()
   })
 
@@ -594,7 +594,7 @@ describe('ProfileMenuWorkspace', () => {
 
     await vi.waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
     expect(
-      screen.queryByRole('button', { name: 'Project' })
+      screen.queryByRole('button', { name: 'New project' })
     ).not.toBeInTheDocument()
   })
 
