@@ -303,6 +303,10 @@ export class VueNodeHelpers {
     return root.getByTestId(TestIds.widgets.widget).filter({ has: widgetLabel })
   }
 
+  getWidgetInputSlot(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).locator('.lg-slot--input')
+  }
+
   /**
    * Select an option from a combo widget on a node.
    */

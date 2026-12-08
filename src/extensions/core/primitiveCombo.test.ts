@@ -39,8 +39,13 @@ function seedKSampler() {
   })
 }
 
-function comboTarget(graph: LGraph, name: string, values: string[]) {
-  const target = new LGraphNode('KSampler', 'KSampler')
+function comboTarget(
+  graph: LGraph,
+  name: string,
+  values: string[],
+  type = 'KSampler'
+) {
+  const target = new LGraphNode(type, type)
   const widget = target.addWidget('combo', name, values[1], () => {}, {
     values
   })
@@ -158,6 +163,62 @@ describe('PrimitiveCombo', () => {
       source: 'KSampler.scheduler'
     })
     expect(picker.value).toBe('KSampler.scheduler')
+  })
+
+  it.for([
+    {
+      target: 'the input it is bound to',
+      type: 'KSampler',
+      name: 'sampler_name',
+      values: SAMPLERS,
+      linked: true
+    },
+    {
+      target: 'another node offering every bound option and more',
+      type: 'SamplerSelector',
+      name: 'sampler',
+      values: [...SAMPLERS, 'lms'],
+      linked: true
+    },
+    {
+      target: 'another node missing one bound option',
+      type: 'SamplerSelector',
+      name: 'sampler',
+      values: ['euler', 'heun'],
+      linked: false
+    },
+    {
+      target: 'a combo input with other options',
+      type: 'KSampler',
+      name: 'scheduler',
+      values: SCHEDULERS,
+      linked: false
+    }
+  ])(
+    'links a bound Combo to $target only when it accepts every option',
+    ({ type, name, values, linked }) => {
+      seedKSampler()
+      const graph = new LGraph()
+      const node = primitiveCombo(graph, 'KSampler.sampler_name')
+      const target = comboTarget(graph, name, values, type)
+
+      expect(node.canConnectTo(target, target.inputs[0], node.outputs[0])).toBe(
+        linked
+      )
+      expect(node.connect(0, target, 0) !== null).toBe(linked)
+    }
+  )
+
+  it('links an unbound Combo to any combo input', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph)
+    const target = comboTarget(graph, 'scheduler', SCHEDULERS)
+
+    expect(node.canConnectTo(target, target.inputs[0], node.outputs[0])).toBe(
+      true
+    )
+    expect(node.connect(0, target, 0)).not.toBeNull()
   })
 
   it('hides the value and its controls until the node is bound or linked', () => {

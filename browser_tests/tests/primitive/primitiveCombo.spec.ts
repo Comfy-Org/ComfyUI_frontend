@@ -108,6 +108,68 @@ test.describe(
         })
     })
 
+    test('Dims the combo inputs a bound Combo cannot drive while its link is dragged', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      const combo = await comfyPage.nodeOps.addNode(
+        'PrimitiveCombo',
+        {},
+        { x: 40, y: 120 }
+      )
+      const node = comfyPage.vueNodes.getNodeLocator(String(combo.id))
+      const sampler = comfyPage.vueNodes.getNodeLocator('3')
+      const samplerName = sampler.getByRole('combobox', {
+        name: 'sampler_name'
+      })
+      const scheduler = sampler.getByRole('combobox', { name: 'scheduler' })
+      const samplerNameSlot = comfyPage.vueNodes.getWidgetInputSlot(
+        sampler,
+        'sampler_name'
+      )
+      const schedulerSlot = comfyPage.vueNodes.getWidgetInputSlot(
+        sampler,
+        'scheduler'
+      )
+
+      await test.step('Bind the Combo to KSampler sampler_name', async () => {
+        await new WidgetSelectDefaultFixture(node, 'source').selectOption(
+          'KSampler · sampler_name'
+        )
+        await expect(node.getByRole('combobox', { name: 'value' })).toHaveText(
+          'euler'
+        )
+      })
+
+      const output = await comfyPage.vueNodes
+        .getOutputSlotConnectionDot(String(combo.id), 0)
+        .boundingBox()
+      await comfyMouse.move({
+        x: output!.x + output!.width / 2,
+        y: output!.y + output!.height / 2
+      })
+      await comfyMouse.down()
+
+      await test.step('The scheduler socket is dimmed', async () => {
+        await scheduler.hover()
+        await expect(schedulerSlot).toHaveCSS('opacity', '0.4')
+      })
+
+      await test.step('The sampler_name socket is not dimmed', async () => {
+        await samplerName.hover()
+        await expect(samplerNameSlot).toHaveCSS('opacity', '1')
+      })
+
+      await test.step('Dropping on scheduler makes no link', async () => {
+        await scheduler.hover()
+        await comfyMouse.up()
+        await expect(scheduler).toHaveText('normal')
+        await expect
+          .poll(() => comfyPage.vueNodes.isSlotConnected(schedulerSlot))
+          .toBe(false)
+      })
+    })
+
     test('Keeps the source and value of a Combo bound to a node that is not installed', async ({
       comfyPage
     }) => {

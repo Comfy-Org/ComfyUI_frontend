@@ -14,10 +14,11 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
 
-import type { ISlotType } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { INodeInputSlot, ISlotType } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
@@ -137,6 +138,26 @@ function bindableSources(): string[] {
     .map(({ source }) => source)
 }
 
+function comboValues(widget: IBaseWidget | undefined): unknown[] {
+  const values = widget?.options.values
+  const resolved = typeof values === 'function' ? values() : values
+  return Array.isArray(resolved) ? resolved : []
+}
+
+function acceptsTarget(
+  node: LGraphNode,
+  target: unknown,
+  input: INodeInputSlot | SubgraphIO
+): boolean {
+  const widgetName = 'widget' in input ? input.widget?.name : undefined
+  if (!(target instanceof LGraphNode) || !widgetName) return true
+  const source = findWidget(node, SOURCE)?.value
+  if (!parseComboSource(source) && !node.outputs[0]?.links?.length) return true
+  if (source === linkedComboSource(target, widgetName)) return true
+  const targetValues = new Set(comboValues(findWidget(target, widgetName)))
+  return sourceOptions(node).every((option) => targetValues.has(option))
+}
+
 function syncPresentation(node: LGraphNode) {
   const source = findWidget(node, SOURCE)?.value
   const valueWidget = findWidget(node, VALUE)
@@ -251,5 +272,15 @@ export function onPrimitiveComboCreated(this: LGraphNode) {
     this.onConnectionsChange,
     onConnectionsChange
   )
+  const connectsByType = this.canConnectTo
+  this.canConnectTo = function (target, toSlot, fromSlot) {
+    return (
+      connectsByType.call(this, target, toSlot, fromSlot) &&
+      acceptsTarget(this, target, toSlot)
+    )
+  }
+  this.onConnectOutput = function (_slot, _type, input, target) {
+    return acceptsTarget(this, target, input)
+  }
   syncPresentation(this)
 }
