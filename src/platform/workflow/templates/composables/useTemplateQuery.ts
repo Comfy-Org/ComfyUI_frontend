@@ -70,7 +70,12 @@ export type TemplateQueryState =
       query: TemplateQuery
       page: TemplatePage
     }
-  | { mode: 'browser'; reason: FallbackReason; httpStatus?: number }
+  | {
+      mode: 'browser'
+      reason: FallbackReason
+      httpStatus?: number
+      retryAfterMs?: number
+    }
 
 export type TemplateQueryEvent =
   | { type: 'query'; query: TemplateQuery }
@@ -82,6 +87,7 @@ export type TemplateQueryEvent =
       type: 'failed'
       reason: Exclude<FallbackReason, 'flag_off' | 'fallback_elsewhere'>
       httpStatus?: number
+      retryAfterMs?: number
     }
 
 function isUnfiltered(query: TemplateQuery): boolean {
@@ -177,7 +183,8 @@ export function nextTemplateQueryState(
       return {
         mode: 'browser',
         reason: event.reason,
-        httpStatus: event.httpStatus
+        httpStatus: event.httpStatus,
+        retryAfterMs: event.retryAfterMs
       }
   }
 }
@@ -200,7 +207,7 @@ function endpointQuery(
   }
 }
 
-/** Server query state for the Templates dialog. Any failure moves the page session to the static list. */
+/** Server query state for the Templates dialog. A failure moves the page session to the static list until the catalog recovers. */
 export function useTemplateQuery(
   filters: Ref<Omit<TemplateQuery, 'q'>>,
   searchText: Ref<string>,
@@ -209,7 +216,7 @@ export function useTemplateQuery(
 ) {
   const source = useCatalogTemplateSource()
   const state = shallowRef<TemplateQueryState>(
-    source.source() === 'catalog'
+    source.resumeCatalog()
       ? {
           mode: 'server',
           status: 'loading',
@@ -229,7 +236,11 @@ export function useTemplateQuery(
     state.value = nextTemplateQueryState(before, event)
     if (before.mode === 'server' && state.value.mode === 'browser') {
       controller?.abort()
-      source.fallBackToStatic(state.value.reason, state.value.httpStatus)
+      source.fallBackToStatic({
+        reason: state.value.reason,
+        status: state.value.httpStatus,
+        retryAfterMs: state.value.retryAfterMs
+      })
     }
   }
 
@@ -248,13 +259,15 @@ export function useTemplateQuery(
     )
     if (current.signal.aborted) return
     if (result.ok) dispatch(toEvent(result.value))
-    else if (result.failure.reason !== 'aborted')
+    else if (result.failure.reason !== 'aborted') {
+      const http = result.failure.reason === 'http' ? result.failure : undefined
       dispatch({
         type: 'failed',
         reason: result.failure.reason,
-        httpStatus:
-          result.failure.reason === 'http' ? result.failure.status : undefined
+        httpStatus: http?.status,
+        retryAfterMs: http?.retryAfterMs
       })
+    }
   }
 
   let lastRequest: { query: TemplateQuery; locale: CatalogLocale } | undefined
@@ -275,7 +288,12 @@ export function useTemplateQuery(
   }
 
   function runQuery(target: TemplateQuery) {
-    if (state.value.mode === 'browser' || paused.value) return
+    if (paused.value) return
+    if (state.value.mode === 'browser') {
+      if (!source.resumeCatalog()) return
+      state.value = { mode: 'server', status: 'loading', query: target }
+      lastRequest = undefined
+    }
     if (source.source() !== 'catalog') {
       followFallbackElsewhere()
       return

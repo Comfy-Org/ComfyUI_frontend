@@ -17,6 +17,7 @@ vi.mock(
     useCatalogTemplateSource: () => ({
       source: () => sourceMocks.source,
       fallBackToStatic: sourceMocks.fallBackToStatic,
+      resumeCatalog: () => sourceMocks.source === 'catalog',
       endpointUrl: '/api/v1/catalog/templates',
       usageSource: 'comfy-cloud'
     })
@@ -233,8 +234,7 @@ describe('workflowTemplatesStore templates by name', () => {
     await store.resolveTemplatesByName(['catalog-only'])
 
     expect(sourceMocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
-      'http',
-      503
+      expect.objectContaining({ reason: 'http', status: 503 })
     )
   })
 

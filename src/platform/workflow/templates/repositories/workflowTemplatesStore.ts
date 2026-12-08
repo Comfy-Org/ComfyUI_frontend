@@ -192,10 +192,7 @@ export const useWorkflowTemplatesStore = defineStore(
           rememberCatalogTemplates(result.value.items)
         return
       }
-      source.fallBackToStatic(
-        result.failure.reason,
-        result.failure.reason === 'http' ? result.failure.status : undefined
-      )
+      source.fallBackToStatic(result.failure)
       await loadStaticTemplates()
     }
 
@@ -217,10 +214,7 @@ export const useWorkflowTemplatesStore = defineStore(
           rememberCatalogTemplates(result.value.items)
         return
       }
-      source.fallBackToStatic(
-        result.failure.reason,
-        result.failure.reason === 'http' ? result.failure.status : undefined
-      )
+      source.fallBackToStatic(result.failure)
       await loadStaticTemplates()
     }
 
