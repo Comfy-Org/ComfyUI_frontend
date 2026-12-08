@@ -2488,7 +2488,11 @@ const historyGroups = computed(() => {
     statusBySessionId,
     fallbackWorkflowName: t('agent.historyUntitledWorkflow'),
     formatDuplicateWorkflowName: (name, index) =>
-      t('agent.historyDuplicateWorkflowName', { name, index })
+      t(
+        'agent.historyDuplicateWorkflowName',
+        { name, index },
+        { escapeParameter: false }
+      )
   })
 
   const id = threadId.value

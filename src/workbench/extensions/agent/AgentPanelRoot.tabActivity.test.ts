@@ -2158,4 +2158,58 @@ describe('AgentPanelRoot tab activity across chats', () => {
       'Draft across delete fallback kept'
     )
   })
+
+  it('preserves special characters when disambiguating duplicate workflow names in Chat history', async () => {
+    addBoundTab('workflows/first/A & B.json', 'wf-ab-1')
+    addBoundTab('workflows/second/A & B.json', 'wf-ab-2')
+    respondToFetch(/\/agent\/threads(?:\?|$)/, () =>
+      json(200, {
+        ...threadList,
+        threads: [
+          {
+            ...agentThread('th-ab-1', 'First A & B chat'),
+            created_at: '2026-10-15T10:02:00Z',
+            updated_at: '2026-10-15T10:02:00Z',
+            last_message_at: '2026-10-15T10:02:00Z',
+            workflow_id: 'wf-ab-1'
+          },
+          {
+            ...agentThread('th-ab-2', 'Second A & B chat'),
+            created_at: '2026-10-15T10:01:00Z',
+            updated_at: '2026-10-15T10:01:00Z',
+            last_message_at: '2026-10-15T10:01:00Z',
+            workflow_id: 'wf-ab-2'
+          }
+        ],
+        pagination: { has_more: false, limit: 2, offset: 0, total: 2 }
+      })
+    )
+
+    renderPanel()
+    await nextTick()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+
+    const recent = within(
+      await screen.findByRole('region', {
+        name: i18n.global.t('agent.historyRecent')
+      })
+    )
+    const secondRecentRow = await recent.findByRole('button', {
+      name: 'Second A & B chat'
+    })
+    expect(secondRecentRow).toHaveTextContent('A & B (2)')
+    expect(secondRecentRow).not.toHaveTextContent('&amp;')
+
+    const workflows = within(
+      screen.getByRole('region', { name: i18n.global.t('agent.workflows') })
+    )
+    expect(workflows.getByRole('button', { name: 'A & B' })).toBeVisible()
+    expect(workflows.getByRole('button', { name: 'A & B (2)' })).toBeVisible()
+    expect(screen.queryByText(/&amp;/)).toBeNull()
+  })
 })
