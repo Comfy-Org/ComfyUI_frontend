@@ -115,6 +115,7 @@ interface Scenario {
   canViewAutoTopUpMemberNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
+  canViewWorkspaceUsage?: boolean
   topUpDenial?: BillingTopUpDenial
   isPaused?: boolean
   billingStatus?: 'paid' | 'paused'
@@ -250,6 +251,12 @@ function arrange(scenario: Scenario = {}) {
         )
       ),
       canTopUp: computed(() => scenario.canTopUp ?? true),
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact(
+          'can_view_workspace_usage',
+          scenario.canViewWorkspaceUsage ?? true
+        )
+      ),
       topUpDenial: computed(() => scenario.topUpDenial),
       canManageAutoTopUp: computed(() =>
         receiveServerFact(
@@ -2267,6 +2274,32 @@ describe('BillingTab', () => {
       expect(billingApi.listTopupCheckouts).not.toHaveBeenCalled()
       expect(
         screen.queryByTestId('billing-banner-topupCheckout')
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('credit balance for members', () => {
+    it('shows a member the note instead of the balance', () => {
+      arrange({ canViewWorkspaceUsage: false })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(
+        within(credits).getByTestId('billing-credits-hidden')
+      ).toHaveTextContent(
+        'Only workspace owners and workspace admins can see the credit balance.'
+      )
+      expect(
+        within(credits).queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the balance to someone who may see it', () => {
+      arrange()
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(within(credits).getByTestId('billing-credits-card')).toBeVisible()
+      expect(
+        within(credits).queryByTestId('billing-credits-hidden')
       ).not.toBeInTheDocument()
     })
   })

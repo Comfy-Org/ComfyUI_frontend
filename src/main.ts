@@ -66,6 +66,10 @@ async function startTelemetry(): Promise<void> {
       await initTelemetry()
     })
 
+    const { watchCatalogTemplatesFlag } =
+      await import('@/platform/workflow/templates/composables/useCatalogTemplateSource')
+    void watchCatalogTemplatesFlag()
+
     const { startFeatureFlagTelemetry } =
       await import('@/composables/useFeatureFlags')
     const stopFeatureFlagTelemetry = startFeatureFlagTelemetry()
@@ -119,7 +123,7 @@ function startLocalBillingWebFlag(pinia: Pinia): void {
 
 async function startLocalOpenOnCloud(pinia: Pinia): Promise<void> {
   if (isCloud) return
-  const { useAuthStore } = await import('@/stores/authStore')
+  const { useAuthStore } = await import('@/platform/auth/stores/authStore')
   const authStore = useAuthStore(pinia)
   const stop = startLocalOpenOnCloudRollout(
     () => authStore.userId,
