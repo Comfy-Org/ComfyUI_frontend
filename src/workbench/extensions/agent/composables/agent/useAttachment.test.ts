@@ -1303,8 +1303,8 @@ describe('useAttachment', () => {
       await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
 
       const tags = vi.mocked(reportError).mock.calls[0][1].tags
-      expect(tags?.upload_error_code).toBeUndefined()
-      expect(tags?.upload_error_detail).toBeUndefined()
+      expect(tags).not.toHaveProperty('upload_error_code')
+      expect(tags).not.toHaveProperty('upload_error_detail')
     }
   )
 

@@ -141,6 +141,16 @@ function uploadErrorDetail(
   return words.join(' ').slice(0, MAX_UPLOAD_ERROR_DETAIL_LENGTH) || undefined
 }
 
+function definedTags(
+  tags: Record<string, string | undefined>
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(tags).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined
+    )
+  )
+}
+
 let stagedCount = 0
 
 function fileUploadKey(file: File): string {
@@ -334,8 +344,10 @@ export function useAttachment(options: UseAttachmentOptions) {
           upload_failure_cause: failureCause,
           file_type: telemetryFileType(file.type),
           file_size_bytes: file.size ?? -1,
-          upload_error_code: uploadErrorCode(cause),
-          upload_error_detail: uploadErrorDetail(cause, file.name)
+          ...definedTags({
+            upload_error_code: uploadErrorCode(cause),
+            upload_error_detail: uploadErrorDetail(cause, file.name)
+          })
         }
       })
       if (notify)
