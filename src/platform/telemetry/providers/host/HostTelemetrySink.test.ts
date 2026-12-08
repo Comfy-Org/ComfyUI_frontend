@@ -150,6 +150,33 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards lightbox video load failures to the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'lightbox_video',
+      vhs_preview: true,
+      probe_outcome: 'probed',
+      status: 404
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.IMAGE_LOAD_FAILED,
+      {
+        source: 'lightbox_video',
+        vhs_preview: true,
+        probe_outcome: 'probed',
+        status: 404
+      }
+    )
+  })
+
+  it('keeps node preview load failures off the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'node_video_preview'
+    })
+
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards add-credit clicks with their source', () => {
     new HostTelemetrySink().trackAddApiCreditButtonClicked({
       source: 'avatar_menu'

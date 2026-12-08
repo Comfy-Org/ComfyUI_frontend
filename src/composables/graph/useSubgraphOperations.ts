@@ -4,6 +4,7 @@ import { t } from '@/i18n'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { onceNodeSizesMounted } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 
@@ -40,10 +41,19 @@ export function useSubgraphOperations() {
     const graph = canvas.subgraph ?? canvas.graph
     if (!graph) return
 
+    const changeTracker = workflowStore.activeWorkflow?.changeTracker
     let changed = false
     let refused = false
     for (const subgraphNode of subgraphNodes) {
-      if (!graph.unpackSubgraph(subgraphNode, { skipMissingNodes })) {
+      const unpacked = graph.unpackSubgraph(subgraphNode, {
+        skipMissingNodes,
+        onceMounted: (unpackedInto, nodeIds, correct) =>
+          onceNodeSizesMounted(unpackedInto, nodeIds, () => {
+            correct()
+            void changeTracker?.squashState()
+          })
+      })
+      if (!unpacked) {
         refused = true
         continue
       }
@@ -55,9 +65,7 @@ export function useSubgraphOperations() {
         description: t('g.subgraphUnpackFailed')
       })
     }
-    if (changed) {
-      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-    }
+    if (changed) changeTracker?.captureCanvasState()
   }
 
   const unpackSubgraph = () => {

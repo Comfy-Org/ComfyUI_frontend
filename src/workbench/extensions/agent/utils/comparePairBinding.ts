@@ -52,21 +52,18 @@ export function bindComparePair(
   return pair
 }
 
-export function isBeforeFresh({
-  isCloud,
+export function classifyBeforeFreshness({
   lastModified,
   jobStartedAt
 }: {
-  isCloud: boolean
   lastModified: string | null
   jobStartedAt: string
-}): boolean {
-  if (isCloud) return true
-  if (!lastModified) return false
+}): 'fresh' | 'stale' | 'unknown' {
+  if (!lastModified) return 'unknown'
   const modified = Date.parse(lastModified)
   const started = Date.parse(jobStartedAt)
-  if (Number.isNaN(modified) || Number.isNaN(started)) return false
-  return modified < Math.floor(started / 1000) * 1000
+  if (Number.isNaN(modified) || Number.isNaN(started)) return 'unknown'
+  return modified < Math.floor(started / 1000) * 1000 ? 'fresh' : 'stale'
 }
 
 export function compareFileViewQuery(ref: CompareFileRef): string {

@@ -8,9 +8,10 @@ import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import AgentPanel from '@/workbench/extensions/agent/components/agent/AgentPanel.vue'
-import upscaleAfter from './__fixtures__/compare/alhambra-after.jpg'
-import upscaleBefore from './__fixtures__/compare/alhambra-before-quarter.jpg'
 import { installStoryViewRoute } from './compareStoryViewRoute'
+
+const upscaleAfter = './compare-fixtures/alhambra-after.webp'
+const upscaleBefore = './compare-fixtures/alhambra-before-quarter.webp'
 
 const INPUT = 'alhambra_courtyard.jpg'
 const UPSCALED = 'alhambra_upscaled_00001_.png'

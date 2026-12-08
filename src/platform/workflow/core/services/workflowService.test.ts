@@ -85,7 +85,7 @@ import { isValidUuid } from '@/utils/formatUtil'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { t } from '@/i18n'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -1996,6 +1996,31 @@ describe('useWorkflowService', () => {
         null,
         {}
       )
+    })
+
+    it('loads an empty graph on startup and on closing the last tab when the default graph is set to Empty', async () => {
+      const settingStore = useSettingStore()
+      const get = settingStore.get
+      vi.spyOn(settingStore, 'get').mockImplementation((key) =>
+        key === 'Comfy.Workflow.DefaultGraph' ? 'Empty' : get(key)
+      )
+      const workflowStore = useWorkflowStore()
+      const lastOpen = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/last-open.json'
+      })
+      Object.defineProperty(lastOpen, 'unload', { value: vi.fn() })
+      workflowStore.attachWorkflow(lastOpen, 0)
+      workflowStore.activeWorkflow = null
+      const service = useWorkflowService()
+
+      await service.loadDefaultWorkflow()
+      await service.closeWorkflow(lastOpen, { warnIfUnsaved: false })
+
+      const loadedGraphs = vi
+        .mocked(app.loadGraphData)
+        .mock.calls.map(([graph]) => graph)
+      expect(loadedGraphs).toEqual([blankGraph, blankGraph])
     })
 
     it('keeps the tab open and its draft intact when the replacement load fails', async () => {

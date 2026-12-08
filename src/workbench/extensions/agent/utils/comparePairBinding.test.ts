@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import {
   bindComparePair,
-  compareFileViewQuery,
-  isBeforeFresh
+  classifyBeforeFreshness,
+  compareFileViewQuery
 } from '@/workbench/extensions/agent/utils/comparePairBinding'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { classifyAssetUrl } from '@/workbench/extensions/agent/utils/replyAssets'
@@ -115,49 +115,44 @@ describe('bindComparePair', () => {
   })
 })
 
-describe('isBeforeFresh', () => {
+describe('classifyBeforeFreshness', () => {
   const jobStartedAt = '2026-12-04T10:00:00Z'
 
   it.for([
-    ['older than the job', 'Fri, 04 Dec 2026 09:59:00 GMT', true],
+    ['older than the job', 'Fri, 04 Dec 2026 09:59:00 GMT', 'fresh'],
     [
       'in the second the job started (ambiguous)',
       'Fri, 04 Dec 2026 10:00:00 GMT',
-      false
+      'stale'
     ],
-    ['newer than the job', 'Fri, 04 Dec 2026 10:00:01 GMT', false],
-    ['missing', null, false],
-    ['unparseable', 'yesterday-ish', false]
-  ] as const)('on Local, a Last-Modified %s → %s', ([, lastModified, ok]) => {
-    expect(isBeforeFresh({ isCloud: false, lastModified, jobStartedAt })).toBe(
-      ok
-    )
-  })
+    ['newer than the job', 'Fri, 04 Dec 2026 10:00:01 GMT', 'stale'],
+    ['missing', null, 'unknown'],
+    ['unparseable', 'yesterday-ish', 'unknown']
+  ] as const)(
+    'classifies Last-Modified %s as %s',
+    ([, lastModified, freshness]) => {
+      expect(classifyBeforeFreshness({ lastModified, jobStartedAt })).toBe(
+        freshness
+      )
+    }
+  )
 
   it('treats a write in a fractional job start second as ambiguous', () => {
     expect(
-      isBeforeFresh({
-        isCloud: false,
+      classifyBeforeFreshness({
         lastModified: 'Fri, 04 Dec 2026 10:00:00 GMT',
         jobStartedAt: '2026-12-04T10:00:00.500Z'
       })
-    ).toBe(false)
+    ).toBe('stale')
   })
 
   it('fails closed on an unparseable job start', () => {
     expect(
-      isBeforeFresh({
-        isCloud: false,
+      classifyBeforeFreshness({
         lastModified: 'Fri, 04 Dec 2026 09:00:00 GMT',
         jobStartedAt: 'soon'
       })
-    ).toBe(false)
-  })
-
-  it('skips the check on Cloud', () => {
-    expect(
-      isBeforeFresh({ isCloud: true, lastModified: null, jobStartedAt })
-    ).toBe(true)
+    ).toBe('unknown')
   })
 })
 
