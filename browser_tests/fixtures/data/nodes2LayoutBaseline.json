@@ -616,20 +616,10 @@
     {
       "pack": "ComfyUI_Custom_Nodes_AlekPet",
       "type": "IDENode",
-      "kind": "drawingMissing",
-      "status": "broken",
-      "summary": "The UPDATE toggle in the title bar is not drawn.",
-      "ticket": "FRONT-4441",
-      "causes": ["NC-01"]
-    },
-    {
-      "pack": "ComfyUI_Custom_Nodes_AlekPet",
-      "type": "IDENode",
       "kind": "noResponse",
-      "status": "broken",
-      "summary": "The UPDATE toggle in the title bar is not drawn.",
-      "ticket": null,
-      "causes": ["NC-01"]
+      "status": "by-design",
+      "summary": "The probe line falls in the 10px gap between the two button rows (the row is 60px on Nodes 2.0, 64px on classic); clicking INPUT VARIABLE or OUTPUT VARIABLE opens its name prompt on both renderers. Evidence: dirk5/work/evidence-runA2/alekpet-ide-buttons.log",
+      "ticket": null
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -811,6 +801,14 @@
       "status": "by-design",
       "summary": "punted: 1 Comfy Cloud user; the node does not load on our ComfyUI checkout (needs comfy_extras.nodes_minimax_h3), so it cannot be fixed or verified here (FRONT-5123).",
       "ticket": "FRONT-5123"
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceCinematicPromptEncoder",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "The 50% click lands on empty tab-strip space between + and the chain button; no state changes in either renderer, and the tab and chain buttons behave the same on both. Evidence: dirk5/work/evidence-runA2/radiance-prompt-tabs-probes.json",
+      "ticket": null
     },
     {
       "pack": "radiance",
@@ -1080,6 +1078,14 @@
       "kind": "differentResponse",
       "status": "by-design",
       "summary": "Not a problem: the colour wheel works the same; it is drawn slightly larger, so a click at the same row position picks a nearby colour.",
+      "ticket": null
+    },
+    {
+      "pack": "was-node-suite-comfyui",
+      "type": "Image Blank",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "The pack sizes the colour wheel to its content on Nodes 2.0 (vueNodesMode branch in web/interface/widget.mjs), so the 30%/70% points fall outside the smaller ring; a click on the ring sets red/green/blue. Evidence: dirk5/work/evidence-runA2/was-image-blank-wheel-probes.json",
       "ticket": null
     },
     {
