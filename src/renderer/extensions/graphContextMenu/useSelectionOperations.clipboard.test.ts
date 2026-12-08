@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useSelectionOperations } from '@/composables/graph/useSelectionOperations'
+import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   CANVAS_CLIPBOARD_ID_KEY,
