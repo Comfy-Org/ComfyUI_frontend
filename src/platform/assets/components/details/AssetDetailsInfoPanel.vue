@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="relative flex max-h-2/5 w-full shrink-0 flex-col overflow-hidden rounded-xl bg-white/6 text-white md:max-h-none md:w-[clamp(340px,27vw,420px)]"
+    class="relative flex max-h-2/5 w-full shrink-0 flex-col overflow-hidden rounded-xl bg-white/6 text-white lg:max-h-none lg:w-[clamp(340px,27vw,420px)]"
     data-testid="asset-details-info"
   >
     <div
@@ -21,9 +21,17 @@
       </Button>
     </DialogClose>
 
-    <div class="flex min-h-0 flex-col gap-1 overflow-y-auto">
+    <div
+      class="flex min-h-0 flex-col gap-1 overflow-y-auto"
+      tabindex="0"
+      role="group"
+      :aria-label="$t('assetDetails.details')"
+    >
       <header class="px-5 pt-4 pb-2.5">
-        <DialogTitle class="m-0 line-clamp-2 text-base/6 text-white">
+        <DialogTitle
+          class="m-0 line-clamp-2 text-base/6 wrap-anywhere text-white"
+          :title="getAssetDisplayName(asset)"
+        >
           {{ getAssetDisplayName(asset) }}
         </DialogTitle>
         <p class="m-0 mt-1 text-xs/5 text-white/70">{{ subtitle }}</p>
@@ -96,6 +104,7 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
@@ -208,9 +217,9 @@ const rows = computed(() => {
 
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const type = asset.tags.includes('temp') ? 'temp' : getAssetType(asset)
-  const imported = type === 'input'
-  const root = imported || type === 'temp' ? type : 'output'
+  const temp = isGeneratedTempOutput(asset)
+  const imported = !temp && getAssetType(asset) === 'input'
+  const root = temp ? 'temp' : imported ? 'input' : 'output'
   const subfolder = getAssetSubfolder(asset) || getOutputSubfolder(asset)
   return {
     folder: subfolder ? `${root}/${subfolder}` : root,

@@ -5,7 +5,7 @@
       <DialogContent
         v-if="asset"
         maximized
-        class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white md:flex-row"
+        class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white lg:flex-row"
         data-testid="asset-details-modal"
         aria-modal="true"
         @open-auto-focus="focusDialog"

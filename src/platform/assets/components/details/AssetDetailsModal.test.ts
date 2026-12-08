@@ -345,7 +345,6 @@ describe('AssetDetailsModal', () => {
       return terms.map((term, i) => [term.textContent, values[i].textContent])
     }
 
-    /** Core sends UTC times without a zone, so the test's own zone must not matter. */
     function utcNoon(second?: '2-digit') {
       return new Intl.DateTimeFormat('en', {
         year: 'numeric',
@@ -456,6 +455,12 @@ describe('AssetDetailsModal', () => {
         fields: { tags: ['output', 'temp'] },
         folder: 'temp',
         source: 'Generated'
+      },
+      {
+        name: 'imported, even when it also carries a temp tag',
+        fields: { tags: ['input', 'temp'] },
+        folder: 'input',
+        source: 'Imported'
       }
     ])(
       'says where an asset $name is saved',
