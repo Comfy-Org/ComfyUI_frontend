@@ -128,6 +128,7 @@ function isStillInGraph(node: LGraphNode): boolean {
 
 interface ResizeDrag {
   rootGraphId: UUID
+  edges: SelectionResizeEdges
   members: ResizeMember[]
   resize: (delta: Point2D) => Bounds[]
   finish: () => void
@@ -180,6 +181,7 @@ export function useSelectionResizeSession() {
     const members = nodes.map(memberOf)
     drag.value = {
       rootGraphId,
+      edges,
       members,
       resize: selectionResizer(members.map(selectionBoxOf), edges),
       finish:
@@ -203,6 +205,7 @@ export function useSelectionResizeSession() {
 
   return {
     isResizing: computed(() => drag.value !== null),
+    draggedEdges: computed(() => drag.value?.edges),
     start,
     preview,
     commit,

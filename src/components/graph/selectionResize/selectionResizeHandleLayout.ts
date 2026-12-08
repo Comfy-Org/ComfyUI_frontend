@@ -68,10 +68,12 @@ function fitsFrame(edges: SelectionResizeEdges, { width, height }: Size2D) {
 }
 
 export function resizeHandlesFor(
-  frameOnScreen: Size2D
+  frameOnScreen: Size2D,
+  draggedEdges?: SelectionResizeEdges
 ): SelectionResizeHandle[] {
-  return SELECTION_RESIZE_HANDLES.filter(({ edges }) =>
-    fitsFrame(edges, frameOnScreen)
+  const draggedId = draggedEdges && compassOf(draggedEdges)
+  return SELECTION_RESIZE_HANDLES.filter(
+    ({ id, edges }) => id === draggedId || fitsFrame(edges, frameOnScreen)
   )
 }
 

@@ -97,33 +97,35 @@ watch(
 const handles = computed(() => {
   const frameOnScreen = frame.value
   if (!frameOnScreen) return []
-  return resizeHandlesFor(frameOnScreen).map((handle) => {
-    const { x, y, width, height, markOffset } = hitAreaOf(
-      handle.edges,
-      frameOnScreen
-    )
-    return {
-      ...handle,
-      hitAreaStyle: {
-        left: `${x}px`,
-        top: `${y}px`,
-        width: `${width}px`,
-        height: `${height}px`
-      },
-      markStyle: { left: `${markOffset.x}px`, top: `${markOffset.y}px` }
+  return resizeHandlesFor(frameOnScreen, session.draggedEdges.value).map(
+    (handle) => {
+      const { x, y, width, height, markOffset } = hitAreaOf(
+        handle.edges,
+        frameOnScreen
+      )
+      return {
+        ...handle,
+        hitAreaStyle: {
+          left: `${x}px`,
+          top: `${y}px`,
+          width: `${width}px`,
+          height: `${height}px`
+        },
+        markStyle: { left: `${markOffset.x}px`, top: `${markOffset.y}px` }
+      }
     }
-  })
+  )
 })
 
 function startDrag(event: PointerEvent, edges: SelectionResizeEdges) {
-  if (event.button !== 0) return forwardEventToCanvas(event)
   const { canvas } = canvasStore
-  if (!canvas) return
+  if (event.button !== 0 || !canvas) return forwardEventToCanvas(event)
+  const pressedDuringDrag = session.isResizing.value
+  if (!pressedDuringDrag && !session.start(edges))
+    return forwardEventToCanvas(event)
   event.preventDefault()
   event.stopPropagation()
-  if (event.currentTarget instanceof HTMLElement)
-    event.currentTarget.setPointerCapture(event.pointerId)
-  if (!session.start(edges)) return
+  if (pressedDuringDrag) return
 
   const [startX, startY] = canvas.convertEventToCanvasOffset(event)
   follow(event.pointerId, {
@@ -134,5 +136,7 @@ function startDrag(event: PointerEvent, edges: SelectionResizeEdges) {
     commit: session.commit,
     cancel: session.cancel
   })
+  if (event.currentTarget instanceof HTMLElement)
+    event.currentTarget.setPointerCapture(event.pointerId)
 }
 </script>

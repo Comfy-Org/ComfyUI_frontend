@@ -9,7 +9,13 @@ const CORNERS = ['NW', 'NE', 'SE', 'SW']
 const TOP_AND_BOTTOM = ['NW', 'N', 'NE', 'SE', 'S', 'SW']
 
 describe('resizeHandlesFor', () => {
-  it.for([
+  it.for<{
+    frame: string
+    width: number
+    height: number
+    draggedEdges?: SelectionResizeEdges
+    expected: string[]
+  }>([
     { frame: 'roomy', width: 300, height: 200, expected: ALL },
     {
       frame: 'too short for left and right handles',
@@ -36,12 +42,29 @@ describe('resizeHandlesFor', () => {
       expected: CORNERS
     },
     { frame: 'too thin to grab', width: 300, height: 23, expected: [] },
-    { frame: 'too narrow to grab', width: 23, height: 300, expected: [] }
-  ])('offers $expected for a $frame frame', ({ width, height, expected }) => {
-    expect(resizeHandlesFor({ width, height }).map(({ id }) => id)).toEqual(
-      expected
-    )
-  })
+    { frame: 'too narrow to grab', width: 23, height: 300, expected: [] },
+    {
+      frame: 'too narrow to grab, dragged by E',
+      width: 23,
+      height: 300,
+      draggedEdges: { x: 'end' },
+      expected: ['E']
+    },
+    {
+      frame: 'small on both sides, dragged by S',
+      width: 40,
+      height: 40,
+      draggedEdges: { y: 'end' },
+      expected: ['NW', 'NE', 'SE', 'S', 'SW']
+    }
+  ])(
+    'offers $expected for a $frame frame',
+    ({ width, height, draggedEdges, expected }) => {
+      expect(
+        resizeHandlesFor({ width, height }, draggedEdges).map(({ id }) => id)
+      ).toEqual(expected)
+    }
+  )
 
   it.for([
     { id: 'NW', cursorClass: 'cursor-nwse-resize', markClass: 'size-2' },
