@@ -53,6 +53,7 @@ function droopyLinks(
     return { ok: false, cause }
   } finally {
     visible_area.set(visibleArea)
+    canvas.setDirty(true, true)
   }
 }
 

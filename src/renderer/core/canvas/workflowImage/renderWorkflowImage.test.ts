@@ -45,7 +45,7 @@ describe('snapshotNodeMedia', () => {
 })
 
 describe('renderWorkflowImage', () => {
-  it('stops the export when the droopy links cannot be measured', async () => {
+  it('stops the export and redraws the canvas when the droopy links cannot be measured', async () => {
     const cause = new Error('slot position unavailable')
     const scratch: CanvasRenderingContext2D | null = fromPartial({})
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
@@ -61,12 +61,14 @@ describe('renderWorkflowImage', () => {
       visible_area: new Float64Array(4),
       drawConnections: () => {
         throw cause
-      }
+      },
+      setDirty: vi.fn()
     })
 
     await expect(renderWorkflowImage(canvas)).resolves.toEqual({
       ok: false,
       cause
     })
+    expect(canvas.setDirty).toHaveBeenCalledWith(true, true)
   })
 })
