@@ -58,7 +58,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isCloud } from '@/platform/distribution/types'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
@@ -71,13 +71,12 @@ const projectsStore = useProjectsStore()
 const projectSwitch = useProjectSwitchStore()
 const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
-const { flags } = useFeatureFlags()
 
 const workflowStore = useWorkflowStore()
 const isOpen = ref(false)
 const menu = useTemplateRef('menu')
 const current = computed(() =>
-  flags.projectsEnabled ? projectsStore.selectedProject : undefined
+  projectsStore.available ? projectsStore.selectedProject : undefined
 )
 
 const canSwitch = computed(
@@ -85,8 +84,10 @@ const canSwitch = computed(
 )
 
 watch(
-  () => [workspaceStore.activeWorkspaceId, flags.projectsEnabled],
-  () => void projectsStore.load(),
+  () => workspaceStore.activeWorkspaceId,
+  () => {
+    if (isCloud) void projectsStore.load()
+  },
   { immediate: true }
 )
 

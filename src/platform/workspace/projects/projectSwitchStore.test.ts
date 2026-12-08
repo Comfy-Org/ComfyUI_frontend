@@ -2,7 +2,6 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { union } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   currentProjectId,
   setSelectedProjectId
@@ -14,7 +13,6 @@ import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsa
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
-vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -128,7 +126,6 @@ async function loadedSwitch() {
 
 beforeEach(() => {
   setSelectedProjectId(undefined)
-  vi.mocked(useFeatureFlags().flags).projectsEnabled = true
   vi.mocked(confirmUnsavedWorkBeforeSwitch).mockResolvedValue(true)
   tabs.files.clear()
   tabs.blankFiles.clear()
