@@ -46,7 +46,13 @@ import {
   useWorkflowService
 } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import {
+  COMPATIBLE_SLIDER,
+  registerCompatibleSlider
+} from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
 import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -415,26 +421,28 @@ describe('useWorkflowService', () => {
       expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
     })
 
-    it('lists compatible replacements without opening the Issues panel when loading silently', () => {
-      const offer = useCompatibilityOfferStore()
-      const rescan = vi.spyOn(offer, 'rescan').mockReturnValue()
-      const offerOnLoad = vi.spyOn(offer, 'offer')
-      const workflow = createWorkflow(null)
+    it.for([
+      { silent: true, reveals: 0 },
+      { silent: false, reveals: 1 }
+    ])(
+      'lists compatible replacements and reveals them $reveals time(s) when silent is $silent',
+      ({ silent, reveals }) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+        useNodeReplacementStore().replacements = {
+          mxSlider: [COMPATIBLE_SLIDER]
+        }
+        const Slider = registerCompatibleSlider()
+        const slider = new Slider()
+        app.rootGraph.add(slider)
+        const workflow = createModeTestWorkflow()
+        useWorkflowStore().activeWorkflow = workflow
 
-      useWorkflowService().showPendingWarnings(workflow, { silent: true })
+        useWorkflowService().showPendingWarnings(workflow, { silent })
 
-      expect(rescan).toHaveBeenCalledWith(workflow, app.rootGraph)
-      expect(offerOnLoad).not.toHaveBeenCalled()
-    })
-
-    it('offers compatible replacements when a workflow loads visibly', () => {
-      const offer = vi.spyOn(useCompatibilityOfferStore(), 'offer')
-      const workflow = createWorkflow(null)
-
-      useWorkflowService().showPendingWarnings(workflow)
-
-      expect(offer).toHaveBeenCalledExactlyOnceWith(workflow, app.rootGraph)
-    })
+        expect(useCompatibilityOfferStore().nodes).toEqual([slider])
+        expect(useErrorsTabRequestStore().revealRequests).toBe(reveals)
+      }
+    )
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
       vi.spyOn(useSettingStore(), 'get').mockImplementation(
