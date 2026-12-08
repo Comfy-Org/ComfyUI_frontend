@@ -622,15 +622,6 @@ export function liveAutogrowGroupOf(
   return undefined
 }
 
-export function autogrowInputRole(
-  node: LGraphNode,
-  input: INodeInputSlot
-): 'group' | 'child' | undefined {
-  if (!hasAutogrowGroups(node) || input.widget) return undefined
-  if (Object.hasOwn(node.comfyDynamic.autogrow, input.name)) return 'group'
-  return liveAutogrowGroupOf(node, input.name) ? 'child' : undefined
-}
-
 /**
  * Grows the autogrow group `name` belongs to until the node holds an input by
  * that name, and returns its live index. Undefined when `name` belongs to no

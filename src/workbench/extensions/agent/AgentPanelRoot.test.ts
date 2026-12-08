@@ -44,12 +44,12 @@ import type { Ref } from 'vue'
 import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
@@ -84,11 +84,11 @@ import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -253,7 +253,7 @@ vi.mock<unknown>(import('@/utils/litegraphUtil'), async () => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const clipboard = vi.hoisted(() => ({ copyToClipboard: vi.fn() }))
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
@@ -13309,6 +13309,49 @@ describe('AgentPanelRoot feedback capture', () => {
           turn_id: 'turn-10',
           vote: 'up',
           workflow_id: 'wf-last'
+        }
+      ]
+    ])
+  })
+
+  it('keeps the workflow of a reply restored from server history', async () => {
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    useAgentConversationStore().hydrate([
+      {
+        id: 'row-user',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        content: { text: 'make a cat' },
+        workflow_id: 'wf-restored'
+      },
+      {
+        id: 'row-assistant',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        content: { text: 'Here is a cat' },
+        workflow_id: 'wf-restored'
+      }
+    ])
+    await nextTick()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Helpful' })
+    )
+
+    expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
+      [
+        {
+          message_id: 'turn-12',
+          turn_id: 'turn-12',
+          vote: 'up',
+          workflow_id: 'wf-restored'
         }
       ]
     ])

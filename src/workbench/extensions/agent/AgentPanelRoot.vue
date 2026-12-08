@@ -30,7 +30,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { useI18n } from 'vue-i18n'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -227,8 +227,8 @@ import type { CanvasConfirmation } from './services/agent/agentEventTransport'
 import { toolCanClaimCanvasContent } from './services/agent/agentToolClassification'
 import { areAgentWorkflowIdsEquivalent } from './services/agent/agentWorkflowId'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { toSocketIdentity, useAgentPageSession } from './agentPageSession'
 import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
 import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
@@ -2280,7 +2280,9 @@ function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
     message?.role === 'assistant'
       ? (message.parts
           .flatMap((part) => (part.type === 'tabLink' ? [part.workflowId] : []))
-          .at(-1) ?? null)
+          .at(-1) ??
+        message.workflowId ??
+        null)
       : null
 
   useTelemetry()?.trackAgentMessageFeedback({

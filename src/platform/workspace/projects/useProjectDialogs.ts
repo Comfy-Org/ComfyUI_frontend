@@ -1,6 +1,5 @@
 import type { Project } from '@comfyorg/ingest-types'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import ProjectCreateBlockedDialogContent from '@/platform/workspace/projects/ProjectCreateBlockedDialogContent.vue'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import {
@@ -11,7 +10,6 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 export function useProjectDialogs() {
-  const { flags } = useFeatureFlags()
   const dialogStore = useDialogStore()
   const projectsStore = useProjectsStore()
 
@@ -19,7 +17,7 @@ export function useProjectDialogs() {
     project: Project | undefined,
     onSaved?: (project: Project) => void
   ) {
-    if (!flags.projectsEnabled) return
+    if (!projectsStore.available) return
     dialogStore.showDialog({
       key: PROJECT_FORM_DIALOG_KEY,
       component: ProjectFormDialogContent,
