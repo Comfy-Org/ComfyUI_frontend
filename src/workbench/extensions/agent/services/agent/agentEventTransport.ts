@@ -284,7 +284,13 @@ export function createAgentEventTransport(
     durationMs: number | undefined,
     data: AgentToolCallEvent['data']
   ): void {
+    const approvalBlocked =
+      status === 'error' &&
+      part.name === 'run' &&
+      data.error_code === 'approval_required'
+    if (approvalBlocked) part.runApprovalBlocked = true
     if (part.state === 'done' && part.ok === (status === 'success')) return
+    part.runApprovalBlocked = approvalBlocked || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)

@@ -20,7 +20,7 @@ import OutputHistory from '@/renderer/extensions/linearMode/OutputHistory.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
 import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
 import { useApp } from '@/scripts/appInstance'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -92,7 +92,7 @@ async function loadWorkflow(item: AssetItem | undefined) {
   const { workflow } = await extractWorkflowFromAsset(item)
   if (!workflow) return
 
-  if (workflow.id !== useApp().rootGraph.id)
+  if (workflow.id !== useApp().rootGraphOrUndefined?.id)
     return useApp().loadGraphData(workflow, true, true, null, {
       initiator: 'user'
     })

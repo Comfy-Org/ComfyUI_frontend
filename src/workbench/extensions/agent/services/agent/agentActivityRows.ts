@@ -12,6 +12,7 @@ interface ToolRow {
   download?: string
   state: PartState
   ok?: boolean
+  runApprovalBlocked?: boolean
   count: number
   canvasConfirmed?: boolean
 }
@@ -33,7 +34,8 @@ function matchingToolStep(
     previous?.kind !== 'tool' ||
     previous.name !== part.name ||
     (part.name === 'load_skill' && previous.skill !== part.skill) ||
-    previous.download !== part.download
+    previous.download !== part.download ||
+    previous.runApprovalBlocked !== part.runApprovalBlocked
   )
     return undefined
   return previous
@@ -82,6 +84,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         download: part.download,
         state: part.state,
         ok: part.ok,
+        runApprovalBlocked: part.runApprovalBlocked,
         canvasConfirmed: part.canvasConfirmed,
         count: 1
       })

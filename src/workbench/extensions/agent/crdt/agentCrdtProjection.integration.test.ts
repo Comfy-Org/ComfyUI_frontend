@@ -523,6 +523,75 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     ]).toEqual([-20, -20])
     expect([...group.size]).toEqual([300, 200])
   })
+  it('places a connected insertion with a new frame beside the existing hull', () => {
+    const { graph, source, note } = buildLiveGraph()
+    source.setSize([200, 100])
+    note.setSize([200, 100])
+    note.disconnectInput(0)
+    note.pos = [8000, 20]
+    source.updateArea()
+    note.updateArea()
+    const { host, hostEdit, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+
+    hostEdit(
+      () => {
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a5e'.padEnd(32, '0'),
+          op: 'insert_workflow',
+          workflow: {
+            nodes: [
+              {
+                id: 'inserted-source',
+                type: 'TestSource',
+                pos: [20, 30],
+                size: [200, 100],
+                outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
+                widgets_values: [20, 7]
+              }
+            ],
+            groups: [
+              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] }
+            ]
+          }
+        })
+        const insertedId = [...nodesMap(host).keys()].find(
+          (id) => id !== String(source.id) && id !== String(note.id)
+        )
+        assert(insertedId, 'host created the inserted node')
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a5f'.padEnd(32, '0'),
+          stamp: [2, HOST_OP.actor],
+          op: 'connect',
+          link_id: 2,
+          from_node: insertedId,
+          from_slot: 0,
+          to_node: note.id,
+          to_slot: 0,
+          link_type: 'IMAGE'
+        })
+      },
+      { actor: HOST_OP.actor, catchUp: false }
+    )
+
+    const inserted = graph._nodes.find(
+      (node) => node !== source && node !== note
+    )
+    const group = graph.groups.find(({ title }) => title === 'Inserted group')
+    assert(inserted && group, 'the insertion reached the canvas')
+    expect([...group.pos]).toEqual([8280, 0])
+    expect(note.getInputLink(0)?.origin_id).toBe(inserted.id)
+    expect([
+      group.pos[0] - inserted.pos[0],
+      group.pos[1] - inserted.pos[1]
+    ]).toEqual([-20, -20])
+    expect([...group.size]).toEqual([300, 200])
+  })
   it('creates and clears id-less inserted groups whose titles differ only by emoji', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])

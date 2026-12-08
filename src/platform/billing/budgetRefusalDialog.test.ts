@@ -1,0 +1,47 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { useDialogStore } from '@/stores/dialogStore'
+
+import { showOwnerBudgetRefusalDialog } from './budgetRefusalDialog'
+
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
+
+const memberRefusal: OwnerBudgetRefusal = {
+  cap: 'user',
+  scopeKind: 'member',
+  spentCredits: 1000,
+  limitCredits: 1000,
+  resetsAt: '2026-12-15T12:00:00Z',
+  otherBudgets: []
+}
+
+const workspaceRefusal: OwnerBudgetRefusal = {
+  ...memberRefusal,
+  cap: 'workspace',
+  scopeKind: 'workspace',
+  spentCredits: 5000,
+  limitCredits: 5000
+}
+
+function shownDialogs() {
+  return useDialogStore().dialogStack.filter((d) => d.key === 'budget-refusal')
+}
+
+describe('showOwnerBudgetRefusalDialog', () => {
+  it('shows the latest refusal when a second one arrives while the first is open', () => {
+    showOwnerBudgetRefusalDialog(memberRefusal)
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
+
+    const dialogs = shownDialogs()
+    expect(dialogs).toHaveLength(1)
+    expect(dialogs[0].contentProps.refusal).toEqual(workspaceRefusal)
+  })
+
+  it('opens without subscribing to billing capabilities outside the dialog', () => {
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
+
+    expect(useBillingCapabilities).not.toHaveBeenCalled()
+  })
+})

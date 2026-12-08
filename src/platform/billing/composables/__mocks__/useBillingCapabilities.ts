@@ -64,6 +64,7 @@ const defaults: ReturnType<typeof realUseBillingCapabilities> = {
   ),
   autoTopUpSetup: computed(() => null),
   autoTopUpMemberView: autoTopUpMemberViewFact(null),
+  canSetBudgets: computed(() => receiveServerFact('can_set_budgets', false)),
   canRunWorkflows: computed(() => false),
   planKind: computed(() => receiveServerFact('plan_kind', null)),
   paymentRecoveryAvailable: computed(() =>

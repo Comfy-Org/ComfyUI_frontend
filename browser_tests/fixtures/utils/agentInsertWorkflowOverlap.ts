@@ -1,15 +1,8 @@
 import type { Page, WebSocketRoute } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import {
-  BLANK_WORKFLOW,
-  bootAgentApp,
-  loadIntoBootWorkflow,
-  mockAgentTurnApi,
-  mockWorkflowPersistence
-} from '@e2e/fixtures/agentPanelFixture'
+import { bootSubscribedAgentTab } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   EXISTING_NODES,
   INSERT_TEMPLATE_OPS,
@@ -19,7 +12,6 @@ import {
   WORKFLOW_ID,
   Z_IMAGE_TEMPLATE_NODES
 } from '@e2e/fixtures/data/agentInsertWorkflowOverlap'
-import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 
 function readNodeRects(page: Page) {
   return page.evaluate(() =>
@@ -50,27 +42,12 @@ export async function bindPopulatedTab(
   getAgentSocket: () => Promise<WebSocketRoute>
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
-  await bootAgentApp(page, true, {
-    beforeNavigate: async (page) => {
-      await mockAgentTurnApi(page, {
-        message_id: MESSAGE_ID,
-        thread_id: THREAD_ID,
-        workflow_id: WORKFLOW_ID
-      })
-      await mockWorkflowPersistence(page, WORKFLOW_ID)
-    }
-  })
-  await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
-
-  const agentPanel = new AgentPanel(page)
-  await agentPanel.open()
-  const socket = await getAgentSocket()
-  await subscribeAgentWorkflow({
-    agentPanel,
-    socket,
-    workflowId: WORKFLOW_ID,
-    prompt: 'Insert the Z-Image template into this tab'
-  })
+  const socket = await bootSubscribedAgentTab(
+    page,
+    getAgentSocket,
+    { message_id: MESSAGE_ID, thread_id: THREAD_ID, workflow_id: WORKFLOW_ID },
+    'Insert the Z-Image template into this tab'
+  )
 
   const host = new HostDoc(
     WORKFLOW_ID,

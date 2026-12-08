@@ -35,6 +35,7 @@ export interface ToolPart {
   download?: string
   state: PartState
   ok?: boolean
+  runApprovalBlocked?: boolean
   durationMs?: number
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
   startedAtMs?: number

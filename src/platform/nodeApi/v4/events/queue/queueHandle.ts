@@ -2,11 +2,11 @@ import { watch } from 'vue'
 
 import type { PromptQueuedEventPayload } from '@comfyorg/api-client/ComfyApi'
 
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
+import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueuePendingTaskCountStore } from '@/stores/queueStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
 
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import type { QueueHost } from '@/platform/nodeApi/shared/versionHost'

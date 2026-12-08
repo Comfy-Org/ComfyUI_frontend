@@ -137,8 +137,8 @@ function isListedInput(node: LGraphNode, input: INodeInputSlot, index: number) {
 }
 
 const filteredInputs = computed(() => {
-  const app = useApp()
-  const node = app.isGraphReady ? getNodeByState(app.rootGraph, nodeData) : null
+  const rootGraph = useApp().rootGraphOrUndefined
+  const node = rootGraph ? getNodeByState(rootGraph, nodeData) : null
   const inputs =
     unified || !node
       ? nodeData.inputs

@@ -27,17 +27,23 @@ export function useAgentGraphActivityPresentation({
   watch(
     graph,
     (currentGraph, _previous, onCleanup) => {
-      if (!currentGraph?.events) return
+      if (!currentGraph?.isRootGraph) return
       const events = currentGraph.events as EventTarget
       const onNodeRemoved: EventListener = (event) => {
-        if (!(event instanceof CustomEvent)) return
+        const state = activity.state
+        if (
+          state.phase === 'idle' ||
+          state.rootGraphId !== currentGraph.id ||
+          !(event instanceof CustomEvent)
+        )
+          return
         const nodeId = parseNodeId(String(event.detail.node?.id))
         if (nodeId) activity.removeNodes([nodeId])
       }
       events.addEventListener('node:removed', onNodeRemoved)
       onCleanup(() => events.removeEventListener('node:removed', onNodeRemoved))
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
   )
 
   function syncMinimapLayer(): void {

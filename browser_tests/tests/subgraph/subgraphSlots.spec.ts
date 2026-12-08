@@ -471,11 +471,6 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
         await comfyPage.subgraph.enterSubgraphWithFallback('19')
 
-        // The rename prompt reads LGraphCanvas.active_canvas, which only real
-        // pointer events assign; setGraph-based entry never touches the
-        // canvas, so click empty space once before opening the slot menu.
-        await comfyPage.canvasOps.mouseClickAt({ x: 250, y: 250 })
-
         let seedSlotName: string | null = null
         await expect
           .poll(async () => {

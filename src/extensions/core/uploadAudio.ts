@@ -157,21 +157,23 @@ export const audioWidgetExtension: ComfyExtension = {
           }
         }
 
+        const storedAudio = () => {
+          const graphId = resolveNodeRootGraphId(
+            node,
+            useApp().rootGraphOrUndefined?.id
+          )
+          return graphId
+            ? useWidgetValueStore().getWidget(
+                widgetId(graphId, node.id, inputName)
+              )
+            : undefined
+        }
         audioUIWidget.options.getValue = () => {
-          const value = useWidgetValueStore().getWidget(
-            widgetId(
-              resolveNodeRootGraphId(node, useApp().rootGraph.id),
-              node.id,
-              inputName
-            )
-          )?.value
+          const value = storedAudio()?.value
           return typeof value === 'string' ? value : ''
         }
         audioUIWidget.options.setValue = (v) => {
-          const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
-          const widgetState = useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputName)
-          )
+          const widgetState = storedAudio()
           if (widgetState) widgetState.value = v
         }
 
@@ -182,10 +184,12 @@ export const audioWidgetExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [nodeLocatorId, output] of Object.entries(nodeOutputs)) {
       if (!output.audio?.length) continue
 
-      const node = getNodeByLocatorId(useApp().rootGraph, nodeLocatorId)
+      const node = getNodeByLocatorId(rootGraph, nodeLocatorId)
       if (!node) continue
 
       const audioUIWidget = node.widgets?.find(

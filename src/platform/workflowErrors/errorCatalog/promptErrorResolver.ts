@@ -35,7 +35,8 @@ function getPromptExceptionMessage(
     : message
 }
 
-function formatResetDate(resetsAt: string): string {
+/** A budget reset date as a short local date, such as "Dec 15". */
+export function formatResetDate(resetsAt: string): string {
   return new Date(resetsAt).toLocaleDateString(i18n.global.locale.value, {
     month: 'short',
     day: 'numeric'

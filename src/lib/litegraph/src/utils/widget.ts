@@ -199,12 +199,13 @@ export function deriveWidgetRenderState(
 }
 
 export function resolveNodeRootGraphId(
-  node: Pick<LGraphNode, 'graph'>
-): UUID | undefined
-export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
   fallbackGraphId: UUID
 ): UUID
+export function resolveNodeRootGraphId(
+  node: Pick<LGraphNode, 'graph'>,
+  fallbackGraphId?: UUID
+): UUID | undefined
 export function resolveNodeRootGraphId(
   node: Pick<LGraphNode, 'graph'>,
   fallbackGraphId?: UUID

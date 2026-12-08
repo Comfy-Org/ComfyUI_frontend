@@ -2486,7 +2486,9 @@ describe('AgentPanel extension flag gate', () => {
     canvasStore.canvas = canvas
     canvas.select(rootNode)
 
-    await extension!.afterLoadGraph!(fromPartial({ rootGraph, canvas }))
+    await extension!.afterLoadGraph!(
+      fromPartial({ rootGraphOrUndefined: rootGraph, canvas })
+    )
 
     expect(composer.nodes).toEqual([
       { id: 'shared', title: 'Renamed root' },
@@ -2514,7 +2516,9 @@ describe('AgentPanel extension flag gate', () => {
     node.id = toNodeId(12)
     graph.add(node)
 
-    await extension!.afterLoadGraph!(fromPartial({ rootGraph: graph }))
+    await extension!.afterLoadGraph!(
+      fromPartial({ rootGraphOrUndefined: graph })
+    )
 
     expect(composer.nodes).toEqual([{ id: '12', title: 'Original title' }])
   })

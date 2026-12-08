@@ -98,11 +98,8 @@ function inputSlotIndex(state: NodeState): ReadonlyMap<string, number> {
 }
 
 function liveRootGraph(id: WidgetId): LGraph | undefined {
-  const app = useApp()
-  if (!app.isGraphReady) return undefined
-  return app.rootGraph.id === parseWidgetId(id).graphId
-    ? app.rootGraph
-    : undefined
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph?.id === parseWidgetId(id).graphId ? rootGraph : undefined
 }
 
 function findLiveWidget(node: LGraphNode, id: WidgetId) {

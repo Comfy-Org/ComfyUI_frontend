@@ -39,6 +39,9 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     rootGraph: { extra: {}, nodes: [{ id: 1 }], events: new EventTarget() },
+    get rootGraphOrUndefined() {
+      return this.rootGraph
+    },
     get isGraphReady() {
       return Boolean(this.rootGraph)
     }

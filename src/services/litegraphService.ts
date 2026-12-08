@@ -402,7 +402,11 @@ export const useLitegraphService = () => {
       static override nodeData: ComfyNodeDefV1 & ComfyNodeDefV2
 
       constructor() {
-        super(useApp().rootGraph, subgraph, instanceData)
+        super(
+          useApp().rootGraphOrUndefined ?? subgraph.rootGraph,
+          subgraph,
+          instanceData
+        )
 
         subgraph.events.addEventListener('widget-promoted', () => {
           invalidateSubgraphPseudoWidgetCache(this)
@@ -870,8 +874,9 @@ export const useLitegraphService = () => {
       options
     )
 
-    const graph = useWorkflowStore().activeSubgraph ?? useApp().rootGraph
-    if (!node) return null
+    const graph =
+      useWorkflowStore().activeSubgraph ?? useApp().rootGraphOrUndefined
+    if (!node || !graph) return null
 
     graph.add(node, addOptions)
     return node

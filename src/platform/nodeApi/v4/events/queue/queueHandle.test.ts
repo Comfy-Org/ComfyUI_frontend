@@ -2,10 +2,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
+import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueuePendingTaskCountStore } from '@/stores/queueStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { RunSubmittedEvent } from '@/platform/nodeApi/v4/types'

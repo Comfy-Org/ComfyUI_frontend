@@ -175,6 +175,59 @@ export function servedRunRefusal(
   }
 }
 
+interface BudgetAmounts {
+  scopeKind: string
+  spentCredits: number
+  limitCredits: number
+}
+
+export interface OwnerBudgetRefusal extends BudgetAmounts {
+  cap: BudgetCapScope
+  resetsAt: string
+  otherBudgets: BudgetAmounts[]
+}
+
+function budgetAmounts(budget: unknown): BudgetAmounts | undefined {
+  if (!isPlainObject(budget)) return undefined
+  const {
+    scope_kind: scopeKind,
+    spent_credits: spentCredits,
+    limit_credits: limitCredits
+  } = budget
+  return typeof scopeKind === 'string' &&
+    typeof spentCredits === 'number' &&
+    typeof limitCredits === 'number'
+    ? { scopeKind, spentCredits, limitCredits }
+    : undefined
+}
+
+/** A hard-cap refusal as Cloud serves it to a workspace Owner: only when the budget carries its credit amounts. */
+export function ownerBudgetRefusal(
+  response: unknown
+): OwnerBudgetRefusal | undefined {
+  if (!isPlainObject(response) || response.error_type !== 'budget_exceeded')
+    return undefined
+  const cap =
+    typeof response.denied_reason === 'string'
+      ? BUDGET_CAP_SCOPE_BY_REASON.get(response.denied_reason)
+      : undefined
+  const amounts = budgetAmounts(response.budget)
+  const resetsAt = budgetResetsAt(response)
+  if (!cap || !amounts || resetsAt === undefined) return undefined
+  const blocking = Array.isArray(response.blocking_budgets)
+    ? response.blocking_budgets
+    : []
+  return {
+    ...amounts,
+    cap,
+    resetsAt,
+    otherBudgets: blocking.slice(1).flatMap((budget: unknown) => {
+      const other = budgetAmounts(budget)
+      return other ? [other] : []
+    })
+  }
+}
+
 function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
   if (!isPlainObject(error)) return undefined
   const scope = [...BUDGET_CAP_SCOPE_BY_REASON.values()].find(

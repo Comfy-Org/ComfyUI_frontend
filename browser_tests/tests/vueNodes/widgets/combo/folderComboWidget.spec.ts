@@ -107,6 +107,47 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
     })
   })
 
+  test('toggling the folder lock keeps the open menu in place on a zoomed canvas', async ({
+    comfyPage,
+    modelCombo
+  }) => {
+    await comfyPage.canvasOps.setScale(2)
+    await (await comfyPage.nodeOps.getNodeRefById(4)).centerOnNode()
+    const menuLeft = () => modelCombo.menu.boundingBox().then((box) => box?.x)
+    const triggerWidth = () =>
+      modelCombo.trigger.boundingBox().then((box) => box?.width)
+
+    await modelCombo.open()
+    await modelCombo.menu
+      .getByRole('option', { name: 'Folder: studio' })
+      .click()
+    await expect(modelCombo.folderBack).toHaveAccessibleName('Back: studio')
+    const openLeft = await menuLeft()
+    const unlockedWidth = await triggerWidth()
+
+    await test.step('locking widens the trigger without moving the menu', async () => {
+      await modelCombo.folderLock.click()
+      await expect(modelCombo.folderLock).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      await expect.poll(triggerWidth).toBeGreaterThan(unlockedWidth!)
+      await comfyPage.nextFrame()
+      expect(await menuLeft()).toBe(openLeft)
+    })
+
+    await test.step('unlocking restores the trigger without moving the menu', async () => {
+      await modelCombo.folderLock.click()
+      await expect(modelCombo.folderLock).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      )
+      await expect.poll(triggerWidth).toBe(unlockedWidth)
+      await comfyPage.nextFrame()
+      expect(await menuLeft()).toBe(openLeft)
+    })
+  })
+
   test('deep search escapes the current folder and commits the original path', async ({
     comfyPage,
     modelCombo

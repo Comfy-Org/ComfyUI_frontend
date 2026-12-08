@@ -54,9 +54,14 @@ export const toTurnId = (value: string): TurnId => zTurnId.parse(value)
 
 export const zAgentTurnAccepted = zGeneratedAgentTurnAccepted
   .extend({
-    workflow_id: z.string().optional()
+    workflow_id: z.string().optional(),
+    model_selection: z
+      .record(z.string(), z.unknown())
+      .nullish()
+      .catch(undefined)
   })
   .passthrough()
+export type AgentTurnReceipt = z.infer<typeof zAgentTurnAccepted>
 export type AgentTurnAccepted = GeneratedAgentTurnAccepted & {
   workflow_id?: string
 }
