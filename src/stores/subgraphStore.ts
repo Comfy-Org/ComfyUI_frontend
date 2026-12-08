@@ -329,10 +329,6 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     )
     subgraphCache[name] = workflow
   }
-  /**
-   * A subgraph input Hide (`hiddenInputs`) is one instance's view choice, so
-   * a library item starts with every input shown.
-   */
   function withoutInstanceHide<T extends { properties?: object }>(node: T): T {
     if (!node.properties || !('hiddenInputs' in node.properties)) return node
     const { hiddenInputs: _instanceOnly, ...properties } = node.properties

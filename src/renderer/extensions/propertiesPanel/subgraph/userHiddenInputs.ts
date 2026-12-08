@@ -2,15 +2,10 @@ import { refreshPromotedWidgetRendering } from '@/core/graph/subgraph/promotionU
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { isWidgetHiddenInPanel } from '@/types/widgetVisibility'
+import { isRestorableInPanel } from '@/types/widgetVisibility'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 
-/**
- * Whether Hide input is offered for a promoted input on this instance. Not
- * for an input that is already hidden, has an upstream cable (its control is
- * not drawn, so Hide would change nothing), or is already invisible for
- * another reason (extension-suppressed or `hideInPanel`).
- */
+/** Whether Hide input is offered for this promoted input on this instance. */
 export function canHideHostInput(
   host: SubgraphNode,
   input: INodeInputSlot
@@ -19,12 +14,11 @@ export function canHideHostInput(
   if (host.isInputHidden(input.name)) return false
   const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
   if (!visibility) return false
-  return (
-    !visibility.suppression.byExtension && !isWidgetHiddenInPanel(visibility)
-  )
+  return isRestorableInPanel(visibility)
 }
 
-function recordUndoStep(change: () => void): void {
+/** Runs `change` as one undo step; nested calls fold into the outer step. */
+export function recordUndoStep(change: () => void): void {
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
   changeTracker?.beforeChange()
   try {

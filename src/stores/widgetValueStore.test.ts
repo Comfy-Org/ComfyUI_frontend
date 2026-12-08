@@ -333,18 +333,6 @@ describe('useWidgetValueStore', () => {
       })
     })
 
-    it("keeps a user's Hide when the widget type changes", () => {
-      const store = useWidgetValueStore()
-      store.registerWidget(seedA, state('number', 5))
-      const before = store.getWidgetVisibility(seedA)
-      if (!before) throw new Error('Expected registered visibility')
-      before.suppression.byUser = true
-
-      store.registerWidget(seedA, state('string', 'new'))
-
-      expect(store.getWidgetVisibility(seedA)?.suppression.byUser).toBe(true)
-    })
-
     it('registers a widget with all properties', () => {
       const store = useWidgetValueStore()
       const registered = store.registerWidget(

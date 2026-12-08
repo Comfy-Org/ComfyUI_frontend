@@ -9,6 +9,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { ChangeTracker } from '@/scripts/changeTracker'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -16,6 +17,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   canHideHostInput,
   hideHostInput,
+  recordUndoStep,
   showHostInput
 } from './userHiddenInputs'
 
@@ -46,18 +48,40 @@ describe('userHiddenInputs', () => {
     )
   })
 
-  it('records Hide and Show as their own undo steps', () => {
+  function captureHiddenAtEachUndoStep(host: SubgraphNode, name: string) {
+    const captured: boolean[] = []
+    let depth = 0
+    tracker.beforeChange.mockImplementation(() => {
+      depth++
+    })
+    tracker.afterChange.mockImplementation(() => {
+      if (--depth === 0) captured.push(host.isInputHidden(name))
+    })
+    return captured
+  }
+
+  it('records Hide and Show as their own undo steps, each after the change', () => {
     const { host, hostInput } = setupHost()
+    const captured = captureHiddenAtEachUndoStep(host, hostInput.name)
 
     hideHostInput(host, hostInput.name)
-    expect(host.isInputHidden(hostInput.name)).toBe(true)
-    expect(tracker.beforeChange).toHaveBeenCalledOnce()
-    expect(tracker.afterChange).toHaveBeenCalledOnce()
-
     showHostInput(host, hostInput.name)
-    expect(host.isInputHidden(hostInput.name)).toBe(false)
-    expect(tracker.beforeChange).toHaveBeenCalledTimes(2)
-    expect(tracker.afterChange).toHaveBeenCalledTimes(2)
+
+    expect(captured).toEqual([true, false])
+  })
+
+  it('folds nested Show calls into one undo step', () => {
+    const { host, hostInput } = setupHost()
+    host.hideInput(hostInput.name)
+    const captured = captureHiddenAtEachUndoStep(host, hostInput.name)
+
+    recordUndoStep(() => {
+      showHostInput(host, hostInput.name)
+      hideHostInput(host, hostInput.name)
+      showHostInput(host, hostInput.name)
+    })
+
+    expect(captured).toEqual([false])
   })
 
   it('records nothing when the input is already in the requested state', () => {
@@ -71,9 +95,10 @@ describe('userHiddenInputs', () => {
   it('leaves the node size alone on Hide and grows it to fit on Show', () => {
     const { host, hostInput } = setupHost()
     host.setSize([host.size[0], 10])
+    const widthBefore = host.size[0]
 
     hideHostInput(host, hostInput.name)
-    expect([...host.size]).toEqual([host.size[0], 10])
+    expect([...host.size]).toEqual([widthBefore, 10])
 
     showHostInput(host, hostInput.name)
     expect(host.size[1]).toBeGreaterThanOrEqual(host.computeSize()[1])

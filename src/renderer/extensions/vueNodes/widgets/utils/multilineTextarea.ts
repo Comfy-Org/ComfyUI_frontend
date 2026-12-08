@@ -190,6 +190,8 @@ export function createPromotedMultilineWidget(
     }
   })
 
+  const visibility = widgetStore.getWidgetVisibility(widgetId)
+  if (visibility) widget.bindVisibility(visibility)
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

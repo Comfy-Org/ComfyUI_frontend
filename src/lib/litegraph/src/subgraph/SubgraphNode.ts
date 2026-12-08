@@ -137,11 +137,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   invalidatePromotedViews(): void {}
 
-  /**
-   * Saved Hide names (`properties.hiddenInputs`) read by `configure`, waiting
-   * for the host widgets to register. A clone configures before it has an id
-   * and registers its widgets in `onAdded`, so the names are applied there.
-   */
   private readonly _pendingHiddenInputNames = new Set<string>()
   private _hasPendingHiddenInputs = false
 
@@ -153,11 +148,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     return useWidgetValueStore().getWidgetVisibility(input.widgetId)
   }
 
-  /**
-   * Whether the user hid this promoted input on this instance. The state is
-   * `suppression.byUser` on the host widget, so every surface that resolves
-   * visibility through the widget store already honors it.
-   */
+  /** Whether the user hid this promoted input on this instance. */
   isInputHidden(name: string): boolean {
     return this._hostWidgetVisibility(name)?.suppression.byUser === true
   }
@@ -171,12 +162,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   private _setInputHidden(name: string, hidden: boolean): void {
-    const input = this.inputs.find((candidate) => candidate.name === name)
     const visibility = this._hostWidgetVisibility(name)
-    if (!input || !visibility) return
+    if (!visibility) return
     if ((visibility.suppression.byUser === true) === hidden) return
     visibility.suppression.byUser = hidden
-    this._syncHostWidgetHide(input)
     this.setDirtyCanvas(true, true)
   }
 
@@ -185,20 +174,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
     if (!visibility?.suppression.byUser) return
     visibility.suppression.byUser = false
-    this._syncHostWidgetHide(input)
-  }
-
-  /**
-   * A DOM host widget (promoted multiline text) keeps its own visibility
-   * component instead of reading the store entry; mirror the Hide onto it so
-   * the legacy canvas and the DOM overlay agree.
-   */
-  private _syncHostWidgetHide(input: INodeInputSlot): void {
-    const hostVisibility = input._widget?.visibility
-    if (!hostVisibility || !input.widgetId) return
-    const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
-    if (!visibility || hostVisibility === visibility) return
-    hostVisibility.suppression.byUser = visibility.suppression.byUser === true
   }
 
   private _parseHiddenInputNames(property: unknown): Set<string> {
@@ -208,11 +183,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     )
   }
 
-  /**
-   * Applies the names read by `configure` once the host widgets are
-   * registered. Only promoted widget inputs can be hidden; any other name is
-   * dropped here, which is the same filter `serialize` writes with.
-   */
   private _applyPendingHiddenInputs(): void {
     if (!this._hasPendingHiddenInputs || this.id === UNASSIGNED_NODE_ID) return
     for (const input of this.inputs) {
@@ -472,9 +442,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         input.shape = this.getSlotShape(subgraphInput, e.detail.input)
         const rewired = input._pendingDemotionToken !== undefined
         input._pendingDemotionToken = undefined
-        // A Hide belongs to the widget the user saw. Rewiring the slot to
-        // another interior widget clears it now, not in the demotion microtask.
-        this._clearInputHide(input)
+        if (rewired) this._clearInputHide(input)
         if (!e.detail.node) return
         if (this.bindDynamicInput(input, e.detail.node, e.detail.input)) return
         if (rewired) this.unbindDynamicInput(input)
@@ -498,7 +466,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
         const connectedWidgets = subgraphInput.getConnectedWidgets()
         if (connectedWidgets.length > 0) {
-          this._clearInputHide(input)
           this._resolveInputWidget(subgraphInput, input)
           this.invalidatePromotedViews()
           return
@@ -914,8 +881,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
     )
     visibility.suppression.byConnection = false
-    // A Hide on a nested host is that instance's choice; it never carries up.
-    delete visibility.suppression.byUser
+    const keptHide = store.getWidgetVisibility(id)?.suppression.byUser === true
+    if (keptHide) visibility.suppression.byUser = true
+    else delete visibility.suppression.byUser
     const registered = store.registerWidget(
       id,
       {
@@ -955,7 +923,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const hostWidget = this.createPromotedHostWidget(input, id, interiorWidget)
     if (hostWidget) registered.type = hostWidget.type
     input._widget = hostWidget ?? this._projectPromotedWidget(input)
-    this._syncHostWidgetHide(input)
     orderHostWidgetsByInputs(this)
     store.setWidgetRenderFacts(id, {
       renderer: input._widget && widgetRenderer(input._widget)

@@ -6,8 +6,8 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   deriveWidgetVisibility,
-  isUserHidden,
-  isWidgetHiddenInPanel
+  isRestorableInPanel,
+  isUserHidden
 } from '@/types/widgetVisibility'
 
 import SectionWidgets from './SectionWidgets.vue'
@@ -23,17 +23,12 @@ function isSubgraphHost(node: LGraphNode): node is SubgraphNode {
   return node.isSubgraphNode()
 }
 
-/** Inputs hidden with Hide input on each selected subgraph node, listed with Show. */
 const sections = computed(() =>
   nodes.filter(isSubgraphHost).flatMap((host) => {
     const widgets = (host.widgets ?? [])
       .filter((w) => {
         const visibility = w.visibility ?? deriveWidgetVisibility(w)
-        return (
-          isUserHidden(visibility) &&
-          !visibility.suppression.byExtension &&
-          !isWidgetHiddenInPanel(visibility)
-        )
+        return isUserHidden(visibility) && isRestorableInPanel(visibility)
       })
       .map((widget) => ({ node: host, widget }))
     return widgets.length > 0 ? [{ host, widgets }] : []

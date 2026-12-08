@@ -3920,7 +3920,6 @@ export class LGraphNode
       this.widgets?.some((w) => {
         const { surfaces, suppression } =
           w.visibility ?? deriveWidgetVisibility(w)
-        // Show Advanced never reveals a user-hidden input, so it does not count.
         return !suppression.byUser && surfaces.canvas === 'advanced'
       }) ?? false
     )

@@ -307,7 +307,7 @@ describe('TabSubgraphInputs', () => {
     expect(seedRow.widget.value).toBe(100)
   })
 
-  function buildNestedHostWithPromotedSeed(): {
+  function buildNestedHostWithPromotedSeed({ hideInnerFirst = false } = {}): {
     outerHost: SubgraphNode
     innerHost: SubgraphNode
   } {
@@ -334,6 +334,7 @@ describe('TabSubgraphInputs', () => {
     )
     if (!nestedPromotedWidget)
       throw new Error('Expected a promoted widget on inner host')
+    if (hideInnerFirst) innerHost.hideInput(innerHostInput.name)
 
     promoteValueWidgetViaSubgraphInput(
       outerHost,
@@ -344,14 +345,14 @@ describe('TabSubgraphInputs', () => {
     return { outerHost, innerHost }
   }
 
-  it('does not copy an inner host Hide onto a shown outer host on reconfigure', () => {
-    const { outerHost, innerHost } = buildNestedHostWithPromotedSeed()
-    innerHost.hideInput('seed')
-
-    outerHost.configure(outerHost.serialize())
+  it('does not copy an inner host Hide onto the outer host it is promoted to', () => {
+    const { outerHost, innerHost } = buildNestedHostWithPromotedSeed({
+      hideInnerFirst: true
+    })
 
     const outerId = outerHost.inputs.at(0)?.widgetId
     if (!outerId) throw new Error('Expected a promoted outer host widget')
+    expect(innerHost.isInputHidden('seed')).toBe(true)
     expect(outerHost.isInputHidden('seed')).toBe(false)
     expect(
       useWidgetValueStore().getWidgetVisibility(outerId)?.surfaces

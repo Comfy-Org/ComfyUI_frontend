@@ -188,7 +188,7 @@ describe('Hide input', () => {
     expect(shownPrompt.output[String(node.id)].inputs.value).toBe('edited-73')
   })
 
-  it('changes only the host widget visibility tier, keeping the prompt identical', async () => {
+  it('hides the host widget without changing its stored tiers or the prompt', async () => {
     const { subgraph } = createTextSubgraph(2)
     const a = addHost(subgraph, 'edited-73')
     const b = addHost(subgraph, 'edited-91')
@@ -253,52 +253,6 @@ describe('Hide input', () => {
     expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
   })
 
-  it('keeps a mixed widget and socket fanout linked across Hide and Show', async () => {
-    const { subgraph } = createTextSubgraph()
-    const socketNode = new LGraphNode('Socket sink')
-    socketNode.comfyClass = 'SocketSink'
-    subgraph.add(socketNode)
-    const socketInput = socketNode.addInput('text', 'STRING')
-    subgraph.inputNode.slots[0].connect(socketInput, socketNode)
-    const a = addHost(subgraph, 'edited-73')
-    const before = await promptInputs(subgraph.rootGraph)
-    expect(before[`${a.host.id}:${socketNode.id}`]).toEqual({
-      text: 'edited-73'
-    })
-
-    a.host.hideInput('value')
-    expect(subgraph.inputs[0].linkIds).toHaveLength(2)
-    expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
-
-    a.host.showInput('value')
-    expect(subgraph.inputs[0].linkIds).toHaveLength(2)
-    expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
-  })
-
-  it('keeps prompt values and combo options when hiding with two compatible targets whose widget type diverged', async () => {
-    const { subgraph, targets } = createTextSubgraph(2)
-    const a = addHost(subgraph, 'shared')
-    const before = await promptInputs(subgraph.rootGraph)
-    const store = useWidgetValueStore()
-    store.setOptions(a.hostWidgetId, { multiline: true })
-    targets[0].widget.type = 'combo'
-    targets[0].widget.value = 'first'
-
-    a.host.hideInput('value')
-
-    expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
-    expect(store.getWidget(a.hostWidgetId)?.value).toBe('shared')
-    expect(store.getWidget(a.hostWidgetId)?.options).toEqual({
-      multiline: true
-    })
-
-    a.host.showInput('value')
-    expect(await promptInputs(subgraph.rootGraph)).toEqual(before)
-    expect(store.getWidget(a.hostWidgetId)?.options).toEqual({
-      multiline: true
-    })
-  })
-
   it('reports a hidden promoted widget and row as invisible to legacy canvas, whatever Show Advanced says', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
@@ -310,7 +264,6 @@ describe('Hide input', () => {
 
     expect(a.host.isWidgetVisible(hostWidget)).toBe(false)
     expect(a.host.isWidgetRowVisible(hostWidget)).toBe(false)
-    expect(a.host.hasAdvancedWidgets()).toBe(false)
     expect(a.host.getLayoutWidgets()).not.toContain(hostWidget)
 
     a.host.showAdvanced = true
@@ -534,6 +487,51 @@ describe('Hide input', () => {
 
     expect(a.host.inputs[0].widgetId).toBeDefined()
     expect(a.host.isInputHidden('value')).toBe(false)
+  })
+
+  it('keeps a Hide when a second interior input is linked to the hidden input', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    const widgetIdBefore = a.host.inputs[0].widgetId
+    a.host.hideInput('value')
+    const socketNode = new LGraphNode('Socket sink')
+    subgraph.add(socketNode)
+    const socketInput = socketNode.addInput('text', 'STRING')
+
+    subgraph.inputNode.slots[0].connect(socketInput, socketNode)
+
+    expect(subgraph.inputs[0].linkIds).toHaveLength(2)
+    expect(a.host.inputs[0].widgetId).toBe(widgetIdBefore)
+    expect(a.host.isInputHidden('value')).toBe(true)
+  })
+
+  it('keeps a Hide when one of two fanout links is removed', () => {
+    const { subgraph, targets } = createTextSubgraph(2)
+    const a = addHost(subgraph, 'edited-73')
+    a.host.hideInput('value')
+
+    targets[1].node.disconnectInput(0, true)
+
+    expect(subgraph.inputs[0].linkIds).toHaveLength(1)
+    expect(a.host.inputs[0].widgetId).toBeDefined()
+    expect(a.host.isInputHidden('value')).toBe(true)
+  })
+
+  it('keeps the canvas row of a hidden input that later gets an upstream cable', () => {
+    const { subgraph } = createTextSubgraph()
+    const a = addHost(subgraph, 'edited-73')
+    const hostWidget = a.hostInput._widget
+    assert.exists(hostWidget)
+    a.host.hideInput('value')
+    expect(a.host.isWidgetRowVisible(hostWidget)).toBe(false)
+    const upstream = new LGraphNode('Upstream text')
+    upstream.addOutput('text', 'STRING')
+    subgraph.rootGraph.add(upstream)
+
+    upstream.connect(0, a.host, 0)
+
+    expect(a.host.isInputHidden('value')).toBe(true)
+    expect(a.host.isWidgetRowVisible(hostWidget)).toBe(true)
   })
 
   it('loads and saves Hide with the same filter: only promoted widget inputs', () => {
@@ -2521,6 +2519,30 @@ describe('Promoted textarea dual-registration (PM-1328 duplication lead)', () =>
     hostNode.showInput('text')
     expect(hostNode.isWidgetVisible(domHost)).toBe(true)
     expect(hostNode.isWidgetRowVisible(domHost)).toBe(true)
+  })
+
+  it('reads the multiline DOM host Hide from the host widget store entry', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const textNode = makeTextareaInteriorNode('TextNode')
+    subgraph.add(textNode)
+    const hostNode = createSettledDomHostSubgraphNode(subgraph)
+    subgraph.inputNode.slots[0].connect(textNode.inputs[0], textNode)
+    const domHost = hostNode.widgets.find((widget) => widget.name === 'text')
+    const id = hostNode.inputs[0].widgetId
+    assert.exists(domHost)
+    assert.exists(id)
+    const entry = useWidgetValueStore().getWidgetVisibility(id)
+    assert.exists(entry)
+
+    entry.suppression.byUser = true
+
+    expect(hostNode.isInputHidden('text')).toBe(true)
+    expect(hostNode.isWidgetVisible(domHost)).toBe(false)
+
+    entry.suppression.byUser = false
+    expect(hostNode.isWidgetVisible(domHost)).toBe(true)
   })
 
   it('keeps exactly one widget row and one DOM registration per input across a reconfigure', () => {

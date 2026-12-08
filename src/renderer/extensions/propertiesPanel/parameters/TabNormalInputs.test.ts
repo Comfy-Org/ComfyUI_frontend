@@ -9,6 +9,7 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import TabNormalInputs from './TabNormalInputs.vue'
 
@@ -101,4 +102,56 @@ describe('TabNormalInputs', () => {
       )
     ).toEqual([])
   })
+
+  it.for([
+    { reason: 'extension-suppressed', listed: false },
+    { reason: 'hideInPanel', listed: false },
+    { reason: 'plain', listed: true }
+  ])(
+    'lists a $reason hidden input under Hidden on this node: $listed',
+    ({ reason, listed }) => {
+      const subgraph = createTestSubgraph()
+      const host: SubgraphNode = createTestSubgraphNode(subgraph)
+      subgraph.rootGraph.add(host)
+      const source = new LGraphNode('Source')
+      subgraph.add(source)
+      const input = source.addInput('seed', 'INT')
+      const widget = source.addWidget('number', 'seed', 1, () => {})
+      input.widget = { name: widget.name }
+      promoteValueWidgetViaSubgraphInput(host, source, widget)
+      host.hideInput('seed')
+      const id = host.inputs[0].widgetId
+      if (!id) throw new Error('Expected a promoted host input')
+      const store = useWidgetValueStore()
+      if (reason === 'extension-suppressed') {
+        const visibility = store.getWidgetVisibility(id)
+        if (!visibility) throw new Error('Expected host widget visibility')
+        visibility.suppression.byExtension = true
+      }
+      if (reason === 'hideInPanel')
+        store.updateOptions(id, { hideInPanel: true })
+
+      render(TabNormalInputs, {
+        props: { nodes: [host] },
+        global: {
+          plugins: [i18n],
+          stubs: {
+            CollapseToggleButton: CollapseToggleButtonStub,
+            SectionWidgets: {
+              props: ['label', 'widgets'],
+              template:
+                '<section data-testid="section-stub" :data-label="label">{{ widgets.map((row) => row.widget.name).join(",") }}</section>'
+            }
+          }
+        }
+      })
+
+      const hiddenSections = screen
+        .queryAllByTestId('section-stub')
+        .filter((section) => section.dataset.label === 'Hidden on this node')
+      expect(hiddenSections.map((section) => section.textContent)).toEqual(
+        listed ? ['seed'] : []
+      )
+    }
+  )
 })

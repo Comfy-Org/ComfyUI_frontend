@@ -170,11 +170,7 @@ function isNeverShown(surfaces: WidgetSurfaces): boolean {
   )
 }
 
-/**
- * Legacy `widget.hidden` read: suppressed, or statically hidden everywhere.
- * A user Hide (`byUser`) is deliberately not part of it, so extension code
- * reading or writing `widget.hidden` never sees or undoes the user's choice.
- */
+/** Legacy `widget.hidden` read: suppressed, or statically hidden everywhere. */
 export function isWidgetHidden(visibility: WidgetVisibilityComponent): boolean {
   return (
     visibility.suppression.byExtension ||
@@ -188,6 +184,15 @@ export function isWidgetHiddenInPanel(
   visibility: WidgetVisibilityComponent
 ): boolean {
   return visibility.surfaces.panel === 'never'
+}
+
+/** Whether Show could make this widget appear in the panel: no extension or `hideInPanel` keeps it out. */
+export function isRestorableInPanel(
+  visibility: WidgetVisibilityComponent
+): boolean {
+  return (
+    !visibility.suppression.byExtension && !isWidgetHiddenInPanel(visibility)
+  )
 }
 
 /**

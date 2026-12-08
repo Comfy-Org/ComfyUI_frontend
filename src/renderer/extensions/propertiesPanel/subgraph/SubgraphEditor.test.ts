@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { Component } from 'vue'
@@ -11,6 +12,8 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { ChangeTracker } from '@/scripts/changeTracker'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 
@@ -314,6 +317,46 @@ describe('SubgraphEditor', () => {
     const shown = screen.getByTestId('subgraph-editor-shown-section')
     expect(within(shown).getByText('first')).toBeInTheDocument()
     expect(promotedInputWidget(host.inputs[0])?.value).toBe('edited')
+  })
+
+  it('records Show all over several hidden rows as one undo step', async () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    subgraph.rootGraph.add(host)
+    for (const name of ['first', 'second']) {
+      const source = new LGraphNode(name)
+      subgraph.add(source)
+      const input = source.addInput(name, 'STRING')
+      const widget = source.addWidget('text', name, '', () => {})
+      input.widget = { name: widget.name }
+      promoteValueWidgetViaSubgraphInput(host, source, widget)
+      host.hideInput(name)
+    }
+    const undoSteps: boolean[][] = []
+    let depth = 0
+    vi.spyOn(useWorkflowStore(), 'activeWorkflow', 'get').mockReturnValue(
+      fromPartial({
+        changeTracker: fromPartial<ChangeTracker>({
+          beforeChange: () => {
+            depth++
+          },
+          afterChange: () => {
+            if (--depth === 0)
+              undoSteps.push([
+                host.isInputHidden('first'),
+                host.isInputHidden('second')
+              ])
+          }
+        })
+      })
+    )
+    setCanvasSelection([host])
+    renderEditor()
+
+    const hidden = screen.getByTestId('subgraph-editor-hidden-section')
+    await userEvent.click(within(hidden).getByText('Show all'))
+
+    expect(undoSteps).toEqual([[false, false]])
   })
 
   it('hides a promoted input by visibility only and shows it again from the hidden section', async () => {

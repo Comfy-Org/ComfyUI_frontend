@@ -151,8 +151,6 @@ const displayLabel = customRef((track, trigger) => {
           v-model:label="displayLabel"
           :widget
           :node
-          :parents
-          :is-shown-on-parents
           :host
           @reset-to-default="emit('resetToDefault', $event)"
         />

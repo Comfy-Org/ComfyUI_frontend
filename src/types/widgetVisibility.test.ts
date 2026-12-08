@@ -11,6 +11,7 @@ import {
   isWidgetAdvanced,
   isWidgetHidden,
   isWidgetHiddenInPanel,
+  isRestorableInPanel,
   isWidgetVisibleOnSurface,
   occupiesCanvasRow,
   setWidgetAdvanced,
@@ -186,6 +187,56 @@ describe('occupiesCanvasRow', () => {
     expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(false)
     expect(occupiesCanvasRow(visibility, { showAdvanced: true })).toBe(true)
   })
+})
+
+describe('byUser (Hide input)', () => {
+  function userHidden(advanced = false) {
+    const visibility = deriveWidgetVisibility({ type: 'number', advanced })
+    visibility.suppression.byUser = true
+    return visibility
+  }
+
+  it.for([false, true])(
+    'hides on every surface with showAdvanced %s',
+    (showAdvanced) => {
+      for (const advanced of [false, true]) {
+        const visibility = userHidden(advanced)
+        for (const surface of WIDGET_SURFACES) {
+          expect(
+            isWidgetVisibleOnSurface(visibility, surface, { showAdvanced })
+          ).toBe(false)
+        }
+      }
+    }
+  )
+
+  it('drops the canvas row when hidden alone', () => {
+    expect(occupiesCanvasRow(userHidden(), { showAdvanced: true })).toBe(false)
+  })
+
+  it('keeps the canvas row when the hidden input also has a cable', () => {
+    const visibility = userHidden()
+    visibility.suppression.byConnection = true
+    expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(true)
+  })
+
+  it('does not count as legacy hidden', () => {
+    expect(isWidgetHidden(userHidden())).toBe(false)
+  })
+
+  it.for([
+    ['plain', {}, true],
+    ['extension-suppressed', { byExtension: true }, false],
+    ['hideInPanel', { panel: 'never' }, false]
+  ] as const)(
+    '%s hidden input is restorable in the panel: %s',
+    ([, change, expected]) => {
+      const visibility = userHidden()
+      if ('byExtension' in change) visibility.suppression.byExtension = true
+      if ('panel' in change) visibility.surfaces.panel = change.panel
+      expect(isRestorableInPanel(visibility)).toBe(expected)
+    }
+  )
 })
 
 describe('legacy facades', () => {

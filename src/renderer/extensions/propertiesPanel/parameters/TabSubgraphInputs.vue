@@ -17,7 +17,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import {
   deriveWidgetVisibility,
-  isWidgetHiddenInPanel,
+  isRestorableInPanel,
   isWidgetVisibleOnSurface
 } from '@/types/widgetVisibility'
 
@@ -102,19 +102,11 @@ function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
   )
 }
 
-/**
- * A user-hidden input is listed with Show unless something else (an extension
- * or `hideInPanel`) would keep it out of the panel anyway; unlike
- * {@link isPromotedWidgetVisibleInPanel} it ignores the Hide and the cable.
- */
-function isRestorableInPanel(widget: IBaseWidget): boolean {
+function isRestorableHiddenWidget(widget: IBaseWidget): boolean {
   const visibility = widget.widgetId
     ? widgetValueStore.getWidgetVisibility(widget.widgetId)
     : undefined
-  return (
-    !visibility ||
-    (!visibility.suppression.byExtension && !isWidgetHiddenInPanel(visibility))
-  )
+  return !visibility || isRestorableInPanel(visibility)
 }
 
 function isHiddenPromotedWidget(widget: IBaseWidget): boolean {
@@ -132,7 +124,7 @@ const hiddenInputsWidgets = computed((): NodeWidgetsList => {
   void promotionVersion.value
   return promotedInputWidgets(node)
     .filter(isHiddenPromotedWidget)
-    .filter(isRestorableInPanel)
+    .filter(isRestorableHiddenWidget)
     .map((widget) => ({ node, widget }))
 })
 
@@ -187,7 +179,8 @@ function handleReorder({
 }
 
 const label = computed(() => {
-  return searchedWidgetsList.value.length !== 0
+  return searchedWidgetsList.value.length !== 0 ||
+    hiddenInputsWidgets.value.length > 0
     ? t('rightSidePanel.inputs')
     : t('rightSidePanel.inputsNone')
 })
@@ -214,7 +207,7 @@ const label = computed(() => {
     :is-draggable="!isSearching"
     :enable-empty-state="isSearching"
     :tooltip="
-      isSearching || searchedWidgetsList.length
+      isSearching || searchedWidgetsList.length || hiddenInputsWidgets.length
         ? ''
         : t('rightSidePanel.inputsNoneTooltip')
     "
@@ -229,7 +222,7 @@ const label = computed(() => {
     </template>
   </SectionWidgets>
   <SectionWidgets
-    v-if="hiddenInputsWidgets.length > 0"
+    v-if="hiddenInputsWidgets.length > 0 && !isSearching"
     v-model:collapse="hiddenInputsCollapsed"
     data-testid="subgraph-hidden-inputs-section"
     :label="t('rightSidePanel.hiddenOnThisNode')"
