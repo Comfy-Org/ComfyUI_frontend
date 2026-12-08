@@ -107,6 +107,7 @@ export function useBoundComparePairs(
   })
 
   const beforeUrls = reactive(new Map<string, string>())
+  let requestedKeys = new Set<string>()
   let disposed = false
 
   onScopeDispose(() => {
@@ -126,8 +127,10 @@ export function useBoundComparePairs(
         URL.revokeObjectURL(url)
         beforeUrls.delete(key)
       }
+      const alreadyRequested = requestedKeys
+      requestedKeys = new Set(active.keys())
       for (const [key, pair] of active) {
-        if (beforeUrls.has(key)) continue
+        if (beforeUrls.has(key) || alreadyRequested.has(key)) continue
         void fetchBefore(pair, key).then((image) => {
           if (disposed || !image || beforeUrls.has(key)) return
           const stillActive = [...candidates.value.values()].some(
