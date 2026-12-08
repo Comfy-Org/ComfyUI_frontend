@@ -4,6 +4,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import { zTaskOutput } from '@comfyorg/api-client/executionTypes'
 import { zPromptResponse } from '@comfyorg/ingest-types/zod'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
@@ -14,9 +15,8 @@ import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 import { openMoreOptions } from '@e2e/fixtures/utils/selectionToolbox'
 import { z } from 'zod'
 
-import { zTaskOutput } from '@/schemas/apiSchema'
-
 const zLegacyHistoryResponse = z.record(
+  z.string(),
   z.object({
     status: z.object({
       completed: z.boolean(),
@@ -193,9 +193,7 @@ async function queueAndReadPng(comfyPage: ComfyPage): Promise<OutputEvidence> {
             body: await response.json()
           }
         }, promptId)
-        if (!historyResponse.ok) {
-          throw new Error(`history request failed: ${historyResponse.status}`)
-        }
+        if (!historyResponse.ok) return null
         const outputImage = findCompletedImage(historyResponse.body, promptId)
         if (!outputImage) return null
         completed = await readOutputImage(comfyPage, outputImage)
@@ -408,9 +406,9 @@ test.describe(
         comfyPage.id,
         comfyPage.url
       )
-      await userData.store('user.css', '')
-      await userData.store('comfy.templates.json', '[]')
-      await userData.store('subgraphs/.keep', '')
+      await userData.write('user.css', '')
+      await userData.write('comfy.templates.json', '[]')
+      await userData.write('subgraphs/.keep', '')
       await userData.delete('subgraphs/.keep')
       const runtimeErrors = collectConsoleErrors(comfyPage.page)
       await trackVisibleErrors(comfyPage.page)

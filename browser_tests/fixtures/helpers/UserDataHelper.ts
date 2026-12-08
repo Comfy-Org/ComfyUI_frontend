@@ -13,18 +13,14 @@ export class UserDataHelper {
     private readonly baseUrl: string
   ) {}
 
-  async store(file: string, data: string): Promise<void> {
+  async write(file: string, body: string): Promise<void> {
     const res = await this.request.fetch(
-      `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}`,
-      {
-        method: 'POST',
-        headers: { 'Comfy-User': this.userId },
-        data
-      }
+      `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}?overwrite=true`,
+      { method: 'POST', headers: { 'Comfy-User': this.userId }, data: body }
     )
     if (!res.ok())
       throw new Error(
-        `Failed to store userdata file "${file}": HTTP ${res.status()}`
+        `Failed to write userdata file "${file}": HTTP ${res.status()}`
       )
   }
 

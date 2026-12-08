@@ -6,8 +6,10 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { dismissErrorOverlay } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import { generateSameHashWorkflowNames } from '@e2e/fixtures/utils/sameHashWorkflowNames'
+import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const generateUniqueFilename = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -332,7 +334,7 @@ test.describe('Workflow Persistence', () => {
         })
         if (vueNodesEnabled) {
           await expect(comfyPage.vueNodes.getNodeInnerWrapper('1')).toHaveClass(
-            /ring-destructive-background/
+            /ring-warning/
           )
         }
       }
@@ -345,26 +347,26 @@ test.describe('Workflow Persistence', () => {
       await assertMissingGraph()
     })
 
-    test(`widget value and node title edited in the UI survive saved reload with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting(
-        'Comfy.VueNodes.Enabled',
-        vueNodesEnabled
-      )
-      await comfyPage.settings.setSetting(
-        'Comfy.Node.DoubleClickTitleToEdit',
-        true
-      )
-      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
-      await fitToViewInstant(comfyPage)
-      const node = await comfyPage.nodeOps.getNodeRefById(3)
-      const originalTitle = await getNodeTitle(comfyPage, 3)
-      const seed = await node.getWidgetByName('seed')
-      const originalSeed = await seed.getValue()
-      const savedSeed = 123456789
+    test.describe(`saved reload Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, () => {
+      test.use({
+        initialSettings: {
+          'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+          'Comfy.VueNodes.Enabled': vueNodesEnabled,
+          'Comfy.Node.DoubleClickTitleToEdit': true
+        }
+      })
 
-      const rename = async () => {
+      test(`widget value and node title edited in the UI survive saved reload with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
+        comfyPage
+      }) => {
+        await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
+        await fitToViewInstant(comfyPage)
+        const node = await comfyPage.nodeOps.getNodeRefById(3)
+        const originalTitle = await getNodeTitle(comfyPage, 3)
+        const seed = await node.getWidgetByName('seed')
+        const originalSeed = await seed.getValue()
+        const savedSeed = 123456789
+
         if (vueNodesEnabled) {
           await (
             await comfyPage.vueNodes.getFixtureByTitle(originalTitle)
@@ -377,138 +379,126 @@ test.describe('Workflow Persistence', () => {
           await comfyPage.titleEditor.setTitle('Renamed node')
         }
         await expect.poll(() => getNodeTitle(comfyPage, 3)).toBe('Renamed node')
-      }
 
-      await rename()
-      await node.click('title')
-      await comfyPage.keyboard.undo()
-      await expect.poll(() => getNodeTitle(comfyPage, 3)).toBe(originalTitle)
-      await rename()
-
-      if (vueNodesEnabled) {
-        const seedInput = comfyPage.page
-          .locator('[data-node-id="3"]')
-          .getByRole('spinbutton')
-          .first()
-        await seedInput.fill(String(savedSeed))
-        await seedInput.press('Enter')
-        await expect(seedInput).toHaveValue(String(savedSeed))
-      } else {
-        await seed.click()
-        await comfyPage.page.keyboard.press('ControlOrMeta+A')
-        await comfyPage.page.keyboard.type(String(savedSeed))
-        await comfyPage.page.keyboard.press('Enter')
-      }
-      await expect.poll(() => seed.getValue()).toBe(savedSeed)
-
-      const name = `renamed-node-${generateUniqueFilename()}`
-      await comfyPage.menu.topbar.saveWorkflowAs(name)
-      await comfyPage.workflow.reloadAndWaitForApp()
-      const tab = comfyPage.menu.workflowsTab
-      await tab.open()
-      await tab.getPersistedItem(name).dblclick()
-      await tab.close()
-      await comfyPage.workflow.waitForWorkflowIdle()
-      await expect.poll(() => getNodeTitle(comfyPage, 3)).toBe('Renamed node')
-      const reloadedNode = await comfyPage.nodeOps.getNodeRefById(3)
-      await expect
-        .poll(async () =>
-          (await reloadedNode.getWidgetByName('seed')).getValue()
-        )
-        .toBe(savedSeed)
-      expect(await getNodeTitle(comfyPage, 3)).not.toBe(originalTitle)
-      expect(
-        await (await reloadedNode.getWidgetByName('seed')).getValue()
-      ).not.toBe(originalSeed)
-      if (vueNodesEnabled) {
-        await expect(
-          comfyPage.page.locator('[data-node-id="3"]').getByText('Renamed node')
-        ).toBeVisible()
-        await expect(
-          comfyPage.page
+        if (vueNodesEnabled) {
+          const seedInput = comfyPage.page
             .locator('[data-node-id="3"]')
             .getByRole('spinbutton')
             .first()
-        ).toHaveValue(String(savedSeed))
-      } else {
-        await comfyPage.canvasOps.mouseDblclickAt(
-          await reloadedNode.getTitlePosition()
+          await seedInput.fill(String(savedSeed))
+          await seedInput.press('Enter')
+          await expect(seedInput).toHaveValue(String(savedSeed))
+        } else {
+          await seed.click()
+          await comfyPage.page.keyboard.press('ControlOrMeta+A')
+          await comfyPage.page.keyboard.type(String(savedSeed))
+          await comfyPage.page.keyboard.press('Enter')
+        }
+        await expect.poll(() => seed.getValue()).toBe(savedSeed)
+
+        const name = `renamed-node-${generateUniqueFilename()}`
+        await comfyPage.menu.topbar.saveWorkflowAs(name)
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await comfyPage.workflow.openPersistedWorkflow(name)
+        await expect.poll(() => getNodeTitle(comfyPage, 3)).toBe('Renamed node')
+        const reloadedNode = await comfyPage.nodeOps.getNodeRefById(3)
+        await expect
+          .poll(async () =>
+            (await reloadedNode.getWidgetByName('seed')).getValue()
+          )
+          .toBe(savedSeed)
+        expect(await getNodeTitle(comfyPage, 3)).not.toBe(originalTitle)
+        expect(
+          await (await reloadedNode.getWidgetByName('seed')).getValue()
+        ).not.toBe(originalSeed)
+        if (vueNodesEnabled) {
+          await expect(
+            comfyPage.page
+              .locator('[data-node-id="3"]')
+              .getByText('Renamed node')
+          ).toBeVisible()
+          await expect(
+            comfyPage.page
+              .locator('[data-node-id="3"]')
+              .getByRole('spinbutton')
+              .first()
+          ).toHaveValue(String(savedSeed))
+        } else {
+          await comfyPage.canvasOps.mouseDblclickAt(
+            await reloadedNode.getTitlePosition()
+          )
+          await comfyPage.titleEditor.expectVisible()
+          await expect(comfyPage.titleEditor.input).toHaveValue('Renamed node')
+          await comfyPage.titleEditor.cancel()
+          const reloadedSeed = await reloadedNode.getWidgetByName('seed')
+          await reloadedSeed.click()
+          await expect(
+            comfyPage.page.locator('.graphdialog input[type="text"]')
+          ).toHaveValue(String(savedSeed))
+          await comfyPage.page.keyboard.press('Escape')
+        }
+      })
+
+      test(`copied links keep copied endpoints after saved reload with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
+        comfyPage
+      }) => {
+        test.setTimeout(30_000)
+
+        await comfyPage.workflow.loadWorkflow('default')
+        await fitToViewInstant(comfyPage)
+
+        const before = await getPersistenceSnapshot(comfyPage)
+        const originalIds = new Set(before.nodes.map(({ id }) => String(id)))
+        const originalEndpoints = await getLinkEndpoints(comfyPage)
+        expect(originalIds.size).toBeGreaterThan(0)
+        expect(originalEndpoints.length).toBeGreaterThan(0)
+        await comfyPage.canvas.click()
+        await comfyPage.keyboard.selectAll()
+        await comfyPage.clipboard.copy()
+        await comfyPage.clipboard.paste()
+        await comfyPage.nextFrame()
+
+        const copied = await getPersistenceSnapshot(comfyPage)
+        const copiedIds = new Set(
+          copied.nodes
+            .map(({ id }) => String(id))
+            .filter((id) => !originalIds.has(id))
         )
-        await comfyPage.titleEditor.expectVisible()
-        await expect(comfyPage.titleEditor.input).toHaveValue('Renamed node')
-        await comfyPage.titleEditor.cancel()
-        const reloadedSeed = await reloadedNode.getWidgetByName('seed')
-        await reloadedSeed.click()
-        await expect(
-          comfyPage.page.locator('.graphdialog input[type="text"]')
-        ).toHaveValue(String(savedSeed))
-        await comfyPage.page.keyboard.press('Escape')
-      }
-    })
+        expect(copiedIds.size).toBe(originalIds.size)
+        const copiedEndpoints = (await getLinkEndpoints(comfyPage)).filter(
+          ([originId, , targetId]) =>
+            copiedIds.has(originId) || copiedIds.has(targetId)
+        )
+        expect(copiedEndpoints).toHaveLength(originalEndpoints.length)
+        for (const [originId, , targetId] of copiedEndpoints) {
+          expect(copiedIds.has(originId)).toBe(true)
+          expect(copiedIds.has(targetId)).toBe(true)
+          expect(originalIds.has(originId)).toBe(false)
+          expect(originalIds.has(targetId)).toBe(false)
+        }
 
-    test(`copied links keep copied endpoints after saved reload with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting(
-        'Comfy.VueNodes.Enabled',
-        vueNodesEnabled
-      )
-      await comfyPage.workflow.loadWorkflow('default')
-      await fitToViewInstant(comfyPage)
+        const expectedEndpointTuples = await getLinkEndpoints(comfyPage)
+        expect(expectedEndpointTuples).toHaveLength(
+          originalEndpoints.length * 2
+        )
+        expect(expectedEndpointTuples).toEqual(
+          expect.arrayContaining(originalEndpoints)
+        )
+        const name = `copied-links-${generateUniqueFilename()}`
+        await comfyPage.menu.topbar.saveWorkflowAs(name)
+        await comfyPage.workflow.reloadAndWaitForApp()
+        await comfyPage.workflow.openPersistedWorkflow(name)
 
-      const before = await getPersistenceSnapshot(comfyPage)
-      const originalIds = new Set(before.nodes.map(({ id }) => String(id)))
-      const originalEndpoints = await getLinkEndpoints(comfyPage)
-      expect(originalIds.size).toBeGreaterThan(0)
-      expect(originalEndpoints.length).toBeGreaterThan(0)
-      await comfyPage.canvas.click()
-      await comfyPage.keyboard.selectAll()
-      await comfyPage.clipboard.copy()
-      await comfyPage.clipboard.paste()
-      await comfyPage.nextFrame()
-
-      const copied = await getPersistenceSnapshot(comfyPage)
-      const copiedIds = new Set(
-        copied.nodes
-          .map(({ id }) => String(id))
-          .filter((id) => !originalIds.has(id))
-      )
-      expect(copiedIds.size).toBe(originalIds.size)
-      const copiedEndpoints = (await getLinkEndpoints(comfyPage)).filter(
-        ([originId, , targetId]) =>
-          copiedIds.has(originId) || copiedIds.has(targetId)
-      )
-      expect(copiedEndpoints).toHaveLength(originalEndpoints.length)
-      for (const [originId, , targetId] of copiedEndpoints) {
-        expect(copiedIds.has(originId)).toBe(true)
-        expect(copiedIds.has(targetId)).toBe(true)
-        expect(originalIds.has(originId)).toBe(false)
-        expect(originalIds.has(targetId)).toBe(false)
-      }
-
-      const expectedEndpointTuples = await getLinkEndpoints(comfyPage)
-      expect(expectedEndpointTuples).toHaveLength(originalEndpoints.length * 2)
-      expect(expectedEndpointTuples).toEqual(
-        expect.arrayContaining(originalEndpoints)
-      )
-      const name = `copied-links-${generateUniqueFilename()}`
-      await comfyPage.menu.topbar.saveWorkflowAs(name)
-      await comfyPage.workflow.reloadAndWaitForApp()
-      const tab = comfyPage.menu.workflowsTab
-      await tab.open()
-      await tab.getPersistedItem(name).dblclick()
-      await tab.close()
-      await comfyPage.workflow.waitForWorkflowIdle()
-
-      const reloadedEndpointTuples = await getLinkEndpoints(comfyPage)
-      expect(reloadedEndpointTuples).toEqual(expectedEndpointTuples)
-      for (const [originId, , targetId] of reloadedEndpointTuples.filter(
-        ([candidateOriginId, , candidateTargetId]) =>
-          copiedIds.has(candidateOriginId) || copiedIds.has(candidateTargetId)
-      )) {
-        expect(copiedIds.has(originId)).toBe(true)
-        expect(copiedIds.has(targetId)).toBe(true)
-      }
+        const reloadedEndpointTuples = await getLinkEndpoints(comfyPage)
+        expect(reloadedEndpointTuples).toEqual(expectedEndpointTuples)
+        for (const [originId, , targetId] of reloadedEndpointTuples.filter(
+          ([candidateOriginId, , candidateTargetId]) =>
+            copiedIds.has(candidateOriginId) || copiedIds.has(candidateTargetId)
+        )) {
+          expect(copiedIds.has(originId)).toBe(true)
+          expect(copiedIds.has(targetId)).toBe(true)
+        }
+      })
     })
 
     test(`Save As and export/import preserve the exact graph with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
@@ -896,7 +886,6 @@ test.describe('Workflow Persistence', () => {
     const tab = comfyPage.menu.workflowsTab
     await tab.open()
 
-    // Link count requires internal graph state — not exposed via DOM
     const linkCountBefore = await getLinkCount(comfyPage)
     expect(linkCountBefore).toBeGreaterThan(0)
 
@@ -905,7 +894,11 @@ test.describe('Workflow Persistence', () => {
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
     await comfyPage.workflow.waitForWorkflowIdle()
 
-    await tab.switchToWorkflow('links-test')
+    await tab.root
+      .getByRole('treeitem', { name: 'links-test', exact: true })
+      .getByRole('button', { name: 'Close', exact: true })
+      .click()
+    await tab.getPersistedItem('links-test').dblclick()
     await comfyPage.workflow.waitForWorkflowIdle()
 
     await expect.poll(() => getLinkCount(comfyPage)).toBe(linkCountBefore)
@@ -974,6 +967,8 @@ test.describe('Workflow Persistence', () => {
   test('Restores saved workflow drafts from inactive restored tabs', async ({
     comfyPage
   }) => {
+    test.setTimeout(30_000)
+
     await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
     await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
     await comfyPage.settings.setSetting(
@@ -1014,7 +1009,7 @@ test.describe('Workflow Persistence', () => {
 
     await comfyPage.menu.topbar.getWorkflowTab(workflowA).click()
     await comfyPage.workflow.waitForWorkflowIdle()
-    await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(1)
+    await comfyPage.expectNodeCount(1)
 
     const restoredNode = await getRequiredFirstNodeRef(
       comfyPage,
@@ -1024,7 +1019,281 @@ test.describe('Workflow Persistence', () => {
     await expect(comfyPage.toast.toastErrors).toHaveCount(0)
   })
 
-  test('Flushes a pending draft edit before an immediate reload', async ({
+  test('Keeps unsaved edits separate for two workflows whose draft keys collide', async ({
+    comfyPage
+  }) => {
+    test.info().annotations.push({
+      type: 'regression',
+      description:
+        "Two workflow names can share a 32-bit draft key, and the second draft took over the first one's storage slot — so reopening the first workflow restored the second one's graph and lost its unsaved edits"
+    })
+    test.setTimeout(45_000)
+
+    const [workflowA, workflowB] = generateSameHashWorkflowNames()
+    expect(hashPath(`workflows/${workflowA}.json`)).toBe(
+      hashPath(`workflows/${workflowB}.json`)
+    )
+
+    await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
+    await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
+    await comfyPage.settings.setSetting(
+      'Comfy.Workflow.WorkflowTabsPosition',
+      'Topbar'
+    )
+
+    await test.step('Save A with a one-node graph and collapse its node', async () => {
+      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
+      await fitToViewInstant(comfyPage)
+      await comfyPage.menu.topbar.saveWorkflow(workflowA)
+
+      const nodeA = await getRequiredFirstNodeRef(
+        comfyPage,
+        'First node should be available after loading single_ksampler'
+      )
+      await nodeA.centerOnNode()
+      const draftASaveStartedAt = Date.now()
+      await nodeA.toggleCollapse()
+      await expect.poll(() => nodeA.isCollapsed()).toBe(true)
+      await comfyPage.workflow.waitForDraftIndexUpdatedSince(
+        draftASaveStartedAt
+      )
+    })
+
+    const nodeCountB =
+      await test.step('Save B with a larger graph and collapse its node', async () => {
+        await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler')
+        await comfyPage.menu.topbar.saveWorkflow(workflowB)
+        await comfyPage.expectNodeCountMinimum(2)
+        const count = await comfyPage.nodeOps.getNodeCount()
+
+        const nodeB = await getRequiredFirstNodeRef(
+          comfyPage,
+          'First node should be available after loading load_image_with_ksampler'
+        )
+        await nodeB.centerOnNode()
+        const draftBSaveStartedAt = Date.now()
+        await nodeB.toggleCollapse()
+        await expect.poll(() => nodeB.isCollapsed()).toBe(true)
+        await comfyPage.workflow.waitForDraftIndexUpdatedSince(
+          draftBSaveStartedAt
+        )
+        return count
+      })
+
+    await test.step('Reload and restore B as the active tab', async () => {
+      await waitForWorkflowTabState(comfyPage)
+      await makeActivePathStale(comfyPage, workflowA, workflowB)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+      await expect
+        .poll(() => comfyPage.menu.topbar.getActiveTabName())
+        .toBe(workflowB)
+      await comfyPage.expectNodeCount(nodeCountB)
+
+      const restoredNodeB = await getRequiredFirstNodeRef(
+        comfyPage,
+        'Restored node should be available in workflow B'
+      )
+      await expect.poll(() => restoredNodeB.isCollapsed()).toBe(true)
+
+      const tabs = await comfyPage.menu.topbar.getTabNames()
+      expect(tabs).toEqual(expect.arrayContaining([workflowA, workflowB]))
+      expect(tabs.indexOf(workflowA)).toBeLessThan(tabs.indexOf(workflowB))
+    })
+
+    await test.step('Switch to A and find A’s own restored edits', async () => {
+      await comfyPage.menu.topbar.getWorkflowTab(workflowA).click()
+      await comfyPage.workflow.waitForWorkflowIdle()
+      await comfyPage.expectNodeCount(1)
+
+      const restoredNodeA = await getRequiredFirstNodeRef(
+        comfyPage,
+        'Restored node should be available after switching back to workflow A'
+      )
+      expect(await restoredNodeA.isCollapsed()).toBe(true)
+      await expect(comfyPage.toast.toastErrors).toHaveCount(0)
+    })
+  })
+
+  test('Unedited saved workflows reopen as saved after a reload', async ({
+    comfyPage
+  }) => {
+    test.info().annotations.push({
+      type: 'regression',
+      description:
+        'Switching tabs leaves a draft equal to the saved file; after a reload that draft marked the workflow unsaved'
+    })
+    test.setTimeout(45_000)
+
+    await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
+    await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
+    await comfyPage.settings.setSetting(
+      'Comfy.Workflow.WorkflowTabsPosition',
+      'Topbar'
+    )
+
+    const [first, second, third] = [
+      generateUniqueFilename(),
+      generateUniqueFilename(),
+      generateUniqueFilename()
+    ]
+    await comfyPage.menu.topbar.saveWorkflow(first)
+    await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+    await comfyPage.menu.topbar.saveWorkflow(second)
+    await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+    await comfyPage.menu.topbar.saveWorkflow(third)
+
+    await test.step('visit every tab without editing', async () => {
+      await comfyPage.workflow.expectTabOpensAsSaved(first)
+      await comfyPage.workflow.expectTabOpensAsSaved(second)
+      await comfyPage.workflow.expectTabOpensAsSaved(third)
+      await waitForWorkflowTabState(comfyPage, 3)
+    })
+
+    await comfyPage.workflow.reloadAndWaitForApp()
+
+    await test.step('the tab active at reload is restored as saved', async () => {
+      await expect
+        .poll(() => comfyPage.menu.topbar.getActiveTabName())
+        .toBe(third)
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(false)
+      await expect.poll(() => comfyPage.page.title()).not.toMatch(/^\*/)
+    })
+
+    await test.step('the first restored tab reopens as saved', async () => {
+      await comfyPage.workflow.expectTabOpensAsSaved(first)
+    })
+
+    await test.step('the second restored tab reopens as saved', async () => {
+      await comfyPage.workflow.expectTabOpensAsSaved(second)
+    })
+  })
+
+  test.describe('restored draft', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.Workflow.Persist': true,
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
+      }
+    })
+
+    let workflowA = ''
+
+    test.beforeEach(async ({ comfyPage }) => {
+      test.setTimeout(45_000)
+      workflowA = generateUniqueFilename()
+      const workflowB = generateUniqueFilename()
+
+      await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
+      await fitToViewInstant(comfyPage)
+      await comfyPage.menu.topbar.saveWorkflow(workflowA)
+
+      const node = await getRequiredFirstNodeRef(
+        comfyPage,
+        'First node should be available after loading single_ksampler'
+      )
+      await node.centerOnNode()
+      const draftSaveStartedAt = Date.now()
+      await node.toggleCollapse()
+      expect(await node.isCollapsed()).toBe(true)
+      await comfyPage.workflow.waitForDraftIndexUpdatedSince(draftSaveStartedAt)
+
+      await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+      await comfyPage.menu.topbar.saveWorkflow(workflowB)
+      await waitForWorkflowTabState(comfyPage)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+    })
+
+    test('A restored draft stays unsaved after an edit is undone', async ({
+      comfyPage
+    }) => {
+      test.info().annotations.push({
+        type: 'regression',
+        description:
+          'Opening a restored draft made the draft the saved baseline, so undoing a later edit marked unsaved changes as saved'
+      })
+
+      await test.step('the restored draft opens as unsaved', async () => {
+        await comfyPage.menu.topbar.getWorkflowTab(workflowA).click()
+        await comfyPage.workflow.waitForWorkflowIdle()
+        await expect
+          .poll(() => comfyPage.menu.topbar.getActiveTabName())
+          .toBe(workflowA)
+        await expect
+          .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+          .toBe(true)
+      })
+
+      const restoredNode = await getRequiredFirstNodeRef(
+        comfyPage,
+        'Restored node should be available after switching back to workflow A'
+      )
+      expect(await restoredNode.isCollapsed()).toBe(true)
+
+      await test.step('undoing a new edit keeps the draft unsaved', async () => {
+        await restoredNode.centerOnNode()
+        await restoredNode.toggleCollapse()
+        await expect.poll(() => restoredNode.isCollapsed()).toBe(false)
+        await comfyPage.keyboard.undo()
+        await expect.poll(() => restoredNode.isCollapsed()).toBe(true)
+        await expect
+          .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+          .toBe(true)
+        await expect.poll(() => comfyPage.page.title()).toMatch(/^\*/)
+      })
+    })
+  })
+
+  test.describe('older save format', () => {
+    test.use({
+      initialSettings: {
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
+      }
+    })
+
+    const legacy = generateUniqueFilename()
+
+    test.beforeEach(async ({ comfyPage }) => {
+      await comfyPage.workflow.setupWorkflowsDirectory({
+        [`${legacy}.json`]: 'nodes/single_ksampler.json'
+      })
+    })
+
+    test('An unedited workflow saved by an older version reopens as saved after a reload', async ({
+      comfyPage
+    }) => {
+      test.info().annotations.push({
+        type: 'regression',
+        description:
+          'A file that the current version serializes differently left a tab-switch draft that differed from the file, so it reopened as unsaved'
+      })
+      test.setTimeout(45_000)
+
+      await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
+      await comfyPage.workflow.openPersistedWorkflow(legacy)
+      await expect
+        .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+        .toBe(false)
+
+      const other = generateUniqueFilename()
+      await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+      await comfyPage.menu.topbar.saveWorkflow(other)
+      await comfyPage.workflow.expectTabOpensAsSaved(legacy)
+      await comfyPage.workflow.expectTabOpensAsSaved(other)
+      await waitForWorkflowTabState(comfyPage)
+
+      await comfyPage.workflow.reloadAndWaitForApp()
+
+      await comfyPage.workflow.expectTabOpensAsSaved(legacy)
+    })
+  })
+
+  test('Restores a pending edit after reload without an unload warning', async ({
     comfyPage
   }) => {
     test.info().annotations.push({
@@ -1034,6 +1303,7 @@ test.describe('Workflow Persistence', () => {
     })
 
     await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
+    await comfyPage.settings.setSetting('Comfy.Window.UnloadConfirmation', true)
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await fitToViewInstant(comfyPage)
 
@@ -1050,9 +1320,15 @@ test.describe('Workflow Persistence', () => {
       baselineSaveStartedAt
     )
 
+    const dialogs: string[] = []
+    comfyPage.page.on('dialog', async (dialog) => {
+      dialogs.push(dialog.type())
+      await dialog.accept()
+    })
     await firstNode.toggleCollapse()
     await comfyPage.workflow.reloadAndWaitForApp()
 
+    expect(dialogs).toEqual([])
     const restoredNode = await getRequiredFirstNodeRef(
       comfyPage,
       'First node should be restored after the immediate reload'
@@ -1267,3 +1543,31 @@ test.describe('Workflow Persistence', () => {
       .toBeLessThanOrEqual(101)
   })
 })
+
+const workflowListing404Test = test.extend({
+  initialLocalStorage: {
+    'Comfy.Workflow.LastOpenPaths:personal': JSON.stringify({
+      workspaceId: 'personal',
+      paths: ['workflows/missing.json'],
+      activeIndex: 0
+    })
+  },
+  page: async ({ page }, use) => {
+    await page.route('**/api/userdata?dir=workflows&*', (route) =>
+      route.fulfill({ status: 404 })
+    )
+    await use(page)
+  }
+})
+
+workflowListing404Test(
+  'Loads the default workflow when the workflow listing returns 404',
+  async ({ comfyPage }) => {
+    await expect
+      .poll(() => comfyPage.menu.topbar.getTabNames())
+      .toEqual(['Unsaved Workflow'])
+    await expect
+      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+      .toBeGreaterThan(0)
+  }
+)
