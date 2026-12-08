@@ -15,10 +15,11 @@ function resolveStatus(
   nodeDefStore: ReturnType<typeof useNodeDefStore>,
   executionId: string | number
 ): string | null {
-  const locatorId = executionIdToNodeLocatorId(useApp().rootGraph, executionId)
-  if (!locatorId) return null
+  const rootGraph = useApp().rootGraphOrUndefined
+  const locatorId = executionIdToNodeLocatorId(rootGraph, executionId)
+  if (!rootGraph || !locatorId) return null
 
-  const node = getNodeByLocatorId(useApp().rootGraph, locatorId)
+  const node = getNodeByLocatorId(rootGraph, locatorId)
   const nodeType = node?.type
   if (!nodeType) return null
 

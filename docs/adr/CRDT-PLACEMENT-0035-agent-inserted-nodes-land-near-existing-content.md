@@ -161,16 +161,18 @@ them, and a single far offscreen node is exactly as lost as forty.
 
 ### Offset
 
-One translation for the whole batch: move the batch's bounding box so its
-left edge sits at the existing bounding box's right edge plus
-`PLACEMENT_GUTTER_PX` (80), top edges aligned. The batch's internal relative
-layout is preserved exactly — never per-node moves, no collision search (the
-batch moves by one fixed offset rather than hunting for a free spot), no grid
-snapping. Both constants are conservative product heuristics. The gap is
-chosen so that the lost rule moves only unambiguously lost content; the
-collision rule moves content that is not lost, only buried under existing
-nodes, by the same offset. They are named constants in `batchPlacement.ts` and
-trivially tunable.
+Every move uses one translation for the entire batch and preserves its
+internal relative layout. The lost rule and ordinary collision rule align
+the batch's top edge with the existing hull and place its left edge
+`PLACEMENT_GUTTER_PX` (80) beyond the hull's right edge.
+
+[PM-965](https://linear.app/comfyorg/issue/PM-965) adds an exception for a
+colliding live Agent batch that has a link between a new node and an existing
+node and has no new groups to translate. The follower evaluates the whole
+batch against existing nodes and groups and chooses the shortest clear
+translation left, right, up, or down. The gutter applies along the chosen
+axis where the rectangles overlap on the perpendicular axis. Existing node
+positions and clear connected additions within reach keep their positions.
 
 ### What is deliberately not done
 

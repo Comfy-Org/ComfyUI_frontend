@@ -9,6 +9,7 @@
  */
 import { zExchangeTokenResponse } from '@comfyorg/ingest-types/zod'
 
+import { clockSkewMs } from './serverClock'
 import { isSsoRequiredRefusal, ssoRequiredOrganizationId } from './ssoRequired'
 import type {
   AccountCredential,
@@ -30,19 +31,6 @@ function codeForResponse(status: number): SessionErrorCode {
 }
 
 const MAX_REPORTED_ISSUE_PATHS = 5
-
-const CLOCK_SKEW_TOLERANCE_MS = 30_000
-const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
-
-function clockSkewMs(response: Response, headersAt: number): number {
-  const serverNow = Date.parse(response.headers.get('Date') ?? '')
-  if (Number.isNaN(serverNow)) return 0
-  const skew = headersAt - serverNow
-  const magnitude = Math.abs(skew)
-  return magnitude > CLOCK_SKEW_TOLERANCE_MS && magnitude <= MAX_CLOCK_SKEW_MS
-    ? skew
-    : 0
-}
 
 function unusableBody(
   httpStatus: number,
@@ -183,9 +171,6 @@ export async function exchangeToken(
     try {
       idToken = await abortable(user.getIdToken(), controller.signal)
     } catch (error) {
-      // A missing identity token is NOT_AUTHENTICATED; an identity failure
-      // carrying that code keeps it, anything else (including our own abort)
-      // stays in the transient bucket.
       const coded =
         !controller.signal.aborted &&
         typeof error === 'object' &&
@@ -224,8 +209,6 @@ export async function exchangeToken(
     const skewMs = clockSkewMs(response, now())
     let rawBody: unknown
     try {
-      // The timeout stays armed through the body read: headers arriving does
-      // not bound the body, and a stalled body must abort like a stalled connect.
       rawBody = await abortable(response.json(), controller.signal)
     } catch {
       return unusableBody(

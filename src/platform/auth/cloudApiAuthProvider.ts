@@ -9,7 +9,7 @@ import {
 import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { AUTH_INIT_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 async function trackWsTokenUnavailable(): Promise<void> {
   try {
@@ -51,9 +51,9 @@ const cloudApiAuthProvider: ApiAuthProvider = {
     }
   },
 
-  async getAuthToken() {
+  async getAuthToken(request) {
     try {
-      return await useAuthStore().getAuthToken()
+      return await useAuthStore().getAuthToken(request)
     } catch (error) {
       void trackWsTokenUnavailable()
       console.warn('Could not get auth token for WebSocket connection:', error)

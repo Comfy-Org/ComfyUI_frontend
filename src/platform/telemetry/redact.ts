@@ -1,3 +1,5 @@
+import { escapeRegExp } from 'es-toolkit'
+
 import { reportError } from '@comfyorg/telemetry/reportError'
 const MAX_REDACTION_DEPTH = 12
 const DEPTH_LIMIT_REDACTED = '[redacted at depth limit]'
@@ -40,10 +42,16 @@ export function sanitizeEventPayloads(value: unknown): unknown {
 const PRIVATE_VALUE_PATTERN =
   /(^|=)(\/|~|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/])|:\/\//
 const BEARER_VALUE_PATTERN = /^(\s*bearer\s+)\S+\s*$/i
-const SECRET_VALUE_PATTERN =
-  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:bearer\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[\s\S])*\2|[^\s,;]+)/gi
+const SECRET_VALUE_PATTERN = new RegExp(
+  String.raw`((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:(?:bearer|basic)\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[^\\])*(?:\2|\\?(?![\s\S]))|${escapeRegExp(REDACTED)}|[^\s,;'"][^\s,;]*)`,
+  'gi'
+)
 function sanitizePrivateValue(value: string): string {
   if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
+  return sanitizeSecretAssignments(value)
+}
+
+function sanitizeSecretAssignments(value: string): string {
   return value
     .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
     .replace(
@@ -52,6 +60,30 @@ function sanitizePrivateValue(value: string): string {
         `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`
     )
 }
+const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]+/gi
+const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
+const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
+  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}`,
+  'gi'
+)
+const PRIVATE_DIAGNOSTIC_PATH =
+  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?:[^:\r\n"'<>),]+(?=:[ \t])|[^\s"'<>),]+)/gim
+
+export function sanitizeDiagnosticText(value: string): string {
+  return value
+    .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
+    .replace(
+      DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN,
+      (_match, prefix: string | undefined, quote: string | undefined) =>
+        prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED
+    )
+    .replace(
+      PRIVATE_DIAGNOSTIC_PATH,
+      (_match, quote: string | undefined, prefix: string | undefined) =>
+        quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
+    )
+}
+
 export function sanitizeArgv(argv: readonly string[]): string {
   const parts: string[] = []
   let flagWantsSecretValue = false
@@ -135,7 +167,6 @@ const STRUCTURAL_STRING_KEYS = new Set([
 ])
 const STRUCTURAL_VALUE = /^[A-Za-z0-9_.:@+/-]{0,64}$/
 const URL_LIKE = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi
-const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const PREFIXED_SECRET =
   /\b(?:sk|pk|rk|ghp|gho|ghs|xox[abprs])[-_][\w.-]{8,}\b/gi
 function sanitizeUrl(raw: string): string {

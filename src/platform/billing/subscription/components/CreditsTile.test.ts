@@ -1,5 +1,6 @@
 import { paymentRecoveryAvailableFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -13,6 +14,7 @@ import type {
   BalanceInfo,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
+import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import CreditsTile from '@/platform/billing/subscription/components/CreditsTile.vue'
@@ -69,6 +71,8 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
+vi.mock(import('@/platform/billing/composables/useAddCreditsAutoTopUpOffer'))
+
 vi.mock(import('@/platform/billing/subscription/composables/useSubscription'))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
@@ -109,7 +113,9 @@ const i18n = createI18n({
         billingTab: { tryAgain: 'Try again' }
       },
       profileMenu: {
-        balanceUnavailable: "Couldn't load your balance."
+        balanceUnavailable: "Couldn't load your balance.",
+        balanceHiddenFromMembers:
+          'Only workspace owners and workspace admins can see the balance.'
       },
       subscription: {
         totalCredits: 'Total credits',
@@ -845,6 +851,43 @@ describe('CreditsTile', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('tells a member who may not see the balance why it is missing, with no retry', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    activeProSubscription()
+    state.balance = null
+    renderTile()
+
+    expect(screen.getByTestId('credits-total-unavailable')).toHaveTextContent(
+      '—'
+    )
+    expect(
+      screen.getByText(
+        'Only workspace owners and workspace admins can see the balance.'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Try again' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a hidden member no credit figures on an inactive plan', () => {
+    Object.assign(useBillingCapabilities(), {
+      canViewWorkspaceUsage: computed(() =>
+        receiveServerFact('can_view_workspace_usage', false)
+      )
+    })
+    activeProSubscription()
+    state.balance = null
+    const { container } = renderTile({ inactivePlan: true })
+
+    expect(screen.getByTestId('credits-total-unavailable')).toBeInTheDocument()
+    expect(container.textContent).not.toContain('Additional credits')
+  })
+
   it('does not report an unread balance as failed before any read failed', () => {
     activeProSubscription()
     state.balance = null
@@ -1299,5 +1342,11 @@ describe('CreditsTile', () => {
     await waitFor(() =>
       expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
     )
+  })
+
+  it('starts the Add credits auto top-up reads before Add credits is clicked', () => {
+    renderTile()
+
+    expect(usePrefetchAddCreditsAutoTopUpOffer).toHaveBeenCalledOnce()
   })
 })

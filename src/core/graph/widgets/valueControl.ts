@@ -1,16 +1,11 @@
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
 import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
-import type { ControlOptions } from '@/types/simplifiedWidget'
-import { isControlOption } from '@/types/simplifiedWidget'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-
-type ValueControlMode = ControlOptions | 'increment-wrap'
-
-export function isValueControlMode(value: unknown): value is ValueControlMode {
-  return isControlOption(value) || value === 'increment-wrap'
-}
 
 export function nextValueForLinkedTarget(params: {
   target: IBaseWidget
@@ -92,9 +87,11 @@ function computeNextComboValue(
   const rawValues = target.options.values
   if (!Array.isArray(rawValues)) return undefined
 
-  const allValues = rawValues.filter(
-    (value): value is string | number =>
-      typeof value === 'string' || typeof value === 'number'
+  const allValues = orderLikeComboWidget(
+    rawValues.filter(
+      (value): value is string | number =>
+        typeof value === 'string' || typeof value === 'number'
+    )
   )
   const check = buildComboFilter(comboFilter, nodeId)
   const values = check
@@ -132,6 +129,14 @@ function computeNextComboValue(
 
   currentIndex = Math.max(0, Math.min(length - 1, currentIndex))
   return values[currentIndex]
+}
+
+function orderLikeComboWidget(values: (string | number)[]) {
+  const settings = useSettingStore()
+  return settings.get('Comfy.VueNodes.Enabled') &&
+    settings.get('Comfy.VueNodes.CaseInsensitiveModelSort')
+    ? sortFilenamesCaseInsensitive(values)
+    : values
 }
 
 /** The bounds and step that increment, decrement and randomize use for a number widget. */

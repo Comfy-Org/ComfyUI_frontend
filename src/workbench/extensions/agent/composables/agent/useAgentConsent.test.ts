@@ -1,9 +1,9 @@
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { cleanup, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 vi.mock(import('firebase/auth'))
 import type { GlobalSetting } from '@comfyorg/ingest-types'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ import type { Ref } from 'vue'
 import { computed, defineComponent, effectScope, h, reactive, ref } from 'vue'
 import { setImmediate } from 'node:timers/promises'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { i18n } from '@/i18n'
@@ -19,6 +19,7 @@ import { api } from '@/scripts/api'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -29,7 +30,7 @@ import { useAgentConsent } from './useAgentConsent'
 import { useOpenAgentPanel } from './useOpenAgentPanel'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyApiBaseUrl: () => 'https://api.comfy.test',
@@ -54,7 +55,7 @@ vi.mock(import('@/platform/auth/unified/remintRetry'), () => ({
   shouldRemintCloudRequest: () => Promise.resolve(false)
 }))
 
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 
 const reportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
@@ -237,6 +238,32 @@ describe('useAgentConsent', () => {
         'Comfy.AgentConsent.IntroductionResponded.account-a.workspace-a'
       )
     ).toBeNull()
+  })
+
+  it('stops the panel opening by itself once the user declines', async () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const request = useAgentConsent().withConsent('first_load', vi.fn())
+    const dialog = await waitForConsentDialog()
+    await renderConsentCard(dialog)
+
+    await clickCardAction('reject')
+    await request
+
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+    ).not.toBeNull()
+  })
+
+  it('keeps the automatic opens when the card is dismissed without a decision', async () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const request = useAgentConsent().withConsent('first_load', vi.fn())
+    const dialog = await waitForConsentDialog()
+    await renderConsentCard(dialog)
+
+    useDialogStore().closeDialog({ key: 'agent-consent' })
+    await request
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('reports a rejection as the resolved decision', async () => {
@@ -1016,6 +1043,41 @@ describe('useAgentConsent', () => {
     ])
   })
 
+  it('waits for a sign-in to resolve its account before saving consent', async () => {
+    const authState = reactive<{ loggedIn: boolean; identity: string | null }>({
+      loggedIn: false,
+      identity: null
+    })
+    useCurrentUser().isLoggedIn = computed(() => authState.loggedIn)
+    useCurrentUser().resolvedUserInfo = computed(() =>
+      authState.identity ? { id: authState.identity } : null
+    )
+    vi.mocked(useAuthDialogs().showSignInDialog).mockImplementationOnce(
+      async () => {
+        setTimeout(() => {
+          authState.loggedIn = true
+          authState.identity = 'account-a'
+        }, 0)
+        return true
+      }
+    )
+    fetchWithUnifiedRemint.mockResolvedValueOnce(savedResponse())
+    const onOpen = vi.fn()
+
+    const request = useAgentConsent().withConsent('button_click', onOpen)
+    const dialog = await waitForConsentDialog()
+    ;(dialog.contentProps.onAccept as () => void)()
+    await request
+
+    expect(reportError).not.toHaveBeenCalled()
+    expect(fetchWithUnifiedRemint).toHaveBeenCalledOnce()
+    expect(onOpen).toHaveBeenCalledOnce()
+    expect(telemetry.trackAgentConsentResolved.mock.calls).toEqual([
+      [{ decision: 'accepted_pending_sign_in', save_error_shown: false }],
+      [{ decision: 'accepted', save_error_shown: false }]
+    ])
+  })
+
   it('asks for consent again after a user cancels sign-in', async () => {
     useCurrentUser().isLoggedIn = computed(() => false)
     useCurrentUser().resolvedUserInfo = computed(() => null)
@@ -1057,8 +1119,16 @@ describe('useAgentConsent', () => {
 
   it('reports when signed-out acceptance cannot resolve a persistence scope', async () => {
     useCurrentUser().isLoggedIn = computed(() => false)
-    useCurrentUser().resolvedUserInfo = computed(() => null)
-    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValueOnce(true)
+    const signedIn = ref(false)
+    useCurrentUser().resolvedUserInfo = computed(() =>
+      signedIn.value ? { id: 'account-a' } : null
+    )
+    vi.mocked(useAuthDialogs().showSignInDialog).mockImplementationOnce(
+      async () => {
+        signedIn.value = true
+        return true
+      }
+    )
     vi.spyOn(useAgentConsentStore(), 'ensureScope').mockResolvedValueOnce(null)
     const onOpen = vi.fn()
 
@@ -1076,8 +1146,16 @@ describe('useAgentConsent', () => {
 
   it('reports when signed-out acceptance resolves but does not persist', async () => {
     useCurrentUser().isLoggedIn = computed(() => false)
-    useCurrentUser().resolvedUserInfo = computed(() => null)
-    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValueOnce(true)
+    const signedIn = ref(false)
+    useCurrentUser().resolvedUserInfo = computed(() =>
+      signedIn.value ? { id: 'account-a' } : null
+    )
+    vi.mocked(useAuthDialogs().showSignInDialog).mockImplementationOnce(
+      async () => {
+        signedIn.value = true
+        return true
+      }
+    )
     vi.spyOn(useAgentConsentStore(), 'ensureScope').mockResolvedValueOnce(
       'account-a/workspace-a'
     )
@@ -1261,12 +1339,14 @@ describe('useAgentConsent', () => {
     }
 
     function holdDraft(text: string) {
-      useAgentComposerStore().startSubmission({
-        prompt: { text, references: [] },
+      useAgentConversationStore().startPendingSend({
+        clientMessageId: `cm-${text}`,
+        text,
         attachments: [],
-        nodes: [],
-        target: {} as ComfyWorkflow
+        tags: [],
+        workflowReferences: []
       })
+      useAgentComposerStore().startGateHold(`cm-${text}`)
     }
 
     function scopeResolves() {
@@ -1334,8 +1414,15 @@ describe('useAgentConsent', () => {
     })
 
     it('clears the held draft when sign-in completes in the page', async () => {
-      signedOut()
-      vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValueOnce(true)
+      const account = ref<{ id: string } | null>(null)
+      useCurrentUser().isLoggedIn = computed(() => false)
+      useCurrentUser().resolvedUserInfo = computed(() => account.value)
+      vi.mocked(useAuthDialogs().showSignInDialog).mockImplementationOnce(
+        async () => {
+          account.value = { id: 'account-a' }
+          return true
+        }
+      )
       scopeResolves()
       vi.spyOn(useAgentConsentStore(), 'accept').mockResolvedValueOnce(true)
 
@@ -1629,7 +1716,7 @@ describe('useAgentConsent', () => {
         [{ decision: 'accepted', save_error_shown: false }]
       ])
       expect(useAgentComposerStore().draft).toBe('make it blue')
-      expect(useAgentComposerStore().submission).toBeNull()
+      expect(useAgentComposerStore().gateHold).toBeNull()
     })
 
     it.for([
@@ -1763,6 +1850,40 @@ describe('useAgentConsent', () => {
       expect(onSend).toHaveBeenCalledOnce()
       expect(useDialogStore().dialogStack).toHaveLength(0)
       expect(useAgentComposerStore().draft).toBe('')
+    })
+
+    it('reads only the send held by the composer gate, ignoring pending sends in other chats', async () => {
+      signedOut()
+      useAgentConversationStore().startPendingSend({
+        clientMessageId: 'cm-other-chat',
+        origin: { kind: 'thread', threadId: 'th-other' },
+        text: 'other chat message',
+        attachments: [],
+        tags: [],
+        workflowReferences: []
+      })
+      holdDraft('this gate message')
+      let resolveSignIn: (signedIn: boolean) => void = () => {}
+      vi.mocked(useAuthDialogs().showSignInDialog).mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          resolveSignIn = resolve
+        })
+      )
+
+      const request = useAgentConsent().withConsent('first_message', vi.fn())
+      try {
+        await startConsent()
+        await vi.waitFor(() =>
+          expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+        )
+
+        expect(JSON.parse(sessionStorage.getItem(PENDING_KEY)!)).toMatchObject({
+          draft: 'this gate message'
+        })
+      } finally {
+        resolveSignIn(false)
+        await request
+      }
     })
   })
 })

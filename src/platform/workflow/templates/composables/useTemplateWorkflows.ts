@@ -1,4 +1,8 @@
-import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  createTimeoutSignal,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 import { computed, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -34,9 +38,10 @@ import {
   zLegacyLoadableWorkflow
 } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'
+import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import type { ComfyApp } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { prepareTemplateInputs } from '@/platform/workflow/templates/services/templateInputService'
@@ -72,6 +77,10 @@ function updateTemplateEducation(
     educationStore.retireCard()
   }
 }
+
+const CATALOG_GRAPH_TIMEOUT_MS = 10_000
+
+type TemplateBody = { ok: true; json: unknown } | { ok: false }
 
 export function useTemplateWorkflows() {
   const { t } = useI18n()
@@ -123,14 +132,16 @@ export function useTemplateWorkflows() {
     return category !== null
   }
 
-  /**
-   * Gets template thumbnail URL
-   */
   const getTemplateThumbnailUrl = (
     template: TemplateInfo,
     sourceModule: string,
     index = '1'
   ) => {
+    const catalogThumbnail =
+      sourceModule === 'default'
+        ? catalogMediaUrl(template.thumbnailUrls?.[Number(index) - 1])
+        : undefined
+    if (catalogThumbnail) return catalogThumbnail
     const basePath =
       sourceModule === 'default'
         ? api.fileURL(`/templates/${template.name}`)
@@ -266,13 +277,21 @@ export function useTemplateWorkflows() {
     sourceModule: string,
     signal: AbortSignal
   ) {
+    const english =
+      sourceModule === 'default'
+        ? workflowTemplatesStore.resolveEnglishTemplates([id])
+        : undefined
     const fetched = await fetchTemplateJson(id, sourceModule, signal)
+    await english
     throwIfAborted(signal)
     if (!fetched) return null
-    const template = workflowTemplatesStore.enhancedTemplates.find(
-      (template) =>
-        template.name === id && template.sourceModule === sourceModule
-    )
+    const template =
+      sourceModule === 'default'
+        ? workflowTemplatesStore.getDefaultTemplate(id)
+        : workflowTemplatesStore.enhancedTemplates.find(
+            (template) =>
+              template.name === id && template.sourceModule === sourceModule
+          )
     return { ...fetched, template }
   }
 
@@ -290,7 +309,7 @@ export function useTemplateWorkflows() {
         true,
         true,
         workflowName,
-        { openSource: 'template' }
+        { openSource: 'template', initiator: 'user' }
       )
       if (loadedWorkflow === false) return 'graph-failed'
       if (loadedWorkflow === undefined) return 'not-started'
@@ -449,27 +468,70 @@ export function useTemplateWorkflows() {
     return openPreparedWorkflowTemplate(prepared)
   }
 
+  async function fetchCatalogGraph(
+    workflowUrl: string,
+    signal: AbortSignal
+  ): Promise<TemplateBody | 'try_static'> {
+    try {
+      const response = await fetch(workflowUrl, {
+        credentials: 'omit',
+        signal: combineAbortSignals([
+          signal,
+          createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
+        ])
+      })
+      if (response.status >= 500) return 'try_static'
+      if (!response.ok) return { ok: false }
+      return { ok: true, json: await response.json() }
+    } catch {
+      throwIfAborted(signal)
+      return 'try_static'
+    }
+  }
+
+  async function fetchTemplateBody(
+    id: string,
+    sourceModule: string,
+    signal: AbortSignal
+  ): Promise<TemplateBody> {
+    const catalogUrl =
+      sourceModule === 'default'
+        ? catalogMediaUrl(
+            workflowTemplatesStore.getDefaultTemplate(id)?.workflowUrl
+          )
+        : undefined
+    if (catalogUrl) {
+      const catalogBody = await fetchCatalogGraph(catalogUrl, signal)
+      if (catalogBody !== 'try_static') return catalogBody
+    }
+    const staticUrl =
+      sourceModule === 'default'
+        ? api.fileURL(`/templates/${id}.json`)
+        : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
+    const response = await fetch(staticUrl, { signal })
+    if (!response.ok) return { ok: false }
+    const json: unknown = await response.json()
+    return { ok: true, json }
+  }
+
   async function fetchTemplateJson(
     id: string,
     sourceModule: string,
     signal: AbortSignal
   ): Promise<FetchedTemplate | null> {
-    // Default templates provided by frontend are served on this separate endpoint
-    const url =
-      sourceModule === 'default'
-        ? api.fileURL(`/templates/${id}.json`)
-        : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
+    const tags = { template_id: id, source_module: sourceModule }
 
-    const response = await fetch(url, { signal })
-    if (!response.ok) {
+    const body = await fetchTemplateBody(id, sourceModule, signal)
+    if (!body.ok) {
       reportError(`Failed to fetch workflow template ${id}`, {
         surface: 'graph',
-        errorType: 'error_fetching_workflow_template'
+        errorType: 'error_fetching_workflow_template',
+        tags
       })
       return null
     }
 
-    const json: unknown = await response.json()
+    const { json } = body
     let schemaMismatch: string | undefined
     const validated = await validateComfyWorkflow(json, (detail) => {
       schemaMismatch = detail
@@ -480,7 +542,8 @@ export function useTemplateWorkflows() {
     if (!legacy.success) {
       reportError(`Workflow template ${id} is not a loadable workflow`, {
         surface: 'graph',
-        errorType: 'error_validating_workflow_template'
+        errorType: 'error_validating_workflow_template',
+        tags
       })
       return null
     }
@@ -488,7 +551,8 @@ export function useTemplateWorkflows() {
       reportError(new Error(schemaMismatch), {
         surface: 'graph',
         errorType: 'error_validating_workflow_template_schema',
-        level: 'warning'
+        level: 'warning',
+        tags
       })
     }
     return { strict: false, json: legacy.data }

@@ -5,7 +5,6 @@ import type {
   LGraphCanvas
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
 import {
   canvasExpressionFoldRepairs,
   nodeExpressionFoldRepairs
@@ -67,15 +66,8 @@ export function toLitegraphRepairSection(
   if (!items.length) return []
   return [
     null,
-    {
-      content: t('contextMenu.Repair'),
-      disabled: true,
-      callback: markNodeMenuCallback(() => {}, null)
-    },
-    ...items.map((item) => ({
-      content: item.label,
-      callback: markNodeMenuCallback(item.action, null)
-    }))
+    { content: t('contextMenu.Repair'), disabled: true },
+    ...items.map((item) => ({ content: item.label, callback: item.action }))
   ]
 }
 

@@ -1,13 +1,17 @@
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { resetImageFailureProbesForTest } from '@/platform/telemetry/imageFailureDiagnostics'
 
 import ResultVideo from './ResultVideo.vue'
+
+vi.mock(import('@comfyorg/telemetry'))
 
 function setVhsAdvancedPreviews(enabled: boolean) {
   const extensionStore = useExtensionStore()
@@ -32,12 +36,23 @@ function renderVideo(result: AugmentedResultItem) {
   return screen.getByTestId('result-video-source')
 }
 
+function stubLoad() {
+  return vi
+    .spyOn(HTMLMediaElement.prototype, 'load')
+    .mockImplementation(() => {})
+}
+
 const jobOutput: AugmentedResultItem = {
   filename: 'clip_00001_.mp4',
   subfolder: '',
   type: 'output',
   nodeId: '3',
   mediaType: 'video'
+}
+
+const agentOutput: AugmentedResultItem = {
+  ...jobOutput,
+  url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output'
 }
 
 const assetPanelItem: AugmentedResultItem = {
@@ -101,5 +116,78 @@ describe('ResultVideo', () => {
     expect(renderVideo(jobOutput).getAttribute('src')).toMatch(
       /^\/api\/view\?filename=clip_00001_\.mp4&/
     )
+  })
+
+  it('falls back to the item url when the VHS preview fails to load', async () => {
+    setVhsAdvancedPreviews(true)
+    const load = stubLoad()
+
+    const source = renderVideo(agentOutput)
+    expect(source.getAttribute('src')).toMatch(/^\/api\/viewvideo\?/)
+
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(agentOutput.url)
+    expect(source.getAttribute('type')).toBe('video/mp4')
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('falls back when the video element itself reports the error', async () => {
+    setVhsAdvancedPreviews(true)
+    const load = stubLoad()
+
+    const source = renderVideo(agentOutput)
+    await fireEvent.error(screen.getByTestId('result-video'))
+
+    expect(source.getAttribute('src')).toBe(agentOutput.url)
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the failed VHS preview when there is nothing to fall back to', async () => {
+    setVhsAdvancedPreviews(true)
+
+    const source = renderVideo({ ...jobOutput, filename: '' })
+    const before = source.getAttribute('src')
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(before)
+  })
+
+  describe('load failure telemetry', () => {
+    beforeEach(() => {
+      resetImageFailureProbesForTest()
+      vi.mocked(fetch).mockImplementation(
+        async () => new Response(null, { status: 404 })
+      )
+    })
+
+    it('reports a failed VHS preview once, then the failed fallback', async () => {
+      setVhsAdvancedPreviews(true)
+      stubLoad()
+
+      const source = renderVideo(agentOutput)
+      await fireEvent.error(source)
+      await fireEvent.error(screen.getByTestId('result-video'))
+      await fireEvent.error(source)
+
+      const track = vi.mocked(useTelemetry()!.trackImageLoadFailed)
+      await vi.waitFor(() => expect(track).toHaveBeenCalledTimes(2))
+      expect(track).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          source: 'lightbox_video',
+          vhs_preview: true
+        })
+      )
+      expect(track).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          source: 'lightbox_video',
+          vhs_preview: false,
+          resource_kind: 'output',
+          status: 404
+        })
+      )
+    })
   })
 })

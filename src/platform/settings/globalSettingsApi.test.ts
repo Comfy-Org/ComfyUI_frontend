@@ -183,6 +183,45 @@ describe('Global Settings transport', () => {
     ).rejects.toMatchObject({ status: 500 })
   })
 
+  // The agent's credential off cloud is a non-expiring `X-API-KEY`. A custom
+  // header survives a cross-origin redirect where `Authorization` would be
+  // dropped, so following one would hand that key to the redirect target.
+  describe('carrying a credential through a redirect', () => {
+    it('refuses redirects on a read', async () => {
+      respondWith(stored)
+
+      await expect(getGlobalSetting(key, authHeader)).resolves.toEqual(stored)
+      expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ redirect: 'error' }),
+        false
+      )
+    })
+
+    it('refuses redirects on a write', async () => {
+      respondWith(stored)
+
+      await expect(
+        setGlobalSetting({ key, value: true }, authHeader)
+      ).resolves.toEqual(stored)
+      expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ redirect: 'error' }),
+        false
+      )
+    })
+
+    it('refuses redirects on the web session too, where the header differs but the exposure does not', async () => {
+      const send = vi.fn<WebSessionSend>(async () => Response.json(stored))
+
+      await expect(getGlobalSetting(key, send)).resolves.toEqual(stored)
+      expect(send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ redirect: 'error' })
+      )
+    })
+  })
+
   describe('on the web session', () => {
     const unavailable = () => new Response(null, { status: 503 })
 

@@ -6,8 +6,8 @@ import {
 
 import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
 
-import { getFirebaseConfig } from '@/config/firebase'
-import { remoteConfigState } from '@/platform/remoteConfig/remoteConfig'
+import { getFirebaseConfig } from '@/platform/auth/config/firebase'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 class FirebaseBeforeRemoteConfigError extends Error {
   constructor() {
@@ -19,7 +19,7 @@ class FirebaseBeforeRemoteConfigError extends Error {
 }
 
 function loadedFirebaseConfig() {
-  if (remoteConfigState.value === 'unloaded') {
+  if (useRemoteConfigStore().loadState === 'unloaded') {
     throw new FirebaseBeforeRemoteConfigError()
   }
   return getFirebaseConfig()

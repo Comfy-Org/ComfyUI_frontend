@@ -2,7 +2,7 @@ import { until } from '@vueuse/core'
 import { defineAsyncComponent, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { i18n } from '@/i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
@@ -14,9 +14,11 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
+import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import {
   clearPendingSignInAccept,
@@ -24,14 +26,19 @@ import {
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import type { PendingSignInAccept } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import {
+  agentConsentErrorTags,
+  useAgentConsentStore
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ConsentCardError } from '@/workbench/extensions/agent/types/consentCardError'
 
 export const CONSENT_DIALOG_KEY = 'agent-consent'
 const ERROR_WORKFLOW_RESTORE_TIMEOUT_MS = 10_000
+const SIGNED_IN_USER_TIMEOUT_MS = 10_000
 const CONSENT_MEDIA_BASE = 'https://media.comfy.org/website/comfy-agent'
 const CONSENT_VIDEO_SOURCES = [
   {
@@ -65,12 +72,13 @@ const CARD_ERROR_TYPE = {
   signIn: 'agent_consent_sign_in_failure'
 } as const satisfies Record<ConsentCardError, string>
 
-function revokedSessionReport(
+function consentFailureReport(
   error: unknown
 ): Pick<ReportErrorOptions, 'level' | 'tags'> {
+  const tags = agentConsentErrorTags(error)
   return error instanceof SessionRevokedError
-    ? { level: 'warning', tags: { failure_code: error.code } }
-    : {}
+    ? { level: 'warning', tags: { ...tags, failure_code: error.code } }
+    : { tags }
 }
 
 export function useAgentConsent() {
@@ -79,8 +87,9 @@ export function useAgentConsent() {
   const consentStore = useAgentConsentStore()
   const introductionStore = useAgentConsentIntroductionStore()
   const composerStore = useAgentComposerStore()
+  const conversationStore = useAgentConversationStore()
   const toast = useToast()
-  const { isLoggedIn } = useCurrentUser()
+  const { isLoggedIn, resolvedUserInfo } = useCurrentUser()
   const { accepted, identity, isChecking } = storeToRefs(consentStore)
   const { t } = i18n.global
 
@@ -150,7 +159,7 @@ export function useAgentConsent() {
         reportError(error, {
           surface: 'agent',
           errorType: CARD_ERROR_TYPE[kind],
-          ...revokedSessionReport(error)
+          ...consentFailureReport(error)
         })
         dialogStore.updateDialog({
           key: CONSENT_DIALOG_KEY,
@@ -254,6 +263,7 @@ export function useAgentConsent() {
           onReject: () => {
             if (settled) return
             markIntroductionResponded()
+            endAutomaticActivationVisits()
             reportOutcome('rejected')
             onExit?.('declined')
             closeWith(false)
@@ -280,6 +290,10 @@ export function useAgentConsent() {
 
   async function saveAcceptanceAfterSignIn(): Promise<string | null> {
     try {
+      if (!resolvedUserInfo.value)
+        await until(resolvedUserInfo).toBeTruthy({
+          timeout: SIGNED_IN_USER_TIMEOUT_MS
+        })
       const decisionIdentity = await consentStore.ensureScope()
       if (!decisionIdentity || !(await consentStore.accept(decisionIdentity))) {
         useTelemetry()?.trackAgentConsentResolved({
@@ -297,7 +311,7 @@ export function useAgentConsent() {
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_consent_setting_write_failure',
-        ...revokedSessionReport(error)
+        ...consentFailureReport(error)
       })
       toast.error(t('g.error'), {
         description: t('agent.consent.saveError')
@@ -307,8 +321,9 @@ export function useAgentConsent() {
   }
 
   function heldDraftText(): string {
-    const held = composerStore.submission
-    return held?.phase === 'pending' ? held.snapshot.prompt.text.trim() : ''
+    const heldId = composerStore.gateHold?.clientMessageId
+    if (heldId === undefined) return ''
+    return conversationStore.getPendingSend(heldId)?.text.trim() ?? ''
   }
 
   async function acceptAfterSignIn(
@@ -335,7 +350,7 @@ export function useAgentConsent() {
           reportError(error, {
             surface: 'agent',
             errorType: 'agent_consent_sign_in_failure',
-            ...revokedSessionReport(error)
+            ...consentFailureReport(error)
           })
           cardError = 'signIn'
           continue
@@ -383,7 +398,7 @@ export function useAgentConsent() {
     ) {
       const panelStore = useAgentPanelStore()
       panelStore.view = { screen: 'chat' }
-      panelStore.open('error_context')
+      panelStore.open(entryPointPanelSource(errorContext.entryPoint))
       panelStore.pendingErrorContext = errorContext
     }
     if (errorContext && saved && identity.value !== saved) return
@@ -392,7 +407,7 @@ export function useAgentConsent() {
       !composerStore.draft &&
       composerStore.prompt.references.length === 0 &&
       composerStore.attachments.length === 0 &&
-      !composerStore.submission
+      !composerStore.gateHold
     )
       composerStore.restorePrompt({ text: draft, references: [] }, [])
   }
@@ -415,7 +430,7 @@ export function useAgentConsent() {
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_consent_setting_load_failure',
-        ...revokedSessionReport(error)
+        ...consentFailureReport(error)
       })
       if (!reading || !decisionIdentity) {
         reportRequestExit('scope_probe_failed', trigger)

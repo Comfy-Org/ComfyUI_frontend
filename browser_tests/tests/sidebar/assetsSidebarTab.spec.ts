@@ -18,7 +18,10 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
-import type { JobDetail, RawJobListItem } from '@comfyorg/api-client/jobTypes'
+import type {
+  JobDetail,
+  RawJobListItem
+} from '@comfyorg/api-client/jobs/jobTypes'
 
 const test = mergeTests(
   comfyPageFixture,
@@ -429,6 +432,13 @@ bulkInsertionTest.describe(
         await tab.contextMenuItem('Insert all assets as nodes').click()
 
         await expect.poll(() => comfyPage.vueNodes.getNodeCount()).toBe(2)
+        const nodes = await comfyPage.nodeOps.getNodeRefsByType('LoadImage')
+        const widgetValues = await Promise.all(
+          nodes.map(async (node) => (await node.getWidget(0)).getValue())
+        )
+        expect(new Set(widgetValues)).toEqual(
+          new Set(['alpha.png [output]', 'beta.png [output]'])
+        )
 
         await expectNoErrorUiAfterVerification(comfyPage, panel)
       }

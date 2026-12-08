@@ -118,7 +118,9 @@ test.describe(
       test(`Omits the Repair action for the ${title} Primitive node`, async ({
         comfyPage
       }) => {
-        const { header } = await comfyPage.vueNodes.getFixtureByTitle(title)
+        const { header } = await comfyPage.vueNodes.getFixtureByTitle(
+          new RegExp(`^${title}$`)
+        )
         await comfyPage.contextMenu.openForVueNode(header)
         await expect(comfyPage.contextMenu.menuItem('Delete')).toBeVisible()
         await expect(comfyPage.contextMenu.menuItem(convertOne)).toBeHidden()

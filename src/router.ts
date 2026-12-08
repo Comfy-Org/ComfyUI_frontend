@@ -26,20 +26,20 @@ import {
   readSsoHint
 } from '@/platform/auth/session/ssoReentryStorage'
 import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
-import { remoteConfigState } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useUserStore } from '@/stores/userStore'
+import { useUserStore } from '@/platform/localUsers/userStore'
 import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
 
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { decideSsoReentry } from '@/platform/cloud/onboarding/sso/ssoReentry'
 import {
   hasPendingDesktopLoginCode,
@@ -104,7 +104,7 @@ export async function createAppRouter(): Promise<Router> {
           {
             path: 'user-select',
             name: 'UserSelectView',
-            component: () => import('@/views/UserSelectView.vue')
+            component: () => import('@/platform/localUsers/UserSelectView.vue')
           }
         ]
       },
@@ -144,7 +144,6 @@ const RECOVERING_SESSION_PHASES = new Set([
 ])
 
 function installCloudAuthGuards(router: Router): void {
-  const { flags } = useFeatureFlags()
   const PUBLIC_ROUTE_NAMES = new Set([
     'cloud-login',
     'cloud-signup',
@@ -184,7 +183,7 @@ function installCloudAuthGuards(router: Router): void {
         level: 'warning'
       })
       const { useCurrentUser } =
-        await import('@/composables/auth/useCurrentUser')
+        await import('@/platform/auth/composables/useCurrentUser')
       return useCurrentUser().isLoggedIn.value ? 'signed_in' : 'signed_out'
     }
   }
@@ -210,6 +209,8 @@ function installCloudAuthGuards(router: Router): void {
     watchedAccounts.add(authStore)
     const apiKeyAuthStore = useApiKeyAuthStore()
     const webSession = useCloudWebSessionStore()
+    const remoteConfigStore = useRemoteConfigStore()
+    const { flags: accountFlags } = useFeatureFlags()
     const account = computed(() => {
       if (authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated)
         return 'signed_in'
@@ -223,8 +224,8 @@ function installCloudAuthGuards(router: Router): void {
     watch(
       [
         account,
-        () => flags.signedOutRerouteEnabled,
-        remoteConfigState,
+        () => accountFlags.signedOutRerouteEnabled,
+        () => remoteConfigStore.loadState,
         () => authStore.currentUser?.uid
       ],
       ([state, enabled, configState, uid]) => {
@@ -251,6 +252,7 @@ function installCloudAuthGuards(router: Router): void {
     to: RouteLocationNormalized,
     query: LocationQueryRaw
   ): NavigationGuardReturn {
+    const { flags } = useFeatureFlags()
     const ssoError = flags.ssoEnabled
       ? readSsoError(to.query.sso_error)
       : undefined
@@ -354,7 +356,7 @@ function installCloudAuthGuards(router: Router): void {
     }
 
     if (!isDesktop && to.path === '/') {
-      if (flags.onboardingSurveyEnabled) {
+      if (useFeatureFlags().flags.onboardingSurveyEnabled) {
         const { getSurveyCompletedStatus } =
           await import('@/platform/cloud/onboarding/auth')
         try {

@@ -1,5 +1,12 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { ref } from 'vue'
+
+const revision = ref(0)
+
+export function mountedNodeSizeRevision() {
+  return revision.value
+}
 
 const views = new WeakMap<
   object,
@@ -58,11 +65,13 @@ export function bindMountedNodeSize(
         return false
       view.collapsed = collapsed
       view.size = size
+      revision.value++
       return true
     },
     dispose() {
       if (nodes.get(id) !== view) return
       nodes.delete(id)
+      if (view.size) revision.value++
       if (nodes.size === 0) graphs.delete(scope)
     }
   }
@@ -71,7 +80,10 @@ export function bindMountedNodeSize(
 export function retireMountedNodeSize(graph: MountedGraph, id: NodeId) {
   const nodes = views.get(graph.rootGraph)?.get(mountedGraphScope(graph))
   const view = nodes?.get(id)
-  if (view && nodes?.delete(id)) view.retire()
+  if (view && nodes?.delete(id)) {
+    if (view.size) revision.value++
+    view.retire()
+  }
 }
 
 export function retireMountedGraphSizes(graph: MountedGraph) {
@@ -83,6 +95,7 @@ export function retireMountedGraphSizes(graph: MountedGraph) {
   else graphs.delete(scope)
   for (const nodes of groups) {
     if (!nodes) continue
+    if (nodes.size) revision.value++
     for (const view of nodes.values()) view.retire()
     nodes.clear()
   }
