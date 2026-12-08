@@ -555,8 +555,8 @@ describe('useAgentCrdtFollower', () => {
   })
 
   describe('terminal follower state', () => {
-    function refuse(): void {
-      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1' })
+    function refuse(code?: string): void {
+      dispatchFrame('doc_subscribed', { ok: false, workflow_id: 'wf-1', code })
     }
 
     function refuseForGood(): void {
@@ -567,16 +567,16 @@ describe('useAgentCrdtFollower', () => {
       })
     }
 
-    function spendRetryBudget(): void {
+    function spendRetryBudget(code?: string): void {
       for (const delay of [500, 1_000, 2_000, 4_000, 8_000, 16_000]) {
-        refuse()
+        refuse(code)
         vi.advanceTimersByTime(delay)
       }
     }
 
-    function exhaustRetryBudget(): void {
-      spendRetryBudget()
-      refuse()
+    function exhaustRetryBudget(code?: string): void {
+      spendRetryBudget(code)
+      refuse(code)
     }
 
     it('stays non-terminal while a refused subscribe still has a retry behind it', () => {
@@ -1250,19 +1250,7 @@ describe('useAgentCrdtFollower', () => {
       const { unmount, retry } = mountFollower('wf-1', true, () => null, {
         onSyncGaveUp
       })
-      for (const delay of [500, 1_000, 2_000, 4_000, 8_000, 16_000]) {
-        dispatchFrame('doc_subscribed', {
-          ok: false,
-          workflow_id: 'wf-1',
-          code: 'too_large'
-        })
-        vi.advanceTimersByTime(delay)
-      }
-      dispatchFrame('doc_subscribed', {
-        ok: false,
-        workflow_id: 'wf-1',
-        code: 'too_large'
-      })
+      exhaustRetryBudget('too_large')
 
       expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
         reason: 'retry_exhausted',
