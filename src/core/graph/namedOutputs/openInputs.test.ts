@@ -125,4 +125,12 @@ describe('Connect to Open Inputs', () => {
 
     expect(openInputsOption(graph, source)).toBeUndefined()
   })
+
+  it('treats an array wildcard type like the string wildcard', () => {
+    const graph = new LGraph()
+    const any = createTestNode(graph, [], [['*']], 'Any Source')
+    createTestNode(graph, [['*']], [], 'Any Sink')
+
+    expect(openInputsOption(graph, any)).toBeUndefined()
+  })
 })
