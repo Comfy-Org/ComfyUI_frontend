@@ -111,7 +111,8 @@ export function handleAxiosError(err: unknown, operation: string): never {
       undefined,
       operation,
       retryAfterSeconds(err.response?.headers['retry-after']),
-      details
+      details,
+      err.response?.data
     )
   }
   throw err
