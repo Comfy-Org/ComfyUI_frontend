@@ -120,8 +120,6 @@ test.describe(
             }
           })
 
-          const workflowName = 'advanced-promoted-host-value-across-renderers'
-
           test(
             'Promoted advanced widget edits persist across renderers',
             { tag: ['@node', '@slow'] },
@@ -141,6 +139,8 @@ test.describe(
                 .getNodeLocator(hostId)
                 .getByRole('spinbutton', { name: 'max_shift', exact: true })
 
+              const workflowName =
+                'advanced-promoted-host-value-across-renderers'
               await using _savedWorkflow =
                 comfyPage.workflow.cleanupPersistedWorkflow(workflowName)
 
