@@ -1,8 +1,12 @@
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import type {
+  Bounds,
+  Point2D as Point
+} from '@comfyorg/shared-frontend-utils/geometry'
 
 const BULB_SPACING = 22
 const HALO_RADII = [5.5, 8, 10.5]
 const HALO_CENTRE = 8
+const BULB_REACH = HALO_CENTRE + Math.max(...HALO_RADII)
 const SOCKET_HALF_WIDTH = 1.9
 const SOCKET_LENGTH = 3.2
 const SOCKET_RIDGES = [1.1, 2.2]
@@ -164,14 +168,16 @@ export class LinkLights {
   private ridges = new Path2D()
   private highlights = new Path2D()
   private passes = 0
+  private area: Bounds | undefined
 
   /** Changes each time the strings are taken down. */
   get revision(): number {
     return this.passes
   }
 
-  /** Takes every string down, ready for a link pass to hang them again. */
-  clear(): void {
+  /** Takes every string down, ready for a link pass to hang them again; only bulbs that show in `area` are hung. */
+  clear(area?: Bounds): void {
+    this.area = area
     this.bulbs = []
     this.sockets = new Path2D()
     this.ridges = new Path2D()
@@ -183,6 +189,7 @@ export class LinkLights {
   string(points: readonly Point[], linkId: string): void {
     const seed = hashString(linkId)
     for (const [index, at] of bulbPositions(points).entries()) {
+      if (!this.shows(at)) continue
       const frame = bulbFrame(at)
       addOutline(this.sockets, frame, SOCKET_OUTLINE)
       addRidges(this.ridges, frame)
@@ -194,6 +201,17 @@ export class LinkLights {
         index
       })
     }
+  }
+
+  private shows({ x, y }: Point): boolean {
+    const { area } = this
+    if (!area) return true
+    return (
+      x > area.x - BULB_REACH &&
+      x < area.x + area.width + BULB_REACH &&
+      y > area.y - BULB_REACH &&
+      y < area.y + area.height + BULB_REACH
+    )
   }
 
   /** Paints every bulb in the space the links were drawn in, lit or dim as twinkle `step` has them. */

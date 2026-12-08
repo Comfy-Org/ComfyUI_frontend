@@ -79,4 +79,23 @@ describe('LinkLights', () => {
     expect(paintedFills(lights)).toBe(0)
     expect(lights.revision).not.toBe(emptyRevision)
   })
+
+  it.for([
+    {
+      name: 'hangs the bulbs of a link that crosses the area in view',
+      area: { x: 40, y: -10, width: 20, height: 20 },
+      painted: true
+    },
+    {
+      name: 'hangs no bulbs for a link outside the area in view',
+      area: { x: 0, y: 200, width: 100, height: 100 },
+      painted: false
+    }
+  ])('$name', ({ area, painted }) => {
+    const lights = new LinkLights()
+    lights.clear(area)
+    lights.string(wire, 'link-1')
+
+    expect(paintedFills(lights) > 0).toBe(painted)
+  })
 })

@@ -61,6 +61,14 @@ for (const renderer of ['classic', 'vue'] as const) {
             .not.toBe(firstPicture)
         })
 
+        await test.step('Set Link Render Mode to Hidden', async () => {
+          await comfyPage.settings.setSetting(
+            'Comfy.LinkRenderMode',
+            LinkRenderType.HIDDEN_LINK
+          )
+          await expect.poll(() => linkRender.lightsPicture()).toBe(0)
+        })
+
         await test.step('Turn off Festive link lights', async () => {
           await comfyPage.settings.setSetting('Comfy.Graph.LinkLights', false)
           await expect(linkRender.lightsLayer).toBeHidden()

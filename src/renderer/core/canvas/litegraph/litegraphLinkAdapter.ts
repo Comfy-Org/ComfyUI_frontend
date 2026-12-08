@@ -20,7 +20,7 @@ import {
   LinkMarkerShape,
   LinkRenderType
 } from '@comfyorg/graph-model/globalEnums'
-import { DroopyRopes } from '@/renderer/core/canvas/droopyRopes'
+import { DroopyRopes, ropeReach } from '@/renderer/core/canvas/droopyRopes'
 import { LinkLights } from '@/renderer/core/canvas/linkLights'
 import { CanvasPathRenderer } from '@/renderer/core/canvas/pathRenderer'
 import type {
@@ -56,6 +56,9 @@ export interface LinkRenderContext {
 
   /** Areas droopy links rest on instead of passing through */
   ropeObstacles?: readonly Bounds[]
+
+  /** The part of the graph in view; link lights outside it are left out */
+  visibleArea?: Bounds
 }
 
 export class LitegraphLinkAdapter {
@@ -246,6 +249,7 @@ export class LitegraphLinkAdapter {
       endControl?: Readonly<Point>
       num_sublines?: number
       disabled?: boolean
+      startsAtBadge?: boolean
     } = {}
   ): void {
     const startDir = start_dir || LinkDirection.RIGHT
@@ -266,7 +270,10 @@ export class LitegraphLinkAdapter {
     }
 
     if (context.renderMode === LinkRenderType.DROOPY_LINK) {
-      const ropeKey = `${link?.id ?? 'dragging'}:${extras.reroute?.id ?? 'end'}`
+      const segment = extras.startsAtBadge
+        ? 'badge'
+        : (extras.reroute?.id ?? 'end')
+      const ropeKey = `${link?.id ?? 'dragging'}:${segment}`
       linkData.ropePoints = this.ropes.pointsFor(
         ropeKey,
         linkData.startPoint,
@@ -394,7 +401,23 @@ export class LitegraphLinkAdapter {
   /** Starts a pass over every link; the links drawn with `context` are the ones that carry lights. */
   beginLinkPass(context: LinkRenderContext): void {
     this.passContext = context
-    this.lights.clear()
+    this.lights.clear(context.visibleArea)
+  }
+
+  /** How far a link drawn in `renderMode` through `points` can reach beyond the box around those points. */
+  overhangOf(
+    renderMode: LinkRenderType,
+    points: readonly Readonly<Point>[]
+  ): number {
+    if (renderMode !== LinkRenderType.DROOPY_LINK) return 0
+    return Math.max(
+      0,
+      ...points
+        .slice(1)
+        .map(([x, y], i) =>
+          ropeReach({ x: points[i][0], y: points[i][1] }, { x, y })
+        )
+    )
   }
 
   /** Whether any droopy link is still swinging and needs another frame. */

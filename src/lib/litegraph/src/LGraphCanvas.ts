@@ -5922,6 +5922,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   ): void {
     this.renderedPaths.clear()
     clearLinkBadgeHitAreas(this)
+    const linkRenderContext = this.buildLinkRenderContext()
+    this.linkRenderer?.beginLinkPass(linkRenderContext)
     if (this.links_render_mode === LinkRenderType.HIDDEN_LINK) return
 
     const { graph, subgraph } = this
@@ -5947,8 +5949,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         : nodesInRenderOrder(graph)
     const linkStore = useLinkStore()
     const graphScope = graphScopeOf(graph)
-    this._passLinkRenderContext = this.buildLinkRenderContext()
-    this.linkRenderer?.beginLinkPass(this._passLinkRenderContext)
+    this._passLinkRenderContext = linkRenderContext
     try {
       for (const node of nodes) {
         if (node.flags.collapsed || !node._widgetSlotsDirty) continue
@@ -6299,7 +6300,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, renderedPaths } = this
     if (!graph) return
 
-    // Get all points this link passes through
     const reroutes = LLink.getReroutes(graph, link)
     const points: [Point, ...Point[], Point] = [
       startPos,
@@ -6307,21 +6307,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       endPos
     ]
 
-    // Bounding box of all points (bezier overshoot on long links will be cut)
     const pointsX = points.map((x) => x[0])
     const pointsY = points.map((x) => x[1])
-    link_bounding[0] = Math.min(...pointsX)
-    link_bounding[1] = Math.min(...pointsY)
-    link_bounding[2] = Math.max(...pointsX) - link_bounding[0]
-    link_bounding[3] = Math.max(...pointsY) - link_bounding[1]
+    const overhang =
+      this.linkRenderer?.overhangOf(this.links_render_mode, points) ?? 0
+    link_bounding[0] = Math.min(...pointsX) - overhang
+    link_bounding[1] = Math.min(...pointsY) - overhang
+    link_bounding[2] = Math.max(...pointsX) + overhang - link_bounding[0]
+    link_bounding[3] = Math.max(...pointsY) + overhang - link_bounding[1]
 
-    // skip links outside of the visible area of the canvas
     if (!overlapBounding(link_bounding, margin_area)) return
 
     const start_dir = startDirection || LinkDirection.RIGHT
     const end_dir = endDirection || LinkDirection.LEFT
 
-    // Has reroutes
     if (reroutes.length) {
       let startControl: Point | undefined
 
@@ -6345,7 +6344,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const rerouteStartPos = prevReroute?.pos ?? startPos
           reroute.calculateAngle(this.last_draw_time, graph, rerouteStartPos)
 
-          // Skip the first segment if it is being dragged
           if (!reroute._dragging) {
             this.renderLink(
               ctx,
@@ -6361,6 +6359,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                 startControl,
                 endControl: reroute.controlPoint,
                 reroute: badgeEntry ? undefined : reroute,
+                startsAtBadge: badgeEntry,
                 disabled
               }
             )
@@ -6368,10 +6367,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
 
         if (!startControl && reroutes.at(-1)?.floating?.slotType === 'input') {
-          // Floating link connected to an input
           startControl = [0, 0]
         } else {
-          // Calculate start control for the next iter control point
           const nextPos = reroutes[j + 1]?.pos ?? endPos
           const dist = Math.min(
             Reroute.maxSplineOffset,
@@ -6381,13 +6378,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // Skip the last segment if it is being dragged
       if (link._dragging) return
 
-      // Use runtime fallback; TypeScript cannot evaluate this correctly.
       const segmentStartPos = points.at(-2) ?? startPos
 
-      // Render final link segment
       this.renderLink(
         ctx,
         segmentStartPos,
@@ -6400,7 +6394,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         end_dir,
         { startControl, disabled }
       )
-      // Skip normal render when link is being dragged
     } else if (!link._dragging) {
       this.renderLink(
         ctx,
@@ -6416,7 +6409,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
     renderedPaths.add(link)
 
-    // event triggered rendered on top
     if (link._last_time && now - link._last_time < 1000) {
       const f = 2.0 - (now - link._last_time) * 0.002
       const tmp = ctx.globalAlpha
@@ -6460,6 +6452,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       linkTypeColors: LGraphCanvas.link_type_colors,
 
       disabledPattern: this._pattern,
+      visibleArea: {
+        x: this.visible_area[0],
+        y: this.visible_area[1],
+        width: this.visible_area[2],
+        height: this.visible_area[3]
+      },
       ropeObstacles:
         this.links_render_mode === LinkRenderType.DROOPY_LINK
           ? (this.graph?.nodes ?? []).map(
@@ -6501,7 +6499,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       endControl,
       reroute,
       num_sublines = 1,
-      disabled = false
+      disabled = false,
+      startsAtBadge = false
     }: {
       /** When defined, render data will be saved to this reroute instead of the {@link link}. */
       reroute?: Reroute
@@ -6513,6 +6512,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       num_sublines?: number
       /** Whether this is a floating link segment */
       disabled?: boolean
+      /** Whether this segment starts at a hidden link's badge instead of at the previous point of the link */
+      startsAtBadge?: boolean
     } = {}
   ): void {
     if (this.linkRenderer) {
@@ -6534,7 +6535,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           startControl,
           endControl,
           num_sublines,
-          disabled
+          disabled,
+          startsAtBadge
         }
       )
     }

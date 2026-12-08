@@ -1,7 +1,7 @@
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { describe, expect, it } from 'vitest'
 
-import { DroopyRopes } from '@/renderer/core/canvas/droopyRopes'
+import { DroopyRopes, ropeReach } from '@/renderer/core/canvas/droopyRopes'
 
 const FRAME = 1000 / 60
 
@@ -17,6 +17,29 @@ function settle(ropes: DroopyRopes, obstacles: Bounds[] = []) {
 }
 
 describe('DroopyRopes', () => {
+  it.for([20, 200, 1500])(
+    'hangs within its reach of the line between ends %i apart',
+    (span) => {
+      const ropes = new DroopyRopes()
+      const start = { x: 0, y: 0 }
+      const end = { x: span, y: 0 }
+      const reach = ropeReach(start, end)
+      const deepest: number[] = []
+
+      for (let frame = 0; frame <= 600; frame++) {
+        const points = ropes.pointsFor('link', start, end, frame * FRAME)
+        deepest.push(Math.max(...points.map(({ y }) => y)))
+        for (const { x } of points) {
+          expect(x).toBeGreaterThanOrEqual(start.x - reach)
+          expect(x).toBeLessThanOrEqual(end.x + reach)
+        }
+      }
+
+      expect(Math.max(...deepest)).toBeLessThanOrEqual(reach)
+      expect(Math.max(...deepest)).toBeGreaterThan(reach / 2)
+    }
+  )
+
   it('hangs below its ends and keeps them pinned', () => {
     const points = settle(new DroopyRopes())
 

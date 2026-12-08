@@ -17,6 +17,7 @@ const CORNER_RADIUS = 16
 const LIFT_TOLERANCE = 24
 const SAG_PER_SPAN = Math.sqrt((3 * (SLACK - 1)) / 8)
 const FORGET_AFTER_SWEEPS = 600
+const GRAVITY_STRETCH = 8
 
 interface Particle {
   x: number
@@ -279,6 +280,12 @@ function step(
         ? rope.calmFrames + 1
         : 0
   }
+}
+
+/** How far a rope hanging between `start` and `end` can stray from the straight line between them, unless a node lifts it. */
+export function ropeReach(start: Point, end: Point): number {
+  const span = Math.hypot(end.x - start.x, end.y - start.y)
+  return (span * Math.sqrt(SLACK ** 2 - 1)) / 2 + GRAVITY_STRETCH
 }
 
 /** Verlet ropes that hang between link endpoints, swing when the endpoints move, and rest on top of obstacles. */
