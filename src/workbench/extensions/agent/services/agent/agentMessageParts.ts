@@ -485,6 +485,8 @@ export interface AssistantMessage {
   thinking: boolean
   thinkingText?: string
   creditsUsed?: number
+  /** From the server's history row; unset on replies streamed live. */
+  workflowId?: string
 }
 
 export function creditsFromChargeMicroUsd(
