@@ -12,6 +12,7 @@ export class VueNodeFixture {
   public readonly header: Locator
   public readonly title: Locator
   public readonly titleEditor: TitleEditor
+  public readonly inputSlots: Locator
   public readonly body: Locator
   public readonly pinIndicator: Locator
   public readonly collapseButton: Locator
@@ -30,6 +31,7 @@ export class VueNodeFixture {
     this.header = locator.locator('[data-testid^="node-header-"]')
     this.title = locator.getByTestId('node-title')
     this.titleEditor = new TitleEditor(locator)
+    this.inputSlots = locator.locator('.lg-slot--input')
     this.body = locator.locator('[data-testid^="node-body-"]')
     this.pinIndicator = locator.getByTestId(TestIds.node.pinIndicator)
     this.collapseButton = locator.getByTestId('node-collapse-button')
@@ -56,6 +58,13 @@ export class VueNodeFixture {
     await this.header.dblclick()
     await this.titleEditor.expectVisible()
     await this.titleEditor.setTitle(value)
+  }
+
+  async renameInputSlot(label: string, newLabel: string): Promise<void> {
+    await this.inputSlots.getByText(label, { exact: true }).dblclick()
+    const editor = this.inputSlots.getByRole('textbox')
+    await editor.fill(newLabel)
+    await editor.press('Enter')
   }
 
   async select() {

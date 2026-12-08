@@ -4,11 +4,15 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
-const testWithOpener = test.extend<{ openerNode: VueNodeFixture }>({
-  openerNode: async ({ comfyPage }, use) => {
-    const [ref] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
-    )
+const testWithOpener = test.extend<{
+  openerNodeType: string
+  openerNode: VueNodeFixture
+}>({
+  openerNodeType: ['CheckpointLoaderSimple', { option: true }],
+  openerNode: async ({ comfyPage, openerNodeType }, use) => {
+    const refs = await comfyPage.nodeOps.getNodeRefsByType(openerNodeType)
+    expect(refs, `one ${openerNodeType} in the graph`).toHaveLength(1)
+    const [ref] = refs
     await comfyPage.page.evaluate((id) => {
       const node = window.app!.graph.getNodeById(id)!
       let opened = 0
@@ -69,4 +73,20 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
       })
     }
   )
+
+  testWithOpener.describe('on a node with inputs', () => {
+    testWithOpener.use({ openerNodeType: 'KSampler' })
+
+    testWithOpener(
+      'Double click an input slot label renames the slot without calling the node onDblClick',
+      async ({ openerNode }) => {
+        await openerNode.renameInputSlot('model', 'base model')
+
+        await expect(
+          openerNode.root.getByText('base model', { exact: true })
+        ).toBeVisible()
+        await expect(openerNode.title).toHaveText('KSampler')
+      }
+    )
+  })
 })
