@@ -57,7 +57,9 @@ describe('ProjectChangeNotice', () => {
       )
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/You won’t be able to create more projects/)
+      screen.getByText(
+        /You won’t be able to create more projects while you’re over the new plan’s limit\./
+      )
     ).toBeInTheDocument()
   })
 

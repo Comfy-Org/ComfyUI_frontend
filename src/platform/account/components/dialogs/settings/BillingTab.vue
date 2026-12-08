@@ -167,7 +167,10 @@
     </section>
 
     <div class="flex flex-col gap-6">
-      <BillingPlatformHandoffCard :audience="handoffAudience" />
+      <BillingPlatformHandoffCard
+        :audience="handoffAudience"
+        :member-usage-visible="capabilities.canViewWorkspaceUsage.value"
+      />
 
       <footer class="flex items-center gap-4" data-testid="billing-footer">
         <Button
@@ -351,7 +354,8 @@ const autoTopUpSection = computed(() =>
     autoTopUpEnabled: capabilities.autoTopUpEnabled.value,
     canViewAutoTopUpCard: capabilities.canViewAutoTopUpCard.value,
     canViewAutoTopUpMemberNotice:
-      capabilities.canViewAutoTopUpMemberNotice.value
+      capabilities.canViewAutoTopUpMemberNotice.value,
+    canViewWorkspaceUsage: capabilities.canViewWorkspaceUsage.value
   })
 )
 const {

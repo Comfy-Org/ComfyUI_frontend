@@ -3945,7 +3945,7 @@
       "freezesIntro": "This project will become read-only: | These {count} projects will become read-only:",
       "freezesOutro": "You’ll still be able to view them, but you won’t be able to edit or run anything. Nothing will be deleted.",
       "limitIntro": "All your projects will stay active. Nothing will be frozen or deleted.",
-      "limitBlocked": "You won’t be able to create more projects while you’re at or over the new plan’s limit. Projects can’t be closed or deleted yet. Every project counts toward the limit."
+      "limitBlocked": "You won’t be able to create more projects while you’re over the new plan’s limit. Projects can’t be closed or deleted yet. Every project counts toward the limit."
     }
   },
   "userSettings": {
@@ -4243,7 +4243,7 @@
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
         "makeWorkspaceAdmin": "Make Workspace admin",
-        "removeWorkspaceAdmin": "Remove Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4368,7 +4368,7 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
@@ -4382,7 +4382,7 @@
       "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
-      "error": "Failed to update Workspace admin"
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4472,6 +4472,7 @@
       "workspace": "Workspace",
       "name": "Name",
       "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
       "description": "Description",
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
@@ -4482,6 +4483,8 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",

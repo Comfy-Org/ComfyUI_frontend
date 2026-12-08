@@ -27,13 +27,15 @@ export interface AutoTopUpSectionFacts {
   autoTopUpEnabled: boolean
   canViewAutoTopUpCard: boolean
   canViewAutoTopUpMemberNotice: boolean
+  canViewWorkspaceUsage?: boolean
 }
 
-/** The card when `can_view_auto_top_up` is served true, else the member block when `can_view_auto_top_up_member_notice` is. */
+/** The card when `can_view_auto_top_up` is served true, else the member block when `can_view_auto_top_up_member_notice` is; hidden when balance is hidden from members. */
 export function deriveAutoTopUpSection(
   facts: AutoTopUpSectionFacts
 ): AutoTopUpSection {
   if (!facts.autoTopUpEnabled) return { kind: 'hidden' }
+  if (facts.canViewWorkspaceUsage === false) return { kind: 'hidden' }
   if (facts.canViewAutoTopUpCard) return { kind: 'card' }
   return facts.canViewAutoTopUpMemberNotice
     ? { kind: 'memberBlock' }

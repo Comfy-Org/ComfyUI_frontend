@@ -2326,8 +2326,16 @@ describe('BillingTab', () => {
   })
 
   describe('credit balance for members', () => {
-    it('shows a member the note instead of the balance', () => {
-      arrange({ canViewWorkspaceUsage: false })
+    it('shows a member the note, a View usage link in the Credits header, and no auto top-up or handoff block', () => {
+      arrange({
+        canViewWorkspaceUsage: false,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
 
       const credits = screen.getByTestId('billing-credits-section')
       expect(
@@ -2336,8 +2344,45 @@ describe('BillingTab', () => {
         'Only workspace owners and workspace admins can see the credit balance.'
       )
       expect(
+        within(credits).getByRole('link', { name: 'View usage' })
+      ).toHaveAttribute(
+        'href',
+        expect.stringMatching(
+          /^https:\/\/platform\.test\/profile\/usage\?workspace=ws_1&correlation_id=.+$/
+        )
+      )
+      expect(
         within(credits).queryByTestId('billing-credits-card')
       ).not.toBeInTheDocument()
+      expect(
+        within(credits).queryByTestId('billing-auto-top-up-card')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).queryByTestId('billing-auto-top-up-member-card')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('billing-handoff')).not.toBeInTheDocument()
+    })
+
+    it('keeps the member balance card, auto top-up block, and usage handoff when the balance is visible', () => {
+      arrange({
+        canViewWorkspaceUsage: true,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(within(credits).getByTestId('billing-credits-card')).toBeVisible()
+      expect(
+        within(credits).queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        within(credits).getByTestId('billing-auto-top-up-member-card')
+      ).toBeVisible()
+      expect(screen.getByTestId('billing-handoff')).toBeVisible()
     })
 
     it('shows neither the balance nor the hidden note until the capability is known', () => {

@@ -80,10 +80,13 @@ describe('ProjectMembersField', () => {
     expect(emitted()['update:modelValue']).toBeUndefined()
   })
 
-  it('applies a pick and a role change when enabled', async () => {
+  it('applies an invite and a role change when enabled', async () => {
     const { emitted, user } = renderField(false)
 
     await user.click(screen.getByRole('button', { name: 'late pick' }))
+    await user.click(
+      screen.getByRole('button', { name: 'projects.members.invite' })
+    )
     await user.click(
       screen.getAllByRole('button', {
         name: 'late role projects.members.roleFor'

@@ -100,6 +100,11 @@ describe('deriveAutoTopUpSection', () => {
       kind: 'hidden'
     },
     {
+      case: 'a member whose balance is hidden',
+      facts: { ...member, canViewWorkspaceUsage: false },
+      kind: 'hidden'
+    },
+    {
       case: 'an owner with the flag off',
       facts: { ...owner, autoTopUpEnabled: false },
       kind: 'hidden'

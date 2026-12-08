@@ -1,12 +1,17 @@
 <template>
   <div class="flex flex-col gap-3">
-    <div class="flex items-center gap-2">
+    <div class="flex items-start gap-2">
       <SearchAutocomplete
         ref="search"
         v-model="query"
         class="min-w-0 flex-1"
+        anchor-class="h-auto min-h-10 flex-wrap gap-1"
         size="lg"
-        :placeholder="$t('projects.members.searchPlaceholder')"
+        :placeholder="
+          pendingMembers.length > 0
+            ? ''
+            : $t('projects.members.searchPlaceholder')
+        "
         :accessible-label="$t('projects.members.searchLabel')"
         :clear-label="$t('projects.members.clearSearch')"
         :suggestions="disabled ? [] : matches"
@@ -16,6 +21,23 @@
         :disabled
         @select="pick"
       >
+        <template #leading>
+          <div
+            v-if="pendingMembers.length > 0"
+            class="ml-7 flex flex-wrap items-center gap-1"
+          >
+            <Tag
+              v-for="member in pendingMembers"
+              :key="member.id"
+              :label="member.name"
+              removable
+              :remove-label="
+                $t('projects.members.remove', { name: member.name })
+              "
+              @remove="removePending(member.id)"
+            />
+          </div>
+        </template>
         <template #suggestion="{ suggestion }">
           <MemberIdentity :name="suggestion.name" :email="suggestion.email" />
         </template>
@@ -27,6 +49,14 @@
         :disabled
         @update:model-value="inviteRole = toRole($event, inviteRole)"
       />
+      <Button
+        variant="inverted"
+        size="lg"
+        :disabled="disabled || pendingMembers.length === 0"
+        @click="invitePending"
+      >
+        {{ $t('projects.members.invite') }}
+      </Button>
     </div>
     <div role="status" aria-live="polite">
       <p
@@ -88,6 +118,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import Tag from '@comfyorg/design-system/chip/Tag'
 import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutocomplete'
 import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 
@@ -117,6 +148,7 @@ const { t } = useI18n()
 const query = ref('')
 const search = useTemplateRef('search')
 const inviteRole = ref<ProjectRole>(DEFAULT_PROJECT_ROLE)
+const pendingIds = ref<string[]>([])
 
 const roleOptions = computed(() =>
   projectRoleOptions.map(({ key, value }) => ({
@@ -136,9 +168,19 @@ const addedMembers = computed(() =>
   })
 )
 
+const pendingMembers = computed(() =>
+  pendingIds.value.flatMap((id) => {
+    const candidate = byId.value.get(id)
+    return candidate ? [candidate] : []
+  })
+)
+
 const matches = computed(() => {
   const needle = query.value.trim().toLowerCase()
-  const taken = new Set(members.value.map((member) => member.user_id))
+  const taken = new Set([
+    ...members.value.map((member) => member.user_id),
+    ...pendingIds.value
+  ])
   return candidates.filter(
     ({ id, name, email }) =>
       !taken.has(id) &&
@@ -156,12 +198,29 @@ function toRole(
 
 function pick(candidate: { id: string }) {
   if (disabled) return
-  members.value = [
-    ...members.value,
-    { user_id: candidate.id, role: inviteRole.value }
-  ]
+  if (!pendingIds.value.includes(candidate.id)) {
+    pendingIds.value = [...pendingIds.value, candidate.id]
+  }
   query.value = ''
   search.value?.focus()
+}
+
+function removePending(id: string) {
+  if (disabled) return
+  pendingIds.value = pendingIds.value.filter((pendingId) => pendingId !== id)
+}
+
+function invitePending() {
+  if (disabled || pendingMembers.value.length === 0) return
+  const alreadyAdded = new Set(members.value.map((member) => member.user_id))
+  const toAdd = pendingMembers.value
+    .filter(({ id }) => !alreadyAdded.has(id))
+    .map(({ id }) => ({ user_id: id, role: inviteRole.value }))
+  if (toAdd.length > 0) {
+    members.value = [...members.value, ...toAdd]
+  }
+  pendingIds.value = []
+  query.value = ''
 }
 
 function setRole(id: string, value: string | number | undefined) {
