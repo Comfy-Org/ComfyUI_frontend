@@ -885,6 +885,9 @@ const PACKS: Requirement[] = [
     group: 'efficiency-nodes-comfyui',
     text: 'KSampler (Efficient) GIF preview',
     causes: ['NC-11'],
+    ticket: 'FRONT-5118',
+    punted:
+      'preview output is unreachable at upstream HEAD (AnimateDiff Script disabled since 81dc375)',
     tests: [
       t(
         'KSampler (Efficient) preview from an `executed` gifs output sits inside the node and follows a pan'
