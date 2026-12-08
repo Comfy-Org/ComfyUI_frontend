@@ -9,8 +9,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { drawSmartGuides } from './drawSmartGuides'
 import { activeGuides } from './smartGuidesState'
 
-const GAP_LABEL_FONT_SIZE = 10
-
 /** Draws the active smart guides on the LiteGraph canvas while it renders the nodes itself. */
 export function useLitegraphSmartGuides() {
   const canvasStore = useCanvasStore()
@@ -22,12 +20,15 @@ export function useLitegraphSmartGuides() {
 
     const { offset, scale } = canvas.ds
     ctx.save()
-    ctx.strokeStyle = ctx.fillStyle = color
-    ctx.font = `${GAP_LABEL_FONT_SIZE}px ${LiteGraph.NODE_FONT}`
-    drawSmartGuides(ctx, guides, ({ x, y }) => ({
-      x: (x + offset[0]) * scale,
-      y: (y + offset[1]) * scale
-    }))
+    drawSmartGuides(
+      ctx,
+      guides,
+      ({ x, y }) => ({
+        x: (x + offset[0]) * scale,
+        y: (y + offset[1]) * scale
+      }),
+      color
+    )
     ctx.restore()
   }
 

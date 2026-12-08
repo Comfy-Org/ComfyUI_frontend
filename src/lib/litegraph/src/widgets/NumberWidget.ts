@@ -1,9 +1,7 @@
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
-import {
-  evaluateInput,
-  formatNumericWidgetValue,
-  getWidgetStep
-} from '@/lib/litegraph/src/utils/widget'
+import { formatNumericWidgetValue } from '@/lib/litegraph/src/utils/numericWidget'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { evaluateInput, getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseSteppedWidget } from './BaseSteppedWidget'
 import type { WidgetEventOptions, WidgetValueOptions } from './BaseWidget'
@@ -14,10 +12,9 @@ export class NumberWidget
 {
   override get _displayValue() {
     if (this.computedDisabled) return ''
-    return formatNumericWidgetValue(
-      this.value,
-      this.options.precision !== undefined ? this.options.precision : 3
-    )
+    return formatNumericWidgetValue(this.value, this.options.precision, {
+      trimZeros: litegraph().trimNumericTrailingZeros
+    })
   }
 
   override canIncrement(): boolean {
