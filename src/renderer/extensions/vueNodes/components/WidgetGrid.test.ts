@@ -644,7 +644,9 @@ describe('WidgetGrid', () => {
     'shows $expected over the $part of a widget whose label is truncated',
     async ({ expected, hovered }) => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
-      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(1)
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1, 20)
+      )
       const processedWidgets = [
         {
           ...registeredRow(

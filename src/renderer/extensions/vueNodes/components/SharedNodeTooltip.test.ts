@@ -119,45 +119,45 @@ describe('SharedNodeTooltip', () => {
 
   it.for<{
     hover: string
-    scrollWidth: number
+    headingWidth: number
     topmostAtEnd: string | null
     expected: RegExp
   }>([
     {
       hover: 'value',
-      scrollWidth: 1,
+      headingWidth: 79.5,
       topmostAtEnd: null,
       expected: /^Full label Row tip$/
     },
     {
       hover: 'value',
-      scrollWidth: 0,
+      headingWidth: 80,
       topmostAtEnd: null,
       expected: /^Row tip$/
     },
     {
       hover: 'value',
-      scrollWidth: 0,
+      headingWidth: 80,
       topmostAtEnd: 'cover',
       expected: /^Full label Row tip$/
     },
     {
       hover: 'value',
-      scrollWidth: 0,
+      headingWidth: 80,
       topmostAtEnd: 'Full label',
       expected: /^Row tip$/
     },
     {
       hover: 'bare value',
-      scrollWidth: 1,
+      headingWidth: 79.5,
       topmostAtEnd: null,
       expected: /^Bare label$/
     }
   ])(
-    'shows $expected over $hover when the heading scrolls $scrollWidth under $topmostAtEnd',
-    async ({ hover, scrollWidth, topmostAtEnd, expected }) => {
-      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(
-        scrollWidth
+    'shows $expected over $hover when 80px of heading text sits in $headingWidth px under $topmostAtEnd',
+    async ({ hover, headingWidth, topmostAtEnd, expected }) => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, headingWidth, 20)
       )
       vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(10, 0, 80, 20)
@@ -177,16 +177,19 @@ describe('SharedNodeTooltip', () => {
   )
 
   it('drops the heading once the heading fits again', async () => {
-    const scrollWidth = vi
-      .spyOn(Element.prototype, 'scrollWidth', 'get')
-      .mockReturnValue(1)
+    vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(10, 0, 80, 20)
+    )
+    const headingRect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(10, 0, 40, 20))
     const { user } = renderHost()
 
     await user.hover(screen.getByText('value'))
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Full label Row tip')
     await user.unhover(screen.getByText('value'))
-    scrollWidth.mockReturnValue(0)
+    headingRect.mockReturnValue(new DOMRect(10, 0, 80, 20))
     await user.hover(screen.getByText('value'))
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
 

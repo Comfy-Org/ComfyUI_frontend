@@ -37,10 +37,10 @@ function isCoveredAt(heading: HTMLElement, x: number, y: number) {
 }
 
 function isHeadingHidden(heading: HTMLElement) {
-  if (heading.scrollWidth > heading.clientWidth) return true
   const text = document.createRange()
   text.selectNodeContents(heading)
-  const { left, right, top, bottom } = text.getBoundingClientRect()
+  const { left, right, top, bottom, width } = text.getBoundingClientRect()
+  if (width > heading.getBoundingClientRect().width) return true
   const y = (top + bottom) / 2
   return [left + 1, (left + right) / 2, right - 1].some((x) =>
     isCoveredAt(heading, x, y)
