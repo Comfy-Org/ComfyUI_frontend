@@ -1208,7 +1208,7 @@ function liveCanvasNodeCount(
   return useApp().rootGraphOrUndefined?.nodes.length ?? null
 }
 
-let emptiedByEditTabPath: string | null = null
+const emptiedByEditTabPaths = new Set<string>()
 
 function reportDispatchedSend(
   clientMessageId: string | undefined,
@@ -1220,8 +1220,8 @@ function reportDispatchedSend(
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
   const target = workflowId === null ? null : boundOrOpenWorkflowFor(workflowId)
-  const cleared = !!target && emptiedByEditTabPath === target.path
-  emptiedByEditTabPath = null
+  const cleared = !!target && emptiedByEditTabPaths.has(target.path)
+  emptiedByEditTabPaths.clear()
   useTelemetry()?.trackAgentMessageSent({
     ...metadata,
     workflow_id: workflowId,
@@ -1678,9 +1678,11 @@ useEventListener(
   'graphChanged',
   (event: CustomEvent<ComfyWorkflowJSON>) => {
     const count = event.detail.nodes?.length ?? 0
-    const path = workflowStore.activeWorkflow?.path ?? null
-    if (count === 0) emptiedByEditTabPath = path
-    else if (emptiedByEditTabPath === path) emptiedByEditTabPath = null
+    const path = workflowStore.activeWorkflow?.path
+    if (path !== undefined) {
+      if (count === 0) emptiedByEditTabPaths.add(path)
+      else emptiedByEditTabPaths.delete(path)
+    }
     if (isBoundWorkflowActive.value) boundCanvasNodeCount.value = count
   }
 )
