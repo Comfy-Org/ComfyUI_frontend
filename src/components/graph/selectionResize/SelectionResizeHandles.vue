@@ -23,7 +23,7 @@
         data-testid="selection-resize-handle-mark"
         :class="
           cn(
-            'absolute -translate-1/2 rounded-full bg-smoke-400 opacity-0 shadow-sm ring-1 ring-background transition-opacity group-hover:opacity-100',
+            'pointer-events-none absolute -translate-1/2 rounded-full bg-smoke-400 opacity-0 shadow-sm ring-1 ring-background transition-opacity group-hover:opacity-100',
             handle.markClass
           )
         "

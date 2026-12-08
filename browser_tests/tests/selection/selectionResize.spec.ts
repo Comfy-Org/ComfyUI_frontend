@@ -267,6 +267,44 @@ test.describe(
       }
     )
 
+    test('a drag from inside a selected node corner leaves the selection size alone when zoomed far out', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      await comfyPage.workflow.loadWorkflow('default', {
+        workflow: { extra: { ds: { scale: 0.75, offset: [40, 60] } } }
+      })
+      const handles = new SelectionResizeHandles(comfyPage.page)
+      const upperClip = await comfyPage.nodeOps.getNodeRefById(6)
+      const lowerClip = await comfyPage.nodeOps.getNodeRefById(7)
+      await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
+      await comfyPage.canvasOps.setScale(0.2)
+      await expect(handles.all).toHaveCount(8)
+      const before = {
+        upper: await upperClip.getBounding(),
+        lower: await lowerClip.getBounding()
+      }
+      const mark = await handles.markOf(handles.bottomRight).boundingBox()
+      if (!mark) throw new Error('corner mark should have layout')
+      const insideLowerClip = { x: mark.x + 1, y: mark.y + 1 }
+
+      await comfyMouse.dragAndDrop(insideLowerClip, {
+        x: insideLowerClip.x + 40,
+        y: insideLowerClip.y
+      })
+
+      await expect
+        .poll(
+          () => lowerClip.getBounding(),
+          'the drag acts on the node under the pointer'
+        )
+        .not.toEqual(before.lower)
+      expect(
+        (await upperClip.getBounding()).width,
+        'the selection is not resized'
+      ).toBe(before.upper.width)
+    })
+
     for (const { renderer, tag, nodeMenuItem } of [
       { renderer: 'classic', tag: [], nodeMenuItem: 'Properties Panel' },
       { renderer: 'Vue', tag: ['@vue-nodes'], nodeMenuItem: 'Rename' }
