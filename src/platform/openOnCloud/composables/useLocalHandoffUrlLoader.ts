@@ -17,7 +17,9 @@ import {
 } from '@/platform/openOnCloud/localHandoffProtocol'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useApp } from '@/scripts/appInstance'
+import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { takeDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF
@@ -31,10 +33,27 @@ function showMissingWorkflow() {
   })
 }
 
+async function openHandedOffWebAppRun(
+  filename: string,
+  prompt: ComfyApiWorkflow
+): Promise<void> {
+  try {
+    await useApp().loadApiJson(prompt, filename, { initiator: 'user' })
+  } catch (error) {
+    reportError(error, {
+      errorType: 'failure_loading_open_on_cloud_workflow',
+      surface: 'graph'
+    })
+    if (!isGraphLoadFailurePresented(error))
+      useToast().error(t('openOnCloud.handoffFailed'), { duration: NOTICE_MS })
+  }
+}
+
 async function openHandedOffWorkflow(
   filename: string,
   data: unknown
 ): Promise<void> {
+  if (useApp().isApiJson(data)) return openHandedOffWebAppRun(filename, data)
   const toast = useToast()
   const workflow = await validateComfyWorkflow(data)
   if (!workflow) {
