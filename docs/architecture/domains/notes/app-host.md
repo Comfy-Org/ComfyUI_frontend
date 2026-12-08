@@ -21,7 +21,7 @@ Constraints that code in the `app-host` domain must keep. Edit this file with th
 
 ## Router
 
-- Unknown paths redirect to root and the auth guard routes from there. The reported error message is static so all unmatched paths group into one issue; the path rides along as context, truncated because it is attacker-supplied, but not redacted, because routes are static literals and secrets travel in the excluded query string.
+- Unknown paths redirect to root and the auth guard routes from there. The reported error message is static so all unmatched paths group into one issue; the path rides along as context, truncated because it is attacker-supplied. It is not redacted, although an unmatched path can hold anything a user or link put there, including a credential: the specific path is the diagnostic, and both error providers already receive it in the page URL, which telemetry scrubs of query strings and credentials but not of path segments.
 - `getBasePath`: Desktop always routes from `/`, Cloud uses Vite's build-time `BASE_URL`, and a self-hosted web build uses `window.location.pathname` so it works behind a reverse-proxy subpath such as `http://mysite.com/ComfyUI/`.
 
 ## i18n

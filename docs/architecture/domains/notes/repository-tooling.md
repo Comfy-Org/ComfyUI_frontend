@@ -91,11 +91,11 @@ Constraints that code in the `repository-tooling` domain must keep. Edit this fi
 
 ## Third-party code provenance
 
-- Licence notices that a licence requires to travel with the code are not comments under the no-comments policy and stay in the files; before copying more third-party code, record its origin and licence here.
+- Licence notices that a licence requires to travel with the code are not comments under the no-comments policy and stay in the files; the MIT headers in `linkFixer.ts`, `async.ts` and `draggableList.ts` are `/*!` blocks so the bundler preserves them; before copying more third-party code, record its origin and licence here.
 - `TransitionCollapse.vue` is adapted from https://stackoverflow.com/a/71426342/22392721 under CC BY-SA, which requires attribution; the attribution must ship with the source and is exempt from comment removal.
 - `src/scripts/ui/draggableList.ts` is derived from TahaSh/drag-to-reorder under the MIT licence; its licence notice must remain in the file and is exempt from comment removal.
 - `src/utils/linkFixer.ts` is adapted from rgthree-comfy's `link_fixer.ts` (commit `b84f39c7c224de765de0b54c55b967329011819d`), MIT, copyright 2023 Regis Gaughan, III; its MIT notice stays at the top of the file.
-- `src/base/common/async.ts` (`runWhenGlobalIdle` and its `requestIdleCallback` fallback) is based on `async.ts` in microsoft/vscode (MIT).
+- `src/base/common/async.ts` (`runWhenGlobalIdle` and its `requestIdleCallback` fallback) is adapted from `async.ts` in microsoft/vscode, MIT, copyright 2015 - present Microsoft Corporation; its MIT notice stays at the top of the file.
 - `createUuidv4` in `src/utils/uuid.ts` uses the `getRandomValues` fallback from jed's UUID gist (gist 982883, comment 852670).
 - `src/components/node/NodePreview.vue` took its layout from ComfyUI-N-Sidebar `app/js/functions/sb_fn.js` (commit `7ae7da4a9761009fb6629bc04c683087a3e168db`).
 
