@@ -3,18 +3,15 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
-import { toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 test.describe(
   'ECS migration geometry interactions',
   { tag: ['@canvas', '@node', '@vue-nodes'] },
   () => {
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     test('slot dots track the node edge while resize is still active', async ({
       comfyPage
     }) => {
@@ -516,7 +513,8 @@ test.describe(
       ).toBe(renamedLabel)
       await comfyPage.canvasOps.moveMouseToEmptyArea()
       await comfyPage.nextFrame()
-      await expect(comfyPage.canvas).toHaveScreenshot(
+      await expectElementScreenshot(
+        comfyPage.canvas,
         'ecs-renamed-moved-wired-legacy.png'
       )
     })
@@ -845,6 +843,9 @@ test.describe(
         await expect
           .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
           .toEqual([toNodeId('7')])
+        const firstClickAt = await comfyPage.page.evaluate(() =>
+          performance.now()
+        )
         await comfyPage.page.evaluate(() => {
           window.app!.canvas.deselectAllNodes()
           window.app!.canvas.setDirty(true, true)
@@ -873,11 +874,10 @@ test.describe(
 
         await expect
           .poll(() =>
-            comfyPage.page.evaluate(() => {
-              const pointer = window.app!.canvas.pointer
-              if (!pointer.eLastDown) return true
-              return performance.now() - pointer.eLastDown.timeStamp > 300
-            })
+            comfyPage.page.evaluate(
+              (clickedAt) => performance.now() - clickedAt > 300,
+              firstClickAt
+            )
           )
           .toBe(true)
         await comfyPage.canvasOps.mouseClickAt(overlapPosition)
@@ -1014,10 +1014,12 @@ test.describe(
           await expect(sampler.title).toBeVisible()
           const seedLabel = sampler.root.getByText('seed', { exact: true })
           await expect(seedLabel).toBeVisible()
-          await expect(sampler.title).toHaveScreenshot(
+          await expectElementScreenshot(
+            sampler.title,
             `ecs-title-zoom-${zoom * 100}.png`
           )
-          await expect(seedLabel).toHaveScreenshot(
+          await expectElementScreenshot(
+            seedLabel,
             `ecs-seed-label-zoom-${zoom * 100}.png`
           )
         }
