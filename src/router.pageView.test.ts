@@ -1,8 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useTelemetry } from '@comfyorg/telemetry'
-import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
 import { createAppRouter } from '@/router'
 import { useUserStore } from '@/platform/localUsers/userStore'
 
@@ -14,11 +13,9 @@ vi.mock(import('@/platform/localUsers/UserSelectView.vue'), () => ({
 
 describe('router page views', () => {
   it('counts the first load and URL changes, not graph switches', async () => {
-    const trackPageView = vi.fn()
-    vi.mocked(useTelemetry).mockReturnValue(
-      fromPartial<TelemetryDispatcher>({ trackPageView })
-    )
+    const trackPageView = useTelemetry()?.trackPageView
     const router = await createAppRouter()
+    onTestFinished(() => router.options.history.destroy())
     vi.spyOn(useUserStore(), 'initialize').mockResolvedValue()
 
     await router.push('/#graph-a')

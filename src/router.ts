@@ -128,7 +128,6 @@ export async function createAppRouter(): Promise<Router> {
   })
 
   router.afterEach((to, from) => {
-    // The hash holds the open graph id, so switching graphs is not a page view.
     const [page] = to.fullPath.split('#')
     if (from !== START_LOCATION && page === from.fullPath.split('#')[0]) return
     trackPageView()
