@@ -129,8 +129,18 @@ describe('Connect to Open Inputs', () => {
   it('treats an array wildcard type like the string wildcard', () => {
     const graph = new LGraph()
     const any = createTestNode(graph, [], [['*']], 'Any Source')
-    createTestNode(graph, [['*']], [], 'Any Sink')
+    const loader = createTestNode(graph, [], ['VAE'], 'Load VAE')
+    const anySink = createTestNode(graph, [['VAE', '*']], [], 'Any Sink')
+    const encode = createTestNode(graph, ['VAE'], [], 'Encode')
 
     expect(openInputsOption(graph, any)).toBeUndefined()
+    openInputsOption(graph, loader)?.action?.()
+    expect({
+      anySink: feeds(graph, anySink, 0),
+      encode: feeds(graph, encode, 0)
+    }).toEqual({
+      anySink: undefined,
+      encode: { from: loader.id, getter: undefined }
+    })
   })
 })
