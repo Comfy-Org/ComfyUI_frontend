@@ -227,6 +227,18 @@ describe('verified icon', () => {
       badge: en.manager.status.active
     },
     {
+      name: 'an uninstalled Active version requires a newer ComfyUI than the running backend',
+      packStatus: 'NodeStatusActive',
+      installed: {},
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive',
+        supported_comfyui_version: '>=99.0.0'
+      }),
+      badge: en.manager.status.active
+    },
+    {
       name: 'the installed version needs a newer frontend and no conflict analysis ran since the install',
       packStatus: 'NodeStatusActive',
       installed: { 'test-pack': '1.0.0' },
