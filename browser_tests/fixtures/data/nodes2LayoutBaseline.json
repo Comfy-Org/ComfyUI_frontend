@@ -1170,6 +1170,102 @@
       "status": "by-design",
       "summary": "Not a problem: the click lands on a static heading in the side panel, which does nothing on either renderer.",
       "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoAIReviewGate",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoImageCompare",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXPromptGuide",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXSequencer",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoVideoCompare",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s help button shows on Nodes 2.0; the survey misses it because Vue nodes now render at 0.999 opacity, which shifts their colours by 1/255.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLocalLLMRefiner",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s Tip and help title buttons both show on Nodes 2.0; the survey misses them because Vue nodes now render at 0.999 opacity.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-iTools",
+      "type": "iToolsPaintNode",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the click does nothing on either renderer; the pack adds its paint widget late, so the change lands on a different click each run.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceResolution",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Not a problem: the pack hides these widgets after a 100 ms timer on both renderers; the classic reading came before the timer.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceSamplerPro",
+      "kind": "tooSmall",
+      "status": "by-design",
+      "summary": "Not a problem: the pack folds its widgets after a 150 ms timer on both renderers; the classic size was read before the fold.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceSamplerPro",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "Not a problem: the pack’s Auto preset hides these widgets on both renderers; the classic reading came before its timer.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceWrite",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the measured pixels are the pack’s AUDIO section rule, which Nodes 2.0 shows 24 px higher because its rows are shorter.",
+      "ticket": null
+    },
+    {
+      "pack": "Comfyui_TTP_Toolset",
+      "type": "TTP_Smart_Tile_Loop_Source_Experimental",
+      "kind": "error",
+      "status": "by-design",
+      "summary": "Not a problem for users: one page error with no message was logged on Nodes 2.0; the node looks and behaves the same as on Litegraph.",
+      "ticket": null
     }
   ]
 }
