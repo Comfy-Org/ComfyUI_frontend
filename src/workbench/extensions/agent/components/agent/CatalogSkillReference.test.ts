@@ -11,7 +11,7 @@ import CatalogSkillReference from './CatalogSkillReference.vue'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
