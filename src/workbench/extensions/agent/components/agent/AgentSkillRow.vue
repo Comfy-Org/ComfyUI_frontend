@@ -7,7 +7,6 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
 
 import type { SkillPack } from '@/platform/skills/types'
-import { packByteSize } from '@/platform/skills/types'
 
 const {
   pack,
@@ -31,10 +30,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const descriptionId = useId()
-
-const sizeLabel = computed(() =>
-  t('agent.skillSize', { bytes: packByteSize(pack) })
-)
 
 const menuItems = computed<MenuItem[]>(() => [
   {
@@ -84,11 +79,8 @@ const menuItems = computed<MenuItem[]>(() => [
       >
         {{ pack.description }}
       </span>
-      <span class="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>{{ sizeLabel }}</span>
-        <span v-if="hasDraft" class="font-medium text-foreground">
-          {{ t('agent.skillDraftChanges') }}
-        </span>
+      <span v-if="hasDraft" class="text-xs font-medium text-foreground">
+        {{ t('agent.skillDraftChanges') }}
       </span>
     </Button>
     <i

@@ -70,7 +70,7 @@ describe('AgentSkillList', () => {
     vi.mocked(listSkillPacks).mockResolvedValue([])
   })
 
-  it('shows each skill with its description and size, in the store order', async () => {
+  it('shows each skill with its description and no byte size, in the store order', async () => {
     seedCatalog([LANDSCAPE, PORTRAIT])
     vi.mocked(listSkillPacks).mockResolvedValue([LANDSCAPE, PORTRAIT])
     mount()
@@ -80,9 +80,10 @@ describe('AgentSkillList', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent(/^landscape/)
     expect(within(rows[0]).getByText('Compose a landscape')).toBeVisible()
+    expect(within(rows[0]).queryByText(/\bbytes\b/i)).toBeNull()
     expect(rows[1]).toHaveTextContent(/^portrait/)
     expect(within(rows[1]).getByText('Compose a portrait')).toBeVisible()
-    expect(within(rows[1]).getByText('28 bytes')).toBeVisible()
+    expect(within(rows[1]).queryByText(/\bbytes\b/i)).toBeNull()
   })
 
   it('says it is loading, never that there are no skills, until the first listing arrives', async () => {

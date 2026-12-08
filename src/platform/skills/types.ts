@@ -27,11 +27,3 @@ export function utf8ByteLength(value: string): number {
 export function codePointLength(value: string): number {
   return Array.from(value).length
 }
-
-/** Description + body, the unit the per-user total-bytes budget is counted in. */
-export function packByteSize(pack: {
-  description: string
-  body: string
-}): number {
-  return utf8ByteLength(pack.description) + utf8ByteLength(pack.body)
-}
