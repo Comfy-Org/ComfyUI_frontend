@@ -943,7 +943,11 @@ describe('Store-driven serialization parity', () => {
       {
         surface: 'graph',
         errorType: 'graph_serialization_state_mismatch',
-        tags: { outcome: 'degraded' },
+        sentryMode: 'once_per_page',
+        tags: {
+          outcome: 'degraded',
+          mismatch_kind: 'stored_without_live_adapter'
+        },
         context: {
           graphId: graph.id,
           rootGraphId: rootGraph.id,

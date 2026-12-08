@@ -7,6 +7,7 @@
     :max-topup-cents="balance?.maxTopupCents"
     :suggested-topup-cents="balance?.suggestedTopupAmountCents"
     :negative-balance-credits="negativeBalanceCredits"
+    :quote-scope="`${workspaceIdentity.workspaceTransitionGeneration}:${workspaceIdentity.activeWorkspaceId}`"
     :pending-topup="pendingTopup"
     :plan-line="planLine"
     :auto-top-up="autoTopUpChoice.offer.value"
@@ -87,7 +88,7 @@ import {
 import { buildSupportUrl } from '@/platform/support/config'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { isInsufficientCredits = false, source } = defineProps<{
@@ -150,7 +151,8 @@ function trackTopupStarted(amountCents: number): void {
     stage: 'started',
     outcome: 'pending',
     payment_intent_source: source,
-    amount_cents: amountCents
+    amount_cents: amountCents,
+    plan_line: planLine.value ?? 'none'
   })
   if (checkoutReached) return
   const journey = activeOwnedJourney()
@@ -312,7 +314,10 @@ const ports: AddCreditsPorts = {
     const quoted = await quoteTopup(amountCents, signal)
     if (quoted === null) return { status: 'error' }
     quotedPayment = { amountCents, configured: quoted.paymentConfigured }
-    return { status: 'ok', credits: quoted.credits }
+    const { credits, balanceAfter } = quoted
+    return balanceAfter === undefined
+      ? { status: 'ok', credits }
+      : { status: 'ok', credits, balanceAfter }
   },
   get activatesAutoTopUp() {
     return autoTopUpChoice.activatesAtCheckout()

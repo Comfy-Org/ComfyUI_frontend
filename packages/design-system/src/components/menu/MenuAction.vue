@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, toValue } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip.vue'
 import { whileMouseDown } from './mouseDownUtil'
 
 import { menuItemClass } from './menuStyles'
@@ -89,7 +89,7 @@ function select(event: Event) {
       :is="
         item.checked === undefined ? DropdownMenuItem : DropdownMenuCheckboxItem
       "
-      :aria-label="toValue(item.label)"
+      :aria-label="toValue(item.ariaLabel) ?? toValue(item.label)"
       :aria-description="toValue(item.description)"
       :disabled="unfocusable"
       :as-child="focusableDisabled"

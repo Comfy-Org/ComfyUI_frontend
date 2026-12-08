@@ -46,7 +46,7 @@ type TourStartState =
       phase: 'writingRenderer'
       ownership: symbol
       restoreRenderer: boolean
-      write: Promise<void>
+      write: Promise<unknown>
     }
   | {
       phase: 'previewing'

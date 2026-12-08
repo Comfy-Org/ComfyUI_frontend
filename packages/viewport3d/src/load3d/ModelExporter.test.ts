@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { downloadBlob } from './downloadBlob'
 import { ModelExporter } from './ModelExporter'
+import { withFullResolutionTextures } from './previewTextures'
 
 const { gltfParseMock, objParseMock, stlParseMock, fbxParseAsyncMock } =
   vi.hoisted(() => ({
@@ -16,6 +17,8 @@ const { gltfParseMock, objParseMock, stlParseMock, fbxParseAsyncMock } =
 vi.mock(import('./downloadBlob'), () => ({
   downloadBlob: vi.fn()
 }))
+
+vi.mock(import('./previewTextures'), { spy: true })
 
 vi.mock(import('three/examples/jsm/exporters/GLTFExporter'), () => ({
   GLTFExporter: fromAny(
@@ -278,6 +281,53 @@ describe('ModelExporter', () => {
       const settled = Promise.allSettled([promise])
       await vi.runAllTimersAsync()
       expect(await settled).toMatchObject([rejectedWith('stl fail')])
+    })
+  })
+
+  describe('texture resolution', () => {
+    it.for([
+      {
+        format: 'glb',
+        run: (model: THREE.Object3D) => ModelExporter.exportGLB(model)
+      },
+      {
+        format: 'fbx',
+        run: (model: THREE.Object3D) => ModelExporter.exportFBX(model)
+      }
+    ])(
+      'serializes a converted $format with full resolution textures',
+      async ({ run }) => {
+        gltfParseMock.mockImplementation(
+          (_model: unknown, onDone: (gltf: ArrayBuffer) => void) =>
+            onDone(new ArrayBuffer(8))
+        )
+        fbxParseAsyncMock.mockResolvedValue(new Uint8Array([1]))
+        vi.mocked(withFullResolutionTextures).mockClear()
+        const model = new THREE.Object3D()
+
+        const promise = run(model)
+        await vi.runAllTimersAsync()
+        await promise
+
+        expect(withFullResolutionTextures).toHaveBeenCalledWith(
+          model,
+          expect.any(Function)
+        )
+      }
+    )
+
+    it('downloads a matching source file without decoding textures', async () => {
+      vi.mocked(fetch).mockImplementation(async () => new Response('x'))
+      vi.mocked(withFullResolutionTextures).mockClear()
+
+      await ModelExporter.exportGLB(
+        new THREE.Object3D(),
+        'out.glb',
+        'http://example.com/api/view?filename=src.glb'
+      )
+
+      expect(withFullResolutionTextures).not.toHaveBeenCalled()
+      vi.unstubAllGlobals()
     })
   })
 

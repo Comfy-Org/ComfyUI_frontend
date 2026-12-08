@@ -93,8 +93,37 @@
             :hide-bookmark-icon="selectedCategory === RootCategory.Favorites"
           />
         </div>
+        <template v-if="agentQuery">
+          <p
+            v-if="displayedResults.length === 0"
+            class="px-4 py-2 text-xs text-muted-foreground"
+          >
+            {{ $t('nodeSearch.noMatch', { query: agentQuery }) }}
+          </p>
+          <div v-else aria-hidden="true" class="px-4 py-2">
+            <ContentDivider :width="1" />
+          </div>
+          <div
+            :id="`result-item-${agentOptionIndex}`"
+            role="option"
+            data-testid="agent-option"
+            :tabindex="agentOptionIndex === selectedIndex ? 0 : -1"
+            :aria-selected="agentOptionIndex === selectedIndex"
+            :class="
+              cn(
+                'flex h-14 cursor-pointer items-center rounded-lg px-4 outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                agentOptionIndex === selectedIndex && 'bg-secondary'
+              )
+            "
+            @click="emit('askAgent', agentQuery)"
+            @keydown.up.prevent="navigateResults(-1, true)"
+            @keydown.enter.prevent="selectCurrentResult"
+          >
+            <NodeSearchAgentOption />
+          </div>
+        </template>
         <div
-          v-if="displayedResults.length === 0"
+          v-else-if="displayedResults.length === 0"
           data-testid="no-results"
           class="px-4 py-8 text-center text-muted-foreground"
         >
@@ -110,6 +139,8 @@ import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
+import NodeSearchAgentOption from '@/components/searchbox/v2/NodeSearchAgentOption.vue'
 import NodeSearchFilterBar from '@/components/searchbox/v2/NodeSearchFilterBar.vue'
 import NodeSearchCategorySidebar, {
   DEFAULT_CATEGORY
@@ -119,6 +150,7 @@ import NodeSearchListItem from '@/components/searchbox/v2/NodeSearchListItem.vue
 import { RootCategory } from '@/components/searchbox/v2/rootCategories'
 import type { RootCategoryId } from '@/components/searchbox/v2/rootCategories'
 import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -148,6 +180,7 @@ const emit = defineEmits<{
   addFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
   removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
   hoverNode: [nodeDef: ComfyNodeDefImpl | null]
+  askAgent: [query: string]
 }>()
 
 const { t } = useI18n()
@@ -332,6 +365,15 @@ const displayedResults = computed<ComfyNodeDefImpl[]>(() => {
   return getCategoryResults(source, category)
 })
 
+const askAgentPort = useAskAgentPort()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+)
+const agentOptionIndex = computed(() => displayedResults.value.length)
+const optionCount = computed(
+  () => displayedResults.value.length + (agentQuery.value ? 1 : 0)
+)
+
 const hoveredNodeDef = computed(
   () => displayedResults.value[selectedIndex.value] ?? null
 )
@@ -360,7 +402,7 @@ function onPointerMove(event: PointerEvent) {
 
 function navigateResults(direction: number, focusItem = false) {
   const newIndex = selectedIndex.value + direction
-  if (newIndex >= 0 && newIndex < displayedResults.value.length) {
+  if (newIndex >= 0 && newIndex < optionCount.value) {
     selectedIndex.value = newIndex
     nextTick(() => {
       const el = dialogRef.value?.querySelector(
@@ -375,5 +417,7 @@ function navigateResults(direction: number, focusItem = false) {
 function selectCurrentResult() {
   const node = displayedResults.value[selectedIndex.value]
   if (node) emit('addNode', node)
+  else if (agentQuery.value && selectedIndex.value === agentOptionIndex.value)
+    emit('askAgent', agentQuery.value)
 }
 </script>

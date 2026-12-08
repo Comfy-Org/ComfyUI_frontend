@@ -475,16 +475,20 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       // isNodeTooSmall / isNodeInViewport matches in the repo are stale
       // comments in this file. The helper sent wheel events over an overlay,
       // leaving the workflow's 0.5 scale unchanged; the old <0.02 assertion
-      // was also below the real ds.min_scale clamp (0.1). This kept the perf
+      // was also below the then ds.min_scale clamp (0.1). This kept the perf
       // job red and the baseline pipeline dead (issue #15545).
       //
       // Until renderer-owned LOD lands (PR #15031 replaces Vue widget DOM
       // below the readable-font threshold, reachable at production zoom),
       // this measures the honest current behavior: frame cost at maximum
       // supported zoom-out with all Vue node DOM still mounted.
-      // Zoom out to the ds.min_scale clamp (0.1) before measuring so the
-      // metric captures only idle frames at minimum scale, not zoom
-      // input/render cost.
+      // Zoom out to a 0.1 clamp before measuring so the metric captures only
+      // idle frames at minimum scale, not zoom input/render cost. #24525
+      // lowered the production floor to 0.01; pin 0.1 here so this metric
+      // stays comparable with its baseline history.
+      await comfyPage.page.evaluate(() => {
+        window.app!.canvas.ds.min_scale = 0.1
+      })
       const box = await comfyPage.canvas.boundingBox()
       if (!box) throw new Error('Canvas bounding box not available')
       await comfyPage.page.mouse.move(

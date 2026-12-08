@@ -12,7 +12,7 @@ import {
 
 import { i18n, loadLocale } from '@/i18n'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { PromptFailureResponse } from '@comfyorg/api-client/types'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
@@ -234,6 +234,35 @@ describe('legacy error dialog catalog', () => {
       'SAM3_Detect (#9) is missing a required input: mask'
     )
     expect(dialog).not.toHaveTextContent('return_type_mismatch details')
+  })
+
+  it('explains node input failures a cloud validation error sends as structured node_errors', () => {
+    useDialogService().showExecutionErrorDialog({
+      exception_type: 'ValidationError',
+      node_type: 'SAM3_Detect',
+      node_id: '9',
+      exception_message:
+        'Prompt outputs failed validation. node 9 (SAM3_Detect): mask — required_input_missing: Required input is missing (mask).',
+      node_errors: {
+        '9': {
+          class_type: 'SAM3_Detect',
+          dependent_outputs: ['12'],
+          errors: [
+            {
+              type: 'required_input_missing',
+              message: 'Required input is missing',
+              details: 'mask',
+              extra_info: { input_name: 'mask' }
+            }
+          ]
+        }
+      }
+    })
+    renderOpenedDialog()
+
+    expect(screen.getByTestId('error-dialog')).toHaveTextContent(
+      'SAM3_Detect (#9) is missing a required input: mask'
+    )
   })
 
   it('preserves original errors in reports and issue searches', async () => {
@@ -491,10 +520,12 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
     reason: string,
     { billingNewUxEnabled, isCloud }: Record<string, boolean>
   ) {
-    remoteConfig.value = { billing_new_ux_enabled: billingNewUxEnabled }
+    useRemoteConfigStore().acceptConfig(
+      { billing_new_ux_enabled: billingNewUxEnabled },
+      false
+    )
     distribution.isCloud = isCloud
     onTestFinished(() => {
-      remoteConfig.value = {}
       distribution.isCloud = false
     })
     useDialogService().showErrorDialog(
@@ -530,6 +561,57 @@ describe('legacy error dialog for a run Cloud refused with a served reason', () 
       expect(screen.getByText(CLOUD_MESSAGE)).toBeVisible()
     }
   )
+
+  function openBudgetCapRefusal(workspaceBudgetsHardCapsEnabled: boolean) {
+    useRemoteConfigStore().acceptConfig(
+      {
+        billing_new_ux_enabled: true,
+        workspace_budgets_hard_caps_enabled: workspaceBudgetsHardCapsEnabled
+      },
+      false
+    )
+    distribution.isCloud = true
+    onTestFinished(() => {
+      distribution.isCloud = false
+    })
+    useDialogService().showErrorDialog(
+      new PromptExecutionError({
+        error_type: 'budget_exceeded',
+        denied_reason: 'workspace_cap_exceeded',
+        error: {
+          type: 'PAYMENT_REQUIRED',
+          message: CLOUD_MESSAGE,
+          reason: 'budget_exceeded'
+        },
+        budget: { scope_kind: 'workspace', resets_at: '2026-12-15T12:00:00Z' },
+        node_errors: {}
+      }),
+      { title: 'Prompt Execution Error' }
+    )
+    renderOpenedDialog()
+  }
+
+  it('names the hard cap and its reset date from the full refusal', () => {
+    openBudgetCapRefusal(true)
+
+    expect(
+      screen.getByRole('heading', { name: "Your workflow didn't run" })
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        /This workspace has used its budget for this month\. You can run again on Dec 15/
+      )
+    ).toBeVisible()
+  })
+
+  it('keeps the message Cloud sent for a hard cap with the hard-caps flag off', () => {
+    openBudgetCapRefusal(false)
+
+    expect(
+      screen.getByRole('heading', { name: 'Prompt Execution Error' })
+    ).toBeVisible()
+    expect(screen.getByText(CLOUD_MESSAGE)).toBeVisible()
+  })
 
   it('keeps the message the backend sent off Cloud', () => {
     openRefusal('manual_block', { billingNewUxEnabled: true, isCloud: false })

@@ -4,7 +4,8 @@
   generic="TNode extends SubgraphInputNode | SubgraphOutputNode"
 >
 import { computedWithControl, useEventListener } from '@vueuse/core'
-import { computed, useTemplateRef } from 'vue'
+import { partition } from 'es-toolkit'
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
@@ -16,6 +17,11 @@ import type {
 import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
+import {
+  isSubgraphInput,
+  reorderSubgraphInputs,
+  reorderSubgraphOutputs
+} from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
@@ -30,6 +36,9 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 import SubgraphInputValue from './SubgraphInputValue.vue'
 import { useSubgraphIoLayout } from './useSubgraphIoLayout'
+import { useSubgraphIoReorder } from './useSubgraphIoReorder'
+
+type Port = TNode['allSlots'][number]
 
 const { ioNode } = defineProps<{ ioNode: TNode }>()
 
@@ -58,6 +67,9 @@ useEventListener(
     'output-added',
     'removing-output',
     'renaming-output',
+    'outputs-reordered',
+    'widget-promoted',
+    'widget-demoted',
     'configured'
   ],
   slots.trigger
@@ -114,12 +126,13 @@ function sourceTitleOf(source: EditableInputValueSource | undefined) {
     : t('subgraphInputValues.locateSource')
 }
 
-function portFieldsOf(port: TNode['allSlots'][number]) {
+function portFieldsOf(port: Port) {
   const { direction } = side.value
   const isAddPort = port === ioNode.emptySlot
   return {
     port,
     isAddPort,
+    reorderable: !isAddPort && !canvasStore.isReadOnly,
     portTestId: isAddPort
       ? `subgraph-add-${direction}`
       : `subgraph-${direction}-port`,
@@ -145,15 +158,49 @@ function sourceFieldsOf(
   }
 }
 
+const sections = computed(() => {
+  const ports: Port[] = [...slots.value]
+  const [addPort, interfacePorts] = partition(
+    ports,
+    (port) => port === ioNode.emptySlot
+  )
+  const groups = [
+    ...partition(
+      interfacePorts,
+      (port) =>
+        !isSubgraphInput(port) || port.getConnectedWidgets().length === 0
+    ),
+    addPort
+  ]
+  return groups.map((group, index) => {
+    const first = groups
+      .slice(0, index)
+      .reduce((count, earlier) => count + earlier.length, 0)
+    return { ports: group, first, last: first + group.length - 1 }
+  })
+})
+
 const rows = computed(() => {
   const editedWidgets = new Set<WidgetId>()
-  return slots.value.map((port) => ({
-    ...portFieldsOf(port),
-    ...sourceFieldsOf(
-      isInputNode.value ? sources.value.get(port.name) : undefined,
-      editedWidgets
-    )
-  }))
+  const ports: Port[] = [...slots.value]
+  return sections.value.flatMap(({ ports: group, first, last }, sectionIndex) =>
+    group.map((port, index) => ({
+      labelCorners:
+        sectionIndex === 0
+          ? cn(
+              index === 0 && 'rounded-t-(--node-widget-radius)',
+              index === group.length - 1 && 'rounded-b-(--node-widget-radius)'
+            )
+          : 'rounded-(--node-widget-radius)',
+      section: { first, last },
+      slotIndex: ports.indexOf(port),
+      ...portFieldsOf(port),
+      ...sourceFieldsOf(
+        isInputNode.value ? sources.value.get(port.name) : undefined,
+        editedWidgets
+      )
+    }))
+  )
 })
 const hint = computed(() =>
   isInputNode.value && !navigationStore.currentHost
@@ -177,17 +224,69 @@ const linkDragSource = computed(() =>
     ? canvasStore.canvas?.linkConnector.renderLinks[0]?.fromSlot
     : undefined
 )
-function isDimmed(port: TNode['allSlots'][number]) {
+function isDimmed(port: Port) {
   const from = linkDragSource.value
   return !!from && !port.isValidTarget(from)
 }
 
 const panel = useTemplateRef('panel')
-const { style, startResize } = useSubgraphIoLayout(
+const { style, startResize, resizeHeight } = useSubgraphIoLayout(
   () => ioNode,
   panel,
   () => slots.value
 )
+
+function reorder(from: number, to: number) {
+  if (canvasStore.isReadOnly) return
+  const order = rows.value
+    .filter(({ isAddPort }) => !isAddPort)
+    .map(({ slotIndex }) => slotIndex)
+  order.splice(to, 0, ...order.splice(from, 1))
+  const applied = isInputNode.value
+    ? reorderSubgraphInputs(ioNode.subgraph, order)
+    : reorderSubgraphOutputs(ioNode.subgraph, order)
+  if (applied) captureEdits()
+}
+
+const { draggingIndex, rowStyle, startDrag, stepWithKeyboard, cancelDrag } =
+  useSubgraphIoReorder(
+    () =>
+      [
+        ...(panel.value?.querySelectorAll<HTMLElement>(
+          '[data-subgraph-port]'
+        ) ?? [])
+      ].slice(0, ioNode.slots.length),
+    panel,
+    (index) => rows.value[index].section,
+    reorder
+  )
+
+watch(
+  () =>
+    rows.value
+      .map(({ port, section }) => `${port.id}:${section.first}:${section.last}`)
+      .join(),
+  cancelDrag
+)
+
+function isDragged(index: number) {
+  return draggingIndex.value === index || undefined
+}
+
+function dragRowClass(index: number) {
+  if (draggingIndex.value === undefined) return undefined
+  return draggingIndex.value === index
+    ? 'z-1 rounded-(--node-widget-radius) bg-node shadow-lg'
+    : 'transition-transform duration-150'
+}
+
+async function stepHandle(event: KeyboardEvent, index: number, id: string) {
+  if (!stepWithKeyboard(event, index)) return
+  await nextTick()
+  panel.value
+    ?.querySelector<HTMLElement>(`[data-reorder-handle="${CSS.escape(id)}"]`)
+    ?.focus()
+}
 
 function stopUnmodifiedKeys(event: KeyboardEvent) {
   if (
@@ -214,6 +313,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
   <div
     ref="panel"
     :data-testid="side.testId"
+    data-subgraph-io-panel
     :inert="canvasStore.isPickingNodes"
     role="group"
     :aria-label="title"
@@ -235,25 +335,27 @@ function forwardUnlessOnButton(event: PointerEvent) {
   >
     <div
       data-testid="subgraph-input-body"
-      class="flex min-h-0 flex-1 flex-col gap-(--node-widget-gap) py-2"
+      class="flex min-h-0 flex-1 flex-col py-5"
       @contextmenu.prevent
       @focusout="captureEdits"
     >
       <div
-        v-for="row in rows"
+        v-for="(row, index) in rows"
         :key="row.port.id"
-        data-subgraph-port
+        :data-subgraph-port="row.slotIndex"
         :class="
           cn(
             'relative flex min-w-0 items-center has-data-expands:min-h-0 has-data-expands:flex-1',
-            side.row
+            side.row,
+            dragRowClass(index)
           )
         "
+        :style="rowStyle(index)"
       >
         <button
           v-if="row.upstream"
           type="button"
-          class="absolute top-1/2 right-full mr-0.5 flex -translate-y-1/2 cursor-pointer items-center gap-1 rounded-sm border-none bg-transparent px-1 py-0.5 text-2xs whitespace-nowrap text-muted-foreground hover:text-foreground"
+          class="absolute top-1/2 right-full mr-0.5 flex -translate-y-1/2 cursor-pointer items-center gap-1 rounded-sm border-none bg-transparent px-1 text-2xs whitespace-nowrap text-muted-foreground hover:text-foreground"
           :title="row.sourceTitle"
           :aria-label="t('subgraphInputValues.locateSource')"
           @click="locate(row.upstream)"
@@ -267,19 +369,38 @@ function forwardUnlessOnButton(event: PointerEvent) {
           <i
             v-if="row.shared"
             role="img"
-            class="icon-[lucide--link] size-3"
+            class="icon-[lucide--link] size-2"
             :aria-label="t('subgraphInputValues.sharedSource')"
           />
         </button>
+        <button
+          v-if="row.reorderable"
+          type="button"
+          :data-reorder-handle="row.port.id"
+          :data-dragging="isDragged(index)"
+          :aria-label="
+            t('subgraphInputValues.reorderPort', { name: row.portLabel })
+          "
+          :title="t('subgraphInputValues.reorderHint')"
+          class="flex h-5 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:text-foreground data-dragging:cursor-grabbing data-dragging:text-foreground"
+          @pointerdown="startDrag($event, index)"
+          @keydown="stepHandle($event, index, row.port.id)"
+        >
+          <i aria-hidden="true" class="icon-[lucide--grip-vertical] size-3.5" />
+        </button>
         <div
-          class="flex min-h-0 min-w-0 flex-1 flex-col self-stretch"
+          class="flex min-h-0 min-w-0 flex-1 flex-col self-stretch has-[.lg-node-widgets]:py-0.5"
           :inert="canvasStore.isReadOnly"
         >
           <SubgraphInputValue
             v-if="!row.isAddPort"
+            :class="row.labelCorners"
             :source="row.editable"
             :label="row.port.displayName"
             :status="row.status"
+            :resizable="!canvasStore.isReadOnly && !ioNode.pinned"
+            @resize="resizeHeight"
+            @commit="captureEdits"
           />
         </div>
         <div
@@ -287,7 +408,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
           :aria-label="row.portLabel"
           :class="
             cn(
-              'lg-slot flex h-(--node-widget-height) w-0 shrink-0 cursor-crosshair items-center justify-center',
+              'lg-slot flex h-5 w-0 shrink-0 cursor-crosshair items-center justify-center',
               isDimmed(row.port) && 'opacity-40'
             )
           "
