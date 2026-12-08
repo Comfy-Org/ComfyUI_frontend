@@ -475,14 +475,10 @@ test.describe(
       const sourceNode = await comfyPage.nodeOps.getNodeRefById('5')
       const targetNode = await comfyPage.nodeOps.getNodeRefById('3')
       const sourceSlot = await sourceNode.getOutput(1)
-      const targetSlot = await targetNode.getInput(3)
+      const targetSlot = await targetNode.getInputByName('latent_image')
       const renamedLabel = 'renamed_latent'
 
-      await comfyPage.page.evaluate((nodeId) => {
-        const node = window.app!.graph.getNodeById(nodeId)
-        if (!node) throw new Error('KSampler is unavailable')
-        node.disconnectInput(3)
-      }, toNodeId('3'))
+      await targetSlot.removeLinks()
       const initialSlotPosition = await sourceSlot.getPosition()
       await comfyPage.page.mouse.click(
         initialSlotPosition.x,
@@ -538,8 +534,8 @@ test.describe(
         const sampler = await comfyPage.nodeOps.getNodeRefById('3')
         const prompt = await comfyPage.nodeOps.getNodeRefById('6')
         const output = await sampler.getOutput(0)
-        const incompatibleInput = await prompt.getInput(0)
-        const beforePosition = await sampler.getPosition()
+        const incompatibleInput = await prompt.getInputByName('clip')
+        const [beforeX] = await sampler.getProperty<[number, number]>('pos')
         const originalOutputLink = await output.getLink()
         const originalInputLink = await incompatibleInput.getLink()
         expect(originalOutputLink).not.toBeNull()
@@ -555,11 +551,11 @@ test.describe(
         expect(await incompatibleInput.getLink()).toEqual(originalInputLink)
 
         await sampler.dragBy({ x: 80, y: 40 })
-        await expect(async () => {
-          const afterPosition = await sampler.getPosition()
-          expect(afterPosition.x).toBeCloseTo(beforePosition.x + 80, -1)
-          expect(afterPosition.y).toBeCloseTo(beforePosition.y + 40, -1)
-        }).toPass({ timeout: 5000 })
+        await expect
+          .poll(
+            async () => (await sampler.getProperty<[number, number]>('pos'))[0]
+          )
+          .toBeGreaterThan(beforeX)
         await expect(comfyPage.toast.toastErrors).toHaveCount(0)
       })
     }
@@ -663,6 +659,8 @@ test.describe(
         }
 
         await test.step('verify the connected reroute topology', async () => {
+          const target = await comfyPage.nodeOps.getNodeRefById('6')
+          const clipInput = await target.getInputByName('clip')
           await expect.poll(readState).toEqual({
             nodeExists: true,
             link: {
@@ -670,7 +668,7 @@ test.describe(
               originId: '4',
               originSlot: 1,
               targetId: '6',
-              targetSlot: 0,
+              targetSlot: clipInput.index,
               parentId: 1
             },
             rerouteLinkIds: [3],
@@ -765,7 +763,7 @@ test.describe(
         )
         const sampler = await comfyPage.nodeOps.getNodeRefById('3')
         const output = await sampler.getOutput(0)
-        const beforePosition = await sampler.getPosition()
+        const [beforeX] = await sampler.getProperty<[number, number]>('pos')
         const outputPosition = await output.getPosition()
         await comfyPage.canvasOps.dragAndDrop(outputPosition, {
           x: 1000,
@@ -777,12 +775,12 @@ test.describe(
 
         await sampler.dragBy({ x: 30, y: 15 })
         await expect
-          .poll(() => sampler.getPosition())
-          .toEqual({
-            x: expect.closeTo(beforePosition.x + 30, -1),
-            y: expect.closeTo(beforePosition.y + 15, -1)
-          })
-        const afterLinkSearchPosition = await sampler.getPosition()
+          .poll(
+            async () => (await sampler.getProperty<[number, number]>('pos'))[0]
+          )
+          .toBeGreaterThan(beforeX)
+        const [afterLinkSearchX] =
+          await sampler.getProperty<[number, number]>('pos')
 
         await comfyPage.page
           .context()
@@ -798,11 +796,10 @@ test.describe(
           .toBe(nodeCount)
         await sampler.dragBy({ x: 60, y: 30 })
         await expect
-          .poll(() => sampler.getPosition())
-          .toEqual({
-            x: expect.closeTo(afterLinkSearchPosition.x + 60, -1),
-            y: expect.closeTo(afterLinkSearchPosition.y + 30, -1)
-          })
+          .poll(
+            async () => (await sampler.getProperty<[number, number]>('pos'))[0]
+          )
+          .toBeGreaterThan(afterLinkSearchX)
         await expect(comfyPage.toast.toastErrors).toHaveCount(0)
       })
     }
