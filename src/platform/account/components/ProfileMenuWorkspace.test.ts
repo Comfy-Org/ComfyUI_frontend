@@ -246,6 +246,25 @@ describe('ProfileMenuWorkspace', () => {
       )
     })
 
+    it('shows a skeleton, not the dash or the note, until the capability is known', () => {
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false)
+        ),
+        hasResolvedCapabilities: computed(() => false)
+      })
+      renderMenu({ balance: null })
+
+      expect(screen.getByTestId('credits-balance-skeleton')).toBeVisible()
+      expect(
+        screen.queryByTestId('credits-hidden-note')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('credits-balance-unavailable')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('credits-balance')).not.toBeInTheDocument()
+    })
+
     it('shows no note to someone who may see the balance', () => {
       renderMenu({ balance: null })
 

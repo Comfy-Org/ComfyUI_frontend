@@ -78,6 +78,8 @@ import type {
 const LIST_PAGE_SIZE = 100
 /** Upper bound on pages one listing walk requests, whatever the server claims. */
 const MAX_LIST_PAGES = 100
+/** Offset pages requested at once, so a large library is listed sooner. */
+const OFFSET_PAGES_IN_FLIGHT = 4
 const POST_MESSAGE_TIMEOUT_MS = 60_000
 
 /**
@@ -801,6 +803,48 @@ function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
   }
 }
 
+/**
+ * Requests the pages an offset walk will ask for before their turn, assuming
+ * the list does not shift. The walk still reads and checks them one by one.
+ */
+function createOffsetReadAhead<Result>(
+  requestPage: (query: string) => Promise<Result>
+) {
+  const requested = new Map<string, Promise<Result>>()
+  let upcoming: string[] = []
+
+  return {
+    take(query: string): Promise<Result> {
+      const page = requested.get(query) ?? requestPage(query)
+      requested.delete(query)
+      return page
+    },
+    plan(firstPageLength: number, total: number): void {
+      const stride = firstPageLength - 1
+      if (stride < 1) return
+      const count = Math.min(
+        Math.ceil((total - 1) / stride) - 1,
+        MAX_LIST_PAGES - 1
+      )
+      upcoming = Array.from(
+        { length: Math.max(0, count) },
+        (_, index) => `&offset=${(index + 1) * stride}`
+      )
+    },
+    fill(): void {
+      for (const query of upcoming.splice(
+        0,
+        OFFSET_PAGES_IN_FLIGHT - requested.size
+      )) {
+        const page = requestPage(query)
+        // A walk that stops first never reads this page.
+        page.catch(() => {})
+        requested.set(query, page)
+      }
+    }
+  }
+}
+
 export function createAgentRestClient() {
   async function readOptionalErrorText(response: Response): Promise<string> {
     try {
@@ -1082,16 +1126,21 @@ export function createAgentRestClient() {
   > {
     const items: Item[] = []
     const advancer = createPageAdvancer(offsetIdOf)
-    let pageQuery = ''
-    for (;;) {
-      const separator = path.includes('?') ? '&' : '?'
-      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${pageQuery}`
-      const result = await requestResult(
+    const separator = path.includes('?') ? '&' : '?'
+    const routeFor = (query: string) =>
+      `${path}${separator}limit=${LIST_PAGE_SIZE}${query}`
+    const readAhead = createOffsetReadAhead((query) =>
+      requestResult(
         operation,
-        route,
+        routeFor(query),
         { method: 'GET', signal },
         schema
       )
+    )
+    let pageQuery = ''
+    for (;;) {
+      const route = routeFor(pageQuery)
+      const result = await readAhead.take(pageQuery)
       if (signal?.aborted) return { ok: false, cause: signal.reason }
       if (!result.ok)
         return paginationFailure(
@@ -1111,6 +1160,12 @@ export function createAgentRestClient() {
       if (step.stopReason)
         return { ok: true, value: { items, stopReason: step.stopReason } }
       if (step.query === undefined) return { ok: true, value: { items } }
+      if (pageQuery === '' && advancer.byOffset)
+        readAhead.plan(
+          itemsOf(result.value).length,
+          result.value.pagination.total
+        )
+      readAhead.fill()
       pageQuery = step.query
     }
   }

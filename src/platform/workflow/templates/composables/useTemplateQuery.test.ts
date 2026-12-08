@@ -33,6 +33,7 @@ vi.mock(
       useCatalogTemplateSource: () => ({
         source: () => (fallbacks.value >= 0 ? mocks.source : mocks.source),
         fallBackToStatic: mocks.fallBackToStatic,
+        resumeCatalog: () => mocks.source === 'catalog',
         endpointUrl: '/api/v1/catalog/templates',
         usageSource: 'comfy-cloud'
       })
@@ -326,6 +327,9 @@ describe('useTemplateQuery', () => {
   })
 
   it('moves to the static list on a failure, reports it once and stops asking', async () => {
+    mocks.fallBackToStatic.mockImplementation(() => {
+      mocks.source = 'static'
+    })
     vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }))
     const { state, filters } = start()
     await vi.advanceTimersByTimeAsync(0)
@@ -335,7 +339,10 @@ describe('useTemplateQuery', () => {
       reason: 'http',
       httpStatus: 503
     })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http', 503)
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith({
+      reason: 'http',
+      status: 503
+    })
 
     vi.mocked(fetch).mockClear()
     filters.value = { ...filters.value, category: 'foundation-video' }
@@ -369,10 +376,9 @@ describe('useTemplateQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'empty' })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
-      'empty',
-      undefined
-    )
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith({
+      reason: 'empty'
+    })
   })
 
   it.for(['a new query', 'closing the dialog'])(

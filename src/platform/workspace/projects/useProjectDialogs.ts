@@ -1,8 +1,10 @@
 import type { Project } from '@comfyorg/ingest-types'
 
+import CopyToProjectDialogContent from '@/platform/workspace/projects/CopyToProjectDialogContent.vue'
 import ProjectCreateBlockedDialogContent from '@/platform/workspace/projects/ProjectCreateBlockedDialogContent.vue'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import {
+  COPY_TO_PROJECT_DIALOG_KEY,
   PROJECT_CREATE_BLOCKED_DIALOG_KEY,
   PROJECT_FORM_DIALOG_KEY
 } from '@/platform/workspace/projects/projectDialogKeys'
@@ -41,5 +43,19 @@ export function useProjectDialogs() {
     })
   }
 
-  return { showCreateProjectDialog, showProjectFormDialog }
+  function showCopyToProjectDialog(workflowName: string, mirrorName: string) {
+    if (!projectsStore.available) return
+    dialogStore.showDialog({
+      key: COPY_TO_PROJECT_DIALOG_KEY,
+      component: CopyToProjectDialogContent,
+      props: { workflowName, mirrorName },
+      dialogComponentProps: { headless: true }
+    })
+  }
+
+  return {
+    showCopyToProjectDialog,
+    showCreateProjectDialog,
+    showProjectFormDialog
+  }
 }

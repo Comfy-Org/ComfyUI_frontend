@@ -4,7 +4,12 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
+import {
+  blankGraph,
+  defaultGraph,
+  stableDiffusion15Graph,
+  zImageTurboGraph
+} from '@/scripts/defaultGraph'
 
 const DEFAULT_WORKFLOW_ROUTE = '/default_workflow'
 const PREFETCH_TIMEOUT_MS = 10_000
@@ -90,7 +95,7 @@ export function initDefaultWorkflow(): Promise<void> {
 }
 
 /**
- * The backend's default workflow when one loaded, otherwise the bundled graph.
+ * The graph selected by `Comfy.Workflow.DefaultGraph`.
  * Always free of a document identity, so each caller mints its own.
  */
 export function getDefaultWorkflow(): ComfyWorkflowJSON {
@@ -98,6 +103,10 @@ export function getDefaultWorkflow(): ComfyWorkflowJSON {
   switch (graphOption) {
     case 'Empty':
       return asTemplate(blankGraph)
+    case 'Stable Diffusion 1.5':
+      return asTemplate(stableDiffusion15Graph)
+    case 'Z-Image Turbo':
+      return asTemplate(zImageTurboGraph)
     case 'Default':
       break
     default:
