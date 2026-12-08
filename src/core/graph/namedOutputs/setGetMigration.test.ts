@@ -157,6 +157,12 @@ describe('convertSetGetNodesToNamedLinks', () => {
       reason: 'unfed'
     },
     {
+      node: 'a Get of a Set without an input',
+      name: 'idle',
+      set: false,
+      reason: 'unfed'
+    },
+    {
       node: 'a Get of a name set twice',
       name: 'twice',
       set: false,
@@ -168,6 +174,7 @@ describe('convertSetGetNodesToNamedLinks', () => {
     const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
     loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
     loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
+    addSetGet(graph, 'SetNode', 'idle')
     const node = addSetGet(graph, set ? 'SetNode' : 'GetNode', name)
 
     convertSetGetNodesToNamedLinks(createHost(), graph)
@@ -433,5 +440,6 @@ describe('convertSetGetNodesToNamedLinks', () => {
     expect(subgraph.getNodeById(innerGetter.id)).toBe(innerGetter)
     expect(linkInto(subgraph, innerEncoder).origin).toBe(innerGetter.id)
     expect(graph.getNodeById(setter.id)).toBe(setter)
+    expect(setGetSkipReason(innerGetter)).toBe('refused')
   })
 })

@@ -132,13 +132,31 @@ export function setGetSkipReason(node: LGraphNode): SetGetSkipReason {
   const name = setGetName(node)
   const graph = node.graph
   if (!family || !graph || !name) return 'unnamed'
-  const setters = namesOf(graph, family.set).filter(
-    (setter) => setGetName(setter) === name
+  const settersIn = (scope: LGraph) =>
+    namesOf(scope, family.set)
+      .filter((setter) => setGetName(setter) === name)
+      .map((setter) => ({ scope, setter }))
+  const local = settersIn(graph)
+  const scopes =
+    node.type === family.set || local.length
+      ? [local]
+      : instanceGraphs(graph)
+          .map(settersIn)
+          .filter((setters) => setters.length)
+  if (scopes.some((setters) => setters.length > 1)) return 'duplicate'
+  if (!scopes.length) return 'noSetter'
+  return scopes.every(([{ scope, setter }]) => inputLink(scope, setter.id, 0))
+    ? 'refused'
+    : 'unfed'
+}
+
+function instanceGraphs(subgraph: LGraph): LGraph[] {
+  const root = subgraph.rootGraph
+  return [root, ...root.subgraphs.values()].filter((graph) =>
+    graph.nodes.some(
+      (node) => node.isSubgraphNode() && node.subgraph === subgraph
+    )
   )
-  if (setters.length > 1) return 'duplicate'
-  if (node.type === family.set)
-    return inputLink(graph, node.id, 0) ? 'refused' : 'unfed'
-  return setters.length ? 'refused' : 'noSetter'
 }
 
 function namesOf(graph: LGraph, type: string): LGraphNode[] {
