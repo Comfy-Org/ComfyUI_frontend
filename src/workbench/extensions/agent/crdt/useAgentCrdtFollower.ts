@@ -259,11 +259,6 @@ interface AgentCrdtFollowerEvents {
    * single message for every permanent reason.
    */
   onSyncError?: (message?: string, code?: string) => void
-  /**
-   * The lifecycle stopped retrying a subscribe it may still recover from
-   * (`retry_exhausted` or `timeout`). Fired once per workflow, alongside the
-   * error report, so product telemetry can count give-ups without Sentry.
-   */
   onSyncGaveUp?: (event: {
     reason: Extract<SubscribeGiveUpReason, 'retry_exhausted' | 'timeout'>
     refusalCode?: RetryableDocSubscribeRefusalTelemetryCode

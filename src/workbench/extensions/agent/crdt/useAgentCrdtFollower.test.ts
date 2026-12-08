@@ -1170,7 +1170,10 @@ describe('useAgentCrdtFollower', () => {
     })
 
     it('reports a terminal timeout once the reopened socket is silent too', () => {
-      const { unmount, status } = mountFollower('wf-1')
+      const onSyncGaveUp = vi.fn()
+      const { unmount, status } = mountFollower('wf-1', true, () => null, {
+        onSyncGaveUp
+      })
       spendSilentBudget()
       agentSocket.drop()
       agentSocket.open()
@@ -1186,6 +1189,9 @@ describe('useAgentCrdtFollower', () => {
       expect(agentSocket.reconnect).toHaveBeenCalledOnce()
       expect(status().terminal).toBe('timeout')
       expect(status().workflowId).toBe('wf-1')
+      expect(onSyncGaveUp).toHaveBeenCalledExactlyOnceWith({
+        reason: 'timeout'
+      })
       unmount()
     })
 

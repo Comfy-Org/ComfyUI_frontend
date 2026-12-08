@@ -1478,11 +1478,16 @@ const {
       })
     },
     onSyncGaveUp({ reason, refusalCode }) {
-      trackAgentError('workflow_sync_failed', 'post_acceptance', 'none', {
-        retryable: true,
-        syncErrorCode: reason,
-        syncRefusalCode: refusalCode
-      })
+      trackAgentError(
+        'workflow_sync_failed',
+        'post_acceptance',
+        'inline_notice',
+        {
+          retryable: true,
+          syncErrorCode: reason,
+          syncRefusalCode: refusalCode
+        }
+      )
     }
   },
   applierDeps: {

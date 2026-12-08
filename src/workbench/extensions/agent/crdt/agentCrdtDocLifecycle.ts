@@ -59,11 +59,6 @@ const SUBSCRIBE_RETRY_MAX_ATTEMPTS = 6
 
 export type SubscribeGiveUpReason = 'refused' | 'retry_exhausted' | 'timeout'
 
-/**
- * Passed with a `retry_exhausted`/`timeout` give-up only the first time it is
- * reported for a workflow (the same once-per-workflow gate as `reportError`),
- * so product telemetry counts give-ups without Sentry.
- */
 export interface RecoverableGiveUpReport {
   /** The last retryable refusal code; absent when none was seen. */
   refusalCode?: RetryableDocSubscribeRefusalTelemetryCode

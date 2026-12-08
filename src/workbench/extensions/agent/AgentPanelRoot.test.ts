@@ -17188,7 +17188,7 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
-  it('counts a subscribe that ran out of retries as a silent, retryable workflow sync failure', async () => {
+  it('counts a subscribe that ran out of retries as a visible, retryable workflow sync failure', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
 
@@ -17216,7 +17216,7 @@ describe('AgentPanelRoot workflow binding', () => {
       failure_stage: 'post_acceptance',
       retryable: true,
       turn_accepted: true,
-      ui_treatment: 'none',
+      ui_treatment: 'inline_notice',
       sync_error_code: 'retry_exhausted',
       sync_refusal_code: 'too_large'
     })

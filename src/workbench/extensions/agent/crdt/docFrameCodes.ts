@@ -37,7 +37,9 @@ export function invalidatesConfirmedSubscribe(code: unknown): boolean {
 /** A document frame refused for the events socket's connect-time credential. */
 export const SOCKET_CREDENTIAL_REFUSED = 'unauthorized'
 
-const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES = [
+const TELEMETRY_REFUSAL_CODES: ReadonlySet<string> = new Set<
+  Exclude<AgentSyncRefusalCode, 'none' | 'other'>
+>([
   SOCKET_CREDENTIAL_REFUSED,
   'not_found',
   'doc_not_found',
@@ -45,25 +47,7 @@ const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES = [
   'resubscribe',
   'unavailable',
   'overloaded',
-  'error'
-] as const
-
-type RetryableDocSubscribeRefusalCode =
-  (typeof RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES)[number]
-
-const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set(
-  RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES
-)
-
-// Refusal codes a doc host sends that the lifecycle still retries like any
-// unknown code. Named here only so a give-up report says which one it was
-// instead of `other`.
-const OBSERVED_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set<
-  Exclude<
-    AgentSyncRefusalCode,
-    RetryableDocSubscribeRefusalCode | 'none' | 'other'
-  >
->([
+  'error',
   'conflict',
   'forbidden',
   'too_many',
@@ -74,17 +58,8 @@ const OBSERVED_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set<
 
 export type RetryableDocSubscribeRefusalTelemetryCode = AgentSyncRefusalCode
 
-function isRetryableDocSubscribeRefusalCode(
-  code: string
-): code is RetryableDocSubscribeRefusalCode {
-  return RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES.has(code)
-}
-
 function isTelemetryRefusalCode(code: string): code is AgentSyncRefusalCode {
-  return (
-    isRetryableDocSubscribeRefusalCode(code) ||
-    OBSERVED_DOC_SUBSCRIBE_REFUSAL_CODES.has(code)
-  )
+  return TELEMETRY_REFUSAL_CODES.has(code)
 }
 
 export function retryableDocSubscribeRefusalTelemetryCode(

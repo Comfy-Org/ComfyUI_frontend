@@ -1651,11 +1651,6 @@ export type AgentWorkflowSyncErrorCode =
   | 'timeout'
   | 'other'
 
-/**
- * The last retryable doc-subscribe refusal code before a `retry_exhausted`
- * give-up. `none`: the refusal carried no code; codes outside this set are
- * `other`. Absent when no refusal was seen (the subscribe could not be sent).
- */
 export type AgentSyncRefusalCode =
   | 'unauthorized'
   | 'not_found'

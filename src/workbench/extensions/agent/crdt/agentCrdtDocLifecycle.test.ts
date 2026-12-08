@@ -635,7 +635,10 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     refuseWithDelays(lifecycle, [1_000, 2_000, 4_000, 8_000, 16_000])
     lifecycle.onSubscribeRefused()
 
-    expect(onGaveUp).toHaveBeenCalledTimes(2)
+    expect(onGaveUp.mock.calls).toEqual([
+      ['retry_exhausted', { refusalCode: 'none' }],
+      ['retry_exhausted', undefined]
+    ])
     expect(reportError).toHaveBeenCalledOnce()
   })
 
@@ -776,7 +779,14 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     })
   })
 
-  it.for(['too_large', 'engine_mismatch', 'conflict'] as const)(
+  it.for([
+    'too_large',
+    'engine_mismatch',
+    'conflict',
+    'forbidden',
+    'too_many',
+    'invalid_frame'
+  ] as const)(
     'names the doc-host refusal code %s in the give-up report',
     (code) => {
       const { lifecycle, onGaveUp } = wire()
@@ -798,24 +808,6 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       })
     }
   )
-
-  it('passes the give-up report only the first time a workflow gives up', () => {
-    const { lifecycle, onGaveUp } = wire()
-    lifecycle.onSubscribeSent(WORKFLOW_ID)
-    refuseWithDelays(lifecycle, [500, 1_000, 2_000, 4_000, 8_000, 16_000])
-    lifecycle.onSubscribeRefused()
-
-    lifecycle.retry()
-    lifecycle.onSubscribeSent(WORKFLOW_ID)
-    refuseWithDelays(lifecycle, [500, 1_000, 2_000, 4_000, 8_000, 16_000])
-    lifecycle.onSubscribeRefused()
-
-    expect(onGaveUp.mock.calls).toEqual([
-      ['retry_exhausted', { refusalCode: 'none' }],
-      ['retry_exhausted', undefined]
-    ])
-    expect(reportError).toHaveBeenCalledOnce()
-  })
 
   it('a different refusal code still retries with backoff', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
