@@ -4,6 +4,7 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import type { SavedWidgets } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type {
@@ -12,9 +13,13 @@ import type {
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   collectAllNodes,
-  getExecutionIdByNode
+  getExecutionIdByNode,
+  getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
-import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import {
+  getCnrIdFromNode,
+  getRegistryCnrId
+} from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
 
 function replacementFieldsFor(replacement: NodeReplacement | null) {
@@ -22,6 +27,13 @@ function replacementFieldsFor(replacement: NodeReplacement | null) {
     isReplaceable: replacement !== null,
     replacement: replacement ?? undefined
   }
+}
+
+function savedWidgetsOf(
+  saved: { widgets_values?: unknown } | null | undefined
+): SavedWidgets {
+  const values = saved?.widgets_values
+  return { widgetsValues: Array.isArray(values) ? values : undefined }
 }
 
 export function missingNodeReplacementFields(
@@ -32,15 +44,31 @@ export function missingNodeReplacementFields(
   return {
     editorReplacementCandidate: candidate ?? undefined,
     ...replacementFieldsFor(
-      useNodeReplacementStore().resolveMissingNodeReplacement(type, candidate)
+      useNodeReplacementStore().resolveMissingNodeReplacement(
+        type,
+        getRegistryCnrId(saved?.properties),
+        savedWidgetsOf(saved),
+        candidate
+      )
     )
   }
 }
 
-function withCurrentReplacement(nodeType: MissingNodeType): MissingNodeType {
+function withCurrentReplacement(
+  nodeType: MissingNodeType,
+  rootGraph: LGraph | undefined
+): MissingNodeType {
   if (typeof nodeType === 'string') return nodeType
-  const replacement = useNodeReplacementStore().resolveMissingNodeReplacement(
+  const store = useNodeReplacementStore()
+  if (nodeType.replacement && store.isEnabled) return nodeType
+  const placeholder =
+    rootGraph && nodeType.nodeId != null
+      ? getNodeByExecutionId(rootGraph, String(nodeType.nodeId))
+      : null
+  const replacement = store.resolveMissingNodeReplacement(
     nodeType.type,
+    placeholder ? getRegistryCnrId(placeholder.properties) : nodeType.cnrId,
+    savedWidgetsOf(placeholder?.last_serialization),
     nodeType.editorReplacementCandidate
   )
   return { ...nodeType, ...replacementFieldsFor(replacement) }
@@ -86,24 +114,33 @@ export function rescanAndSurfaceMissingNodes(rootGraph: LGraph): void {
 }
 
 /** Re-resolve replacements on surfaced and pending missing nodes, for replacements that loaded after the workflow. */
-export function refreshMissingNodeReplacements(): void {
+export function refreshMissingNodeReplacements(
+  rootGraph: LGraph | undefined
+): void {
   const store = useMissingNodesErrorStore()
   const surfaced = store.missingNodesError?.nodeTypes
-  if (surfaced) store.setMissingNodeTypes(surfaced.map(withCurrentReplacement))
+  if (surfaced)
+    store.setMissingNodeTypes(
+      surfaced.map((nodeType) => withCurrentReplacement(nodeType, rootGraph))
+    )
 
   for (const workflow of useWorkflowStore().openWorkflows) {
     const pending = workflow.pendingWarnings?.missingNodeTypes
     if (!pending) continue
     updatePendingWarnings(workflow, {
-      missingNodeTypes: pending.map(withCurrentReplacement)
+      missingNodeTypes: pending.map((nodeType) =>
+        withCurrentReplacement(nodeType, undefined)
+      )
     })
   }
 }
 
-export async function reloadMissingNodeReplacements(): Promise<void> {
-  refreshMissingNodeReplacements()
+export async function reloadMissingNodeReplacements(
+  rootGraph: LGraph | undefined
+): Promise<void> {
+  refreshMissingNodeReplacements(rootGraph)
   const store = useNodeReplacementStore()
   if (!store.isEnabled || store.isLoaded) return
   await store.load()
-  refreshMissingNodeReplacements()
+  refreshMissingNodeReplacements(rootGraph)
 }
