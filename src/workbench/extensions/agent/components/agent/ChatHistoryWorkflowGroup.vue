@@ -53,7 +53,7 @@ const emit = defineEmits<{
       :aria-controls="contentId"
       :class="
         cn(
-          'flex w-full items-center justify-start gap-2 rounded-sm px-2 py-1 text-left text-xs hover:bg-accent',
+          'flex w-full items-center justify-start gap-2 rounded-sm px-2 py-2 text-left text-xs hover:bg-accent',
           group.isCurrent
             ? 'font-semibold text-foreground'
             : group.isOpen
