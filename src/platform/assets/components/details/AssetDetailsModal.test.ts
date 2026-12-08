@@ -201,9 +201,9 @@ describe('AssetDetailsModal', () => {
 
   it('keeps stepping after a step leaves the focus outside the dialog', async () => {
     const { onStep, rerender } = await renderModal(image)
-    const close = screen.getByRole('button', { name: 'Close' })
-    close.focus()
-    close.blur()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveFocus()
+    dialog.blur()
     expect(document.body).toHaveFocus()
 
     await rerender({ asset: video, index: assets.indexOf(video) })
@@ -412,7 +412,6 @@ describe('AssetDetailsModal', () => {
       return terms.map((term, i) => [term.textContent, values[i].textContent])
     }
 
-    /** Core sends UTC times without a zone, so the test's own zone must not matter. */
     function utcNoon(second?: '2-digit') {
       return new Intl.DateTimeFormat('en', {
         year: 'numeric',
@@ -465,6 +464,20 @@ describe('AssetDetailsModal', () => {
       ])
     })
 
+    it('shows hours for a long video', async () => {
+      const open = asset('film.mp4', { metadata: { duration: 4503.6 } })
+      await renderModal(open, [open])
+
+      expect(rows().slice(1)).toEqual([['Duration', '1:15:04']])
+    })
+
+    it('reads the file type after the last folder of a nested name', async () => {
+      const open = asset('renders.v2/final', { size: 0 })
+      await renderModal(open, [open])
+
+      expect(info().queryByRole('list', { name: 'File facts' })).toBeNull()
+    })
+
     it('leaves out what the asset does not have', async () => {
       const open = asset('voice.flac', { size: 0 })
       await renderModal(open, [open])
@@ -489,6 +502,30 @@ describe('AssetDetailsModal', () => {
       {
         name: 'imported',
         fields: { tags: ['input'] },
+        folder: 'input',
+        source: 'Imported'
+      },
+      {
+        name: 'imported into a folder known only from its loader path',
+        fields: { tags: ['input'], loader_path: 'portraits/a.png' },
+        folder: 'input/portraits',
+        source: 'Imported'
+      },
+      {
+        name: 'generated as a temporary preview',
+        fields: { preview_url: '/view?filename=a.png&type=temp' },
+        folder: 'temp',
+        source: 'Generated'
+      },
+      {
+        name: 'generated as a temporary preview tagged by the assets API',
+        fields: { tags: ['output', 'temp'] },
+        folder: 'temp',
+        source: 'Generated'
+      },
+      {
+        name: 'imported, even when it also carries a temp tag',
+        fields: { tags: ['input', 'temp'] },
         folder: 'input',
         source: 'Imported'
       }

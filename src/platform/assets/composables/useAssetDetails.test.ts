@@ -178,12 +178,36 @@ describe('useAssetDetails', () => {
     })
 
     it.for([
-      { shown: c, loaded: [a], direction: 1, lands: c },
-      { shown: c, loaded: [a], direction: -1, lands: a },
-      { shown: b, loaded: [a, c], direction: -1, lands: a },
-      { shown: b, loaded: [a, c], direction: 1, lands: c }
+      {
+        shown: c,
+        loaded: [a],
+        direction: 1,
+        lands: c,
+        name: 'next past the end stays'
+      },
+      {
+        shown: c,
+        loaded: [a],
+        direction: -1,
+        lands: a,
+        name: 'previous reaches the last item'
+      },
+      {
+        shown: b,
+        loaded: [a, c],
+        direction: -1,
+        lands: a,
+        name: 'previous goes to the item before'
+      },
+      {
+        shown: b,
+        loaded: [a, c],
+        direction: 1,
+        lands: c,
+        name: 'next goes to the item now in its place'
+      }
     ] as const)(
-      'steps $direction from the place the missing asset had',
+      'steps from the place the missing asset had: $name',
       async ({ shown, loaded, direction, lands }) => {
         const { details, finish } = await reloading(shown)
         await finish([...loaded])
