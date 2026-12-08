@@ -6,6 +6,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { uploadInputImage } from '@e2e/fixtures/utils/uploadInputImage'
 
 const FILENAME = 'full_resolution_toggle.png'
 
@@ -33,21 +34,7 @@ test.describe(
       comfyFiles
     }) => {
       comfyFiles.deleteAfterTest({ filename: FILENAME, type: 'input' })
-      const upload = await comfyPage.page.request.post(
-        `${comfyPage.url}/api/upload/image`,
-        {
-          multipart: {
-            image: {
-              name: FILENAME,
-              mimeType: 'image/png',
-              buffer: createLargePng(4096, 2304)
-            },
-            overwrite: 'true',
-            type: 'input'
-          }
-        }
-      )
-      expect(upload.ok()).toBe(true)
+      await uploadInputImage(comfyPage, FILENAME, createLargePng(4096, 2304))
       await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler', {
         nodes: {
           1: { pos: [90, 150], widgets_values: [FILENAME, 'image'] },
@@ -127,21 +114,7 @@ test.describe(
     }) => {
       const filename = 'within_pixel_budget.png'
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
-      const upload = await comfyPage.page.request.post(
-        `${comfyPage.url}/api/upload/image`,
-        {
-          multipart: {
-            image: {
-              name: filename,
-              mimeType: 'image/png',
-              buffer: createLargePng(2048, 1024)
-            },
-            overwrite: 'true',
-            type: 'input'
-          }
-        }
-      )
-      expect(upload.ok()).toBe(true)
+      await uploadInputImage(comfyPage, filename, createLargePng(2048, 1024))
       await comfyPage.workflow.loadWorkflow('nodes/load_image_with_ksampler', {
         nodes: {
           1: { pos: [90, 150], widgets_values: [filename, 'image'] },
