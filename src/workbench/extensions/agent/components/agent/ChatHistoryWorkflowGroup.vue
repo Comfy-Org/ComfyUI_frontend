@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
 import type { ComponentPublicInstance } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -58,14 +57,7 @@ const emit = defineEmits<{
         class="inline-flex size-4 shrink-0 items-center justify-center"
         aria-hidden="true"
       >
-        <i
-          :class="
-            cn(
-              'size-3.5 text-muted-foreground',
-              expanded ? 'icon-[lucide--folder-open]' : 'icon-[lucide--folder]'
-            )
-          "
-        />
+        <i class="icon-[comfy--workflow] size-3.5 text-muted-foreground" />
       </span>
       <span class="min-w-0 flex-1 truncate">{{ group.workflowName }}</span>
     </Button>
