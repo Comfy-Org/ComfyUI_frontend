@@ -152,6 +152,7 @@ const emit = defineEmits<{
   setDefault: [deploymentId: string | null]
   createCustomDeployment: []
   updateDeployment: [deploymentId: string]
+  budgetRefused: [served: unknown]
 }>()
 
 const { t } = useI18n()
@@ -271,7 +272,9 @@ function chooseRow(event: Event, row: DeploymentRow) {
   }
   event.preventDefault()
   if (row.action === 'none') return
-  void startStore.start(row.deploymentId)
+  void startStore.start(row.deploymentId).then((served) => {
+    if (served !== undefined) emit('budgetRefused', served)
+  })
 }
 
 function updateRow(row: DeploymentRow) {

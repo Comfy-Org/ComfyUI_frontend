@@ -1,11 +1,17 @@
 import { defineStore } from 'pinia'
 import { shallowRef, watch } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  budgetCapRefusalMessage,
+  servedRunRefusal
+} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type {
   DeploymentStartRefusal,
+  DeploymentStartRefused,
   DeploymentStartEvent,
   DeploymentStarts
 } from '@/platform/workspace/deploymentStartState'
@@ -30,17 +36,20 @@ function reasonFor(err: WorkspaceApiError): DeploymentStartRefusal {
   return 'failed'
 }
 
-function refusalOf(err: unknown): {
-  reason: DeploymentStartRefusal
-  message: string | null
-} {
+function refusalOf(
+  err: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): DeploymentStartRefused {
   if (!(err instanceof WorkspaceApiError)) {
     return { reason: 'failed', message: null }
   }
-  return {
-    reason: reasonFor(err),
-    message: err.code === undefined ? null : err.message || null
-  }
+  const message = err.code === undefined ? null : err.message || null
+  const budgetLine = budgetCapRefusalMessage(
+    servedRunRefusal(err.response, { readsBudgetCaps })
+  )
+  return budgetLine
+    ? { reason: 'budget', message, budgetLine }
+    : { reason: reasonFor(err), message }
 }
 
 function isUnanswered(err: unknown): boolean {
@@ -58,6 +67,7 @@ function isUnanswered(err: unknown): boolean {
 export const useDeploymentStartStore = defineStore('deploymentStart', () => {
   const pickStore = useDeploymentPickStore()
   const workspaceStore = useTeamWorkspaceStore()
+  const { flags } = useFeatureFlags()
 
   const starts = shallowRef<DeploymentStarts>(new Map())
 
@@ -81,10 +91,11 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     else startAskedAt.set(deploymentId, askedBefore)
   }
 
-  async function start(deploymentId: string): Promise<void> {
+  /** Resolves to the body of a budget refusal the server served, for the caller to show; otherwise to undefined. */
+  async function start(deploymentId: string): Promise<unknown> {
     const workspaceId = workspaceStore.workspaceId
-    if (!workspaceId) return
-    if (starts.value.get(deploymentId)?.phase === 'requested') return
+    if (!workspaceId) return undefined
+    if (starts.value.get(deploymentId)?.phase === 'requested') return undefined
     const askedBefore = startAskedAt.get(deploymentId)
     startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
@@ -101,13 +112,21 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       } else {
         forgetStartAsk(deploymentId, askedBefore)
       }
-      dispatch({ type: 'refused', deploymentId, ...refusalOf(err) })
-      return
+      const refused = refusalOf(err, {
+        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+      })
+      dispatch({ type: 'refused', deploymentId, ...refused })
+      return refused.reason === 'budget' &&
+        flags.billingNewUxEnabled &&
+        err instanceof WorkspaceApiError
+        ? err.response
+        : undefined
     }
     pickStore.followStart(deploymentId)
     pickStore.holdStarted(deploymentId, answered)
     await pickStore.load()
     dispatch({ type: 'taken', deploymentId })
+    return undefined
   }
 
   return { starts, start, lastStartAskedAt }

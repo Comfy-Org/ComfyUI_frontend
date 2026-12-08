@@ -12,6 +12,7 @@ import OwnerBudgetRefusalDialog from './components/OwnerBudgetRefusalDialog.vue'
 import {
   showBudgetCheckUnavailableDialog,
   showOwnerBudgetRefusalDialog,
+  showServedBudgetRefusal,
   trackMemberBudgetRefusalViewed
 } from './budgetRefusalDialog'
 
@@ -64,6 +65,41 @@ describe('showOwnerBudgetRefusalDialog', () => {
 
     expect(useBillingCapabilities).not.toHaveBeenCalled()
   })
+})
+
+describe('showServedBudgetRefusal', () => {
+  const deploymentBudget = {
+    scope_kind: 'deployment',
+    resets_at: '2026-12-15T12:00:00Z',
+    set_by: 'user-owner'
+  }
+  const deploymentCapRefusal = {
+    error_type: 'budget_exceeded',
+    denied_reason: 'deployment_cap_exceeded',
+    error: { type: 'PAYMENT_REQUIRED', reason: 'budget_exceeded' }
+  }
+
+  it.for([
+    {
+      served: "an Owner's amounts",
+      budget: { ...deploymentBudget, limit_credits: 1000, spent_credits: 1250 },
+      shown: [{ cap: 'deployment', spentCredits: 1250, limitCredits: 1000 }]
+    },
+    {
+      served: "a member's view",
+      budget: deploymentBudget,
+      shown: []
+    }
+  ])(
+    'opens the Owner refusal only when Cloud served $served',
+    ({ budget, shown }) => {
+      showServedBudgetRefusal({ ...deploymentCapRefusal, budget })
+
+      expect(
+        shownDialogs().map((dialog) => dialog.contentProps.refusal)
+      ).toEqual(shown.map((refusal) => expect.objectContaining(refusal)))
+    }
+  )
 })
 
 describe('a budget refusal arriving while another is shown', () => {

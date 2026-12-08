@@ -6,7 +6,10 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import BudgetCheckUnavailableDialog from '@/platform/billing/components/BudgetCheckUnavailableDialog.vue'
 import OwnerBudgetRefusalDialog from '@/platform/billing/components/OwnerBudgetRefusalDialog.vue'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import { servedBudgetCapRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import {
+  ownerBudgetRefusal,
+  servedBudgetCapRefusal
+} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -48,6 +51,13 @@ export function trackMemberBudgetRefusalViewed(response: unknown) {
     view: 'member',
     has_reset_date: refusal.hasResetDate
   })
+}
+
+/** Opens the Owner's refusal when Cloud served the budget's amounts; otherwise reports the member's view of it. */
+export function showServedBudgetRefusal(response: unknown) {
+  const owner = ownerBudgetRefusal(response)
+  if (owner) showOwnerBudgetRefusalDialog(owner)
+  else trackMemberBudgetRefusalViewed(response)
 }
 
 /** Opens the run refusal for a budget check outage, replacing any refusal already shown; Try again waits `retryAfterSeconds`, never resubmits on its own, and `onTryAgain` says whether it resubmitted. */

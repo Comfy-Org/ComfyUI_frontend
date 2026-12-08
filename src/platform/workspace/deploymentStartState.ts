@@ -8,13 +8,22 @@ export type DeploymentStartRefusal =
   | 'unavailable'
   | 'failed'
 
+/** The server's refusal of a Start; a budget refusal carries the sentence for the budget it names. */
+export type DeploymentStartRefused =
+  | { reason: DeploymentStartRefusal; message: string | null }
+  | {
+      reason: 'budget'
+      message: string | null
+      budgetLine: { key: string; resetsAt?: string }
+    }
+
 /**
  * A Start this page asked for, until the listing after it lands, or the
  * server's refusal of it.
  */
 export type DeploymentStart =
   | { phase: 'requested' }
-  | { phase: 'refused'; reason: DeploymentStartRefusal; message: string | null }
+  | ({ phase: 'refused' } & DeploymentStartRefused)
 
 /** The Starts this page asked for, by deployment id. */
 export type DeploymentStarts = ReadonlyMap<string, DeploymentStart>
@@ -22,12 +31,7 @@ export type DeploymentStarts = ReadonlyMap<string, DeploymentStart>
 export type DeploymentStartEvent =
   | { type: 'requested'; deploymentId: string }
   | { type: 'taken'; deploymentId: string }
-  | {
-      type: 'refused'
-      deploymentId: string
-      reason: DeploymentStartRefusal
-      message: string | null
-    }
+  | ({ type: 'refused'; deploymentId: string } & DeploymentStartRefused)
   | { type: 'listed'; deployments: readonly WorkspaceDeployment[] }
 
 /** What choosing a deployment's row does. */
@@ -75,13 +79,11 @@ export function reduceDeploymentStarts(
     case 'taken':
       if (starts.get(event.deploymentId)?.phase !== 'requested') return starts
       return withoutStart(starts, event.deploymentId)
-    case 'refused':
+    case 'refused': {
       if (starts.get(event.deploymentId)?.phase !== 'requested') return starts
-      return new Map(starts).set(event.deploymentId, {
-        phase: 'refused',
-        reason: event.reason,
-        message: event.message
-      })
+      const { type, deploymentId, ...refused } = event
+      return new Map(starts).set(deploymentId, { phase: 'refused', ...refused })
+    }
     case 'listed':
       return listed(starts, event.deployments)
   }
