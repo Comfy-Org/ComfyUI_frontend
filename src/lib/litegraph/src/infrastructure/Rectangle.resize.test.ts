@@ -37,9 +37,18 @@ describe('Rectangle resize functionality', () => {
     })
 
     test('should return undefined when not in any corner', () => {
-      expect(rect.findContainingCorner(250, 400, cornerSize)).toBeUndefined()
-      expect(rect.findContainingCorner(200, 200, cornerSize)).toBeUndefined()
-      expect(rect.findContainingCorner(100, 400, cornerSize)).toBeUndefined()
+      expect(
+        rect.findContainingCorner(250, 400, cornerSize),
+        'middle of rectangle'
+      ).toBeUndefined()
+      expect(
+        rect.findContainingCorner(200, 200, cornerSize),
+        'on edge but not in corner'
+      ).toBeUndefined()
+      expect(
+        rect.findContainingCorner(100, 400, cornerSize),
+        'on edge but not in corner'
+      ).toBeUndefined()
       expect(
         rect.findContainingCorner(50, 150, cornerSize),
         'outside rectangle'

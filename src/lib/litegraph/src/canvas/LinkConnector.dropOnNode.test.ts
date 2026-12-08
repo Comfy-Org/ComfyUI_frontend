@@ -9,7 +9,7 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
-function createTargetNode(graph: LGraph) {
+function createMultiGroupAutogrowTargetNode(graph: LGraph) {
   const node = new LGraphNode('target')
   node.addInput('image_1', 'IMAGE')
   node.addInput('image_2', 'IMAGE')
@@ -44,7 +44,7 @@ describe('LinkConnector dropping onto a node', () => {
   beforeEach(() => {
     graph = new LGraph()
     connector = new LinkConnector(vi.fn())
-    target = createTargetNode(graph)
+    target = createMultiGroupAutogrowTargetNode(graph)
     source = createSourceNode(graph)
 
     connector.state.connectingTo = 'input'
@@ -61,7 +61,7 @@ describe('LinkConnector dropping onto a node', () => {
   })
 
   test('connects to the slot under the pointer when the hovered input belongs to another node', () => {
-    connector.overInput = createTargetNode(graph).inputs[0]
+    connector.overInput = createMultiGroupAutogrowTargetNode(graph).inputs[0]
 
     connector.dropOnNode(target, dropEventAt(target, 1))
 
@@ -74,7 +74,11 @@ describe('LinkConnector dropping onto a node', () => {
   })
 
   test('falls back to a free compatible slot when dropped on an incompatible slot', () => {
-    connector.dropOnNode(target, dropEventAt(target, 2))
+    const videoSlotJustBelowImageGroup = 2
+    connector.dropOnNode(
+      target,
+      dropEventAt(target, videoSlotJustBelowImageGroup)
+    )
 
     expect(target.inputs[2].link).toBeNull()
     expect(target.inputs[0].link).not.toBeNull()

@@ -164,7 +164,7 @@ describe('contextMenuCompat', () => {
       )
     })
 
-    it('should handle multiple items with undefined content correctly', () => {
+    it('extracts an added undefined-content item without collapsing it into existing undefined-content items', () => {
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [
           { content: undefined, title: 'Separator 1' },
@@ -234,7 +234,7 @@ describe('contextMenuCompat', () => {
       expect(legacyItems[1]).toMatchObject({ content: 'Extension 2 Item' })
     })
 
-    it('should extract legacy items only once even when called multiple times', () => {
+    it('returns the same legacy items on every extraction without accumulating them', () => {
       LGraphCanvas.prototype.getCanvasMenuOptions = function () {
         return [integrationBaseItem1, integrationBaseItem2]
       }

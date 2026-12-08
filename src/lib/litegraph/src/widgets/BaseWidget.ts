@@ -367,7 +367,8 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   }
   set hidden(value: boolean | undefined) {
     applyLegacyHiddenWrite(this._visibility, value ?? false)
-    if (!isLegacyWidgetHidingType(this._type)) {
+    const isConversionBookkeeping = isLegacyWidgetHidingType(this._type)
+    if (!isConversionBookkeeping) {
       this._rawOptions.hidden = value
     }
   }

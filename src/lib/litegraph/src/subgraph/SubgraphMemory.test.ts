@@ -84,7 +84,10 @@ describe('SubgraphNode Memory Management', () => {
       }
 
       const finalCalls = addEventSpy.mock.calls.length
-      expect(finalCalls).toBe(initialCalls)
+      expect(
+        finalCalls,
+        'reconfigure re-adds no subgraph-level listeners'
+      ).toBe(initialCalls)
     })
   })
 
@@ -281,7 +284,10 @@ describe('SubgraphMemory - Performance and Scale', () => {
 
       expect(nodeA.graph).toBe(parentGraph)
       expect(nodeB.graph).toBe(parentGraph)
-      expect(parentGraph.nodes.length).toBe(3)
+      expect(
+        parentGraph.nodes.length,
+        'the fixture subgraph node plus nodeA and nodeB'
+      ).toBe(3)
 
       parentGraph.remove(nodeA)
       parentGraph.remove(nodeB)

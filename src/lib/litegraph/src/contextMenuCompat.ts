@@ -111,7 +111,7 @@ class LegacyMenuCompat {
       if (!patchedItems) {
         return []
       }
-      const createItemKey = (item: IContextMenuValue): string => {
+      const compositeContentKey = (item: IContextMenuValue): string => {
         const parts = [
           item.content ?? '',
           item.title ?? '',
@@ -128,12 +128,12 @@ class LegacyMenuCompat {
             (item): item is IContextMenuValue =>
               item !== null && typeof item === 'object' && 'content' in item
           )
-          .map(createItemKey)
+          .map(compositeContentKey)
       )
       const addedItems = patchedItems.filter((item) => {
         if (item === null) return false
         if (typeof item !== 'object' || !('content' in item)) return false
-        return !originalKeys.has(createItemKey(item))
+        return !originalKeys.has(compositeContentKey(item))
       })
 
       const patchedKeys = new Set(
@@ -142,7 +142,7 @@ class LegacyMenuCompat {
             (item): item is IContextMenuValue =>
               item !== null && typeof item === 'object' && 'content' in item
           )
-          .map(createItemKey)
+          .map(compositeContentKey)
       )
       const removedCount = [...originalKeys].filter(
         (key) => !patchedKeys.has(key)

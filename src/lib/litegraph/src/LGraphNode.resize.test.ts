@@ -13,6 +13,7 @@ const NODE_RIGHT = NODE_LEFT + NODE_WIDTH
 const TITLE_BAR_TOP = NODE_Y - TITLE_HEIGHT
 const NODE_BOTTOM = NODE_Y + NODE_HEIGHT
 const CORNER = LGraphNode.resizeHandleSize
+const JUST_PAST_EDGE = LGraphNode.resizeEdgeSize + 1
 
 describe('LGraphNode resize functionality', () => {
   let node: LGraphNode
@@ -69,16 +70,28 @@ describe('LGraphNode resize functionality', () => {
       })
 
       test('should detect SE (bottom-right) corner', () => {
-        expect(node.findResizeDirection(285, 235)).toBe('SE')
-        expect(node.findResizeDirection(290, 240)).toBe('SE')
-        expect(node.findResizeDirection(299, 249)).toBe('SE')
+        expect(
+          node.findResizeDirection(NODE_RIGHT - CORNER, NODE_BOTTOM - CORNER)
+        ).toBe('SE')
+        expect(
+          node.findResizeDirection(NODE_RIGHT - 10, NODE_BOTTOM - 10)
+        ).toBe('SE')
+        expect(node.findResizeDirection(NODE_RIGHT - 1, NODE_BOTTOM - 1)).toBe(
+          'SE'
+        )
       })
     })
 
     describe('priority', () => {
       test('corners should have priority over edges', () => {
-        expect(node.findResizeDirection(100, 84)).toBe('NW')
-        expect(node.findResizeDirection(104, 80)).toBe('NW')
+        expect(
+          node.findResizeDirection(NODE_LEFT, TITLE_BAR_TOP + 4),
+          'also on the W edge'
+        ).toBe('NW')
+        expect(
+          node.findResizeDirection(NODE_LEFT + 4, TITLE_BAR_TOP),
+          'also on the N edge'
+        ).toBe('NW')
       })
     })
 
@@ -98,10 +111,18 @@ describe('LGraphNode resize functionality', () => {
           ),
           'centre of the node including its title bar'
         ).toBeUndefined()
-        expect(node.findResizeDirection(106, 150)).toBeUndefined()
-        expect(node.findResizeDirection(294, 150)).toBeUndefined()
-        expect(node.findResizeDirection(150, 86)).toBeUndefined()
-        expect(node.findResizeDirection(150, 244)).toBeUndefined()
+        expect(
+          node.findResizeDirection(NODE_LEFT + JUST_PAST_EDGE, 150)
+        ).toBeUndefined()
+        expect(
+          node.findResizeDirection(NODE_RIGHT - JUST_PAST_EDGE, 150)
+        ).toBeUndefined()
+        expect(
+          node.findResizeDirection(150, TITLE_BAR_TOP + JUST_PAST_EDGE)
+        ).toBeUndefined()
+        expect(
+          node.findResizeDirection(150, NODE_BOTTOM - JUST_PAST_EDGE)
+        ).toBeUndefined()
       })
 
       test('should return undefined when node is not resizable', () => {
@@ -120,7 +141,7 @@ describe('LGraphNode resize functionality', () => {
         const mockCtx = {} as CanvasRenderingContext2D
         node.updateArea(mockCtx)
 
-        expect(node.findResizeDirection(0, -20)).toBe('NW')
+        expect(node.findResizeDirection(0, -TITLE_HEIGHT)).toBe('NW')
         expect(node.findResizeDirection(99, 99)).toBe('SE')
       })
 

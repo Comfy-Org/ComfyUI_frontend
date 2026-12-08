@@ -130,6 +130,10 @@ beforeEach(() => {
   resetSubgraphFixtureState()
 })
 
+function runMicrotaskDeferredDemotion(): Promise<void> {
+  return Promise.resolve()
+}
+
 describe('SubgraphWidgetPromotion', () => {
   describe('Widget Promotion Functionality', () => {
     it('should promote widgets when connecting node to subgraph input', () => {
@@ -425,7 +429,7 @@ describe('SubgraphWidgetPromotion', () => {
 
       subgraph.inputNode.slots[0].disconnect()
 
-      await Promise.resolve()
+      await runMicrotaskDeferredDemotion()
 
       expect(subgraphNode.widgets).toHaveLength(
         promotedInputs(subgraphNode).length
@@ -519,7 +523,10 @@ describe('SubgraphWidgetPromotion', () => {
       const subgraphNode = createTestSubgraphNode(subgraph)
       expect(promotedInputs(subgraphNode)).toHaveLength(1)
       expect(subgraph.inputNode.slots[0].linkIds).toHaveLength(2)
-      expect(promotedWidgetStateByName(subgraphNode, 'value').value).toBe(13)
+      expect(
+        promotedWidgetStateByName(subgraphNode, 'value').value,
+        'linkIds resolve in connection order, so `first` seeds the store'
+      ).toBe(13)
 
       const repromotions: IBaseWidget[] = []
       subgraph.events.addEventListener('widget-promoted', (e) => {
@@ -531,18 +538,24 @@ describe('SubgraphWidgetPromotion', () => {
       expect(subgraph.inputNode.slots[0].linkIds).toHaveLength(1)
       expect(promotedInputs(subgraphNode)).toHaveLength(1)
       expect(subgraphNode.widgets).toHaveLength(1)
-      expect(repromotions).toStrictEqual([secondWidget])
-      expect(promotedWidgetStateByName(subgraphNode, 'value').value).toBe(13)
+      expect(
+        repromotions,
+        'the input re-resolves to the remaining interior widget instead of keeping a stale binding to the removed source'
+      ).toStrictEqual([secondWidget])
+      expect(
+        promotedWidgetStateByName(subgraphNode, 'value').value,
+        'rebinding keeps the store-backed value the user may have edited'
+      ).toBe(13)
 
       second.disconnectInput(0, true)
 
-      await Promise.resolve()
+      await runMicrotaskDeferredDemotion()
 
       expect(promotedInputs(subgraphNode)).toHaveLength(0)
       expect(subgraphNode.widgets).toHaveLength(0)
     })
 
-    it('writes canvas edits back to the host widget store', () => {
+    it('writes canvas edits back to the host widget store through the widget callback of the transient concrete widget', () => {
       const subgraph = createTestSubgraph({
         inputs: [{ name: 'value', type: 'number' }]
       })
@@ -551,9 +564,16 @@ describe('SubgraphWidgetPromotion', () => {
       const subgraphNode = setupPromotedWidget(subgraph, node)
 
       const hostWidget = subgraphNode.widgets[0]
-      const concrete = new NumberWidget(fromAny(hostWidget), subgraphNode)
+      const transientConcreteWidget = new NumberWidget(
+        fromAny(hostWidget),
+        subgraphNode
+      )
       const canvas = fromAny<LGraphCanvas, unknown>({ graph_mouse: [0, 0] })
-      concrete.setValue(99, { e: fromAny({}), node: subgraphNode, canvas })
+      transientConcreteWidget.setValue(99, {
+        e: fromAny({}),
+        node: subgraphNode,
+        canvas
+      })
 
       expect(promotedWidgetStateByName(subgraphNode, 'value').value).toBe(99)
     })

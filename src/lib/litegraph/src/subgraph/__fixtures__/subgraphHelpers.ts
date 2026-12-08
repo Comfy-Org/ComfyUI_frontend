@@ -286,11 +286,18 @@ export function createTestSubgraphNode(
   }
 
   const subgraphNode = new SubgraphNode(parentGraph, subgraph, instanceData)
-  const numericId = Number(subgraphNode.id)
+  reserveIdOfNodeNotAddedToGraph(parentGraph, subgraphNode)
+  return subgraphNode
+}
+
+function reserveIdOfNodeNotAddedToGraph(
+  parentGraph: LGraph,
+  node: SubgraphNode
+): void {
+  const numericId = Number(node.id)
   if (Number.isInteger(numericId) && numericId > parentGraph.state.lastNodeId) {
     parentGraph.state.lastNodeId = numericId
   }
-  return subgraphNode
 }
 
 export function registerTestSubgraphNodeTypes(rootGraph: LGraph): void {
@@ -465,9 +472,10 @@ export function verifyEventSequence<T = unknown>(
   }
 
   for (let i = 1; i < capturedEvents.length; i++) {
-    expect(capturedEvents[i].timestamp).toBeGreaterThanOrEqual(
-      capturedEvents[i - 1].timestamp
-    )
+    expect(
+      capturedEvents[i].timestamp,
+      'captured events are in timestamp order'
+    ).toBeGreaterThanOrEqual(capturedEvents[i - 1].timestamp)
   }
 }
 

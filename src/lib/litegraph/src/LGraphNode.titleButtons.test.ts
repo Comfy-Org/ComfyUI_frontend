@@ -1,7 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphButton, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphButton,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+
+function clickTitleButtonLikeProcessMouseDown(
+  node: LGraphNode,
+  canvas: LGraphCanvas,
+  [nodeRelativeX, nodeRelativeY]: [number, number]
+): boolean {
+  if (!node.title_buttons.length || node.flags.collapsed) return false
+  const clicked = node.title_buttons.find(
+    (btn) => btn.visible && btn.isPointInside(nodeRelativeX, nodeRelativeY)
+  )
+  if (clicked) node.onTitleButtonClick(clicked, canvas)
+  return clicked !== undefined
+}
 
 describe('LGraphNode Title Buttons', () => {
   describe('addTitleButton', () => {
@@ -73,18 +90,7 @@ describe('LGraphNode Title Buttons', () => {
         178 - node.pos[1]
       ]
 
-      if (node.title_buttons.length && !node.flags.collapsed) {
-        const nodeRelativeX = clickPosRelativeToNode[0]
-        const nodeRelativeY = clickPosRelativeToNode[1]
-
-        for (let i = 0; i < node.title_buttons.length; i++) {
-          const btn = node.title_buttons[i]
-          if (btn.visible && btn.isPointInside(nodeRelativeX, nodeRelativeY)) {
-            node.onTitleButtonClick(btn, canvas)
-            break
-          }
-        }
-      }
+      clickTitleButtonLikeProcessMouseDown(node, canvas, clickPosRelativeToNode)
 
       expect(button.isPointInside).toHaveBeenCalledWith(165, -22)
       expect(onTitleButtonClickSpy).toHaveBeenCalledWith(button, canvas)
@@ -123,20 +129,11 @@ describe('LGraphNode Title Buttons', () => {
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      let buttonClicked = false
-      if (node.title_buttons.length && !node.flags.collapsed) {
-        const nodeRelativeX = clickPosRelativeToNode[0]
-        const nodeRelativeY = clickPosRelativeToNode[1]
-
-        for (let i = 0; i < node.title_buttons.length; i++) {
-          const btn = node.title_buttons[i]
-          if (btn.visible && btn.isPointInside(nodeRelativeX, nodeRelativeY)) {
-            node.onTitleButtonClick(btn, canvas)
-            buttonClicked = true
-            break
-          }
-        }
-      }
+      const buttonClicked = clickTitleButtonLikeProcessMouseDown(
+        node,
+        canvas,
+        clickPosRelativeToNode
+      )
 
       expect(button.isPointInside).toHaveBeenCalledWith(50, -20)
       expect(onTitleButtonClickSpy).not.toHaveBeenCalled()
@@ -172,24 +169,13 @@ describe('LGraphNode Title Buttons', () => {
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      const titleY = 178
+      const yInsideTitleBar = node.pos[1] - LiteGraph.NODE_TITLE_HEIGHT + 8
       const clickPosRelativeToNode: [number, number] = [
         255 - node.pos[0],
-        titleY - node.pos[1]
+        yInsideTitleBar - node.pos[1]
       ]
 
-      if (node.title_buttons.length && !node.flags.collapsed) {
-        const nodeRelativeX = clickPosRelativeToNode[0]
-        const nodeRelativeY = clickPosRelativeToNode[1]
-
-        for (let i = 0; i < node.title_buttons.length; i++) {
-          const btn = node.title_buttons[i]
-          if (btn.visible && btn.isPointInside(nodeRelativeX, nodeRelativeY)) {
-            node.onTitleButtonClick(btn, canvas)
-            break
-          }
-        }
-      }
+      clickTitleButtonLikeProcessMouseDown(node, canvas, clickPosRelativeToNode)
 
       expect(button1.isPointInside).toHaveBeenCalledWith(155, -22)
       expect(button2.isPointInside).toHaveBeenCalledWith(155, -22)
@@ -232,24 +218,13 @@ describe('LGraphNode Title Buttons', () => {
 
       const onTitleButtonClickSpy = vi.spyOn(node, 'onTitleButtonClick')
 
-      const titleY = 178
+      const yInsideTitleBar = node.pos[1] - LiteGraph.NODE_TITLE_HEIGHT + 8
       const clickPosRelativeToNode: [number, number] = [
         265 - node.pos[0],
-        titleY - node.pos[1]
+        yInsideTitleBar - node.pos[1]
       ]
 
-      if (node.title_buttons.length && !node.flags.collapsed) {
-        const nodeRelativeX = clickPosRelativeToNode[0]
-        const nodeRelativeY = clickPosRelativeToNode[1]
-
-        for (let i = 0; i < node.title_buttons.length; i++) {
-          const btn = node.title_buttons[i]
-          if (btn.visible && btn.isPointInside(nodeRelativeX, nodeRelativeY)) {
-            node.onTitleButtonClick(btn, canvas)
-            break
-          }
-        }
-      }
+      clickTitleButtonLikeProcessMouseDown(node, canvas, clickPosRelativeToNode)
 
       expect(button1.isPointInside).not.toHaveBeenCalled()
       expect(button2.isPointInside).toHaveBeenCalledWith(165, -22)

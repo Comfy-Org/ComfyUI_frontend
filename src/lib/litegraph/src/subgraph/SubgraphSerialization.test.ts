@@ -87,7 +87,10 @@ describe('SubgraphSerialization - Basic Serialization', () => {
 
     expect(restored.id).toBe(original.id)
     expect(restored.name).toBe(original.name)
-    expect(restored.inputs.length).toBe(2)
+    expect(
+      restored.inputs.length,
+      'only the added inputs; nodeCount adds nodes, not inputs'
+    ).toBe(2)
     expect(restored.outputs.length).toBe(1)
 
     expect(restored.inputs[0].name).toBe('in1')

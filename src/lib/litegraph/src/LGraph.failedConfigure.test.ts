@@ -67,6 +67,8 @@ function serialisedNode(id: number, type: string): ISerialisedNode {
   }
 }
 
+const LINK_ID_A_COMPLETED_LOAD_DISCARDS_THE_REROUTE_FOR = 999
+
 const workflowWithMiddleNode = (type: string) =>
   ({
     id: BAD_ID,
@@ -88,7 +90,13 @@ const workflowWithMiddleNode = (type: string) =>
         type: '*'
       }
     ],
-    reroutes: [{ id: 1, pos: [50, 50], linkIds: [999] }],
+    reroutes: [
+      {
+        id: 1,
+        pos: [50, 50],
+        linkIds: [LINK_ID_A_COMPLETED_LOAD_DISCARDS_THE_REROUTE_FOR]
+      }
+    ],
     groups: [{ id: 1, title: 'bad group', bounding: [0, 0, 10, 10] }],
     extensionData: { source: 'workflow-that-failed' },
     extra: {}
@@ -261,7 +269,10 @@ describe('LGraph.configure that throws partway through', () => {
 
     expect(() => graph.configure(failingWorkflow())).toThrow()
 
-    expect(configuredEvents).toBe(1)
+    expect(
+      configuredEvents,
+      '`configured` is dispatched from the `finally` block and LGraphEventMap has no failure event'
+    ).toBe(1)
   })
 
   it('releases a nested definition that fails on an otherwise empty graph', () => {

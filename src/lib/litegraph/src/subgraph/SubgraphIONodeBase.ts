@@ -58,6 +58,8 @@ import type {
 import type { EmptySubgraphInput } from './EmptySubgraphInput'
 import type { EmptySubgraphOutput } from './EmptySubgraphOutput'
 
+const MENU_SEPARATOR = null
+
 export abstract class SubgraphIONodeBase<
   TSlot extends SubgraphInput | SubgraphOutput
 >
@@ -292,7 +294,7 @@ export abstract class SubgraphIONodeBase<
     }
 
     if (slot !== this.emptySlot) {
-      options.push(null)
+      options.push(MENU_SEPARATOR)
       options.push({
         content: 'Remove Slot',
         value: 'remove',
@@ -419,7 +421,7 @@ export abstract class SubgraphIONodeBase<
     })
   }
 
-  /** @internal */
+  /** @internal Leaves {@link ctx} dirty. */
   protected abstract drawProtected(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,
@@ -431,7 +433,7 @@ export abstract class SubgraphIONodeBase<
     editorAlpha?: number
   ): void
 
-  /** @internal */
+  /** @internal Leaves {@link ctx} dirty. */
   protected drawSlots(
     ctx: CanvasRenderingContext2D,
     colorContext: DefaultConnectionColors,

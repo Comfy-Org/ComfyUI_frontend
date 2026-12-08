@@ -15,7 +15,7 @@ import {
 } from '@/lib/litegraph/src/idAllocation'
 
 describe('idAllocation has no collision avoidance against a concurrent external mint', () => {
-  it('keeps colliding across a run of independent same-baseline local mints', () => {
+  it('keeps colliding by design in sequential mode across a run of independent same-baseline local mints', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
@@ -41,7 +41,7 @@ describe('idAllocation has no collision avoidance against a concurrent external 
 })
 
 describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agent-style mint", () => {
-  const agentMintedId = (): fc.Arbitrary<bigint> =>
+  const comfyCliMintId = (): fc.Arbitrary<bigint> =>
     fc
       .bigInt({ min: 0n, max: (1n << 52n) - 1n })
       .map((random) => AGENT_RESERVED_BIT | random)
@@ -50,10 +50,10 @@ describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agen
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
-        agentMintedId(),
-        (lastObservedId, agentId) => {
+        comfyCliMintId(),
+        (lastNodeIdUnreadByThisMode, agentId) => {
           const frontend = createLGraphState()
-          frontend.lastNodeId = lastObservedId
+          frontend.lastNodeId = lastNodeIdUnreadByThisMode
 
           const frontendMintedId = BigInt(
             mintNodeId(frontend, 'crdt-disjoint', new Set())
@@ -69,7 +69,7 @@ describe("mintNodeId's 'crdt-disjoint' mode never collides with a simulated agen
     fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 20 }),
-        fc.array(agentMintedId(), { minLength: 1, maxLength: 20 }),
+        fc.array(comfyCliMintId(), { minLength: 1, maxLength: 20 }),
         (mintCount, agentIds) => {
           const frontend = createLGraphState()
           const frontendIds = Array.from({ length: mintCount }, () =>

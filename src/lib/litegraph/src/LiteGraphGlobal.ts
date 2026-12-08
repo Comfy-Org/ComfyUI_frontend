@@ -148,7 +148,9 @@ export class LiteGraphGlobal {
   INPUT = NodeSlotType.INPUT
   OUTPUT = NodeSlotType.OUTPUT
 
+  /** for outputs */
   EVENT = -1 as const
+  /** for inputs */
   ACTION = -1 as const
 
   NODE_MODES = ['Always', 'On Event', 'Never', 'On Trigger']
@@ -184,6 +186,7 @@ export class LiteGraphGlobal {
   debug = false
   catch_exceptions = true
   throw_errors = true
+  /** if set to true some nodes like Formula would be allowed to evaluate code that comes from unsafe sources (like node configuration), which could lead to exploits */
   allow_scripts = false
   registered_node_types: Record<string, typeof LGraphNode> = {}
   /** @deprecated */
@@ -211,6 +214,10 @@ export class LiteGraphGlobal {
   snaps_for_comfy = true
   snap_highlights_node = true
 
+  /**
+   * If `true`, items always snap to the grid - modifier keys are ignored.
+   * When {@link snapToGrid} is falsy, a value of `1` is used.
+   */
   alwaysSnapToGrid?: boolean
 
   snapToGrid?: number
@@ -311,6 +318,7 @@ export class LiteGraphGlobal {
 
   highlight_selected_group = true
 
+  /** Whether to scale context with the graph when zooming in.  Zooming out never makes context menus smaller. */
   context_menu_scaling = false
 
   /** Repeats deprecation warnings every time they are reported. */
@@ -575,16 +583,16 @@ export class LiteGraphGlobal {
   }
 
   reloadNodes(folder_wildcard: string): void {
-    const tmp = document.getElementsByTagName('script')
-    const script_files = []
-    for (const element of tmp) {
-      script_files.push(element)
+    const liveScriptCollection = document.getElementsByTagName('script')
+    const scriptSnapshot = []
+    for (const element of liveScriptCollection) {
+      scriptSnapshot.push(element)
     }
 
     const docHeadObj = document.getElementsByTagName('head')[0]
     folder_wildcard = document.location.href + folder_wildcard
 
-    for (const script_file of script_files) {
+    for (const script_file of scriptSnapshot) {
       const src = script_file.src
       if (!src || src.substr(0, folder_wildcard.length) != folder_wildcard)
         continue
@@ -805,17 +813,17 @@ export class LiteGraphGlobal {
 
   isInsideRectangle = isInsideRectangle
 
-  growBounding(bounding: Rect, x: number, y: number): void {
-    if (x < bounding[0]) {
-      bounding[0] = x
-    } else if (x > bounding[2]) {
-      bounding[2] = x
+  growBounding(minXYMaxXY: Rect, x: number, y: number): void {
+    if (x < minXYMaxXY[0]) {
+      minXYMaxXY[0] = x
+    } else if (x > minXYMaxXY[2]) {
+      minXYMaxXY[2] = x
     }
 
-    if (y < bounding[1]) {
-      bounding[1] = y
-    } else if (y > bounding[3]) {
-      bounding[3] = y
+    if (y < minXYMaxXY[1]) {
+      minXYMaxXY[1] = y
+    } else if (y > minXYMaxXY[3]) {
+      minXYMaxXY[3] = y
     }
   }
 

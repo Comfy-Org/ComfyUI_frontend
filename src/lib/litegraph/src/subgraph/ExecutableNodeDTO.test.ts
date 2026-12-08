@@ -245,7 +245,7 @@ describe('ExecutableNodeDTO Output Resolution', () => {
     expect(resolved).toBeDefined()
   })
 
-  it('should handle nodes with no outputs', () => {
+  it('resolves a node with no outputs to itself', () => {
     const graph = new LGraph()
     const node = new LGraphNode('No Output Node')
     graph.add(node)
@@ -282,14 +282,14 @@ describe('Muted node output resolution', () => {
 
     subgraphNode.mode = LGraphEventMode.NEVER
 
-    const nodesByExecutionId = new Map()
+    const nodesByExecutionIdWithoutInnerNodes = new Map()
     const dto = new ExecutableNodeDTO(
       subgraphNode,
       [],
-      nodesByExecutionId,
+      nodesByExecutionIdWithoutInnerNodes,
       undefined
     )
-    nodesByExecutionId.set(dto.id, dto)
+    nodesByExecutionIdWithoutInnerNodes.set(dto.id, dto)
 
     const resolved = dto.resolveOutput(0, 'IMAGE', new Set())
     expect(resolved).toBeUndefined()
@@ -647,7 +647,7 @@ describe('ExecutableNodeDTO Memory Efficiency', () => {
 
     const dto = new ExecutableNodeDTO(node, ['1'], new Map(), undefined)
 
-    expect(dto.node).toBe(node)
+    expect(dto.node, 'DTO references the node instead of copying it').toBe(node)
     expect(dto.subgraphNodePath).toEqual(['1'])
     expect(dto.inputs).toHaveLength(2)
 
@@ -768,12 +768,13 @@ describe('ExecutableNodeDTO Scale Testing', () => {
   it('should create DTOs at scale', () => {
     const graph = new LGraph()
     const dtos: ExecutableNodeDTO[] = []
+    const bulkAddLikeConfigure = { skipComputeOrder: true }
 
     for (let i = 0; i < 1000; i++) {
       const node = new LGraphNode(`Node ${i}`)
       node.id = toNodeId(i)
       node.addInput('in', 'number')
-      graph.add(node, { skipComputeOrder: true })
+      graph.add(node, bulkAddLikeConfigure)
 
       const dto = new ExecutableNodeDTO(node, ['parent'], new Map(), undefined)
       dtos.push(dto)

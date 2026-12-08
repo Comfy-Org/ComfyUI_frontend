@@ -148,7 +148,7 @@ function autogrowChain(inputCount: number, connectedSlots: number[]) {
   return { graph, source, target }
 }
 
-function replaceSlotsWithLabelledCopies(node: LGraphNode) {
+function promptChainUpdateInputLabels(node: LGraphNode) {
   for (const [index, slot] of node.inputs.entries()) {
     if (!slot.name.includes('in_')) continue
     slot.label = slot.link == null ? 'in' : 'PromptChain'
@@ -156,7 +156,7 @@ function replaceSlotsWithLabelledCopies(node: LGraphNode) {
   }
 }
 
-function trimEmptyAutogrowSlots(node: LGraphNode) {
+function promptChainTrimEmptyAutogrowSlots(node: LGraphNode) {
   const { inputs } = node
   const autogrow = inputs.filter((input) => input.name.startsWith('inputs.in_'))
   if (autogrow.length <= 1) return
@@ -175,7 +175,7 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('keeps the link store correct when the pack replaces every slot', () => {
     const { graph, target } = autogrowChain(4, [0, 1, 2])
 
-    replaceSlotsWithLabelledCopies(target)
+    promptChainUpdateInputLabels(target)
     target.removeInput(0)
 
     expect(target.inputs).toHaveLength(3)
@@ -189,9 +189,9 @@ describe('comfyui-promptchain indexed slot replacement', () => {
     const live = autogrowChain(4, [0, 1, 2])
     const updateEndpoints = vi.spyOn(useLinkStore(), 'updateEndpoints')
 
-    replaceSlotsWithLabelledCopies(live.target)
-    trimEmptyAutogrowSlots(live.target)
-    replaceSlotsWithLabelledCopies(live.target)
+    promptChainUpdateInputLabels(live.target)
+    promptChainTrimEmptyAutogrowSlots(live.target)
+    promptChainUpdateInputLabels(live.target)
     live.target.removeInput(0)
 
     expect(updateEndpoints).toHaveBeenCalledOnce()
@@ -234,8 +234,8 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('keeps connected inputs when the pack re-reads slot.link', () => {
     const { target } = autogrowChain(4, [0, 1, 2])
 
-    replaceSlotsWithLabelledCopies(target)
-    trimEmptyAutogrowSlots(target)
+    promptChainUpdateInputLabels(target)
+    promptChainTrimEmptyAutogrowSlots(target)
 
     expect(target.inputs).toHaveLength(4)
   })
@@ -243,8 +243,8 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('retains every link in the serialized workflow after trimming slots', () => {
     const { graph, target } = autogrowChain(4, [0, 1, 2])
 
-    replaceSlotsWithLabelledCopies(target)
-    trimEmptyAutogrowSlots(target)
+    promptChainUpdateInputLabels(target)
+    promptChainTrimEmptyAutogrowSlots(target)
 
     expect(
       graph.serialize().links.map(([, , , , targetSlot]) => targetSlot)
@@ -254,7 +254,7 @@ describe('comfyui-promptchain indexed slot replacement', () => {
   it('keeps every input when the same trim reads live slots', () => {
     const { graph, target } = autogrowChain(4, [0, 1, 2])
 
-    trimEmptyAutogrowSlots(target)
+    promptChainTrimEmptyAutogrowSlots(target)
 
     expect(target.inputs).toHaveLength(4)
     expect(graph.links.size).toBe(3)

@@ -10,6 +10,9 @@ import { idleGesture, reduceGesture } from './canvas/reduceGesture'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 
+const WHEEL_DELTA_SWITCHING_TRACKPAD_TO_MOUSE = 80
+const WHEEL_DELTA_STAYING_IN_MOUSE_MODE = 60
+
 function positionOf(e: PointerEvent): GesturePoint {
   return { x: e.clientX, y: e.clientY }
 }
@@ -31,8 +34,10 @@ function positionOf(e: PointerEvent): GesturePoint {
  * - {@link finally}
  */
 export class CanvasPointer {
+  /** Maximum gap between pointerup and pointerdown events to be considered as a double click */
   static doubleClickTime = 300
 
+  /** Maximum offset from click location */
   static maxClickDrift = 6
 
   static trackpadThreshold = 60
@@ -288,20 +293,18 @@ export class CanvasPointer {
   }
 
   private _isTrackpadPattern(event: WheelEvent): boolean {
-    if (event.deltaX !== 0 && event.deltaY !== 0) return true
-
-    if (event.ctrlKey && Math.abs(event.deltaY) < 10) return true
-
-    return false
+    const isTwoFingerPan = event.deltaX !== 0 && event.deltaY !== 0
+    const isPinchToZoom = event.ctrlKey && Math.abs(event.deltaY) < 10
+    return isTwoFingerPan || isPinchToZoom
   }
 
   private _isMousePattern(event: WheelEvent): boolean {
     const absoluteDeltaY = Math.abs(event.deltaY)
 
-    if (absoluteDeltaY > 80) return true
+    if (absoluteDeltaY > WHEEL_DELTA_SWITCHING_TRACKPAD_TO_MOUSE) return true
 
     return (
-      absoluteDeltaY >= 60 &&
+      absoluteDeltaY >= WHEEL_DELTA_STAYING_IN_MOUSE_MODE &&
       event.deltaX === 0 &&
       this.detectedDevice === 'mouse'
     )

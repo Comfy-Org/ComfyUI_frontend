@@ -71,7 +71,8 @@ export class NodeInputSlot extends NodeSlot implements INodeInputSlot {
     slot: OptionalProps<INodeInputSlot, 'boundingRect'>,
     node: LGraphNode
   ) {
-    const { link: _legacyLink, ...rest } = slot
+    const { link: _legacyLinkMirrorThatWouldTripDeprecatedSetter, ...rest } =
+      slot
     super(rest, node)
   }
 

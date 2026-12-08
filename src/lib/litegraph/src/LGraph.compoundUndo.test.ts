@@ -75,7 +75,7 @@ function buildCompoundGraph(): CompoundGraph {
   }
 }
 
-function snapshot(graph: LGraph): ISerialisedGraph {
+function captureLikeChangeTracker(graph: LGraph): ISerialisedGraph {
   return JSON.parse(JSON.stringify(graph.serialize())) as ISerialisedGraph
 }
 
@@ -135,12 +135,16 @@ describe('compound undo', () => {
       expect(orphan).toBeDefined()
       expect([...orphan.linkIds]).toEqual([])
       expect([...orphan.floatingLinkIds].length).toBe(1)
+      expect(
+        graph.floatingLinks.has([...orphan.floatingLinkIds][0]),
+        'the kept reroute holds a registered floating link, not a dangling id'
+      ).toBe(true)
       expect(graph.floatingLinks.size).toBe(1)
     })
 
     test('undo restores the node with its own id, position and size', () => {
       const { graph, middleId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
       restoreLikeChangeTrackerUndo(graph, undoState)
@@ -155,7 +159,7 @@ describe('compound undo', () => {
 
     test('undo reconnects both links to the same slots on the same nodes', () => {
       const { graph, sourceId, middleId, sinkId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
       restoreLikeChangeTrackerUndo(graph, undoState)
@@ -188,7 +192,7 @@ describe('compound undo', () => {
 
     test('undo puts the reroute back on the inbound link, not merely back in the graph', () => {
       const { graph, middleId, rerouteId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
       restoreLikeChangeTrackerUndo(graph, undoState)
@@ -208,7 +212,7 @@ describe('compound undo', () => {
 
     test('undo restores widget values, matched by widget name', () => {
       const { graph, middleId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
       restoreLikeChangeTrackerUndo(graph, undoState)
@@ -221,22 +225,25 @@ describe('compound undo', () => {
 
     test('undo produces a serialisation deeply equal to the pre-edit one', () => {
       const { graph, middleId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
       restoreLikeChangeTrackerUndo(graph, undoState)
 
-      expect(snapshot(graph)).toEqual(undoState)
+      expect(
+        captureLikeChangeTracker(graph),
+        'compared structurally because extra key order is not stable'
+      ).toEqual(undoState)
     })
   })
 
   describe('redo of the removal', () => {
     test('redo reapplies the removal: node, links and slot references all go', () => {
       const { graph, middleId, sinkId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
-      const redoState = snapshot(graph)
+      const redoState = captureLikeChangeTracker(graph)
 
       restoreLikeChangeTrackerUndo(graph, undoState)
       expect(graph.getNodeById(middleId)).toBeDefined()
@@ -259,7 +266,7 @@ describe('compound undo', () => {
       const { graph, middleId, rerouteId } = buildCompoundGraph()
 
       graph.remove(graph.getNodeById(middleId)!)
-      const redoState = snapshot(graph)
+      const redoState = captureLikeChangeTracker(graph)
 
       expect(
         serialisedReroutes(redoState).map((reroute) => reroute.id)
@@ -269,7 +276,9 @@ describe('compound undo', () => {
 
       expect(graph.reroutes.size).toBe(1)
       expect(
-        serialisedReroutes(snapshot(graph)).map((reroute) => reroute.id)
+        serialisedReroutes(captureLikeChangeTracker(graph)).map(
+          (reroute) => reroute.id
+        )
       ).toEqual([rerouteId])
     })
 
@@ -277,19 +286,19 @@ describe('compound undo', () => {
       const { graph, middleId } = buildCompoundGraph()
 
       graph.remove(graph.getNodeById(middleId)!)
-      restoreLikeChangeTrackerUndo(graph, snapshot(graph))
+      restoreLikeChangeTrackerUndo(graph, captureLikeChangeTracker(graph))
 
-      const settled = snapshot(graph)
+      const settled = captureLikeChangeTracker(graph)
       restoreLikeChangeTrackerUndo(graph, settled)
-      expect(snapshot(graph)).toEqual(settled)
+      expect(captureLikeChangeTracker(graph)).toEqual(settled)
     })
 
     test('undo after redo returns to the restored state, not a third state', () => {
       const { graph, middleId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       graph.remove(graph.getNodeById(middleId)!)
-      const redoState = snapshot(graph)
+      const redoState = captureLikeChangeTracker(graph)
 
       restoreLikeChangeTrackerUndo(graph, undoState)
       restoreLikeChangeTrackerUndo(graph, redoState)
@@ -300,7 +309,7 @@ describe('compound undo', () => {
       expect(graph.getNodeById(middleId)!.widgets![0].value).toBe(STEPS_VALUE)
       expect(inbound.parentId).toBe(reroute.id)
       expect([...reroute.linkIds]).toEqual([inbound.id])
-      expect(snapshot(graph)).toEqual(undoState)
+      expect(captureLikeChangeTracker(graph)).toEqual(undoState)
     })
   })
 
@@ -319,7 +328,7 @@ describe('compound undo', () => {
 
     test('undo restores the original widget values and geometry over the replacement', () => {
       const { graph, middleId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       const replacement = replaceMiddle(graph, middleId)
       expect(replacement.widgets![0].value).toBe(1)
@@ -336,7 +345,7 @@ describe('compound undo', () => {
     test('undo rewires links and the reroute around a replaced node', () => {
       const { graph, sourceId, middleId, sinkId, rerouteId } =
         buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       replaceMiddle(graph, middleId)
       expect(
@@ -372,12 +381,12 @@ describe('compound undo', () => {
 
     test('undo of a replacement produces a serialisation deeply equal to the pre-edit one', () => {
       const { graph, middleId } = buildCompoundGraph()
-      const undoState = snapshot(graph)
+      const undoState = captureLikeChangeTracker(graph)
 
       replaceMiddle(graph, middleId)
       restoreLikeChangeTrackerUndo(graph, undoState)
 
-      expect(snapshot(graph)).toEqual(undoState)
+      expect(captureLikeChangeTracker(graph)).toEqual(undoState)
     })
   })
 })

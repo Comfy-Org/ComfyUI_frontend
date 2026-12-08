@@ -253,7 +253,8 @@ describe('duplicated subgraph deleted in both orders (I4)', () => {
     expect(
       useWidgetValueStore().getWidget(
         widgetId(rootGraph.id, UNASSIGNED_NODE_ID, PROMOTED_INPUT)
-      )
+      ),
+      'a clone discarded without graph.add() leaves no widget state under UNASSIGNED_NODE_ID'
     ).toBeUndefined()
 
     const unrelated = instantiate(definition, rootGraph, 555)

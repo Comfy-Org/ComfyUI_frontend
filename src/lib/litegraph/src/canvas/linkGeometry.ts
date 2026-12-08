@@ -25,10 +25,12 @@ export type LinkEnd = LinkEndNode & {
 }
 
 export function linkEndTop(end: LinkEnd): number {
-  const [, y] = end.node.pos
+  const [, graphSpaceBodyTop] = end.node.pos
   const titled =
     end.kind === 'node' && end.node.title_mode !== TitleMode.NO_TITLE
-  return titled ? y - litegraph().NODE_TITLE_HEIGHT : y
+  return titled
+    ? graphSpaceBodyTop - litegraph().NODE_TITLE_HEIGHT
+    : graphSpaceBodyTop
 }
 
 function renderedSocketPosition(

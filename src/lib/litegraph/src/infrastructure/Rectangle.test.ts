@@ -501,14 +501,21 @@ describe('Rectangle', () => {
   describe('debug drawing', () => {
     test('should call canvas context methods', () => {
       const rect = new Rectangle(10, 20, 30, 40)
-      const mockCtx = {
+      const strokeStylesWhileStroking: unknown[] = []
+      const mockCtx: CanvasRenderingContext2D = {
         strokeStyle: 'black',
         lineWidth: 1,
         beginPath: vi.fn(),
-        strokeRect: vi.fn()
+        strokeRect: vi.fn(() => {
+          strokeStylesWhileStroking.push(mockCtx.strokeStyle)
+        })
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       rect._drawDebug(mockCtx, 'blue')
+
+      expect(strokeStylesWhileStroking, 'colour set while stroking').toEqual([
+        'blue'
+      ])
 
       expect(mockCtx.beginPath).toHaveBeenCalledOnce()
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(10, 20, 30, 40)
@@ -520,13 +527,20 @@ describe('Rectangle', () => {
 
     test('should use default color if not provided', () => {
       const rect = new Rectangle(1, 2, 3, 4)
-      const mockCtx = {
+      const strokeStylesWhileStroking: unknown[] = []
+      const mockCtx: CanvasRenderingContext2D = {
         strokeStyle: 'black',
         lineWidth: 1,
         beginPath: vi.fn(),
-        strokeRect: vi.fn()
+        strokeRect: vi.fn(() => {
+          strokeStylesWhileStroking.push(mockCtx.strokeStyle)
+        })
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
       rect._drawDebug(mockCtx)
+      expect(
+        strokeStylesWhileStroking,
+        'default colour while stroking'
+      ).toEqual(['red'])
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(1, 2, 3, 4)
       expect(mockCtx.strokeStyle).toBe('black')
     })

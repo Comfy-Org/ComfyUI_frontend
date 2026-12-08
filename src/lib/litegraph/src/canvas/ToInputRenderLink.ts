@@ -94,7 +94,8 @@ export class ToInputRenderLink implements RenderLink {
   ) {
     const { node: outputNode, fromSlot, fromReroute } = this
 
-    const floatingTerminus = fromReroute?.floating?.slotType === 'output'
+    const wasFloatingTerminusBeforeConnect =
+      fromReroute?.floating?.slotType === 'output'
 
     reroute.parentId = fromReroute?.id
 
@@ -105,7 +106,7 @@ export class ToInputRenderLink implements RenderLink {
       link.parentId
     )
 
-    if (floatingTerminus) fromReroute.removeAllFloatingLinks()
+    if (wasFloatingTerminusBeforeConnect) fromReroute.removeAllFloatingLinks()
 
     for (const reroute of originalReroutes) {
       if (reroute.id === fromReroute?.id) break

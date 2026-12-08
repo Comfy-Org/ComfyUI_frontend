@@ -632,9 +632,12 @@ describe('SubgraphIO - Empty Slot Connection', () => {
       internalNode.addInput('in', 'string')
       subgraph.add(internalNode)
 
-      subgraph.inputNode.connectByType(-1, internalNode, 'string')
+      const emptySlotIndex = -1
+      subgraph.inputNode.connectByType(emptySlotIndex, internalNode, 'string')
 
-      expect(subgraph.inputs.length).toBe(2)
+      expect(subgraph.inputs.length, 'the fixture already adds one input').toBe(
+        2
+      )
       const newInput = subgraph.inputs[1]
       expect(newInput.name).toBe('in')
       expect(newInput.type).toBe('string')

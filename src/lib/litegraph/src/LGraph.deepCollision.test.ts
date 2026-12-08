@@ -192,6 +192,14 @@ function load(data: SerialisableGraph | ISerialisedGraph): LGraph {
   return graph
 }
 
+function reloadAsOnlyLiveClaimantOfRootId(
+  previous: LGraph,
+  data: ISerialisedGraph
+): LGraph {
+  previous.clear()
+  return load(structuredClone(data))
+}
+
 function configureColliding(): LGraph {
   return load(collidingWorkflow())
 }
@@ -264,9 +272,10 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       const proxyWidgets = parseProxyWidgets(host.properties.proxyWidgets)
       expect(proxyWidgets).toHaveLength(1)
       for (const entry of proxyWidgets) {
-        expect(subgraph.getNodeById(toNodeId(entry[0]))?.title).toBe(
-          `${subgraph.name}#7`
-        )
+        expect(
+          subgraph.getNodeById(toNodeId(entry[0]))?.title,
+          "host proxyWidgets follow their own definition's remap, not another definition's"
+        ).toBe(`${subgraph.name}#7`)
       }
     }
   })
@@ -304,8 +313,7 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
   it('normalisation is value-idempotent: the second save reproduces every id, reference and entity of the first', () => {
     const graph = configureColliding()
     const first = graph.serialize()
-    graph.clear()
-    const second = load(structuredClone(first)).serialize()
+    const second = reloadAsOnlyLiveClaimantOfRootId(graph, first).serialize()
 
     expect(second).toEqual(first)
   })
@@ -313,11 +321,9 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
   it('normalisation is NOT byte-stable on the first re-save: root `extra` key order flips, then settles', () => {
     const graph1 = configureColliding()
     const first = graph1.serialize()
-    graph1.clear()
-    const graph2 = load(structuredClone(first))
+    const graph2 = reloadAsOnlyLiveClaimantOfRootId(graph1, first)
     const second = graph2.serialize()
-    graph2.clear()
-    const third = load(structuredClone(second)).serialize()
+    const third = reloadAsOnlyLiveClaimantOfRootId(graph2, second).serialize()
 
     expect(JSON.stringify(second)).not.toEqual(JSON.stringify(first))
 
@@ -327,15 +333,17 @@ describe('LGraph.configure with simultaneous cross-scope ID collisions', () => {
       'linkExtensions',
       'reroutes'
     ])
-    expect(Object.keys(second.extra ?? {})).toEqual([
-      'reroutes',
-      'linkExtensions'
-    ])
+    expect(
+      Object.keys(second.extra ?? {}),
+      'configure deletes extra.linkExtensions, so serialize re-appends it after extra.reroutes'
+    ).toEqual(['reroutes', 'linkExtensions'])
 
     const withoutExtra = (data: ISerialisedGraph) =>
       JSON.stringify({ ...data, extra: {} })
     expect(withoutExtra(second)).toEqual(withoutExtra(first))
 
-    expect(JSON.stringify(third)).toEqual(JSON.stringify(second))
+    expect(JSON.stringify(third), 'the second save is a fixed point').toEqual(
+      JSON.stringify(second)
+    )
   })
 })

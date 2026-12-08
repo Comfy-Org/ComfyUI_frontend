@@ -145,7 +145,10 @@ describe('SubgraphEvents - Event Payload Verification', () => {
       const renamingEvents = capture.getEventsByType('renaming-output')
       expect(renamingEvents).toHaveLength(1)
 
-      expect(renamingEvents[0].detail).toEqual({
+      expect(
+        renamingEvents[0].detail,
+        'output still carries its old name when the event is dispatched'
+      ).toEqual({
         output: expect.objectContaining({
           name: 'old_name',
           type: 'number'

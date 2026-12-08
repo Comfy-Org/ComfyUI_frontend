@@ -376,6 +376,10 @@ const NAMED_SHAPES = {
 const COLLAPSED_CONNECTION_POINT_MARGIN = 4
 const SHADOW_EXTENT_RIGHT = 6
 const SHADOW_EXTENT_BOTTOM = 5
+const TRIGGERED_HIGHLIGHT_FRAMES = 2
+const TITLE_BUTTON_GAP = 2
+const TITLE_BUTTONS_TRAILING_PADDING = 20
+const COLLAPSED_TITLE_MAX_CHARS = 20
 
 const wireExecutionOrders = new WeakMap<LGraphNode, number>()
 
@@ -686,6 +690,7 @@ export class LGraphNode
   _collapsed_width?: number
   /**
    * Called once at the start of every frame.  Caller may change the values in {@link out}, which will be reflected in {@link boundingRect}.
+   * WARNING: Making changes to boundingRect via onBounding is poorly supported, and will likely result in strange behaviour.
    */
   onBounding?(this: LGraphNode, out: Rect): void
   console?: string[]
@@ -1401,8 +1406,8 @@ export class LGraphNode
     })
     if (!node) return null
 
-    const data = LiteGraph.cloneObject(this.serialize())
-    const { inputs, outputs } = data
+    const unsharedSerialisation = LiteGraph.cloneObject(this.serialize())
+    const { inputs, outputs } = unsharedSerialisation
 
     if (inputs) {
       for (const input of inputs) {
@@ -1417,7 +1422,7 @@ export class LGraphNode
     }
 
     node.id = this.id
-    node.configure(data)
+    node.configure(unsharedSerialisation)
 
     return node
   }
@@ -1713,7 +1718,7 @@ export class LGraphNode
         this.graph.nodes_executedAction[this.id] = options.action_call
       }
     }
-    this.execute_triggered = 2
+    this.execute_triggered = TRIGGERED_HIGHLIGHT_FRAMES
     this.onAfterExecuteNode(param, options)
   }
 
@@ -1736,7 +1741,7 @@ export class LGraphNode
         this.graph.nodes_executedAction[this.id] = options.action_call
       }
     }
-    this.action_triggered = 2
+    this.action_triggered = TRIGGERED_HIGHLIGHT_FRAMES
     this.onAfterExecuteNode(param, options)
   }
 
@@ -1871,7 +1876,9 @@ export class LGraphNode
     type: ISlotType,
     extra_info?: TProperties
   ): INodeOutputSlot & TProperties {
-    const { links: _staleLinks, ...extraProps } = { ...extra_info }
+    const { links: _staleDeprecatedLinksMirror, ...extraProps } = {
+      ...extra_info
+    }
     const output = Object.assign(
       new NodeOutputSlot({ name, type }, this),
       extraProps
@@ -1927,7 +1934,9 @@ export class LGraphNode
   ): INodeInputSlot & TProperties {
     type ||= 0
 
-    const { link: _staleLink, ...extraProps } = { ...extra_info }
+    const { link: _staleDeprecatedLinkMirror, ...extraProps } = {
+      ...extra_info
+    }
     const input = Object.assign(
       new NodeInputSlot({ name, type }, this),
       extraProps
@@ -3331,19 +3340,20 @@ export class LGraphNode
         ctx.fillStyle = this.constructor.title_text_color || default_title_color
       }
 
-      let availableWidth = size[0] - title_height * 2
+      const titleSideMargins = title_height * 2
+      let availableWidth = size[0] - titleSideMargins
 
       if (this.title_buttons.length > 0) {
         let buttonsWidth = 0
         const savedFont = ctx.font
         for (const button of this.title_buttons) {
           if (button.visible) {
-            buttonsWidth += button.getWidth(ctx) + 2
+            buttonsWidth += button.getWidth(ctx) + TITLE_BUTTON_GAP
           }
         }
         ctx.font = savedFont
         if (buttonsWidth > 0) {
-          buttonsWidth -= 20
+          buttonsWidth -= TITLE_BUTTONS_TRAILING_PADDING
           availableWidth -= buttonsWidth
         }
       }
@@ -3351,7 +3361,7 @@ export class LGraphNode
       let displayTitle = title
 
       if (this.collapsed) {
-        displayTitle = title.substr(0, 20)
+        displayTitle = title.substr(0, COLLAPSED_TITLE_MAX_CHARS)
       } else if (availableWidth > 0) {
         displayTitle = truncateText(ctx, title, availableWidth)
       }

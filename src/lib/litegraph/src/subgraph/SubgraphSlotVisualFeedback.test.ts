@@ -76,7 +76,7 @@ describe('SubgraphSlot visual feedback', () => {
     expect(globalAlphaValues).not.toContain(0.4)
   })
 
-  it('should render SubgraphInput slots with 40% opacity when dragging from another SubgraphInput', () => {
+  it('should render SubgraphInput slots with 40% opacity when dragging from another SubgraphInput, as both act as outputs inside the subgraph', () => {
     const subgraph = createTestSubgraph()
 
     const subgraphInput1 = subgraph.addInput('value1', 'number')
@@ -114,7 +114,7 @@ describe('SubgraphSlot visual feedback', () => {
     expect(globalAlphaValues).not.toContain(0.4)
   })
 
-  it('should render SubgraphOutput slots with 40% opacity when dragging from another SubgraphOutput', () => {
+  it('should render SubgraphOutput slots with 40% opacity when dragging from another SubgraphOutput, as both act as inputs inside the subgraph', () => {
     const subgraph = createTestSubgraph()
 
     const subgraphOutput1 = subgraph.addOutput('result1', 'number')
