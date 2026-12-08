@@ -772,18 +772,27 @@ const PACKS: Requirement[] = [
   },
   {
     group: 'deno-custom-nodes',
-    text: 'Multi-LoRA, Image Compare, Resize Box layout',
+    text: 'Multi-LoRA and Image Compare layout',
     causes: ['NC-05'],
-    nodeTypes: [
-      'DenoMultiLoraLoader',
-      'DenoImageCompare',
-      'DenoResolutionSetup'
-    ],
+    nodeTypes: ['DenoMultiLoraLoader', 'DenoImageCompare'],
     priority: 'MUST',
     ticket: 'FRONT-4443',
     tests: [
       t('Multi-LoRA keeps the backend widgets it hides out of the layout'),
-      t('Image Compare keeps the backend widgets it hides out of the layout'),
+      t('Image Compare keeps the backend widgets it hides out of the layout')
+    ]
+  },
+  {
+    group: 'deno-custom-nodes',
+    text: 'Resize Box layout in Preset Ratio mode',
+    causes: ['NC-05'],
+    nodeTypes: ['DenoResolutionSetup'],
+    priority: 'MUST',
+    ticket: 'FRONT-4443',
+    ...patchOnlyInRunA(
+      'fixed by the prepared upstream patch compat/comfyui-deno-custom-nodes/upstream.patch; proved in Run B'
+    ),
+    tests: [
       t(
         'Resize Box keeps the size widgets it hides in Preset Ratio mode out of the layout'
       )
