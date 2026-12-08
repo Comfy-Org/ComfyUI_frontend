@@ -35,10 +35,7 @@ import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import {
-  getSlotLayoutAtPoint,
-  getSlotPosition
-} from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -3734,26 +3731,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         const pos: Point = [0, 0]
 
-        let inputId: number = -1
-        let outputId: number = -1
-
-        if (LiteGraph.vueNodesMode) {
-          const slotLayout = getSlotLayoutAtPoint(graph, { x, y }, node)
-          if (slotLayout) {
-            if (slotLayout.type === 'input') {
-              inputId = slotLayout.index
-              pos[0] = slotLayout.position.x
-              pos[1] = slotLayout.position.y
-            } else {
-              outputId = slotLayout.index
-              pos[0] = slotLayout.position.x
-              pos[1] = slotLayout.position.y
-            }
-          }
-        } else {
-          inputId = isOverNodeInput(node, x, y, pos)
-          outputId = isOverNodeOutput(node, x, y, pos)
-        }
+        const inputId = isOverNodeInput(node, x, y, pos)
+        const outputId = isOverNodeOutput(node, x, y, pos)
         const overWidget = node.getWidgetOnPos(x, y, true) ?? undefined
 
         if (!node.mouseOver) {
