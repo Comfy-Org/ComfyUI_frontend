@@ -390,6 +390,37 @@ describe('reportError', () => {
     )
   })
 
+  it('stamps the configured frontend version on the Desktop payload', async () => {
+    sentryLive(false)
+    datadogLive(false)
+    installDesktopBridge()
+    vi.resetModules()
+    const { reportError, configureErrorReporter } =
+      await import('./reportError')
+    configureErrorReporter({
+      captureException,
+      isSentryEnabled: isEnabled,
+      isCloud: () => mockIsCloud.value,
+      isHostTelemetryEnabled: hostTelemetryEnabled,
+      getDesktopTelemetry: () => desktopTelemetry,
+      frontendVersion: '1.61.13'
+    })
+
+    reportError(new Error('owner unresolved'), {
+      surface: 'agent',
+      errorType: 'agent_crdt_widget_owner_unresolved'
+    })
+
+    expect(captureDesktopException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'owner unresolved' }),
+      {
+        error_type: 'agent_crdt_widget_owner_unresolved',
+        surface: 'agent',
+        frontend_version: '1.61.13'
+      }
+    )
+  })
+
   it('flushes a report buffered before the Desktop bridge appeared', async () => {
     sentryLive(false)
     datadogLive(false)

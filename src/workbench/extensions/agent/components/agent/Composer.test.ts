@@ -44,7 +44,7 @@ import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSet
 
 setupInlinePromptEditorDom()
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -675,11 +675,12 @@ describe('Composer', () => {
     expect(getMentionNodes).not.toHaveBeenCalled()
   })
 
-  it('opens the node and workflow reference picker from the @ control', async () => {
+  it('opens the node and workflow reference picker when typing @', async () => {
     mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
     const textbox = screen.getByRole('textbox')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.click(textbox)
+    await userEvent.keyboard('@')
 
     expect(textbox).toHaveTextContent('@')
     expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
@@ -699,34 +700,43 @@ describe('Composer', () => {
   })
 
   it.for([
-    { preceding: 'a word', text: 'edit this', draft: 'edit this @' },
-    { preceding: 'a space', text: 'edit this ', draft: 'edit this @' }
+    {
+      preceding: 'a word followed by a space',
+      text: 'edit this',
+      typed: ' @',
+      draft: 'edit this @'
+    },
+    {
+      preceding: 'a space',
+      text: 'edit this ',
+      typed: '@',
+      draft: 'edit this @'
+    }
   ])(
-    'inserts a Reference trigger after $preceding',
-    async ({ text, draft }) => {
+    'opens the Reference menu when typing @ after $preceding',
+    async ({ text, typed, draft }) => {
       mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste(text)
 
-      await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+      await userEvent.keyboard(typed)
 
       expect(useAgentComposerStore().draft).toBe(draft)
       expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
     }
   )
 
-  it('replaces selected text with a Reference trigger', async () => {
+  it('replaces selected text with a Reference trigger when typing @', async () => {
     mount()
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('edit this')
-    await userEvent.keyboard('{Control>}a{/Control}')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard('{Control>}a{/Control}@')
 
     expect(useAgentComposerStore().draft).toBe('@')
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
-  it('inserts a Reference trigger before an adjacent reference chip', async () => {
+  it('opens the Reference picker when typing @ before an adjacent reference chip', async () => {
     const store = useAgentComposerStore()
     store.replaceDraft({
       text: 'hello world',
@@ -746,12 +756,13 @@ describe('Composer', () => {
     document.getSelection()?.addRange(caret)
     document.dispatchEvent(new Event('selectionchange'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard(' @')
 
     expect(store.draft).toBe('hello @ world')
     expect(store.workflowReferences).toEqual([
       { id: 'workflow', name: 'Reference', textOffset: 7 }
     ])
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
   it('retains the draft on Enter while a workflow selection is saving', async () => {
@@ -877,6 +888,40 @@ describe('Composer', () => {
     expect(emitted().stop).toBeUndefined()
   })
 
+  it('keeps the same Stop control as a draft is typed during a turn', async () => {
+    const { emitted } = mount({ streaming: true })
+    const stop = screen.getByRole('button', { name: 'Stop' })
+    await userEvent.type(screen.getByRole('textbox'), 'stop')
+
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBe(stop)
+    await userEvent.click(stop)
+
+    expect(emitted().stop).toEqual([['button']])
+    expect(emitted().send).toBeUndefined()
+    expect(screen.getByRole('textbox')).toHaveTextContent('stop')
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('still queues a typed draft on Enter while running, even when it reads "stop"', async () => {
+    const { emitted } = mount({ streaming: true })
+    await userEvent.type(screen.getByRole('textbox'), 'stop{Enter}')
+
+    expect(emitted().send).toEqual([['stop', []]])
+    expect(emitted().stop).toBeUndefined()
+  })
+
+  it('shows a single Stop while running with an empty draft and no Stop when idle', async () => {
+    const { rerender } = mount({ streaming: true })
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+
+    await rerender({ streaming: false })
+    await userEvent.type(screen.getByRole('textbox'), 'next')
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+  })
+
   it('keeps Stop available while a workflow reference is saving', async () => {
     const { emitted } = mount({ streaming: true, workflowSelecting: true })
     const stop = screen.getByRole('button', { name: 'Stop' })
@@ -946,19 +991,19 @@ describe('Composer', () => {
     expect(event.defaultPrevented).toBe(false)
   })
 
-  it('stops the run on Escape after submitting by clicking Send with the mouse', async () => {
-    // A plain click moves focus onto the Send button (Chrome's behavior), so
-    // the event never reaches the editor-scoped keydown handler. This is
-    // exactly the case the registered Escape override exists for, so it's
-    // consulted directly rather than dispatched through the DOM - the same
-    // way `keybindHandler` consults it in the real app.
+  it('keeps focus in the composer after clicking Send and stops on Escape', async () => {
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toHaveLength(1)
 
+    useAgentComposerStore().setText('')
     await rerender({ streaming: true })
+    expect(
+      screen.queryByRole('button', { name: 'Send' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveFocus()
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
       cancelable: true
