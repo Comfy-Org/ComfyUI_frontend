@@ -16,7 +16,8 @@ import {
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { holdsWidgetValue } from '@comfyorg/graph-model/valueWidget'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
@@ -195,11 +196,6 @@ function mappingDepth(inputMap: { new_id: string }): number {
   return inputMap.new_id.split('.').length
 }
 
-/** Whether a widget holds a value: buttons and widgets that are not serialized do not. */
-function holdsValue(widget: IBaseWidget): boolean {
-  return widget.type !== 'button' && widget.serialize !== false
-}
-
 function assignMappedInputs(
   newNode: LGraphNode,
   replacement: NodeReplacement,
@@ -208,7 +204,7 @@ function assignMappedInputs(
   const assigned: WidgetAssignment[] = []
   function assign(name: string, value: unknown) {
     const widget = newNode.widgets?.find((w) => w.name === name)
-    if (!widget || !holdsValue(widget)) return
+    if (!widget || !holdsWidgetValue(widget)) return
     try {
       widget.value = value as TWidgetValue
       assigned.push({ name, value: widget.value })
