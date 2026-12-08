@@ -122,18 +122,16 @@ function startDrag(event: PointerEvent, handle: ResizeHandle) {
   if (event.currentTarget instanceof HTMLElement)
     event.currentTarget.setPointerCapture(event.pointerId)
 
-  const { pointerId, clientX, clientY } = event
-  const scale = canvas.ds.scale || 1
+  const { pointerId } = event
+  const [startX, startY] = canvas.convertEventToCanvasOffset(event)
   dragListeners = new AbortController()
   const { signal } = dragListeners
   window.addEventListener(
     'pointermove',
     (moveEvent) => {
       if (moveEvent.pointerId !== pointerId) return
-      session.preview({
-        x: (moveEvent.clientX - clientX) / scale,
-        y: (moveEvent.clientY - clientY) / scale
-      })
+      const [x, y] = canvas.convertEventToCanvasOffset(moveEvent)
+      session.preview({ x: x - startX, y: y - startY })
     },
     { signal }
   )

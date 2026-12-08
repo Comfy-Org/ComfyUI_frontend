@@ -41,12 +41,14 @@ vi.mock(import('@/scripts/api'))
 function canvasSelecting(
   graph: LGraph,
   items: Positionable[],
-  readOnly = false
+  mode: { read_only?: boolean; selectOnly?: boolean } = {}
 ) {
   return fromPartial<LGraphCanvas>({
     graph,
     selectedItems: new Set(items),
-    read_only: readOnly,
+    read_only: false,
+    selectOnly: false,
+    ...mode,
     setDirty: vi.fn(),
     deselect: vi.fn()
   })
@@ -245,7 +247,11 @@ describe('selection resize session', () => {
     },
     {
       name: 'the canvas is read-only',
-      arrange: () => canvasSelecting(graph, [a, b], true)
+      arrange: () => canvasSelecting(graph, [a, b], { read_only: true })
+    },
+    {
+      name: 'the canvas only allows selecting',
+      arrange: () => canvasSelecting(graph, [a, b], { selectOnly: true })
     }
   ])('refuses to start when $name', ({ arrange }) => {
     const canvas = arrange()

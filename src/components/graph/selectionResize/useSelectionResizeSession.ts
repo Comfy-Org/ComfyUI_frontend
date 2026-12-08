@@ -25,7 +25,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { mountedNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/mountedNodeResize'
-import { isLGraphNode } from '@/utils/litegraphUtil'
+import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
 import type { UUID } from '@/utils/uuid'
 
 interface ResizeTarget {
@@ -67,7 +67,8 @@ export function resizableSelection(
   canvas: LGraphCanvas
 ): LGraphNode[] | undefined {
   const items = [...canvas.selectedItems]
-  if (canvas.read_only || items.length < 2 || !items.every(isLGraphNode)) return
+  if (canvas.read_only || isSelectOnly(canvas)) return
+  if (items.length < 2 || !items.every(isLGraphNode)) return
   if (items.some((node) => node.pinned) || !items.some(isResizable)) return
   return items
 }

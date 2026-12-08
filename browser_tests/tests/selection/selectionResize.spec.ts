@@ -104,6 +104,43 @@ test.describe('Selection resize handles', { tag: ['@canvas', '@node'] }, () => {
     )
   }
 
+  test('keeps the dragged edge under the pointer when the canvas zooms mid-drag', async ({
+    comfyPage,
+    comfyMouse
+  }) => {
+    const handles = new SelectionResizeHandles(comfyPage.page)
+    await comfyPage.nodeOps.selectNodes([
+      'CLIP Text Encode (Prompt)',
+      'KSampler'
+    ])
+    await expect(handles.all).toHaveCount(8)
+    const start = await handles.centerOf(handles.right)
+    const scaleBefore = await comfyPage.canvasOps.getScale()
+    const pointer = { x: start.x + 100, y: start.y }
+
+    await test.step('Start dragging the right handle outward', async () => {
+      await comfyMouse.move(start)
+      await comfyMouse.drag({ x: start.x + 40, y: start.y })
+    })
+
+    await test.step('Zoom in with the wheel, then keep dragging', async () => {
+      await comfyMouse.wheel(0, -300)
+      await expect
+        .poll(() => comfyPage.canvasOps.getScale())
+        .toBeGreaterThan(scaleBefore)
+      await comfyMouse.move(pointer)
+
+      await expect
+        .poll(
+          async () =>
+            Math.abs((await handles.centerOf(handles.right)).x - pointer.x),
+          'distance from the pointer to the handle it is dragging'
+        )
+        .toBeLessThan(2)
+      await comfyMouse.drop()
+    })
+  })
+
   test('pinning a selected node hides the handles until it is unpinned', async ({
     comfyPage
   }) => {
