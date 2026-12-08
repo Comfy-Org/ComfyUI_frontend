@@ -189,7 +189,7 @@ describe('useComfyHubService', () => {
     })
   })
 
-  it('surfaces project_content_not_publishable when publishing from a project', async () => {
+  it('returns project_content_not_publishable refusal as data when publishing from a project', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse(
         {
@@ -210,8 +210,11 @@ describe('useComfyHubService', () => {
         workflowFilename: 'workflows/test.json',
         assetIds: []
       })
-    ).rejects.toThrow(
-      'Content in a project cannot be published. Switch to the default project to publish.'
-    )
+    ).resolves.toEqual({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message:
+        'Content in a project cannot be published. Switch to the default project to publish.'
+    })
   })
 })

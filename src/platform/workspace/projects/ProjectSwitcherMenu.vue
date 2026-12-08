@@ -9,6 +9,8 @@
       :aria-label="$t('projects.switcher.searchPlaceholder')"
       class="h-6 min-w-0 flex-1 border-none bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
       data-testid="project-switcher-search"
+      @keydown.home.stop
+      @keydown.end.stop
     />
     <Badge variant="square" severity="muted" aria-hidden="true">
       {{ $t('projects.switcher.escHint') }}

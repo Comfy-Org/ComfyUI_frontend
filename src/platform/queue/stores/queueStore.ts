@@ -67,6 +67,11 @@ export const useQueueStore = defineStore('queue', () => {
       (task) => !listedElsewhere.has(task.jobId)
     )
   }
+  function logFetchFailure(label: string, error: unknown) {
+    if (!isAbortError(error)) {
+      console.error(label, error)
+    }
+  }
   async function refreshHeldTasks() {
     if (heldRefresh.inFlight) {
       heldRefresh.dirty = true
@@ -79,9 +84,7 @@ export const useQueueStore = defineStore('queue', () => {
       heldSnapshot = held.map((job) => new TaskItemImpl(job))
       applyHeldSnapshot()
     } catch (error) {
-      if (!isAbortError(error)) {
-        console.error('Failed to fetch held jobs:', error)
-      }
+      logFetchFailure('Failed to fetch held jobs:', error)
     } finally {
       heldRefresh.inFlight = false
       if (hasSkippedHeldRefresh()) void refreshHeldTasks()
@@ -118,8 +121,8 @@ export const useQueueStore = defineStore('queue', () => {
         executionStore.recordJobIdsAtLoad(activeJobIds)
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
-      } else if (!isAbortError(queueResult.reason)) {
-        console.error('Failed to fetch queue:', queueResult.reason)
+      } else {
+        logFetchFailure('Failed to fetch queue:', queueResult.reason)
       }
       if (historyResult.status === 'fulfilled') {
         const history = historyResult.value
@@ -152,8 +155,8 @@ export const useQueueStore = defineStore('queue', () => {
           historyTasks.value = nextHistoryTasks
         }
         hasFetchedHistorySnapshot.value = true
-      } else if (!isAbortError(historyResult.reason)) {
-        console.error('Failed to fetch history:', historyResult.reason)
+      } else {
+        logFetchFailure('Failed to fetch history:', historyResult.reason)
       }
       if (includeHeld) {
         applyHeldSnapshot()

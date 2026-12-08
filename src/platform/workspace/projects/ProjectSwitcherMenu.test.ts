@@ -146,6 +146,21 @@ describe('ProjectSwitcherMenu', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps focus in the search input on Home and End while ArrowDown enters the list', async () => {
+    const { user } = await renderMenu()
+    const input = screen.getByRole('textbox')
+
+    await user.click(input)
+    await user.type(input, 'st')
+    await user.keyboard('{Home}{End}')
+
+    expect(input).toHaveFocus()
+
+    await user.keyboard('{ArrowDown}')
+
+    expect(screen.getByRole('menuitemradio', { name: /^Studio/ })).toHaveFocus()
+  })
+
   it('moves from the search to the projects with the arrow keys', async () => {
     const { user } = await renderMenu()
 

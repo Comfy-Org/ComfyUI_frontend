@@ -154,6 +154,10 @@ const UNPUBLISHED = {
   prefill: null
 } as const satisfies WorkflowPublishStatus
 
+export type WorkflowPublishOutcome =
+  | ({ ok: true } & WorkflowPublishResult)
+  | { ok: false; reason: 'project_content_not_publishable'; message: string }
+
 export function useWorkflowShareService() {
   async function fetchHubWorkflowPrefill(
     shareId: string
@@ -174,7 +178,7 @@ export function useWorkflowShareService() {
   async function publishWorkflow(
     workflowPath: string,
     shareableAssets: AssetInfo[]
-  ): Promise<WorkflowPublishResult> {
+  ): Promise<WorkflowPublishOutcome> {
     const assetIds = shareableAssets.map((a) => a.id)
     const response = await api.fetchApi(
       `/userdata/${encodeURIComponent(workflowPath)}/publish`,
@@ -191,11 +195,14 @@ export function useWorkflowShareService() {
         body,
         `Failed to publish workflow: ${response.status}`
       )
-      const message =
-        error.code === 'project_content_not_publishable'
-          ? t('projects.errors.contentNotPublishable')
-          : `Failed to publish workflow: ${response.status}`
-      throw new Error(message)
+      if (error.code === 'project_content_not_publishable') {
+        return {
+          ok: false,
+          reason: 'project_content_not_publishable',
+          message: t('projects.errors.contentNotPublishable')
+        }
+      }
+      throw new Error(`Failed to publish workflow: ${response.status}`)
     }
 
     const record = decodePublishRecord(await response.json())
@@ -204,6 +211,7 @@ export function useWorkflowShareService() {
     }
 
     return {
+      ok: true,
       shareId: record.shareId,
       shareUrl: normalizeShareUrl(record.shareId),
       publishedAt: record.publishedAt

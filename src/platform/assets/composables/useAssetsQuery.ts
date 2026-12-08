@@ -139,11 +139,16 @@ function assetsQueryInternal(
     return operation
   }
 
+  function handleFetchError(error: unknown, signal?: AbortSignal) {
+    if (isAbortError(error)) return
+    onError('asset fetch failed', error)
+    if (!signal?.aborted) backingOff.value = true
+  }
+
   async function doQuery(
     overrideParams: ListAssetsData['query'],
     signal?: AbortSignal
   ) {
-    const requestOptions = { signal }
     const query = encodeParams({
       ...BASE_PARAMS,
       ...params,
@@ -152,11 +157,9 @@ function assetsQueryInternal(
     })
     let resp: Response
     try {
-      resp = await api.fetchApi(`/assets?${query}`, requestOptions)
+      resp = await api.fetchApi(`/assets?${query}`, { signal })
     } catch (e) {
-      if (isAbortError(e)) return
-      onError('asset fetch failed', e)
-      if (!signal?.aborted) backingOff.value = true
+      handleFetchError(e, signal)
       return
     }
     if (!resp.ok) {

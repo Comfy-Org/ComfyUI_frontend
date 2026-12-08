@@ -142,7 +142,10 @@ describe('ComfyHubPublishDialog', () => {
       isModified: false
     })
     mockFetchProfile.mockResolvedValue(null)
-    mockSubmitToComfyHub.mockResolvedValue(undefined)
+    mockSubmitToComfyHub.mockResolvedValue({
+      ok: true,
+      data: { id: 'wf-1', name: 'My Workflow' }
+    })
     if (mockFormDataHolder.value) mockFormDataHolder.value.name = ''
     mockGetCachedPrefill.mockReturnValue(null)
     mockGetPublishStatus.mockResolvedValue({

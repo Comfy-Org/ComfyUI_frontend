@@ -97,9 +97,12 @@ describe(useWorkflowShareService, () => {
       mockShareableAssets
     )
 
-    expect(result.shareId).toBe('abc123')
-    expect(result.shareUrl).toBe(`${window.location.origin}/?share=abc123`)
-    expect(result.publishedAt).toBeInstanceOf(Date)
+    expect(result).toEqual({
+      ok: true,
+      shareId: 'abc123',
+      shareUrl: `${window.location.origin}/?share=abc123`,
+      publishedAt: expect.any(Date)
+    })
     expect(api.fetchApi).toHaveBeenCalledWith(
       '/userdata/test-workflow/publish',
       {
@@ -130,12 +133,15 @@ describe(useWorkflowShareService, () => {
       mockShareableAssets
     )
 
-    expect(result.shareUrl).toBe(
-      `${window.location.origin}/comfy/subpath/?share=subpath-id`
-    )
+    expect(result).toEqual({
+      ok: true,
+      shareId: 'subpath-id',
+      shareUrl: `${window.location.origin}/comfy/subpath/?share=subpath-id`,
+      publishedAt: new Date('2026-02-23T00:00:00Z')
+    })
   })
 
-  it('surfaces project_content_not_publishable when publishing from a project', async () => {
+  it('returns project_content_not_publishable refusal as data when publishing from a project', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse(
         {
@@ -151,9 +157,12 @@ describe(useWorkflowShareService, () => {
 
     await expect(
       service.publishWorkflow('test-workflow', mockShareableAssets)
-    ).rejects.toThrow(
-      'Content in a project cannot be published. Switch to the default project to publish.'
-    )
+    ).resolves.toEqual({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message:
+        'Content in a project cannot be published. Switch to the default project to publish.'
+    })
   })
 
   it('reports published status after publishing', async () => {

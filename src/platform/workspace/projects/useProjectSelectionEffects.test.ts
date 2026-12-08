@@ -20,6 +20,8 @@ describe('useProjectSelectionEffects', () => {
   beforeEach(async () => {
     setSelectedProjectId(undefined)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    vi.mocked(fetch).mockResolvedValue(new Response('[]'))
+    vi.spyOn(api, 'getHistory').mockResolvedValue([])
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     vi.spyOn(api, 'reconnectSocket').mockResolvedValue(undefined)
     vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockResolvedValue(undefined)
@@ -29,6 +31,9 @@ describe('useProjectSelectionEffects', () => {
     await useProjectsStore().load()
     scope = effectScope()
     scope.run(() => useProjectSelectionEffects())
+    await vi.waitFor(() => {
+      expect(useAssetsStore().inputAssets.isLoading).toBe(false)
+    })
   })
 
   afterEach(() => {
