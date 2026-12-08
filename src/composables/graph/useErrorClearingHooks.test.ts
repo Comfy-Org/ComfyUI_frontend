@@ -25,6 +25,7 @@ import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/mis
 import * as missingModelScan from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
@@ -1500,6 +1501,51 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
 describe('realtime scan verifies pending cloud candidates', () => {
   beforeEach(() => {
     vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(false)
+  })
+
+  it('un-bypass path reports a missing stand-in with its original pack', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('mxSlider (Compat)')
+    node.type = 'mxSlider (Compat)'
+    node.properties.cnr_id = 'comfycompatibilitynodes'
+    graph.add(node)
+    stubAppRootGraph(graph)
+    useNodeReplacementStore().replacements = {
+      mxSlider: [
+        {
+          old_node_id: 'mxSlider',
+          new_node_id: 'mxSlider (Compat)',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+          old_pack: 'comfyui-mxtoolkit',
+          kind: 'compatibility'
+        }
+      ]
+    }
+    vi.spyOn(missingModelScan, 'scanNodeModelCandidates').mockReturnValue([])
+    vi.spyOn(missingMediaScan, 'scanNodeMediaCandidates').mockReturnValue([])
+    installErrorClearingHooks(graph)
+
+    node.mode = LGraphEventMode.ALWAYS
+    graph.onTrigger?.({
+      type: 'node:property:changed',
+      nodeId: node.id,
+      property: 'mode',
+      oldValue: LGraphEventMode.BYPASS,
+      newValue: LGraphEventMode.ALWAYS
+    })
+
+    await vi.waitFor(() => {
+      expect(
+        useMissingNodesErrorStore().missingNodesError?.nodeTypes
+      ).toContainEqual(
+        expect.objectContaining({
+          type: 'mxSlider (Compat)',
+          cnrId: 'comfyui-mxtoolkit'
+        })
+      )
+    })
   })
 
   it('un-bypass path surfaces pending model candidates after verification', async () => {

@@ -12,7 +12,7 @@ import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 
-import { getRegistryCnrId } from './cnrIdUtil'
+import { getCnrIdFromProperties, getRegistryCnrId } from './cnrIdUtil'
 import {
   getCoreEquivalent,
   getInstalledCoreEquivalent
@@ -237,6 +237,20 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     return entry && target && hasSameInterface(source, target) ? entry : null
   }
 
+  /** The pack a missing node needs: a compatibility stand-in needs its original's pack, other nodes the pack they were saved from. */
+  function getMissingNodePack(
+    nodeType: string,
+    properties: Record<string, unknown> | undefined | null
+  ): string | undefined {
+    const standIn = Object.values(replacements.value)
+      .flat()
+      .find(
+        (entry) =>
+          entry.kind === 'compatibility' && entry.new_node_id === nodeType
+      )
+    return standIn?.old_pack ?? getCnrIdFromProperties(properties)
+  }
+
   return {
     replacements,
     isLoaded,
@@ -248,6 +262,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     resolveMissingNodeReplacement,
     getReplacementForInstalled,
     getReplacementForMissing,
+    getMissingNodePack,
     hasReplacement
   }
 })
