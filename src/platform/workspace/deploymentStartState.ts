@@ -8,13 +8,20 @@ export type DeploymentStartRefusal =
   | 'unavailable'
   | 'failed'
 
+/** The sentence for a budget that refused a Start; an Owner's carries the amounts the server served. */
+export interface DeploymentBudgetLine {
+  key: string
+  resetsAt?: string
+  amounts?: { spentCredits: number; limitCredits: number }
+}
+
 /** The server's refusal of a Start; a budget refusal carries the sentence for the budget it names. */
 export type DeploymentStartRefused =
   | { reason: DeploymentStartRefusal; message: string | null }
   | {
       reason: 'budget'
       message: string | null
-      budgetLine: { key: string; resetsAt?: string }
+      budgetLine: DeploymentBudgetLine
     }
 
 /**

@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { formatCredits } from '@/base/credits/comfyCredits'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
@@ -232,11 +233,23 @@ export function useDeploymentRows() {
     }
   }
 
+  function credits(value: number): string {
+    return formatCredits({
+      value,
+      locale: locale.value,
+      numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    })
+  }
+
   function fixFor(refused: DeploymentStartRefused): string {
     if (refused.reason !== 'budget') return t(FIX_KEYS[refused.reason])
-    const { key, resetsAt } = refused.budgetLine
+    const { key, resetsAt, amounts } = refused.budgetLine
     return t(key, {
-      resetDate: resetsAt === undefined ? undefined : formatResetDate(resetsAt)
+      resetDate: resetsAt === undefined ? undefined : formatResetDate(resetsAt),
+      ...(amounts && {
+        spent: credits(amounts.spentCredits),
+        limit: credits(amounts.limitCredits)
+      })
     })
   }
 

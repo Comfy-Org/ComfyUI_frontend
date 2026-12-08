@@ -7,10 +7,12 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   budgetCapRefusalMessage,
+  ownerBudgetRefusal,
   servedRunRefusal
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type {
+  DeploymentBudgetLine,
   DeploymentStartRefusal,
   DeploymentStartRefused,
   DeploymentStartEvent,
@@ -37,6 +39,26 @@ function reasonFor(err: WorkspaceApiError): DeploymentStartRefusal {
   return 'failed'
 }
 
+function budgetLineOf(
+  response: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): DeploymentBudgetLine | undefined {
+  const owner = readsBudgetCaps ? ownerBudgetRefusal(response) : undefined
+  if (!owner) {
+    return budgetCapRefusalMessage(
+      servedRunRefusal(response, { readsBudgetCaps })
+    )
+  }
+  return {
+    key: `subscription.plansLink.budgetRefused.owner.${owner.cap}`,
+    resetsAt: owner.resetsAt,
+    amounts: {
+      spentCredits: owner.spentCredits,
+      limitCredits: owner.limitCredits
+    }
+  }
+}
+
 function refusalOf(
   err: unknown,
   { readsBudgetCaps }: { readsBudgetCaps: boolean }
@@ -45,9 +67,7 @@ function refusalOf(
     return { reason: 'failed', message: null }
   }
   const message = err.code === undefined ? null : err.message || null
-  const budgetLine = budgetCapRefusalMessage(
-    servedRunRefusal(err.response, { readsBudgetCaps })
-  )
+  const budgetLine = budgetLineOf(err.response, { readsBudgetCaps })
   return budgetLine
     ? { reason: 'budget', message, budgetLine }
     : { reason: reasonFor(err), message }

@@ -2286,6 +2286,8 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     const budgetMessage = "This deployment's budget has been reached."
     const deploymentLine =
       "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again."
+    const ownerLine =
+      "This deployment has used its budget: 1,250 of 1,000 credits this month, so it's paused. Raise the budget, then start the deployment again."
     const memberBudget = {
       scope_kind: 'deployment',
       resets_at: '2027-01-15T12:00:00Z',
@@ -2345,7 +2347,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
       {
         served: "an Owner's amounts",
         body: ownerView,
-        fix: deploymentLine
+        fix: ownerLine
       },
       {
         served: 'a workspace budget',
@@ -2378,6 +2380,9 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
         expect(problem).toHaveTextContent(fix)
         expect(problem.textContent.includes('Add credits')).toBe(
           fix.startsWith('Add credits')
+        )
+        expect(/contact a workspace owner/i.test(problem.textContent)).toBe(
+          fix !== ownerLine && /contact a workspace owner/i.test(fix)
         )
         expect(
           screen.getByRole('menuitemradio', {
