@@ -239,7 +239,7 @@ describe('AgentSkillList', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
-  it('uses the generic error when the local refusal reason is blank', async () => {
+  it('uses the generic error without Retry when the local refusal reason is blank', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError('   ', 403, 'agent_loopback_only')
     )
@@ -249,6 +249,7 @@ describe('AgentSkillList', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load skills. Try again.'
     )
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it('does not ask the server when skills are not enabled', () => {

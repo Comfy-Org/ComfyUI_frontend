@@ -52,7 +52,16 @@ describe('useSkillCatalogStatus', () => {
     },
     {
       when: 'the listing was refused by the loopback-only fence',
-      state: { loadFailed: true, loadFailureReason: 'Open 127.0.0.1' },
+      state: {
+        loadFailed: true,
+        loopbackRefused: true,
+        loadFailureReason: 'Open 127.0.0.1'
+      },
+      status: 'refused'
+    },
+    {
+      when: 'the listing was refused by the loopback-only fence without a reason',
+      state: { loadFailed: true, loopbackRefused: true },
       status: 'refused'
     }
   ] as const)('is $status when $when', ({ state, status }) => {
@@ -123,6 +132,7 @@ describe('useBuiltinSkillCatalogStatus', () => {
   it('omits Comfy refusal status when user skills already surface the loopback refusal, but keeps generic failures', () => {
     Object.assign(useSkillPacksStore(), {
       loadFailed: true,
+      loopbackRefused: true,
       loadFailureReason: 'Open 127.0.0.1'
     })
     const builtinSkills = useBuiltinSkillsStore()
@@ -151,6 +161,7 @@ describe('useBuiltinSkillCatalogStatus', () => {
     })
     Object.assign(skillPacks, {
       loadFailed: true,
+      loopbackRefused: true,
       loadFailureReason: 'Open 127.0.0.1'
     })
     Object.assign(useBuiltinSkillsStore(), {

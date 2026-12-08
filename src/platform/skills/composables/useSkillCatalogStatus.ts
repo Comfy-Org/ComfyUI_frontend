@@ -32,7 +32,7 @@ export function useSkillCatalogStatus() {
     if (skills.packs.length > 0) return undefined
     if (skills.loading) return skills.catalogConfirmed ? 'empty' : 'loading'
     if (skills.loadFailed) {
-      return skills.loadFailureReason ? 'refused' : 'failed'
+      return skills.loopbackRefused ? 'refused' : 'failed'
     }
     if (skills.catalogUnavailable) return 'unavailable'
     return skills.catalogConfirmed ? 'empty' : 'loading'
