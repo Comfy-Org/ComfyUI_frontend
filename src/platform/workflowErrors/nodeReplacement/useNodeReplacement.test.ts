@@ -404,6 +404,69 @@ describe('useNodeReplacement', () => {
     expect(graph.getNodeById(other.id)).toBe(other)
   })
 
+  it('swaps an installed node for its compatible replacement, keeping its value and link and dropping its pack identity', () => {
+    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    const SourceNode = registerStringFixture(
+      'mxSlider',
+      'custom_nodes.ComfyUI-mxToolkit',
+      'value'
+    )
+    const TargetNode = registerStringFixture(
+      'mxSlider (Compat)',
+      'custom_nodes.ComfyCompatibilityNodes',
+      'value'
+    )
+    const store = useNodeReplacementStore()
+    store.replacements = {
+      mxSlider: [
+        {
+          new_node_id: 'mxSlider (Compat)',
+          old_node_id: 'mxSlider',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+          old_pack: 'comfyui-mxtoolkit',
+          kind: 'compatibility'
+        }
+      ]
+    }
+    const graph = createReplacementGraph()
+    const previousCanvas = app.canvas
+    Object.assign(app, {
+      canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
+    })
+    onTestFinished(() => {
+      Object.assign(app, { canvas: previousCanvas })
+    })
+    const source = new SourceNode()
+    source.widgets![0].value = '0.25'
+    Object.assign(source.properties, {
+      cnr_id: 'comfyui-mxtoolkit',
+      ver: '0.9.92'
+    })
+    graph.add(source)
+    const consumer = new LGraphNode('Consumer')
+    consumer.addInput('value', 'STRING')
+    graph.add(consumer)
+    const link = source.connect(0, consumer, 0)
+    assert.exists(link)
+    vi.mocked(LiteGraph.createNode).mockReturnValue(new TargetNode())
+
+    useNodeReplacement().replaceInstalledNodes([source], (node) =>
+      store.getInstalledPackSwap(node, 'compatibility')
+    )
+
+    const swapped = graph.getNodeById(source.id)?.serialize()
+    expect(swapped).toMatchObject({
+      type: 'mxSlider (Compat)',
+      widgets_values_named: { value: '0.25' }
+    })
+    expect(swapped?.properties).not.toHaveProperty('cnr_id')
+    expect(swapped?.properties).not.toHaveProperty('ver')
+    expect(inputLink(graph, consumer.id, 0)).toBe(link)
+  })
+
   it('keeps the other pack’s missing-node warning when its node type is the same', () => {
     useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
     const TargetNode = registerStringFixture(

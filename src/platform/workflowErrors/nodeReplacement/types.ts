@@ -15,12 +15,25 @@ interface OutputMap {
   old_idx: number
 }
 
+type NodeReplacementKind =
+  | 'deprecated'
+  | 'equivalent'
+  | 'compatibility'
+  | 'restore'
+
+export type PackSwapKind = Extract<
+  NodeReplacementKind,
+  'compatibility' | 'restore'
+>
+
 export interface NodeReplacement {
   new_node_id: string
   old_node_id: string
   old_widget_ids: string[] | null
   input_mapping: InputMap[] | null
   output_mapping: OutputMap[] | null
+  old_pack?: string | null
+  kind?: NodeReplacementKind
   editorOnly?: true
 }
 
