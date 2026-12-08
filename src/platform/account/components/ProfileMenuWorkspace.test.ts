@@ -19,7 +19,7 @@ import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { createI18n } from 'vue-i18n'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import enMessages from '@/locales/en/main.json'
 import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
@@ -30,12 +30,13 @@ import {
 import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
@@ -43,6 +44,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
   emits: ['select', 'create'],
@@ -558,7 +560,6 @@ describe('ProfileMenuWorkspace', () => {
   })
 
   it('offers Create project in the redesigned menu when projects are on', async () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = true
     renderMenu()
 
     expect(
@@ -566,10 +567,13 @@ describe('ProfileMenuWorkspace', () => {
     ).toBeInTheDocument()
   })
 
-  it('has no Create project entry when projects are off', () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+  it('has no Create project entry when the server says projects are off', async () => {
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('refused', 403, 'projects_not_available')
+    )
     renderMenu()
 
+    await vi.waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
     expect(
       screen.queryByRole('button', { name: 'Project' })
     ).not.toBeInTheDocument()

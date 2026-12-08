@@ -3609,12 +3609,17 @@
         "userNoDate": "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
         "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
         "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
+        "unscopedNoDate": "A budget in this workspace has been used up for this month. Contact a workspace owner to raise it.",
         "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
         "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget.",
+        "batchQueued": "{queued} of {n} run queued. | {queued} of {n} runs queued.",
+        "batchNotRun": "{n} didn't run.",
         "owner": {
           "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. Raise the budget to run now, or wait until {resetDate}.",
           "user": "You've used your budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
           "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "heldApiKey": "This job's API key has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "heldJobTitle": "This job is still on hold",
           "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Raise the budget, then start the deployment again.",
           "creditsDontRaiseBudget": "Buying credits doesn't raise a budget.",
           "raiseBudget": "Raise budget",
@@ -3624,6 +3629,7 @@
             "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
             "user": "You've used your budget: {spent} of {limit} credits this month. You can run again on {resetDate}.",
             "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "heldApiKey": "This job's API key has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
             "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Start it again on {resetDate}."
           },
           "scope": {
@@ -6245,6 +6251,41 @@
         "itemLabel": "{nodeName}",
         "toastTitle": "Insufficient credits",
         "toastMessage": "This run billed your personal account, which is out of credits."
+      },
+      "budget_exceeded": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate"
+      },
+      "budget_exceeded_workspace": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate"
+      },
+      "budget_exceeded_user": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate"
+      },
+      "budget_exceeded_apiKey": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate"
+      },
+      "budget_exceeded_deployment": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment"
       },
       "workspace_insufficient_credits": {
         "title": "Insufficient credits",

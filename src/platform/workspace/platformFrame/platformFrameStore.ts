@@ -8,7 +8,7 @@ import type {
   CustomDeploymentFailedStep
 } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
@@ -86,7 +86,7 @@ import { captureOpenWorkflow } from '@/platform/workspace/platformWorkflowHandof
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { createUuidv4 } from '@/utils/uuid'

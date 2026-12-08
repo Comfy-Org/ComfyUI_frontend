@@ -18,8 +18,15 @@ or a production-side change, never a looser fixture schema.
 
 ## Adding a replay case for a fix
 
-When a fix changes how the agent's turns affect the app (graph edits, CRDT
-frames, panel state), add a replay case with the fix:
+A replay case is the right coverage when the behaviour under test needs a real
+model turn — the bug lives in how recorded `agent_*` frames and tool results
+land on the graph. Everything else the agent surface does (panel and tab state,
+consent and admission, attachments, what a row renders, a graph edit a fixture
+can stage) is covered by a spec under `browser_tests/tests/agent/` instead, and
+needs no recording. The choice between the two routes is
+[Agent surface coverage](../../../../docs/guidance/playwright.md#agent-surface-coverage).
+
+When a recording is the right route, add the case with the fix:
 
 1. **Record the conversation** that reproduces the bug's turn, as described
    below.
