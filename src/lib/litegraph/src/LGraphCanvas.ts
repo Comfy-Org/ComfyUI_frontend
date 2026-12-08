@@ -7663,6 +7663,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const opts = Object.assign(optsDef, optsIn)
           const ctor = LiteGraph.registered_node_types[type]
           if (filter && ctor.filter != filter) return false
+          if (LiteGraph.prefer_link_reroutes && ctor.skip_list) return false
           if (
             (!options.show_all_if_empty || str) &&
             !type.toLowerCase().includes(str) &&
