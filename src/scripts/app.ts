@@ -922,9 +922,7 @@ export class ComfyApp implements IComfyApp {
     api.addEventListener('feature_flags', async () => {
       await useNodeReplacementStore().load()
       useDeprecatedNodesStore().rescan(this.rootGraphOrUndefined)
-      const workflow = useWorkflowStore().activeWorkflow
-      if (workflow)
-        useCompatibilityOfferStore().offer(workflow, this.rootGraphOrUndefined)
+      useCompatibilityOfferStore().offer()
       refreshMissingNodeReplacements()
     })
 

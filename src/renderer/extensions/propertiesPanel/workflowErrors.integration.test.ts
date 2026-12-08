@@ -33,16 +33,12 @@ import {
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
-import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  LGraph,
-  LGraphCanvas,
-  Subgraph
-} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas, Subgraph } from '@/lib/litegraph/src/litegraph'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   nodeError,
@@ -896,13 +892,23 @@ it.for([
   }
 )
 
-it('shows the compatible replacements offer only while the Issues search matches its nodes', async () => {
+function showCompatibleSliderInRootGraph() {
+  const shownRootGraph = app.rootGraphOrUndefined
+  const graph = new LGraph()
+  addCompatibleSlider(graph)
+  Object.assign(app, { rootGraphOrUndefined: graph })
+  onTestFinished(() => {
+    Object.assign(app, { rootGraphOrUndefined: shownRootGraph })
+  })
+}
+
+it('shows the compatible replacements offer only while the Issues search matches the original node type', async () => {
   const pinia = getActivePinia()!
-  useCompatibilityOfferStore(pinia).nodes = [
-    new LGraphNode('Slider', 'mxSlider')
-  ]
+  showCompatibleSliderInRootGraph()
   const { user } = renderList(pinia)
-  const offer = () => screen.queryByTestId('compatibility-offer-group')
+  function offer() {
+    return screen.queryByTestId('compatibility-offer-group')
+  }
   expect(offer()).toBeInTheDocument()
 
   await user.type(screen.getByRole('textbox'), 'KSampler')

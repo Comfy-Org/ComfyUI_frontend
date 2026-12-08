@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { shallowRef, toRaw, watch } from 'vue'
+import { computed, shallowReactive } from 'vue'
 
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -10,40 +10,32 @@ import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/us
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useApp } from '@/scripts/appInstance'
 
-function compatibleSwap(node: LGraphNode) {
-  return useNodeReplacementStore().getInstalledPackSwap(node, 'compatibility')
-}
-
-/** The open workflow's top-level nodes that have a compatible replacement, unless the user skipped the offer for that workflow. */
+/**
+ * The active workflow's top-level nodes that have a compatible replacement,
+ * derived from the app's root graph until the user skips the offer for it.
+ */
 export const useCompatibilityOfferStore = defineStore(
   'compatibilityOffer',
   () => {
-    const nodes = shallowRef<LGraphNode[]>([])
     const offered = new WeakSet<ComfyWorkflow>()
-    const declined = new WeakSet<ComfyWorkflow>()
+    const declined = shallowReactive(new WeakSet<ComfyWorkflow>())
+    const replacements = useNodeReplacementStore()
 
-    function rescan(
-      workflow: ComfyWorkflow | null,
-      rootGraph: LGraph | undefined
-    ): void {
-      nodes.value =
-        workflow && declined.has(toRaw(workflow))
-          ? []
-          : (rootGraph?.nodes.filter(compatibleSwap) ?? [])
+    function compatibleSwap(node: LGraphNode) {
+      return replacements.getInstalledPackSwap(node, 'compatibility')
     }
 
-    function rescanActive(): void {
-      rescan(useWorkflowStore().activeWorkflow, useApp().rootGraphOrUndefined)
-    }
+    const nodes = computed(() => {
+      const workflow = useWorkflowStore().activeWorkflow
+      if (workflow && declined.has(workflow)) return []
+      return useApp().rootGraphOrUndefined?.nodes.filter(compatibleSwap) ?? []
+    })
 
-    watch(() => useSettingStore().get('Comfy.VueNodes.Enabled'), rescanActive)
-
-    function offer(workflow: ComfyWorkflow, rootGraph: LGraph | undefined) {
-      rescan(workflow, rootGraph)
-      const raw = toRaw(workflow)
-      if (!nodes.value.length || offered.has(raw)) return
+    function offer(): void {
+      const workflow = useWorkflowStore().activeWorkflow
+      if (!workflow || !nodes.value.length || offered.has(workflow)) return
       if (!useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) return
-      offered.add(raw)
+      offered.add(workflow)
       useErrorsTabRequestStore().requestReveal()
     }
 
@@ -51,22 +43,15 @@ export const useCompatibilityOfferStore = defineStore(
       useNodeReplacement().replaceInstalledNodes(
         nodes.value,
         compatibleSwap,
-        useApp().rootGraph
+        useApp().rootGraphOrUndefined ?? null
       )
-      rescanActive()
-    }
-
-    function removeNode(node: LGraphNode): void {
-      if (!nodes.value.includes(node)) return
-      nodes.value = nodes.value.filter((listed) => listed !== node)
     }
 
     function decline(): void {
       const workflow = useWorkflowStore().activeWorkflow
-      if (workflow) declined.add(toRaw(workflow))
-      nodes.value = []
+      if (workflow) declined.add(workflow)
     }
 
-    return { nodes, rescan, offer, accept, decline, removeNode }
+    return { nodes, offer, accept, decline }
   }
 )

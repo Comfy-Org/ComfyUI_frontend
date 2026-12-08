@@ -7775,7 +7775,7 @@ describe('ComfyApp', () => {
       useWorkflowStore().activeWorkflow = workflow
       const offer = useCompatibilityOfferStore()
       const reveals = useErrorsTabRequestStore()
-      offer.offer(workflow, graph)
+      offer.offer()
       const replacementStore = useNodeReplacementStore()
       vi.spyOn(replacementStore, 'load').mockImplementation(async () => {
         replacementStore.replacements = { mxSlider: [COMPATIBLE_SLIDER] }

@@ -1551,8 +1551,7 @@ export const useWorkflowService = () => {
 
     const rootGraph = useApp().rootGraphOrUndefined
     useDeprecatedNodesStore().rescan(rootGraph)
-    if (options?.silent) useCompatibilityOfferStore().rescan(wf, rootGraph)
-    else useCompatibilityOfferStore().offer(wf, rootGraph)
+    if (!options?.silent) useCompatibilityOfferStore().offer()
     if (nodeTypesMayStillArrive()) {
       if (rootGraph) showPlaceholdersAsWaiting(rootGraph)
     } else if (

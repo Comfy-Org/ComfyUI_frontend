@@ -1,7 +1,10 @@
 import { onTestFinished } from 'vitest'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 
 export const COMPATIBLE_SLIDER: NodeReplacement = {
@@ -14,7 +17,7 @@ export const COMPATIBLE_SLIDER: NodeReplacement = {
   kind: 'compatibility'
 }
 
-/** Registers a node type with one FLOAT input and output, for this test only. */
+/** Registers a node type with one FLOAT input and output for this test. */
 export function registerFloatNode(name: string, python_module: string) {
   class FloatNode extends LGraphNode {
     static override nodeData = new ComfyNodeDefImpl({
@@ -41,8 +44,18 @@ export function registerFloatNode(name: string, python_module: string) {
   return FloatNode
 }
 
-/** Registers mxSlider and its compatible stand-in, returning the original's class. */
+/** Registers mxSlider and its stand-in; returns the original's class. */
 export function registerCompatibleSlider() {
   registerFloatNode('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
   return registerFloatNode('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+}
+
+/** Adds an mxSlider whose compatible stand-in is installed to the graph. */
+export function addCompatibleSlider(graph: LGraph) {
+  const settings = useSettingStore().settingValues
+  settings['Comfy.NodeReplacement.Enabled'] = true
+  settings['Comfy.VueNodes.Enabled'] = true
+  useNodeReplacementStore().replacements = { mxSlider: [COMPATIBLE_SLIDER] }
+  const Slider = registerCompatibleSlider()
+  graph.add(new Slider())
 }
