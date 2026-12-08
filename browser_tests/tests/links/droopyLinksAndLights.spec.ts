@@ -34,13 +34,15 @@ for (const renderer of ['classic', 'vue'] as const) {
         })
 
         await test.step('Drag the Empty Latent Image node down', async () => {
-          const hangingMidpoint = await linkRender.midpointY(latentLink)
           const [emptyLatent] =
             await comfyPage.nodeOps.getNodeRefsByTitle('Empty Latent Image')
           await emptyLatent.dragBy({ x: 0, y: 100 })
           await expect
-            .poll(() => linkRender.midpointY(latentLink))
-            .toBeGreaterThan(hangingMidpoint + 30)
+            .poll(() => linkRender.midpointY(latentLink), {
+              message:
+                'a taut link would drop by half the drag, and the rope hangs lower still'
+            })
+            .toBeGreaterThan(tautMidpoint + 60)
         })
       })
 
