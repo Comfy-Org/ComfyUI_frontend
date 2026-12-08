@@ -44,19 +44,9 @@ function budgetLineOf(
   { readsBudgetCaps }: { readsBudgetCaps: boolean }
 ): DeploymentBudgetLine | undefined {
   const owner = readsBudgetCaps ? ownerBudgetRefusal(response) : undefined
-  if (!owner) {
-    return budgetCapRefusalMessage(
-      servedRunRefusal(response, { readsBudgetCaps })
-    )
-  }
-  return {
-    key: `subscription.plansLink.budgetRefused.owner.${owner.cap}`,
-    resetsAt: owner.resetsAt,
-    amounts: {
-      spentCredits: owner.spentCredits,
-      limitCredits: owner.limitCredits
-    }
-  }
+  return owner
+    ? { owner }
+    : budgetCapRefusalMessage(servedRunRefusal(response, { readsBudgetCaps }))
 }
 
 function refusalOf(
