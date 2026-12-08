@@ -14,7 +14,7 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef } from 'vue'
 import type { PropType } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
@@ -51,6 +51,7 @@ const mockData = vi.hoisted(() => ({
   mockExecuting: false,
   mockProgress: undefined as number | undefined,
   mockLgraphNode: null as Record<string, unknown> | null,
+  renderedType: undefined as string | undefined,
   resizeCallback: null as ResizeCallback | null
 }))
 const baseLgraphNodeMock = {
@@ -68,9 +69,12 @@ const mockNodeEventHandlers = vi.hoisted(
 )
 
 vi.mock(import('@/utils/graphTraversalUtil'))
-vi.mocked(getNodeByLocatorId).mockImplementation(() =>
-  fromAny<LiteGraphNode, unknown>(mockData.mockLgraphNode ?? baseLgraphNodeMock)
-)
+function graphNodeOfRenderedType() {
+  const node = mockData.mockLgraphNode ?? { ...baseLgraphNodeMock }
+  node.type ??= mockData.renderedType
+  return fromAny<LiteGraphNode, unknown>(node)
+}
+vi.mocked(getNodeByLocatorId).mockImplementation(graphNodeOfRenderedType)
 
 vi.mock(import('@/renderer/core/layout/transform/useTransformState'))
 
@@ -187,6 +191,7 @@ function getNodeRoot(container: Element): HTMLElement {
 }
 
 function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
+  mockData.renderedType = props.nodeData.type
   return render(LGraphNode, {
     props,
     global: {
@@ -265,11 +270,7 @@ function selectMockNode() {
 
 describe('LGraphNode', () => {
   beforeEach(() => {
-    vi.mocked(getNodeByLocatorId).mockImplementation(() =>
-      fromAny<LiteGraphNode, unknown>(
-        mockData.mockLgraphNode ?? baseLgraphNodeMock
-      )
-    )
+    vi.mocked(getNodeByLocatorId).mockImplementation(graphNodeOfRenderedType)
     mockData.mockExecuting = false
     mockData.mockProgress = undefined
     mockData.mockLgraphNode = null
@@ -563,6 +564,28 @@ describe('LGraphNode', () => {
       expect(screen.queryAllByTestId('node-content')).toHaveLength(previewCount)
     }
   )
+
+  it('follows the node that replaced it under the same id', async () => {
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      hideOutputImages: undefined,
+      widgets: [{ name: 'custom_widget', type: 'custom' }],
+      onDrawBackground: vi.fn()
+    }
+    seedNodeOutputs([{ filename: 'comparison.png', type: 'temp' }])
+    const nodeData = reactive({ ...mockNodeData })
+    renderLGraphNode({ nodeData })
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(0)
+
+    mockData.mockLgraphNode = {
+      ...baseLgraphNodeMock,
+      type: 'TestNode (Compat)'
+    }
+    nodeData.type = 'TestNode (Compat)'
+    await nextTick()
+
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(1)
+  })
 
   it('limits a generic image preview to the images output bucket', () => {
     const outputs = seedNodeOutputs([

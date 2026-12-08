@@ -63,6 +63,7 @@ describe('Vue Node - Subgraph Functionality', () => {
 
     vi.mocked(getNodeByLocatorId).mockReturnValue(
       createMockLGraphNode({
+        type: 'TestNode',
         isSubgraphNode: (): this is SubgraphNode => isSubgraph,
         computeSize: (): [number, number] => [140, 26]
       })
