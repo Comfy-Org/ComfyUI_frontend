@@ -5,7 +5,8 @@ import { computed, watch } from 'vue'
 import {
   createRouter,
   createWebHashHistory,
-  createWebHistory
+  createWebHistory,
+  START_LOCATION
 } from 'vue-router'
 import type {
   LocationQueryRaw,
@@ -126,7 +127,10 @@ export async function createAppRouter(): Promise<Router> {
     captureOAuthRequestId(to.query)
   })
 
-  router.afterEach(() => {
+  router.afterEach((to, from) => {
+    // The hash holds the open graph id, so switching graphs is not a page view.
+    const [page] = to.fullPath.split('#')
+    if (from !== START_LOCATION && page === from.fullPath.split('#')[0]) return
     trackPageView()
   })
 
