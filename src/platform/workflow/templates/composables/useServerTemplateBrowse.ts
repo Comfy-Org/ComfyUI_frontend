@@ -1,6 +1,6 @@
 import { debounce } from 'es-toolkit/compat'
 import { isEqual } from 'es-toolkit'
-import { computed, onScopeDispose, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import type {
@@ -71,6 +71,12 @@ export interface CatalogAnswer {
   searchChanged: boolean
 }
 
+interface ListedValues {
+  scope: { category: string; isApp?: boolean }
+  models: string[]
+  tags: string[]
+}
+
 /** The Templates dialog's cards, sidebar and filter menus from the catalog, or undefined when the session uses the static list. */
 export function useServerTemplateBrowse(
   input: {
@@ -91,11 +97,22 @@ export function useServerTemplateBrowse(
   const extensionSelected = computed(() =>
     isExtensionCategoryKey(input.navItem.value ?? '')
   )
-  const filters = computed<Omit<TemplateQuery, 'q'>>(() => ({
+  const scope = computed(() => ({
     category: input.navItem.value ?? 'all',
-    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps',
-    models: input.models.value,
-    tags: input.tags.value,
+    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps'
+  }))
+  const listed = shallowRef<ListedValues>()
+
+  function inScope(selected: string[], key: 'models' | 'tags') {
+    const known = listed.value
+    if (!known || !isEqual(known.scope, scope.value)) return selected
+    return selected.filter((value) => known[key].includes(value))
+  }
+
+  const filters = computed<Omit<TemplateQuery, 'q'>>(() => ({
+    ...scope.value,
+    models: inScope(input.models.value, 'models'),
+    tags: inScope(input.tags.value, 'tags'),
     runsOn: input.runsOn.value,
     sort: serverSort(input.sort.value)
   }))
@@ -111,6 +128,17 @@ export function useServerTemplateBrowse(
     const current = state.value
     if (current.mode === 'browser') return undefined
     return current.status === 'loading' ? current.shown : current.page
+  })
+
+  watch(state, (current) => {
+    if (current.mode !== 'server' || current.status !== 'ready') return
+    const facets = current.page.facets
+    if (!facets) return
+    listed.value = {
+      scope: { category: current.query.category, isApp: current.query.isApp },
+      models: facets.models.map(({ value }) => value),
+      tags: facets.tags.map(({ value }) => value)
+    }
   })
 
   watch(page, (shown) => {
