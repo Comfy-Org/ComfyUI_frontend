@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -32,7 +32,7 @@ vi.mock<unknown>(import('vue-router'), () => ({
 }))
 
 // Firebase / subscription mocks
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 

@@ -1,5 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
 import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
@@ -11,12 +12,12 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   startDesktopHostSession,
   stopDesktopHostSession
 } from '@/platform/auth/desktopHost/desktopHostSession'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
   afterEach,
   assert,
@@ -4903,9 +4904,9 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const executionErrorStore = useExecutionErrorStore()
       const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
-      const recordPromptError = vi.spyOn(
+      const recordSubmissionRefusal = vi.spyOn(
         executionErrorStore,
-        'recordPromptError'
+        'recordSubmissionRefusal'
       )
       let rejectQueue: (error: PromptExecutionError) => void = () => {}
       vi.spyOn(api, 'queuePrompt').mockImplementation(
@@ -4929,7 +4930,7 @@ describe('ComfyApp', () => {
       )
 
       await expect(submission).resolves.toBe(true)
-      expect(recordPromptError).toHaveBeenCalledWith(
+      expect(recordSubmissionRefusal).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'prompt_no_outputs' }),
         queuedRunErrorKey
       )
@@ -7787,6 +7788,61 @@ describe('ComfyApp', () => {
   })
 
   describe('reloadNodeDefs', () => {
+    it('preserves Custom Combo choices built from its option widgets', async () => {
+      const rootGraph = createTestRootGraph()
+      Reflect.set(app, 'rootGraphInternal', rootGraph)
+      vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
+      const defs: Record<string, ComfyNodeDef> = {
+        CustomCombo: {
+          name: 'CustomCombo',
+          display_name: 'Custom Combo',
+          category: 'utils',
+          python_module: 'nodes',
+          description: '',
+          input: {
+            required: { choice: ['COMBO', { options: [] }] },
+            optional: {}
+          },
+          output: ['STRING', 'INT'],
+          output_name: ['STRING', 'INDEX'],
+          output_tooltips: [],
+          output_node: false,
+          deprecated: false,
+          experimental: false
+        }
+      }
+
+      class CustomComboNode extends LGraphNode {
+        constructor() {
+          super('Custom Combo', 'CustomCombo')
+          this.addWidget('combo', 'choice', '', () => {}, { values: [] })
+        }
+      }
+      await customWidgetsExtension.beforeRegisterNodeDef?.(
+        CustomComboNode,
+        defs.CustomCombo,
+        app
+      )
+      const node = new CustomComboNode()
+      node.onNodeCreated?.()
+      rootGraph.add(node)
+      const choice = node.widgets![0]
+      node.widgets![2].value = '1'
+      node.widgets![3].value = '2'
+      node.widgets![4].value = '3'
+      choice.value = '2'
+
+      await app.reloadNodeDefs(defs)
+
+      expect(choice.options.values).toEqual(['1', '2', '3'])
+      expect(choice.value).toBe('2')
+
+      node.widgets![2].value = 'edited'
+
+      expect(choice.options.values).toEqual(['edited', '2', '3'])
+      expect(choice.value).toBe('2')
+    })
+
     it('syncs refreshed combo options into promoted combo host state', async () => {
       const initialOptions = ['missing.safetensors']
       const refreshedOptions = ['missing.safetensors', 'present.safetensors']

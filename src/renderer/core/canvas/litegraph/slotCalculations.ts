@@ -16,6 +16,7 @@ import type {
   INodeOutputSlot
 } from '@comfyorg/graph-model/slots'
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
@@ -47,6 +48,8 @@ export interface SlotPositionContext {
   outputs: INodeOutputSlot[]
   /** Node's widgets (for widget slot detection) */
   widgets?: Array<{ name?: string }>
+  /** Inputs that are not drawn and take no row */
+  isHiddenInput?: (input: INodeInputSlot) => boolean
 }
 
 /**
@@ -104,7 +107,11 @@ function isDefaultVerticalInput(
   context: SlotPositionContext,
   slot: INodeInputSlot
 ): boolean {
-  return !slot.pos && !(context.widgets?.length && isWidgetInputSlot(slot))
+  return (
+    !slot.pos &&
+    !(context.widgets?.length && isWidgetInputSlot(slot)) &&
+    !context.isHiddenInput?.(slot)
+  )
 }
 
 function countDefaultVerticalInputsBefore(
@@ -180,7 +187,8 @@ export function getSlotPosition(
     slotStartY: node.constructor.slot_start_y,
     inputs: node.inputs,
     outputs: node.outputs,
-    widgets: node.widgets
+    widgets: node.widgets,
+    isHiddenInput: (input) => isHiddenAutogrowGroupInput(node, input)
   }
 
   return isInput
