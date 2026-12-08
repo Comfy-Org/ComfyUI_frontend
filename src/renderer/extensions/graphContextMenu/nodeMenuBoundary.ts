@@ -6,6 +6,8 @@ import type {
 } from '@comfyorg/design-system/lib/menu/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { isHtmlMenuLabel, menuLabelText } from '@/base/dom/menuLabel'
+
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   ContextMenuDivElement,
@@ -110,9 +112,8 @@ function projectItem(
 }
 
 function legacyLabel(item: IContextMenuValue): string {
-  if (item.content && /<[a-z][\s\S]*>/i.test(item.content))
-    return new DOMParser().parseFromString(item.content, 'text/html').body
-      .textContent
+  if (item.content && isHtmlMenuLabel(item.content))
+    return menuLabelText(item.content)
   return item.title ?? item.content ?? ''
 }
 
