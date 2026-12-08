@@ -1,7 +1,7 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
@@ -163,6 +163,28 @@ describe('AssetDetailsModal', () => {
     await userEvent.keyboard('{ArrowRight}')
 
     expect(onStep).toHaveBeenCalledWith(1)
+  })
+
+  it('keeps the arrow keys it steps with from listeners outside the dialog', async () => {
+    const onBodyKeydown = vi.fn()
+    document.body.addEventListener('keydown', onBodyKeydown)
+    onTestFinished(() =>
+      document.body.removeEventListener('keydown', onBodyKeydown)
+    )
+    await renderModal(image)
+
+    await userEvent.keyboard('{ArrowRight}')
+
+    expect(onBodyKeydown).not.toHaveBeenCalled()
+  })
+
+  it('starts the image over when the open asset gets another file', async () => {
+    const { rerender } = await renderModal(image)
+    await fireEvent.error(screen.getByTestId('asset-details-image'))
+
+    await rerender({ asset: { ...image, preview_url: '/thumb/other.png' } })
+
+    expect(screen.getByTestId('asset-details-image')).toBeVisible()
   })
 
   it('leaves arrow keys held with a modifier to the browser', async () => {

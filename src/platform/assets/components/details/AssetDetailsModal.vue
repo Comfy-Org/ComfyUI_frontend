@@ -41,7 +41,7 @@
             <span v-if="imageFailed">{{ $t('g.imageFailedToLoad') }}</span>
             <img
               v-else
-              :key="asset.id"
+              :key="shownFile"
               :src="resultItemUrl(result)"
               :alt="getAssetDisplayName(asset)"
               :draggable="false"
@@ -55,7 +55,7 @@
           <component
             :is="resultViewer"
             v-else-if="resultViewer"
-            :key="resultItemUrl(result)"
+            :key="shownFile"
             :result
           />
         </div>
@@ -155,15 +155,16 @@ const zoomable = computed(
 )
 const zoom = useImageZoom(viewport, naturalSize, zoomable)
 
-watch(
-  () => asset?.id,
-  () => {
-    naturalSize.value = null
-    imageFailed.value = false
-    imageHasNoSize.value = false
-    zoom.reset()
-  }
+const shownFile = computed(() =>
+  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined
 )
+
+watch(shownFile, () => {
+  naturalSize.value = null
+  imageFailed.value = false
+  imageHasNoSize.value = false
+  zoom.reset()
+})
 
 function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
   if (!dialog.contains(focused) || focused?.closest('[inert]')) return false
@@ -242,6 +243,7 @@ function onKeydown(event: KeyboardEvent) {
   const direction = STEP_BY_KEY.get(event.key)
   if (direction) {
     event.preventDefault()
+    event.stopPropagation()
     emit('step', direction)
     return
   }
