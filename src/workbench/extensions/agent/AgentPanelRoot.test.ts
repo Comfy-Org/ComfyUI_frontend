@@ -38,20 +38,19 @@ import {
   h,
   nextTick,
   reactive,
-  ref,
-  watch
+  ref
 } from 'vue'
 import type { Ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
@@ -86,11 +85,11 @@ import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -255,7 +254,7 @@ vi.mock<unknown>(import('@/utils/litegraphUtil'), async () => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const clipboard = vi.hoisted(() => ({ copy: vi.fn() }))
 
@@ -298,8 +297,11 @@ const paywallBilling = vi.hoisted(() => ({
   status: 'paid' as BillingStatus | null,
   isActive: true,
   subscriptionState: 'active' as SubscriptionState | null,
-  fetchStatus: vi.fn<() => Promise<void>>()
+  fetchStatus: vi.fn<() => Promise<void>>(),
+  fetchStatusFresh: vi.fn<() => Promise<boolean>>(),
+  fetchBalance: vi.fn<() => Promise<void>>()
 }))
+const paywallAgentScopedBalanceCents = ref<number | undefined>()
 const paywallHasFunds = ref<boolean | null>(false)
 const paywallAgentHasFunds = ref<boolean | undefined>()
 const paywallAgentScopedHasFunds = ref<boolean | undefined>()
@@ -455,7 +457,14 @@ beforeEach(() => {
       canAccessSubscriptionFeatures: computed(() => paywallBilling.isActive),
       isInitialized: computed(() => true),
       subscriptionState: computed(() => paywallBilling.subscriptionState),
-      fetchStatus: paywallBilling.fetchStatus
+      balance: computed(() =>
+        fromPartial({
+          agentScopedBalanceCents: paywallAgentScopedBalanceCents.value
+        })
+      ),
+      fetchStatus: paywallBilling.fetchStatus,
+      fetchStatusFresh: paywallBilling.fetchStatusFresh,
+      fetchBalance: paywallBilling.fetchBalance
     })
   )
   vi.mocked(useBillingCapabilities).mockReturnValue(
@@ -576,6 +585,9 @@ beforeEach(() => {
   paywallBilling.subscriptionState = 'active'
   paywallBilling.isActive = true
   paywallBilling.fetchStatus.mockReset().mockResolvedValue(undefined)
+  paywallBilling.fetchStatusFresh.mockReset().mockResolvedValue(true)
+  paywallBilling.fetchBalance.mockReset().mockResolvedValue(undefined)
+  paywallAgentScopedBalanceCents.value = undefined
   paywallHasFunds.value = false
   paywallAgentHasFunds.value = undefined
   paywallAgentScopedHasFunds.value = undefined
@@ -1743,6 +1755,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
         billingStatus: computed(() => 'paid'),
         isInitialized: computed(() => true),
         subscriptionState: computed(() => 'active' as const),
+        balance: computed(() => null),
         fetchStatus: vi.fn().mockResolvedValue(undefined)
       })
     )
@@ -2306,6 +2319,203 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
  * type again - got no upgrade path. These cases pin the surface that reads the
  * funds signal directly instead of waiting for a refusal to carry it.
  */
+describe('AgentPanelRoot low free allowance notice', () => {
+  const NOTICE = 'agent-low-allowance-notice'
+
+  function holdFreeAllowance(remainingCents: number | undefined): void {
+    paywallHasFunds.value = false
+    paywallAgentHasFunds.value = true
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallAgentScopedBalanceCents.value = remainingCents
+  }
+
+  it('warns when less than one typical turn of free allowance is left', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByTestId(NOTICE)).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNotice')
+    )
+  })
+
+  it('replaces the first-chat offer while the warning shows', async () => {
+    vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
+      fromPartial({ variant: ref('near-composer') })
+    )
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(
+      screen.queryByRole('note', { name: 'Free use notice' })
+    ).not.toBeInTheDocument()
+  })
+
+  it.for([
+    { label: 'plenty of allowance is left', cents: 60, sharedFunds: false },
+    {
+      label: 'the amount is not reported',
+      cents: undefined,
+      sharedFunds: false
+    },
+    { label: 'shared credits back the Agent', cents: 12, sharedFunds: true }
+  ])('stays hidden when $label', async ({ cents, sharedFunds }) => {
+    holdFreeAllowance(cents)
+    paywallHasFunds.value = sharedFunds
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('opens the credits flow from Add credits', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.addCredits')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('credits', {
+      source: 'agent_paywall'
+    })
+    expect(telemetry.trackAgentPaywallCtaClicked).toHaveBeenCalledWith({
+      cta: 'add_credits',
+      surface: 'low_allowance'
+    })
+  })
+
+  it('offers no top-up to a member who cannot pay', async () => {
+    paywallWorkspace.role = 'member'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    const notice = await screen.findByTestId(NOTICE)
+    expect(notice).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNoticeMember')
+    )
+    expect(
+      within(notice).queryByRole('button', { name: 'Add credits' })
+    ).toBeNull()
+  })
+
+  it('offers Subscribe to an owner who needs a plan', async () => {
+    paywallWorkspace.role = 'owner'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.subscribe')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('subscription', {
+      source: 'agent_paywall'
+    })
+  })
+
+  it('warns again after a replenished allowance runs low', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    paywallAgentScopedBalanceCents.value = 60
+    await nextTick()
+    paywallAgentScopedBalanceCents.value = 12
+
+    await screen.findByTestId(NOTICE)
+    expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
+  })
+
+  it('hides after Dismiss', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('does not return after the panel remounts once dismissed', async () => {
+    holdFreeAllowance(12)
+    const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    panel.unmount()
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('keeps both workspaces dismissed after a round trip', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    async function dismissNotice() {
+      const notice = await screen.findByTestId(NOTICE)
+      await userEvent.click(
+        within(notice).getByRole('button', { name: 'Dismiss' })
+      )
+    }
+
+    holdFreeAllowance(12)
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('reports one impression per workspace across remounts', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    holdFreeAllowance(12)
+
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(telemetry.trackAgentPaywallShown.mock.calls).toEqual([
+      [{ reason: 'no_funds', surface: 'low_allowance' }],
+      [{ reason: 'no_funds', surface: 'low_allowance' }]
+    ])
+  })
+})
+
 describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   const STANDING = 'agent-credits-exhausted-paywall'
 
@@ -2916,7 +3126,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     conversation.startTurn(turnId)
     await nextTick()
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2925,7 +3135,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
 
     await waitFor(() =>
-      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatusFresh).toHaveBeenCalledOnce()
     )
   })
 
@@ -2938,7 +3148,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const turnId = toTurnId('unknown-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2947,20 +3157,26 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
     await nextTick()
 
-    expect(paywallBilling.fetchStatus).not.toHaveBeenCalled()
+    expect(paywallBilling.fetchStatusFresh).not.toHaveBeenCalled()
   })
 
-  it('reports a rejected post-turn billing refresh', async () => {
+  it('reports a rejected post-turn status read and refreshes the balance', async () => {
     const refreshError = new Error('status unavailable')
     paywallHasFunds.value = true
-    paywallBilling.fetchStatus.mockRejectedValueOnce(refreshError)
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallBilling.fetchStatusFresh.mockImplementationOnce(async () => {
+      paywallAgentScopedHasFundsAuthoritative.value = false
+      throw refreshError
+    })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     activateThread()
     const conversation = useAgentConversationStore()
     const turnId = toTurnId('failed-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    await nextTick()
+    paywallBilling.fetchBalance.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2974,6 +3190,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
         errorType: 'error_refreshing_agent_billing_status'
       })
     )
+    expect(paywallBilling.fetchBalance).toHaveBeenCalledWith({ fresh: true })
   })
 })
 
@@ -13108,6 +13325,49 @@ describe('AgentPanelRoot feedback capture', () => {
     ])
   })
 
+  it('keeps the workflow of a reply restored from server history', async () => {
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    useAgentConversationStore().hydrate([
+      {
+        id: 'row-user',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        content: { text: 'make a cat' },
+        workflow_id: 'wf-restored'
+      },
+      {
+        id: 'row-assistant',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        content: { text: 'Here is a cat' },
+        workflow_id: 'wf-restored'
+      }
+    ])
+    await nextTick()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Helpful' })
+    )
+
+    expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
+      [
+        {
+          message_id: 'turn-12',
+          turn_id: 'turn-12',
+          vote: 'up',
+          workflow_id: 'wf-restored'
+        }
+      ]
+    ])
+  })
+
   it('reports a null workflow when the rated message never linked a tab', async () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -14314,36 +14574,61 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
   })
 
-  it('restores a consent-held Desktop draft when its scope changes during the coach', async () => {
-    distribution.isCloud = false
-    distribution.isDesktop = true
-    makeTab('wf-42')
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
-    localStorage.removeItem('Comfy.AgentPanel.onboarded')
-    localStorage.removeItem('Comfy.AgentPanel.onboarded.account-a.workspace-a')
-    Object.assign(useAgentConsentStore(), { accepted: false })
-    withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
-      Object.assign(useAgentConsentStore(), { accepted: true })
-      onAccept()
-    })
-    const bodies = mockMessagesEndpoint('wf-42')
-    renderWithSelectedTarget()
+  it.for([
+    {
+      scenario: 'the workspace changes',
+      change: () =>
+        Object.assign(useTeamWorkspaceStore(), {
+          activeWorkspaceId: 'workspace-b'
+        })
+    },
+    {
+      scenario: 'consent is cleared',
+      change: () => Object.assign(useAgentConsentStore(), { accepted: false })
+    },
+    {
+      scenario: 'the submission is cancelled',
+      change: () => useAgentComposerStore().cancelGateHold()
+    }
+  ])(
+    'restores a consent-held draft when $scenario before consent returns',
+    async ({ change }) => {
+      distribution.isCloud = false
+      distribution.isDesktop = true
+      makeTab('wf-42')
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: 'workspace-a'
+      })
+      Object.assign(useAgentConsentStore(), { accepted: false })
+      let finishDecision!: () => void
+      const decision = new Promise<void>((resolve) => {
+        finishDecision = resolve
+      })
+      withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
+        Object.assign(useAgentConsentStore(), { accepted: true })
+        onAccept()
+        await decision
+      })
+      const bodies = mockMessagesEndpoint('wf-42')
+      renderWithSelectedTarget()
 
-    await userEvent.click(screen.getByRole('textbox'))
-    await userEvent.paste('keep this draft in its original scope')
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-    expect(useAgentComposerStore().gateHold).not.toBeNull()
+      await userEvent.click(screen.getByRole('textbox'))
+      await userEvent.paste('keep this draft in its original scope')
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+      await waitFor(() => expect(withConsent).toHaveBeenCalledOnce())
 
-    Object.assign(useAgentConsentStore(), { accepted: false })
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
-    await waitFor(() => expect(useAgentComposerStore().gateHold).toBeNull())
-
-    expect(useAgentComposerStore().draft).toBe(
-      'keep this draft in its original scope'
-    )
-    expect(bodies).toHaveLength(0)
-  })
+      change()
+      finishDecision()
+      await waitFor(() =>
+        expect(useAgentComposerStore().draft).toBe(
+          'keep this draft in its original scope'
+        )
+      )
+      expect(useAgentComposerStore().gateHold).toBeNull()
+      expect(useAgentConversationStore().entries).toEqual([])
+      expect(bodies).toHaveLength(0)
+    }
+  )
 
   it('does not resume a consent-held send after closing in App Mode', async () => {
     makeTab('wf-42')
@@ -14378,293 +14663,29 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAgentConversationStore().entries).toEqual([])
   })
 
-  describe('a first send held by the coach', () => {
-    const HOLD_NOTICE =
-      'Your message will send when you finish or skip the tour.'
-
-    beforeEach(() => {
-      Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-hold'
-      })
-      Object.assign(useAgentConsentStore(), { accepted: false })
-      withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
-        Object.assign(useAgentConsentStore(), { accepted: true })
-        onAccept()
-      })
+  it('sends after consent while the onboarding tour is still open', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-hold'
     })
-
-    async function sendHeldByCoach(text: string) {
-      await userEvent.click(screen.getByRole('textbox'))
-      await userEvent.paste(text)
-      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-      return screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-    }
-
-    it('tells the user why the send is waiting, and sends once on Skip', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-
-      const coach = await sendHeldByCoach('build me a workflow')
-
-      expect(
-        within(coach).getByTestId('agent-coach-hold-notice')
-      ).toHaveTextContent(HOLD_NOTICE)
-      expect(bodies).toHaveLength(0)
-
-      await userEvent.click(within(coach).getByRole('button', { name: 'Skip' }))
-      await waitFor(() => expect(bodies).toHaveLength(1))
-    })
-
-    it('reports the coach hold as released when the tour is skipped', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-      const coach = await sendHeldByCoach('build me a workflow')
-
-      expect(telemetry.trackAgentSendGated).toHaveBeenLastCalledWith({
-        gate: 'coach',
-        outcome: 'held',
-        reason: null,
-        client_message_id: 'client-message-1',
-        held_ms: null,
-        thread_id: null,
-        client_session_id: expect.any(String)
-      })
-
-      await userEvent.click(within(coach).getByRole('button', { name: 'Skip' }))
-      await waitFor(() => expect(bodies).toHaveLength(1))
-
-      expect(telemetry.trackAgentSendGated).toHaveBeenLastCalledWith({
-        gate: 'coach',
-        outcome: 'released',
-        reason: 'skipped',
-        client_message_id: 'client-message-1',
-        held_ms: expect.any(Number),
-        thread_id: null,
-        client_session_id: expect.any(String)
-      })
-    })
-
-    it('shows no hold notice on a replay with nothing held', async () => {
-      withConsent.mockReset()
+    Object.assign(useAgentConsentStore(), { accepted: false })
+    withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
       Object.assign(useAgentConsentStore(), { accepted: true })
-      localStorage.setItem(
-        'Comfy.AgentPanel.onboarded.account-a.workspace-hold',
-        'true'
-      )
-      render(AgentPanelRoot, { global: { plugins: [i18n] } })
+      onAccept()
+    })
+    makeTab('wf-42')
+    const bodies = mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Take the tour' })
-      )
-
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-      expect(screen.queryByTestId('agent-coach-hold-notice')).toBeNull()
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('build me a workflow')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    const coach = await screen.findByRole('dialog', {
+      name: 'Meet your Comfy Agent'
     })
 
-    it('sends once when another tab finishes the tour during the hold', async () => {
-      const key = 'Comfy.AgentPanel.onboarded.account-a.workspace-hold'
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-      expect(bodies).toHaveLength(0)
-
-      localStorage.setItem(key, 'true')
-      window.dispatchEvent(
-        new StorageEvent('storage', {
-          key,
-          newValue: 'true',
-          storageArea: localStorage
-        })
-      )
-
-      await waitFor(() => expect(bodies).toHaveLength(1))
-      expect(telemetry.trackAgentSendGated).toHaveBeenCalledWith({
-        gate: 'coach',
-        outcome: 'released',
-        reason: 'elsewhere',
-        client_message_id: 'client-message-1',
-        held_ms: expect.any(Number),
-        thread_id: null,
-        client_session_id: expect.any(String)
-      })
-      const coachOutcomes = telemetry.trackAgentSendGated.mock.calls
-        .map(([metadata]) => metadata)
-        .filter((metadata) => metadata.gate === 'coach')
-        .map(({ outcome, reason }) => ({ outcome, reason }))
-      expect(coachOutcomes).toEqual([
-        { outcome: 'held', reason: null },
-        { outcome: 'released', reason: 'elsewhere' }
-      ])
-    })
-
-    it('sends once when a coach step never finds its target', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true })
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-
-      await sendHeldByCoach('build me a workflow')
-      screen
-        .getByRole('button', { name: 'Show chat history', hidden: true })
-        .removeAttribute('id')
-      await user.click(
-        within(
-          await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-        ).getByRole('button', { name: 'Next' })
-      )
-      await user.click(
-        within(
-          await screen.findByRole('dialog', {
-            name: 'The agent edits one workflow at a time'
-          })
-        ).getByRole('button', { name: 'Next' })
-      )
-      expect(
-        screen.queryByRole('dialog', { name: 'Pick up where you left off' })
-      ).not.toBeInTheDocument()
-      expect(bodies).toHaveLength(0)
-
-      await vi.advanceTimersByTimeAsync(8_000)
-
-      await waitFor(() => expect(bodies).toHaveLength(1))
-      await vi.advanceTimersByTimeAsync(8_000)
-      expect(bodies).toHaveLength(1)
-      expect(
-        localStorage.getItem(
-          'Comfy.AgentPanel.onboarded.account-a.workspace-hold'
-        )
-      ).not.toBe('true')
-    })
-
-    it.for([
-      { teardown: 'before', flush: 'sync' },
-      { teardown: 'after', flush: 'post' }
-    ] as const)(
-      'sends once when App Mode tears the panel down $teardown the panel releases the hold',
-      async ({ flush }) => {
-        Object.assign(useAgentPanelStore(), { enabled: true, isOpen: true })
-        makeTab('wf-42')
-        const bodies = mockMessagesEndpoint('wf-42')
-        const { unmount } = renderWithSelectedTarget()
-        await sendHeldByCoach('build me a workflow')
-        const stopUnmountOnAppMode = watch(
-          () => canvasStore.linearMode,
-          () => unmount(),
-          { flush }
-        )
-
-        try {
-          canvasStore.linearMode = true
-
-          await waitFor(() => expect(bodies).toHaveLength(1))
-        } finally {
-          stopUnmountOnAppMode()
-        }
-      }
-    )
-
-    it('puts the draft back when App Mode releases the hold in the update that closes the panel', async () => {
-      Object.assign(useAgentPanelStore(), { enabled: true, isOpen: true })
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      const releaseGateHold = vi.spyOn(
-        useAgentComposerStore(),
-        'releaseGateHold'
-      )
-      const { unmount } = renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-      const stopCloseOnAppMode = watch(
-        () => canvasStore.linearMode,
-        () => {
-          useAgentPanelStore().close('close_button')
-          unmount()
-        },
-        { flush: 'post' }
-      )
-
-      try {
-        canvasStore.linearMode = true
-
-        await waitFor(() => expect(releaseGateHold).toHaveBeenCalled())
-      } finally {
-        stopCloseOnAppMode()
-      }
-      expect(bodies).toHaveLength(0)
-      renderWithSelectedTarget()
-      expect(await screen.findByRole('textbox')).toHaveTextContent(
-        'build me a workflow'
-      )
-      expect(useAgentConversationStore().entries).toEqual([])
-      expect(bodies).toHaveLength(0)
-    })
-
-    it('puts the draft back when consent is cleared before App Mode releases the hold', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      const releaseGateHold = vi.spyOn(
-        useAgentComposerStore(),
-        'releaseGateHold'
-      )
-      renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-
-      Object.assign(useAgentConsentStore(), { accepted: false })
-      canvasStore.linearMode = true
-
-      await waitFor(() => expect(releaseGateHold).toHaveBeenCalled())
-      expect(useAgentComposerStore().draft).toBe('build me a workflow')
-      expect(useAgentConversationStore().entries).toEqual([])
-      expect(bodies).toHaveLength(0)
-    })
-
-    it('shows the feedback form which gate holds the send until the panel closes', async () => {
-      makeTab('wf-42')
-      mockMessagesEndpoint('wf-42')
-      const { unmount } = renderWithSelectedTarget()
-
-      await sendHeldByCoach('build me a workflow')
-      expect(useAgentPanelStore().heldSendGate).toBe('coach')
-
-      useAgentPanelStore().close('close_button')
-      unmount()
-
-      expect(useAgentPanelStore().heldSendGate).toBeNull()
-    })
-
-    it('puts the draft back instead of sending when the panel closes', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      const releaseGateHold = vi.spyOn(
-        useAgentComposerStore(),
-        'releaseGateHold'
-      )
-      const { unmount } = renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-
-      useAgentPanelStore().close('close_button')
-      unmount()
-
-      await waitFor(() => expect(releaseGateHold).toHaveBeenCalled())
-      expect(bodies).toHaveLength(0)
-      const coachOutcomes = telemetry.trackAgentSendGated.mock.calls
-        .map(([metadata]) => metadata)
-        .filter((metadata) => metadata.gate === 'coach')
-        .map(({ outcome, reason }) => ({ outcome, reason }))
-      expect(coachOutcomes).toEqual([
-        { outcome: 'held', reason: null },
-        { outcome: 'dropped', reason: 'panel_closed' }
-      ])
-      renderWithSelectedTarget()
-      expect(await screen.findByRole('textbox')).toHaveTextContent(
-        'build me a workflow'
-      )
-      expect(useAgentConversationStore().entries).toEqual([])
-      expect(bodies).toHaveLength(0)
-    })
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(coach).toBeVisible()
+    expect(useAgentComposerStore().gateHold).toBeNull()
   })
 
   it('reports a message sent from an empty-state suggestion chip as a suggestion', async () => {

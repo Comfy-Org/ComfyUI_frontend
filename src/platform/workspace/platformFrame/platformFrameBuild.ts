@@ -152,6 +152,18 @@ export function isListedInFlight(deployment: ListedDeployment): boolean {
   return listedBuildStage(deployment) !== null
 }
 
+/** The listing runs a newer release than the update, so another update replaced it. */
+export function isSupersededUpdate(
+  update: FollowedBuild,
+  listed: ListedDeployment
+): boolean {
+  return (
+    listed.release_id !== update.releaseId &&
+    listed.release_version !== undefined &&
+    listed.release_version > update.version
+  )
+}
+
 export function listedReleaseKey(deployment: ListedDeployment): string {
   return `${deployment.deployment_id}:${deployment.release_id}`
 }

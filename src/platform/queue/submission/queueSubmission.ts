@@ -61,8 +61,8 @@ import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -733,8 +733,15 @@ export class QueueSubmission {
                 (!nodeErrors || Object.keys(nodeErrors).length === 0) &&
                 promptError
               ) {
-                executionErrorStore.recordPromptError(
-                  withCloudRefusalReason(promptError, error),
+                const refusal = {
+                  ...withCloudRefusalReason(promptError, error),
+                  ...(acceptedCount > 0 && {
+                    batch_queued: acceptedCount,
+                    batch_requested: batchCount
+                  })
+                }
+                executionErrorStore.recordSubmissionRefusal(
+                  refusal,
                   queuedRunErrorKey
                 )
               }

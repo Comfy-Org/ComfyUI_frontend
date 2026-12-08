@@ -460,7 +460,7 @@
       "files": ["src/schemas/**/*.ts"],
       "excludeFiles": [
         "src/schemas/**/*.test.ts",
-        "src/schemas/signInSchema.ts"
+        "src/platform/auth/signin/signInSchema.ts"
       ],
       "rules": {
         "comfy/no-new-zod-server-response-schema": "warn"
