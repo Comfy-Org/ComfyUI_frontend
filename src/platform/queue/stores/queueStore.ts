@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { isEqual } from 'es-toolkit'
+import { isEqual, sortBy } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
@@ -113,7 +113,9 @@ export const useQueueStore = defineStore('queue', () => {
           ...queue.Pending.map((j) => j.id)
         ])
         executionStore.recordJobIdsAtLoad(activeJobIds)
-        executionStore.reconcileInitializingJobs(activeJobIds)
+        executionStore.reconcileInitializingJobs(
+          new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id))
+        )
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
       } else {
         console.error('Failed to fetch queue:', queueResult.reason)

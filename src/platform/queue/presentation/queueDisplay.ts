@@ -270,13 +270,12 @@ export const jobStateFromTask = (
   task: TaskItemImpl,
   { isInitializing = false }: { isInitializing?: boolean } = {}
 ): JobState => {
-  if (isInitializing) return 'initialization'
   const status = task.displayStatus
   switch (status) {
     case 'Running':
       return 'running'
     case 'Pending':
-      return 'pending'
+      return isInitializing ? 'initialization' : 'pending'
     case 'Held':
       return 'held'
     case 'Completed':
