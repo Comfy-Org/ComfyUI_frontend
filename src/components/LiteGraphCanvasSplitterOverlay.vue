@@ -4,21 +4,15 @@
   >
     <slot name="workflow-tabs" />
 
-    <div class="pointer-events-none flex min-h-0 flex-1">
-      <div
-        :class="
-          cn(
-            'pointer-events-none flex min-w-0 flex-1 overflow-hidden',
-            sidebarLocation === 'left' ? 'flex-row' : 'flex-row-reverse'
-          )
-        "
-      >
-        <div class="side-toolbar-container">
+    <div class="pointer-events-none flex min-h-0 flex-1 overflow-hidden">
+      <template v-for="section in overlaySections" :key="section">
+        <div v-if="section === 'rail'" class="side-toolbar-container">
           <slot name="side-toolbar" />
         </div>
 
         <div
-          ref="mainSplitterRef"
+          v-else
+          :ref="setMainSplitterRef"
           class="pointer-events-none min-w-0 flex-1 overflow-hidden"
         >
           <SplitterGroup
@@ -33,7 +27,7 @@
               v-show="firstPanelRendered"
               id="first-side-panel"
               :key="isSelectMode ? mainSplitterStateKey : 'first-side-panel'"
-              :ref="panelRefs.first"
+              :ref="setFirstPanelRef"
               :order="1"
               :class="
                 sidebarLocation === 'left'
@@ -89,57 +83,77 @@
             <SplitterPanel
               id="main-panel"
               :order="2"
-              :min-size="isSelectMode ? 0 : centerMinSize"
+              :min-size="centerMinSize"
               :default-size="centerPanelDefaultSize"
-              class="flex flex-col"
+              class="flex"
             >
-              <div
-                :class="!graphMeetsAgentPanel && 'mr-(--comfy-canvas-gutter)'"
-              >
-                <slot name="topmenu" :sidebar-panel-visible />
-              </div>
+              <template v-for="section in mainPanelSections" :key="section">
+                <div
+                  v-if="section === 'workspace'"
+                  class="flex min-w-0 flex-1 flex-col overflow-hidden"
+                >
+                  <div
+                    :class="
+                      cn(
+                        !graphMeetsAgentOnLeft && 'ml-(--comfy-canvas-gutter)',
+                        !graphMeetsAgentOnRight && 'mr-(--comfy-canvas-gutter)'
+                      )
+                    "
+                  >
+                    <slot name="topmenu" :sidebar-panel-visible />
+                  </div>
 
-              <SplitterGroup
-                data-testid="graph-canvas-gutter"
-                :class="
-                  cn(
-                    'pointer-events-none mb-(--comfy-canvas-gutter) ml-(--comfy-canvas-gutter) h-auto flex-1 border-none bg-transparent',
-                    !graphMeetsAgentPanel && 'mr-(--comfy-canvas-gutter)'
-                  )
-                "
-                direction="vertical"
-                style="width: auto"
-                @layout="saveBottomPanelLayout"
-              >
-                <SplitterPanel
-                  id="graph-canvas-panel"
-                  :order="1"
-                  :default-size="bottomPanelDefaultSizes[0]"
-                  class="graph-canvas-panel relative overflow-visible [anchor-name:--graph-canvas-panel]"
-                >
-                  <slot name="graph-canvas-panel" />
-                </SplitterPanel>
-                <SplitterResizeHandle
-                  :disabled="!bottomPanelRendered"
-                  :tabindex="bottomPanelRendered ? 0 : -1"
-                  :class="
-                    cn(
-                      'pointer-events-auto translate-y-1 rounded-t-lg',
-                      !bottomPanelRendered && 'hidden'
-                    )
-                  "
-                  @dragging="!$event && flushLayouts()"
+                  <SplitterGroup
+                    data-testid="graph-canvas-gutter"
+                    :class="
+                      cn(
+                        'pointer-events-none mb-(--comfy-canvas-gutter) h-auto flex-1 border-none bg-transparent',
+                        !graphMeetsAgentOnLeft && 'ml-(--comfy-canvas-gutter)',
+                        !graphMeetsAgentOnRight && 'mr-(--comfy-canvas-gutter)'
+                      )
+                    "
+                    direction="vertical"
+                    style="width: auto"
+                    @layout="saveBottomPanelLayout"
+                  >
+                    <SplitterPanel
+                      id="graph-canvas-panel"
+                      :order="1"
+                      :default-size="bottomPanelDefaultSizes[0]"
+                      class="graph-canvas-panel relative overflow-visible [anchor-name:--graph-canvas-panel]"
+                    >
+                      <slot name="graph-canvas-panel" />
+                    </SplitterPanel>
+                    <SplitterResizeHandle
+                      :disabled="!bottomPanelRendered"
+                      :tabindex="bottomPanelRendered ? 0 : -1"
+                      :class="
+                        cn(
+                          'pointer-events-auto translate-y-1 rounded-t-lg',
+                          !bottomPanelRendered && 'hidden'
+                        )
+                      "
+                      @dragging="!$event && flushLayouts()"
+                    />
+                    <SplitterPanel
+                      v-show="bottomPanelRendered"
+                      id="bottom-panel"
+                      :order="2"
+                      :default-size="bottomPanelDefaultSizes[1]"
+                      class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden"
+                    >
+                      <slot name="bottom-panel" />
+                    </SplitterPanel>
+                  </SplitterGroup>
+                </div>
+
+                <slot
+                  v-else
+                  name="agent-panel"
+                  :has-opaque-neighbor="false"
+                  :dock-side="agentDockSide"
                 />
-                <SplitterPanel
-                  v-show="bottomPanelRendered"
-                  id="bottom-panel"
-                  :order="2"
-                  :default-size="bottomPanelDefaultSizes[1]"
-                  class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden"
-                >
-                  <slot name="bottom-panel" />
-                </SplitterPanel>
-              </SplitterGroup>
+              </template>
             </SplitterPanel>
 
             <SplitterResizeHandle
@@ -163,7 +177,7 @@
               v-show="lastPanelRendered"
               id="last-side-panel"
               :key="isSelectMode ? mainSplitterStateKey : 'last-side-panel'"
-              :ref="panelRefs.last"
+              :ref="setLastPanelRef"
               :order="3"
               :class="
                 sidebarLocation === 'right'
@@ -198,12 +212,7 @@
             </SplitterPanel>
           </SplitterGroup>
         </div>
-      </div>
-
-      <slot
-        name="agent-panel"
-        :has-opaque-neighbor="agentPanelHasOpaqueNeighbor"
-      />
+      </template>
     </div>
   </div>
 </template>
@@ -213,6 +222,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { useElementSize } from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
 import { storeToRefs } from 'pinia'
+import type { ComponentPublicInstance } from 'vue'
 import {
   computed,
   onBeforeUnmount,
@@ -269,7 +279,7 @@ const unifiedWidth = computed(() =>
 )
 
 const { focusMode } = storeToRefs(workspaceStore)
-const { isPickingNodes: agentNodeSelectionActive } =
+const { isPickingNodes: agentNodeSelectionActive, linearMode } =
   storeToRefs(useCanvasStore())
 
 const { isSelectMode, isBuilderMode } = useAppMode()
@@ -281,25 +291,39 @@ const oppositeSidePanelVisible = computed(
   () => propertiesPanelVisible.value || isSelectMode.value
 )
 
-const agentPanelHasOpaqueNeighbor = computed(
-  () =>
-    (sidebarLocation.value === 'right' &&
-      sidebarPanelVisible.value &&
-      !agentNodeSelectionActive.value &&
-      !focusMode.value) ||
-    (sidebarLocation.value === 'left' &&
-      oppositeSidePanelVisible.value &&
-      !agentNodeSelectionActive.value &&
-      !focusMode.value)
+const agentDockSide = computed<'left' | 'right'>(() =>
+  sidebarLocation.value === 'right' ? 'left' : 'right'
 )
 
-/**
- * The graph's right gutter is what separates it from whatever is drawn beside
- * it. When that is the agent panel, the panel's own gutter already spaces the
- * two and a second one reads as a gap.
- */
-const graphMeetsAgentPanel = computed(
-  () => agentPanelOpen.value && !agentPanelHasOpaqueNeighbor.value
+const overlaySections = computed(() =>
+  sidebarLocation.value === 'right'
+    ? (['splitter', 'rail'] as const)
+    : (['rail', 'splitter'] as const)
+)
+
+const mainPanelSections = computed(() =>
+  sidebarLocation.value === 'right'
+    ? (['agent', 'workspace'] as const)
+    : (['workspace', 'agent'] as const)
+)
+
+const agentPanelDocked = computed(
+  () =>
+    agentPanelOpen.value &&
+    !agentPanelStore.isOverlay &&
+    !focusMode.value &&
+    !linearMode.value
+)
+
+const dockedAgentWidth = computed(() =>
+  agentPanelDocked.value ? agentPanelStore.width : 0
+)
+
+const graphMeetsAgentOnLeft = computed(
+  () => agentPanelDocked.value && agentDockSide.value === 'left'
+)
+const graphMeetsAgentOnRight = computed(
+  () => agentPanelDocked.value && agentDockSide.value === 'right'
 )
 
 const sidebarPanelVisible = computed(
@@ -318,14 +342,28 @@ const showsPromptPanel = computed(
   () => promptPanelStore.isPromptViewShown && !isBuilderMode.value
 )
 
+const sidebarPanelRendered = computed(
+  () =>
+    sidebarPanelVisible.value &&
+    !focusMode.value &&
+    !agentNodeSelectionActive.value
+)
+const oppositeSidePanelRendered = computed(
+  () =>
+    oppositeSidePanelVisible.value &&
+    !focusMode.value &&
+    !agentNodeSelectionActive.value
+)
+
 watchEffect(() => {
+  if (linearMode.value) return
+  const toolbarWidth = isBuilderMode.value ? 0 : SIDE_TOOLBAR_WIDTH
+  const sidebarReserved = sidebarPanelRendered.value ? SIDEBAR_MIN_WIDTH + 1 : 0
+  const oppositeReserved = oppositeSidePanelRendered.value
+    ? PROPERTIES_PANEL_MIN_WIDTH + 1
+    : 0
   agentPanelStore.setReservedWorkspaceWidth(
-    SIDE_TOOLBAR_WIDTH +
-      (sidebarPanelVisible.value &&
-      !focusMode.value &&
-      !agentNodeSelectionActive.value
-        ? SIDEBAR_MIN_WIDTH
-        : 0)
+    toolbarWidth + sidebarReserved + oppositeReserved
   )
 })
 
@@ -371,7 +409,12 @@ const bothSidePanelsVisible = computed(
     oppositeSidePanelVisible.value
 )
 
+type TemplateRefValue = Element | ComponentPublicInstance | null
+
 const mainSplitterRef = ref<HTMLElement | null>(null)
+const setMainSplitterRef = (value: TemplateRefValue) => {
+  mainSplitterRef.value = value instanceof HTMLElement ? value : null
+}
 const { width: mainSplitterWidth } = useElementSize(mainSplitterRef)
 const availableSplitterWidth = computed(() =>
   Math.max(
@@ -381,19 +424,76 @@ const availableSplitterWidth = computed(() =>
       Number(lastPanelRendered.value)
   )
 )
-const centerMinSize = computed(() =>
-  availableSplitterWidth.value > 0
-    ? (CENTER_PANEL_MIN_WIDTH / availableSplitterWidth.value) * 100
+const oppositePanelMinPx = computed(() =>
+  isSelectMode.value
+    ? (BUILDER_MIN_SIZE / 100) * availableSplitterWidth.value
+    : PROPERTIES_PANEL_MIN_WIDTH
+)
+const firstMinWidth = computed(() =>
+  firstPanelRendered.value
+    ? sidebarLocation.value === 'left'
+      ? SIDEBAR_MIN_WIDTH
+      : oppositePanelMinPx.value
     : 0
 )
+const lastMinWidth = computed(() =>
+  lastPanelRendered.value
+    ? sidebarLocation.value === 'right'
+      ? SIDEBAR_MIN_WIDTH
+      : oppositePanelMinPx.value
+    : 0
+)
+const desiredCenterMinWidth = computed(
+  () =>
+    (isSelectMode.value ? 0 : CENTER_PANEL_MIN_WIDTH) + dockedAgentWidth.value
+)
+const sideMinScale = computed(() => {
+  const sideMinTotal = firstMinWidth.value + lastMinWidth.value
+  if (sideMinTotal <= 0 || availableSplitterWidth.value <= 0) return 1
+  const remainingForSides = Math.max(
+    0,
+    availableSplitterWidth.value - desiredCenterMinWidth.value
+  )
+  return Math.min(1, remainingForSides / sideMinTotal)
+})
+const effectiveSidebarMinWidth = computed(
+  () => SIDEBAR_MIN_WIDTH * sideMinScale.value
+)
+const effectivePropertiesMinWidth = computed(
+  () => PROPERTIES_PANEL_MIN_WIDTH * sideMinScale.value
+)
+const effectiveFirstMinWidth = computed(() =>
+  isSelectMode.value && sidebarLocation.value === 'right'
+    ? firstMinWidth.value
+    : firstMinWidth.value * sideMinScale.value
+)
+const effectiveLastMinWidth = computed(() =>
+  isSelectMode.value && sidebarLocation.value === 'left'
+    ? lastMinWidth.value
+    : lastMinWidth.value * sideMinScale.value
+)
+const centerMinSize = computed(() => {
+  if (availableSplitterWidth.value <= 0) return 0
+  const maxCenterMinWidth = Math.max(
+    0,
+    availableSplitterWidth.value -
+      effectiveFirstMinWidth.value -
+      effectiveLastMinWidth.value
+  )
+  return (
+    (Math.min(desiredCenterMinWidth.value, maxCenterMinWidth) /
+      availableSplitterWidth.value) *
+    100
+  )
+})
 const sidebarMinSize = computed(() =>
   availableSplitterWidth.value
-    ? (SIDEBAR_MIN_WIDTH / availableSplitterWidth.value) * 100
+    ? (effectiveSidebarMinWidth.value / availableSplitterWidth.value) * 100
     : SIDEBAR_MIN_SIZE
 )
 const propertiesMinSize = computed(() =>
   availableSplitterWidth.value
-    ? (PROPERTIES_PANEL_MIN_WIDTH / availableSplitterWidth.value) * 100
+    ? (effectivePropertiesMinWidth.value / availableSplitterWidth.value) * 100
     : BUILDER_MIN_SIZE
 )
 
@@ -500,8 +600,8 @@ const {
       visible: () => firstPanelRendered.value && !isSelectMode.value,
       minWidth: () =>
         sidebarLocation.value === 'left'
-          ? SIDEBAR_MIN_WIDTH
-          : PROPERTIES_PANEL_MIN_WIDTH,
+          ? effectiveSidebarMinWidth.value
+          : effectivePropertiesMinWidth.value,
       defaultWidth: () => defaultPanelWidth(sidebarLocation.value === 'left')
     },
     {
@@ -513,14 +613,36 @@ const {
       visible: () => lastPanelRendered.value && !isSelectMode.value,
       minWidth: () =>
         sidebarLocation.value === 'right'
-          ? SIDEBAR_MIN_WIDTH
-          : PROPERTIES_PANEL_MIN_WIDTH,
+          ? effectiveSidebarMinWidth.value
+          : effectivePropertiesMinWidth.value,
       defaultWidth: () => defaultPanelWidth(sidebarLocation.value === 'right')
     }
   ],
   availableSplitterWidth,
-  CENTER_PANEL_MIN_WIDTH
+  () => desiredCenterMinWidth.value
 )
+
+type SplitterPanelInstance = NonNullable<typeof panelRefs.first.value>
+
+function isSplitterPanelInstance(
+  value: unknown
+): value is SplitterPanelInstance {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'getSize' in value &&
+    typeof value.getSize === 'function' &&
+    'resize' in value &&
+    typeof value.resize === 'function'
+  )
+}
+
+const setFirstPanelRef = (value: TemplateRefValue) => {
+  panelRefs.first.value = isSplitterPanelInstance(value) ? value : undefined
+}
+const setLastPanelRef = (value: TemplateRefValue) => {
+  panelRefs.last.value = isSplitterPanelInstance(value) ? value : undefined
+}
 
 function onResizeEnd() {
   savePanelWidth()

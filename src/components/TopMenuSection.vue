@@ -1,44 +1,52 @@
 <template>
   <div
     v-if="!workspaceStore.focusMode"
-    class="ml-(--comfy-canvas-gutter) flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
+    ref="topMenuRef"
+    :data-narrow="isNarrowTopMenu || undefined"
+    class="group/topmenu flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
     @mouseenter="isTopMenuHovered = true"
     @mouseleave="isTopMenuHovered = false"
   >
-    <div class="flex gap-x-0.5">
+    <div
+      class="flex gap-x-0.5 group-data-narrow/topmenu:flex-wrap group-data-narrow/topmenu:items-start group-data-narrow/topmenu:justify-end group-data-narrow/topmenu:gap-x-(--comfy-canvas-gutter) group-data-narrow/topmenu:gap-y-1"
+    >
       <div
         :inert="isActionBarsHidden"
         :aria-hidden="isActionBarsHidden"
         :class="
           cn(
-            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out',
+            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-30',
             isActionBarsHidden &&
-              'max-h-0 -translate-x-8 overflow-hidden opacity-0'
+              'max-h-0 -translate-x-8 overflow-hidden opacity-0 group-data-narrow/topmenu:min-w-0'
           )
         "
       >
         <SubgraphBreadcrumb />
       </div>
 
-      <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
+      <div
+        class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1 group-data-narrow/topmenu:ml-0 group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0"
+      >
         <div
           data-testid="top-menu-actionbars"
           :inert="isActionBarsHidden"
           :aria-hidden="isActionBarsHidden"
           :class="
             cn(
-              'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
-              isActionBarsHidden &&
-                'max-h-0 translate-x-8 overflow-hidden opacity-0'
+              'flex items-start gap-2 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
+              isActionBarsHidden
+                ? 'max-h-0 translate-x-8 overflow-hidden opacity-0'
+                : 'max-h-24 group-data-narrow/topmenu:max-h-48'
             )
           "
         >
           <div
             ref="actionbarCardRef"
             data-testid="action-bar-card"
+            :data-narrow="(isNarrowTopMenu && isActionbarDocked) || undefined"
             :class="
               cn(
-                'pointer-events-auto relative z-1 flex flex-col',
+                'group/docked-actionbar pointer-events-auto relative z-1 flex flex-col group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
                 isActionbarContainerEmpty
                   ? 'has-[.border-dashed]:floating-panel'
                   : 'floating-panel'
@@ -48,7 +56,7 @@
             <div
               :class="
                 cn(
-                  'actionbar-container relative flex items-center gap-2',
+                  'actionbar-container relative flex items-center gap-2 group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0 group-data-narrow/topmenu:flex-wrap group-data-narrow/topmenu:justify-end',
                   isActionbarContainerEmpty &&
                     'w-0 min-w-0 has-[.border-dashed]:w-auto has-[.border-dashed]:min-w-auto'
                 )
@@ -155,10 +163,6 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
-        <ErrorOverlay
-          v-if="!isActionBarsHidden"
-          @view-errors="viewErrorsInGraph"
-        />
         <QueueProgressOverlay
           v-if="isQueueProgressOverlayEnabled"
           v-model:expanded="isQueueOverlayExpanded"
@@ -168,6 +172,10 @@
     </div>
 
     <div class="flex flex-col items-end gap-1">
+      <ErrorOverlay
+        v-if="!isActionBarsHidden"
+        @view-errors="viewErrorsInGraph"
+      />
       <Teleport
         v-if="inlineProgressSummaryTarget"
         :to="inlineProgressSummaryTarget"
@@ -194,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { useMutationObserver } from '@vueuse/core'
+import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -291,6 +299,26 @@ const queueUIStore = useQueueUIStore()
 const { isOverlayExpanded: isQueueOverlayExpanded } = storeToRefs(queueUIStore)
 const { shouldShowRedDot: shouldShowConflictRedDot } =
   useConflictAcknowledgment()
+// Bounded below by the 152px top-menu width at 1100px (sidebar + properties +
+// agent open) and above by the 321px Pixel 5 mobile-empty-canvas golden.
+// Measured single-row docked action-bar widths (350-430px en, 479-519px ja,
+// 487-604px at 20px root font) all exceed 321px, so raising this past 320px
+// would wrap mobile baselines. Do not replace with a container query:
+// container-type makes this wrapper the containing block for the fixed,
+// undocked ComfyActionbar.
+const NARROW_TOP_MENU_MAX_WIDTH = 300
+const topMenuRef = ref<HTMLElement>()
+const topMenuWidth = ref(0)
+const isNarrowTopMenu = computed(
+  () =>
+    topMenuWidth.value === 0 || topMenuWidth.value <= NARROW_TOP_MENU_MAX_WIDTH
+)
+
+useResizeObserver(topMenuRef, ([entry]) => {
+  if (!entry) return
+  topMenuWidth.value = entry.contentRect.width
+})
+
 const isTopMenuHovered = ref(false)
 const actionbarCardRef = ref<HTMLElement>()
 const isActionbarDocked = useSafeLocalStorage('Comfy.MenuPosition.Docked', true)
