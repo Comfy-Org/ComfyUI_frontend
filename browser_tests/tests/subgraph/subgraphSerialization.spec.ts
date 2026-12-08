@@ -151,57 +151,64 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
           const savedWorkflow = `empty-promoted-text-${mode.vueNodesEnabled ? 'vue' : 'legacy'}`
           const savedArtifact = () =>
             userData.readText(`workflows/${savedWorkflow}.json`)
-
-          await comfyPage.workflow.setupWorkflowsDirectory({})
-          await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-with-promoted-text-widget'
-          )
-
           const promotedText = () =>
             comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
-          await expect(promotedText()).toBeVisible()
-
           // This fixture ships the widget empty on the host AND on the interior
           // CLIPTextEncode, so "empty after reload" is also satisfied by a reset
           // to that default. Persisting a non-empty sentinel first is what tells
           // the two apart: if the clear is dropped as falsy, this string comes
           // back instead of an empty one.
           const baseline = 'value that must be cleared'
-          await promotedText().fill(baseline)
-          await expect(promotedText()).toHaveValue(baseline)
 
-          await comfyPage.menu.topbar.saveWorkflow(savedWorkflow)
+          await test.step('load the promoted-text subgraph', async () => {
+            await comfyPage.workflow.setupWorkflowsDirectory({})
+            await comfyPage.workflow.loadWorkflow(
+              'subgraphs/subgraph-with-promoted-text-widget'
+            )
+            await expect(promotedText()).toBeVisible()
+          })
 
-          // Control, proven from the saved artifact rather than a second app
-          // boot: the sentinel really did reach the server, so a later empty
-          // read cannot be a value that was never persisted in the first place.
-          // This used to be a full reload. Two boots do not fit the chromium
-          // project's 15s budget on a loaded CI shard, and the control never
-          // needed a browser; reading the file is also stronger, because a
-          // reload can be satisfied by a restored local draft.
-          await expect.poll(savedArtifact).toContain(baseline)
+          await test.step('save a non-empty sentinel', async () => {
+            await promotedText().fill(baseline)
+            await expect(promotedText()).toHaveValue(baseline)
 
-          await promotedText().fill('')
-          await expect(promotedText()).toHaveValue('')
+            await comfyPage.menu.topbar.saveWorkflow(savedWorkflow)
 
-          // The workflow is already persisted, so this saves in place with no
-          // overwrite prompt — unlike a second topbar Save, which reopens the
-          // dialog. `executeCommand` resolves the command promise, which awaits
-          // `workflowService.saveWorkflow()`, so the write has landed here.
-          await comfyPage.command.executeCommand('Comfy.SaveWorkflow')
+            // Control, proven from the saved artifact rather than a second app
+            // boot: the sentinel really did reach the server, so a later empty
+            // read cannot be a value that was never persisted in the first place.
+            // This used to be a full reload. Two boots do not fit the chromium
+            // project's 15s budget on a loaded CI shard, and the control never
+            // needed a browser; reading the file is also stronger, because a
+            // reload can be satisfied by a restored local draft.
+            await expect.poll(savedArtifact).toContain(baseline)
+          })
 
-          // The clear reached the server too. If it were dropped as falsy, the
-          // sentinel would still be in the artifact and this fails before the
-          // reload, which localises the defect to the save rather than the load.
-          await expect.poll(savedArtifact).not.toContain(baseline)
+          await test.step('clear the text and save in place', async () => {
+            await promotedText().fill('')
+            await expect(promotedText()).toHaveValue('')
 
-          await comfyPage.workflow.reloadAndWaitForApp()
+            // The workflow is already persisted, so this saves in place with no
+            // overwrite prompt — unlike a second topbar Save, which reopens the
+            // dialog. `executeCommand` resolves the command promise, which awaits
+            // `workflowService.saveWorkflow()`, so the write has landed here.
+            await comfyPage.command.executeCommand('Comfy.SaveWorkflow')
 
-          await expect(promotedText()).toHaveValue('')
-          const host = await comfyPage.nodeOps.getNodeRefById('11')
-          await expect
-            .poll(async () => (await host.getWidgetByName('text')).getValue())
-            .toBe('')
+            // The clear reached the server too. If it were dropped as falsy, the
+            // sentinel would still be in the artifact and this fails before the
+            // reload, which localises the defect to the save rather than the load.
+            await expect.poll(savedArtifact).not.toContain(baseline)
+          })
+
+          await test.step('reload and read the empty value', async () => {
+            await comfyPage.workflow.reloadAndWaitForApp()
+
+            await expect(promotedText()).toHaveValue('')
+            const host = await comfyPage.nodeOps.getNodeRefById('11')
+            await expect
+              .poll(async () => (await host.getWidgetByName('text')).getValue())
+              .toBe('')
+          })
         })
       }
     )
