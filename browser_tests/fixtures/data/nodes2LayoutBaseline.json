@@ -569,6 +569,14 @@
     },
     {
       "pack": "ComfyUI-mxToolkit",
+      "type": "mxSeed (Compat)",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "The lean compat stand-in offers New seed (title button) and the seed number widget; the original's seed-history popup isn't carried (Ben: keep mx lean). The upstream patch keeps both.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
       "type": "mxStop",
       "kind": "drawingMissing",
       "status": "broken",

@@ -143,7 +143,7 @@ Criteria the acceptance review marked SKIP (not important), DON’T CARE (the di
 
 `layout.html` opens with the share of Comfy Cloud use of the surveyed nodes Litegraph could render, weighted by distinct users, that behaves the same on Nodes 2.0 as on Litegraph. Each problem is then compared with the triaged baseline in `browser_tests/fixtures/data/nodes2LayoutBaseline.json`:
 
-- **New, needs triage**: not in the baseline. Confirm it from the screenshots, then add it as `broken` (with its ticket) or `by-design`.
+- **New, needs triage**: not in the baseline. Confirm it from the screenshots, then add it as `broken` (with its ticket) or `by-design`. An entry whose `type` is a stand-in, such as `mxSeed (Compat)`, applies only in Run A, where Nodes 2.0 measures that stand-in.
 - **Still broken**: a known breakage; the ticket is shown.
 - **Fixed since the baseline**: a known breakage that no longer shows. Check it, then remove the entry.
 - **Could not measure this run**: a known breakage this run had no Litegraph evidence to check, such as a draw hook whose colours other packs also paint. It still counts as a problem.

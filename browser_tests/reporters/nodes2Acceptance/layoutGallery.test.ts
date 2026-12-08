@@ -118,6 +118,25 @@ describe('triageNode', () => {
     expect(triaged.unmeasured).toEqual([clicks])
   })
 
+  it.for([
+    ['the original', undefined, 'new'],
+    ['its stand-in', 'Broken Node (Compat)', 'byDesign']
+  ] as const)(
+    "applies a stand-in's entry only when Nodes 2.0 measured %s",
+    ([, nodes2Type, status]) => {
+      const standInEntry = entry({
+        type: 'Broken Node (Compat)',
+        status: 'by-design'
+      })
+
+      const triaged = triageNode(PACK, { ...hiddenOnNodes2(5), nodes2Type }, [
+        standInEntry
+      ])
+
+      expect(triaged.findings.map((item) => item.status)).toEqual([status])
+    }
+  )
+
   it('ignores baseline entries for other nodes', () => {
     const triaged = triageNode(PACK, healthy(5), [entry()])
 
