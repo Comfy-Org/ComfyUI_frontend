@@ -156,8 +156,8 @@ export function useImageZoom(
     const delta =
       event.deltaY *
       (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1)
-    // A trackpad pinch arrives as a wheel event with the control key set.
-    const speed = event.ctrlKey ? PINCH_SPEED : WHEEL_SPEED
+    const isTrackpadPinch = event.ctrlKey
+    const speed = isTrackpadPinch ? PINCH_SPEED : WHEEL_SPEED
     zoomBy(Math.exp(-delta * speed), pointOf(event))
   }
 
