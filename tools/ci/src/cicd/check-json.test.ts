@@ -29,6 +29,9 @@ async function checkTrackedJson(
       fs.mkdirSync(path.join(dir, scriptDirectory), { recursive: true })
       fs.copyFileSync(SCRIPT, path.join(dir, scriptDirectory, 'check-json.sh'))
     }
+    if (scriptDirectories.length > 1) {
+      fs.writeFileSync(path.join(dir, 'scripts/cicd/check-json.sh'), 'exit 1\n')
+    }
     fs.writeFileSync(path.join(dir, 'fixture.json'), contents)
     await execFileAsync('git', ['add', 'fixture.json', ...scriptDirectories], {
       cwd: dir,

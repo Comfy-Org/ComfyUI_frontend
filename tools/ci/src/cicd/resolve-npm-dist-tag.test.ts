@@ -56,6 +56,12 @@ async function runAgainstRegistry(
       join(root, scriptDirectory, 'actions-output.ts')
     )
   }
+  if (scriptDirectories.length > 1) {
+    writeFileSync(
+      join(root, 'scripts/cicd/resolve-npm-dist-tag.ts'),
+      'process.exit(1)\n'
+    )
+  }
   writeFileSync(join(root, 'package.json'), JSON.stringify({ type: 'module' }))
   symlinkSync(resolve('node_modules'), join(root, 'node_modules'))
   execFileSync('git', ['init', '--quiet', root])

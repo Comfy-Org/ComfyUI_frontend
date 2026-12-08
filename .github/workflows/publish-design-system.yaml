@@ -148,11 +148,11 @@ jobs:
 
       - name: Verify compiled imports are declared dependencies
         if: steps.check_npm.outputs.exists == 'false'
-        run: pnpm exec tsx "$(git ls-files -- tools/ci/src/cicd/check-design-system-imports.ts scripts/cicd/check-design-system-imports.ts | sed -n '1p')"
+        run: pnpm exec tsx "$(git ls-files --error-unmatch -- tools/ci/src/cicd/check-design-system-imports.ts 2>/dev/null || git ls-files -- scripts/cicd/check-design-system-imports.ts)"
 
       - name: Check an isolated packed consumer
         if: steps.check_npm.outputs.exists == 'false'
-        run: bash "$(git ls-files -- tools/ci/src/cicd/check-design-system-consumer.sh scripts/cicd/check-design-system-consumer.sh | sed -n '1p')"
+        run: bash "$(git ls-files --error-unmatch -- tools/ci/src/cicd/check-design-system-consumer.sh 2>/dev/null || git ls-files -- scripts/cicd/check-design-system-consumer.sh)"
 
       - name: Resolve dist-tag
         id: dist_tag
@@ -161,7 +161,7 @@ jobs:
           NAME: ${{ steps.pkg.outputs.name }}
           VERSION: ${{ steps.pkg.outputs.version }}
           DIST_TAG: ${{ inputs.dist_tag }}
-        run: pnpm exec tsx "$(git ls-files -- tools/ci/src/cicd/resolve-npm-dist-tag.ts scripts/cicd/resolve-npm-dist-tag.ts | sed -n '1p')"
+        run: pnpm exec tsx "$(git ls-files --error-unmatch -- tools/ci/src/cicd/resolve-npm-dist-tag.ts 2>/dev/null || git ls-files -- scripts/cicd/resolve-npm-dist-tag.ts)"
 
       - name: Publish package
         if: steps.check_npm.outputs.exists == 'false'
