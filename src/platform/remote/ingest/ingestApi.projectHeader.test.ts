@@ -52,6 +52,15 @@ describe('ingest requestAuth project header', () => {
     })
   })
 
+  it('sends no project and no cancel hook when told to ignore the selection', async () => {
+    setSelectedProjectId('proj-studio')
+
+    const auth = await requestAuth({ inSelectedProject: false })
+
+    expect(auth.headers).toEqual({ Authorization: 'Bearer token' })
+    expect(auth).not.toHaveProperty('adapter')
+  })
+
   it('sends no project in the default project', async () => {
     const auth = await requestAuth()
 

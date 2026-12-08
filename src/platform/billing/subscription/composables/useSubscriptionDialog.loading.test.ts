@@ -10,7 +10,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
   isDesktop: false
 }))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))

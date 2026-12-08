@@ -37,9 +37,7 @@ test.describe(
 
       await test.step('Tab past the last control wraps back inside the offer', async () => {
         const close = dialog.getByRole('button', { name: 'Close' })
-        await dialog
-          .getByRole('link', { name: 'Create a Custom Build' })
-          .focus()
+        await dialog.getByRole('link', { name: 'Create Custom Build' }).focus()
         await page.keyboard.press('Tab')
         await expect(close).toBeFocused()
         await page.keyboard.press('Tab')

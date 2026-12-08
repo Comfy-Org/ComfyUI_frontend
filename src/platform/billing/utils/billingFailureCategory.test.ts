@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { AuthStoreError } from '@/stores/authStore'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 
 import {
   BillingFailureError,
