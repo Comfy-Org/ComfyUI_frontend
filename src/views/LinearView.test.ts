@@ -22,6 +22,8 @@ interface ViewState {
   hasOutputs: boolean
 }
 
+const setMinimumWorkspaceWidth = vi.fn<(px: number) => void>()
+
 vi.mock(
   import('@/workbench/extensions/agent/composables/useAgentDockMount'),
 
@@ -33,7 +35,8 @@ vi.mock(
         DockedAgentPanel: defineComponent({
           name: 'DockedAgentPanel',
           setup: () => () => h('div', { 'data-testid': 'docked-agent-panel' })
-        })
+        }),
+        setMinimumWorkspaceWidth
       })
     }
   }
@@ -287,4 +290,58 @@ describe('LinearView', () => {
     expect(screen.getByTestId('workflow-tabs')).toBeInTheDocument()
     expect(screen.getByTestId('docked-agent-panel')).toBeInTheDocument()
   })
+
+  it.for([
+    {
+      label: 'rail and center only',
+      overrides: {
+        sidebarLocation: 'left' as const,
+        activeTab: null,
+        hasOutputs: false
+      },
+      viewportWidth: 1440,
+      expectedMinWidth: 56 + 288
+    },
+    {
+      label: 'left sidebar with assets tab and workflow controls',
+      overrides: {
+        sidebarLocation: 'left' as const,
+        activeTab: sampleTab,
+        hasOutputs: true
+      },
+      viewportWidth: 1440,
+      expectedMinWidth: 56 + 313 + 313 + 288
+    },
+    {
+      label: 'right sidebar with assets tab and workflow controls',
+      overrides: {
+        sidebarLocation: 'right' as const,
+        activeTab: sampleTab,
+        hasOutputs: true
+      },
+      viewportWidth: 1280,
+      expectedMinWidth: 56 + 313 + 313 + 256
+    },
+    {
+      label: 'arrange builder mode without rail',
+      overrides: {
+        sidebarLocation: 'left' as const,
+        isBuilderMode: true,
+        isArrangeMode: true,
+        activeTab: null
+      },
+      viewportWidth: 1440,
+      expectedMinWidth: 313 + 288
+    }
+  ])(
+    'reserves minimum workspace width from visible app-mode panels ($label)',
+    ({ overrides, viewportWidth, expectedMinWidth }) => {
+      setViewport(viewportWidth)
+      renderView(overrides)
+
+      expect(setMinimumWorkspaceWidth).toHaveBeenLastCalledWith(
+        expectedMinWidth
+      )
+    }
+  )
 })

@@ -3,11 +3,12 @@ import { cn } from '@comfyorg/tailwind-utils'
 import {
   breakpointsTailwind,
   useBreakpoints,
-  useElementSize
+  useElementSize,
+  useWindowSize
 } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import type { ComponentPublicInstance, ShallowRef } from 'vue'
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watchEffect } from 'vue'
 
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import AppModeToolbar from '@/components/appMode/AppModeToolbar.vue'
@@ -38,11 +39,16 @@ import { useAppModeStore } from '@/stores/appModeStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 
 const settingStore = useSettingStore()
-const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
+const {
+  docked: agentDocked,
+  DockedAgentPanel,
+  setMinimumWorkspaceWidth
+} = useAgentDockMount()
 const workspaceStore = useWorkspaceStore()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
+const { width: windowWidth } = useWindowSize()
 
 const mobileDisplay = useBreakpoints(breakpointsTailwind).smaller('md')
 
@@ -155,8 +161,18 @@ const {
     }
   ],
   availableSplitterWidth,
-  () => window.innerWidth * 0.2
+  () => windowWidth.value * 0.2
 )
+
+watchEffect(() => {
+  const toolbarWidth = isBuilderMode.value ? 0 : SIDE_TOOLBAR_WIDTH
+  const leftReserved = leftPanelVisible.value ? SIDEBAR_MIN_WIDTH + 1 : 0
+  const rightReserved = rightPanelVisible.value ? SIDEBAR_MIN_WIDTH + 1 : 0
+  const centerMinWidth = Math.ceil(windowWidth.value * 0.2)
+  setMinimumWorkspaceWidth(
+    toolbarWidth + leftReserved + rightReserved + centerMinWidth
+  )
+})
 
 type SplitterPanelInstance = NonNullable<typeof panelRefs.first.value>
 

@@ -349,12 +349,12 @@ const oppositeSidePanelRendered = computed(
 )
 
 watchEffect(() => {
+  if (linearMode.value) return
   const toolbarWidth = isBuilderMode.value ? 0 : SIDE_TOOLBAR_WIDTH
   const sidebarReserved = sidebarPanelRendered.value ? SIDEBAR_MIN_WIDTH + 1 : 0
-  const oppositeReserved =
-    !linearMode.value && oppositeSidePanelRendered.value
-      ? PROPERTIES_PANEL_MIN_WIDTH + 1
-      : 0
+  const oppositeReserved = oppositeSidePanelRendered.value
+    ? PROPERTIES_PANEL_MIN_WIDTH + 1
+    : 0
   agentPanelStore.setReservedWorkspaceWidth(
     toolbarWidth + sidebarReserved + oppositeReserved
   )

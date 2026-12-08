@@ -12,6 +12,7 @@ import { useBillingIdentity } from './useBillingIdentity'
 interface AgentDockMount {
   docked: ComputedRef<boolean>
   DockedAgentPanel: Component
+  setMinimumWorkspaceWidth: (px: number) => void
 }
 
 const ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS = 31_000
@@ -238,6 +239,7 @@ export function useAgentDockMount(): AgentDockMount {
     DockedAgentPanel: defineAsyncComponent(
       () =>
         import('@/workbench/extensions/agent/components/agent/DockedAgentPanel.vue')
-    )
+    ),
+    setMinimumWorkspaceWidth: agentPanelStore.setMinimumWorkspaceWidth
   }
 }

@@ -821,6 +821,44 @@ describe('agentPanelStore width', () => {
     }
   )
 
+  it('sizes a maximized panel from a fixed app-mode workspace minimum and floats when 420px cannot fit', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setMinimumWorkspaceWidth(970)
+    store.toggleMaximize()
+
+    expect(store.maxDockedWidth).toBe(470)
+    expect(store.width).toBe(470)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1280)
+    store.setMinimumWorkspaceWidth(938)
+    expect(store.maxDockedWidth).toBe(420)
+    expect(store.isOverlay).toBe(true)
+
+    store.setMinimumWorkspaceWidth(625)
+    expect(store.maxDockedWidth).toBe(655)
+    expect(store.width).toBe(655)
+    expect(store.isOverlay).toBe(false)
+
+    store.setMinimumWorkspaceWidth(312)
+    expect(store.maxDockedWidth).toBe(960)
+    expect(store.width).toBe(960)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1000)
+    store.setMinimumWorkspaceWidth(256)
+    expect(store.maxDockedWidth).toBe(744)
+    expect(store.width).toBe(744)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1440)
+    store.setReservedWorkspaceWidth(610)
+    expect(store.maxDockedWidth).toBe(670)
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+  })
+
   // `getAgentPanelOpen` powers the agent_panel_open run-attribution flag. It
   // cannot import this store (platform/ may not import workbench/), so it reads
   // OPEN_STORAGE_KEY directly. Renaming the key here without updating that util
