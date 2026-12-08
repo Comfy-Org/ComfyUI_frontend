@@ -104,6 +104,11 @@ for (const renderer of PACK_RENDERERS) {
         await expect(
           comfyPage.page
             .locator('.pysssss-autocomplete')
+            .or(
+              comfyPage.page.getByRole('listbox', {
+                name: 'Prompt suggestions'
+              })
+            )
             .filter({ hasText: 'embedding:' })
         ).toBeVisible()
       })

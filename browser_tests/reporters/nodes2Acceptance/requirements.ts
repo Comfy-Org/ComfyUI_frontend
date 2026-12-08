@@ -35,6 +35,8 @@ const DOES_NOT_MATTER =
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
 const HELP_BUTTONS =
   "Help buttons: handled by Alex Brown and Austin Mroz's help plan (Ben, 8 Dec)"
+const patchOnlyInRunA = (punted: string) =>
+  process.env.NODES2_ACCEPTANCE_COMPAT_PACK ? { punted } : {}
 const GTM_LOAD_AND_MEMORY =
   'GTM gate (1 Dec): load time and memory on large graphs are reported but do not block GTM.'
 
@@ -527,6 +529,9 @@ const PACKS: Requirement[] = [
     group: 'comfyui-custom-scripts',
     text: 'Autocomplete in prompt boxes',
     causes: ['NC-09'],
+    ...patchOnlyInRunA(
+      "fixed by the prepared upstream patch (Custom-Scripts autocomplete; needs frontend #23413 + DIRK5's gap PR A); proved in Run B"
+    ),
     tests: [t('Autocomplete offers words while typing in a prompt box')]
   },
   {
@@ -799,6 +804,9 @@ const PACKS: Requirement[] = [
     group: 'cg-use-everywhere',
     text: 'Rename an input slot on a UE node',
     causes: ['NC-18'],
+    ...patchOnlyInRunA(
+      'fixed by the prepared upstream patch (Use Everywhere slot rename, needs #25156); proved in Run B'
+    ),
     tests: [t('an input slot on a Use Everywhere node can be renamed')]
   },
   {
