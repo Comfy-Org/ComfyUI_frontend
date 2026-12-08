@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within
+} from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -62,8 +68,8 @@ function renderGroup(
       provide: { [AGENT_TURN_COMPARE_PAIRS]: pairs },
       stubs: {
         MediaLightbox: { template: '<div data-testid="lightbox" />' },
-        AgentCompareLightbox: {
-          props: ['afterUrl', 'beforeUrl', 'align'],
+        ImageCompareDialog: {
+          props: ['afterUrl', 'beforeUrl'],
           emits: ['unavailable'],
           template: `<div data-testid="compare-lightbox" :data-after="afterUrl" :data-before="beforeUrl">
             <button @click="$emit('unavailable')">fail inspector image</button>
@@ -103,7 +109,7 @@ describe('ReplyAssetGroup compare pairs', () => {
     renderGroup([upscaled, unrelated], { pairs: [pair] })
 
     expect(screen.getAllByTestId('reply-compare-asset')).toHaveLength(1)
-    expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
+    expect(screen.getByTestId('compare-image-before')).toHaveAttribute(
       'src',
       api.apiURL('/view?filename=photo.png&subfolder=&type=input')
     )
@@ -111,12 +117,32 @@ describe('ReplyAssetGroup compare pairs', () => {
   })
 
   it.for([
-    { type: 'team', explicitScope: true, compares: true },
-    { type: 'team', explicitScope: false, compares: false },
-    { type: 'personal', explicitScope: false, compares: true }
+    {
+      scenario: 'team output with a workspace ID',
+      type: 'team',
+      result: asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7'),
+      before:
+        '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
+      ordinary: null
+    },
+    {
+      scenario: 'team output without a workspace ID',
+      type: 'team',
+      result: upscaled,
+      before: null,
+      ordinary: upscaled.url
+    },
+    {
+      scenario: 'personal output without a workspace ID',
+      type: 'personal',
+      result: upscaled,
+      before:
+        '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7',
+      ordinary: null
+    }
   ] as const)(
-    'renders the comparison according to $type workspace policy (explicit scope: $explicitScope)',
-    ({ type, explicitScope, compares }) => {
+    'applies comparison policy to $scenario',
+    ({ type, result, before, ordinary }) => {
       vi.mocked(useWorkspaceSession).mockReturnValue(
         fromPartial<ReturnType<typeof useWorkspaceSession>>({
           currentWorkspace: {
@@ -132,24 +158,15 @@ describe('ReplyAssetGroup compare pairs', () => {
           fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' })
         )
       )
-      const result = explicitScope
-        ? asset('filename=up.png&subfolder=&type=output&workspace_id=ws-7')
-        : upscaled
-
       renderGroup([result], { pairs: [pair] })
 
-      if (compares) {
-        expect(screen.getByTestId('reply-compare-before')).toHaveAttribute(
-          'src',
-          '/api/view?filename=photo.png&subfolder=&type=input&workspace_id=ws-7'
-        )
-      } else {
-        expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
-        expect(screen.getByTestId('reply-image-preview')).toHaveAttribute(
-          'src',
-          upscaled.url
-        )
-      }
+      expect(
+        screen.queryByTestId('compare-image-before')?.getAttribute('src') ??
+          null
+      ).toBe(before)
+      expect(
+        screen.queryByTestId('reply-image-preview')?.getAttribute('src') ?? null
+      ).toBe(ordinary)
     }
   )
 
@@ -172,6 +189,39 @@ describe('ReplyAssetGroup compare pairs', () => {
     const lightbox = screen.getByTestId('compare-lightbox')
     expect(lightbox).toHaveAttribute('data-after', upscaled.url)
     expect(screen.queryByTestId('lightbox')).toBeNull()
+  })
+
+  it('keeps the divider still when a vertical touch starts on the tile', async () => {
+    renderGroup([upscaled], { pairs: [pair] })
+    const tile = screen.getByTestId('reply-compare-asset')
+    const slider = await within(tile).findByRole('slider')
+    const inspect = within(tile).getByRole('button', {
+      name: 'Inspect before and after'
+    })
+    vi.spyOn(
+      within(tile).getByTestId('compare-image-slider'),
+      'getBoundingClientRect'
+    ).mockReturnValue(DOMRect.fromRect({ width: 200, height: 100 }))
+
+    await userEvent.pointer([
+      {
+        keys: '[TouchA>]',
+        target: inspect,
+        coords: { clientX: 150, clientY: 10 }
+      },
+      {
+        pointerName: 'TouchA',
+        target: inspect,
+        coords: { clientX: 150, clientY: 60 }
+      },
+      {
+        keys: '[/TouchA]',
+        target: inspect,
+        coords: { clientX: 150, clientY: 60 }
+      }
+    ])
+
+    expect(slider).toHaveAttribute('aria-valuenow', '50')
   })
 
   it('closes the inspector for a plain tile when its image fails', async () => {
@@ -203,7 +253,7 @@ describe('ReplyAssetGroup compare pairs', () => {
   it('falls back to the plain tile when the Before fails to load', async () => {
     renderGroup([upscaled], { pairs: [pair] })
 
-    await fireEvent.error(screen.getByTestId('reply-compare-before'))
+    await fireEvent.error(screen.getByTestId('compare-image-before'))
 
     expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
     expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
@@ -222,7 +272,7 @@ describe('ReplyAssetGroup compare pairs', () => {
       expect(
         await screen.findByTestId('reply-compare-asset')
       ).toBeInTheDocument()
-      const before = screen.getByTestId('reply-compare-before')
+      const before = screen.getByTestId('compare-image-before')
       expect(before.getAttribute('src')).toMatch(/^blob:/)
       await userEvent.click(
         screen.getByRole('button', { name: 'Inspect before and after' })
@@ -246,11 +296,10 @@ describe('ReplyAssetGroup compare pairs', () => {
     ] as const)(
       'keeps the plain tile when the Before %s',
       async ([, value]) => {
-        const fetchApi = lastModified(value)
+        lastModified(value)
         renderGroup([upscaled], { pairs: [pair] })
 
-        await waitFor(() => expect(fetchApi).toHaveBeenCalled())
-        await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(0)
         expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
         expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
       }
@@ -259,10 +308,9 @@ describe('ReplyAssetGroup compare pairs', () => {
     it.for([null, 'not a date'])(
       'asks again on the next mount after an unusable header (%s)',
       async (header) => {
-        const unusable = lastModified(header)
+        lastModified(header)
         const first = renderGroup([upscaled], { pairs: [pair] })
-        await waitFor(() => expect(unusable).toHaveBeenCalled())
-        await new Promise((resolve) => setTimeout(resolve))
+        await vi.advanceTimersByTimeAsync(0)
         first.unmount()
 
         lastModified('Fri, 04 Dec 2026 09:00:00 GMT')
@@ -301,11 +349,11 @@ describe('ReplyAssetGroup compare pairs', () => {
           .mockImplementationOnce(firstAnswer)
           .mockImplementationOnce(nextAnswer)
         const first = renderGroup([upscaled], { pairs: [pair] })
-        await new Promise((resolve) => setTimeout(resolve))
+        await vi.advanceTimersByTimeAsync(0)
         first.unmount()
 
         renderGroup([upscaled], { pairs: [pair] })
-        await new Promise((resolve) => setTimeout(resolve))
+        await vi.advanceTimersByTimeAsync(0)
 
         expect(fetchApi).toHaveBeenCalledTimes(2)
         expect(screen.queryByTestId('reply-compare-asset') !== null).toBe(
@@ -328,6 +376,32 @@ describe('ReplyAssetGroup compare pairs', () => {
         })
       )
       expect(screen.getByTestId('reply-image-preview')).toBeInTheDocument()
+    })
+
+    it('caps warnings across failed remounts without preventing recovery', async () => {
+      const fetchApi = vi
+        .spyOn(api, 'fetchApi')
+        .mockRejectedValueOnce(new Error('first failure'))
+        .mockRejectedValueOnce(new Error('second failure'))
+        .mockRejectedValueOnce(new Error('third failure'))
+        .mockRejectedValueOnce(new Error('over budget'))
+        .mockResolvedValueOnce(imageResponse(200, BEFORE_JOB))
+
+      async function failMount() {
+        const group = renderGroup([upscaled], { pairs: [pair] })
+        await vi.advanceTimersByTimeAsync(0)
+        group.unmount()
+      }
+
+      await failMount()
+      await failMount()
+      await failMount()
+      await failMount()
+      renderGroup([upscaled], { pairs: [pair] })
+
+      expect(await screen.findByTestId('reply-compare-asset')).toBeVisible()
+      expect(fetchApi).toHaveBeenCalledTimes(5)
+      expect(reportError).toHaveBeenCalledTimes(3)
     })
 
     it('shares one in-flight check between concurrent mounts', async () => {

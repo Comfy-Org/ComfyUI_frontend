@@ -40,14 +40,12 @@ semantics.**
   `align: "cover"` (centre-cropping edits such as Kontext / Qwen) draws Before
   with centred `object-fit: cover`. The tile frame takes the After's aspect so
   both line up in a chat column or a grid cell.
-- **Interaction**: the tile is drag-only (no hover-to-move) with
-  `touch-action: pan-y`, a reka-ui slider thumb (←/→ 5%, Home/End), and a
-  separate Inspect button. On touch only the thumb moves the divider, because
-  reka jumps on pointerdown, before the browser can claim a scroll. The
-  lightbox puts both images in one transformed container (wheel/pinch 1–8×,
-  pan) with a screen-space divider. The shared position is a share of the image
-  width; the lightbox converts it to and from viewport space and updates it
-  after a zoom or pan under a moved divider.
+- **Interaction**: Design System owns the divider, clipping, and keyboard
+  behavior shared by chat and video comparisons. Dragging starts on the thumb
+  so the tile background can still scroll or open Inspect. The inspector and
+  linear preview share bounded zoom and pan. Shared geometry projects the
+  inspector's screen-space divider into the transformed image; chat preserves
+  that image-relative position when returning to the tile.
 - **Fail closed**: no pair, an ambiguous pair, a stale Local input, or a failed
   image load renders today's plain tile.
 
@@ -63,9 +61,10 @@ its pairs through `AGENT_TURN_COMPARE_PAIRS`.
 - **Hash-checked Local freshness**: stronger, but needs the backend to record
   an input hash. Deferred until `Last-Modified` proves unavailable through the
   Desktop proxy.
-- **Reuse `MediaLightbox` or the canvas Image Compare widget**: synced
-  zoom-compare is a different component; changing shared queue/canvas UI was
-  out of scope.
+- **Reuse a whole viewer or keep separate controls**: queue, chat, and canvas
+  have different content and actions, but drag, keyboard navigation, clipping,
+  and zoom do not need separate implementations. Share those behaviors without
+  sharing chat's pairing and fallback policy.
 
 ## Consequences
 
@@ -78,4 +77,6 @@ its pairs through `AGENT_TURN_COMPARE_PAIRS`.
 
 - Users report misaligned `cover` compares.
 - `Last-Modified` does not reach the Local/Desktop frontend.
-- Design unifies compare UIs across canvas, queue and chat.
+- Migrate template and canvas comparison surfaces to the shared divider rather
+  than adding a hover mode. Editors should retain tool selection, rendering,
+  and undo while delegating navigation once a pan or zoom gesture is selected.

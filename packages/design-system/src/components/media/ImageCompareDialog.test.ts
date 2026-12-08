@@ -7,18 +7,8 @@ import {
 } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import AgentCompareLightbox from './AgentCompareLightbox.vue'
-
-const i18n = createI18n({
-  legacy: false,
-  locale: 'en',
-  escapeParameter: true,
-  messages: { en: enMessages }
-})
+import ImageCompareDialog from './ImageCompareDialog.vue'
 
 const VIEWPORT = 1000
 
@@ -46,24 +36,29 @@ class FixedResizeObserver {
 function renderLightbox({ position = 50 } = {}) {
   const onOpen = vi.fn()
   const onPosition = vi.fn()
-  const { emitted } = render(AgentCompareLightbox, {
+  const { emitted } = render(ImageCompareDialog, {
     props: {
       open: true,
       afterUrl: '/api/view?filename=up.png&type=output',
       beforeUrl: '/api/view?filename=photo.png&type=input',
       align: 'exact',
-      name: 'up.png',
+      afterAlt: 'up.png',
+      title: 'Before and after: up.png',
+      description: 'Drag the divider to compare the images.',
+      dividerLabel: 'Before and after divider for up.png',
+      beforeLabel: 'Before',
+      afterLabel: 'After',
+      closeLabel: 'Close',
       position,
       'onUpdate:open': onOpen,
       'onUpdate:position': onPosition
-    },
-    global: { plugins: [i18n] }
+    }
   })
   return { emitted, onOpen, onPosition }
 }
 
 async function loadAfter(width = 2000, height = 1000) {
-  const image = await screen.findByTestId('agent-compare-after')
+  const image = await screen.findByTestId('compare-image-after')
   Object.defineProperty(image, 'naturalWidth', { value: width })
   Object.defineProperty(image, 'naturalHeight', { value: height })
   await fireEvent.load(image)
@@ -109,15 +104,23 @@ function pointer(
   })
 }
 
+async function doubleZoomFrom(viewport: HTMLElement, clientX: number) {
+  const first = { pointerId: 1, clientX, clientY: 500 }
+  const second = { pointerId: 2, clientX: clientX + 100, clientY: 500 }
+  const moved = { ...second, clientX: clientX + 200 }
+  vi.advanceTimersByTime(1)
+  await pointer(viewport, 'pointerdown', first)
+  await pointer(viewport, 'pointerdown', second)
+  await pointer(viewport, 'pointermove', moved)
+  await pointer(viewport, 'pointerup', first)
+  await pointer(viewport, 'pointerup', moved)
+}
+
 async function zoomedViewport() {
   await loadAfter(1000, 1000)
+  await waitFor(() => expectTransform(0, 0, 1))
   const viewport = screen.getByTestId('agent-compare-viewport')
-  await wheel(viewport, {
-    deltaY: -Math.log(2) / 0.002,
-    clientX: 500,
-    clientY: 500
-  })
-  vi.advanceTimersByTime(1)
+  await doubleZoomFrom(viewport, 500)
   return viewport
 }
 
@@ -138,7 +141,12 @@ function transformElement(): HTMLElement {
   return screen.getByTestId('agent-compare-transform')
 }
 
-describe('AgentCompareLightbox', () => {
+function visibleBeforePercent(): number {
+  const { clipPath } = screen.getByTestId('compare-image-before').style
+  return 100 - Number(clipPath.match(/^inset\(0 ([\d.]+)%/)?.[1])
+}
+
+describe('ImageCompareDialog', () => {
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', FixedResizeObserver)
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
@@ -150,7 +158,7 @@ describe('AgentCompareLightbox', () => {
     renderLightbox()
     expect(
       await screen.findByRole('dialog', { name: 'Before and after: up.png' })
-    ).toBeInTheDocument()
+    ).toHaveAccessibleDescription('Drag the divider to compare the images.')
   })
 
   it('fits both images in one transformed container', async () => {
@@ -158,8 +166,8 @@ describe('AgentCompareLightbox', () => {
     await loadAfter()
 
     const container = transformElement()
-    expect(within(container).getByTestId('agent-compare-after')).toBeVisible()
-    expect(within(container).getByTestId('agent-compare-before')).toBeVisible()
+    expect(within(container).getByRole('img', { name: 'up.png' })).toBeVisible()
+    expect(within(container).getByTestId('compare-image-before')).toBeVisible()
     await waitFor(() =>
       expect(container.style.transform).toBe('translate(0px, 250px) scale(0.5)')
     )
@@ -191,7 +199,7 @@ describe('AgentCompareLightbox', () => {
       )
     )
     expect(
-      within(transformElement()).getByTestId('agent-compare-before')
+      within(transformElement()).getByTestId('compare-image-before')
     ).toBeVisible()
   })
 
@@ -238,10 +246,7 @@ describe('AgentCompareLightbox', () => {
     const [, , scale] = renderedTransform()
     expect(scale).toBeGreaterThan(1)
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
-    const rightInset = Number.parseFloat(
-      screen.getByTestId('agent-compare-before').style.clipPath.split(' ')[1]
-    )
-    const visiblePercent = 100 * (1 - rightInset / 1000)
+    const visiblePercent = visibleBeforePercent()
     expect(visiblePercent).toBeLessThan(45)
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(visiblePercent)
   })
@@ -281,9 +286,7 @@ describe('AgentCompareLightbox', () => {
     await waitFor(() =>
       expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '35')
     )
-    expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
-      'inset(0 800px 0 0)'
-    )
+    expect(visibleBeforePercent()).toBeCloseTo(20)
   })
 
   it('reports a moved divider as a share of the image width', async () => {
@@ -300,20 +303,11 @@ describe('AgentCompareLightbox', () => {
     const { onPosition } = renderLightbox()
     await loadAfter()
 
-    await wheel(screen.getByTestId('agent-compare-viewport'), {
-      deltaY: -350,
-      clientX: 0,
-      clientY: 0
-    })
+    await doubleZoomFrom(screen.getByTestId('agent-compare-viewport'), 0)
 
-    const rightInset = Number(
-      screen
-        .getByTestId('agent-compare-before')
-        .style.clipPath.match(/^inset\(0 ([\d.]+)px/)?.[1]
-    )
-    const visiblePercent = 100 * (1 - rightInset / 2000)
+    const visiblePercent = visibleBeforePercent()
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '50')
-    expect(visiblePercent).toBeLessThan(30)
+    expect(visiblePercent).toBeCloseTo(25)
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(visiblePercent)
   })
 
@@ -324,17 +318,13 @@ describe('AgentCompareLightbox', () => {
     slider.focus()
     await userEvent.keyboard('{ArrowRight}')
 
-    await wheel(screen.getByTestId('agent-compare-viewport'), {
-      deltaY: -Math.log(2) / 0.002,
-      clientX: 0,
-      clientY: 0
-    })
+    await doubleZoomFrom(screen.getByTestId('agent-compare-viewport'), 0)
 
     expect(slider).toHaveAttribute('aria-valuenow', '55')
     expect(onPosition.mock.lastCall?.[0]).toBeCloseTo(27.5)
   })
 
-  it.for(['agent-compare-after', 'agent-compare-before'])(
+  it.for(['compare-image-after', 'compare-image-before'])(
     'reports itself unavailable when %s fails to load',
     async (testId) => {
       const { emitted } = renderLightbox()
@@ -346,11 +336,7 @@ describe('AgentCompareLightbox', () => {
   it('clips Before at the screen-space divider', async () => {
     renderLightbox()
     await loadAfter()
-    await waitFor(() =>
-      expect(screen.getByTestId('agent-compare-before').style.clipPath).toBe(
-        'inset(0 1000px 0 0)'
-      )
-    )
+    await waitFor(() => expect(visibleBeforePercent()).toBeCloseTo(50))
   })
 
   it('moves the divider with the keyboard', async () => {
