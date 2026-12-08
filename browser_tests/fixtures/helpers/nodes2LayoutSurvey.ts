@@ -491,23 +491,50 @@ async function hookCallsDuringRedraw(comfyPage: ComfyPage, id: NodeId) {
   const wrapped = await comfyPage.page.evaluate(
     ({ id, hooks }) => {
       const node = window.app!.graph.getNodeById(id)
+      if (!node) return false
       const counter = { calls: 0 }
       Reflect.set(window, '__layoutSurveyDrawCalls', counter)
-      const backgroundSources = new Map<string, number>()
-      for (const nodeType of Object.values(
-        window.LiteGraph!.registered_node_types
-      )) {
-        const source = String(nodeType.prototype.onDrawBackground)
-        backgroundSources.set(source, (backgroundSources.get(source) ?? 0) + 1)
+      const nodeTypes = Object.values(window.LiteGraph!.registered_node_types)
+      const sharedSource = (hook: string) => {
+        const sources = new Map<string, number>()
+        for (const nodeType of nodeTypes) {
+          const source = String(Reflect.get(nodeType.prototype, hook))
+          sources.set(source, (sources.get(source) ?? 0) + 1)
+        }
+        const [[source]] = [...sources].toSorted((a, b) => b[1] - a[1])
+        return source
       }
-      const [[appBackground]] = [...backgroundSources].toSorted(
-        (a, b) => b[1] - a[1]
-      )
+      const drawsWhenCalled = (hook: string) => {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        let drew = false
+        const recording = new Proxy(ctx, {
+          get(target, key) {
+            const value: unknown = Reflect.get(target, key)
+            if (typeof value !== 'function') return value
+            return (...args: unknown[]) => {
+              drew = true
+              return value.apply(target, args)
+            }
+          },
+          set(target, key, value) {
+            drew = true
+            return Reflect.set(target, key, value)
+          }
+        })
+        try {
+          const draw: unknown = Reflect.get(node, hook)
+          if (typeof draw === 'function')
+            Reflect.apply(draw, node, [recording, window.app!.canvas])
+        } catch {
+          return true
+        }
+        return drew
+      }
       let wrappedAny = false
       for (const hook of hooks) {
-        const original: unknown = node && Reflect.get(node, hook)
-        if (!node || typeof original !== 'function') continue
-        if (hook === 'onDrawBackground' && String(original) === appBackground)
+        const original: unknown = Reflect.get(node, hook)
+        if (typeof original !== 'function') continue
+        if (String(original) === sharedSource(hook) && !drawsWhenCalled(hook))
           continue
         wrappedAny = true
         Reflect.set(node, hook, function (this: unknown, ...args: unknown[]) {

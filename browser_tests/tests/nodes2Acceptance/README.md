@@ -156,7 +156,7 @@ Each flag is a measurement against Litegraph:
 - **Control hidden, Control covered**: a control Litegraph shows is missing, or another node element covers it.
 - **Drawing clipped**: a canvas widget draws outside the strip Nodes 2.0 gives it.
 - **Content cut off**: a widget row extends past the node's edge.
-- **Node drawing missing**: the pack's node draw hook paints on Litegraph, and Nodes 2.0 never calls it and shows nothing similar there.
+- **Node drawing missing**: the pack's node draw hook paints on Litegraph, and Nodes 2.0 never calls it and shows nothing similar there. A hook shared by most node types (the app's preview background, or a pack wrapper such as WD14-Tagger's status tag on every type) counts as the node's own only if calling it draws something, as it does when it wraps the node's own hook.
 - **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0.
 
 ## Changing the tests
