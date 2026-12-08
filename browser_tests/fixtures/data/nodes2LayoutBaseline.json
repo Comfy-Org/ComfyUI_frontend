@@ -568,6 +568,14 @@
       "causes": ["NC-01"]
     },
     {
+      "pack": "comfyui-mixlab-nodes",
+      "type": "SvgImage (Compat)",
+      "kind": "hidden",
+      "status": "by-design",
+      "summary": "The stand-in hides the original upload widget and puts its file input in the upload-preview row; choosing a file there uploads and shows the SVG on both renderers. Evidence: dirk5/work/evidence-runA3/svgimage-build5.log",
+      "ticket": null
+    },
+    {
       "pack": "ComfyUI-mxToolkit",
       "type": "mxSeed (Compat)",
       "kind": "noResponse",
