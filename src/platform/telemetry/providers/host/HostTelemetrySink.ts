@@ -118,13 +118,16 @@ function isHostTelemetryPrimitive(
   )
 }
 
+/**
+ * Desktop can pin a different frontend package than the one it shipped with,
+ * so the host's own app version does not identify the frontend build. Stamp
+ * the build on every relayed event, matching the Cloud PostHog provider.
+ */
 function toHostTelemetryProperties(
   properties?: object
-): HostTelemetryProperties {
-  if (!properties) return undefined
-
+): NonNullable<HostTelemetryProperties> {
   const out: NonNullable<HostTelemetryProperties> = {}
-  for (const [key, value] of Object.entries(properties)) {
+  for (const [key, value] of Object.entries(properties ?? {})) {
     if (isHostTelemetryPrimitive(value)) {
       out[key] = value
     } else if (Array.isArray(value) && value.every(isHostTelemetryPrimitive)) {
@@ -132,6 +135,8 @@ function toHostTelemetryProperties(
     }
   }
 
+  out.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  out.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return out
 }
 
