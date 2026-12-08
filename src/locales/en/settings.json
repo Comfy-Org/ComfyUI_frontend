@@ -516,7 +516,9 @@
     "name": "Graph loaded when no workflow is open",
     "options": {
       "Default": "Default",
-      "Empty": "Empty"
+      "Empty": "Empty",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
     }
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
