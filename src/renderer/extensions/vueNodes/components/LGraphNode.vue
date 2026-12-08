@@ -802,7 +802,8 @@ function resolveLGraphNode() {
   const rootGraph = useApp().rootGraphOrUndefined
   if (!locatorId || !rootGraph) return null
 
-  return getNodeByLocatorId(rootGraph, locatorId)
+  const node = getNodeByLocatorId(rootGraph, locatorId)
+  return node?.type === nodeData.type ? node : null
 }
 
 const lgraphNode = computed(resolveLGraphNode)

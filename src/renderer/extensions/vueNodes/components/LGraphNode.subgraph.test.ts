@@ -64,6 +64,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     mockApp.rootGraphOrUndefined = mockApp.rootGraph
 
     vi.mocked(getNodeByLocatorId).mockReturnValue({
+      type: 'TestNode',
       isSubgraphNode: (): this is SubgraphNode => isSubgraph,
       computeSize: (): [number, number] => [140, 26]
     } as LGLGraphNode)
