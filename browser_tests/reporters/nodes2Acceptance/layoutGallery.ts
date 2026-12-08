@@ -1,5 +1,8 @@
 import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
-import { findingText } from '@e2e/reporters/nodes2Acceptance/layout'
+import {
+  findingText,
+  surveyedTypeLabel
+} from '@e2e/reporters/nodes2Acceptance/layout'
 import type {
   BaselineEntry,
   FindingStatus,
@@ -53,7 +56,7 @@ function nodeRow(triaged: TriagedNode) {
     .filter(({ status }) => status !== 'byDesign')
     .map(findingItem)
     .join('')
-  return `<tr><td><b>${escapeHtml(triaged.pack)} · ${escapeHtml(node.type)}</b><br><small>${users}${why}</small><ul>${items}</ul></td>${imageCell(node.classic.image)}${imageCell(node.nodes2.image)}</tr>`
+  return `<tr><td><b>${escapeHtml(triaged.pack)} · ${escapeHtml(surveyedTypeLabel(node))}</b><br><small>${users}${why}</small><ul>${items}</ul></td>${imageCell(node.classic.image)}${imageCell(node.nodes2.image)}</tr>`
 }
 
 function nodeTable(title: string, rows: TriagedNode[]) {

@@ -199,6 +199,14 @@ describe('renderLayoutGallery', () => {
     )
   })
 
+  it('names the stand-in a node was measured as on Nodes 2.0', () => {
+    const html = renderLayoutGallery([
+      data([{ ...hiddenOnNodes2(5), nodes2Type: 'Node (Compat)' }])
+    ])
+
+    expect(html).toContain('(Nodes 2.0: Node (Compat))')
+  })
+
   it('lists fixed breakages with their tickets', () => {
     const html = renderLayoutGallery(
       [data([{ ...healthy(5), type: 'Broken Node' }])],

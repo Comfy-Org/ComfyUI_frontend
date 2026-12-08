@@ -37,6 +37,23 @@ async function expectStandIns(comfyPage: ComfyPage, ids: readonly NodeId[]) {
   await comfyPage.page.evaluate(() => window.app!.canvas.deselectAll())
 }
 
+/** Run A: the type a Nodes 2.0 user ends up with, which is the stand-in once the offer is accepted. */
+export async function typesOnNodes2(
+  comfyPage: ComfyPage,
+  types: readonly string[]
+): Promise<string[]> {
+  if (!COMPAT_PACK_INSTALLED) return [...types]
+  return comfyPage.page.evaluate(
+    (originals) =>
+      originals.map((type) =>
+        `${type} (Compat)` in window.LiteGraph!.registered_node_types
+          ? `${type} (Compat)`
+          : type
+      ),
+    types
+  )
+}
+
 /** Run A: accepts the load-time offer, as a user would, when the loaded workflow has nodes with stand-ins. */
 export async function acceptCompatibilityOffer(comfyPage: ComfyPage) {
   if (!swapsInThisRun(comfyPage)) return

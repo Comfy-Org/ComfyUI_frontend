@@ -57,12 +57,16 @@ export interface ProbeOutcome extends ProbeTarget {
 
 export interface SurveyedNode {
   type: string
+  nodes2Type?: string
   reasons?: string[]
   cloudUsers?: number
   classic: NodeMeasure
   nodes2: NodeMeasure
   probes: { classic: ProbeOutcome[]; nodes2: ProbeOutcome[] }
 }
+
+export const surveyedTypeLabel = ({ type, nodes2Type }: SurveyedNode) =>
+  nodes2Type ? `${type} (Nodes 2.0: ${nodes2Type})` : type
 
 export interface LayoutData {
   pack: string

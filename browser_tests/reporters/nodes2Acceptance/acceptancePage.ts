@@ -1,6 +1,9 @@
 import type { CompatibilityIssue } from '@e2e/reporters/nodes2Acceptance/compatibilityIssues'
 import { COMPATIBILITY_ISSUES } from '@e2e/reporters/nodes2Acceptance/compatibilityIssues'
-import { findingText } from '@e2e/reporters/nodes2Acceptance/layout'
+import {
+  findingText,
+  surveyedTypeLabel
+} from '@e2e/reporters/nodes2Acceptance/layout'
 import type {
   BaselineEntry,
   TriagedNode
@@ -165,7 +168,7 @@ function untriagedItem(triaged: TriagedNode): Item[] {
     {
       category: PACKS,
       group: triaged.pack,
-      text: triaged.node.type,
+      text: surveyedTypeLabel(triaged.node),
       note: usersNote(triaged.node.cloudUsers),
       outcome: 'NO RESULT',
       blocks: true,

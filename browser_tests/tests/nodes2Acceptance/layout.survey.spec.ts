@@ -21,6 +21,7 @@ import {
   selectSurveyTypes
 } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import type { SelectedType } from '@e2e/fixtures/helpers/nodes2SurveySelection'
+import { typesOnNodes2 } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 import { layoutSurveyTest as test } from '@e2e/fixtures/nodes2LayoutSurveyFixture'
 
 const MAX_PROBED_WIDGETS = 6
@@ -186,6 +187,7 @@ test.describe(
           pack.frontendNodeTypes
         )
         const types = selected.map((entry) => entry.type)
+        const nodes2Types = await typesOnNodes2(comfyPage, types)
         const classic = await surveyRenderer(
           comfyPage,
           pack.directory,
@@ -196,7 +198,7 @@ test.describe(
         const nodes2 = await surveyRenderer(
           comfyPage,
           pack.directory,
-          types,
+          nodes2Types,
           'nodes2',
           (index) => probeTargets(classic[index].measure, MAX_PROBED_WIDGETS),
           (index) => classic[index].measure
@@ -208,6 +210,9 @@ test.describe(
           typeCount: allTypes.length,
           nodes: selected.map(({ type, reasons, cloudUsers }, index) => ({
             type,
+            ...(nodes2Types[index] !== type && {
+              nodes2Type: nodes2Types[index]
+            }),
             reasons,
             cloudUsers,
             classic: classic[index].measure,
