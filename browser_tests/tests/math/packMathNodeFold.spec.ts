@@ -90,11 +90,18 @@ test.describe(
     test('Converts a chain across both packs from one node menu and undoes it', async ({
       comfyPage
     }) => {
-      const nodeTypes = async () => {
-        const { nodes } = await comfyPage.workflow.getExportedWorkflow()
-        return Object.fromEntries(nodes.map((node) => [node.id, node.type]))
+      const nodesAndLinks = async () => {
+        const { nodes, links } = await comfyPage.workflow.getExportedWorkflow()
+        return {
+          nodes: nodes.map(({ id, type, widgets_values }) => ({
+            id,
+            type,
+            widgets_values
+          })),
+          links
+        }
       }
-      const before = await nodeTypes()
+      const before = await nodesAndLinks()
 
       await test.step('Open the menu of the middle node of the chain', async () => {
         const { header } = await comfyPage.vueNodes.getFixtureByTitle('Halve')
@@ -135,7 +142,7 @@ test.describe(
 
       await test.step('Undo', async () => {
         await comfyPage.keyboard.undo()
-        await expect.poll(nodeTypes).toEqual(before)
+        await expect.poll(nodesAndLinks).toEqual(before)
       })
     })
 
