@@ -57,25 +57,29 @@ export function getOpenInputs(graph: LGraph, output: SlotRef): SlotRef[] {
   )
 }
 
-/** Connects `output` to every open input as one undo step: getters of `label` from a named output, plain links otherwise. */
+/** Connects `output` to every open input as one undo step: getters of `label` from a named output, plain links otherwise. Counts the inputs offered and the ones the nodes accepted. */
 export function connectToOpenInputs(
   host: LinkMutationHost,
   graph: LGraph,
   output: SlotRef,
   label = getOutputLabels(graph, output)[0]
-): void {
+): { offered: number; connected: number } {
   const targets = getOpenInputs(graph, output)
-  if (!targets.length) return
+  if (!targets.length) return { offered: 0, connected: 0 }
   const outputSlot = output.node.outputs[output.slot]
-  mutateLink(host, () => {
-    for (const input of targets)
-      if (label) connectGetter(graph, output, input, label)
-      else
-        output.node.connectSlots(
-          outputSlot,
-          input.node,
-          input.node.inputs[input.slot],
-          undefined
-        )
-  })
+  const connected = mutateLink(
+    host,
+    () =>
+      targets.filter((input) =>
+        label
+          ? connectGetter(graph, output, input, label)
+          : output.node.connectSlots(
+              outputSlot,
+              input.node,
+              input.node.inputs[input.slot],
+              undefined
+            )
+      ).length
+  )
+  return { offered: targets.length, connected }
 }
