@@ -294,21 +294,35 @@ const rows = computed(() => {
   ].filter((row) => !!row)
 })
 
+type SavedInRoot = 'temp' | 'input' | 'output'
+
+const SOURCE_KEYS: Record<SavedInRoot, string> = {
+  temp: 'sideToolbar.labels.generated',
+  input: 'sideToolbar.labels.imported',
+  output: 'sideToolbar.labels.generated'
+}
+
+function isImported(item: AssetItem) {
+  return item.tags.includes(INPUT_TAG) || getAssetType(item) === 'input'
+}
+
+function savedInRoot(item: AssetItem): SavedInRoot {
+  if (isGeneratedTempOutput(item)) return 'temp'
+  return isImported(item) ? 'input' : 'output'
+}
+
+function loaderFolder(item: AssetItem) {
+  const loaderPath = item.loader_path ?? ''
+  return loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+}
+
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const temp = isGeneratedTempOutput(asset)
-  const imported =
-    !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
-  const root = temp ? 'temp' : imported ? 'input' : 'output'
-  const loaderPath = asset.loader_path ?? ''
-  const subfolder =
-    getAssetSubfolder(asset) ||
-    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+  const root = savedInRoot(asset)
+  const subfolder = getAssetSubfolder(asset) || loaderFolder(asset)
   return {
-    folder: subfolder ? `${root}/${subfolder}` : root,
-    source: t(
-      imported ? 'sideToolbar.labels.imported' : 'sideToolbar.labels.generated'
-    )
+    folder: [root, subfolder].filter(Boolean).join('/'),
+    source: t(SOURCE_KEYS[root])
   }
 })
 </script>

@@ -9,80 +9,19 @@
     <i v-if="size === 'sm'" :class="cn(KINDS[kind].icon, 'size-4')" />
     <span v-else class="flex flex-col items-center gap-3">
       <svg
-        v-if="kind === 'doc'"
-        viewBox="0 0 100 64"
-        class="w-24 overflow-visible fill-current"
-      >
-        <rect x="0" y="2" width="48" height="7" rx="2" :class="STRONG" />
-        <rect
-          v-for="line in docLines"
-          :key="line.y"
-          x="0"
-          :y="line.y"
-          :width="line.width"
-          height="4"
-          rx="2"
-          :class="FAINT"
-        />
-      </svg>
-      <svg
-        v-else-if="kind === 'code'"
-        viewBox="0 0 100 64"
-        class="w-24 overflow-visible fill-current"
-      >
-        <rect x="0" y="0" width="6" height="4" rx="2" :class="STRONG" />
-        <template v-for="line in codeLines" :key="line.y">
-          <rect
-            :x="line.x"
-            :y="line.y"
-            :width="line.key"
-            height="4"
-            rx="2"
-            :class="STRONG"
-          />
-          <rect
-            :x="line.x + line.key + 4"
-            :y="line.y"
-            :width="60 - line.x - line.key / 2"
-            height="4"
-            rx="2"
-            :class="FAINT"
-          />
-        </template>
-        <rect x="0" y="60" width="6" height="4" rx="2" :class="STRONG" />
-      </svg>
-      <svg
-        v-else-if="kind === 'table'"
-        viewBox="0 0 100 64"
-        class="w-24 overflow-visible fill-current"
-      >
-        <template v-for="row in 5" :key="row">
-          <rect
-            v-for="column in 4"
-            :key="column"
-            :x="(column - 1) * 25.5"
-            :y="(row - 1) * 13"
-            width="23.5"
-            height="11"
-            rx="2"
-            :class="row === 1 ? STRONG : FAINT"
-          />
-        </template>
-      </svg>
-      <svg
-        v-else-if="kind === 'audio'"
+        v-if="hint.length > 0"
         viewBox="0 0 100 64"
         class="w-24 overflow-visible fill-current"
       >
         <rect
-          v-for="bar in waveBars"
-          :key="bar.x"
-          :x="bar.x"
-          :y="32 - bar.height / 2"
-          width="2.5"
-          :height="bar.height"
-          rx="1.25"
-          :class="STRONG"
+          v-for="(rect, at) in hint"
+          :key="at"
+          :x="rect.x"
+          :y="rect.y"
+          :width="rect.width"
+          :height="rect.height"
+          :rx="Math.min(2, rect.width / 2, rect.height / 2)"
+          :class="rect.strong ? 'opacity-55' : 'opacity-28'"
         />
       </svg>
       <i v-else :class="cn(KINDS[kind].icon, 'size-14 opacity-70')" />
@@ -137,9 +76,6 @@ const KIND_BY_MEDIA_TYPE: Record<string, TileKind> = {
   video: 'video'
 }
 
-const STRONG = 'opacity-55'
-const FAINT = 'opacity-28'
-
 const { name, size = 'lg' } = defineProps<{
   /** The file name; its extension picks the kind and labels the tile. */
   name: string
@@ -173,25 +109,63 @@ function pick(n: number) {
   return (((nameHash.value + n * 2654435761) >>> 0) % 1000) / 1000
 }
 
-const docLines = computed(() =>
-  [0, 1, 2, 3, 4].map((i) => ({
-    y: 18 + i * 10,
-    width: i === 4 ? 40 : 70 + pick(i) * 30
-  }))
-)
+type HintRect = {
+  x: number
+  y: number
+  width: number
+  height: number
+  strong: boolean
+}
 
-const codeLines = computed(() =>
-  [10, 20, 20, 20, 10].map((x, i) => ({
-    y: 10 + i * 10,
-    x,
-    key: 14 + pick(i) * 10
-  }))
-)
+type Pick = (n: number) => number
 
-const waveBars = computed(() =>
-  Array.from({ length: 25 }, (_, i) => {
-    const envelope = Math.sin(((i + 0.5) / 25) * Math.PI)
-    return { x: i * 4 + 0.75, height: 6 + envelope * (14 + pick(i) * 30) }
+function bar(
+  x: number,
+  y: number,
+  width: number,
+  height = 4,
+  strong = false
+): HintRect {
+  return { x, y, width, height, strong }
+}
+
+function docHint(pick: Pick) {
+  return [
+    bar(0, 2, 48, 7, true),
+    ...[0, 1, 2, 3].map((i) => bar(0, 18 + i * 10, 70 + pick(i) * 30)),
+    bar(0, 58, 40)
+  ]
+}
+
+function codeHint(pick: Pick) {
+  const lines = [10, 20, 20, 20, 10].flatMap((x, i) => {
+    const key = 14 + pick(i) * 10
+    const y = 10 + i * 10
+    return [bar(x, y, key, 4, true), bar(x + key + 4, y, 60 - x - key / 2)]
   })
-)
+  return [bar(0, 0, 6, 4, true), ...lines, bar(0, 60, 6, 4, true)]
+}
+
+function tableHint() {
+  return Array.from({ length: 20 }, (_, i) =>
+    bar((i % 4) * 25.5, Math.floor(i / 4) * 13, 23.5, 11, i < 4)
+  )
+}
+
+function audioHint(pick: Pick) {
+  return Array.from({ length: 25 }, (_, i) => {
+    const envelope = Math.sin(((i + 0.5) / 25) * Math.PI)
+    const height = 6 + envelope * (14 + pick(i) * 30)
+    return bar(i * 4 + 0.75, 32 - height / 2, 2.5, height, true)
+  })
+}
+
+const HINTS: Partial<Record<TileKind, (pick: Pick) => HintRect[]>> = {
+  doc: docHint,
+  code: codeHint,
+  table: tableHint,
+  audio: audioHint
+}
+
+const hint = computed(() => HINTS[kind.value]?.(pick) ?? [])
 </script>
