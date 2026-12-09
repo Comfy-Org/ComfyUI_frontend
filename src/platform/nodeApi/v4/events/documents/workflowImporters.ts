@@ -22,14 +22,9 @@ interface Registration {
 
 export interface WorkflowImporters {
   register(importer: unknown): Unsubscribe
-  /** `found` if it holds a workflow; otherwise what the first willing importer reads from `file`. */
-  importUnreadFile<TFound extends object | undefined>(
-    file: File,
-    found: TFound
-  ): Promise<TFound | WorkflowImportResult>
+  /** What the first willing importer reads from `file`, if any. */
+  importUnreadFile(file: File): Promise<WorkflowImportResult | undefined>
 }
-
-const WORKFLOW_FIELDS = ['workflow', 'prompt', 'parameters', 'templates']
 
 const REGISTER = 'workflow.registerImporter'
 
@@ -52,18 +47,10 @@ export function createWorkflowImporters(): WorkflowImporters {
       }
     },
 
-    async importUnreadFile(file, found) {
-      if (holdsWorkflow(found)) return found
-      return (await importFile(registrations, file)) ?? found
+    importUnreadFile(file) {
+      return importFile(registrations, file)
     }
   }
-}
-
-function holdsWorkflow(found: object | undefined): boolean {
-  return (
-    found !== undefined &&
-    WORKFLOW_FIELDS.some((field) => Boolean(Reflect.get(found, field)))
-  )
 }
 
 async function importFile(

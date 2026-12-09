@@ -149,30 +149,15 @@ describe('the node API host', () => {
     )
     later.comfy.workflow.registerImporter(importer('Later.reader', 2))
 
-    expect(await host.importWorkflowFile(file, undefined)).toEqual({
+    expect(await host.importWorkflowFile(file)).toEqual({
       workflow: { version: 1 }
     })
 
     unregister()
 
-    expect(await host.importWorkflowFile(file, undefined)).toEqual({
+    expect(await host.importWorkflowFile(file)).toEqual({
       workflow: { version: 2 }
     })
-  })
-
-  it('hands a file that already holds a workflow back untouched', async () => {
-    const found = { workflow: { version: 0.4 } }
-    const parse = vi.fn()
-    later.comfy.workflow.registerImporter({
-      id: 'Later.reader',
-      maxBytes: 1024,
-      parse
-    })
-
-    expect(await host.importWorkflowFile(new File([''], 'a.png'), found)).toBe(
-      found
-    )
-    expect(parse).not.toHaveBeenCalled()
   })
 
   it.for([

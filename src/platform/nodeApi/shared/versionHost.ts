@@ -55,11 +55,8 @@ export interface VersionNotices {
 export interface VersionHost extends VersionNotices {
   /** What `queuePrompt` tells the queue. */
   readonly queue: QueueHost
-  /** `found` if it holds a workflow; otherwise what a pack's importer reads from `file`. */
-  importWorkflowFile<TFound extends object | undefined>(
-    file: File,
-    found: TFound
-  ): Promise<TFound | ImportedWorkflow>
+  /** What a pack's importer reads from a file the host found no workflow in, if any. */
+  importWorkflowFile(file: File): Promise<ImportedWorkflow | undefined>
   /** What the prompt builder asks of the version. */
   readonly frontendExecution: FrontendExecution
 }

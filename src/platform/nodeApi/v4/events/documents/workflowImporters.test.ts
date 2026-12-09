@@ -34,7 +34,7 @@ describe('workflow.registerImporter', () => {
     )
     comfy.workflow.registerImporter(importer({ parse }))
 
-    const imported = await host.importWorkflowFile(file('a.bin'), undefined)
+    const imported = await host.importWorkflowFile(file('a.bin'))
 
     expect(imported).toEqual({ workflow: { version: 0.4 } })
     expect(parse).toHaveBeenCalledExactlyOnceWith(
@@ -60,42 +60,9 @@ describe('workflow.registerImporter', () => {
       })
     )
 
-    await host.importWorkflowFile(file('a.bin'), undefined)
+    await host.importWorkflowFile(file('a.bin'))
 
     expect(seen).toEqual([undefined, undefined])
-  })
-
-  it.for([
-    ['workflow', { workflow: '{}' }],
-    ['prompt', { prompt: {} }],
-    ['parameters', { parameters: 'Steps: 20' }],
-    ['templates', { templates: '[]' }]
-  ] as const)(
-    'leaves a file alone when the host found a %s in it',
-    async ([, found]) => {
-      const { comfy, host } = api()
-      const parse = vi.fn()
-      comfy.workflow.registerImporter(importer({ parse }))
-
-      await expect(host.importWorkflowFile(file('a.png'), found)).resolves.toBe(
-        found
-      )
-      expect(parse).not.toHaveBeenCalled()
-    }
-  )
-
-  it('asks an importer when the host found only empty fields', async () => {
-    const { comfy, host } = api()
-    comfy.workflow.registerImporter(
-      importer({ parse: () => ({ prompt: '{}' }) })
-    )
-
-    await expect(
-      host.importWorkflowFile(file('a.webp'), {
-        workflow: undefined,
-        prompt: undefined
-      })
-    ).resolves.toEqual({ prompt: '{}' })
   })
 
   it('reads the file once however many importers it is offered to', async () => {
@@ -109,7 +76,7 @@ describe('workflow.registerImporter', () => {
     const unread = file('a.bin')
     const read = vi.spyOn(unread, 'arrayBuffer')
 
-    await host.importWorkflowFile(unread, undefined)
+    await host.importWorkflowFile(unread)
 
     expect(read).toHaveBeenCalledOnce()
   })
@@ -119,7 +86,7 @@ describe('workflow.registerImporter', () => {
     const parse = vi.fn()
     comfy.workflow.registerImporter(importer({ maxBytes: 5, parse }))
 
-    await host.importWorkflowFile(file('a.bin', '', 'five!'), undefined)
+    await host.importWorkflowFile(file('a.bin', '', 'five!'))
 
     expect(parse).toHaveBeenCalledOnce()
   })
@@ -129,7 +96,7 @@ describe('workflow.registerImporter', () => {
     const parse = vi.fn()
     comfy.workflow.registerImporter(importer({ extensions: ['bin'], parse }))
 
-    await host.importWorkflowFile(file('bin'), undefined)
+    await host.importWorkflowFile(file('bin'))
 
     expect(parse).not.toHaveBeenCalled()
   })
@@ -139,18 +106,17 @@ describe('workflow.registerImporter', () => {
     comfy.workflow.registerImporter(importer({ parse: () => null }))
 
     await expect(
-      host.importWorkflowFile(file('a.bin'), undefined)
+      host.importWorkflowFile(file('a.bin'))
     ).resolves.toBeUndefined()
     expect(reportError).not.toHaveBeenCalled()
   })
 
-  it('keeps what the host found when no importer reads the file', async () => {
+  it('reads nothing when no importer reads the file', async () => {
     const { comfy, host } = api()
-    const found = {}
     comfy.workflow.registerImporter(importer({ parse: () => null }))
 
-    await expect(host.importWorkflowFile(file('a.bin'), found)).resolves.toBe(
-      found
+    await expect(host.importWorkflowFile(file('a.bin'))).resolves.toBe(
+      undefined
     )
   })
 
@@ -165,10 +131,10 @@ describe('workflow.registerImporter', () => {
       importer({ id: 'type', mimeTypes: ['image/x-exr'], parse: byType })
     )
 
-    await host.importWorkflowFile(file('render.exr'), undefined)
-    await host.importWorkflowFile(file('scan.TIFF'), undefined)
-    await host.importWorkflowFile(file('plain', 'image/x-exr'), undefined)
-    await host.importWorkflowFile(file('other.png', 'image/png'), undefined)
+    await host.importWorkflowFile(file('render.exr'))
+    await host.importWorkflowFile(file('scan.TIFF'))
+    await host.importWorkflowFile(file('plain', 'image/x-exr'))
+    await host.importWorkflowFile(file('other.png', 'image/png'))
 
     expect(byExtension).toHaveBeenCalledTimes(2)
     expect(byType).toHaveBeenCalledOnce()
@@ -181,7 +147,7 @@ describe('workflow.registerImporter', () => {
     const large = file('a.bin', '', 'five!')
     const read = vi.spyOn(large, 'arrayBuffer')
 
-    await host.importWorkflowFile(large, undefined)
+    await host.importWorkflowFile(large)
 
     expect(parse).not.toHaveBeenCalled()
     expect(read).not.toHaveBeenCalled()
@@ -202,9 +168,9 @@ describe('workflow.registerImporter', () => {
       importer({ id: 'on', enabled: async () => true, parse: enabled })
     )
 
-    await expect(
-      host.importWorkflowFile(file('a.bin'), undefined)
-    ).resolves.toEqual({ prompt: '{}' })
+    await expect(host.importWorkflowFile(file('a.bin'))).resolves.toEqual({
+      prompt: '{}'
+    })
     expect(disabled).not.toHaveBeenCalled()
     expect(later).not.toHaveBeenCalled()
   })
@@ -224,9 +190,9 @@ describe('workflow.registerImporter', () => {
     const next = vi.fn(() => ({ workflow: '{}' }))
     comfy.workflow.registerImporter(importer({ id: 'next', parse: next }))
 
-    await expect(
-      host.importWorkflowFile(file('a.bin'), undefined)
-    ).resolves.toEqual({ workflow: '{}' })
+    await expect(host.importWorkflowFile(file('a.bin'))).resolves.toEqual({
+      workflow: '{}'
+    })
     expect(next.mock.calls[0]).toEqual([
       new Uint8Array(new TextEncoder().encode('bytes')),
       expect.anything()
@@ -252,9 +218,9 @@ describe('workflow.registerImporter', () => {
       importer({ id: 'next', parse: () => ({ prompt: '{}' }) })
     )
 
-    await expect(
-      host.importWorkflowFile(file('a.bin'), undefined)
-    ).resolves.toEqual({ prompt: '{}' })
+    await expect(host.importWorkflowFile(file('a.bin'))).resolves.toEqual({
+      prompt: '{}'
+    })
     expect(reportError).toHaveBeenCalledOnce()
   })
 
@@ -273,10 +239,10 @@ describe('workflow.registerImporter', () => {
 
     for (let attempt = 0; attempt < 3; attempt++) {
       await expect(
-        host.importWorkflowFile(file('a.bin'), undefined)
+        host.importWorkflowFile(file('a.bin'))
       ).resolves.toBeUndefined()
     }
-    const imported = await host.importWorkflowFile(file('a.bin'), undefined)
+    const imported = await host.importWorkflowFile(file('a.bin'))
 
     expect(imported).toEqual({ workflow: { version: 0.4 } })
     assert(imported && 'workflow' in imported)
@@ -290,7 +256,7 @@ describe('workflow.registerImporter', () => {
 
     stop()
     stop()
-    await host.importWorkflowFile(file('a.bin'), undefined)
+    await host.importWorkflowFile(file('a.bin'))
 
     expect(parse).not.toHaveBeenCalled()
     expect(() => comfy.workflow.registerImporter(importer())).not.toThrow()
@@ -315,7 +281,7 @@ describe('workflow.registerImporter', () => {
       Reflect.apply(comfy.workflow.registerImporter, comfy.workflow, [invalid])
     ).toThrow(/^workflow\.registerImporter needs /)
     await expect(
-      host.importWorkflowFile(file('a.bin'), undefined)
+      host.importWorkflowFile(file('a.bin'))
     ).resolves.toBeUndefined()
   })
 

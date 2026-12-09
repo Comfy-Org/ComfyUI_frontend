@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 
 import {
   notifyExtQueueAfterRun,
-  notifyExtQueueRejected
+  notifyExtQueueRejected,
+  tryExtImportWorkflow
 } from '@/platform/extApi/registryAccess'
 
 import type {
@@ -45,15 +46,14 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
     workflowLoaded: () =>
       versions.map((version) => version.workflowLoaded()).includes(true),
     deliverPreview: toEach('deliverPreview'),
-    async importWorkflowFile<TFound extends object | undefined>(
-      file: File,
-      found: TFound
-    ): Promise<TFound | ImportedWorkflow> {
-      let read: TFound | ImportedWorkflow = found
+    async importWorkflowFile(
+      file: File
+    ): Promise<ImportedWorkflow | undefined> {
       for (const version of versions) {
-        read = await version.importWorkflowFile(file, read)
+        const read = await version.importWorkflowFile(file)
+        if (read) return read
       }
-      return read
+      return tryExtImportWorkflow(file)
     },
     frontendExecution: {
       adoptNodes: (nodes) => {

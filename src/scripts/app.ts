@@ -58,8 +58,7 @@ import {
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import {
   handleExtNodeDrop,
-  notifyExtExecutionStart,
-  tryExtImportWorkflow
+  notifyExtExecutionStart
 } from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -1969,10 +1968,6 @@ export class ComfyApp implements IComfyApp {
     let workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>
     try {
       workflowData = await getWorkflowDataFromFile(file)
-      workflowData = await useNodeApiHost().importWorkflowFile(
-        file,
-        workflowData
-      )
     } catch (error) {
       await previousDiscovery
       releaseDiscovery()
@@ -2004,7 +1999,7 @@ export class ComfyApp implements IComfyApp {
     const { parameters, templates } = workflowData ?? {}
 
     if (!(workflow || prompt || parameters || templates)) {
-      const imported = await tryExtImportWorkflow(file)
+      const imported = await useNodeApiHost().importWorkflowFile(file)
       if (imported) {
         if ('workflow' in imported) workflow = imported.workflow
         else if ('prompt' in imported) prompt = imported.prompt
