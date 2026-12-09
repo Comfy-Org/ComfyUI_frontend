@@ -28,9 +28,9 @@ Every recipe below solves a recurring frontend task from real ComfyUI custom-nod
 **Persona:** Maya · **When to use this:** A widget only makes sense for certain modes or formats (e.g., hiding `crf` on GIF exports or disabling `loop_count` on MP4).
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { t } from '@/platform/extApi/schema'
 import { defineNodeSpec, defineSetting } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 // Optional: generate this from Python V3 io.Schema for compile-time typo checks.
 // In plain JS, you can skip defineNodeSpec and pass 'VideoExport' directly.
@@ -51,25 +51,24 @@ const SmartControls = defineSetting(
   })
 )
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.settings.register(SmartControls)
+const ctx = comfy.registerPack(import.meta)
+ctx.settings.register(SmartControls)
 
-  ctx.present.forNode(VideoExportSpec, (node) => {
-    if (!ctx.settings.get(SmartControls)) return undefined
-    const { format } = node.widgets // inferred 'mp4' | 'gif' | 'webp'
+ctx.present.forNode(VideoExportSpec, (node) => {
+  if (!ctx.settings.get(SmartControls)) return undefined
+  const { format } = node.widgets // inferred 'mp4' | 'gif' | 'webp'
 
-    return {
-      node: { minSize: [320, 220], resizable: true, fitHeight: true },
-      widgets: {
-        crf: format === 'gif' ? { state: 'hidden' } : { state: 'visible' },
-        loop_count:
-          format === 'mp4'
-            ? { state: 'disabled', reason: 'MP4 does not support looping' }
-            : { state: 'visible' }
-      }
+  return {
+    node: { minSize: [320, 220], resizable: true, fitHeight: true },
+    widgets: {
+      crf: format === 'gif' ? { state: 'hidden' } : { state: 'visible' },
+      loop_count:
+        format === 'mp4'
+          ? { state: 'disabled', reason: 'MP4 does not support looping' }
+          : { state: 'visible' }
     }
-  })
-}
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -85,15 +84,14 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Maya · **When to use this:** A user enters `530` into a `width` field and your model requires multiples of `64` (`512`)—without leaving two separate entries on the undo stack.
 
 ```ts
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import { comfy } from '/comfy/api/v4.js'
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.rules.registerWidgetNormalizer(({ nodeType, widgetName, value }) => {
-    if (nodeType !== 'ResolutionPad' || widgetName !== 'width') return undefined
-    if (typeof value !== 'number') return undefined
-    return Math.max(64, Math.min(2048, Math.round(value / 64) * 64))
-  })
-}
+const ctx = comfy.registerPack(import.meta)
+ctx.rules.registerWidgetNormalizer(({ nodeType, widgetName, value }) => {
+  if (nodeType !== 'ResolutionPad' || widgetName !== 'width') return undefined
+  if (typeof value !== 'number') return undefined
+  return Math.max(64, Math.min(2048, Math.round(value / 64) * 64))
+})
 ```
 
 **Why it's shaped this way:**
@@ -108,40 +106,35 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Devon · **When to use this:** A router, switch, or batch-merge node keeps one spare unconnected `input_N` slot at the bottom and prunes redundant empty trailing slots.
 
 ```ts
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import { comfy } from '/comfy/api/v4.js'
 
-export const activate: ExtensionActivate = (ctx) => {
-  // Strictly ignores 'undo', 'redo', 'remote', and 'load' commits.
-  // Host caps re-entrant follow-up commits at 4 passes.
-  ctx.documents.onLocalCommit(({ doc }) => {
-    doc.edit((tx) => {
-      for (const node of doc.queryNodes({
-        scope: 'all',
-        type: 'SmartSwitch'
-      })) {
-        const dyn = node.inputs.filter((slot) => /^input_\d+$/.test(slot.name))
+const ctx = comfy.registerPack(import.meta)
+// Strictly ignores 'undo', 'redo', 'remote', and 'load' commits.
+// Host caps re-entrant follow-up commits at 4 passes.
+ctx.documents.onLocalCommit(({ doc }) => {
+  doc.edit((tx) => {
+    for (const node of doc.queryNodes({
+      scope: 'all',
+      type: 'SmartSwitch'
+    })) {
+      const dyn = node.inputs.filter((slot) => /^input_\d+$/.test(slot.name))
 
-        if (dyn.every((slot) => slot.isConnected)) {
-          tx.node(node.id).addInput({
-            name: `input_${dyn.length + 1}`,
-            type: '*'
-          })
-          continue
-        }
-
-        let tail = dyn.length - 1
-        while (
-          tail > 0 &&
-          !dyn[tail].isConnected &&
-          !dyn[tail - 1].isConnected
-        ) {
-          tx.node(node.id).removeInput(dyn[tail].name)
-          tail -= 1
-        }
+      if (dyn.every((slot) => slot.isConnected)) {
+        tx.node(node.id).addInput({
+          name: `input_${dyn.length + 1}`,
+          type: '*'
+        })
+        continue
       }
-    })
+
+      let tail = dyn.length - 1
+      while (tail > 0 && !dyn[tail].isConnected && !dyn[tail - 1].isConnected) {
+        tx.node(node.id).removeInput(dyn[tail].name)
+        tail -= 1
+      }
+    }
   })
-}
+})
 ```
 
 **Why it's shaped this way:**
@@ -156,77 +149,73 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Devon · **When to use this:** Your node needs a visual control—a spline curve, audio waveform trimmer, point picker, or XY pad—that must not pan or zoom the canvas while the user drags inside it.
 
 ```ts
-import type {
-  ExtensionActivate,
-  JsonValue,
-  Point
-} from '@/platform/extApi/types'
+import { comfy } from '/comfy/api/v4.js'
+import type { JsonValue, Point } from '@/platform/extApi/types'
 
 const DEFAULT_POINTS: readonly Point[] = [
   { x: 16, y: 80 },
   { x: 184, y: 72 }
 ]
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.widgets.defineType('SPLINE_COORDS', {
-    sizing: { minHeight: 118, grow: true },
-    // Declarative pointer/wheel isolation — no monkey-patching canvas events!
-    interaction: { captureDrag: true, captureWheel: true },
-    defaultValue: DEFAULT_POINTS.map((p) => ({ x: p.x, y: p.y })),
+const ctx = comfy.registerPack(import.meta)
+ctx.widgets.defineType('SPLINE_COORDS', {
+  sizing: { minHeight: 118, grow: true },
+  // Declarative pointer/wheel isolation — no monkey-patching canvas events!
+  interaction: { captureDrag: true, captureWheel: true },
+  defaultValue: DEFAULT_POINTS.map((p) => ({ x: p.x, y: p.y })),
 
-    render(container, binding, signal) {
-      const box = document.createElement('div')
-      box.style.height = '110px'
-      box.style.border = `1px solid ${binding.theme.border}`
-      box.style.background = binding.theme.surface
-      box.style.cursor = 'crosshair'
+  render(container, binding, signal) {
+    const box = document.createElement('div')
+    box.style.height = '110px'
+    box.style.border = `1px solid ${binding.theme.border}`
+    box.style.background = binding.theme.surface
+    box.style.cursor = 'crosshair'
 
-      const redraw = (val: JsonValue | undefined) => {
-        const count = Array.isArray(val) ? val.length : 0
-        box.textContent = `${count} spline point(s)`
-      }
-
-      box.addEventListener(
-        'pointermove',
-        (event) => {
-          if (event.buttons !== 1) return
-          const rect = box.getBoundingClientRect()
-          const x = Math.round(((event.clientX - rect.left) / rect.width) * 200)
-          const y = Math.round(((event.clientY - rect.top) / rect.height) * 100)
-          const doc = ctx.documents.get(binding.documentUid)
-          // Coalesce rapid pointermove writes into a single Ctrl+Z entry
-          doc?.edit(
-            (tx) =>
-              tx.node(binding.nodeId).widgets({
-                [binding.name]: [{ x, y }]
-              }),
-            { coalesceKey: `spline:${binding.nodeId}` }
-          )
-        },
-        { signal }
-      )
-
-      const stopChange = binding.onChange(redraw)
-      const stopTheme = binding.onThemeChange((theme) => {
-        box.style.border = `1px solid ${theme.border}`
-        box.style.background = theme.surface
-      })
-
-      signal.addEventListener(
-        'abort',
-        () => {
-          stopChange()
-          stopTheme()
-          box.remove()
-        },
-        { once: true }
-      )
-
-      redraw(binding.getValue())
-      container.append(box)
+    const redraw = (val: JsonValue | undefined) => {
+      const count = Array.isArray(val) ? val.length : 0
+      box.textContent = `${count} spline point(s)`
     }
-  })
-}
+
+    box.addEventListener(
+      'pointermove',
+      (event) => {
+        if (event.buttons !== 1) return
+        const rect = box.getBoundingClientRect()
+        const x = Math.round(((event.clientX - rect.left) / rect.width) * 200)
+        const y = Math.round(((event.clientY - rect.top) / rect.height) * 100)
+        const doc = ctx.documents.get(binding.documentUid)
+        // Coalesce rapid pointermove writes into a single Ctrl+Z entry
+        doc?.edit(
+          (tx) =>
+            tx.node(binding.nodeId).widgets({
+              [binding.name]: [{ x, y }]
+            }),
+          { coalesceKey: `spline:${binding.nodeId}` }
+        )
+      },
+      { signal }
+    )
+
+    const stopChange = binding.onChange(redraw)
+    const stopTheme = binding.onThemeChange((theme) => {
+      box.style.border = `1px solid ${theme.border}`
+      box.style.background = theme.surface
+    })
+
+    signal.addEventListener(
+      'abort',
+      () => {
+        stopChange()
+        stopTheme()
+        box.remove()
+      },
+      { once: true }
+    )
+
+    redraw(binding.getValue())
+    container.append(box)
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -242,8 +231,8 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Devon · **When to use this:** Adding right-click actions to nodes, groups, selections, or the canvas—especially actions that mutate multiple nodes or spawn and wire a subgraph template in **one** undo step.
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { defineCommand } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 const BypassGroupCmd = defineCommand('devon:bypassGroup', {
   label: 'Bypass All Nodes in Group'
@@ -252,52 +241,51 @@ const SpawnPairCmd = defineCommand('devon:spawnLoaderSampler', {
   label: 'Quick-Spawn LoRA + KSampler'
 })
 
-export const activate: ExtensionActivate = (ctx) => {
-  // 1. Group menu action: bypasses N nodes in 1 atomic undo step
-  ctx.menus.addAction({
-    command: BypassGroupCmd,
-    target: 'group',
-    group: 'Devon Tools',
-    order: 10,
-    when: ({ groupId }) => groupId !== undefined,
-    run({ doc, groupId }) {
-      if (!groupId) return
-      const members = doc.getGroupNodeIds(groupId)
-      if (members.length === 0) return
+const ctx = comfy.registerPack(import.meta)
+// 1. Group menu action: bypasses N nodes in 1 atomic undo step
+ctx.menus.addAction({
+  command: BypassGroupCmd,
+  target: 'group',
+  group: 'Devon Tools',
+  order: 10,
+  when: ({ groupId }) => groupId !== undefined,
+  run({ doc, groupId }) {
+    if (!groupId) return
+    const members = doc.getGroupNodeIds(groupId)
+    if (members.length === 0) return
 
-      doc.edit((tx) => {
-        for (const id of members) tx.node(id).mode('bypass')
-      })
-    }
-  })
+    doc.edit((tx) => {
+      for (const id of members) tx.node(id).mode('bypass')
+    })
+  }
+})
 
-  // 2. Canvas menu action: spawns two nodes and wires them via PendingNodeId
-  ctx.menus.addAction({
-    command: SpawnPairCmd,
-    target: 'canvas',
-    group: 'Devon Tools',
-    order: 20,
-    run({ doc }) {
-      const res = doc.edit((tx) => {
-        const loader = tx.addNode('LoraLoader', {
-          position: { x: 100, y: 120 }
-        })
-        const sampler = tx.addNode('KSampler', {
-          position: { x: 400, y: 120 }
-        })
-        tx.connect(
-          { nodeId: loader.id, slot: { slot: 'MODEL' } },
-          { nodeId: sampler.id, slot: { slot: 'model' } }
-        )
+// 2. Canvas menu action: spawns two nodes and wires them via PendingNodeId
+ctx.menus.addAction({
+  command: SpawnPairCmd,
+  target: 'canvas',
+  group: 'Devon Tools',
+  order: 20,
+  run({ doc }) {
+    const res = doc.edit((tx) => {
+      const loader = tx.addNode('LoraLoader', {
+        position: { x: 100, y: 120 }
       })
+      const sampler = tx.addNode('KSampler', {
+        position: { x: 400, y: 120 }
+      })
+      tx.connect(
+        { nodeId: loader.id, slot: { slot: 'MODEL' } },
+        { nodeId: sampler.id, slot: { slot: 'model' } }
+      )
+    })
 
-      ctx.ui.notify({
-        severity: res.ok ? 'info' : 'warn',
-        summary: res.ok ? 'Spawned LoRA + KSampler' : res.message
-      })
-    }
-  })
-}
+    ctx.ui.notify({
+      severity: res.ok ? 'info' : 'warn',
+      summary: res.ok ? 'Spawned LoRA + KSampler' : res.message
+    })
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -312,9 +300,9 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Devon · **When to use this:** Storing extra per-node or per-document data (like a preset ID, bookmark note, or broadcast rule) inside saved workflows—and seamlessly reading workflows saved by an older V1 pack.
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { t } from '@/platform/extApi/schema'
 import { defineCommand, defineComponent } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 const PresetMeta = defineComponent('devon:presetMeta', {
   target: 'node',
@@ -335,25 +323,24 @@ const TogglePinCmd = defineCommand('devon:togglePin', {
   label: 'Toggle Preset Pin'
 })
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.components.register(PresetMeta)
+const ctx = comfy.registerPack(import.meta)
+ctx.components.register(PresetMeta)
 
-  ctx.menus.addAction({
-    command: TogglePinCmd,
-    target: 'node',
-    when: ({ nodeId }) => nodeId !== undefined,
-    run({ doc, nodeId }) {
-      if (!nodeId) return
-      const cur = doc.getComponent(PresetMeta, nodeId) ?? {
-        presetId: 'default',
-        pinned: false
-      }
-      doc.edit((tx) =>
-        tx.node(nodeId).set(PresetMeta, { ...cur, pinned: !cur.pinned })
-      )
+ctx.menus.addAction({
+  command: TogglePinCmd,
+  target: 'node',
+  when: ({ nodeId }) => nodeId !== undefined,
+  run({ doc, nodeId }) {
+    if (!nodeId) return
+    const cur = doc.getComponent(PresetMeta, nodeId) ?? {
+      presetId: 'default',
+      pinned: false
     }
-  })
-}
+    doc.edit((tx) =>
+      tx.node(nodeId).set(PresetMeta, { ...cur, pinned: !cur.pinned })
+    )
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -368,38 +355,38 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Taro · **When to use this:** Displaying per-node execution duration (`"142ms"`), cache hits, or frame progress while a prompt runs.
 
 ```ts
-import type { ExtensionActivate, NodeId } from '@/platform/extApi/types'
+import { comfy } from '/comfy/api/v4.js'
+import type { NodeId } from '@/platform/extApi/types'
 
-export const activate: ExtensionActivate = (ctx) => {
-  const startedAt = new Map<NodeId, number>()
+const ctx = comfy.registerPack(import.meta)
+const startedAt = new Map<NodeId, number>()
 
-  ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {
-    startedAt.set(nodeId, at)
-    // Writes to (ctx.pack.id, 'timing') in the host multi-badge tray
-    present.setBadge(nodeId, 'timing', {
-      text: '…',
-      tone: 'active',
-      slot: 'header'
-    })
+ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {
+  startedAt.set(nodeId, at)
+  // Writes to (ctx.pack.id, 'timing') in the host multi-badge tray
+  present.setBadge(nodeId, 'timing', {
+    text: '…',
+    tone: 'active',
+    slot: 'header'
   })
+})
 
-  ctx.queue.onNodeExecuted(({ nodeId, at, output }, present) => {
-    const start = startedAt.get(nodeId)
-    startedAt.delete(nodeId)
-    const ms =
-      typeof output.duration_ms === 'number'
-        ? Math.round(output.duration_ms)
-        : start !== undefined && at !== undefined
-          ? Math.round(at - start)
-          : 0
+ctx.queue.onNodeExecuted(({ nodeId, at, output }, present) => {
+  const start = startedAt.get(nodeId)
+  startedAt.delete(nodeId)
+  const ms =
+    typeof output.duration_ms === 'number'
+      ? Math.round(output.duration_ms)
+      : start !== undefined && at !== undefined
+        ? Math.round(at - start)
+        : 0
 
-    present.setBadge(nodeId, 'timing', {
-      text: `${ms}ms`,
-      tone: 'ok',
-      slot: 'header'
-    })
+  present.setBadge(nodeId, 'timing', {
+    text: `${ms}ms`,
+    tone: 'ok',
+    slot: 'header'
   })
-}
+})
 ```
 
 **Why it's shaped this way:**
@@ -414,9 +401,9 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Taro · **When to use this:** Powering `<lora:` / `__wildcard__` autocomplete in multiline prompt boxes, showing hover metadata for model dropdowns, or adding keyboard text transforms (`Ctrl+ArrowUp` weight adjustment).
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { t } from '@/platform/extApi/schema'
 import { defineSetting } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 const AttentionDelta = defineSetting(
   'taro:attentionDelta',
@@ -429,64 +416,62 @@ const AttentionDelta = defineSetting(
   })
 )
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.settings.register(AttentionDelta)
+const ctx = comfy.registerPack(import.meta)
+ctx.settings.register(AttentionDelta)
 
-  // 1. Async prompt autocomplete (host merges & ranks across competing packs)
-  ctx.editors.registerCompletionProvider({
-    id: 'taro-lora-tags',
-    triggers: ['<lora:'],
-    inputTypes: ['STRING'],
-    async provideCompletions({ text, cursor, trigger }, signal) {
-      const start = text.slice(0, cursor).lastIndexOf(trigger)
-      if (start < 0 || signal.aborted) return []
-      const needle = text.slice(start + trigger.length, cursor).toLowerCase()
-      const loras = (await ctx.models.list('loras')) ?? []
-      return loras
-        .filter((file) => !needle || file.toLowerCase().includes(needle))
-        .map((file) => {
-          const alias = file.replace(/\.[^.]+$/, '')
-          return {
-            label: alias,
-            insertText: `<lora:${alias}:1.0>`,
-            detail: 'LoRA',
-            replaceRange: [start, cursor] as const
-          }
-        })
-    }
-  })
+// 1. Async prompt autocomplete (host merges & ranks across competing packs)
+ctx.editors.registerCompletionProvider({
+  id: 'taro-lora-tags',
+  triggers: ['<lora:'],
+  inputTypes: ['STRING'],
+  async provideCompletions({ text, cursor, trigger }, signal) {
+    const start = text.slice(0, cursor).lastIndexOf(trigger)
+    if (start < 0 || signal.aborted) return []
+    const needle = text.slice(start + trigger.length, cursor).toLowerCase()
+    const loras = (await ctx.models.list('loras')) ?? []
+    return loras
+      .filter((file) => !needle || file.toLowerCase().includes(needle))
+      .map((file) => {
+        const alias = file.replace(/\.[^.]+$/, '')
+        return {
+          label: alias,
+          insertText: `<lora:${alias}:1.0>`,
+          detail: 'LoRA',
+          replaceRange: [start, cursor] as const
+        }
+      })
+  }
+})
 
-  // 2. Asset metadata cards for model dropdowns
-  ctx.assets.registerMetadataProvider({
-    id: 'taro-lora-meta',
-    folders: ['loras'],
-    async getMetadata(_folder, filename) {
-      return {
-        description: `Metadata for ${filename}`,
-        badges: ['SDXL']
-      }
+// 2. Asset metadata cards for model dropdowns
+ctx.assets.registerMetadataProvider({
+  id: 'taro-lora-meta',
+  folders: ['loras'],
+  async getMetadata(_folder, filename) {
+    return {
+      description: `Metadata for ${filename}`,
+      badges: ['SDXL']
     }
-  })
+  }
+})
 
-  // 3. Single-winner host text command (no document.execCommand hacks!)
-  ctx.editors.registerTextCommand({
-    id: 'taro:attentionUp',
-    keybinding: 'Ctrl+ArrowUp',
-    inputTypes: ['STRING'],
-    apply({ text, selectionStart, selectionEnd }) {
-      if (selectionEnd <= selectionStart) return undefined
-      const delta = ctx.settings.get(AttentionDelta)
-      const selected = text.slice(selectionStart, selectionEnd)
-      const wrapped = `(${selected}:${Number((1 + delta).toFixed(2))})`
-      return {
-        text:
-          text.slice(0, selectionStart) + wrapped + text.slice(selectionEnd),
-        selectionStart,
-        selectionEnd: selectionStart + wrapped.length
-      }
+// 3. Single-winner host text command (no document.execCommand hacks!)
+ctx.editors.registerTextCommand({
+  id: 'taro:attentionUp',
+  keybinding: 'Ctrl+ArrowUp',
+  inputTypes: ['STRING'],
+  apply({ text, selectionStart, selectionEnd }) {
+    if (selectionEnd <= selectionStart) return undefined
+    const delta = ctx.settings.get(AttentionDelta)
+    const selected = text.slice(selectionStart, selectionEnd)
+    const wrapped = `(${selected}:${Number((1 + delta).toFixed(2))})`
+    return {
+      text: text.slice(0, selectionStart) + wrapped + text.slice(selectionEnd),
+      selectionStart,
+      selectionEnd: selectionStart + wrapped.length
     }
-  })
-}
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -500,9 +485,9 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Priya · **When to use this:** Mounting a live preview area (like `PreviewAny` markdown output or audio waveform telemetry) onto existing node types without adding a Python input or shifting serialized widget indices.
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 const PreviewText = defineComponent('comfy:previewText', {
   target: 'node',
@@ -513,40 +498,39 @@ const PreviewText = defineComponent('comfy:previewText', {
   })
 })
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.components.register(PreviewText)
+const ctx = comfy.registerPack(import.meta)
+ctx.components.register(PreviewText)
 
-  ctx.queue.onNodeExecuted(({ nodeId, nodeType, output }, present) => {
-    if (nodeType !== 'PreviewAny' && nodeType !== 'SaveText') return
-    const text = Array.isArray(output.text)
-      ? output.text.map(String).join('\n')
-      : String(output.text ?? '')
-    present.setComponent(nodeId, PreviewText, { text, mode: 'markdown' })
-  })
+ctx.queue.onNodeExecuted(({ nodeId, nodeType, output }, present) => {
+  if (nodeType !== 'PreviewAny' && nodeType !== 'SaveText') return
+  const text = Array.isArray(output.text)
+    ? output.text.map(String).join('\n')
+    : String(output.text ?? '')
+  present.setComponent(nodeId, PreviewText, { text, mode: 'markdown' })
+})
 
-  // Always forced to `serialize: false` so positional widgets_values stay intact
-  ctx.widgets.attachToNodeTypes(['PreviewAny', 'SaveText'], {
-    id: 'preview_text',
-    sizing: { minHeight: 96 },
-    render(el, binding, signal) {
-      const renderText = () => {
-        const doc = ctx.documents.get(binding.documentUid)
-        const data = doc?.getComponent(PreviewText, binding.nodeId)
-        el.textContent = data?.text ?? ''
-      }
-      const stop = binding.onChange(renderText)
-      signal.addEventListener(
-        'abort',
-        () => {
-          stop()
-          el.replaceChildren()
-        },
-        { once: true }
-      )
-      renderText()
+// Always forced to `serialize: false` so positional widgets_values stay intact
+ctx.widgets.attachToNodeTypes(['PreviewAny', 'SaveText'], {
+  id: 'preview_text',
+  sizing: { minHeight: 96 },
+  render(el, binding, signal) {
+    const renderText = () => {
+      const doc = ctx.documents.get(binding.documentUid)
+      const data = doc?.getComponent(PreviewText, binding.nodeId)
+      el.textContent = data?.text ?? ''
     }
-  })
-}
+    const stop = binding.onChange(renderText)
+    signal.addEventListener(
+      'abort',
+      () => {
+        stop()
+        el.replaceChildren()
+      },
+      { once: true }
+    )
+    renderText()
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -561,62 +545,61 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Priya · **When to use this:** Performing async pre-queue media uploads (`webcamCapture`), expanding `{a|b}` dynamic prompts, or substituting `%Node.widget%` save-path templates in deterministic order.
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { abortPrompt } from '@/platform/extApi/promptPipeline'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
-export const activate: ExtensionActivate = (ctx) => {
-  // Stage 1 ('prepare'): async pre-queue capture & upload; abortPrompt cancels queue cleanly
-  ctx.queue.registerPromptTransform({
-    id: 'comfy:webcamCapture',
-    stage: 'prepare',
-    async transform({ node, widget, value }, { assets, present, signal }) {
-      if (node.type !== 'WebcamCapture' || widget.name !== 'image') return value
-      const blob = await captureWebcamFrame(signal)
-      if (!blob) {
-        ctx.ui.notify({ severity: 'warn', summary: 'Webcam not ready' })
-        return abortPrompt('Webcam frame unavailable')
-      }
-      const uploaded = await assets.upload(blob, {
-        type: 'temp',
-        filename: 'webcam.png'
-      })
-      if (!uploaded) return abortPrompt('Asset upload unavailable')
-      present.setPreview(node.id, [{ url: uploaded.url, kind: 'image' }])
-      return uploaded.name
+const ctx = comfy.registerPack(import.meta)
+// Stage 1 ('prepare'): async pre-queue capture & upload; abortPrompt cancels queue cleanly
+ctx.queue.registerPromptTransform({
+  id: 'comfy:webcamCapture',
+  stage: 'prepare',
+  async transform({ node, widget, value }, { assets, present, signal }) {
+    if (node.type !== 'WebcamCapture' || widget.name !== 'image') return value
+    const blob = await captureWebcamFrame(signal)
+    if (!blob) {
+      ctx.ui.notify({ severity: 'warn', summary: 'Webcam not ready' })
+      return abortPrompt('Webcam frame unavailable')
     }
-  })
+    const uploaded = await assets.upload(blob, {
+      type: 'temp',
+      filename: 'webcam.png'
+    })
+    if (!uploaded) return abortPrompt('Asset upload unavailable')
+    present.setPreview(node.id, [{ url: uploaded.url, kind: 'image' }])
+    return uploaded.name
+  }
+})
 
-  // Stage 2 ('expand'): runs AFTER all 'prepare' transforms
-  ctx.queue.registerPromptTransform({
-    id: 'comfy:dynamicPrompts',
-    stage: 'expand',
-    transform({ widgetMeta, value }) {
-      if (!widgetMeta.dynamicPrompts || typeof value !== 'string') return value
-      return value.replace(/\{([^{}]+)\}/g, (_, choices: string) => {
-        return choices.split('|')[0] ?? ''
-      })
-    }
-  })
+// Stage 2 ('expand'): runs AFTER all 'prepare' transforms
+ctx.queue.registerPromptTransform({
+  id: 'comfy:dynamicPrompts',
+  stage: 'expand',
+  transform({ widgetMeta, value }) {
+    if (!widgetMeta.dynamicPrompts || typeof value !== 'string') return value
+    return value.replace(/\{([^{}]+)\}/g, (_, choices: string) => {
+      return choices.split('|')[0] ?? ''
+    })
+  }
+})
 
-  // Stage 3 ('template'): runs AFTER all 'expand' transforms
-  ctx.queue.registerPromptTransform({
-    id: 'comfy:saveTemplates',
-    stage: 'template',
-    transform({ doc, node, widget, value }) {
-      if (!node.type.startsWith('Save') || widget.name !== 'filename_prefix') {
-        return value
-      }
-      if (typeof value !== 'string') return value
-      return value.replace(/%([^.%]+)\.([^%]+)%/g, (full, title, field) => {
-        const target = doc
-          .queryNodes({ scope: 'all' })
-          .find((n) => n.title === title)
-        const v = target ? doc.getWidgetValue(target.id, field) : undefined
-        return v === undefined ? full : String(v)
-      })
+// Stage 3 ('template'): runs AFTER all 'expand' transforms
+ctx.queue.registerPromptTransform({
+  id: 'comfy:saveTemplates',
+  stage: 'template',
+  transform({ doc, node, widget, value }) {
+    if (!node.type.startsWith('Save') || widget.name !== 'filename_prefix') {
+      return value
     }
-  })
-}
+    if (typeof value !== 'string') return value
+    return value.replace(/%([^.%]+)\.([^%]+)%/g, (full, title, field) => {
+      const target = doc
+        .queryNodes({ scope: 'all' })
+        .find((n) => n.title === title)
+      const v = target ? doc.getWidgetValue(target.id, field) : undefined
+      return v === undefined ? full : String(v)
+    })
+  }
+})
 
 async function captureWebcamFrame(
   _signal: AbortSignal
@@ -637,34 +620,33 @@ async function captureWebcamFrame(
 **Persona:** Priya · **When to use this:** The rare edge case where Python execution output informs the frontend that a persisted widget value is stale and _must_ be cleared (e.g., `ImageCompositor`).
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { t } from '@/platform/extApi/schema'
 import { defineNodeSpec } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 const ImageCompositorSpec = defineNodeSpec('ImageCompositor', {
   widgets: { compositor_state: t.string({ default: '' }) }
 })
 
-export const activate: ExtensionActivate = (ctx) => {
-  ctx.present.forNode(ImageCompositorSpec, () => ({
-    node: { minSize: [420, 460], hideOutputImages: true },
-    widgets: { compositor_state: { state: 'hidden' } }
-  }))
+const ctx = comfy.registerPack(import.meta)
+ctx.present.forNode(ImageCompositorSpec, () => ({
+  node: { minSize: [420, 460], hideOutputImages: true },
+  widgets: { compositor_state: { state: 'hidden' } }
+}))
 
-  ctx.queue.onNodeExecuted(({ docUid, nodeId, nodeType, output }, present) => {
-    if (nodeType !== 'ImageCompositor') return
-    if (Array.isArray(output.layers)) {
-      present.setNodeData(nodeId, 'compositor:layers', output.layers)
-    }
+ctx.queue.onNodeExecuted(({ docUid, nodeId, nodeType, output }, present) => {
+  if (nodeType !== 'ImageCompositor') return
+  if (Array.isArray(output.layers)) {
+    present.setNodeData(nodeId, 'compositor:layers', output.layers)
+  }
 
-    // Explicit audited escape hatch: logs (packId, reason) & schedules edit out-of-band
-    if (output.compositor_state_stale === true) {
-      present.requestEdit(docUid, 'compositor:reset-stale-state', (tx) => {
-        tx.node(nodeId).widgets({ compositor_state: '' })
-      })
-    }
-  })
-}
+  // Explicit audited escape hatch: logs (packId, reason) & schedules edit out-of-band
+  if (output.compositor_state_stale === true) {
+    present.requestEdit(docUid, 'compositor:reset-stale-state', (tx) => {
+      tx.node(nodeId).widgets({ compositor_state: '' })
+    })
+  }
+})
 ```
 
 **Why it's shaped this way:**
@@ -678,9 +660,9 @@ export const activate: ExtensionActivate = (ctx) => {
 **Persona:** Devon & Maya · **When to use this:** Everyday polish that real packs rely on—toggling on double-click, accepting dropped preset files, preventing self-loops, tinting custom wire types, and showing cloud/desktop chrome buttons.
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
 import { t } from '@/platform/extApi/schema'
 import { defineCommand, defineStorage } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
 
 const SavedPresets = defineStorage(
   'presets.json',
@@ -692,57 +674,56 @@ const FeedbackCmd = defineCommand('mypack:feedback', {
   label: 'Send Feedback'
 })
 
-export const activate: ExtensionActivate = (ctx) => {
-  // 1. Custom slot type color (single-owner; refuses overriding core types like IMAGE/MODEL)
-  ctx.defs.setTypeColor('MYPACK_BUS', '#f59e0b')
+const ctx = comfy.registerPack(import.meta)
+// 1. Custom slot type color (single-owner; refuses overriding core types like IMAGE/MODEL)
+ctx.defs.setTypeColor('MYPACK_BUS', '#f59e0b')
 
-  // 2. Node double-click handler
-  ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
-    const node = doc.getNode(nodeId)
-    if (!node || node.type !== 'ResolutionPad') return
-    doc.edit((tx) => tx.node(nodeId).collapsed(!node.collapsed))
-  })
+// 2. Node double-click handler
+ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
+  const node = doc.getNode(nodeId)
+  if (!node || node.type !== 'ResolutionPad') return
+  doc.edit((tx) => tx.node(nodeId).collapsed(!node.collapsed))
+})
 
-  // 3. Connection veto rule with full peer node & slot metadata
-  ctx.rules.registerConnectionRule(
-    (candidate) => candidate.source.nodeId !== candidate.target.nodeId
-  )
+// 3. Connection veto rule with full peer node & slot metadata
+ctx.rules.registerConnectionRule(
+  (candidate) => candidate.source.nodeId !== candidate.target.nodeId
+)
 
-  // 4. Node file drop handler
-  ctx.rules.registerNodeDropHandler({
-    nodeTypes: ['ResolutionPad'],
-    canDrop: (file) => Boolean(file.name?.toLowerCase().endsWith('.json')),
-    async onDrop(doc, nodeId, file) {
-      const list = await ctx.storage.get(SavedPresets)
-      await ctx.storage.set(SavedPresets, [
-        ...list,
-        { name: file.name, seed: list.length + 1 }
-      ])
-      return doc.edit((tx) => tx.node(nodeId).title(file.name)).ok
-    }
-  })
+// 4. Node file drop handler
+ctx.rules.registerNodeDropHandler({
+  nodeTypes: ['ResolutionPad'],
+  canDrop: (file) => Boolean(file.name?.toLowerCase().endsWith('.json')),
+  async onDrop(doc, nodeId, file) {
+    const list = await ctx.storage.get(SavedPresets)
+    await ctx.storage.set(SavedPresets, [
+      ...list,
+      { name: file.name, seed: list.length + 1 }
+    ])
+    return doc.edit((tx) => tx.node(nodeId).title(file.name)).ok
+  }
+})
 
-  // 5. Reactive top-bar / action-bar chrome driven by host environment
-  ctx.present.appChrome((env) => ({
-    topBarBadges: env.isCloud
-      ? [{ id: 'cloud-beta', text: 'Cloud Beta', tone: 'info' }]
-      : [],
-    actionBarButtons: env.isCloud
-      ? [
-          {
-            id: 'feedback',
-            commandId: FeedbackCmd.id,
-            icon: 'pi-comment',
-            label: 'Feedback'
-          }
-        ]
-      : []
-  }))
+// 5. Reactive top-bar / action-bar chrome driven by host environment
+ctx.present.appChrome((env) => ({
+  topBarBadges: env.isCloud
+    ? [{ id: 'cloud-beta', text: 'Cloud Beta', tone: 'info' }]
+    : [],
+  actionBarButtons: env.isCloud
+    ? [
+        {
+          id: 'feedback',
+          commandId: FeedbackCmd.id,
+          icon: 'pi-comment',
+          label: 'Feedback'
+        }
+      ]
+    : []
+}))
 
-  ctx.commands.register(FeedbackCmd, () => {
-    ctx.ui.notify({ severity: 'info', summary: 'Thanks for the feedback!' })
-  })
-}
+ctx.commands.register(FeedbackCmd, () => {
+  ctx.ui.notify({ severity: 'info', summary: 'Thanks for the feedback!' })
+})
 ```
 
 **Why it's shaped this way:**

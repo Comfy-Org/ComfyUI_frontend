@@ -1,6 +1,6 @@
 # Extending ComfyUI: The Hybrid Extension API Guide
 
-> **Preview Status:** `STABLE = false` (`API_VERSION = [0, 2, 0]`). This guide documents the Proposal H hybrid extension API prototype in `src/platform/extApi/`.
+> **Preview Status:** `STABLE = false` (`comfy.getApiVersion()` gives `[4, 0, 0]`). This guide documents the Proposal H hybrid extension API prototype in `src/platform/extApi/`.
 >
 > Looking for copy-paste solutions? Jump straight to the **[Custom Node Recipes Cookbook](./recipes.md)** or the **[1-Page Decision Cheat Sheet](./mental-model-cheat-sheet.md)**.
 
@@ -29,7 +29,7 @@ The hybrid API splits extension work into **three distinct lanes**, each with ex
 
 ```mermaid
 flowchart LR
-  subgraph Pack["Extension Pack: activate(ctx)"]
+  subgraph Pack["Extension Pack: comfy.registerPack(import.meta)"]
     A["Mutations & Edits"]
     B["Presentation & Overlays"]
     C["Prompt Pipeline"]
@@ -67,21 +67,20 @@ Notice what is **not** in that diagram: `LGraphNode`, LiteGraph prototypes, Pini
 
 ## Chapter 1: One Entry Point, Zero Leaked Listeners
 
-Every extension exports a single `activate(ctx)` function. The host creates a pack-bound `ComfyExtensionContext` (`ctx`) carrying:
+Every module of an extension imports `comfy` from `/comfy/api/v4.js` and calls `comfy.registerPack(import.meta)` at its top level. Every module served from one pack folder gets the same pack-bound `ComfyExtensionContext` (`ctx`), carrying:
 
-- **`ctx.pack.id`** — Your pack's verified identity, bound once by the loader. Saved components, storage paths, overlays, and badge slots are automatically namespaced to your pack (no manual `registerPack()` calls on every hook).
+- **`ctx.pack.id`** — Your pack's identity: the backend's record for the pack folder, or `folder:<segment>` when the backend lists none. Saved components, storage paths and overlays are automatically namespaced to your pack.
 - **`ctx.signal`** — An `AbortSignal` scoped to your pack's lifetime. Every listener, menu, widget, setting, and presentation rule you register through `ctx` automatically unsubscribes when the pack unloads or hot-reloads.
 
 ```ts
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import { comfy } from '/comfy/api/v4.js'
 
-export const activate: ExtensionActivate = (ctx) => {
-  // Automatically cleaned up when ctx.signal aborts on deactivate/reload
-  ctx.ui.notify({
-    severity: 'info',
-    summary: `Loaded ${ctx.pack.id}`
-  })
-}
+const ctx = comfy.registerPack(import.meta)
+// Automatically cleaned up when ctx.signal aborts on deactivatePack
+ctx.ui.notify({
+  severity: 'info',
+  summary: `Loaded ${ctx.pack.id}`
+})
 ```
 
 **Taro's relief:** When Taro iterates on his LoRA autocomplete provider and hot-reloads his pack ten times in a row, `ctx.signal` tears down all previous completion providers, topbar badges, and DOM listeners cleanly. Zero ghost popovers.
