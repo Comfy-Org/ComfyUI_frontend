@@ -1216,6 +1216,18 @@ export const useWorkflowService = () => {
     })
   }
 
+  const confirmWorkflowDelete = (
+    workflow: ComfyWorkflow
+  ): Promise<boolean | null> =>
+    isProjectWorkflowDelete(workflow)
+      ? confirmProjectWorkflowDelete(workflow.filename)
+      : dialogService.confirm({
+          title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
+          type: 'delete',
+          message: t('sideToolbar.workflowTab.confirmDelete'),
+          itemList: [workflow.path]
+        })
+
   /**
    * Delete a workflow
    * @param workflow The workflow to delete
@@ -1234,14 +1246,7 @@ export const useWorkflowService = () => {
     let confirmed: boolean | null = bypassConfirm || silent
 
     if (!confirmed) {
-      confirmed = isProjectWorkflowDelete(workflow)
-        ? await confirmProjectWorkflowDelete(workflow.filename)
-        : await dialogService.confirm({
-            title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
-            type: 'delete',
-            message: t('sideToolbar.workflowTab.confirmDelete'),
-            itemList: [workflow.path]
-          })
+      confirmed = await confirmWorkflowDelete(workflow)
       if (!confirmed || !stillTarget()) return false
     }
 
