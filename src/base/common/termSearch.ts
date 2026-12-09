@@ -132,7 +132,8 @@ function matchesApproximately(
   fields: readonly SearchText[]
 ): boolean {
   return fields.some(
-    (field) => approximateScore(term.text, field.text) <= approximateThreshold
+    (field) =>
+      approximateScore(term.compact, field.compact) <= approximateThreshold
   )
 }
 

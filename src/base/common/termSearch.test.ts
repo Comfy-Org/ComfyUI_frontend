@@ -37,6 +37,7 @@ describe('createTermMatchSearch with approximate matching', () => {
   it.for([
     { query: 'ksampler', item: 'SamplerLMS', matches: true },
     { query: 'lora', item: 'LoadImage', matches: true },
+    { query: 'lo-ra', item: 'LoadImage', matches: true },
     { query: 'wan22', item: 'Wan21Model', matches: true },
     { query: 'lora', item: 'ImageOutputBatchLoad', matches: false },
     { query: 'lora', item: 'ImageInvert', matches: false }
