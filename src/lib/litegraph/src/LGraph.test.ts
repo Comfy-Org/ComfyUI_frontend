@@ -3,6 +3,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { NodeLifecycleEvent } from '@comfyorg/graph-model/LGraphEventMap'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
@@ -520,6 +521,62 @@ describe('node id minting for a graph that shares its id space', () => {
     expect((mintedId >> 40n) & 1n).toBe(0n)
     expect((mintedId >> 41n) & 1n).toBe(1n)
     expect(graph.state.lastNodeId).toBe(0)
+  })
+
+  it.for([
+    {
+      name: 'a node id',
+      load: (graph: LGraph) => {
+        const node = new DummyNode()
+        node.id = toNodeId(9_000_000_000_000)
+        graph.add(node)
+      }
+    },
+    {
+      name: 'a counter at the edge of the range',
+      load: (graph: LGraph) => {
+        graph.last_node_id = Number(AGENT_RESERVED_BIT) - 1
+      }
+    },
+    {
+      name: 'a saved v1 counter',
+      load: (graph: LGraph) => {
+        const data = graph.asSerialisable()
+        data.state.lastNodeId = 9_000_000_000_000
+        graph.configure(data)
+      }
+    },
+    {
+      name: 'a saved v0.4 counter',
+      load: (graph: LGraph) => {
+        const data = graph.serialize()
+        data.last_node_id = 9_000_000_000_000
+        graph.configure(data)
+      }
+    }
+  ])(
+    'keeps sequential mints out of the reserved range after $name',
+    ({ load }) => {
+      const graph = new LGraph()
+      load(graph)
+
+      const node = new DummyNode()
+      graph.add(node)
+
+      expect(Number(node.id)).toBeLessThan(Number(AGENT_RESERVED_BIT))
+    }
+  )
+
+  it('continues above a saved ordinary legacy counter', () => {
+    const graph = new LGraph()
+    const data = graph.serialize()
+    data.last_node_id = 37
+    graph.configure(data)
+
+    const node = new DummyNode()
+    graph.add(node)
+
+    expect(node.id).toBe(toNodeId(38))
   })
 
   it('returns to sequential mints once the graph is no longer doc-bound', () => {
@@ -2441,9 +2498,8 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     })
   })
 
-  it('remaps duplicate subgraph IDs when a reserved-range mint has raised the counters', () => {
+  it('remaps duplicate subgraph IDs when a reserved-range mint is in the workflow', () => {
     const graph = new LGraph()
-    const observedNodeId = 4_462_758_126_524_329
     const observedLinkId = toLinkId(7_729_209_487_955_825)
 
     expect(() => {
@@ -2451,13 +2507,9 @@ describe('deduplicateSubgraphNodeIds (via configure)', () => {
     }).not.toThrow()
 
     expect(nodeIdSet(graph, SUBGRAPH_B)).toEqual(
-      new Set([
-        toNodeId(observedNodeId + 2),
-        toNodeId(observedNodeId + 3),
-        toNodeId(observedNodeId + 4)
-      ])
+      new Set([toNodeId(38), toNodeId(39), toNodeId(40)])
     )
-    expect(graph.state.lastNodeId).toBe(observedNodeId + 4)
+    expect(graph.state.lastNodeId).toBe(103)
 
     expect(nodeIdSet(graph, SUBGRAPH_A)).toEqual(
       new Set([toNodeId(3), toNodeId(8), toNodeId(37)])

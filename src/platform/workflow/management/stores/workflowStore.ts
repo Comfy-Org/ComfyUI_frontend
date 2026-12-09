@@ -43,7 +43,7 @@ import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { generateUUID, getPathDetails } from '@/utils/formatUtil'
 import { syncEntities } from '@/utils/syncUtil'
-import { isSubgraph } from '@/utils/typeGuardUtil'
+import { isAbortError, isSubgraph } from '@/utils/typeGuardUtil'
 import {
   ComfyWorkflow,
   registerWorkflowRuntime,
@@ -516,7 +516,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     {
       immediate: false,
       onError: (error) => {
-        if (error instanceof UnauthorizedError) return
+        if (error instanceof UnauthorizedError || isAbortError(error)) return
         reportError(error, {
           surface: 'graph',
           errorType: 'error_listing_workflows'

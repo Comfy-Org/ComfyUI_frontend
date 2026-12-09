@@ -1,4 +1,5 @@
 import { TestRunner, assert, vi } from 'vitest'
+import { ref } from 'vue'
 
 import type { api as RealApi } from '@/scripts/api'
 
@@ -153,6 +154,7 @@ const actions = vi.mockObject<
 
 export const api = {
   ...actions,
+  serverFeatureFlagsSettled: ref(true),
   get socket() {
     return state().socket
   },

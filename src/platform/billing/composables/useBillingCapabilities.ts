@@ -142,7 +142,7 @@ function useBillingCapabilitiesInternal() {
   const canViewWorkspaceUsage = computed(() =>
     receiveServerFact(
       'can_view_workspace_usage',
-      capabilities.value?.can_view_workspace_usage ?? true
+      capabilities.value?.can_view_workspace_usage ?? false
     )
   )
   const topUpDenial = computed(() =>
@@ -243,6 +243,12 @@ function useBillingCapabilitiesInternal() {
     receiveServerFact(
       'can_view_auto_top_up_member_notice',
       capabilities.value?.can_view_auto_top_up_member_notice ?? false
+    )
+  )
+  const canViewProjectsOwnerNotice = computed(() =>
+    receiveServerFact(
+      'can_view_projects_owner_notice',
+      capabilities.value?.can_view_projects_owner_notice === true
     )
   )
   const autoTopUpEnabled = computed(() =>
@@ -683,6 +689,7 @@ function useBillingCapabilitiesInternal() {
     canManageAutoTopUp,
     canViewAutoTopUpCard,
     canViewAutoTopUpMemberNotice,
+    canViewProjectsOwnerNotice,
     autoTopUpEnabled,
     autoTopUpSetup,
     autoTopUpMemberView,
