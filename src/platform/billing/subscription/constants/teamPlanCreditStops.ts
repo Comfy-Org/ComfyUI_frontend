@@ -1,3 +1,5 @@
+import { TEAM_TERMS } from '@comfyorg/account-ui/billing/catalog'
+
 export interface CreditStop {
   /** Backend stop identifier (e.g. "team_700"), sent on subscribe. Present for
    *  API-sourced stops; absent only for the hardcoded OSS / pre-deploy fallback. */
@@ -43,22 +45,19 @@ export interface TeamPlanSelection {
  * Team-plan credit-subscription slider stops — OSS / pre-deploy fallback.
  *
  * The live set comes from `GET /api/billing/plans → team_credit_stops` (mapped
- * via `mapApiTeamCreditStops`); these hardcoded DES-197 breakpoints render only
- * when the API doesn't supply them. The slider snaps to exactly these 5 fixed
- * breakpoints — the user cannot select a value in between. The `credits` figures
- * equal `usdToCredits(usd)` at the current rate (`CREDITS_PER_USD = 211`); a unit
- * test guards against rate drift silently changing the designed values.
+ * via `mapApiTeamCreditStops`); the plan catalog's stops render only when the
+ * API doesn't supply them. The slider snaps to exactly these fixed breakpoints —
+ * the user cannot select a value in between.
  */
-export const TEAM_PLAN_CREDIT_STOPS: readonly CreditStop[] = [
-  { usd: 200, credits: 42_200, discountPercentYearly: 0 },
-  { usd: 400, credits: 84_400, discountPercentYearly: 5 },
-  { usd: 700, credits: 147_700, discountPercentYearly: 10 },
-  { usd: 1_400, credits: 295_400, discountPercentYearly: 15 },
-  { usd: 2_500, credits: 527_500, discountPercentYearly: 20 }
-] as const
+export const TEAM_PLAN_CREDIT_STOPS: readonly CreditStop[] =
+  TEAM_TERMS.creditStops.map(({ usd, credits, discountPercentYearly }) => ({
+    usd,
+    credits,
+    discountPercentYearly
+  }))
 
-/** Default stop per DES-197: index 2 = $700 / 147,700 credits. */
-export const DEFAULT_TEAM_PLAN_STOP_INDEX = 2
+/** Default stop per DES-197: the $700 stop. */
+export const DEFAULT_TEAM_PLAN_STOP_INDEX = TEAM_TERMS.defaultCreditStopIndex
 
 /**
  * Per-credit Team plan slug for a billing cadence (cloud catalog). The slug

@@ -3,6 +3,7 @@ import {
   getTierFeatures
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
+import { formatMaxRuntime } from '@/platform/billing/subscription/utils/planTerms'
 
 type BenefitType = 'metric' | 'feature'
 
@@ -20,6 +21,7 @@ export function getCommonTierBenefits(
 ): TierBenefit[] {
   const benefits: TierBenefit[] = []
   const isFree = key === 'free'
+  const features = getTierFeatures(key)
 
   if (isFree) {
     const credits = getTierCredits(key)
@@ -31,20 +33,33 @@ export function getCommonTierBenefits(
         label: t('subscription.monthlyCreditsLabel')
       })
     }
+  } else {
+    benefits.push({
+      key: 'unlimitedSlowRuns',
+      type: 'feature',
+      label: t('subscription.planTerms.unlimitedSlowRuns')
+    })
   }
 
-  benefits.push({
-    key: 'maxDuration',
-    type: 'metric',
-    value: t(`subscription.maxDuration.${key}`),
-    label: t('subscription.maxDurationLabel')
-  })
-
-  benefits.push({
-    key: 'gpu',
-    type: 'feature',
-    label: t('subscription.gpuLabel')
-  })
+  benefits.push(
+    {
+      key: 'maxDuration',
+      type: 'metric',
+      value: formatMaxRuntime(features.maxRuntimeMinutes, t),
+      label: t('subscription.maxDurationLabel')
+    },
+    {
+      key: 'parallelJobs',
+      type: 'metric',
+      value: n(features.maxParallelJobs),
+      label: t('subscription.parallelJobsLabel')
+    },
+    {
+      key: 'gpu',
+      type: 'feature',
+      label: t('subscription.gpuLabel')
+    }
+  )
 
   if (!isFree) {
     benefits.push({
@@ -54,7 +69,7 @@ export function getCommonTierBenefits(
     })
   }
 
-  if (getTierFeatures(key).customLoRAs) {
+  if (features.customLoRAs) {
     benefits.push({
       key: 'customLoRAs',
       type: 'feature',

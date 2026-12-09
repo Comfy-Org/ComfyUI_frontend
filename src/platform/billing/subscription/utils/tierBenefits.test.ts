@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCommonTierBenefits } from '@/platform/billing/subscription/utils/tierBenefits'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
-const translate = (key: string) => `t:${key}`
+const translate = (key: string, params?: Record<string, unknown>) =>
+  params ? `t:${key}:${JSON.stringify(params)}` : `t:${key}`
 const formatNumber = (value: number) => `n:${value}`
 
 describe('getCommonTierBenefits', () => {
@@ -38,20 +39,40 @@ describe('getCommonTierBenefits', () => {
     expect(benefits.some((b) => b.key === 'monthlyCredits')).toBe(false)
   })
 
-  it.for(['free', 'standard', 'creator', 'pro', 'founder'] as const)(
-    'includes a tier-scoped maxDuration metric for %s',
-    (tier) => {
+  it.for([
+    ['free', 't:subscription.duration.minutes:{"count":10}', 'n:1'],
+    ['standard', 't:subscription.duration.minutes:{"count":30}', 'n:2'],
+    ['creator', 't:subscription.duration.hours:{"count":1}', 'n:5'],
+    ['pro', 't:subscription.duration.hours:{"count":2}', 'n:10'],
+    ['founder', 't:subscription.duration.minutes:{"count":30}', 'n:1']
+  ] as const)(
+    'reads the %s runtime and parallel jobs from the plan catalog',
+    ([tier, runtime, parallelJobs]) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
-      const maxDuration = benefits.find((b) => b.key === 'maxDuration')
 
-      expect(maxDuration).toEqual({
+      expect(benefits).toContainEqual({
         key: 'maxDuration',
         type: 'metric',
-        value: `t:subscription.maxDuration.${tier}`,
+        value: runtime,
         label: 't:subscription.maxDurationLabel'
+      })
+      expect(benefits).toContainEqual({
+        key: 'parallelJobs',
+        type: 'metric',
+        value: parallelJobs,
+        label: 't:subscription.parallelJobsLabel'
       })
     }
   )
+
+  it.for([
+    ['free', false],
+    ['standard', true],
+    ['pro', true]
+  ] as const)('leads %s with unlimited slow runs: %s', ([tier, expected]) => {
+    const [first] = getCommonTierBenefits(tier, translate, formatNumber)
+    expect(first.key === 'unlimitedSlowRuns').toBe(expected)
+  })
 
   it('always includes the gpu feature benefit', () => {
     const benefits = getCommonTierBenefits('creator', translate, formatNumber)
@@ -76,7 +97,7 @@ describe('getCommonTierBenefits', () => {
     expect(freeBenefits.some((b) => b.key === 'addCredits')).toBe(false)
   })
 
-  it.for(['creator', 'pro'] as const)(
+  it.for(['standard', 'creator', 'pro'] as const)(
     'includes customLoRAs for %s tier',
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
@@ -84,7 +105,7 @@ describe('getCommonTierBenefits', () => {
     }
   )
 
-  it.for(['free', 'standard', 'founder'] as const)(
+  it.for(['free', 'founder'] as const)(
     'omits customLoRAs for %s tier',
     (tier) => {
       const benefits = getCommonTierBenefits(tier, translate, formatNumber)
@@ -93,13 +114,15 @@ describe('getCommonTierBenefits', () => {
   )
 
   it('forwards translation params via the provided helpers', () => {
-    const tSpy = vi.fn((key: string) => key)
+    const tSpy = vi.fn(translate)
     const nSpy = vi.fn((value: number) => String(value))
 
     getCommonTierBenefits('free', tSpy, nSpy)
 
     expect(nSpy).toHaveBeenCalledWith(120)
     expect(tSpy).toHaveBeenCalledWith('subscription.monthlyCreditsLabel')
-    expect(tSpy).toHaveBeenCalledWith('subscription.maxDuration.free')
+    expect(tSpy).toHaveBeenCalledWith('subscription.duration.minutes', {
+      count: 10
+    })
   })
 })

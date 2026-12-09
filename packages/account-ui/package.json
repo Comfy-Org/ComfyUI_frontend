@@ -16,7 +16,8 @@
     "directory": "packages/account-ui"
   },
   "files": [
-    "dist"
+    "dist",
+    "catalog.json"
   ],
   "type": "module",
   "sideEffects": false,
@@ -53,6 +54,7 @@
       "types": "./dist-types/billing/catalog.d.ts",
       "default": "./src/billing/catalog.ts"
     },
+    "./catalog.json": "./catalog.json",
     "./auth/PasswordRules": {
       "@comfyorg/account-ui": "./src/auth/PasswordRules.vue",
       "types": "./dist-types/auth/PasswordRules.vue.d.ts",
@@ -113,6 +115,7 @@
         "types": "./dist/billing/catalog.d.ts",
         "import": "./dist/billing/catalog.js"
       },
+      "./catalog.json": "./catalog.json",
       "./auth/PasswordRules": {
         "types": "./dist/auth/PasswordRules.d.ts",
         "import": "./dist/auth/PasswordRules.js"

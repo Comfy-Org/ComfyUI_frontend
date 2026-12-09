@@ -417,6 +417,11 @@ import {
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierBenefit } from '@/platform/billing/subscription/utils/tierBenefits'
 import { getCommonTierBenefits } from '@/platform/billing/subscription/utils/tierBenefits'
+import {
+  formatMaxRuntime,
+  teamPlanLines
+} from '@/platform/billing/subscription/utils/planTerms'
+import { FREE_TIER_TERMS } from '@comfyorg/account-ui/billing/catalog'
 import { isCloud } from '@/platform/distribution/types'
 import { useBillingBanner } from '@/platform/billing/composables/useBillingBanner'
 import { useBillingBanner as useBillingBannerLegacy } from '@/platform/billing/legacy160/platform/billing/composables/useBillingBanner'
@@ -729,20 +734,13 @@ const tierKey = computed(() =>
   resolveSubscriptionTierKey(subscription.value?.tier)
 )
 
-const TEAM_PERK_KEYS = [
-  'inviteMembers',
-  'concurrentRuns',
-  'sharedCreditPool',
-  'rolePermissions'
-] as const
-
 const tierBenefits = computed((): TierBenefit[] => {
   if (isNonCatalogPlan.value) return []
   if (isTeamActive.value || showInactiveTeamSubscription.value) {
-    return TEAM_PERK_KEYS.map((key) => ({
-      key,
+    return teamPlanLines(t).map((label) => ({
+      key: label,
       type: 'feature',
-      label: t(`subscription.teamPerks.${key}`)
+      label
     }))
   }
   if (isPersonalFree.value) {
@@ -763,7 +761,7 @@ const tierBenefits = computed((): TierBenefit[] => {
         key: 'maxRuntime',
         type: 'feature',
         label: t('subscription.freePerks.maxRuntime', {
-          duration: t('subscription.maxDuration.free')
+          duration: formatMaxRuntime(FREE_TIER_TERMS.maxRuntimeMinutes, t)
         })
       }
     ]

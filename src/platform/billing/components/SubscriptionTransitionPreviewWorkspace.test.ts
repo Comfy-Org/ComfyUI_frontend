@@ -140,7 +140,7 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     expect(
       screen.getByText('subscription.preview.creditsYoullGetToday')
     ).toBeTruthy()
-    expect(screen.getByText('88,800')).toBeTruthy()
+    expect(screen.getByText('99,696')).toBeTruthy()
     expect(screen.getByText('$318.50')).toBeTruthy()
     expect(
       screen.getByText('subscription.preview.confirmUpgradeCta')
@@ -166,7 +166,7 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     expect(
       screen.getByText('subscription.preview.eachMonthCreditsRefill')
     ).toBeTruthy()
-    expect(screen.getByText('21,100')).toBeTruthy()
+    expect(screen.getByText('25,320')).toBeTruthy()
     expect(screen.getByText('$82.50')).toBeTruthy()
   })
 
@@ -255,7 +255,7 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     expect(
       screen.getByText('subscription.preview.creditsRefillMonthlyTo')
     ).toBeTruthy()
-    expect(screen.getByText('7,400')).toBeTruthy()
+    expect(screen.getByText('8,308')).toBeTruthy()
     expect(screen.queryByText('subscription.preview.switchesToday')).toBeNull()
     expect(
       screen.queryByText('subscription.preview.yearlySubscription')
@@ -281,7 +281,7 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     expect(
       screen.getByText('subscription.preview.eachYearCreditsRefill')
     ).toBeTruthy()
-    expect(screen.getByText('50,400')).toBeTruthy()
+    expect(screen.getByText('50,640')).toBeTruthy()
     expect(screen.getByText('subscription.billedYearly')).toBeTruthy()
     expect(
       screen.queryByText('subscription.preview.creditsRefillMonthlyTo')

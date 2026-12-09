@@ -295,11 +295,11 @@ describe('CreditsTile', () => {
   it('renders the monthly usage bar and additional breakdown', () => {
     activeProSubscription()
     const { container } = renderTile()
-    // PRO monthly allowance = 21,100; remaining 422 -> used 20,678.
+    // PRO monthly allowance = 25,320; remaining 422 -> used 24,898.
     expect(container.textContent).toContain('Monthly')
     expect(container.textContent).toMatch(/Refills Feb/)
-    expect(container.textContent).toContain('20,678 used')
-    expect(container.textContent).toContain('422 left of 21,100')
+    expect(container.textContent).toContain('24,898 used')
+    expect(container.textContent).toContain('422 left of 25,320')
     expect(container.textContent).toContain('Additional credits')
     expect(container.textContent).toContain('633')
     expect(container.textContent).toContain('Used after monthly runs out')
@@ -377,11 +377,11 @@ describe('CreditsTile', () => {
   it('renders a compact monthly summary for narrow containers', () => {
     activeProSubscription()
     const { container } = renderTile()
-    expect(container.textContent).toContain('422 left of 21K')
+    expect(container.textContent).toContain('422 left of 25K')
   })
 
-  // 1991 cents is what the backend grants for STANDARD's 4,200-credit
-  // allowance; reconstructing it yields 4,201, one above the plan (FE-1451).
+  // 2001 cents reconstructs above STANDARD's 4,220-credit
+  // allowance, which the tile must not exceed (FE-1451).
   it('clamps monthly remaining to the allowance instead of exceeding it', () => {
     state.canAccessSubscriptionFeatures = true
     state.tier = 'STANDARD'
@@ -391,15 +391,15 @@ describe('CreditsTile', () => {
       renewalDate: '2026-08-30T12:00:00Z'
     }
     state.balance = {
-      amountMicros: 1991,
-      cloudCreditBalanceMicros: 1991,
+      amountMicros: 2001,
+      cloudCreditBalanceMicros: 2001,
       prepaidBalanceMicros: 0
     }
 
     const { container } = renderTile()
 
-    expect(container.textContent).toContain('4,200 left of 4,200')
-    expect(container.textContent).not.toContain('4,201 left of')
+    expect(container.textContent).toContain('4,220 left of 4,220')
+    expect(container.textContent).not.toContain('4,222 left of')
     expect(container.textContent).toContain('0 used')
     expect(container.textContent).toContain('4.2K left of 4.2K')
   })
@@ -473,11 +473,11 @@ describe('CreditsTile', () => {
       renewalDate: '2026-02-20T12:00:00Z'
     }
     state.balance = {
-      amountMicros: 120000,
-      cloudCreditBalanceMicros: 120000
+      amountMicros: 144000,
+      cloudCreditBalanceMicros: 144000
     }
     const { container } = renderTile()
-    expect(container.textContent).toContain('253,200 left of 253,200')
+    expect(container.textContent).toContain('303,840 left of 303,840')
   })
 
   it('shows no credit pool total or allowance bar when the duration is unknown', () => {

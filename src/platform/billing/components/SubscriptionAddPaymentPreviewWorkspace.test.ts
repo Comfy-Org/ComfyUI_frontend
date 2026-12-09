@@ -106,7 +106,7 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     expect(
       screen.getByText('subscription.preview.eachYearCreditsRefill')
     ).toBeTruthy()
-    expect(screen.getByText('88,800')).toBeTruthy()
+    expect(screen.getByText('99,696')).toBeTruthy()
   })
 
   it('divides the yearly price by twelve in the fallback path', () => {

@@ -6,7 +6,10 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import Slider from '@comfyorg/design-system/slider/Slider'
-import { getStopDiscountedMonthlyUsd } from '@comfyorg/account-ui/billing/catalog'
+import {
+  creditValueUsd,
+  getStopDiscountedMonthlyUsd
+} from '@comfyorg/account-ui/billing/catalog'
 import {
   DEFAULT_TEAM_PLAN_STOP_INDEX,
   TEAM_PLAN_CREDIT_STOPS
@@ -108,11 +111,13 @@ const sliderModel = computed<number[]>({
 const lastIndex = computed(() => Math.max(stops.length - 1, 0))
 
 const formatUsd = (value: number) => `$${value.toLocaleString('en-US')}`
-const formatCreditsCompact = (value: number) =>
+const formatCreditValueCompact = (stop: CreditStop) =>
   new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
     notation: 'compact',
-    maximumFractionDigits: 1
-  }).format(value)
+    maximumFractionDigits: 2
+  }).format(creditValueUsd(stop.usd, stop.credits))
 
 const { t } = useI18n()
 </script>
@@ -212,7 +217,7 @@ const { t } = useI18n()
           "
           aria-hidden="true"
         />
-        {{ formatCreditsCompact(stop.credits) }}
+        {{ formatCreditValueCompact(stop) }}
       </li>
     </ol>
   </div>

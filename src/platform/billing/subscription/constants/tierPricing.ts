@@ -1,6 +1,10 @@
 import { productLink } from '@/platform/links/productLink'
 import type { BillingTierKey } from '@comfyorg/account-core/billing'
-import { TIER_CATALOG } from '@comfyorg/account-ui/billing/catalog'
+import type { SelfServeTierTerms } from '@comfyorg/account-ui/billing/catalog'
+import {
+  FREE_TIER_TERMS,
+  TIER_CATALOG
+} from '@comfyorg/account-ui/billing/catalog'
 import type { SubscriptionTier as IngestSubscriptionTier } from '@comfyorg/ingest-types'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -33,21 +37,12 @@ export const KEY_TO_TIER: Record<TierKey, RegistrySubscriptionTier> = {
   founder: 'FOUNDERS_EDITION'
 }
 
-export interface TierPricing {
-  monthly: number
-  yearly: number
-  credits: number
-  videoEstimate: number
-}
+export type TierPricing = SelfServeTierTerms
 
 export const TIER_PRICING: Record<
   Exclude<TierKey, 'free' | 'founder'>,
   TierPricing
-> = {
-  standard: { ...TIER_CATALOG.standard, videoEstimate: 380 },
-  creator: { ...TIER_CATALOG.creator, videoEstimate: 670 },
-  pro: { ...TIER_CATALOG.pro, videoEstimate: 1915 }
-}
+> = TIER_CATALOG
 
 const MONTHS_PER_YEAR = 12
 
@@ -63,14 +58,35 @@ export function amountForBillingCycle(
 interface TierFeatures {
   customLoRAs: boolean
   maxMembers: number
+  maxParallelJobs: number
+  maxRuntimeMinutes: number
+}
+
+const toTierFeatures = (
+  terms: Pick<
+    SelfServeTierTerms,
+    'loraUploads' | 'maxMembers' | 'maxParallelJobs' | 'maxRuntimeMinutes'
+  >
+): TierFeatures => ({
+  customLoRAs: terms.loraUploads,
+  maxMembers: terms.maxMembers,
+  maxParallelJobs: terms.maxParallelJobs,
+  maxRuntimeMinutes: terms.maxRuntimeMinutes
+})
+
+const FOUNDER_FEATURES: TierFeatures = {
+  customLoRAs: false,
+  maxMembers: 1,
+  maxParallelJobs: 1,
+  maxRuntimeMinutes: 30
 }
 
 const TIER_FEATURES: Record<TierKey, TierFeatures> = {
-  free: { customLoRAs: false, maxMembers: 1 },
-  standard: { customLoRAs: false, maxMembers: 1 },
-  creator: { customLoRAs: true, maxMembers: 5 },
-  pro: { customLoRAs: true, maxMembers: 20 },
-  founder: { customLoRAs: false, maxMembers: 1 }
+  free: toTierFeatures(FREE_TIER_TERMS),
+  standard: toTierFeatures(TIER_CATALOG.standard),
+  creator: toTierFeatures(TIER_CATALOG.creator),
+  pro: toTierFeatures(TIER_CATALOG.pro),
+  founder: FOUNDER_FEATURES
 }
 
 export const DEFAULT_TIER_KEY: TierKey = 'standard'

@@ -4,9 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { usdToCredits } from '@/base/credits/comfyCredits'
-import { TEAM_PLAN_CREDIT_STOPS } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
-
 import CreditSlider from './CreditSlider.vue'
 
 const i18n = createI18n({
@@ -83,7 +80,7 @@ describe('CreditSlider', () => {
     expect(onChange).toHaveBeenCalledWith({
       index: 3,
       usd: 1400,
-      credits: 295_400
+      credits: 347_095
     })
   })
 
@@ -222,12 +219,12 @@ describe('CreditSlider', () => {
     expect(screen.queryByTestId('credit-slider-save')).not.toBeInTheDocument()
   })
 
-  it('renders all five fixed credit stop labels', async () => {
+  it('labels each fixed credit stop with its dollar value', async () => {
     renderSlider({ modelValue: 700 })
     await flush()
 
     const stops = within(screen.getByTestId('credit-slider-stops'))
-    for (const label of ['42.2K', '84.4K', '147.7K', '295.4K', '527.5K']) {
+    for (const label of ['$220', '$450', '$805', '$1.65K', '$3K']) {
       expect(stops.getByText(label)).toBeInTheDocument()
     }
   })
@@ -257,14 +254,8 @@ describe('CreditSlider', () => {
 
     // Only the prop's labels render — none of the DES-197 defaults.
     const labels = within(screen.getByTestId('credit-slider-stops'))
-    expect(labels.getByText('10.6K')).toBeInTheDocument()
-    expect(labels.getByText('21.1K')).toBeInTheDocument()
-    expect(labels.queryByText('147.7K')).not.toBeInTheDocument()
-  })
-
-  it('keeps every credit amount equal to usdToCredits(usd) (guards rate drift)', () => {
-    for (const stop of TEAM_PLAN_CREDIT_STOPS) {
-      expect(stop.credits).toBe(usdToCredits(stop.usd))
-    }
+    expect(labels.getByText('$50')).toBeInTheDocument()
+    expect(labels.getByText('$100')).toBeInTheDocument()
+    expect(labels.queryByText('$805')).not.toBeInTheDocument()
   })
 })

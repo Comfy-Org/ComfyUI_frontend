@@ -68,8 +68,8 @@ const CATALOG_CARDS = [
     source: 'the tier fallback',
     plans: TESTCLOUD_CATALOG,
     cycle: 'yearly',
-    credits: ['50,400', '88,800', '253,200'],
-    videos: ['4,560', '8,040', '22,980'],
+    credits: ['50,640', '99,696', '303,840'],
+    videos: ['4,596', '9,048', '27,576'],
     billed: ['$192 Billed yearly', '$336 Billed yearly', '$960 Billed yearly'],
     neverShown: ['23,887', '42,086', '120,000', '50,402', '88,801']
   },
@@ -77,8 +77,8 @@ const CATALOG_CARDS = [
     source: 'the tier fallback',
     plans: TESTCLOUD_CATALOG,
     cycle: 'monthly',
-    credits: ['4,200', '7,400', '21,100'],
-    videos: ['380', '670', '1,915'],
+    credits: ['4,220', '8,308', '25,320'],
+    videos: ['383', '754', '2,298'],
     billed: ['Billed monthly', 'Billed monthly', 'Billed monthly'],
     neverShown: ['1,991', '3,508', '10,000', '4,201', '7,402']
   },
@@ -87,18 +87,18 @@ const CATALOG_CARDS = [
     plans: TESTCLOUD_CATALOG_WITH_GRANTS,
     cycle: 'yearly',
     credits: ['60,000', '96,000', '240,000'],
-    videos: ['5,429', '8,692', '21,782'],
+    videos: ['5,445', '8,713', '21,782'],
     billed: ['$192 Billed yearly', '$336 Billed yearly', '$960 Billed yearly'],
-    neverShown: ['50,400', '88,800', '253,200', '23,887', '42,086', '120,000']
+    neverShown: ['50,640', '99,696', '303,840', '23,887', '42,086', '120,000']
   },
   {
     source: 'the catalog grant',
     plans: TESTCLOUD_CATALOG_WITH_GRANTS,
     cycle: 'monthly',
     credits: ['5,000', '8,000', '20,000'],
-    videos: ['452', '724', '1,815'],
+    videos: ['454', '726', '1,815'],
     billed: ['Billed monthly', 'Billed monthly', 'Billed monthly'],
-    neverShown: ['4,200', '7,400', '21,100', '1,991', '3,508', '10,000']
+    neverShown: ['4,220', '8,308', '25,320', '1,991', '3,508', '10,000']
   }
 ] as const
 
@@ -161,8 +161,8 @@ describe('PricingTableWorkspace credit allotment copy', () => {
 
     expect(screen.getAllByText('Yearly credits / member')).toHaveLength(3)
     expect(screen.queryAllByText('Monthly credits / member')).toHaveLength(0)
-    expect(screen.getByText('50,400')).toBeTruthy()
-    expect(screen.getByText('~4,560')).toBeTruthy()
+    expect(screen.getByText('50,640')).toBeTruthy()
+    expect(screen.getByText('~4,596')).toBeTruthy()
   })
 
   it('keeps the monthly per-member allotment when Monthly is selected again', async () => {
@@ -177,7 +177,7 @@ describe('PricingTableWorkspace credit allotment copy', () => {
     expect(monthly).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByText('Monthly credits / member')).toHaveLength(3)
     expect(screen.queryAllByText('Yearly credits / member')).toHaveLength(0)
-    expect(screen.getByText('4,200')).toBeTruthy()
-    expect(screen.getByText('~380')).toBeTruthy()
+    expect(screen.getByText('4,220')).toBeTruthy()
+    expect(screen.getByText('~383')).toBeTruthy()
   })
 })

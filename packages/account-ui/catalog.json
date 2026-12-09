@@ -1,0 +1,93 @@
+{
+  "creditsPerUsd": 211,
+  "free": {
+    "monthly": 0,
+    "yearly": 0,
+    "maxParallelJobs": 1,
+    "maxRuntimeMinutes": 10,
+    "loraUploads": false,
+    "maxMembers": 1
+  },
+  "tiers": {
+    "standard": {
+      "monthly": 20,
+      "yearly": 16,
+      "credits": 4220,
+      "creditValueUsd": 20,
+      "bonusPercent": 0,
+      "maxParallelJobs": 2,
+      "maxRuntimeMinutes": 30,
+      "loraUploads": true,
+      "maxMembers": 1,
+      "fastVideoEstimate": 383
+    },
+    "creator": {
+      "monthly": 35,
+      "yearly": 28,
+      "credits": 8308,
+      "creditValueUsd": 39.375,
+      "bonusPercent": 12.5,
+      "maxParallelJobs": 5,
+      "maxRuntimeMinutes": 60,
+      "loraUploads": true,
+      "maxMembers": 5,
+      "fastVideoEstimate": 754
+    },
+    "pro": {
+      "monthly": 100,
+      "yearly": 80,
+      "credits": 25320,
+      "creditValueUsd": 120,
+      "bonusPercent": 20,
+      "maxParallelJobs": 10,
+      "maxRuntimeMinutes": 120,
+      "loraUploads": true,
+      "maxMembers": 20,
+      "fastVideoEstimate": 2298
+    }
+  },
+  "team": {
+    "maxParallelJobsPerWorkspace": 25,
+    "maxRuntimeMinutes": 300,
+    "loraUploads": true,
+    "maxMembers": null,
+    "defaultCreditStopIndex": 2,
+    "creditStops": [
+      {
+        "usd": 200,
+        "discountPercentYearly": 0,
+        "bonusPercent": 10,
+        "creditValueUsd": 220,
+        "credits": 46420
+      },
+      {
+        "usd": 400,
+        "discountPercentYearly": 5,
+        "bonusPercent": 12.5,
+        "creditValueUsd": 450,
+        "credits": 94950
+      },
+      {
+        "usd": 700,
+        "discountPercentYearly": 10,
+        "bonusPercent": 15,
+        "creditValueUsd": 805,
+        "credits": 169855
+      },
+      {
+        "usd": 1400,
+        "discountPercentYearly": 15,
+        "bonusPercent": 17.5,
+        "creditValueUsd": 1645,
+        "credits": 347095
+      },
+      {
+        "usd": 2500,
+        "discountPercentYearly": 20,
+        "bonusPercent": 20,
+        "creditValueUsd": 3000,
+        "credits": 633000
+      }
+    ]
+  }
+}

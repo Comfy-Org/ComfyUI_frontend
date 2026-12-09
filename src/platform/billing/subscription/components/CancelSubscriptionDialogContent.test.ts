@@ -802,7 +802,7 @@ describe('CancelSubscriptionDialogContent', () => {
         expect.stringContaining('Cloud GPUs'),
         expect.stringContaining('Every model, one balance'),
         expect.stringContaining('Custom nodes, ready'),
-        expect.stringContaining('4,200 monthly credits')
+        expect.stringContaining('4,220 monthly credits')
       ])
     })
 

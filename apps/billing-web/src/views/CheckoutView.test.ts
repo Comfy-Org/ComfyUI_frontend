@@ -229,7 +229,7 @@ describe('CheckoutView', () => {
     expect(screen.getByText('Creator')).toBeInTheDocument()
     expect(screen.getByText('$28')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
-    expect(screen.getByText('7,400')).toBeInTheDocument()
+    expect(screen.getByText('8,308')).toBeInTheDocument()
     expect(screen.getByText('$28.00')).toBeInTheDocument()
   })
 

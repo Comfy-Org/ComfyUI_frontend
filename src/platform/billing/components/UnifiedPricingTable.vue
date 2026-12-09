@@ -83,8 +83,12 @@
               >
                 {{
                   planMode === 'team'
-                    ? t('subscription.saveYearlyUpTo')
-                    : t('subscription.saveYearly')
+                    ? t('subscription.saveYearlyUpTo', {
+                        percent: teamMaxYearlyDiscountPercent
+                      })
+                    : t('subscription.saveYearly', {
+                        percent: SELF_SERVE_YEARLY_SAVING_PERCENT
+                      })
                 }}
               </Badge>
             </div>
@@ -158,24 +162,14 @@
 
             <!-- Credit grant + template-based video estimate, pinned to the
                  card bottom so the figures align across tiers. -->
-            <div class="mt-auto flex flex-col gap-1">
-              <div class="flex items-center gap-2">
-                <i class="icon-[lucide--coins] bg-credit" aria-hidden="true" />
-                <span class="text-sm/normal font-bold tabular-nums">
-                  {{ n(creditsForTier(tier)) }}
-                </span>
-                <span class="text-sm text-muted-foreground">
-                  {{ t(creditsLabelKey) }}
-                </span>
-              </div>
-              <span class="text-sm text-muted-foreground">
-                {{
-                  t('subscription.videoEstimate', {
-                    count: n(videoEstimateForTier(tier))
-                  })
-                }}
-              </span>
-            </div>
+            <PlanCreditGrant
+              class="mt-auto"
+              :value-usd="creditValueForTier(tier)"
+              :credits="creditsForTier(tier)"
+              :bonus-percent="bonusForTier(tier)"
+              :video-estimate="videoEstimateForTier(tier)"
+              :yearly="isYearly"
+            />
           </div>
           <div class="flex flex-col gap-2 p-6">
             <Button
@@ -236,27 +230,13 @@
               />
 
               <!-- Selected credit grant + template-based video estimate -->
-              <div class="flex flex-col gap-1">
-                <div class="flex items-center gap-2">
-                  <i
-                    class="icon-[lucide--coins] bg-credit"
-                    aria-hidden="true"
-                  />
-                  <span class="text-sm/normal font-bold tabular-nums">
-                    {{ n(teamCreditsForCurrentCycle) }}
-                  </span>
-                  <span class="text-sm text-muted-foreground">
-                    {{ t(creditsLabelKey) }}
-                  </span>
-                </div>
-                <span class="text-sm text-muted-foreground">
-                  {{
-                    t('subscription.videoEstimate', {
-                      count: n(teamVideoEstimate)
-                    })
-                  }}
-                </span>
-              </div>
+              <PlanCreditGrant
+                :value-usd="teamCreditValueForCurrentCycle"
+                :credits="teamCreditsForCurrentCycle"
+                :bonus-percent="teamBonusPercent"
+                :video-estimate="teamVideoEstimate"
+                :yearly="isYearly"
+              />
 
               <!-- CTA pinned to the card bottom (aligns with Enterprise CTA) -->
               <Button
@@ -308,7 +288,7 @@
                 <div class="flex items-start gap-2">
                   <i class="mt-0.5 icon-[lucide--clock] size-3" />
                   <span class="text-sm font-normal">
-                    {{ t('subscription.teamPlan.perkProjectAssets') }}
+                    {{ t('subscription.teamPlan.perkSharedWorkflowsAssets') }}
                   </span>
                 </div>
               </div>
@@ -462,6 +442,7 @@
             {{ t('subscription.pricingBlurbEnterprise') }}
           </a>
         </template>
+        <template #creditRate>{{ n(PLAN_CATALOG.creditsPerUsd) }}</template>
         <template #clickHere>
           <a
             :href="PRICING_URL"
@@ -492,6 +473,7 @@ import { I18nT, useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import CreditSlider from '@/platform/billing/components/credit-slider/CreditSlider.vue'
+import PlanCreditGrant from '@/platform/billing/components/PlanCreditGrant.vue'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -508,9 +490,17 @@ import type {
   TierPricing
 } from '@/platform/billing/subscription/constants/tierPricing'
 import {
+  PLAN_CATALOG,
+  creditBonusPercent,
+  creditValueUsd,
   getStopDiscountedMonthlyUsd,
   mapApiTeamCreditStops
 } from '@comfyorg/account-ui/billing/catalog'
+import {
+  SELF_SERVE_YEARLY_SAVING_PERCENT,
+  maxRuntimePerJob,
+  teamPlanLines
+} from '@/platform/billing/subscription/utils/planTerms'
 import {
   DEFAULT_TEAM_PLAN_STOP_INDEX,
   TEAM_PLAN_CREDIT_STOPS
@@ -611,7 +601,7 @@ const PRICING_URL = productLink(
 /** Videos-per-credit ratio is constant across tiers; reuse it for the team
  *  plan's template-based estimate until the BE carries a team figure. */
 const VIDEO_PER_CREDIT =
-  TIER_PRICING.pro.videoEstimate / TIER_PRICING.pro.credits
+  TIER_PRICING.pro.fastVideoEstimate / TIER_PRICING.pro.credits
 
 interface BillingCycleOption {
   label: string
@@ -645,12 +635,23 @@ const billingCycleOptions: BillingCycleOption[] = [
 ]
 
 /** Team-plan "Details" column perks (DES-197), shown under "Everything in Pro". */
-const teamDetailPerks: string[] = [
-  t('subscription.teamPlan.perkInviteMembers'),
-  t('subscription.teamPlan.perkConcurrentRuns'),
-  t('subscription.teamPlan.perkSharedPool'),
-  t('subscription.teamPlan.perkRolePermissions')
-]
+const teamDetailPerks = teamPlanLines(t)
+
+const parallelJobsLine = (tierKey: CheckoutTierKey) =>
+  t('subscription.planTerms.parallelJobs', {
+    count: TIER_PRICING[tierKey].maxParallelJobs
+  })
+
+const tierRuntimeLine = (tierKey: CheckoutTierKey) =>
+  maxRuntimePerJob(TIER_PRICING[tierKey].maxRuntimeMinutes, t)
+
+const loraLines = (tierKey: CheckoutTierKey) =>
+  TIER_PRICING[tierKey].loraUploads
+    ? [
+        t('subscription.planTerms.uploadLoras'),
+        t('subscription.planTerms.importModels')
+      ]
+    : []
 
 const tiers: PricingTierConfig[] = [
   {
@@ -660,8 +661,11 @@ const tiers: PricingTierConfig[] = [
     pricing: TIER_PRICING.standard,
     featuresHeader: t('subscription.whatsIncluded'),
     features: [
-      t('subscription.tiers.standard.feature1'),
-      t('subscription.tiers.standard.feature2')
+      t('subscription.planTerms.unlimitedSlowRuns'),
+      tierRuntimeLine('standard'),
+      parallelJobsLine('standard'),
+      ...loraLines('standard'),
+      t('subscription.planTerms.addCredits')
     ],
     isPopular: false
   },
@@ -673,7 +677,11 @@ const tiers: PricingTierConfig[] = [
     featuresHeader: t('subscription.everythingInPlus', {
       plan: t('subscription.tiers.standard.name')
     }),
-    features: [t('subscription.tiers.creator.feature1')],
+    features: [
+      t('subscription.planTerms.slowRunPriority'),
+      tierRuntimeLine('creator'),
+      parallelJobsLine('creator')
+    ],
     isPopular: true
   },
   {
@@ -684,7 +692,7 @@ const tiers: PricingTierConfig[] = [
     featuresHeader: t('subscription.everythingInPlus', {
       plan: t('subscription.tiers.creator.name')
     }),
-    features: [t('subscription.tiers.pro.feature1')],
+    features: [tierRuntimeLine('pro'), parallelJobsLine('pro')],
     isPopular: false
   }
 ]
@@ -777,10 +785,6 @@ const isYearly = computed(() => currentBillingCycle.value === 'yearly')
 const amountForCurrentCycle = (monthlyAmount: number) =>
   amountForBillingCycle(monthlyAmount, isYearly.value)
 
-const creditsLabelKey = computed(() =>
-  isYearly.value ? 'subscription.yearlyCredits' : 'subscription.monthlyCredits'
-)
-
 // Team credit stops: backend-sourced when the API supplies them, otherwise the
 // hardcoded DES-197 fallback so OSS / pre-deploy still renders. Always non-empty
 // so the default/selected stops below are guaranteed defined.
@@ -810,6 +814,17 @@ const selectedTeamStop = computed(
 )
 const teamCreditsForCurrentCycle = computed(() =>
   amountForCurrentCycle(selectedTeamStop.value.credits)
+)
+const teamBonusPercent = computed(() =>
+  creditBonusPercent(selectedTeamStop.value.usd, selectedTeamStop.value.credits)
+)
+const teamCreditValueForCurrentCycle = computed(() =>
+  amountForCurrentCycle(
+    creditValueUsd(selectedTeamStop.value.usd, selectedTeamStop.value.credits)
+  )
+)
+const teamMaxYearlyDiscountPercent = computed(() =>
+  Math.max(...teamStops.value.map((stop) => stop.discountPercentYearly))
 )
 const teamVideoEstimate = computed(() =>
   Math.round(teamCreditsForCurrentCycle.value * VIDEO_PER_CREDIT)
@@ -928,7 +943,19 @@ const creditsForTier = (tier: PricingTierConfig): number =>
 
 const videoEstimateForTier = (tier: PricingTierConfig): number =>
   Math.round(
-    creditsForTier(tier) * (tier.pricing.videoEstimate / tier.pricing.credits)
+    creditsForTier(tier) *
+      (tier.pricing.fastVideoEstimate / tier.pricing.credits)
+  )
+
+const monthlyCreditsForTier = (tier: PricingTierConfig): number =>
+  getApiPlanForTier(tier.key, 'monthly')?.credits ?? tier.pricing.credits
+
+const bonusForTier = (tier: PricingTierConfig): number =>
+  creditBonusPercent(getMonthlyPrice(tier), monthlyCreditsForTier(tier))
+
+const creditValueForTier = (tier: PricingTierConfig): number =>
+  amountForCurrentCycle(
+    creditValueUsd(getMonthlyPrice(tier), monthlyCreditsForTier(tier))
   )
 
 const getPlanAction = (tierKey: CheckoutTierKey): PlanAction =>

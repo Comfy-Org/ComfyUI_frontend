@@ -99,5 +99,14 @@ show together.
 | `./billing`          | Billing client provider, composables, Billing tab and add-credits UI   |
 | `./billing/checkout` | Checkout steps; needs `@stripe/stripe-js`                              |
 | `./billing/stripe`   | Stripe payment form; needs `@stripe/stripe-js`                         |
-| `./billing/catalog`  | Plan tier catalog                                                      |
+| `./billing/catalog`  | Plan catalog: prices, credit grants and limits of every plan           |
+| `./catalog.json`     | The plan catalog as JSON, for consumers that cannot import TypeScript  |
 | `./auth/*`           | Sign-in pieces: password rules, social buttons, Turnstile, region gate |
+
+## Plan catalog
+
+`PLAN_CATALOG` in `./billing/catalog` holds every plan term a pricing surface
+shows: price, monthly credits, credit value and bonus, parallel jobs, max
+runtime per job, LoRA uploads and members, for Free, each self-serve tier and
+Team. `./catalog.json` is the same object serialized; a test fails when the two
+differ, so change both together.

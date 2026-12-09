@@ -19,7 +19,11 @@
               v-if="option.value === 'yearly'"
               class="flex items-center rounded-full bg-primary px-1 py-0.5 text-2xs font-bold text-white"
             >
-              -20%
+              {{
+                t('subscription.yearlyDiscountBadge', {
+                  percent: SELF_SERVE_YEARLY_SAVING_PERCENT
+                })
+              }}
             </div>
           </div>
         </ToggleGroupItem>
@@ -120,7 +124,16 @@
                 {{ t('subscription.maxDurationLabel') }}
               </span>
               <span class="text-sm/normal font-bold">
-                {{ tier.maxDuration }}
+                {{ formatMaxRuntime(tier.pricing.maxRuntimeMinutes, t) }}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-normal">
+                {{ t('subscription.parallelJobsLabel') }}
+              </span>
+              <span class="text-sm/normal font-bold">
+                {{ n(tier.pricing.maxParallelJobs) }}
               </span>
             </div>
 
@@ -143,7 +156,7 @@
                 {{ t('subscription.customLoRAsLabel') }}
               </span>
               <i
-                v-if="tier.customLoRAs"
+                v-if="tier.pricing.loraUploads"
                 class="icon-[lucide--check] size-3 text-success"
               />
               <i v-else class="icon-[lucide--x] size-3" />
@@ -278,6 +291,10 @@ import type {
   TierPricing
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
+import {
+  SELF_SERVE_YEARLY_SAVING_PERCENT,
+  formatMaxRuntime
+} from '@/platform/billing/subscription/utils/planTerms'
 import type { Plan } from '@comfyorg/billing-core'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
@@ -305,9 +322,6 @@ interface PricingTierConfig {
   key: CheckoutTierKey
   name: string
   pricing: TierPricing
-  maxDuration: string
-  customLoRAs: boolean
-  maxMembers: number
   isPopular?: boolean
 }
 
@@ -325,9 +339,6 @@ const tiers: PricingTierConfig[] = [
     key: 'standard',
     name: t('subscription.tiers.standard.name'),
     pricing: TIER_PRICING.standard,
-    maxDuration: t('subscription.maxDuration.standard'),
-    customLoRAs: false,
-    maxMembers: 1,
     isPopular: false
   },
   {
@@ -335,9 +346,6 @@ const tiers: PricingTierConfig[] = [
     key: 'creator',
     name: t('subscription.tiers.creator.name'),
     pricing: TIER_PRICING.creator,
-    maxDuration: t('subscription.maxDuration.creator'),
-    customLoRAs: true,
-    maxMembers: 5,
     isPopular: true
   },
   {
@@ -345,9 +353,6 @@ const tiers: PricingTierConfig[] = [
     key: 'pro',
     name: t('subscription.tiers.pro.name'),
     pricing: TIER_PRICING.pro,
-    maxDuration: t('subscription.maxDuration.pro'),
-    customLoRAs: true,
-    maxMembers: 20,
     isPopular: false
   }
 ]
@@ -488,7 +493,7 @@ const getCreditsPerMember = (tier: PricingTierConfig): number =>
 const getVideoEstimateDisplay = (tier: PricingTierConfig): number =>
   Math.round(
     getCreditsPerMember(tier) *
-      (tier.pricing.videoEstimate / tier.pricing.credits)
+      (tier.pricing.fastVideoEstimate / tier.pricing.credits)
   )
 
 function handleSubscribe(tierKey: CheckoutTierKey) {

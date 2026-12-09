@@ -3553,10 +3553,20 @@
     "salesManagedInactiveCreditsNote": "Spendable once your plan is restored.",
     "salesManagedCreditsEndedNote": "Plan credits ended with your subscription.",
     "inactiveEnterpriseDescription": "You can't run workflows or add new members. Contact sales to restore access.",
-    "teamPerks": {
-      "inviteMembers": "Invite members",
-      "concurrentRuns": "Members can run workflows concurrently",
-      "sharedCreditPool": "Shared credit pool for all members",
+    "planTerms": {
+      "unlimitedSlowRuns": "Unlimited slow runs on open-source models",
+      "slowRunPriority": "Higher priority than Standard",
+      "runtimeMinutes": "{count}-minute max runtime per job",
+      "runtimeHours": "{count}-hour max runtime per job",
+      "parallelJobs": "{count} parallel generations",
+      "uploadLoras": "Upload your own LoRAs",
+      "importModels": "Import your own models",
+      "addCredits": "Add more credits anytime",
+      "unlimitedMembers": "Unlimited members",
+      "workspaceParallelJobs": "{count} jobs at once, shared across the workspace",
+      "sharedCreditPool": "Shared credit pool with spend breakdowns by member and API key",
+      "spendControls": "Spend controls per user and project",
+      "projects": "Projects",
       "rolePermissions": "Role-based permissions"
     },
     "freePerks": {
@@ -3568,7 +3578,8 @@
     "billedYearly": "{total} Billed yearly",
     "monthly": "Monthly",
     "yearly": "Yearly",
-    "saveYearly": "Save 20%",
+    "saveYearly": "Save {percent}%",
+    "yearlyDiscountBadge": "-{percent}%",
     "tierNameYearly": "{name} Yearly",
     "messageSupport": "Message support",
     "invoiceHistory": "Invoice history",
@@ -3585,17 +3596,13 @@
         "name": "Founder's Edition"
       },
       "standard": {
-        "name": "Standard",
-        "feature1": "30 minute max workflow runtime",
-        "feature2": "Add more credits anytime"
+        "name": "Standard"
       },
       "creator": {
-        "name": "Creator",
-        "feature1": "Import your own models"
+        "name": "Creator"
       },
       "pro": {
-        "name": "Pro",
-        "feature1": "Longer workflow runtime (up to 1 hr)"
+        "name": "Pro"
       }
     },
     "required": {
@@ -3723,20 +3730,18 @@
       "unavailable": "We couldn't open the payment page. Try again, or contact support."
     },
     "everythingInPlus": "Everything in {plan}, plus:",
-    "monthlyCredits": "monthly credits",
-    "yearlyCredits": "credits per year",
-    "videoEstimate": "Generates ~{count} 5s videos*",
-    "saveYearlyUpTo": "Save up to 20%",
+    "monthlyCredits": "in credits every month",
+    "yearlyCredits": "in credits per year",
+    "creditCount": "{count} credits",
+    "creditBonus": "+{percent}% bonus",
+    "videoEstimate": "~{count} fast 5s videos*",
+    "saveYearlyUpTo": "Save up to {percent}%",
     "teamPlan": {
       "name": "Team Plan",
       "tagline": "Choose your own credit subscription. Get a larger discount with a larger credit subscription.",
       "detailsTitle": "Details",
-      "perkInviteMembers": "Invite team members",
-      "perkConcurrentRuns": "Members can run workflows concurrently",
-      "perkSharedPool": "Shared credit pool for all members",
-      "perkRolePermissions": "Role-based permissions",
       "comingSoonLabel": "Coming soon:",
-      "perkProjectAssets": "Project & asset management",
+      "perkSharedWorkflowsAssets": "Shared workflows & assets",
       "cta": "Subscribe to Team Yearly",
       "ctaMonthly": "Subscribe to Team Monthly",
       "unavailable": "This Team plan is not available right now.",
@@ -3750,7 +3755,7 @@
       "reachOut": "Reach out to us and let's schedule a chat.",
       "cta": "Learn more"
     },
-    "pricingBlurb": "*Based on this template, {seeDetails}. Contact us for {questions} or {enterpriseDiscussions}. For more pricing details, {clickHere}.",
+    "pricingBlurb": "*Video estimates are for fast runs based on this template, {seeDetails}. Credits convert at {creditRate} per $1. Contact us for {questions} or {enterpriseDiscussions}. For more pricing details, {clickHere}.",
     "pricingBlurbSeeDetails": "see details",
     "pricingBlurbQuestions": "questions",
     "pricingBlurbEnterprise": "enterprise discussions",
@@ -3770,12 +3775,13 @@
     "maxMembersLabel": "Max. members",
     "memberCount": "{count} member | {count} members",
     "maxDurationLabel": "Max run duration",
+    "parallelJobsLabel": "Parallel generations",
     "gpuLabel": "RTX 6000 Pro (96GB VRAM)",
     "addCreditsLabel": "Add more credits whenever",
-    "customLoRAsLabel": "Import your own LoRAs",
-    "videoEstimateLabel": "Approx. amount of 5s videos generated with Wan 2.2 Image-to-Video template",
+    "customLoRAsLabel": "Upload your own LoRAs",
+    "videoEstimateLabel": "Approx. fast 5s videos with the Wan 2.2 Image-to-Video template",
     "videoEstimateHelp": "More details on this template",
-    "videoEstimateExplanation": "These estimates are based on the Wan 2.2 Image-to-Video template using default settings (5 sec, 16fps, 640x640, 4-step sampling).",
+    "videoEstimateExplanation": "These estimates are for fast runs, based on the Wan 2.2 Image-to-Video template using default settings (5 sec, 16fps, 640x640, 4-step sampling).",
     "videoEstimateTryTemplate": "Try this template",
     "videoTemplateBasedCredits": "Videos generated with Wan 2.2 Image to Video",
     "upgradePlan": "Upgrade Plan",
@@ -3796,12 +3802,9 @@
       "billingStateUnknown": "We couldn't confirm your billing details. Try again in a moment.",
       "generic": "This plan isn't available for your workspace."
     },
-    "maxDuration": {
-      "free": "10 min",
-      "standard": "30 min",
-      "creator": "30 min",
-      "pro": "1 hr",
-      "founder": "30 min"
+    "duration": {
+      "minutes": "{count} min",
+      "hours": "{count} hr"
     },
     "billingComingSoon": {
       "title": "Coming Soon",
@@ -5530,8 +5533,8 @@
     "feedbackTooltip": "Feedback",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} runs left",
     "freeTierPartner": "Partner nodes need a paid plan",
-    "freeTierMaxDuration": "max @:subscription.maxDuration.free each",
-    "freeTierMaxDurationHint": "Each run stops after @:subscription.maxDuration.free and still counts as a run",
+    "freeTierMaxDuration": "max {duration} each",
+    "freeTierMaxDurationHint": "Each run stops after {duration} and still counts as a run",
     "partnerRunGate": {
       "signInCaption": "Partner nodes require an account",
       "signInToRun": "Sign in to run"
@@ -6424,10 +6427,10 @@
       },
       "timeout": {
         "title": "Generation timed out",
-        "message": "This workflow reached your plan's maximum run time (@:subscription.maxDuration.free on Free, @:subscription.maxDuration.pro on Pro, @:subscription.maxDuration.standard on all other plans). Try reducing image resolution, batch size, or workflow length and run again.",
+        "message": "This workflow reached your plan's maximum run time per job ({free} on Free, {standard} on Standard, {creator} on Creator, {pro} on Pro, {team} on Team). Try reducing image resolution, batch size, or workflow length and run again.",
         "itemLabel": "{nodeName}",
         "toastTitle": "Generation timed out",
-        "toastMessage": "This workflow reached your plan's maximum run time (@:subscription.maxDuration.free on Free, @:subscription.maxDuration.pro on Pro, @:subscription.maxDuration.standard on all other plans). Try reducing image resolution, batch size, or workflow length and run again."
+        "toastMessage": "This workflow reached your plan's maximum run time per job ({free} on Free, {standard} on Standard, {creator} on Creator, {pro} on Pro, {team} on Team). Try reducing image resolution, batch size, or workflow length and run again."
       },
       "generation_stalled": {
         "title": "Generation stalled",

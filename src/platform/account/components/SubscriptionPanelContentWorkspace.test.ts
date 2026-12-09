@@ -83,6 +83,16 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
+const TEAM_PLAN_LINES = [
+  'Unlimited members',
+  '25 jobs at once, shared across the workspace',
+  '5-hour max runtime per job',
+  'Shared credit pool with spend breakdowns by member and API key',
+  'Spend controls per user and project',
+  'Projects',
+  'Role-based permissions'
+]
+
 const RENEWAL_DATE_ISO = '2026-06-20T12:00:00Z'
 const END_DATE_ISO = '2026-01-20T12:00:00Z'
 
@@ -1001,7 +1011,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(
       screen.queryByRole('button', { name: 'Change plan' })
     ).not.toBeInTheDocument()
-    expect(screen.getByText('Invite members')).toBeInTheDocument()
+    expect(screen.getByText('Unlimited members')).toBeInTheDocument()
     expect(screen.getByTestId('subscription-footer-links')).toHaveAttribute(
       'data-show-invoice-history',
       'false'
@@ -1203,14 +1213,9 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(document.body.textContent).toContain(
       'An active plan features everything in Pro, plus:'
     )
-    expect(screen.getByText('Invite members')).toBeInTheDocument()
-    expect(
-      screen.getByText('Members can run workflows concurrently')
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Shared credit pool for all members')
-    ).toBeInTheDocument()
-    expect(screen.getByText('Role-based permissions')).toBeInTheDocument()
+    for (const line of TEAM_PLAN_LINES) {
+      expect(screen.getByText(line)).toBeInTheDocument()
+    }
 
     await user.click(
       screen.getByRole('button', { name: 'Resume subscription' })
@@ -1616,7 +1621,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
     expect(screen.queryByText('USD / mo / member')).not.toBeInTheDocument()
     expect(screen.getByText('RTX 6000 Pro (96GB VRAM)')).toBeInTheDocument()
-    expect(screen.queryByText('Invite members')).not.toBeInTheDocument()
+    expect(screen.queryByText('Unlimited members')).not.toBeInTheDocument()
   })
 
   it('shows the Team plan identity when a personal workspace holds a Team subscription', () => {
@@ -1630,27 +1635,22 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.getByText('$665')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
     expect(screen.queryByText('USD / mo / member')).not.toBeInTheDocument()
-    expect(screen.getByText('Invite members')).toBeInTheDocument()
+    expect(screen.getByText('Unlimited members')).toBeInTheDocument()
     expect(
       screen.queryByText('RTX 6000 Pro (96GB VRAM)')
     ).not.toBeInTheDocument()
   })
 
-  it('lists the four team perks under the Pro-inclusive heading', () => {
+  it('lists the Team plan lines under the Pro-inclusive heading', () => {
     renderComponent()
 
     expect(
       screen.getByText(/Your plan includes everything in/)
     ).toBeInTheDocument()
     expect(screen.getByText('Pro')).toBeInTheDocument()
-    expect(screen.getByText('Invite members')).toBeInTheDocument()
-    expect(
-      screen.getByText('Members can run workflows concurrently')
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Shared credit pool for all members')
-    ).toBeInTheDocument()
-    expect(screen.getByText('Role-based permissions')).toBeInTheDocument()
+    for (const line of TEAM_PLAN_LINES) {
+      expect(screen.getByText(line)).toBeInTheDocument()
+    }
     expect(
       screen.queryByText('RTX 6000 Pro (96GB VRAM)')
     ).not.toBeInTheDocument()

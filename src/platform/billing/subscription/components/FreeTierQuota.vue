@@ -6,12 +6,15 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
+import { formatMaxRuntime } from '@/platform/billing/subscription/utils/planTerms'
+import { FREE_TIER_TERMS } from '@comfyorg/account-ui/billing/catalog'
 
 const DOT_COLORS = ['bg-destructive', 'bg-warning', 'bg-success']
 
 const { isFreeTier } = useBillingContext()
 const { showSubscriptionDialog } = useSubscriptionPaywall()
 const { t } = useI18n()
+const duration = formatMaxRuntime(FREE_TIER_TERMS.maxRuntimeMinutes, t)
 const { available, hasInvalidNodes, maxAvailable, quotaEnabled } =
   useFreeTierQuota()
 
@@ -61,8 +64,8 @@ const label = computed(() =>
         <span
           class="text-xs text-muted-foreground"
           data-testid="free-tier-max-duration"
-          :title="t('actionbar.freeTierMaxDurationHint')"
-          v-text="t('actionbar.freeTierMaxDuration')"
+          :title="t('actionbar.freeTierMaxDurationHint', { duration })"
+          v-text="t('actionbar.freeTierMaxDuration', { duration })"
         />
       </div>
     </div>

@@ -73,7 +73,7 @@ describe('teamCheckoutPlan', () => {
 
 describe('tierCheckoutPlan', () => {
   it.for([
-    ['CREATOR', { monthly: 35, yearly: 28 }, 7400],
+    ['CREATOR', { monthly: 35, yearly: 28 }, 8308],
     ['FOUNDERS_EDITION', { monthly: 0, yearly: 0 }, 0]
   ] as const)('reads %s from the shared catalog', ([tier, price, credits]) => {
     const quoted = previewOf({ new_plan: { ...previewOf().new_plan, tier } })

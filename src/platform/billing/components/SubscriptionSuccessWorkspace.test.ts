@@ -158,7 +158,7 @@ describe('SubscriptionSuccessWorkspace', () => {
     expect(screen.getByText('$336')).toBeTruthy()
     expect(screen.queryByText('$28')).toBeNull()
     expect(screen.getByText('subscription.usdPerYear')).toBeTruthy()
-    expect(screen.getByText(/88,800 subscription\.perYear/)).toBeTruthy()
+    expect(screen.getByText(/99,696 subscription\.perYear/)).toBeTruthy()
   })
 
   it('shows the monthly price and monthly credits for a monthly personal plan', () => {
@@ -173,7 +173,7 @@ describe('SubscriptionSuccessWorkspace', () => {
     })
     expect(screen.getByText('$35')).toBeTruthy()
     expect(screen.getByText('subscription.usdPerMonth')).toBeTruthy()
-    expect(screen.getByText(/7,400 subscription\.perMonth/)).toBeTruthy()
+    expect(screen.getByText(/8,308 subscription\.perMonth/)).toBeTruthy()
   })
 
   it('shows the annual total price and annual credit total for a yearly team plan', () => {

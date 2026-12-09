@@ -1213,7 +1213,7 @@ describe('errorMessageResolver', () => {
         catalogId: 'timeout',
         displayTitle: 'Generation timed out',
         displayMessage:
-          "This workflow reached your plan's maximum run time (10 min on Free, 1 hr on Pro, 30 min on all other plans). Try reducing image resolution, batch size, or workflow length and run again."
+          "This workflow reached your plan's maximum run time per job (10 min on Free, 30 min on Standard, 1 hr on Creator, 2 hr on Pro, 5 hr on Team). Try reducing image resolution, batch size, or workflow length and run again."
       }
     },
     {
@@ -1672,17 +1672,17 @@ describe('errorMessageResolver', () => {
     ).toMatchObject({
       catalogId: 'timeout',
       displayMessage:
-        "This workflow reached your plan's maximum run time (10 min on Free, 1 hr on Pro, 30 min on all other plans). Try reducing image resolution, batch size, or workflow length and run again.",
+        "This workflow reached your plan's maximum run time per job (10 min on Free, 30 min on Standard, 1 hr on Creator, 2 hr on Pro, 5 hr on Team). Try reducing image resolution, batch size, or workflow length and run again.",
       toastMessage:
-        "This workflow reached your plan's maximum run time (10 min on Free, 1 hr on Pro, 30 min on all other plans). Try reducing image resolution, batch size, or workflow length and run again."
+        "This workflow reached your plan's maximum run time per job (10 min on Free, 30 min on Standard, 1 hr on Creator, 2 hr on Pro, 5 hr on Team). Try reducing image resolution, batch size, or workflow length and run again."
     })
   })
 
-  it('follows the pricing-table durations when they change', () => {
-    const original = { ...enMessages.subscription.maxDuration }
+  it('formats the plan catalog runtimes with the duration copy', () => {
+    const original = { ...enMessages.subscription.duration }
     i18n.global.mergeLocaleMessage('en', {
       subscription: {
-        maxDuration: { free: '7 min', pro: '2 hr', standard: '45 min' }
+        duration: { minutes: '{count} minutes', hours: '{count} hours' }
       }
     })
     try {
@@ -1696,12 +1696,12 @@ describe('errorMessageResolver', () => {
       })
 
       expect(resolved.displayMessage).toContain(
-        '(7 min on Free, 2 hr on Pro, 45 min on all other plans)'
+        '(10 minutes on Free, 30 minutes on Standard, 1 hours on Creator, 2 hours on Pro, 5 hours on Team)'
       )
       expect(resolved.toastMessage).toBe(resolved.displayMessage)
     } finally {
       i18n.global.mergeLocaleMessage('en', {
-        subscription: { maxDuration: original }
+        subscription: { duration: original }
       })
     }
   })

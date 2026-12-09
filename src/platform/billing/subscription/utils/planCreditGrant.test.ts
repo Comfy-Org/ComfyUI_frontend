@@ -7,12 +7,12 @@ describe('getPlanCreditGrant', () => {
     {
       name: 'a monthly Pro plan',
       plan: { tier: 'PRO', duration: 'MONTHLY' },
-      grant: { credits: 21100, cycle: 'monthly' }
+      grant: { credits: 25320, cycle: 'monthly' }
     },
     {
       name: 'a yearly Creator plan',
       plan: { tier: 'CREATOR', duration: 'ANNUAL' },
-      grant: { credits: 88800, cycle: 'yearly' }
+      grant: { credits: 99696, cycle: 'yearly' }
     },
     {
       name: "a Founder's Edition plan with no duration",

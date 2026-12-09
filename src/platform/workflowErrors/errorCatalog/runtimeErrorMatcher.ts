@@ -33,6 +33,13 @@ import {
   WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID
 } from './catalogIds'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { t } from '@/i18n'
+import { formatMaxRuntime } from '@/platform/billing/subscription/utils/planTerms'
+import {
+  FREE_TIER_TERMS,
+  TEAM_TERMS,
+  TIER_CATALOG
+} from '@comfyorg/account-ui/billing/catalog'
 
 import type { CatalogParams } from './catalogI18n'
 
@@ -199,6 +206,16 @@ function catalogMatch(
   options: Omit<RuntimeCatalogMatch, 'catalogId'> = {}
 ): RuntimeCatalogMatch {
   return { catalogId, ...options }
+}
+
+function planRuntimeParams(): CatalogParams {
+  return {
+    free: formatMaxRuntime(FREE_TIER_TERMS.maxRuntimeMinutes, t),
+    standard: formatMaxRuntime(TIER_CATALOG.standard.maxRuntimeMinutes, t),
+    creator: formatMaxRuntime(TIER_CATALOG.creator.maxRuntimeMinutes, t),
+    pro: formatMaxRuntime(TIER_CATALOG.pro.maxRuntimeMinutes, t),
+    team: formatMaxRuntime(TEAM_TERMS.maxRuntimeMinutes, t)
+  }
 }
 
 function catalogMatchWithMessageFallback(
@@ -444,7 +461,8 @@ const RUNTIME_MATCH_RULES: RuntimeMatchRule[] = [
   },
   {
     matches: (_info, message) => TIMEOUT_MESSAGES.has(message),
-    resolve: () => catalogMatch(TIMEOUT_CATALOG_ID)
+    resolve: () =>
+      catalogMatch(TIMEOUT_CATALOG_ID, { params: planRuntimeParams() })
   },
   {
     matches: (_info, message) => GENERATION_STALLED_MESSAGES.has(message),

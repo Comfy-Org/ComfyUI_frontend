@@ -124,7 +124,7 @@ describe('RetentionOfferStep', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Keep your 21,100 monthly credits, custom LoRAs, and everything else in Pro.'
+        'Keep your 25,320 monthly credits, custom LoRAs, and everything else in Pro.'
       )
     ).toBeInTheDocument()
     expect(
@@ -141,12 +141,12 @@ describe('RetentionOfferStep', () => {
   })
 
   it('leaves custom LoRAs out for a plan without them', () => {
-    onPlan('STANDARD')
+    onPlan('FOUNDERS_EDITION')
     renderOffer({ unitAmount: 2000 })
 
     expect(
       screen.getByText(
-        'Keep your 4,200 monthly credits and everything else in Standard.'
+        "Keep your 5,461 monthly credits and everything else in Founder's Edition."
       )
     ).toBeInTheDocument()
   })

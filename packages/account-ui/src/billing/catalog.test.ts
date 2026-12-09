@@ -1,10 +1,109 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { CREDITS_PER_USD } from '@comfyorg/account-core/billing'
+
 import {
+  PLAN_CATALOG,
+  TEAM_TERMS,
+  TIER_CATALOG,
+  creditBonusPercent,
+  creditValueUsd,
   getStopDiscountedMonthlyUsd,
   mapApiTeamCreditStops,
   toCatalogTierKey
 } from './catalog'
+
+describe('TIER_CATALOG', () => {
+  it.for([
+    ['standard', 20, 16, 4220, 0, 2, 30, 383],
+    ['creator', 35, 28, 8308, 12.5, 5, 60, 754],
+    ['pro', 100, 80, 25320, 20, 10, 120, 2298]
+  ] as const)(
+    'carries the M1 terms for %s',
+    ([key, monthly, yearly, credits, bonus, parallel, runtime, videos]) => {
+      expect(TIER_CATALOG[key]).toMatchObject({
+        monthly,
+        yearly,
+        credits,
+        bonusPercent: bonus,
+        maxParallelJobs: parallel,
+        maxRuntimeMinutes: runtime,
+        loraUploads: true,
+        fastVideoEstimate: videos
+      })
+    }
+  )
+
+  it.for(Object.entries(TIER_CATALOG))(
+    'grants %s its price plus its bonus, in credits',
+    ([, tier]) => {
+      expect(tier.creditValueUsd).toBeCloseTo(
+        tier.monthly * (1 + tier.bonusPercent / 100),
+        6
+      )
+      expect(tier.credits).toBe(
+        Math.round(tier.creditValueUsd * CREDITS_PER_USD)
+      )
+      expect(creditBonusPercent(tier.monthly, tier.credits)).toBe(
+        tier.bonusPercent
+      )
+      expect(creditValueUsd(tier.monthly, tier.credits)).toBe(
+        tier.creditValueUsd
+      )
+    }
+  )
+})
+
+describe('TEAM_TERMS', () => {
+  it('shares 25 parallel jobs across the workspace, 5-hour jobs, no member cap', () => {
+    expect(TEAM_TERMS).toMatchObject({
+      maxParallelJobsPerWorkspace: 25,
+      maxRuntimeMinutes: 300,
+      loraUploads: true,
+      maxMembers: null
+    })
+  })
+
+  it.for([
+    [200, 10, 46_420],
+    [400, 12.5, 94_950],
+    [700, 15, 169_855],
+    [1_400, 17.5, 347_095],
+    [2_500, 20, 633_000]
+  ] as const)(
+    'grants the $%i stop a %f% bonus',
+    ([usd, bonusPercent, credits]) => {
+      const stop = TEAM_TERMS.creditStops.find((s) => s.usd === usd)
+      expect(stop).toMatchObject({ bonusPercent, credits })
+      expect(creditBonusPercent(usd, credits)).toBe(bonusPercent)
+      expect(stop?.creditValueUsd).toBe(creditValueUsd(usd, credits))
+      expect(credits).toBe(
+        Math.round(creditValueUsd(usd, credits) * CREDITS_PER_USD)
+      )
+    }
+  )
+})
+
+describe('catalog.json', () => {
+  it('serializes PLAN_CATALOG exactly', () => {
+    const json: unknown = JSON.parse(
+      readFileSync(resolve(__dirname, '../../catalog.json'), 'utf8')
+    )
+    expect(json).toEqual(PLAN_CATALOG)
+  })
+})
+
+describe('creditBonusPercent', () => {
+  it.for([
+    [35, 8308, 12.5],
+    [20, 4200, -0.5],
+    [0, 100, 0]
+  ] as const)('reads $%i for %i credits as %f%', ([usd, credits, expected]) => {
+    expect(creditBonusPercent(usd, credits)).toBe(expected)
+  })
+})
 
 describe('toCatalogTierKey', () => {
   it.for([

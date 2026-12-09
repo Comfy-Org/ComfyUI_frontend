@@ -519,7 +519,7 @@ describe('UnifiedPricingTable scheduled plan change', () => {
     renderComponent()
 
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByText(/Based on this template/)).toBeTruthy()
+    expect(screen.getByText(/based on this template/)).toBeTruthy()
   })
 
   it('suppresses a scheduled change on a cancelled subscription', () => {
@@ -537,7 +537,7 @@ describe('UnifiedPricingTable scheduled plan change', () => {
     renderComponent()
 
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.getByText(/Based on this template/)).toBeTruthy()
+    expect(screen.getByText(/based on this template/)).toBeTruthy()
   })
 })
 
@@ -747,7 +747,7 @@ describe('UnifiedPricingTable team plan CTA', () => {
 
     const { emitted } = renderComponent({ initialPlanMode: 'team' })
 
-    expect(screen.getByText('1,620,480')).toBeVisible()
+    expect(screen.getByText('1,620,480 credits')).toBeVisible()
     await user.click(
       screen.getByRole('button', { name: 'Subscribe to Team Yearly' })
     )
@@ -939,13 +939,16 @@ const TESTCLOUD_CATALOG_WITH_GRANTS: Plan[] = TESTCLOUD_CATALOG.map((plan) => ({
   credits: CATALOG_GRANTS[plan.slug]
 }))
 
+const creditCountLine = (amount: string) =>
+  new RegExp(`^${amount} credits( · [+][0-9.]+% bonus)?$`)
+
 const CATALOG_CARDS = [
   {
     source: 'the tier fallback',
     plans: TESTCLOUD_CATALOG,
     cycle: 'yearly',
-    credits: ['50,400', '88,800', '253,200'],
-    videos: ['4,560', '8,040', '22,980'],
+    credits: ['50,640', '99,696', '303,840'],
+    videos: ['4,596', '9,048', '27,576'],
     billed: ['$192 Billed yearly', '$336 Billed yearly', '$960 Billed yearly'],
     neverShown: ['23,887', '42,086', '120,000', '50,402', '88,801']
   },
@@ -953,8 +956,8 @@ const CATALOG_CARDS = [
     source: 'the tier fallback',
     plans: TESTCLOUD_CATALOG,
     cycle: 'monthly',
-    credits: ['4,200', '7,400', '21,100'],
-    videos: ['380', '670', '1,915'],
+    credits: ['4,220', '8,308', '25,320'],
+    videos: ['383', '754', '2,298'],
     billed: ['Billed monthly', 'Billed monthly', 'Billed monthly'],
     neverShown: ['1,991', '3,508', '10,000', '4,201', '7,402']
   },
@@ -963,18 +966,18 @@ const CATALOG_CARDS = [
     plans: TESTCLOUD_CATALOG_WITH_GRANTS,
     cycle: 'yearly',
     credits: ['60,000', '96,000', '240,000'],
-    videos: ['5,429', '8,692', '21,782'],
+    videos: ['5,445', '8,713', '21,782'],
     billed: ['$192 Billed yearly', '$336 Billed yearly', '$960 Billed yearly'],
-    neverShown: ['50,400', '88,800', '253,200', '23,887', '42,086', '120,000']
+    neverShown: ['50,640', '99,696', '303,840', '23,887', '42,086', '120,000']
   },
   {
     source: 'the catalog grant',
     plans: TESTCLOUD_CATALOG_WITH_GRANTS,
     cycle: 'monthly',
     credits: ['5,000', '8,000', '20,000'],
-    videos: ['452', '724', '1,815'],
+    videos: ['454', '726', '1,815'],
     billed: ['Billed monthly', 'Billed monthly', 'Billed monthly'],
-    neverShown: ['4,200', '7,400', '21,100', '1,991', '3,508', '10,000']
+    neverShown: ['4,220', '8,308', '25,320', '1,991', '3,508', '10,000']
   }
 ] as const
 
@@ -1018,28 +1021,63 @@ describe('UnifiedPricingTable credit allotment copy', () => {
       }
 
       for (const amount of credits)
-        expect(screen.getByText(amount)).toBeTruthy()
+        expect(screen.getByText(creditCountLine(amount))).toBeTruthy()
       for (const count of videos)
-        expect(screen.getByText(`Generates ~${count} 5s videos*`)).toBeTruthy()
+        expect(screen.getByText(`~${count} fast 5s videos*`)).toBeTruthy()
       expect(
         screen
           .getAllByText(/Billed (yearly|monthly)/)
           .map((el) => el.textContent.trim())
       ).toEqual([...billed])
       for (const amount of neverShown)
-        expect(screen.queryByText(amount)).toBeNull()
+        expect(screen.queryByText(creditCountLine(amount))).toBeNull()
     }
   )
+
+  it.for([
+    ['yearly', ['$240', '$472.50', '$1,440']],
+    ['monthly', ['$20', '$39.38', '$120']]
+  ] as const)(
+    'shows each %s grant in dollars with its credits and bonus beside it',
+    async ([cycle, dollars]) => {
+      const user = userEvent.setup()
+      renderWithCycleToggle()
+      if (cycle === 'monthly')
+        await user.click(screen.getByRole('button', { name: 'Monthly' }))
+
+      for (const amount of dollars)
+        expect(screen.getAllByText(amount).length).toBeGreaterThan(0)
+      expect(screen.getAllByText(/\+12\.5% bonus$/)).toHaveLength(1)
+      expect(screen.getAllByText(/\+20% bonus$/)).toHaveLength(1)
+    }
+  )
+
+  it('lists the catalog plan terms on each personal card', () => {
+    renderWithCycleToggle()
+
+    for (const line of [
+      'Unlimited slow runs on open-source models',
+      '30-minute max runtime per job',
+      '2 parallel generations',
+      'Upload your own LoRAs',
+      'Higher priority than Standard',
+      '1-hour max runtime per job',
+      '5 parallel generations',
+      '2-hour max runtime per job',
+      '10 parallel generations'
+    ])
+      expect(screen.getByText(line)).toBeTruthy()
+  })
 
   it('states the whole-year allotment for personal tiers on the yearly cycle', () => {
     renderWithCycleToggle()
 
-    expect(screen.getAllByText('credits per year')).toHaveLength(3)
-    expect(screen.queryAllByText('monthly credits')).toHaveLength(0)
-    expect(screen.getByText('50,400')).toBeTruthy()
-    expect(screen.getByText('253,200')).toBeTruthy()
-    expect(screen.queryByText('4,200')).toBeNull()
-    expect(screen.getByText('Generates ~4,560 5s videos*')).toBeTruthy()
+    expect(screen.getAllByText('in credits per year')).toHaveLength(3)
+    expect(screen.queryAllByText('in credits every month')).toHaveLength(0)
+    expect(screen.getByText(creditCountLine('50,640'))).toBeTruthy()
+    expect(screen.getByText(creditCountLine('303,840'))).toBeTruthy()
+    expect(screen.queryByText(creditCountLine('4,220'))).toBeNull()
+    expect(screen.getByText('~4,596 fast 5s videos*')).toBeTruthy()
   })
 
   it('keeps the monthly personal-tier allotment when Monthly is selected again', async () => {
@@ -1052,27 +1090,29 @@ describe('UnifiedPricingTable credit allotment copy', () => {
     await nextTick()
 
     expect(monthly).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getAllByText('monthly credits')).toHaveLength(3)
-    expect(screen.queryAllByText('credits per year')).toHaveLength(0)
-    expect(screen.getByText('4,200')).toBeTruthy()
-    expect(screen.getByText('21,100')).toBeTruthy()
-    expect(screen.getByText('Generates ~380 5s videos*')).toBeTruthy()
+    expect(screen.getAllByText('in credits every month')).toHaveLength(3)
+    expect(screen.queryAllByText('in credits per year')).toHaveLength(0)
+    expect(screen.getByText(creditCountLine('4,220'))).toBeTruthy()
+    expect(screen.getByText(creditCountLine('25,320'))).toBeTruthy()
+    expect(screen.getByText('~383 fast 5s videos*')).toBeTruthy()
   })
 
   it('scales the team allotment with the billing cycle', async () => {
     const user = userEvent.setup()
     renderWithCycleToggle({ initialPlanMode: 'team' })
 
-    expect(screen.getByText('credits per year')).toBeTruthy()
-    expect(screen.getByText('1,772,400')).toBeTruthy()
-    expect(screen.getByText('Generates ~160,860 5s videos*')).toBeTruthy()
+    expect(screen.getByText('in credits per year')).toBeTruthy()
+    expect(screen.getByText('$9,660')).toBeTruthy()
+    expect(screen.getByText('2,038,260 credits · +15% bonus')).toBeTruthy()
+    expect(screen.getByText('~184,989 fast 5s videos*')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Monthly' }))
     await nextTick()
 
-    expect(screen.getByText('monthly credits')).toBeTruthy()
-    expect(screen.getByText('147,700')).toBeTruthy()
-    expect(screen.getByText('Generates ~13,405 5s videos*')).toBeTruthy()
+    expect(screen.getByText('in credits every month')).toBeTruthy()
+    expect(screen.getByText('$805')).toBeTruthy()
+    expect(screen.getByText('169,855 credits · +15% bonus')).toBeTruthy()
+    expect(screen.getByText('~15,416 fast 5s videos*')).toBeTruthy()
   })
 })
 
@@ -1217,7 +1257,7 @@ describe('UnifiedPricingTable past-due notice', () => {
     renderComponent()
 
     expect(screen.queryByTestId('pricing-past-due-notice')).toBeNull()
-    expect(screen.getByText(/Based on this template/)).toBeTruthy()
+    expect(screen.getByText(/based on this template/)).toBeTruthy()
   })
 
   it('shows copy without an action to non-owners', () => {
