@@ -16,6 +16,7 @@ import type {
   ModelsService,
   NodeId,
   NodeOverlayService,
+  NodeStatusOverlay,
   PackId,
   QueueService,
   SettingsService,
@@ -104,6 +105,23 @@ export function createDefinitionsService(
   }
 }
 
+const STATUS_LEVELS: ReadonlySet<unknown> = new Set([
+  'info',
+  'warning',
+  'error'
+])
+
+function isNodeStatus(status: unknown): status is NodeStatusOverlay {
+  return (
+    typeof status === 'object' &&
+    status !== null &&
+    'text' in status &&
+    typeof status.text === 'string' &&
+    'level' in status &&
+    STATUS_LEVELS.has(status.level)
+  )
+}
+
 /** A pack's `ctx.nodes`: its status and progress go to the host's one store, and are cleared when the pack's signal aborts. */
 export function createNodeOverlayService(
   host: ExtApiHost,
@@ -138,6 +156,16 @@ export function createNodeOverlayService(
 
   return {
     setStatus(docUid, nodeId, status) {
+      if (status !== null && !isNodeStatus(status)) {
+        host.reportFailure(
+          packId,
+          'nodes.setStatus',
+          new TypeError(
+            'ctx.nodes.setStatus needs { level, text } with level info, warning or error, or null'
+          )
+        )
+        return
+      }
       backendFor(docUid, nodeId)?.setStatus(packId, nodeId, status)
     },
     setProgress(docUid, nodeId, fraction) {

@@ -73,4 +73,31 @@ describe('ctx.nodes on the host adapter', () => {
 
     expect(statusRows(node)).toEqual([])
   })
+
+  it.for([
+    { case: 'a status with no text', status: { level: 'warning' } },
+    { case: 'a bare string', status: 'Missing LoRA' },
+    { case: 'an unknown level', status: { level: 'fatal', text: 'Boom' } }
+  ])('refuses $case without throwing, and reports it', async ({ status }) => {
+    const node = new LGraphNode('Demo')
+    app.rootGraph.add(node)
+    const docUid = documentUidForGraphId(app.rootGraph.id)
+    const nodeId = getExtensionNodeId(app.rootGraph, node)
+    const host = createComfyExtApiHost()
+    const reportFailure = vi.spyOn(host, 'reportFailure')
+    const runtime = createExtensionRuntime(host)
+    onTestFinished(() => runtime.dispose())
+
+    const activation = await runtime.activatePack('status-pack', (ctx) => {
+      ctx.nodes.setStatus(docUid, nodeId, status as never)
+    })
+
+    expect(activation.ok).toBe(true)
+    expect(statusRows(node)).toEqual([])
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith(
+      'status-pack',
+      'nodes.setStatus',
+      expect.any(TypeError)
+    )
+  })
 })
