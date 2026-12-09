@@ -54,11 +54,6 @@
       "count": 1
     }
   },
-  "browser_tests/tests/vueNodes/layout/ecsGeometryInteractions.spec.ts": {
-    "no-restricted-properties": {
-      "count": 1
-    }
-  },
   "packages/api-client/src/ComfyApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 14
