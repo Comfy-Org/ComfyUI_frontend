@@ -90,5 +90,11 @@ export function createRafCoalescer<T>(
     batch.cancel()
   }
 
-  return { push, cancel, isScheduled: batch.isScheduled }
+  /** Applies a pending value now instead of on the next frame. */
+  const flush = () => {
+    batch.cancel()
+    applyPending()
+  }
+
+  return { push, cancel, flush, isScheduled: batch.isScheduled }
 }

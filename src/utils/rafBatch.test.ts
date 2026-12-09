@@ -31,6 +31,18 @@ describe('createRafCoalescer', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
+  it('applies a pending value on flush and not again on the next frame', () => {
+    const apply = vi.fn()
+    const coalescer = createRafCoalescer<number>(apply)
+
+    coalescer.push(1)
+    coalescer.flush()
+    coalescer.flush()
+    vi.advanceTimersToNextFrame()
+
+    expect(apply).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
   it('reports scheduled state correctly', () => {
     const coalescer = createRafCoalescer<number>(vi.fn())
 
