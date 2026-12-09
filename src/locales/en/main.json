@@ -4474,6 +4474,11 @@
     "newProject": "New project",
     "defaultName": "Project",
     "defaultBadge": "Default",
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
+    },
     "list": {
       "name": "Name",
       "created": "Created",

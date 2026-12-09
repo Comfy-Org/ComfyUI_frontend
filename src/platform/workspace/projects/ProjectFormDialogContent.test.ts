@@ -1,6 +1,6 @@
 import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -116,6 +116,34 @@ describe('ProjectFormDialogContent create', () => {
     await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
 
     expect(create).toBeEnabled()
+  })
+
+  it('shows the assets visibility notice under Members without a dismiss button in create mode', () => {
+    renderForm()
+
+    const notice = screen.getByRole('note')
+    expect(notice).toHaveTextContent('projects.assetsVisibilityNotice')
+    expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
+
+    const membersLabel = screen.getByText('projects.form.members')
+    const inviteInput = screen.getByRole('combobox', {
+      name: 'projects.members.searchLabel'
+    })
+    expect(
+      membersLabel.compareDocumentPosition(notice) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      notice.compareDocumentPosition(inviteInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
+  it('hides the assets visibility notice when projects are unavailable', () => {
+    useProjectsStore().available = false
+    renderForm()
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
   it('creates with the typed name, a picked member and own machines only', async () => {
@@ -656,5 +684,11 @@ describe('ProjectFormDialogContent edit', () => {
     expect(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
     ).toBeEnabled()
+  })
+
+  it('does not show the assets visibility notice in edit mode', () => {
+    renderForm({ project: projectAsOwner })
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 })
