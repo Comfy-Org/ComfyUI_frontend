@@ -3,7 +3,6 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { registerLinkRule, restoringLinks } from './linkQuestion'
-import type { NodeLinkEnd } from './linkQuestion'
 
 function linkedPair() {
   const graph = new LGraph()
@@ -16,9 +15,9 @@ function linkedPair() {
   return { graph, from, to }
 }
 
-function refuseAll(asked: (readonly [NodeLinkEnd, NodeLinkEnd])[]) {
+function refuseAll(asked: unknown[][]) {
   const dispose = registerLinkRule((output, input) => {
-    asked.push([output, input])
+    asked.push([output.node, output.index, input.node, input.index])
     return false
   })
   onTestFinished(dispose)
@@ -28,19 +27,12 @@ function refuseAll(asked: (readonly [NodeLinkEnd, NodeLinkEnd])[]) {
 describe('a link rule', () => {
   it('refuses a link between two node slots until it is disposed', () => {
     const { graph, from, to } = linkedPair()
-    const asked: (readonly [NodeLinkEnd, NodeLinkEnd])[] = []
+    const asked: unknown[][] = []
     const dispose = refuseAll(asked)
 
     expect(from.connect(0, to, 0)).toBeNull()
     expect(graph.links.size).toBe(0)
-    expect(
-      asked.map(([output, input]) => [
-        output.node,
-        output.index,
-        input.node,
-        input.index
-      ])
-    ).toEqual([[from, 0, to, 0]])
+    expect(asked).toEqual([[from, 0, to, 0]])
 
     dispose()
 
@@ -51,7 +43,7 @@ describe('a link rule', () => {
 
   it('is not asked while links are restored', () => {
     const { graph, from, to } = linkedPair()
-    const asked: (readonly [NodeLinkEnd, NodeLinkEnd])[] = []
+    const asked: unknown[][] = []
     refuseAll(asked)
 
     restoringLinks(() => from.connect(0, to, 0))

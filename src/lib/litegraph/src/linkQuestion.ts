@@ -19,13 +19,13 @@ export type LinkQuestion = (
 ) => boolean
 
 /** One end of a link between two node slots. */
-export interface NodeLinkEnd extends LinkEnd {
+interface NodeLinkEnd extends LinkEnd {
   readonly node: LGraphNode
   readonly index: number
 }
 
 /** Answers, changing nothing, whether `output` may link to `input`; `false` refuses. */
-export type LinkRule = (output: NodeLinkEnd, input: NodeLinkEnd) => boolean
+type LinkRule = (output: NodeLinkEnd, input: NodeLinkEnd) => boolean
 
 interface SlotLike {
   readonly type: ISlotType

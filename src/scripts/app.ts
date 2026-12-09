@@ -1994,7 +1994,7 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean
   ) {
-    const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
+    const fileName = file.name.replace(/\.\w+$/, '')
     let { workflow, prompt } = workflowData ?? {}
     const { parameters, templates } = workflowData ?? {}
 
@@ -2049,8 +2049,6 @@ export class ComfyApp implements IComfyApp {
       })
     }
 
-    // Check workflow first - it should take priority over parameters
-    // when both are present (e.g., in ComfyUI-generated PNGs)
     if (workflow) {
       try {
         const workflowObj: unknown =
@@ -2058,7 +2056,6 @@ export class ComfyApp implements IComfyApp {
             ? parseJsonWithNonFinite(workflow)
             : workflow
 
-        // Only load workflow if parsing succeeded AND validation passed
         if (
           workflowObj &&
           typeof workflowObj === 'object' &&
@@ -2084,7 +2081,6 @@ export class ComfyApp implements IComfyApp {
         }
       } catch (err) {
         console.error('Failed to parse workflow:', err)
-        // Fall through to check parameters as fallback
       }
     }
 
@@ -2114,10 +2110,8 @@ export class ComfyApp implements IComfyApp {
       } catch (err) {
         console.error('Failed to parse prompt:', err)
       }
-      // Fall through to parameters as a last resort
     }
 
-    // Use parameters strictly as the final fallback
     if (parameters && typeof parameters === 'string') {
       return await this.enqueueImport(async () => {
         const lifecycle = { started: false }

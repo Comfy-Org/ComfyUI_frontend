@@ -47,24 +47,17 @@ export function createWorkflowImporters(): WorkflowImporters {
       }
     },
 
-    importUnreadFile(file) {
-      return importFile(registrations, file)
+    async importUnreadFile(file) {
+      let bytes: Promise<Uint8Array> | undefined
+      const read = () =>
+        (bytes ??= file.arrayBuffer().then((buffer) => new Uint8Array(buffer)))
+      for (const registration of Array.from(registrations)) {
+        const result = await offer(registration, file, read)
+        if (result) return result
+      }
+      return undefined
     }
   }
-}
-
-async function importFile(
-  registrations: ReadonlySet<Registration>,
-  file: File
-): Promise<WorkflowImportResult | undefined> {
-  let bytes: Promise<Uint8Array> | undefined
-  const read = () =>
-    (bytes ??= file.arrayBuffer().then((buffer) => new Uint8Array(buffer)))
-  for (const registration of Array.from(registrations)) {
-    const result = await offer(registration, file, read)
-    if (result) return result
-  }
-  return undefined
 }
 
 async function offer(

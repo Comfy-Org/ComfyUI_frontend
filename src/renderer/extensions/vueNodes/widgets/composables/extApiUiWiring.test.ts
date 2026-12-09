@@ -531,7 +531,6 @@ describe('extApi UI consumer wiring', () => {
     expect(output['1']?.inputs.text).toBe('hello golden hour [ok]')
     expect(output['2']).toBeUndefined()
 
-    // Register an aborting transform and verify graphToPrompt rejects cleanly
     await runtime.activatePack('abort-pack', (ctx) => {
       ctx.queue.registerPromptTransform({
         id: 'block-empty',
