@@ -629,7 +629,12 @@ describe('useFeatureFlags', () => {
     it.for([
       ['stable cohort without the flag', undefined, false],
       ['beta cohort with the flag', true, true],
-      ['beta cohort after the kill switch', false, false]
+      ['beta cohort after the kill switch', false, false],
+      ['malformed string "false"', 'false', false],
+      ['malformed string "true"', 'true', false],
+      ['malformed number 1', 1, false],
+      ['malformed object', {}, false],
+      ['malformed null', null, false]
     ] as const)(
       'maps the %s response to the expected state',
       ([, servedValue, expected]) => {
@@ -643,6 +648,31 @@ describe('useFeatureFlags', () => {
         expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
       }
     )
+
+    it.for([
+      ['valid boolean true', 'true', false, true],
+      ['malformed string "true"', '"true"', true, false],
+      ['malformed number 1', '1', true, false]
+    ] as const)(
+      'handles dev override (%s) strictly',
+      ([, rawOverride, servedValue, expected]) => {
+        localStorage.setItem('ff:assets', rawOverride)
+        vi.mocked(api.getServerFeature).mockImplementation(
+          (path, defaultValue) =>
+            path === 'assets' ? servedValue : defaultValue
+        )
+
+        expect(useFeatureFlags().flags.assetsEnabled).toBe(expected)
+      }
+    )
+
+    it('stays off when the server feature lookup throws', () => {
+      vi.mocked(api.getServerFeature).mockImplementation(() => {
+        throw new Error('socket not ready')
+      })
+
+      expect(useFeatureFlags().flags.assetsEnabled).toBe(false)
+    })
   })
 
   describe('partnerNodeGovernanceEnabled', () => {
