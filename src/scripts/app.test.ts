@@ -7634,6 +7634,54 @@ describe('ComfyApp', () => {
   })
 
   describe('socket handlers', () => {
+    it('names the running node in a socket event that follows its progress_state in the same frame', () => {
+      const graphId = '11111111-1111-4111-8111-111111111111'
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/running.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      workflow.changeTracker.activeState = {
+        ...createWorkflowGraphData(),
+        id: graphId
+      }
+      useWorkflowStore().activeWorkflow = workflow
+      const executionStore = useExecutionStore()
+      executionStore.bindExecutionEvents()
+      onTestFinished(() => executionStore.unbindExecutionEvents())
+      const runningNode = (nodeId: string) => ({
+        [nodeId]: {
+          value: 0,
+          max: 1,
+          state: 'running' as const,
+          node_id: nodeId,
+          prompt_id: 'job-1',
+          display_node_id: nodeId
+        }
+      })
+      const runningWhenPackEventArrived: (string | number | null)[] = []
+      const socket: EventTarget = api
+      const onPackEvent = () =>
+        runningWhenPackEventArrived.push(app.runningNodeId)
+      socket.addEventListener('pack_preview', onPackEvent)
+      onTestFinished(() =>
+        socket.removeEventListener('pack_preview', onPackEvent)
+      )
+
+      for (const nodeId of ['1', '2']) {
+        api.dispatchCustomEvent('progress_state', {
+          prompt_id: 'job-1',
+          workflow_id: graphId,
+          nodes: runningNode(nodeId)
+        })
+        socket.dispatchEvent(new CustomEvent('pack_preview'))
+      }
+
+      expect(runningWhenPackEventArrived).toEqual(['1', '2'])
+    })
+
     it('keeps a model download that arrives as the socket starts', async () => {
       vi.spyOn(api, 'init').mockImplementation(async () => {
         api.dispatchCustomEvent('model_download', {
