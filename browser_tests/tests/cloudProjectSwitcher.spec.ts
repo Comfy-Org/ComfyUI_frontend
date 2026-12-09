@@ -216,7 +216,7 @@ function listUserdataFiles(
     .map(([filePath, content]) => ({
       path: filePath.slice(prefix.length),
       size: content.length,
-      modified: 1_700_000_000_000
+      modified: 1_700_000_000
     }))
 }
 
@@ -244,7 +244,7 @@ function writeUserdataFile(
   return jsonRoute({
     path: filePath.replace(/^workflows\//, ''),
     size: body.length,
-    modified: Date.now()
+    modified: Math.floor(Date.now() / 1000)
   })
 }
 
@@ -462,6 +462,110 @@ test.describe(
       await expect(
         page.getByRole('tab', { name: /Unsaved Workflow/, selected: true })
       ).toBeVisible()
+    })
+
+    test('preserves edits in an unloaded background tab across reload and project switch A -> B -> A', async ({
+      page
+    }) => {
+      await mockWorkspaceUserdata(page)
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+      await openSavedWorkflowFromSidebar(page, 'default-flow')
+      await page.evaluate(() => {
+        const win = window as unknown as {
+          app: {
+            graph: {
+              groups: Array<{
+                id: number
+                title: string
+                bounding: [number, number, number, number]
+                color: string
+                font_size: number
+                flags: Record<string, unknown>
+                serialize: () => Record<string, unknown>
+              }>
+            }
+          }
+        }
+        document.dispatchEvent(
+          new CustomEvent('litegraph:canvas', {
+            detail: { subType: 'before-change' }
+          })
+        )
+        const group = {
+          id: 1,
+          title: 'Preserved background group',
+          bounding: [10, 10, 200, 100] as [number, number, number, number],
+          color: '#3f789e',
+          font_size: 24,
+          flags: {},
+          serialize() {
+            return {
+              id: this.id,
+              title: this.title,
+              bounding: this.bounding,
+              color: this.color,
+              font_size: this.font_size,
+              flags: this.flags
+            }
+          }
+        }
+        win.app.graph.groups.push(group)
+        document.dispatchEvent(
+          new CustomEvent('litegraph:canvas', {
+            detail: { subType: 'after-change' }
+          })
+        )
+      })
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            Object.entries(localStorage).some(
+              ([key, value]) =>
+                key.startsWith('Comfy.Workflow.Draft.v2:') &&
+                value.includes('Preserved background group')
+            )
+          )
+        )
+        .toBe(true)
+
+      await openSavedWorkflowFromSidebar(page, 'studio-flow')
+      await page.reload()
+      await waitForCloudApp(page)
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toBeVisible()
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Studio'
+      )
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: /^Project/ }).click()
+      await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
+        'Project'
+      )
+
+      await page.getByRole('tab', { name: 'default-flow' }).click()
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const win = window as unknown as {
+              app: { graph: { groups: Array<{ title?: string }> } }
+            }
+            return win.app.graph.groups[0]?.title
+          })
+        )
+        .toBe('Preserved background group')
     })
   }
 )

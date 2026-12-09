@@ -381,11 +381,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
     if (rootGraphId) useWidgetHistoryStore().clearWorkflow(rootGraphId)
   }
 
-  const closeWorkflow = async (workflow: ComfyWorkflow) => {
+  const closeWorkflow = async (
+    workflow: ComfyWorkflow,
+    options: { keepDraft?: boolean } = {}
+  ) => {
     openWorkflowPaths.value = openWorkflowPaths.value.filter(
       (path) => path !== workflow.path
     )
-    useWorkflowDraftStoreV2().removeDraft(workflow.path)
+    if (!options.keepDraft) {
+      useWorkflowDraftStoreV2().removeDraft(workflow.path)
+    }
     if (workflow.isTemporary) {
       forgetNodeHistories(workflow)
       clearThumbnail(workflow.key)

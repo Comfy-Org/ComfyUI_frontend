@@ -39,6 +39,7 @@ const PROMPT_KEYS = {
 export interface UnsavedWorkPrompt {
   reload?: boolean
   project?: boolean
+  onDiscard?: (workflows: ComfyWorkflow[]) => void
 }
 
 function promptKind({ reload, project }: UnsavedWorkPrompt) {
@@ -102,7 +103,10 @@ async function askThenSave(
     confirmLabel: t(keys.confirm)
   })
   if (confirmed === null) return false
-  if (!confirmed) return true
+  if (!confirmed) {
+    prompt.onDiscard?.(workflows)
+    return true
+  }
   const workflowService = useWorkflowService()
   const save = useErrorHandling().wrapWithErrorHandlingAsync(
     (workflow: ComfyWorkflow) => workflowService.saveWorkflow(workflow)

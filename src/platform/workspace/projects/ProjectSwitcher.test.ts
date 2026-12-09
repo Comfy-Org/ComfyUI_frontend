@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -77,6 +78,30 @@ describe('ProjectSwitcher', () => {
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     await waitFor(() => {
       expect(trigger).toHaveTextContent('Studio')
+    })
+  })
+
+  it('catches switch errors and surfaces them through the error toast', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const toastError = vi.spyOn(useToast(), 'error')
+
+    await useProjectsStore().load()
+    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockRejectedValueOnce(
+      new Error('Switch failed')
+    )
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    const trigger = await screen.findByTestId('project-switcher-trigger')
+    await user.click(trigger)
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ })
+    )
+
+    await waitFor(() => {
+      expect(toastError).toHaveBeenCalledWith(expect.any(String), {
+        description: 'Switch failed'
+      })
     })
   })
 })

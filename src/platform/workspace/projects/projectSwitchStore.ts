@@ -48,14 +48,21 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     return !workflow.isTemporary || draftStore.getDraft(workflow.path) !== null
   }
 
-  function currentTabStrip(): TabStrip {
-    const paths = workflowStore.openWorkflows
-      .filter(isPersistableTab)
-      .map(({ path }) => path)
-    const active = workflowStore.activeWorkflow
+  function buildTabStrip(
+    workflows: readonly ComfyWorkflow[],
+    active: ComfyWorkflow | null
+  ): TabStrip {
+    const paths = workflows.filter(isPersistableTab).map(({ path }) => path)
     const activePath =
       active && isPersistableTab(active) ? active.path : undefined
     return { paths, activePath }
+  }
+
+  function currentTabStrip(): TabStrip {
+    return buildTabStrip(
+      workflowStore.openWorkflows,
+      workflowStore.activeWorkflow
+    )
   }
 
   function persistTabStrip({ paths, activePath }: TabStrip): void {
@@ -89,12 +96,18 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     return holding && holding !== before && holding.isTemporary ? holding : null
   }
 
-  async function closeTabs(workflows: ComfyWorkflow[]): Promise<void> {
+  async function closeTabs(
+    workflows: ComfyWorkflow[],
+    options: { keepDraft?: boolean } = {}
+  ): Promise<void> {
     const open = workflows.filter(
       (workflow) =>
         workflowStore.isOpen(workflow) && !workflowStore.isActive(workflow)
     )
-    await workflowService.closeWorkflows(open, { warnIfUnsaved: false })
+    await workflowService.closeWorkflows(open, {
+      warnIfUnsaved: false,
+      keepDraft: options.keepDraft
+    })
   }
 
   async function openTabStrip(
@@ -125,11 +138,27 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     return true
   }
 
+  async function closeLeavingTabs(
+    leaving: ComfyWorkflow[],
+    holding: ComfyWorkflow
+  ): Promise<boolean> {
+    await closeTabs(leaving, { keepDraft: true })
+    const stillOpen = leaving.filter((workflow) =>
+      workflowStore.isOpen(workflow)
+    )
+    if (stillOpen.length === 0) return true
+    if (await workflowService.openWorkflow(stillOpen[0])) {
+      await closeTabs([holding])
+    }
+    return false
+  }
+
   async function swapProjectTabs(
     fromId: string,
     toId: string,
     leaving: ComfyWorkflow[],
-    leavingStrip: TabStrip
+    leavingActive: ComfyWorkflow | null,
+    discardedPaths: ReadonlySet<string>
   ): Promise<boolean> {
     const canvas = currentCanvas()
     const previousReadOnly = canvas?.read_only
@@ -137,10 +166,11 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     setProjectSwitching(true)
     try {
       const holding = await holdBlankTab()
-      if (!holding) return false
+      if (!holding || !(await closeLeavingTabs(leaving, holding))) return false
+      for (const path of discardedPaths) draftStore.removeDraft(path)
+      const leavingStrip = buildTabStrip(leaving, leavingActive)
       tabStrips.set(fromId, leavingStrip)
       persistTabStrip(leavingStrip)
-      await closeTabs(leaving)
       projectsStore.select(toId)
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
@@ -166,15 +196,20 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     if (!from || !to || from.id === to.id) return false
     isSwitching.value = true
     try {
+      const discardedPaths = new Set<string>()
       const proceed = await confirmUnsavedWorkBeforeSwitch(projectLabel(to), {
-        project: true
+        project: true,
+        onDiscard: (workflows) => {
+          for (const { path } of workflows) discardedPaths.add(path)
+        }
       })
       if (!proceed) return false
       return await swapProjectTabs(
         from.id,
         to.id,
         [...workflowStore.openWorkflows],
-        currentTabStrip()
+        workflowStore.activeWorkflow,
+        discardedPaths
       )
     } finally {
       isSwitching.value = false

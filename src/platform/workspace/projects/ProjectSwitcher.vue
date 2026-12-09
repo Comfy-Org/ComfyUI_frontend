@@ -58,6 +58,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
@@ -73,6 +74,7 @@ const projectsStore = useProjectsStore()
 const projectSwitch = useProjectSwitchStore()
 const workflowStore = useWorkflowStore()
 const { showCreateProjectDialog } = useProjectDialogs()
+const { wrapWithErrorHandlingAsync } = useErrorHandling()
 
 const isOpen = ref(false)
 const menu = useTemplateRef('menu')
@@ -88,9 +90,9 @@ function focusSearch(event: Event) {
   menu.value?.focusSearch()
 }
 
-async function choose(projectId: string) {
-  await projectSwitch.switchTo(projectId)
-}
+const choose = wrapWithErrorHandlingAsync((projectId: string) =>
+  projectSwitch.switchTo(projectId)
+)
 
 function create() {
   void showCreateProjectDialog()

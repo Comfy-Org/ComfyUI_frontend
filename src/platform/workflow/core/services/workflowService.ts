@@ -1012,6 +1012,7 @@ export const useWorkflowService = () => {
     options: {
       warnIfUnsaved: boolean
       hint?: string
+      keepDraft?: boolean
       onReplacementOpened?: (workflow: ComfyWorkflow) => void
     } = {
       warnIfUnsaved: true
@@ -1109,9 +1110,10 @@ export const useWorkflowService = () => {
         if (!(await loadDefaultAsReplacement())) return false
       }
 
-      await workflowStore.closeWorkflow(workflow)
-      // Only after the close is real: a still-open tab keeps its draft.
-      workflowDraftStore.removeDraft(closingPath)
+      await (options.keepDraft
+        ? workflowStore.closeWorkflow(workflow, { keepDraft: true })
+        : workflowStore.closeWorkflow(workflow))
+      if (!options.keepDraft) workflowDraftStore.removeDraft(closingPath)
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
     } finally {
@@ -1464,7 +1466,12 @@ export const useWorkflowService = () => {
     {
       initiator,
       ...options
-    }: { warnIfUnsaved: boolean; hint?: string; initiator?: 'user' }
+    }: {
+      warnIfUnsaved: boolean
+      hint?: string
+      initiator?: 'user'
+      keepDraft?: boolean
+    }
   ): Promise<void> => {
     const opened: { replacement?: ComfyWorkflow } = {}
     const onReplacementOpened = (replacement: ComfyWorkflow) => {

@@ -231,18 +231,54 @@ describe('useProjectSwitchStore', () => {
     expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
   })
 
-  it('discards unsaved edits and switches on Switch without saving', async () => {
+  it('discards unsaved edits and removes discarded drafts on Switch without saving', async () => {
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(false)
     const projectSwitch = await loadedSwitch()
+    useWorkflowDraftStoreV2().saveDraft(
+      'workflows/b.json',
+      JSON.stringify({ id: 'discard-me', nodes: [] }),
+      { name: 'b.json', isTemporary: false }
+    )
+    useWorkflowDraftStoreV2().saveDraft(
+      'workflows/a.json',
+      JSON.stringify({ id: 'keep-me', nodes: [] }),
+      { name: 'a.json', isTemporary: false }
+    )
     tabs.modified.add('workflows/b.json')
     showTabs()
 
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
 
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
+    expect(useWorkflowService().closeWorkflows).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ warnIfUnsaved: false, keepDraft: true })
+    )
     expect(tabs.closedIn.get('workflows/b.json')).toBe('proj-default')
     expect(tabs.modified.has('workflows/b.json')).toBe(false)
     expect(useProjectsStore().selectedProject?.id).toBe('proj-studio')
+
+    setSelectedProjectId(undefined)
+    expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')).toBeNull()
+    expect(
+      useWorkflowDraftStoreV2().getDraft('workflows/a.json')
+    ).not.toBeNull()
+  })
+
+  it('aborts the switch and stays in the source project if closeWorkflows leaves a tab open', async () => {
+    const projectSwitch = await loadedSwitch()
+    vi.mocked(useWorkflowService().closeWorkflows).mockImplementationOnce(
+      async (workflows) => {
+        if (workflows.length > 0) close(workflows[0].path)
+        showTabs()
+      }
+    )
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
+
+    expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
+    expect(tabs.open).toEqual(['workflows/b.json'])
+    expect(tabs.active).toBe('workflows/b.json')
   })
 
   it('stays in the project and changes nothing when the user closes the dialog with X', async () => {
