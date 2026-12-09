@@ -13,6 +13,7 @@ import {
   createCommandsService,
   createDefinitionsService,
   createModelsService,
+  createNodeOverlayService,
   createQueueService,
   createSettingsService,
   createStorageService,
@@ -182,7 +183,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     }
 
     const { signal } = controller
-    const overlays = registries.createOverlayService(branded, signal)
+    const overlays = createNodeOverlayService(host, branded, signal)
     packOverlaysMap.set(branded, overlays)
     const ctx: ComfyExtensionContext = {
       apiVersion: API_VERSION,
@@ -250,7 +251,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     docUid: DocumentUid,
     signal: AbortSignal
   ): PromptTransformContext {
-    const packOverlays = registries.createOverlayService(packId, signal)
+    const packOverlays = createNodeOverlayService(host, packId, signal)
     const present = makeEphemeralWriter(packId, docUid, packOverlays)
     return {
       assets: host.assets ?? {

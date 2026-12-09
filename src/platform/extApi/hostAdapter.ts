@@ -39,6 +39,7 @@ import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+import { setNodeProgress, setNodeStatus } from '@/systems/nodeStatus'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId
@@ -654,6 +655,16 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
       if (!canvas || !found) return false
       canvas.centerOnNode(found.node)
       return true
+    },
+
+    setStatus(packId, nodeId, status) {
+      const found = findNodeInRoot(rootGraph, nodeId)
+      if (found) setNodeStatus(found.node, packId, status)
+    },
+
+    setProgress(packId, nodeId, fraction) {
+      const found = findNodeInRoot(rootGraph, nodeId)
+      if (found) setNodeProgress(found.node, packId, fraction)
     },
 
     snapshot() {

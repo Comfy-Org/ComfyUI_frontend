@@ -4,11 +4,7 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { PromptBuildHooks } from '@/utils/executionUtil'
 
 import { getExtensionNodeId, peekExtensionNodeId } from './nodeIdentity'
-import type {
-  NodeOverlaySnapshot,
-  RegisteredWidgetType,
-  ResolvedMenuAction
-} from './registries'
+import type { RegisteredWidgetType, ResolvedMenuAction } from './registries'
 import type { ExtensionRuntime } from './runtime'
 import { slotRefFromSlot } from './slotRef'
 import type {
@@ -36,14 +32,10 @@ import type {
 
 let activeRuntime: ExtensionRuntime | undefined
 let detachRegistry: (() => void) | undefined
-let detachOverlay: (() => void) | undefined
 let detachPresentation: (() => void) | undefined
 
 /** Reactive version counter incremented when extension providers change. */
 export const extRegistryVersion = ref(0)
-
-/** Reactive version counter incremented when node status or progress overlays change. */
-export const extOverlayVersion = ref(0)
 
 /** Reactive version counter incremented when declarative presentation or badge tray changes. */
 export const extPresentationVersion = ref(0)
@@ -58,25 +50,19 @@ export function setActiveExtensionRuntime(
   runtime: ExtensionRuntime | undefined
 ): void {
   detachRegistry?.()
-  detachOverlay?.()
   detachPresentation?.()
   detachRegistry = undefined
-  detachOverlay = undefined
   detachPresentation = undefined
   activeRuntime = runtime
   if (runtime) {
     detachRegistry = runtime.registries.onRegistryChange(() => {
       extRegistryVersion.value += 1
     })
-    detachOverlay = runtime.registries.onOverlayChange(() => {
-      extOverlayVersion.value += 1
-    })
     detachPresentation = runtime.presentation.onChange(() => {
       extPresentationVersion.value += 1
     })
   }
   extRegistryVersion.value += 1
-  extOverlayVersion.value += 1
   extPresentationVersion.value += 1
 }
 
@@ -136,20 +122,6 @@ export function getExtCustomTypeColor(slotType: string): string | undefined {
 export function listExtCustomTypeColors(): Readonly<Record<string, string>> {
   void extRegistryVersion.value
   return activeRuntime?.registries.listCustomTypeColors() ?? {}
-}
-
-export function getExtNodeOverlayForNode(
-  graph: LGraph,
-  node: LGraphNode
-): NodeOverlaySnapshot | undefined {
-  void extOverlayVersion.value
-  if (!activeRuntime) return undefined
-  const extNodeId = peekExtensionNodeId(graph, node)
-  if (!extNodeId) return undefined
-  return activeRuntime.registries.getNodeOverlay(
-    documentUidForGraphId(graph.rootGraph.id),
-    extNodeId
-  )
 }
 
 export function evaluateExtNodePresentationForNode(

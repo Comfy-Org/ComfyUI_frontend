@@ -20,6 +20,7 @@ import type {
   CompletionItem,
   DocumentUid,
   NodeId,
+  NodeOverlayService,
   PackId
 } from '@/platform/extApi/types'
 
@@ -145,14 +146,17 @@ function selectedNodeTarget():
   return { docUid: doc.info.uid, nodeId: firstNodeId }
 }
 
-const overlayController = new AbortController()
-onBeforeUnmount(() => overlayController.abort())
+const DEV_PACK_ID = 'simulacra/devtools'
+let devOverlays: NodeOverlayService | undefined
+onBeforeUnmount(() => getSharedExtensionRuntime().deactivatePack(DEV_PACK_ID))
 
-function getDevOverlayService() {
-  return getSharedExtensionRuntime().registries.createOverlayService(
-    'simulacra/devtools' as PackId,
-    overlayController.signal
-  )
+async function getDevOverlayService(): Promise<NodeOverlayService | undefined> {
+  if (!devOverlays) {
+    await getSharedExtensionRuntime().activatePack(DEV_PACK_ID, (ctx) => {
+      devOverlays = ctx.nodes
+    })
+  }
+  return devOverlays
 }
 
 function runFluentEditProbe(): void {
@@ -171,18 +175,18 @@ function runFluentEditProbe(): void {
   probeSummary.value = JSON.stringify(result, null, 2)
 }
 
-function pulseSelectedOverlay(): void {
+async function pulseSelectedOverlay(): Promise<void> {
   const target = selectedNodeTarget()
   if (!target) {
     probeSummary.value = S.noSelection
     return
   }
-  const overlays = getDevOverlayService()
-  overlays.setStatus(target.docUid, target.nodeId, {
+  const overlays = await getDevOverlayService()
+  overlays?.setStatus(target.docUid, target.nodeId, {
     level: 'warning',
     text: 'Simulacrum overlay (75%)'
   })
-  overlays.setProgress(target.docUid, target.nodeId, 0.75)
+  overlays?.setProgress(target.docUid, target.nodeId, 0.75)
   probeSummary.value = `Applied status + 75% progress to node ${target.nodeId}`
 }
 
@@ -237,7 +241,7 @@ function pulseBadgeTrayProbe(): void {
   probeSummary.value = JSON.stringify(badges, null, 2)
 }
 
-function clearSelectedOverlay(): void {
+async function clearSelectedOverlay(): Promise<void> {
   const target = selectedNodeTarget()
   if (!target) {
     probeSummary.value = S.noSelection
@@ -246,9 +250,9 @@ function clearSelectedOverlay(): void {
   const runtime = getSharedExtensionRuntime()
   runtime.presentation.clearPackEphemeral('simulacra/timing' as PackId)
   runtime.presentation.clearPackEphemeral('simulacra/cache' as PackId)
-  const overlays = getDevOverlayService()
-  overlays.setStatus(target.docUid, target.nodeId, null)
-  overlays.setProgress(target.docUid, target.nodeId, null)
+  const overlays = await getDevOverlayService()
+  overlays?.setStatus(target.docUid, target.nodeId, null)
+  overlays?.setProgress(target.docUid, target.nodeId, null)
   probeSummary.value = `Cleared overlay & badge tray on node ${target.nodeId}`
 }
 

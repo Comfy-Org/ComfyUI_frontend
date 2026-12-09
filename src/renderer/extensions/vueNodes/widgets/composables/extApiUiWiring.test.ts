@@ -14,13 +14,11 @@ import {
   evaluateExtConnectionRules,
   evaluateExtNodePresentationForNode,
   executeExtTextCommand,
-  extOverlayVersion,
   extPresentationVersion,
   extRegistryVersion,
   getExtCustomTypeColor,
   getExtEphemeralWriter,
   getExtNodeBadgesForNode,
-  getExtNodeOverlayForNode,
   getExtNodePreviewsForNode,
   getExtWidgetType,
   handleExtNodeDrop,
@@ -83,6 +81,8 @@ function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
     getWidgetValue: () => undefined,
     select: () => true,
     centerOn: () => true,
+    setStatus: () => {},
+    setProgress: () => {},
     snapshot: () => ({}),
     readPersistedComponent: () => undefined,
     writePersistedComponent: () => true,
@@ -170,7 +170,6 @@ describe('extApi UI consumer wiring', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Idle')
     graph.add(node)
-    expect(getExtNodeOverlayForNode(graph, node)).toBeUndefined()
     expect(
       collectExtMenuActionsForActiveDoc('node', {
         nodeId: '1',
@@ -190,7 +189,7 @@ describe('extApi UI consumer wiring', () => {
     ).toBeUndefined()
   })
 
-  it('wires widgetRegistry, completions, asset metadata, menus, and node overlays reactively', async () => {
+  it('wires widgetRegistry, completions, asset metadata and menus reactively', async () => {
     const graph = new LGraph()
     const node = new LGraphNode('Demo')
     graph.add(node)
@@ -199,7 +198,6 @@ describe('extApi UI consumer wiring', () => {
     setActiveExtensionRuntime(runtime)
 
     const initialRegVersion = extRegistryVersion.value
-    const initialOverlayVersion = extOverlayVersion.value
 
     const activation = await runtime.activatePack('ui-test-pack', (ctx) => {
       ctx.widgets.defineType('EXT_CUSTOM_SLIDER', {
@@ -229,16 +227,10 @@ describe('extApi UI consumer wiring', () => {
         order: 5,
         label: 'Inspect node'
       })
-      ctx.nodes.setStatus(documentUidForGraphId(graph.id), extNodeId, {
-        level: 'warning',
-        text: 'Missing LoRA'
-      })
-      ctx.nodes.setProgress(documentUidForGraphId(graph.id), extNodeId, 0.5)
     })
 
     expect(activation.ok).toBe(true)
     expect(extRegistryVersion.value).toBeGreaterThan(initialRegVersion)
-    expect(extOverlayVersion.value).toBeGreaterThan(initialOverlayVersion)
 
     expect(getComponent('EXT_CUSTOM_SLIDER')).not.toBeNull()
     expect(shouldExpand('EXT_CUSTOM_SLIDER')).toBe(true)
@@ -272,15 +264,8 @@ describe('extApi UI consumer wiring', () => {
       }).map((action) => action.label)
     ).toEqual(['Inspect node'])
 
-    const overlay = getExtNodeOverlayForNode(graph, node)
-    expect(overlay).toEqual({
-      status: { level: 'warning', text: 'Missing LoRA' },
-      progress: 0.5
-    })
-
     if (activation.ok) activation.dispose()
     expect(getComponent('EXT_CUSTOM_SLIDER')).toBeNull()
-    expect(getExtNodeOverlayForNode(graph, node)).toBeUndefined()
   })
 
   it('applies completion items with trigger replacement and explicit replaceRange', () => {

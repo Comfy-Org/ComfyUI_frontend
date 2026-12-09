@@ -20,9 +20,7 @@ import type {
   MenuTarget,
   NodeDropHandler,
   NodeId,
-  NodeOverlayService,
   NodeRecord,
-  NodeStatusOverlay,
   PackId,
   PromptAssetsHelper,
   TextCommandDefinition,
@@ -95,25 +93,9 @@ export interface ResolvedMenuAction {
   }[]
 }
 
-export interface NodeOverlaySnapshot {
-  readonly status: NodeStatusOverlay | null
-  readonly progress: number | null
-}
-
 interface OwnedEntry<T> {
   readonly packId: PackId
   readonly value: T
-}
-
-interface OverlayEntry {
-  readonly packId: PackId
-  status: NodeStatusOverlay | null
-  progress: number | null
-}
-
-function normalizeProgress(raw: number | null | undefined): number | null {
-  if (raw === null || raw === undefined || !Number.isFinite(raw)) return null
-  return Math.max(0, Math.min(1, raw))
 }
 
 function importerMatchesFile(
@@ -131,10 +113,6 @@ function importerMatchesFile(
     importer.extensions?.some((ext) => lowerName.endsWith(ext.toLowerCase()))
   )
   return mimeMatch || extMatch
-}
-
-function overlayKey(docUid: DocumentUid, nodeId: NodeId): string {
-  return `${docUid}\0${nodeId}`
 }
 
 function bindAutoDispose(
@@ -169,7 +147,6 @@ export interface ExtensionRegistries {
     packId: PackId,
     signal: AbortSignal
   ): InteractionRulesService
-  createOverlayService(packId: PackId, signal: AbortSignal): NodeOverlayService
   registerImporter(
     packId: PackId,
     importer: WorkflowImporter,
@@ -233,17 +210,6 @@ export interface ExtensionRegistries {
     nodeType: string,
     file: File
   ): Promise<boolean>
-  getNodeOverlay(
-    docUid: DocumentUid,
-    nodeId: NodeId
-  ): NodeOverlaySnapshot | undefined
-  onOverlayChange(
-    listener: (event: {
-      readonly docUid: DocumentUid
-      readonly nodeId: NodeId
-      readonly overlay: NodeOverlaySnapshot | undefined
-    }) => void
-  ): Unsubscribe
   runWorkflowImporters(
     bytes: Uint8Array,
     meta: { readonly name: string; readonly type: string }
@@ -283,14 +249,6 @@ export function createExtensionRegistries(
     { readonly packId: PackId; readonly color: string }
   >()
   const importers: OwnedEntry<WorkflowImporter>[] = []
-  const overlays = new Map<string, OverlayEntry[]>()
-  const overlayListeners = new Set<
-    (event: {
-      readonly docUid: DocumentUid
-      readonly nodeId: NodeId
-      readonly overlay: NodeOverlaySnapshot | undefined
-    }) => void
-  >()
   const registryListeners = new Set<() => void>()
 
   function notifyRegistryChange(): void {
@@ -308,34 +266,6 @@ export function createExtensionRegistries(
     if (idx !== -1) {
       list.splice(idx, 1)
       notifyRegistryChange()
-    }
-  }
-
-  function computeOverlaySnapshot(
-    docUid: DocumentUid,
-    nodeId: NodeId
-  ): NodeOverlaySnapshot | undefined {
-    const list = overlays.get(overlayKey(docUid, nodeId))
-    if (!list || list.length === 0) return undefined
-    let status: NodeStatusOverlay | null = null
-    let progress: number | null = null
-    for (const entry of list) {
-      if (entry.status !== null) status = entry.status
-      if (entry.progress !== null) progress = entry.progress
-    }
-    return status === null && progress === null
-      ? undefined
-      : { status, progress }
-  }
-
-  function notifyOverlay(docUid: DocumentUid, nodeId: NodeId): void {
-    const overlay = computeOverlaySnapshot(docUid, nodeId)
-    for (const listener of overlayListeners) {
-      try {
-        listener({ docUid, nodeId, overlay })
-      } catch (error) {
-        reportFailure('host' as PackId, 'nodes.overlayListener', error)
-      }
     }
   }
 
@@ -535,87 +465,6 @@ export function createExtensionRegistries(
         return bindAutoDispose(signal, () =>
           removeOwned(widgetNormalizers, entry)
         )
-      }
-    }
-  }
-
-  function createOverlayService(
-    packId: PackId,
-    signal: AbortSignal
-  ): NodeOverlayService {
-    const touchedKeys = new Set<string>()
-
-    function clearPackOverlays(): void {
-      for (const key of touchedKeys) {
-        const list = overlays.get(key)
-        if (!list) continue
-        const next = list.filter((item) => item.packId !== packId)
-        if (next.length === 0) {
-          overlays.delete(key)
-        } else {
-          overlays.set(key, next)
-        }
-        const [docUid, nodeId] = key.split('\0') as [DocumentUid, NodeId]
-        notifyOverlay(docUid, nodeId)
-      }
-      touchedKeys.clear()
-    }
-
-    bindAutoDispose(signal, clearPackOverlays)
-
-    function getOrCreateOverlayList(key: string): OverlayEntry[] {
-      const existing = overlays.get(key)
-      if (existing) return existing
-      const created: OverlayEntry[] = []
-      overlays.set(key, created)
-      return created
-    }
-
-    function getOrCreatePackEntry(list: OverlayEntry[]): OverlayEntry {
-      const existing = list.find((item) => item.packId === packId)
-      if (existing) return existing
-      const created: OverlayEntry = { packId, status: null, progress: null }
-      list.push(created)
-      return created
-    }
-
-    function pruneEmptyEntry(
-      key: string,
-      list: OverlayEntry[],
-      entry: OverlayEntry
-    ): void {
-      if (entry.status !== null || entry.progress !== null) {
-        touchedKeys.add(key)
-        return
-      }
-      const idx = list.indexOf(entry)
-      if (idx !== -1) list.splice(idx, 1)
-      if (list.length === 0) overlays.delete(key)
-      touchedKeys.delete(key)
-    }
-
-    function upsertOverlay(
-      docUid: DocumentUid,
-      nodeId: NodeId,
-      patch: Partial<Pick<OverlayEntry, 'status' | 'progress'>>
-    ): void {
-      if (signal.aborted) return
-      const key = overlayKey(docUid, nodeId)
-      const list = getOrCreateOverlayList(key)
-      const entry = getOrCreatePackEntry(list)
-      if ('status' in patch) entry.status = patch.status ?? null
-      if ('progress' in patch)
-        entry.progress = normalizeProgress(patch.progress)
-      pruneEmptyEntry(key, list, entry)
-      notifyOverlay(docUid, nodeId)
-    }
-
-    return {
-      setStatus(docUid, nodeId, status) {
-        upsertOverlay(docUid, nodeId, { status })
-      },
-      setProgress(docUid, nodeId, fraction) {
-        upsertOverlay(docUid, nodeId, { progress: fraction })
       }
     }
   }
@@ -958,7 +807,6 @@ export function createExtensionRegistries(
     createAssetsService,
     createMenusService,
     createRulesService,
-    createOverlayService,
     registerImporter,
     setCustomTypeColor,
     getCustomTypeColor: (slotType) =>
@@ -994,11 +842,6 @@ export function createExtensionRegistries(
     dispatchNodeDoubleClick,
     normalizeWidgetValue,
     dispatchNodeDrop,
-    getNodeOverlay: computeOverlaySnapshot,
-    onOverlayChange(listener) {
-      overlayListeners.add(listener)
-      return () => overlayListeners.delete(listener)
-    },
     runWorkflowImporters
   }
 }

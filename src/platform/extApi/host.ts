@@ -16,6 +16,7 @@ import type {
   NodeExecutingEvent,
   NodeId,
   NodeRecord,
+  NodeStatusOverlay,
   PackId,
   PromptAssetsHelper,
   SettingDefinition,
@@ -41,6 +42,14 @@ export interface HostDocumentBackend {
 
   select(nodeIds: readonly NodeId[]): boolean
   centerOn(nodeId: NodeId): boolean
+  /** Gives `packId` one status on the node, in place of its last; `null` clears it. */
+  setStatus(
+    packId: PackId,
+    nodeId: NodeId,
+    status: NodeStatusOverlay | null
+  ): void
+  /** Gives `packId` a progress on the node, 0 to 1, in place of its last; `null` clears it. */
+  setProgress(packId: PackId, nodeId: NodeId, fraction: number | null): void
   snapshot(): Readonly<Record<string, JsonValue>>
 
   readPersistedComponent(

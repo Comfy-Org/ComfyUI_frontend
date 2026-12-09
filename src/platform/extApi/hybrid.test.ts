@@ -418,6 +418,8 @@ function createHybridTestHost() {
       return true
     },
     centerOn: (id) => nodes.has(id),
+    setStatus: () => {},
+    setProgress: () => {},
     snapshot: () => ({ nodes: nodes.size }),
     readPersistedComponent: (target, targetId, key) =>
       persistedComponents.get(`${target}:${targetId}:${key}`),

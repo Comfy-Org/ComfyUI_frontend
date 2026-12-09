@@ -14,6 +14,7 @@ import type {
   EditBuilder,
   JsonValue,
   ModelsService,
+  NodeId,
   NodeOverlayService,
   PackId,
   QueueService,
@@ -100,6 +101,54 @@ export function createDefinitionsService(
           }
         })
       )
+  }
+}
+
+/** A pack's `ctx.nodes`: its status and progress go to the host's one store, and are cleared when the pack's signal aborts. */
+export function createNodeOverlayService(
+  host: ExtApiHost,
+  packId: PackId,
+  signal: AbortSignal
+): NodeOverlayService {
+  const touched = new Map<DocumentUid, Set<NodeId>>()
+
+  function backendFor(docUid: DocumentUid, nodeId: NodeId) {
+    if (signal.aborted) return undefined
+    const backend = host.documents.get(docUid)
+    if (!backend) return undefined
+    const nodes = touched.get(docUid) ?? new Set<NodeId>()
+    touched.set(docUid, nodes.add(nodeId))
+    return backend
+  }
+
+  signal.addEventListener(
+    'abort',
+    () => {
+      for (const [docUid, nodeIds] of touched) {
+        const backend = host.documents.get(docUid)
+        for (const nodeId of nodeIds) {
+          backend?.setStatus(packId, nodeId, null)
+          backend?.setProgress(packId, nodeId, null)
+        }
+      }
+      touched.clear()
+    },
+    { once: true }
+  )
+
+  return {
+    setStatus(docUid, nodeId, status) {
+      backendFor(docUid, nodeId)?.setStatus(packId, nodeId, status)
+    },
+    setProgress(docUid, nodeId, fraction) {
+      backendFor(docUid, nodeId)?.setProgress(
+        packId,
+        nodeId,
+        fraction === null || !Number.isFinite(fraction)
+          ? null
+          : Math.max(0, Math.min(1, fraction))
+      )
+    }
   }
 }
 

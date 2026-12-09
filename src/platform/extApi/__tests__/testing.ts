@@ -26,6 +26,7 @@ import type {
   NodeId,
   NodeMode,
   NodeRecord,
+  NodeStatusOverlay,
   PackId,
   SettingDefinition,
   ThemeTokens,
@@ -131,6 +132,8 @@ interface TestDocumentState {
   readonly links: LinkRecord[]
   readonly legacyFields: Map<string, Record<string, unknown>>
   readonly persistedComponents: Map<string, JsonValue>
+  readonly statuses: Map<NodeId, Map<PackId, NodeStatusOverlay>>
+  readonly progress: Map<NodeId, Map<PackId, number>>
   readonly defs: ReadonlyMap<string, NodeDefInfo>
   selection: NodeId[]
   isOpen: boolean
@@ -491,6 +494,19 @@ function createNodeFromDef(
  * Creates a lightweight in-memory `HostDocumentBackend` with full undo coalescing,
  * legacy property storage, and component persistence for pack unit tests.
  */
+function setPackEntry<T>(
+  byNode: Map<NodeId, Map<PackId, T>>,
+  nodeId: NodeId,
+  packId: PackId,
+  value: T | null
+): void {
+  const byPack = byNode.get(nodeId) ?? new Map<PackId, T>()
+  if (value === null) byPack.delete(packId)
+  else byPack.set(packId, value)
+  if (byPack.size > 0) byNode.set(nodeId, byPack)
+  else byNode.delete(nodeId)
+}
+
 export function createTestDocument(options: TestDocumentOptions = {}) {
   const docUid = options.uid ?? ('doc:test' as DocumentUid)
   const rootGraphId = options.rootGraphId ?? ('graph:root' as GraphScopeId)
@@ -505,6 +521,8 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
     links: [...(options.links ?? [])],
     legacyFields: new Map(),
     persistedComponents: new Map(),
+    statuses: new Map(),
+    progress: new Map(),
     defs: options.defs ?? new Map(),
     selection: [...(options.selection ?? [])],
     isOpen: true,
@@ -568,6 +586,10 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
       return true
     },
     centerOn: (nodeId) => state.nodes.has(nodeId),
+    setStatus: (packId, nodeId, status) =>
+      setPackEntry(state.statuses, nodeId, packId, status),
+    setProgress: (packId, nodeId, fraction) =>
+      setPackEntry(state.progress, nodeId, packId, fraction),
     snapshot: () => ({ nodes: state.nodes.size, links: state.links.length }),
     readPersistedComponent: (target, targetId, key) =>
       state.persistedComponents.get(`${target}:${targetId}:${key}`),
@@ -614,6 +636,14 @@ export function createTestDocument(options: TestDocumentOptions = {}) {
       return state.rawUndoCalls
     },
     coalesceKeys: state.coalesceKeys,
+    /** Each pack's status on the node, in the order the packs first set one. */
+    statusesOf: (nodeId: NodeId) => [
+      ...(state.statuses.get(nodeId)?.values() ?? [])
+    ],
+    /** Each pack's progress on the node, in the order the packs first set one. */
+    progressOf: (nodeId: NodeId) => [
+      ...(state.progress.get(nodeId)?.values() ?? [])
+    ],
     setSharedDoc(shared: boolean) {
       state.isShared = shared
     },

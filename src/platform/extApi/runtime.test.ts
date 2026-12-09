@@ -16,6 +16,7 @@ import type {
   NodeDefInfo,
   NodeId,
   NodeRecord,
+  NodeStatusOverlay,
   PackId,
   WidgetId
 } from './types'
@@ -33,6 +34,8 @@ interface FakeHostState {
   storageFiles: Map<string, string>
   registeredSidebarTabs: Set<string>
   registeredCommands: Set<string>
+  shownStatuses: Map<string, NodeStatusOverlay>
+  shownProgress: Map<string, number>
   failures: { packId: PackId; area: string; error: unknown }[]
 }
 
@@ -184,6 +187,8 @@ function createFakeHost(): FakeHostState {
   const storageFiles = new Map<string, string>()
   const registeredSidebarTabs = new Set<string>()
   const registeredCommands = new Set<string>()
+  const shownStatuses = new Map<string, NodeStatusOverlay>()
+  const shownProgress = new Map<string, number>()
   const failures: { packId: PackId; area: string; error: unknown }[] = []
 
   const docInfo: DocumentInfo = {
@@ -225,6 +230,14 @@ function createFakeHost(): FakeHostState {
       nodes.get(nodeId)?.widgets.find((w) => w.name === widgetName)?.value,
     select: () => true,
     centerOn: (id) => nodes.has(id),
+    setStatus: (packId, id, status) => {
+      if (status) shownStatuses.set(`${packId} ${id}`, status)
+      else shownStatuses.delete(`${packId} ${id}`)
+    },
+    setProgress: (packId, id, fraction) => {
+      if (fraction === null) shownProgress.delete(`${packId} ${id}`)
+      else shownProgress.set(`${packId} ${id}`, fraction)
+    },
     snapshot: () => ({ nodes: nodes.size }),
     readPersistedComponent: (target, targetId, key) =>
       persistedComponents.get(componentKey(target, targetId, key)),
@@ -412,6 +425,8 @@ function createFakeHost(): FakeHostState {
     storageFiles,
     registeredSidebarTabs,
     registeredCommands,
+    shownStatuses,
+    shownProgress,
     failures
   }
 }
@@ -483,11 +498,11 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
         'anime.safetensors'
       )
     ).toEqual({ triggerWords: ['anime style'] })
-    expect(
-      runtime.registries.getNodeOverlay(fake.docUid, '1' as NodeId)
-    ).toEqual({
-      status: { level: 'info', text: 'Ready' },
-      progress: 1
+    expect(Object.fromEntries(fake.shownStatuses)).toEqual({
+      'lora-manager 1': { level: 'info', text: 'Ready' }
+    })
+    expect(Object.fromEntries(fake.shownProgress)).toEqual({
+      'lora-manager 1': 1
     })
     expect(fake.registeredSidebarTabs.has('lora-manager.browser')).toBe(true)
     expect(fake.registeredCommands.has('lora.open')).toBe(true)
@@ -510,9 +525,8 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
         'anime.safetensors'
       )
     ).toBeUndefined()
-    expect(
-      runtime.registries.getNodeOverlay(fake.docUid, '1' as NodeId)
-    ).toBeUndefined()
+    expect(fake.shownStatuses.size).toBe(0)
+    expect(fake.shownProgress.size).toBe(0)
     expect(fake.registeredSidebarTabs.size).toBe(0)
     expect(fake.registeredCommands.size).toBe(0)
   })

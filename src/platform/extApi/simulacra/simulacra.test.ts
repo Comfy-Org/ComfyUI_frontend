@@ -18,6 +18,7 @@ import type {
   JsonValue,
   NodeId,
   NodeRecord,
+  NodeStatusOverlay,
   ThemeTokens,
   WidgetBinding,
   WidgetId
@@ -41,6 +42,8 @@ interface FakeSimHost {
   readonly queuedTargets: (readonly NodeId[] | undefined)[]
   readonly sidebarTabs: Set<string>
   readonly topBarBadges: Set<string>
+  readonly statuses: Map<NodeId, NodeStatusOverlay>
+  readonly progress: Map<NodeId, number>
 }
 
 function makeNode(id: string, x: number, y: number): NodeRecord {
@@ -79,6 +82,8 @@ function createSimHost(): FakeSimHost {
   const queuedTargets: (readonly NodeId[] | undefined)[] = []
   const sidebarTabs = new Set<string>()
   const topBarBadges = new Set<string>()
+  const statuses = new Map<NodeId, NodeStatusOverlay>()
+  const progress = new Map<NodeId, number>()
 
   const docBackend: HostDocumentBackend = {
     info: docInfo,
@@ -104,6 +109,14 @@ function createSimHost(): FakeSimHost {
     getWidgetValue: () => undefined,
     select: () => true,
     centerOn: () => true,
+    setStatus: (_packId, nodeId, status) => {
+      if (status) statuses.set(nodeId, status)
+      else statuses.delete(nodeId)
+    },
+    setProgress: (_packId, nodeId, fraction) => {
+      if (fraction === null) progress.delete(nodeId)
+      else progress.set(nodeId, fraction)
+    },
     snapshot: () => ({}),
     readPersistedComponent: (target, targetId, key) =>
       persistedComponents.get(`${target}:${targetId}:${key}`),
@@ -228,7 +241,9 @@ function createSimHost(): FakeSimHost {
     dispatchedOps,
     queuedTargets,
     sidebarTabs,
-    topBarBadges
+    topBarBadges,
+    statuses,
+    progress
   }
 }
 
@@ -350,15 +365,10 @@ describe('extApi devtools simulacra packs', () => {
     })
     await nodeActions.find((a) => a.id === 'kj-tint-slate')?.run?.()
     expect(sim.nodes.get('1' as NodeId)?.color).toBe('#334155')
-    expect(
-      runtime.registries.getNodeOverlay(doc.info.uid, '1' as NodeId)?.status
-        ?.text
-    ).toBe('KJNodes styled')
+    expect(sim.statuses.get('1' as NodeId)?.text).toBe('KJNodes styled')
 
     deactivateSimulacrumPack(runtime, 'simulacra/kjnodes')
-    expect(
-      runtime.registries.getNodeOverlay(doc.info.uid, '1' as NodeId)
-    ).toBeUndefined()
+    expect(sim.statuses.get('1' as NodeId)).toBeUndefined()
   })
 
   it('activates rgthree simulacrum queue target, bypass component, connection veto, and JSON drop', async () => {
@@ -461,12 +471,11 @@ describe('extApi devtools simulacra packs', () => {
       selectedNodeIds: ['1' as NodeId]
     })
     await actions[0]?.run?.()
-    expect(
-      runtime.registries.getNodeOverlay(doc.info.uid, '1' as NodeId)
-    ).toEqual({
-      status: { level: 'info', text: 'Analyzing frames (65%)' },
-      progress: 0.65
+    expect(sim.statuses.get('1' as NodeId)).toEqual({
+      level: 'info',
+      text: 'Analyzing frames (65%)'
     })
+    expect(sim.progress.get('1' as NodeId)).toBe(0.65)
 
     deactivateSimulacrumPack(runtime, 'simulacra/vhs')
     expect(runtime.activePacks()).toEqual([])
