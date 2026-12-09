@@ -40,10 +40,10 @@
           {{ $t('projects.switcher.defaultBadge') }}
         </Badge>
         <span
-          class="relative ml-auto flex size-5 shrink-0 items-center justify-center"
+          class="relative ml-auto flex size-5 shrink-0 items-center justify-center touch:w-auto touch:gap-1"
         >
           <DropdownMenuItemIndicator
-            class="pointer-events-none flex group-focus-within:hidden group-hover:hidden"
+            class="pointer-events-none flex group-focus-within:hidden group-hover:hidden touch:group-focus-within:flex touch:group-hover:flex"
           >
             <i
               class="icon-[lucide--check] text-foreground"
@@ -56,7 +56,7 @@
                 type="button"
                 variant="secondary"
                 size="icon-sm"
-                class="pointer-events-none absolute inset-0 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100"
+                class="pointer-events-none absolute inset-0 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100 touch:pointer-events-auto touch:static touch:opacity-100"
                 :aria-label="$t('projects.switcher.manageProject')"
                 data-testid="project-switcher-manage"
                 @pointerdown.stop

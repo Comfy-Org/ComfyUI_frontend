@@ -257,3 +257,100 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
     await expect(trigger).toContainText('Project')
   })
 })
+
+test.describe(
+  'Cloud project switcher on touch devices',
+  { tag: '@cloud' },
+  () => {
+    test.use({ hasTouch: true, isMobile: true })
+
+    test.beforeEach(async ({ page }) => {
+      await new CloudWorkspaceMockHelper(page).setup()
+    })
+
+    test('keeps Manage project visible beside the checkmark without hover and opens the platform page on tap without switching', async ({
+      page
+    }) => {
+      await page.route('**/api/projects', (route) =>
+        route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO))
+      )
+      await page.addInitScript(() => {
+        const opened: Array<{
+          url: string
+          target?: string
+          features?: string
+        }> = []
+        ;(
+          window as unknown as {
+            __openedTabs: typeof opened
+          }
+        ).__openedTabs = opened
+        window.open = (
+          url?: string | URL,
+          target?: string,
+          features?: string
+        ) => {
+          opened.push({
+            url: String(url ?? ''),
+            target,
+            features
+          })
+          return null
+        }
+      })
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+
+      const trigger = page.getByTestId('project-switcher-trigger')
+      await trigger.tap()
+
+      const defaultRow = page.getByRole('menuitemradio', { name: /^Project/ })
+      const studioRow = page.getByRole('menuitemradio', { name: /^Studio/ })
+
+      const defaultCheck = defaultRow.locator('.icon-\\[lucide--check\\]')
+      const defaultManage = defaultRow.getByTestId('project-switcher-manage')
+      const studioManage = studioRow.getByTestId('project-switcher-manage')
+
+      await expect(defaultCheck).toBeVisible()
+      await expect(defaultManage).toBeVisible()
+      await expect(defaultManage).toHaveCSS('opacity', '1')
+      await expect(defaultManage).toHaveCSS('pointer-events', 'auto')
+      await expect(studioManage).toBeVisible()
+      await expect(studioManage).toHaveCSS('opacity', '1')
+      await expect(studioManage).toHaveCSS('pointer-events', 'auto')
+
+      const checkBox = await defaultCheck.boundingBox()
+      const manageBox = await defaultManage.boundingBox()
+      expect(checkBox).not.toBeNull()
+      expect(manageBox).not.toBeNull()
+      expect(checkBox!.x + checkBox!.width).toBeLessThanOrEqual(
+        manageBox!.x + 1
+      )
+
+      await studioManage.tap()
+
+      const openedTabs = await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __openedTabs: Array<{
+                url: string
+                target?: string
+                features?: string
+              }>
+            }
+          ).__openedTabs
+      )
+      expect(openedTabs).toHaveLength(1)
+      const openedUrl = new URL(openedTabs[0].url)
+      expect(openedUrl.pathname).toBe('/profile/projects/proj-studio')
+      expect(openedUrl.searchParams.get('workspace')).toBe(TEAM_WORKSPACE.id)
+      expect(openedTabs[0].target).toBe('_blank')
+      expect(openedTabs[0].features).toContain('noopener')
+
+      await expect(page.getByRole('menu')).toBeVisible()
+      await expect(trigger).toContainText('Project')
+    })
+  }
+)
