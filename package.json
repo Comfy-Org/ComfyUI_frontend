@@ -141,7 +141,6 @@
     "@tiptap/pm": "catalog:",
     "@tiptap/starter-kit": "catalog:",
     "@vueuse/core": "catalog:",
-    "@vueuse/integrations": "catalog:",
     "@vueuse/router": "^14.4.0",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/xterm": "^5.5.0",
