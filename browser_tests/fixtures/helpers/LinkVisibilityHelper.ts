@@ -125,6 +125,10 @@ export class LinkVisibilityHelper {
     direction: 'input' | 'output',
     slotName: string
   ): Promise<void> {
+    if (this.comfyPage.isVueNodes) {
+      await this.vueSlotDot(nodeId, direction, slotName).click()
+      return
+    }
     const { x, y } = await this.slotClientPoint(nodeId, direction, slotName)
     await this.comfyPage.page.mouse.click(x, y)
   }
@@ -158,10 +162,19 @@ export class LinkVisibilityHelper {
     from: { nodeId: NodeId; slotName: string },
     to: { nodeId: NodeId; slotName: string }
   ): Promise<void> {
-    await this.comfyPage.canvasOps.shiftDrag(
-      await this.slotClientPoint(from.nodeId, 'output', from.slotName),
-      await this.slotClientPoint(to.nodeId, 'output', to.slotName)
-    )
+    if (this.comfyPage.isVueNodes) {
+      const { keyboard } = this.comfyPage.page
+      await keyboard.down('Shift')
+      await this.vueSlotDot(from.nodeId, 'output', from.slotName).dragTo(
+        this.vueSlotDot(to.nodeId, 'output', to.slotName)
+      )
+      await keyboard.up('Shift')
+    } else {
+      await this.comfyPage.canvasOps.shiftDrag(
+        await this.slotClientPoint(from.nodeId, 'output', from.slotName),
+        await this.slotClientPoint(to.nodeId, 'output', to.slotName)
+      )
+    }
     await this.parkPointer()
   }
 
@@ -196,7 +209,7 @@ export class LinkVisibilityHelper {
       ? this.comfyPage.page.locator(
           `[data-slot-key="${nodeId}-${direction === 'input' ? 'in' : 'out'}-${slot}"]`
         )
-      : this.vueSlot(nodeId, slot).getByTestId('slot-dot')
+      : this.vueSlot(nodeId, slot)
   }
 
   private async slotClientPoint(
