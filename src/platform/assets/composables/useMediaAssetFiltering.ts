@@ -1,5 +1,4 @@
 import { refDebounced } from '@vueuse/core'
-import Fuse from 'fuse.js'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toValue } from 'vue'
 import type { MaybeRef } from 'vue'
@@ -8,6 +7,7 @@ import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 
+import { createTermSearch } from '@/base/common/termSearch'
 import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
 
 export function useMediaAssetFiltering(assets: MaybeRef<readonly AssetItem[]>) {
@@ -17,20 +17,14 @@ export function useMediaAssetFiltering(assets: MaybeRef<readonly AssetItem[]>) {
   const { mediaTypeFilters, dateFilter } = storeToRefs(
     useMediaAssetFilterStore()
   )
-  const fuse = computed(
-    () =>
-      new Fuse(toValue(assets), {
-        keys: ['display_name', 'name'],
-        threshold: 0.4,
-        includeScore: true
-      })
+  const search = computed(() =>
+    createTermSearch(toValue(assets), (asset) => [
+      asset.display_name ?? '',
+      asset.name
+    ])
   )
   const searchFiltered = computed(() =>
-    debouncedSearchQuery.value.trim()
-      ? fuse.value
-          .search(debouncedSearchQuery.value)
-          .map((result) => result.item)
-      : toValue(assets)
+    search.value(debouncedSearchQuery.value)
   )
   const filteredAssets = computed(() =>
     sortMediaAssets(
