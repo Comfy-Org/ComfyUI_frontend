@@ -114,6 +114,9 @@ test.describe(
                   'steps',
                   '31'
                 )
+                await expect(
+                  comfyPage.vueNodes.getNumberWidgetInput('KSampler', 'steps')
+                ).toHaveValue('31')
               } else {
                 await steps.dragHorizontal(80)
               }
