@@ -4,7 +4,10 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { countDifferingPixels } from '@e2e/fixtures/utils/pngComparison'
-import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import {
+  expectElementScreenshot,
+  expectRegionScreenshot
+} from '@e2e/fixtures/utils/screenshotRegion'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -346,8 +349,9 @@ test.describe(
       ).toBe(renamedLabel)
       await comfyPage.canvasOps.moveMouseToEmptyArea()
       await comfyPage.nextFrame()
-      await expectElementScreenshot(
-        comfyPage.canvas,
+      await expectRegionScreenshot(
+        comfyPage.page,
+        [sourceNode, targetNode],
         'ecs-renamed-moved-wired-legacy.png'
       )
     })
