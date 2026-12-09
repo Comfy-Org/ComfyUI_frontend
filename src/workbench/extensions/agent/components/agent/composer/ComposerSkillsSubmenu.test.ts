@@ -535,17 +535,19 @@ describe('Composer skills submenu groups', () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError('server error', 500)
     )
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: new SkillPacksApiError('server error', 500)
+    })
     const { skills, builtinStore } = mountComposer({
       userPacks: [],
       comfySkills: []
     })
     skills.hasLoaded = false
     skills.catalogConfirmed = false
-    skills.loadFailed = true
     builtinStore.hasLoaded = false
     builtinStore.catalogConfirmed = false
-    builtinStore.loadFailed = true
-    builtinStore.catalogRequested = true
+    builtinStore.catalogRequested = false
 
     await openSkillsSubmenu()
 
