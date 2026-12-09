@@ -27,7 +27,6 @@ type SendNodes =
   | SelectedNode[]
   | ((target: ComfyWorkflow | null) => SelectedNode[])
 
-/** The canvas state node references read and the picking mode they drive. */
 interface NodeReferenceCanvas {
   readonly selectedItems: Positionable[]
   readonly currentGraph: LGraph | null
@@ -39,11 +38,9 @@ interface NodeReferenceCanvas {
 
 interface AgentNodeReferencesOptions {
   canvas: NodeReferenceCanvas
-  /** Resolves a turn origin to its open workflow tab. */
   originWorkflow: (origin?: TurnOrigin) => ComfyWorkflow | undefined
 }
 
-/** The app canvas is unset until the app finishes setting up. */
 function appCanvas(): LGraphCanvas | undefined {
   return useApp().canvas
 }
@@ -203,7 +200,6 @@ export function useAgentNodeReferences({
     { deep: true, flush: 'sync' }
   )
 
-  /** Node ids of the live canvas selection a turn from `origin` reports. */
   function canvasSelectionFor(origin?: TurnOrigin): string[] {
     if (!canReferenceNodes.value) return []
     const active = workflowStore.activeWorkflow
@@ -215,10 +211,6 @@ export function useAgentNodeReferences({
     return matchesActive ? selectedNodes.value.map((node) => node.id) : []
   }
 
-  /**
-   * The selection a send carries and the workflow it was captured in, or
-   * null when staged references belong to a target the panel has left.
-   */
   function resolveSendSelection(
     nodes: SendNodes,
     originCapture: ComfyWorkflow | undefined,
@@ -242,18 +234,12 @@ export function useAgentNodeReferences({
     return { selectionWorkflow, sentNodes }
   }
 
-  /** Re-scopes references when the panel's target workflow changes. */
   function retarget(target: ComfyWorkflow | null): void {
     canvasStore.stopNodePicking()
     composerStore.setNodeScope(target?.instanceId ?? null)
     capturedWorkflow = null
   }
 
-  /**
-   * Enters node selection mode with the canvas selection widened to every
-   * staged tag. Returns the canvas to focus, or undefined when picking did
-   * not start.
-   */
   function startPicking() {
     if (!canReferenceNodes.value || canvasStore.isPickingNodes) return
     const canvas = appCanvas()
