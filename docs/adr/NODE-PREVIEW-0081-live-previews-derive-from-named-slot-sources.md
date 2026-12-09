@@ -106,10 +106,10 @@ bypassed node restarts with that node's input type.
 ### Each input slot is resolved once and cached
 
 `sourceOf` keeps one `computed` per input slot, keyed by the slot's node,
-its host path, its name, and the carried type when there is one. Each rule either answers directly or defers to
-`sourceOf` of another input slot, so a chain is a series of cached `computed`s
-and resolving a downstream input reuses every upstream answer. Repeated reads
-are O(1). Vue tracks the link store entries, slot arrays, and node modes each
+its host path, its name, and the carried type when there is one. Each rule
+either answers directly or defers to `sourceOf` of another input slot, so a
+chain is a series of cached `computed`s and resolving a downstream input
+reuses every upstream answer. Repeated reads are O(1). Vue tracks the link store entries, slot arrays, and node modes each
 step read, so rewiring a link or bypassing a node recomputes only the slots
 whose chain passed through it.
 
