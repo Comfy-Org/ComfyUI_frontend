@@ -425,19 +425,18 @@ export class QueueSubmission {
               ...workflowExecutionIntent,
               ...(workflowContext && { workflowContext })
             })
+            useNodeApiHost().queue.promptRejected(queueingGraph.id)
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
             }
             if (handledReleaseChange(error)) {
               queueResultOverride = false
-              useNodeApiHost().queue.promptRejected(queueingGraph.id)
               break
             }
             const ownerRefusal = servedOwnerBudgetRefusal(error)
             if (ownerRefusal) {
               showOwnerBudgetRefusalDialog(ownerRefusal)
               console.error(error)
-              useNodeApiHost().queue.promptRejected(queueingGraph.id)
               break
             }
             const hasPromptNodeErrors =
@@ -476,7 +475,6 @@ export class QueueSubmission {
               )
               if (opened) {
                 console.error(error)
-                useNodeApiHost().queue.promptRejected(queueingGraph.id)
                 break
               }
             }
@@ -517,7 +515,6 @@ export class QueueSubmission {
               })
             }
             console.error(error)
-            useNodeApiHost().queue.promptRejected(queueingGraph.id)
 
             if (error instanceof PromptExecutionError) {
               const nodeErrors = error.response.node_errors
