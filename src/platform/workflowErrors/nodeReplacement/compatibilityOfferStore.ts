@@ -10,8 +10,8 @@ import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/us
 import { useApp } from '@/scripts/appInstance'
 
 /**
- * The active workflow's top-level nodes that have a compatible replacement until
- * the user skips the offer, and whether the view still owes it an errors-tab reveal.
+ * The root graph's nodes that have a compatible replacement, unless the active
+ * workflow skipped the offer, and whether the view owes an Issues panel reveal.
  */
 export const useCompatibilityOfferStore = defineStore(
   'compatibilityOffer',

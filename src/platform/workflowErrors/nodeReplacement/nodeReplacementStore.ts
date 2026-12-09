@@ -92,9 +92,11 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     () =>
       new Set(
         isEnabled.value && settingStore.get('Comfy.VueNodes.Enabled')
-          ? Object.keys(replacements.value).filter((type) =>
-              entriesFor(type).some((entry) => entry.kind === 'compatibility')
-            )
+          ? Object.entries(replacements.value)
+              .filter(([, entries]) =>
+                entries.some((entry) => entry.kind === 'compatibility')
+              )
+              .map(([type]) => type)
           : []
       )
   )
