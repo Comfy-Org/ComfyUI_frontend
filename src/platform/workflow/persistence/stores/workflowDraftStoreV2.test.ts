@@ -1302,150 +1302,105 @@ describe('workflowDraftStoreV2', () => {
     })
   })
 
-  describe('legacy project draft migration', () => {
-    it('migrates workspace-scoped projects/<id>/ drafts into the project scope and removes them from the old index', () => {
+  describe('legacy project draft newer-wins read', () => {
+    it('returns the legacy copy when only legacy exists or legacy is newer, and returns the project copy when project is newer', () => {
       const store = useWorkflowDraftStoreV2()
       const projectDraftKey = 'projects/proj-studio/wf-1'
-      const otherProjectDraftKey = 'projects/proj-other/wf-2'
-      store.saveDraft(projectDraftKey, '{"id":"legacy-studio"}', {
-        name: 'studio.json',
-        isTemporary: false
-      })
-      store.saveDraft(otherProjectDraftKey, '{"id":"legacy-other"}', {
-        name: 'other.json',
-        isTemporary: false
-      })
-
-      setSelectedProjectId('proj-studio')
-      try {
-        expect(store.getDraft(projectDraftKey)?.data).toBe(
-          '{"id":"legacy-studio"}'
-        )
-        expect(store.getDraft(otherProjectDraftKey)).toBeNull()
-      } finally {
-        setSelectedProjectId(undefined)
-      }
-
-      expect(store.getDraft(projectDraftKey)).toBeNull()
-      expect(store.getDraft(otherProjectDraftKey)?.data).toBe(
-        '{"id":"legacy-other"}'
-      )
-    })
-
-    it('keeps the newer project-scoped draft when both scopes have an entry and cleans up the old one', () => {
-      const store = useWorkflowDraftStoreV2()
-      const projectDraftKey = 'projects/proj-studio/wf-1'
-      store.saveDraft(projectDraftKey, '{"id":"older-legacy"}', {
-        name: 'studio.json',
-        isTemporary: false
-      })
-
-      vi.advanceTimersByTime(5_000)
-      setSelectedProjectId('proj-studio')
-      try {
-        const projectScope = store.getScope()
-        const payloadKey = StorageKeys.draftPayload(
-          projectDraftKey,
-          projectScope
-        )
-        const draftKey = StorageKeys.draftKey(projectDraftKey)
-        const newerTimestamp = Date.now()
-        localStorage.setItem(
-          payloadKey,
-          JSON.stringify({
-            data: '{"id":"newer-scoped"}',
-            updatedAt: newerTimestamp
-          })
-        )
-        localStorage.setItem(
-          StorageKeys.draftIndex(projectScope),
-          JSON.stringify({
-            v: 2,
-            updatedAt: newerTimestamp,
-            order: [draftKey],
-            entries: {
-              [draftKey]: {
-                path: projectDraftKey,
-                name: 'studio.json',
-                isTemporary: false,
-                updatedAt: newerTimestamp
-              }
-            }
-          })
-        )
-        store.reset()
-
-        expect(store.getDraft(projectDraftKey)?.data).toBe(
-          '{"id":"newer-scoped"}'
-        )
-      } finally {
-        setSelectedProjectId(undefined)
-      }
-
-      expect(store.getDraft(projectDraftKey)).toBeNull()
-    })
-
-    it('falls back to the legacy draft when quota blocks migration and lets a later save win', () => {
-      const store = useWorkflowDraftStoreV2()
-      const projectDraftKey = 'projects/proj-studio/wf-quota'
-      store.saveDraft(projectDraftKey, '{"id":"survives-quota"}', {
+      store.saveDraft(projectDraftKey, '{"id":"legacy-v1"}', {
         name: 'studio.json',
         isTemporary: false
       })
 
       setSelectedProjectId('proj-studio')
-      const projectScope = store.getScope()
-      const realSetItem = localStorage.setItem.bind(localStorage)
-      const setItemSpy = vi
-        .spyOn(localStorage, 'setItem')
-        .mockImplementation((key, value) => {
-          if (key.includes(projectScope)) {
-            throw new DOMException('Quota exceeded', 'QuotaExceededError')
-          }
-          realSetItem(key, value)
-        })
       try {
-        expect(store.getDraft(projectDraftKey)?.data).toBe(
-          '{"id":"survives-quota"}'
-        )
+        expect(store.hasDraft(projectDraftKey)).toBe(true)
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v1"}')
 
-        setItemSpy.mockRestore()
+        vi.advanceTimersByTime(5_000)
         expect(
-          store.saveDraft(projectDraftKey, '{"id":"newer-after-quota"}', {
+          store.saveDraft(projectDraftKey, '{"id":"project-v2"}', {
             name: 'studio.json',
             isTemporary: false
           })
         ).toBe(true)
         expect(store.getDraft(projectDraftKey)?.data).toBe(
-          '{"id":"newer-after-quota"}'
+          '{"id":"project-v2"}'
         )
       } finally {
-        setItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v1"}')
+
+      vi.advanceTimersByTime(5_000)
+      store.saveDraft(projectDraftKey, '{"id":"legacy-v3"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v3"}')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('lets a newer old-tab write to legacy win after a project save', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-old-tab'
+
+      setSelectedProjectId('proj-studio')
+      try {
+        store.saveDraft(projectDraftKey, '{"id":"project-save"}', {
+          name: 'studio.json',
+          isTemporary: false
+        })
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      vi.advanceTimersByTime(5_000)
+      store.saveDraft(projectDraftKey, '{"id":"newer-old-tab"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-old-tab"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('removes both project and legacy copies on explicit removeDraft', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-discard'
+      store.saveDraft(projectDraftKey, '{"id":"legacy-copy"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        vi.advanceTimersByTime(5_000)
+        store.saveDraft(projectDraftKey, '{"id":"project-copy"}', {
+          name: 'studio.json',
+          isTemporary: false
+        })
+
+        store.removeDraft(projectDraftKey)
+
+        expect(store.getDraft(projectDraftKey)).toBeNull()
+        expect(store.hasDraft(projectDraftKey)).toBe(false)
+      } finally {
         setSelectedProjectId(undefined)
       }
 
       expect(store.getDraft(projectDraftKey)).toBeNull()
-    })
-
-    it('never reads legacy project drafts for another project or in the default project', () => {
-      const store = useWorkflowDraftStoreV2()
-      const studioDraftKey = 'projects/proj-studio/wf-1'
-      const otherDraftKey = 'projects/proj-other/wf-2'
-      store.saveDraft(otherDraftKey, '{"id":"other-project"}', {
-        name: 'other.json',
-        isTemporary: false
-      })
-
-      expect(store.getDraft(studioDraftKey)).toBeNull()
-
-      setSelectedProjectId('proj-studio')
-      try {
-        expect(store.getDraft(otherDraftKey)).toBeNull()
-      } finally {
-        setSelectedProjectId(undefined)
-      }
-
-      expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
     })
 
     it('preserves and returns the legacy draft when a cached project index entry has a missing payload', () => {
@@ -1483,113 +1438,26 @@ describe('workflowDraftStoreV2', () => {
       expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-copy"}')
     })
 
-    it('preserves a draft written to the legacy index by another tab mid-migration', () => {
+    it('never reads legacy project drafts for another project or in the default project', () => {
       const store = useWorkflowDraftStoreV2()
-      const projectDraftKey = 'projects/proj-studio/wf-migrate'
-      const concurrentPath = 'workflows/other-tab.json'
-      store.saveDraft(projectDraftKey, '{"id":"migrated"}', {
-        name: 'studio.json',
+      const studioDraftKey = 'projects/proj-studio/wf-1'
+      const otherDraftKey = 'projects/proj-other/wf-2'
+      store.saveDraft(otherDraftKey, '{"id":"other-project"}', {
+        name: 'other.json',
         isTemporary: false
       })
 
-      const legacyIndexKey = StorageKeys.draftIndex('personal')
-      const concurrentDraftKey = StorageKeys.draftKey(concurrentPath)
-      const concurrentPayloadKey = StorageKeys.draftPayload(
-        concurrentPath,
-        'personal'
-      )
-      const realSetItem = localStorage.setItem.bind(localStorage)
-      let injected = false
-      const setItemSpy = vi
-        .spyOn(localStorage, 'setItem')
-        .mockImplementation((key, value) => {
-          realSetItem(key, value)
-          if (!injected && key.includes('~proj-studio')) {
-            injected = true
-            const currentLegacy = JSON.parse(
-              localStorage.getItem(legacyIndexKey)!
-            )
-            currentLegacy.order.push(concurrentDraftKey)
-            currentLegacy.entries[concurrentDraftKey] = {
-              path: concurrentPath,
-              name: 'other-tab.json',
-              isTemporary: true,
-              updatedAt: Date.now()
-            }
-            realSetItem(
-              concurrentPayloadKey,
-              JSON.stringify({
-                data: '{"id":"other-tab-save"}',
-                updatedAt: Date.now()
-              })
-            )
-            realSetItem(legacyIndexKey, JSON.stringify(currentLegacy))
-          }
-        })
+      expect(store.getDraft(studioDraftKey)).toBeNull()
 
       setSelectedProjectId('proj-studio')
       try {
-        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"migrated"}')
+        expect(store.getDraft(otherDraftKey)).toBeNull()
+        expect(store.hasDraft(otherDraftKey)).toBe(false)
       } finally {
-        setItemSpy.mockRestore()
         setSelectedProjectId(undefined)
       }
 
-      store.reset()
-      expect(store.getDraft(projectDraftKey)).toBeNull()
-      expect(store.getDraft(concurrentPath)?.data).toBe(
-        '{"id":"other-tab-save"}'
-      )
-    })
-
-    it('preserves newer same-path edits written to the legacy scope mid-migration', () => {
-      const store = useWorkflowDraftStoreV2()
-      const projectDraftKey = 'projects/proj-studio/wf-race'
-      store.saveDraft(projectDraftKey, '{"id":"older-version"}', {
-        name: 'studio.json',
-        isTemporary: false
-      })
-
-      const legacyPayloadKey = StorageKeys.draftPayload(
-        projectDraftKey,
-        'personal'
-      )
-      const projectPayloadKey = StorageKeys.draftPayload(
-        projectDraftKey,
-        'personal~proj-studio'
-      )
-      const realSetItem = localStorage.setItem.bind(localStorage)
-      let injected = false
-      const setItemSpy = vi
-        .spyOn(localStorage, 'setItem')
-        .mockImplementation((key, value) => {
-          realSetItem(key, value)
-          if (!injected && key === projectPayloadKey) {
-            injected = true
-            realSetItem(
-              legacyPayloadKey,
-              JSON.stringify({
-                data: '{"id":"newer-from-older-tab"}',
-                updatedAt: Date.now() + 5_000
-              })
-            )
-          }
-        })
-
-      setSelectedProjectId('proj-studio')
-      try {
-        expect(store.getDraft(projectDraftKey)?.data).toBe(
-          '{"id":"newer-from-older-tab"}'
-        )
-
-        store.reset()
-        expect(store.getDraft(projectDraftKey)?.data).toBe(
-          '{"id":"newer-from-older-tab"}'
-        )
-      } finally {
-        setItemSpy.mockRestore()
-        setSelectedProjectId(undefined)
-      }
+      expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
     })
   })
 

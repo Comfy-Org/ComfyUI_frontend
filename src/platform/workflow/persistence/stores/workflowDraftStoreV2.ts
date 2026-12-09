@@ -31,11 +31,6 @@ import {
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
-  migrateLegacyProjectDrafts,
-  readLegacyProjectDraft,
-  removeLegacyProjectDraft
-} from '@/platform/workflow/persistence/base/migrateLegacyProjectDrafts'
-import {
   getWorkflowPersistenceScope,
   getWorkspaceId
 } from '@/platform/workflow/persistence/base/storageKeys'
@@ -89,12 +84,44 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     return scopeWithSubject(getWorkspaceId())
   }
 
+  function readLegacyProjectDraft(
+    legacyScope: string,
+    path: string
+  ): {
+    data: string
+    name: string
+    isTemporary: boolean
+    updatedAt: number
+    lineage?: DraftLineage
+  } | null {
+    const index = readIndex(legacyScope)
+    if (!index) return null
+    const entry = getEntryByPath(index, path)
+    if (entry?.path !== path) return null
+    const draftKey = resolveDraftKey(index, path)
+    if (!index.order.includes(draftKey)) return null
+    const payload = readPayload(legacyScope, draftKey)
+    if (!payload) return null
+    return {
+      data: payload.data,
+      name: entry.name,
+      isTemporary: entry.isTemporary,
+      updatedAt: payload.updatedAt,
+      lineage: payload.lineage
+    }
+  }
+
   function removeLegacyDraftIfPresent(path: string): void {
     const legacyScope = legacyProjectScopeForPath(path)
     if (!legacyScope) return
-    const pruned = removeLegacyProjectDraft(legacyScope, path)
-    if (pruned && getCachedIndex(legacyScope)) {
-      indexCacheByWorkspace.value[legacyScope] = pruned
+    const index = readIndex(legacyScope)
+    if (!index) return
+    const { index: nextIndex, removedKey } = removeEntry(index, path)
+    if (!removedKey) return
+    deletePayload(legacyScope, removedKey)
+    writeIndex(legacyScope, nextIndex)
+    if (getCachedIndex(legacyScope)) {
+      indexCacheByWorkspace.value[legacyScope] = nextIndex
     }
   }
 
@@ -124,33 +151,20 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (cached) return cached
 
     const stored = readIndex(workspaceId)
-    let index: DraftIndexV2
     if (stored) {
       const payloadKeys = new Set(getPayloadKeys(workspaceId))
-      index = removeOrphanedEntries(stored, payloadKeys)
-      const indexKeys = new Set(index.order)
+      const cleaned = removeOrphanedEntries(stored, payloadKeys)
+      indexCacheByWorkspace.value[workspaceId] = cleaned
+
+      const indexKeys = new Set(cleaned.order)
       deleteOrphanPayloads(workspaceId, indexKeys)
-    } else {
-      index = createEmptyIndex()
+
+      return cleaned
     }
 
-    const projectId = currentProjectId()
-    if (projectId) {
-      const legacyScope = scopeWithSubject(getWorkspaceId())
-      const migrated = migrateLegacyProjectDrafts(
-        legacyScope,
-        workspaceId,
-        projectId,
-        index
-      )
-      index = migrated.targetIndex
-      if (migrated.legacyIndex && getCachedIndex(legacyScope)) {
-        indexCacheByWorkspace.value[legacyScope] = migrated.legacyIndex
-      }
-    }
-
-    indexCacheByWorkspace.value[workspaceId] = index
-    return index
+    const emptyIndex = createEmptyIndex()
+    indexCacheByWorkspace.value[workspaceId] = emptyIndex
+    return emptyIndex
   }
 
   function getCachedIndex(workspaceId: string): DraftIndexV2 | null {
@@ -305,7 +319,6 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
     pendingLineageByPath.delete(lineageKey(workspaceId, path))
     reportedQuotaByDraft.delete(draftId)
-    removeLegacyDraftIfPresent(path)
     return true
   }
 
@@ -557,10 +570,14 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     updatedAt: number
     lineage?: DraftLineage
   } | null {
-    const found = readDraftInCurrentScope(path, fresh)
-    if (found) return found
+    const current = readDraftInCurrentScope(path, fresh)
     const legacyScope = legacyProjectScopeForPath(path)
-    return legacyScope ? readLegacyProjectDraft(legacyScope, path) : null
+    const legacy = legacyScope
+      ? readLegacyProjectDraft(legacyScope, path)
+      : null
+    if (!legacy) return current
+    if (!current || legacy.updatedAt > current.updatedAt) return legacy
+    return current
   }
 
   function setLineage(path: string, lineage: DraftLineage): void {
