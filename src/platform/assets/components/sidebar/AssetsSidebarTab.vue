@@ -20,6 +20,14 @@
           <Tab value="input">{{ $t('sideToolbar.labels.imported') }}</Tab>
         </TabList>
       </div>
+      <div v-if="isNonDefaultProject" class="px-4 pt-2">
+        <Message severity="secondary" role="note" aria-live="off">
+          <template #icon>
+            <i class="mt-0.5 icon-[lucide--info]" aria-hidden="true" />
+          </template>
+          {{ $t('projects.assetsVisibilityNotice') }}
+        </Message>
+      </div>
       <MediaAssetFilterBar
         v-model:search-query="searchQuery"
         v-model:sort-by="sortBy"
@@ -133,6 +141,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { unrefElement, useAsyncState } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
@@ -159,6 +168,7 @@ import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import Tab from '@comfyorg/design-system/tab/Tab'
 import TabList from '@comfyorg/design-system/tab/TabList'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import Message from '@comfyorg/design-system/message/Message'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
@@ -185,7 +195,10 @@ import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMet
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetContentId,
+  getAssetViewUrl
+} from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
   isHostedInDetailsModal
@@ -196,7 +209,11 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
+import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 import {
   getMediaTypeFromFilename,
   isPreviewableMediaType
@@ -278,6 +295,15 @@ const showOutputCount = (item: AssetItem): boolean => {
 }
 
 const assetsStore = useAssetsStore()
+const projectsStore = useProjectsStore()
+const { showItemNotFoundDialog } = useProjectDialogs()
+const isNonDefaultProject = computed(
+  () =>
+    projectsStore.available &&
+    projectsStore.selectedProject !== undefined &&
+    !projectsStore.selectedProject.is_default
+)
+let openAssetRequestId = 0
 
 // Asset selection
 const {
@@ -519,6 +545,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: () => handleBulkDownload(selection)
       },
       {
+        separator: true,
+        visible: canDelete
+      },
+      {
         label: t('mediaAsset.selection.deleteSelectedAll'),
         icon: 'icon-[lucide--trash-2]',
         visible: canDelete,
@@ -628,7 +658,49 @@ function openDedicatedViewer(asset: AssetItem): boolean {
   return true
 }
 
-const handleZoomClick = (asset: AssetItem) => {
+async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
+  if (!isNonDefaultProject.value) return true
+  const requestId = ++openAssetRequestId
+  try {
+    const response = await api.fetchApi(`/assets/${getAssetContentId(asset)}`)
+    if (requestId !== openAssetRequestId) return false
+    if (response.status === 404) {
+      showItemNotFoundDialog()
+      return false
+    }
+    if (!response.ok) {
+      reportError(
+        new Error(
+          `Failed to load project asset: server returned ${response.status}`
+        ),
+        {
+          surface: 'assets',
+          errorType: 'error_loading_project_asset',
+          context: { status: response.status }
+        }
+      )
+      toast.error(t('projects.assetOpenError'), {
+        description: t('projects.errors.unknown')
+      })
+      return false
+    }
+    return true
+  } catch (error) {
+    if (isAbortError(error) || requestId !== openAssetRequestId) return false
+    reportError(error, {
+      surface: 'assets',
+      errorType: 'error_loading_project_asset'
+    })
+    toast.error(t('projects.assetOpenError'), {
+      description: t('projects.errors.unknown')
+    })
+    return false
+  }
+}
+
+const handleZoomClick = async (asset: AssetItem) => {
+  if (!(await ensureProjectAssetAvailable(asset))) return
+
   if (opensInDetailsModal(asset)) {
     assetDetails.open(asset)
     return
@@ -691,6 +763,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  openAssetRequestId++
   deactivateSelection()
 })
 

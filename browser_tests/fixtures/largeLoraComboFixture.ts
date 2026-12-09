@@ -85,7 +85,12 @@ export const largeLoraComboTest = comfyPageFixture.extend({
     const unrouteObjectInfo = await routeObjectInfoFromSetupApi(
       page,
       (objectInfo) =>
-        setComboInputOptions(objectInfo, 'LoraLoader', 'lora_name', LORA_NAMES)
+        setComboInputOptions(
+          objectInfo,
+          'LoraLoader',
+          'lora_name',
+          [...LORA_NAMES].sort()
+        )
     )
     try {
       await use(page)
