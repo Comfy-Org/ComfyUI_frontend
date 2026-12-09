@@ -179,26 +179,26 @@ const _useWorkflowPacks = () => {
     await startFetch()
   }
 
+  function refetchWorkflowPacks() {
+    startFetchWorkflowPacks().catch((err: unknown) => {
+      error.value = err instanceof Error ? err : new Error(String(err))
+    })
+  }
+
   // Retry on `configured`, not on `isGraphReady`: `setup()` installs an empty
   // graph before the workflow is configured into it.
   useEventListener(
     () => (useApp().isGraphReady ? useApp().rootGraph.events : undefined),
     'configured',
     () => {
-      if (!fetchDeferredUntilConfigured) return
-      startFetchWorkflowPacks().catch((err: unknown) => {
-        error.value = err instanceof Error ? err : new Error(String(err))
-      })
+      if (fetchDeferredUntilConfigured) refetchWorkflowPacks()
     }
   )
 
   watch(
     () => nodeReplacementStore.replacements,
     () => {
-      if (!fetchGeneration) return
-      startFetchWorkflowPacks().catch((err: unknown) => {
-        error.value = err instanceof Error ? err : new Error(String(err))
-      })
+      if (fetchGeneration) refetchWorkflowPacks()
     }
   )
 

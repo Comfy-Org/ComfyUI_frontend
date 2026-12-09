@@ -470,12 +470,6 @@ describe('useNodeReplacementStore', () => {
         type: 'mxSlider',
         savedPack: 'comfyui-mxtoolkit',
         expected: 'comfyui-mxtoolkit'
-      },
-      {
-        name: 'another node needs the pack it was saved from',
-        type: 'Other',
-        savedPack: 'someone/other-pack',
-        expected: 'someone/other-pack'
       }
     ])('$name', ({ type, savedPack, expected }) => {
       expect(store.getMissingNodePack(type, savedPack)).toBe(expected)

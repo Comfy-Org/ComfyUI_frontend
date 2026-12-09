@@ -14,7 +14,7 @@ import {
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
 import {
-  getCnrIdFromProperties,
+  getCnrIdFromNode,
   getRegistryCnrId
 } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 
@@ -78,7 +78,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 
     const cnrId = useNodeReplacementStore().getMissingNodePack(
       originalType,
-      getCnrIdFromProperties(node.properties)
+      getCnrIdFromNode(node)
     )
     const executionId = getExecutionIdByNode(rootGraph, node)
 

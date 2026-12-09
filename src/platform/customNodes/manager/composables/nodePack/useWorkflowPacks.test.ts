@@ -324,6 +324,28 @@ describe('useWorkflowPacks', () => {
     expect(mockListAllPacks).not.toHaveBeenCalled()
   })
 
+  it('surfaces a rejection of the fetch that replacements loading starts', async () => {
+    const graph = installEmptyRootGraph()
+    const { startFetchWorkflowPacks, error } = useWorkflowPacks()
+    await startFetchWorkflowPacks()
+    expect(error.value).toBeUndefined()
+
+    vi.spyOn(
+      useComfyRegistryStore().inferPackFromNodeName,
+      'call'
+    ).mockRejectedValue(new Error('registry down'))
+    graph.nodes.push(
+      createMockLGraphNode({ type: 'UnregisteredNode', properties: {} })
+    )
+    useNodeReplacementStore().replacements = {
+      mxSlider: [mxSliderCompatibility]
+    }
+    await nextTick()
+    await flushPromises()
+
+    expect(error.value).toBeInstanceOf(Error)
+  })
+
   it('asks again for the original pack when replacements load after the workflow', async () => {
     installStandInWorkflow()
     const { startFetchWorkflowPacks } = useWorkflowPacks()
