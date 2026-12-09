@@ -7,11 +7,16 @@ import { createTermSearch } from '@/base/common/termSearch'
 import { st, t } from '@/i18n'
 import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
 import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 
-import { setLegacyMenuFilter } from './nodeMenuBoundary'
+import {
+  setLegacyMenuFilter,
+  setLegacyMenuTrailingIcon
+} from './nodeMenuBoundary'
 
-type MenuValues = readonly (IContextMenuValue | string | null)[]
+type MenuValue = IContextMenuValue | string | null
+type MenuValues = readonly MenuValue[]
 type AddNodeMenuContext = NonNullable<ReturnType<typeof getAddNodeMenuContext>>
 
 function searchNodeTypes({
@@ -37,35 +42,17 @@ function isCanvasPointerEvent(event: MouseEvent): event is CanvasPointerEvent {
   return 'canvasX' in event
 }
 
-function searchEntries(
-  context: AddNodeMenuContext,
-  event: MouseEvent
-): (IContextMenuValue | null)[] {
-  if (context.connectsNewNode || !isCanvasPointerEvent(event)) return []
-  return [
-    {
-      content: st('contextMenu.Search Nodes', 'Search Nodes'),
-      callback: () => useSearchBoxStore().showAt(event)
-    },
-    null
-  ]
+function contextOf(value: MenuValue): AddNodeMenuContext | undefined {
+  return value && typeof value !== 'string'
+    ? getAddNodeMenuContext(value)
+    : undefined
 }
 
 function withSearch(
   item: IContextMenuValue,
-  context: AddNodeMenuContext,
-  event: MouseEvent
+  context: AddNodeMenuContext
 ): IContextMenuValue {
-  const searchable: IContextMenuValue = {
-    ...item,
-    submenu: {
-      ...item.submenu,
-      options: [
-        ...searchEntries(context, event),
-        ...(item.submenu?.options ?? [])
-      ]
-    }
-  }
+  const searchable = { ...item }
   setLegacyMenuFilter(searchable, {
     placeholder: t('g.searchNodes'),
     emptyLabel: t('g.noResults'),
@@ -74,14 +61,50 @@ function withSearch(
   return searchable
 }
 
-/** Gives each Add Node item of a litegraph menu the Vue menu's node search: a filter field, and a Search Nodes entry when the added node stands alone. */
+function advancedNodeSearch(event: CanvasPointerEvent): IContextMenuValue {
+  const item: IContextMenuValue = {
+    content: st('contextMenu.Advanced Node Search', 'Advanced Node Search'),
+    callback: () => useSearchBoxStore().showAt(event)
+  }
+  setLegacyMenuTrailingIcon(item, 'icon-[lucide--scan-search]')
+  return item
+}
+
+function isAddGroup(value: MenuValue): boolean {
+  return (
+    !!value &&
+    typeof value !== 'string' &&
+    value.callback === LGraphCanvas.onGroupAdd
+  )
+}
+
+function insertAfter(
+  values: MenuValues,
+  index: number,
+  value: MenuValue
+): MenuValues {
+  return [...values.slice(0, index + 1), value, ...values.slice(index + 1)]
+}
+
+/** Gives each Add Node item of a litegraph menu a node filter in the Vue menu, and puts Advanced Node Search under Add Group when the added node stands alone. */
 export function withAddNodeSearch(
   values: MenuValues,
   event: MouseEvent
 ): MenuValues {
-  return values.map((value) => {
-    if (!value || typeof value === 'string') return value
-    const context = getAddNodeMenuContext(value)
-    return context ? withSearch(value, context, event) : value
+  const searchable = values.map((value) => {
+    const context = contextOf(value)
+    return context && value && typeof value !== 'string'
+      ? withSearch(value, context)
+      : value
   })
+  const standaloneAddNode = values.findIndex(
+    (value) => contextOf(value)?.connectsNewNode === false
+  )
+  if (standaloneAddNode < 0 || !isCanvasPointerEvent(event)) return searchable
+  const addGroup = values.findIndex(isAddGroup)
+  return insertAfter(
+    searchable,
+    addGroup < 0 ? standaloneAddNode : addGroup,
+    advancedNodeSearch(event)
+  )
 }

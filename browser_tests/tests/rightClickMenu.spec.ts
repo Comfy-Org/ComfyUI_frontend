@@ -207,6 +207,28 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
     })
   })
 
+  test('Opens Advanced Node Search from below Add Group', async ({
+    comfyPage
+  }) => {
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    const labels = (
+      await comfyPage.page
+        .getByRole('menu')
+        .getByRole('menuitem')
+        .allTextContents()
+    ).map((label) => label.trim())
+    const addGroup = labels.indexOf('Add Group')
+    expect(labels.slice(addGroup, addGroup + 2)).toEqual([
+      'Add Group',
+      'Advanced Node Search'
+    ])
+
+    await menuItem(comfyPage, 'Advanced Node Search').click()
+    await expect(comfyPage.searchBoxV2.input).toBeVisible()
+  })
+
   test('Adds a node found by searching across every category', async ({
     comfyPage
   }) => {
