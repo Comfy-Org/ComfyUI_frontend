@@ -1071,8 +1071,6 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
       expect(store.getAssets('tag:models')).toEqual([])
     })
 
-    // Deleting a checkpoint must not force unrelated model pickers to refetch.
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/16253
     it('keeps unrelated loaded caches and refetches only the invalidated ones', async () => {
       const store = useAssetsStore()
       const checkpoint = createMockAsset('checkpoint-1', [
