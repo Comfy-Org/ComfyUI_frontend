@@ -140,13 +140,18 @@ function restoreRemappedTemporaryDraft(
 ): string | null {
   const workflowStore = useWorkflowStore()
   const draftStore = useWorkflowDraftStoreV2()
+  const scope = draftStore.getScope()
   const targetName = pickUnconflictedDraftName(
     draft.name,
     (candidate) =>
       workflowStore.getWorkflowByPath(candidate) !== null ||
-      (candidate !== path && draftStore.hasDraft(candidate))
+      (candidate !== path &&
+        (draftStore.hasDraft(candidate) ||
+          isUnrecoveredDraftPath(scope, candidate)))
   )
-  const restored = workflowStore.createTemporary(targetName, workflowData)
+  const restored = workflowStore.createTemporary(targetName, workflowData, {
+    allowProtectedPath: path
+  })
   if (restored.path === path) {
     restored.lastModified = draft.updatedAt
     return restored.path
@@ -190,7 +195,9 @@ function restoreSingleTemporaryDraft(
         ? { status: 'restored', path: restoredPath }
         : { status: 'failed' }
     }
-    const restored = workflowStore.createTemporary(draft.name, workflowData)
+    const restored = workflowStore.createTemporary(draft.name, workflowData, {
+      allowProtectedPath: path
+    })
     if (restored.path === path) {
       restored.lastModified = draft.updatedAt
     }

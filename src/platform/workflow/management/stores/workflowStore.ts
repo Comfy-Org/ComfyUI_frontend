@@ -431,11 +431,19 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return loadedWorkflow
   }
 
-  const getUnconflictedPath = (basePath: string): string => {
+  const getUnconflictedPath = (
+    basePath: string,
+    options: { allowProtectedPath?: string } = {}
+  ): string => {
     const { directory, filename, suffix } = getPathDetails(basePath)
+    const scope = useWorkflowDraftStoreV2().getScope()
     let counter = 2
     let newPath = basePath
-    while (Object.hasOwn(workflowLookup.value, newPath)) {
+    while (
+      Object.hasOwn(workflowLookup.value, newPath) ||
+      (newPath !== options.allowProtectedPath &&
+        isUnrecoveredDraftPath(scope, newPath))
+    ) {
       newPath = `${directory}/${filename} (${counter}).${suffix}`
       counter++
     }
@@ -491,9 +499,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
   /**
    * Create a temporary workflow, attempting to reuse an existing workflow if conditions match
    */
-  const createTemporary = (path?: string, workflowData?: ComfyWorkflowJSON) => {
+  const createTemporary = (
+    path?: string,
+    workflowData?: ComfyWorkflowJSON,
+    options?: { allowProtectedPath?: string }
+  ) => {
     const fullPath = getUnconflictedPath(
-      ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json')
+      ComfyWorkflow.basePath + (path ?? 'Unsaved Workflow.json'),
+      options
     )
 
     // Try to reuse an existing loaded workflow with the same filename

@@ -1355,6 +1355,7 @@ describe('project workflows panel integration', () => {
         'Unsaved Workflow.json',
         defaultGraph
       )
+      expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
       loadedReused.changeTracker.activeState = newBlankEdit
@@ -1362,7 +1363,7 @@ describe('project workflows panel integration', () => {
       currentSerializedGraph = newBlankEdit
 
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
-      expect(checkpointWorkflowRecovery()).toBe(false)
+      expect(checkpointWorkflowRecovery()).toBe(true)
 
       const otherWorkflow = store.getWorkflowByPath(otherPath)
       assert.exists(otherWorkflow)
@@ -1371,6 +1372,9 @@ describe('project workflows panel integration', () => {
       expect(
         JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
       ).toEqual({ originalTempDraft: true })
+      expect(
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+      ).toEqual({ overwrittenByNewBlank: true })
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
     }
@@ -1541,17 +1545,21 @@ describe('project workflows panel integration', () => {
         'Unsaved Workflow (1).json',
         defaultGraph
       )
+      expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
       loadedReused.changeTracker.activeState = newTempEdit
       loadedReused.isModified = true
       currentSerializedGraph = newTempEdit
 
-      expect(checkpointWorkflowRecovery()).toBe(false)
+      expect(checkpointWorkflowRecovery()).toBe(true)
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(
         JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
       ).toEqual({ originalTempDraft: true })
+      expect(
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+      ).toEqual({ overwrittenByCheckpoint: true })
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
     }
@@ -1662,6 +1670,7 @@ describe('project workflows panel integration', () => {
         'Unsaved Workflow (1).json',
         defaultGraph
       )
+      expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
       loadedReused.changeTracker.activeState = newTempEdit
@@ -1675,6 +1684,9 @@ describe('project workflows panel integration', () => {
       expect(
         JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
       ).toEqual({ originalTempDraft: true })
+      expect(
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+      ).toEqual({ overwrittenByAutosave: true })
     } finally {
       hostApp.unmount()
       clearUnrecoveredDraftPaths(studioScope)
@@ -1879,6 +1891,7 @@ describe('project workflows panel integration', () => {
         'Unsaved Workflow (1).json',
         defaultGraph
       )
+      expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
       const loadedReused = await store.openWorkflow(reusedTemp)
       await nextTick()
@@ -1888,13 +1901,16 @@ describe('project workflows panel integration', () => {
 
       for (const handler of graphChangedHandlers) handler()
       window.dispatchEvent(new Event('pagehide'))
-      expect(checkpointWorkflowRecovery()).toBe(false)
+      expect(checkpointWorkflowRecovery()).toBe(true)
 
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
       expect(
         JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
       ).toEqual({ originalTempDraft: true })
+      expect(
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+      ).toEqual({ overwrittenAfterReload: true })
     } finally {
       hostApp.unmount()
       clearUnrecoveredDraftPaths(studioScope)
@@ -2290,6 +2306,7 @@ describe('project workflows panel integration', () => {
       currentSerializedGraph = editedA
       for (const handler of graphChangedHandlers) handler()
       window.dispatchEvent(new Event('pagehide'))
+      expect(checkpointWorkflowRecovery()).toBe(true)
 
       expect(
         JSON.parse(draftStore.getDraft(activeA.path)?.data ?? '{}').extra
@@ -2303,6 +2320,7 @@ describe('project workflows panel integration', () => {
       await store.renameWorkflow(occupantB, 'workflows/Temp B Moved.json')
 
       const reusedB = store.createNewTemporary('Temp B.json', defaultGraph)
+      expect(reusedB.path).not.toBe(pathB)
       reusedB.lastModified = Date.now() + 60_000
       const loadedReusedB = await store.openWorkflow(reusedB)
       loadedReusedB.changeTracker.activeState = editedB
@@ -2311,12 +2329,15 @@ describe('project workflows panel integration', () => {
 
       for (const handler of graphChangedHandlers) handler()
       window.dispatchEvent(new Event('pagehide'))
-      expect(checkpointWorkflowRecovery()).toBe(false)
+      expect(checkpointWorkflowRecovery()).toBe(true)
 
       expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(true)
       expect(
         JSON.parse(draftStore.getDraft(pathB)?.data ?? '{}').extra
       ).toEqual({ marker: 'draft-b-protected' })
+      expect(
+        JSON.parse(draftStore.getDraft(reusedB.path)?.data ?? '{}').extra
+      ).toEqual({ marker: 'should-not-overwrite-b' })
     } finally {
       hostApp.unmount()
       clearUnrecoveredDraftPaths(studioScope)
