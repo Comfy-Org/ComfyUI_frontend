@@ -146,7 +146,9 @@ function remap(
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const from = sourceIndex(x, y) * 4
-      data.set(source.data.subarray(from, from + 4), (y * width + x) * 4)
+      const to = (y * width + x) * 4
+      for (let byte = 0; byte < 4; byte++)
+        data[to + byte] = source.data[from + byte]
     }
   return { width, height, data }
 }
