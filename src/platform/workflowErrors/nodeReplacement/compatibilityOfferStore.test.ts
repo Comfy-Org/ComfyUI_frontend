@@ -1,6 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
 
 import {
   canTransferReplacementOwnership,
@@ -124,13 +123,12 @@ describe('useCompatibilityOfferStore', () => {
 
   it.for(['Comfy.VueNodes.Enabled', 'Comfy.NodeReplacement.Enabled'] as const)(
     'withdraws the offer when %s is turned off',
-    async (setting) => {
+    (setting) => {
       const offer = useCompatibilityOfferStore()
       loadedGraph()
       offer.offer()
 
       useSettingStore().settingValues[setting] = false
-      await nextTick()
 
       expect(offer.nodes).toEqual([])
     }
@@ -225,6 +223,22 @@ describe('useCompatibilityOfferStore', () => {
       'mxSlider (Compat)'
     ])
     expect(offer.nodes).toEqual([])
+  })
+
+  it('swaps every counted node after the node definitions are registered again', () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, sliders } = loadedGraph()
+    offer.offer()
+
+    registerCompatibleSlider()
+
+    expect(offer.nodes).toEqual(sliders)
+    offer.accept()
+    expect(types(graph)).toEqual([
+      'mxSlider (Compat)',
+      'mxSlider (Compat)',
+      'Other'
+    ])
   })
 
   it('keeps offering the nodes an accept could not swap', () => {
