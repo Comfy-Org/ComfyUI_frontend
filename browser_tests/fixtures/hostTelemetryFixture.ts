@@ -22,13 +22,6 @@ export interface CapturedHostErrorReport {
   properties: Record<string, unknown>
 }
 
-/**
- * Build stamp the host sink adds to every event (`HostTelemetrySink`).
- *
- * It is the same on every event, so `hostTelemetry` strips it and specs keep
- * asserting only the properties their feature emits. The unstripped events,
- * stamp included, are in `hostTelemetryRaw`.
- */
 const BUILD_STAMP_KEYS = ['frontend_version', 'frontend_commit'] as const
 
 function withoutBuildStamp(
