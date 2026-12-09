@@ -133,4 +133,18 @@ describe('OptionFilter', () => {
       false
     )
   })
+
+  it('lists the option equal to the query before options that only contain it', () => {
+    const filter = new OptionFilter<FilterItem>(
+      [{ options: ['ACME_IMAGE_0', 'ACME_IMAGE_1', 'ACME_IMAGE'] }],
+      {
+        id: 'type',
+        name: 'Type',
+        invokeSequence: 't',
+        getItemOptions: (item) => item.options
+      }
+    )
+
+    expect(filter.optionSearch.search('acme_image')[0]).toBe('ACME_IMAGE')
+  })
 })
