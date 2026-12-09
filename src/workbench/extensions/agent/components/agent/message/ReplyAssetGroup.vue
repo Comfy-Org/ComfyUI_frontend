@@ -604,6 +604,7 @@ function inspect(asset: ReplyVisualAssetData): void {
       :after-label="t('agent.compare.after')"
       :close-label="t('agent.close')"
       @inspected="trackCompareInspection(inspectedCompare.pair, $event)"
+      @dragged="trackCompareTile(inspectedCompare.pair, 'dragged')"
       @update:open="closeCompare"
       @unavailable="markCompareFailed(inspectedCompare.asset)"
     />

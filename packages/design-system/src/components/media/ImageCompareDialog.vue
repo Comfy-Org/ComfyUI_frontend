@@ -36,7 +36,11 @@ defineProps<{
 
 const open = defineModel<boolean>('open', { default: false })
 const position = defineModel<number>('position', { default: 50 })
-const emit = defineEmits<{ unavailable: []; inspected: [maxZoom: number] }>()
+const emit = defineEmits<{
+  unavailable: []
+  inspected: [maxZoom: number]
+  dragged: []
+}>()
 
 const natural = ref({ width: 0, height: 0 })
 const viewport = ref({ width: 0, height: 0 })
@@ -131,6 +135,7 @@ watch(open, (isOpen) => {
             v-model="screenPosition"
             :image-position="imagePosition"
             :label="dividerLabel"
+            @dragged.once="emit('dragged')"
           >
             <div
               data-testid="agent-compare-transform"

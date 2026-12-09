@@ -266,6 +266,63 @@ test.describe(
       })
     })
 
+    test('counts a divider drag in the inspector once for the comparison', async ({
+      page,
+      hostTelemetry
+    }) => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25068#discussion_r4848770654
+      const dragged = () =>
+        capturedProperties(hostTelemetry, TelemetryEvents.AGENT_COMPARE_DRAGGED)
+      const metadata = { kind: 'upscale', surface: 'chat' }
+      const panel = await new AgentPanel(page).open()
+      const dialog = page.getByRole('dialog')
+
+      async function dragThumb(divider: ReturnType<typeof page.getByRole>) {
+        const thumb = await requireBoundingBox(divider)
+        const x = thumb.x + thumb.width / 2
+        const y = thumb.y + thumb.height / 2
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.mouse.move(x + 30, y, { steps: 5 })
+        await page.mouse.up()
+      }
+
+      await test.step('Drag the divider inside the inspector', async () => {
+        await panel
+          .getByRole('button', { name: enMessages.agent.compare.inspect })
+          .click({ position: { x: 20, y: 60 } })
+        const divider = dialog.getByRole('slider')
+        await expect(divider).toHaveAttribute('aria-valuetext', '50%')
+        expect(dragged()).toEqual([])
+
+        await dragThumb(divider)
+
+        await expect(divider).not.toHaveAttribute('aria-valuetext', '50%')
+        await expect.poll(dragged).toEqual([metadata])
+      })
+
+      await test.step('A later tile drag does not count the comparison again', async () => {
+        await dialog.getByRole('slider').press('Escape')
+        await expect(dialog).toBeHidden()
+        const tileDivider = panel.getByRole('slider')
+        const before = await tileDivider.getAttribute('aria-valuetext')
+
+        await dragThumb(tileDivider)
+
+        await expect(tileDivider).not.toHaveAttribute(
+          'aria-valuetext',
+          before ?? ''
+        )
+        await page.evaluate(() =>
+          window.__captureHostTelemetry?.({
+            event: 'test:host_telemetry_barrier',
+            properties: {}
+          })
+        )
+        expect(dragged()).toEqual([metadata])
+      })
+    })
+
     test('opens the result alone from the compare tile', async ({ page }) => {
       const panel = await new AgentPanel(page).open()
 

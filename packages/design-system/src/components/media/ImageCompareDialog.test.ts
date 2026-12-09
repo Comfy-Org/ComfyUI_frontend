@@ -349,6 +349,26 @@ describe('ImageCompareDialog', () => {
     expect(onPosition).toHaveBeenLastCalledWith(45)
   })
 
+  it('reports the first divider drag once and ignores keyboard moves', async () => {
+    const { emitted } = renderLightbox()
+    await loadAfter()
+    const thumb = screen.getByRole('slider')
+    thumb.focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(emitted('dragged')).toBeUndefined()
+
+    for (const clientX of [500, 600]) {
+      await pointer(thumb, 'pointerdown', { clientX, clientY: 500 })
+      await pointer(thumb, 'pointermove', {
+        clientX: clientX + 50,
+        clientY: 500
+      })
+      await pointer(thumb, 'pointerup', { clientX: clientX + 50, clientY: 500 })
+    }
+
+    expect(emitted('dragged')).toEqual([[]])
+  })
+
   it('closes on Escape', async () => {
     const { onOpen, emitted } = renderLightbox()
     await screen.findByRole('dialog')
