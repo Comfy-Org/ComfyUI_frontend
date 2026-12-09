@@ -2,7 +2,7 @@ import type { NodeId } from '@/platform/extApi/types'
 import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 /** Shows each node's execution time as its status, through the ephemeral `present` writer. */
-export const activateTimingBadgesHybrid: SimulacrumActivate = (ctx) => {
+export const activateTimingStatusHybrid: SimulacrumActivate = (ctx) => {
   const startedAt = new Map<NodeId, number>()
 
   ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {

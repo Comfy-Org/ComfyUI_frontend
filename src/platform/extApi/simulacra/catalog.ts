@@ -13,7 +13,7 @@ import {
   activateSaveImageTemplatesHybrid
 } from './hybrid/coreExtensionsHybrid'
 import { activateSmartSwitchHybrid } from './hybrid/smartSwitchHybrid'
-import { activateTimingBadgesHybrid } from './hybrid/timingAndBadgesHybrid'
+import { activateTimingStatusHybrid } from './hybrid/timingStatusHybrid'
 import { activateVideoExportHybrid } from './hybrid/videoExportHybrid'
 import { activateKjNodesSimulacrum } from './kjNodesSimulacrum'
 import { activateLoraManagerSimulacrum } from './loraManagerSimulacrum'
@@ -307,15 +307,15 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     activate: activateVideoExportHybrid
   },
   {
-    id: 'simulacra/hybrid-timing-badges',
-    label: 'Timing Status (Hybrid H)',
+    id: 'simulacra/hybrid-timing-status',
+    label: 'Timing Status',
     sourcePack: 'Proposal H · Op 5',
     category: 'hybrid',
     summary:
       'Live per-node execution timing shown as a node status via the ephemeral present writer.',
     capabilities: ['queue.onNodeExecuting', 'queue.onNodeExecuted'],
     widgetTypes: [],
-    activate: activateTimingBadgesHybrid
+    activate: activateTimingStatusHybrid
   },
   {
     id: 'simulacra/hybrid-core-bundle',
