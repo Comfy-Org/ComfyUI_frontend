@@ -169,10 +169,11 @@ Pillow's median cut and dithering. Filters without a renderer, such as noise,
 pass their source through, which keeps its geometry. Until a render lands,
 crop, painter, and bounding boxes show the recipe's source image.
 
-Image compare reads `renderedImageUrls`, which returns a URL only once every
-step of the recipe has rendered exactly. It shows nothing while a render is
-pending or when a step has no renderer, because the source image would
-misrepresent the comparison.
+Image compare and Preview Image read `renderedImageUrls`, which returns a URL
+only once every step of the recipe has rendered exactly. They show nothing
+while a render is pending or when a step has no renderer, because the source
+image would misrepresent what reaches them. Preview Image shows this live image
+only until it has executed images of its own.
 
 ### `outputPreview` ties them together
 
@@ -195,8 +196,8 @@ write sends every host back to the locator entry, and a later execution
 cannot revive what ran before it.
 
 `outputPreview` is cached per output slot the same way. A consumer reads
-`outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, and
-image compare read through this path, and `resolveInputSourceNode` is
+`outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
+compare, and Preview Image read through this path, and `resolveInputSourceNode` is
 deleted. Video, GLSL, camera angle, and the curve and range widgets still
 walk links themselves; each moves over with the recipe kind it needs.
 
