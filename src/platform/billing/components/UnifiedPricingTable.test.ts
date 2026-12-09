@@ -1076,6 +1076,42 @@ describe('UnifiedPricingTable credit allotment copy', () => {
   })
 })
 
+describe('UnifiedPricingTable parallel generations', () => {
+  beforeEach(() => {
+    mockSubscription.value = null
+    mockSubscriptionStatus.value = null
+    mockCurrentPlanSlug.value = null
+    mockCurrentTeamCreditStop.value = null
+    mockIsTeamPlan.value = false
+    useBillingCapabilities().canSubscribeSelfServe = computed(() => true)
+    useBillingCapabilities().canDowngradeToPersonal = computed(() => true)
+    mockDistributionTypes.isCloud = true
+  })
+
+  it.for([
+    { plan: 'Standard', line: 'Parallel generations', included: false },
+    { plan: 'Creator', line: '3 parallel generations', included: true },
+    { plan: 'Pro', line: '5 parallel generations', included: true }
+  ])('shows "$line" on the $plan card', ({ line, included }) => {
+    renderWithCycleToggle()
+
+    const feature = screen.getByText(line)
+    if (included) expect(feature).not.toHaveClass('line-through')
+    else expect(feature).toHaveClass('line-through')
+  })
+
+  it('shows the workspace-wide parallel limit on the Team plan instead of concurrent runs', () => {
+    renderWithCycleToggle({ initialPlanMode: 'team' })
+
+    expect(
+      screen.getByText('25 parallel generations for workspace members')
+    ).toBeTruthy()
+    expect(
+      screen.queryByText('Members can run workflows concurrently')
+    ).toBeNull()
+  })
+})
+
 describe('UnifiedPricingTable capability gating', () => {
   beforeEach(() => {
     useBillingCapabilities().canChangeSeats = computed(() => true)

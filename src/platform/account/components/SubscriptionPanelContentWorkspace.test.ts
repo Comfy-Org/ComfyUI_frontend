@@ -1205,8 +1205,11 @@ describe('SubscriptionPanelContentWorkspace', () => {
     )
     expect(screen.getByText('Invite members')).toBeInTheDocument()
     expect(
-      screen.getByText('Members can run workflows concurrently')
+      screen.getByText('25 parallel generations for workspace members')
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Members can run workflows concurrently')
+    ).not.toBeInTheDocument()
     expect(
       screen.getByText('Shared credit pool for all members')
     ).toBeInTheDocument()
@@ -1645,8 +1648,11 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.getByText('Pro')).toBeInTheDocument()
     expect(screen.getByText('Invite members')).toBeInTheDocument()
     expect(
-      screen.getByText('Members can run workflows concurrently')
+      screen.getByText('25 parallel generations for workspace members')
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Members can run workflows concurrently')
+    ).not.toBeInTheDocument()
     expect(
       screen.getByText('Shared credit pool for all members')
     ).toBeInTheDocument()

@@ -63,15 +63,19 @@ export function amountForBillingCycle(
 interface TierFeatures {
   customLoRAs: boolean
   maxMembers: number
+  maxParallelJobs: number
 }
 
 const TIER_FEATURES: Record<TierKey, TierFeatures> = {
-  free: { customLoRAs: false, maxMembers: 1 },
-  standard: { customLoRAs: false, maxMembers: 1 },
-  creator: { customLoRAs: true, maxMembers: 5 },
-  pro: { customLoRAs: true, maxMembers: 20 },
-  founder: { customLoRAs: false, maxMembers: 1 }
+  free: { customLoRAs: false, maxMembers: 1, maxParallelJobs: 1 },
+  standard: { customLoRAs: false, maxMembers: 1, maxParallelJobs: 1 },
+  creator: { customLoRAs: true, maxMembers: 5, maxParallelJobs: 3 },
+  pro: { customLoRAs: true, maxMembers: 20, maxParallelJobs: 5 },
+  founder: { customLoRAs: false, maxMembers: 1, maxParallelJobs: 1 }
 }
+
+/** Parallel jobs a Team workspace can run, shared by all of its members. */
+export const TEAM_MAX_PARALLEL_JOBS = 25
 
 export const DEFAULT_TIER_KEY: TierKey = 'standard'
 

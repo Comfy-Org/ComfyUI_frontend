@@ -181,3 +181,22 @@ describe('PricingTableWorkspace credit allotment copy', () => {
     expect(screen.getByText('~380')).toBeTruthy()
   })
 })
+
+describe('PricingTableWorkspace parallel generations', () => {
+  beforeEach(() => {
+    const billing = useBillingContext()
+    billing.plans = computed(() => [])
+    vi.mocked(billing.getMaxSeats).mockReturnValue(5)
+    vi.mocked(useBillingContext).mockReturnValue(billing)
+  })
+
+  it.for([
+    { plan: 'Standard', line: 'Parallel generations' },
+    { plan: 'Creator', line: '3 parallel generations' },
+    { plan: 'Pro', line: '5 parallel generations' }
+  ])('shows "$line" once, on the $plan card', ({ line }) => {
+    renderComponent()
+
+    expect(screen.getAllByText(line)).toHaveLength(1)
+  })
+})

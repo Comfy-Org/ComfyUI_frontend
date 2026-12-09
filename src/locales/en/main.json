@@ -3555,7 +3555,6 @@
     "inactiveEnterpriseDescription": "You can't run workflows or add new members. Contact sales to restore access.",
     "teamPerks": {
       "inviteMembers": "Invite members",
-      "concurrentRuns": "Members can run workflows concurrently",
       "sharedCreditPool": "Shared credit pool for all members",
       "rolePermissions": "Role-based permissions"
     },
@@ -3732,7 +3731,6 @@
       "tagline": "Choose your own credit subscription. Get a larger discount with a larger credit subscription.",
       "detailsTitle": "Details",
       "perkInviteMembers": "Invite team members",
-      "perkConcurrentRuns": "Members can run workflows concurrently",
       "perkSharedPool": "Shared credit pool for all members",
       "perkRolePermissions": "Role-based permissions",
       "comingSoonLabel": "Coming soon:",
@@ -3773,6 +3771,9 @@
     "gpuLabel": "RTX 6000 Pro (96GB VRAM)",
     "addCreditsLabel": "Add more credits whenever",
     "customLoRAsLabel": "Import your own LoRAs",
+    "parallelGenerationsLabel": "Parallel generations",
+    "parallelGenerations": "{count} parallel generation | {count} parallel generations",
+    "teamParallelGenerations": "{count} parallel generation for workspace members | {count} parallel generations for workspace members",
     "videoEstimateLabel": "Approx. amount of 5s videos generated with Wan 2.2 Image-to-Video template",
     "videoEstimateHelp": "More details on this template",
     "videoEstimateExplanation": "These estimates are based on the Wan 2.2 Image-to-Video template using default settings (5 sec, 16fps, 640x640, 4-step sampling).",

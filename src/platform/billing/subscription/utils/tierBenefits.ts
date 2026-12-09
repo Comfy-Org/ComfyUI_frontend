@@ -54,11 +54,21 @@ export function getCommonTierBenefits(
     })
   }
 
-  if (getTierFeatures(key).customLoRAs) {
+  const { customLoRAs, maxParallelJobs } = getTierFeatures(key)
+
+  if (customLoRAs) {
     benefits.push({
       key: 'customLoRAs',
       type: 'feature',
       label: t('subscription.customLoRAsLabel')
+    })
+  }
+
+  if (maxParallelJobs > 1) {
+    benefits.push({
+      key: 'parallelGenerations',
+      type: 'feature',
+      label: t('subscription.parallelGenerations', { count: maxParallelJobs })
     })
   }
 

@@ -149,6 +149,23 @@
               <i v-else class="icon-[lucide--x] size-3" />
             </div>
 
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-normal">
+                {{
+                  tier.maxParallelJobs > 1
+                    ? t('subscription.parallelGenerations', {
+                        count: tier.maxParallelJobs
+                      })
+                    : t('subscription.parallelGenerationsLabel')
+                }}
+              </span>
+              <i
+                v-if="tier.maxParallelJobs > 1"
+                class="icon-[lucide--check] size-3 text-success"
+              />
+              <i v-else class="icon-[lucide--x] size-3" />
+            </div>
+
             <div class="flex flex-col gap-2">
               <div class="flex items-start justify-between">
                 <div class="flex flex-col gap-2">
@@ -269,6 +286,7 @@ import {
   ENTERPRISE_URL,
   TIER_PRICING,
   amountForBillingCycle,
+  getTierFeatures,
   hasActivePaidPlan,
   toTierKey
 } from '@/platform/billing/subscription/constants/tierPricing'
@@ -308,6 +326,7 @@ interface PricingTierConfig {
   maxDuration: string
   customLoRAs: boolean
   maxMembers: number
+  maxParallelJobs: number
   isPopular?: boolean
 }
 
@@ -328,6 +347,7 @@ const tiers: PricingTierConfig[] = [
     maxDuration: t('subscription.maxDuration.standard'),
     customLoRAs: false,
     maxMembers: 1,
+    maxParallelJobs: getTierFeatures('standard').maxParallelJobs,
     isPopular: false
   },
   {
@@ -338,6 +358,7 @@ const tiers: PricingTierConfig[] = [
     maxDuration: t('subscription.maxDuration.creator'),
     customLoRAs: true,
     maxMembers: 5,
+    maxParallelJobs: getTierFeatures('creator').maxParallelJobs,
     isPopular: true
   },
   {
@@ -348,6 +369,7 @@ const tiers: PricingTierConfig[] = [
     maxDuration: t('subscription.maxDuration.pro'),
     customLoRAs: true,
     maxMembers: 20,
+    maxParallelJobs: getTierFeatures('pro').maxParallelJobs,
     isPopular: false
   }
 ]

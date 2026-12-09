@@ -92,6 +92,30 @@ describe('getCommonTierBenefits', () => {
     }
   )
 
+  it.for([
+    { tier: 'free', count: null },
+    { tier: 'standard', count: null },
+    { tier: 'creator', count: 3 },
+    { tier: 'pro', count: 5 },
+    { tier: 'founder', count: null }
+  ] as const)(
+    'lists $count parallel generations for the $tier tier',
+    ({ tier, count }) => {
+      const benefits = getCommonTierBenefits(
+        tier,
+        (key, params) => `t:${key}:${params?.count ?? ''}`,
+        formatNumber
+      )
+      const parallel = benefits.find((b) => b.key === 'parallelGenerations')
+
+      expect(parallel?.label).toBe(
+        count === null
+          ? undefined
+          : `t:subscription.parallelGenerations:${count}`
+      )
+    }
+  )
+
   it('forwards translation params via the provided helpers', () => {
     const tSpy = vi.fn((key: string) => key)
     const nSpy = vi.fn((value: number) => String(value))
