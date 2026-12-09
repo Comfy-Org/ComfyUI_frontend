@@ -493,6 +493,7 @@ test.describe(
               const reroute = graph.reroutes.get(rerouteId)
               return {
                 nodeExists: Boolean(graph.getNodeById(nodeId)),
+                rerouteExists: graph.reroutes.has(rerouteId),
                 link: link
                   ? {
                       id: link.id,
@@ -526,6 +527,7 @@ test.describe(
           const clipInput = await target.getInputByName('clip')
           await expect.poll(readState).toEqual({
             nodeExists: true,
+            rerouteExists: true,
             link: {
               id: 3,
               originId: '4',
@@ -551,6 +553,7 @@ test.describe(
 
         const expectedState = {
           nodeExists: false,
+          rerouteExists: true,
           link: null,
           rerouteLinkIds: [],
           floatingLink: {
@@ -576,38 +579,18 @@ test.describe(
           await source.click('title')
           const timestamp = Date.now()
           await comfyPage.keyboard.delete()
-          await expect.poll(readState).toEqual({
+          const prunedState = {
             nodeExists: false,
+            rerouteExists: false,
             link: null,
             rerouteLinkIds: [],
             floatingLink: null,
             rerouteFloatingLinkIds: []
-          })
-          await expect
-            .poll(() =>
-              comfyPage.page.evaluate(
-                (rerouteId) => window.app!.graph.reroutes.has(rerouteId),
-                stateIds.rerouteId
-              )
-            )
-            .toBe(false)
+          }
+          await expect.poll(readState).toEqual(prunedState)
           await comfyPage.workflow.waitForDraftIndexUpdatedSince(timestamp)
           await comfyPage.workflow.reloadAndWaitForApp()
-          await expect.poll(readState).toEqual({
-            nodeExists: false,
-            link: null,
-            rerouteLinkIds: [],
-            floatingLink: null,
-            rerouteFloatingLinkIds: []
-          })
-          await expect
-            .poll(() =>
-              comfyPage.page.evaluate(
-                (rerouteId) => window.app!.graph.reroutes.has(rerouteId),
-                stateIds.rerouteId
-              )
-            )
-            .toBe(false)
+          await expect.poll(readState).toEqual(prunedState)
         })
       })
 
