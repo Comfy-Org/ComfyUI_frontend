@@ -1,8 +1,7 @@
 import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, reactive, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import Fuse from 'fuse.js'
-import type { IFuseOptions } from 'fuse.js'
+import { isString } from 'es-toolkit'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -96,17 +95,6 @@ interface GroupEntry {
   displayMessage?: string
   priority: number
   cards: Map<string, ErrorCardData>
-}
-
-interface ErrorSearchItem {
-  groupIndex: number
-  cardIndex: number
-  searchableNodeId: string
-  searchableNodeTitle: string
-  searchableRawMessage: string
-  searchableRawDetails: string
-  searchableMessage: string
-  searchableDetails: string
 }
 
 type CataloguedErrorItem = ErrorItem & ResolvedCatalogErrorMessage
@@ -231,63 +219,31 @@ function toSortedGroups(groupsMap: Map<string, GroupEntry>): ErrorGroup[] {
     })
 }
 
+function cardSearchFields(card: ErrorCardData): string[] {
+  return [
+    card.nodeId ?? '',
+    card.nodeTitle ?? '',
+    ...card.errors.flatMap((error) =>
+      [
+        error.message,
+        error.details,
+        error.displayTitle,
+        error.displayMessage,
+        error.displayDetails
+      ].filter(isString)
+    )
+  ]
+}
+
 function searchErrorGroups(groups: ErrorGroup[], query: string) {
-  if (!query) return groups
-
-  const searchableList: ErrorSearchItem[] = []
-  for (let gi = 0; gi < groups.length; gi++) {
-    const group = groups[gi]
-    if (group.type !== 'execution') continue
-    for (let ci = 0; ci < group.cards.length; ci++) {
-      const card = group.cards[ci]
-      searchableList.push({
-        groupIndex: gi,
-        cardIndex: ci,
-        searchableNodeId: card.nodeId ?? '',
-        searchableNodeTitle: card.nodeTitle ?? '',
-        searchableRawMessage: card.errors.map((e) => e.message).join(' '),
-        searchableRawDetails: card.errors
-          .map((e) => e.details)
-          .filter(Boolean)
-          .join(' '),
-        searchableMessage: card.errors
-          .map((e) =>
-            [e.displayTitle, e.displayMessage, e.message]
-              .filter(Boolean)
-              .join(' ')
-          )
-          .join(' '),
-        searchableDetails: card.errors
-          .map((e) => [e.displayDetails, e.details].filter(Boolean).join(' '))
-          .join(' ')
-      })
-    }
-  }
-
-  const fuseOptions: IFuseOptions<ErrorSearchItem> = {
-    keys: [
-      { name: 'searchableRawMessage', weight: 0.3 },
-      { name: 'searchableNodeId', weight: 0.2 },
-      { name: 'searchableNodeTitle', weight: 0.2 },
-      { name: 'searchableMessage', weight: 0.2 },
-      { name: 'searchableRawDetails', weight: 0.1 },
-      { name: 'searchableDetails', weight: 0.1 }
-    ],
-    threshold: 0.3
-  }
-
-  const fuse = new Fuse(searchableList, fuseOptions)
-  const results = fuse.search(query)
-
-  const matchedCardKeys = new Set(
-    results.map((r) => `${r.item.groupIndex}:${r.item.cardIndex}`)
-  )
+  const matches = createTermMatcher(query)
+  if (!matches) return groups
 
   return groups
-    .map((group, gi) => {
+    .map((group) => {
       if (group.type !== 'execution') return group
-      const cards = group.cards.filter((_: ErrorCardData, ci: number) =>
-        matchedCardKeys.has(`${gi}:${ci}`)
+      const cards = group.cards.filter((card) =>
+        matches(cardSearchFields(card))
       )
       return {
         ...group,
