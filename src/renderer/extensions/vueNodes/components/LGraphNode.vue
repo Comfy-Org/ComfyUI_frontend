@@ -588,16 +588,28 @@ provide(growableRegionsKey, {
 function fitToContent(options: { widen: boolean }) {
   const nodeElement = nodeRef.value
   if (!nodeElement || !canResizeNode.value) return
-  const widget = soleGrowableWidget.value
-  const layout = bodyLayout.value
-  if (widget)
-    growable.resetWidget(
+  const sole = soleGrowableWidget.value
+  if (sole)
+    return growable.resetWidget(
       nodeElement,
-      widget,
-      soleGrowableMinHeight(widget),
+      sole,
+      growableMinHeight(sole),
       options
     )
-  else if (layout && !mediaRegions.value.length && !fillsWithUnsizedRow()) {
+  const expanding = expandingWidget.value
+  const textWidget =
+    expanding && growable.heightOf(expanding) === undefined
+      ? { name: expanding, minHeight: growableMinHeight(expanding) }
+      : undefined
+  if (mediaRegions.value.length)
+    return growable.fitNode(nodeElement, { ...options, textWidget })
+  if (
+    textWidget &&
+    growable.fitWidgetText(nodeElement, textWidget.name, textWidget.minHeight)
+  )
+    return
+  const layout = bodyLayout.value
+  if (layout && !fillsWithUnsizedRow()) {
     resizeNodeTo(
       layout.minBodyHeight +
         bodyTop.value +
@@ -886,16 +898,26 @@ const hasExpandingWidget = computed(() =>
   )
 )
 
-const soleGrowableWidget = computed(() => {
-  if (nodeMedia.value?.items.length || promotedPreviews.value.length) return
-  const visible = processedWidgets.value.filter(({ visible }) => visible)
-  const [widget] = visible
-  return visible.length === 1 && shouldExpand(widget.type, widget.sizing)
-    ? widget.name
-    : undefined
+const visibleWidgets = computed(() =>
+  processedWidgets.value.filter(({ visible }) => visible)
+)
+
+const expandingWidget = computed(() => {
+  const expanding = visibleWidgets.value.filter(({ type, sizing }) =>
+    shouldExpand(type, sizing)
+  )
+  return expanding.length === 1 ? expanding[0].name : undefined
 })
 
-function soleGrowableMinHeight(name: string) {
+const soleGrowableWidget = computed(() =>
+  visibleWidgets.value.length === 1 &&
+  !nodeMedia.value?.items.length &&
+  !promotedPreviews.value.length
+    ? expandingWidget.value
+    : undefined
+)
+
+function growableMinHeight(name: string) {
   const sizing = processedWidgets.value.find(
     (widget) => widget.name === name
   )?.sizing

@@ -154,6 +154,11 @@ interface RegionBounds {
 
 type FitMediaRegion = Omit<RegionTarget, 'nodeElement'> & MediaFit
 
+interface TextFit {
+  region: HTMLElement
+  height: number
+}
+
 /** Sizes the growable regions inside the element matching `rootSelector`, each named by its widget or preview and holding the user's height in {@link useWidgetHeightStore}. */
 export function useGrowableRegions({
   regionId,
@@ -198,20 +203,42 @@ export function useGrowableRegions({
       )
   }
 
-  function fitNodeHeight(nodeElement: HTMLElement) {
-    resizeNode(
-      withCollapsedHeights(
-        nodeElement,
-        NODE_FLOOR,
-        () => nodeElement.offsetHeight
-      )
+  function fitNodeHeight(nodeElement: HTMLElement, text?: TextFit) {
+    const { nodeHeight, textGrowth } = withCollapsedHeights(
+      nodeElement,
+      NODE_FLOOR,
+      () => ({
+        nodeHeight: nodeElement.offsetHeight,
+        textGrowth: text ? text.height - text.region.offsetHeight : 0
+      })
     )
+    resizeNode(nodeHeight + textGrowth)
   }
 
+  function textFitOf(
+    nodeElement: HTMLElement,
+    widget?: RegionBounds & { name: string }
+  ) {
+    const target =
+      widget && widgetAt(nodeElement, widget.name, widget.minHeight)
+    const text = target && regionText(target.region)
+    return target && text
+      ? {
+          region: target.region,
+          height: fittedTextHeight(target, text)
+        }
+      : undefined
+  }
+
+  /** Fits the node to its media and, when given, to the text of `textWidget`, in one resize. */
   function fitNode(
     nodeElement: HTMLElement,
-    { widen = true }: FitOptions = {}
+    {
+      widen = true,
+      textWidget
+    }: FitOptions & { textWidget?: RegionBounds & { name: string } } = {}
   ) {
+    const text = textFitOf(nodeElement, textWidget)
     const mediaRegions = Array.from(
       nodeElement.querySelectorAll<HTMLElement>('[data-media-region]')
     ).flatMap((region) => {
@@ -222,9 +249,10 @@ export function useGrowableRegions({
     if (mediaRegions.length)
       fitMedia(nodeElement, mediaRegions, {
         widen,
-        nodeHeightProperties: NODE_FLOOR
+        nodeHeightProperties: NODE_FLOOR,
+        text
       })
-    else fitNodeHeight(nodeElement)
+    else fitNodeHeight(nodeElement, text)
     onCommit()
   }
 
@@ -264,8 +292,12 @@ export function useGrowableRegions({
     regions: FitMediaRegion[],
     {
       widen = true,
-      nodeHeightProperties = []
-    }: FitOptions & { nodeHeightProperties?: readonly string[] } = {}
+      nodeHeightProperties = [],
+      text
+    }: FitOptions & {
+      nodeHeightProperties?: readonly string[]
+      text?: TextFit
+    } = {}
   ) {
     const { minNodeHeight, media } = withCollapsedHeights(
       nodeElement,
@@ -307,11 +339,12 @@ export function useGrowableRegions({
       resizeNode(minNodeHeight - filling.minHeight + filling.height, width)
       return
     }
-    const { nodeHeight, regionHeights } = withCollapsedHeights(
+    const { nodeHeight, textGrowth, regionHeights } = withCollapsedHeights(
       nodeElement,
       nodeHeightProperties,
       () => ({
         nodeHeight: nodeElement.offsetHeight,
+        textGrowth: text ? text.height - text.region.offsetHeight : 0,
         regionHeights: fitted.map(({ key, region, element, height }) => ({
           key,
           growth: height - element.offsetHeight,
@@ -319,7 +352,7 @@ export function useGrowableRegions({
         }))
       })
     )
-    let heightGrowth = 0
+    let heightGrowth = textGrowth
     for (const { key, growth, initial } of regionHeights) {
       setHeight(key, initial + growth)
       heightGrowth += growth
@@ -327,8 +360,8 @@ export function useGrowableRegions({
     resizeNode(nodeHeight + heightGrowth, width)
   }
 
-  function fitText(
-    { nodeElement, region, key, declaredMinHeight }: RegionTarget,
+  function fittedTextHeight(
+    { nodeElement, region, declaredMinHeight }: RegionTarget,
     text: HTMLElement
   ) {
     const { minHeight, textHeight } = withCollapsedHeights(
@@ -342,18 +375,28 @@ export function useGrowableRegions({
             : boundedTextHeight(text)
       })
     )
-    const height = Math.max(
+    return Math.max(
       minHeight,
       region.offsetHeight + textHeight - text.offsetHeight
     )
+  }
+
+  function fitText(target: RegionTarget, text: HTMLElement) {
+    const { nodeElement, region, key } = target
+    const height = fittedTextHeight(target, text)
     setHeight(key, height)
     resizeNode(nodeElement.offsetHeight + height - region.offsetHeight)
   }
 
+  function regionText(region: HTMLElement) {
+    return (
+      region.querySelector<HTMLElement>('[data-markdown-preview]') ??
+      region.querySelector('textarea')
+    )
+  }
+
   function resetRegion(target: RegionTarget, options?: FitOptions) {
-    const text =
-      target.region.querySelector<HTMLElement>('[data-markdown-preview]') ??
-      target.region.querySelector('textarea')
+    const text = regionText(target.region)
     const media = text ? undefined : soleMediaFit(target.region)
     if (text) fitText(target, text)
     else if (media)
@@ -368,26 +411,46 @@ export function useGrowableRegions({
     if (target) resetRegion(target)
   }
 
+  function widgetAt(
+    nodeElement: HTMLElement,
+    name: string,
+    minHeight?: number
+  ): RegionTarget | undefined {
+    const region = nodeElement.querySelector<HTMLElement>(
+      `[data-widget-name="${CSS.escape(name)}"]`
+    )
+    return region
+      ? { nodeElement, region, key: name, declaredMinHeight: minHeight }
+      : undefined
+  }
+
   function resetWidget(
     nodeElement: HTMLElement,
     name: string,
     minHeight?: number,
     options?: FitOptions
   ) {
-    const region = nodeElement.querySelector<HTMLElement>(
-      `[data-widget-name="${CSS.escape(name)}"]`
-    )
-    if (region)
-      resetRegion(
-        {
-          nodeElement,
-          region,
-          key: name,
-          declaredMinHeight: minHeight
-        },
-        options
-      )
+    const target = widgetAt(nodeElement, name, minHeight)
+    if (target) resetRegion(target, options)
   }
 
-  return { heightOf, fitNode, resetWidget, handle: { start, reset } }
+  function fitWidgetText(
+    nodeElement: HTMLElement,
+    name: string,
+    minHeight?: number
+  ) {
+    const text = textFitOf(nodeElement, { name, minHeight })
+    if (!text) return false
+    fitNodeHeight(nodeElement, text)
+    onCommit()
+    return true
+  }
+
+  return {
+    heightOf,
+    fitNode,
+    resetWidget,
+    fitWidgetText,
+    handle: { start, reset }
+  }
 }
