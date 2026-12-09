@@ -10,7 +10,6 @@ import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { app } from '@/scripts/app'
 
 import {
@@ -54,7 +53,6 @@ function types(graph: LGraph) {
 }
 
 describe('useCompatibilityOfferStore', () => {
-  let workflow: LoadedComfyWorkflow
   const beforeChange = vi.fn()
   const afterChange = vi.fn()
 
@@ -68,19 +66,22 @@ describe('useCompatibilityOfferStore', () => {
     vi.mocked(transferReplacementOwnership).mockReturnValue(true)
     beforeChange.mockClear()
     afterChange.mockClear()
-    workflow = fromPartial({ changeTracker: { beforeChange, afterChange } })
-    useWorkflowStore().activeWorkflow = workflow
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { beforeChange, afterChange }
+    })
   })
 
-  it('asks once per workflow to reveal the Issues panel on Nodes 2.0, listing every eligible node', () => {
+  it('owes one Issues panel reveal per workflow on Nodes 2.0, listing every eligible node', () => {
     const offer = useCompatibilityOfferStore()
     const { sliders } = loadedGraph()
 
     offer.offer()
-    offer.offer()
 
     expect(offer.nodes).toEqual(sliders)
-    expect(useErrorsTabRequestStore().revealRequests).toBe(1)
+    expect(offer.revealPending).toBe(true)
+    offer.markRevealed()
+    offer.offer()
+    expect(offer.revealPending).toBe(false)
   })
 
   it.for([
@@ -117,7 +118,7 @@ describe('useCompatibilityOfferStore', () => {
     graph.add(new Slider())
 
     expect(offer.nodes).toEqual([])
-    expect(useErrorsTabRequestStore().revealRequests).toBe(0)
+    expect(offer.revealPending).toBe(false)
     expect(checkNode).not.toHaveBeenCalled()
   })
 
@@ -146,7 +147,7 @@ describe('useCompatibilityOfferStore', () => {
     expect(checkNode.mock.calls.map(([node]) => node)).toEqual(sliders)
   })
 
-  it('lists the nodes without a reveal request when the Issues tab is turned off', () => {
+  it('lists the nodes without owing a reveal when the Issues tab is turned off', () => {
     useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
       false
     const offer = useCompatibilityOfferStore()
@@ -155,7 +156,7 @@ describe('useCompatibilityOfferStore', () => {
     offer.offer()
 
     expect(offer.nodes).toEqual(sliders)
-    expect(useErrorsTabRequestStore().revealRequests).toBe(0)
+    expect(offer.revealPending).toBe(false)
   })
 
   it('stops counting a removed node', () => {
@@ -244,6 +245,7 @@ describe('useCompatibilityOfferStore', () => {
 
     offer.decline()
     expect(offer.nodes).toEqual([])
+    expect(offer.revealPending).toBe(false)
     graph.add(new Slider())
 
     expect(offer.nodes).toEqual([])
@@ -252,6 +254,7 @@ describe('useCompatibilityOfferStore', () => {
 
   it('follows the workflow and root graph the app shows', () => {
     const offer = useCompatibilityOfferStore()
+    const first = useWorkflowStore().activeWorkflow
     loadedGraph()
     offer.offer()
     offer.decline()
@@ -261,7 +264,7 @@ describe('useCompatibilityOfferStore', () => {
     const second = loadedGraph()
 
     expect(offer.nodes).toEqual(second.sliders)
-    useWorkflowStore().activeWorkflow = workflow
+    useWorkflowStore().activeWorkflow = first
     expect(offer.nodes).toEqual([])
   })
 })

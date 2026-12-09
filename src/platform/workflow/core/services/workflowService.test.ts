@@ -52,7 +52,6 @@ import {
 } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
 import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -422,11 +421,11 @@ describe('useWorkflowService', () => {
     })
 
     it.for([
-      { silent: true, reveals: 0 },
-      { silent: false, reveals: 1 }
+      { silent: true, revealPending: false },
+      { silent: false, revealPending: true }
     ])(
-      'lists compatible replacements and reveals them $reveals time(s) when silent is $silent',
-      ({ silent, reveals }) => {
+      'lists compatible replacements, owing a reveal only when not silent (silent: $silent)',
+      ({ silent, revealPending }) => {
         vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
         useNodeReplacementStore().replacements = {
           mxSlider: [COMPATIBLE_SLIDER]
@@ -440,7 +439,7 @@ describe('useWorkflowService', () => {
         useWorkflowService().showPendingWarnings(workflow, { silent })
 
         expect(useCompatibilityOfferStore().nodes).toEqual([slider])
-        expect(useErrorsTabRequestStore().revealRequests).toBe(reveals)
+        expect(useCompatibilityOfferStore().revealPending).toBe(revealPending)
       }
     )
 

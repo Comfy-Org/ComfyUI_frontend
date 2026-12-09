@@ -7,17 +7,17 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useApp } from '@/scripts/appInstance'
 
 /**
- * The active workflow's top-level nodes that have a compatible replacement,
- * derived from the app's root graph until the user skips the offer for it.
+ * The active workflow's top-level nodes that have a compatible replacement until
+ * the user skips the offer, and whether the view still owes it an errors-tab reveal.
  */
 export const useCompatibilityOfferStore = defineStore(
   'compatibilityOffer',
   () => {
     const offered = new WeakSet<ComfyWorkflow>()
+    const awaitingReveal = shallowReactive(new WeakSet<ComfyWorkflow>())
     const declined = shallowReactive(new WeakSet<ComfyWorkflow>())
     const replacements = useNodeReplacementStore()
 
@@ -36,12 +36,23 @@ export const useCompatibilityOfferStore = defineStore(
       )
     })
 
+    const revealPending = computed(() => {
+      const workflow = useWorkflowStore().activeWorkflow
+      return !!workflow && awaitingReveal.has(workflow) && !!nodes.value.length
+    })
+
     function offer(): void {
       const workflow = useWorkflowStore().activeWorkflow
       if (!workflow || !nodes.value.length || offered.has(workflow)) return
       if (!useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) return
+      awaitingReveal.add(workflow)
+    }
+
+    function markRevealed(): void {
+      const workflow = useWorkflowStore().activeWorkflow
+      if (!workflow) return
+      awaitingReveal.delete(workflow)
       offered.add(workflow)
-      useErrorsTabRequestStore().requestReveal()
     }
 
     function accept(): void {
@@ -57,6 +68,6 @@ export const useCompatibilityOfferStore = defineStore(
       if (workflow) declined.add(workflow)
     }
 
-    return { nodes, offer, accept, decline }
+    return { nodes, revealPending, offer, markRevealed, accept, decline }
   }
 )

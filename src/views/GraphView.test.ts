@@ -1,6 +1,16 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
@@ -15,7 +25,13 @@ import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { mockDeploymentListing } from '@/platform/workspace/__fixtures__/deploymentListing'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { runWhenGlobalIdle } from '@/base/common/async'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { app } from '@/scripts/app'
 import { api as apiMock } from '@/scripts/api'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -638,6 +654,33 @@ describe('GraphView - shell layout telemetry', () => {
           expect.objectContaining({ right_side_panel_open: open })
         )
       )
+    }
+  )
+})
+
+describe('GraphView - compatibility offer', () => {
+  it.for([{ opened: true }, { opened: false }])(
+    'opens the Issues tab for an owed reveal and settles it only if the panel opened ($opened)',
+    ({ opened }) => {
+      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+        true
+      const graph = new LGraph()
+      addCompatibleSlider(graph)
+      Reflect.set(app, 'rootGraphOrUndefined', graph)
+      onTestFinished(() => {
+        Reflect.deleteProperty(app, 'rootGraphOrUndefined')
+      })
+      useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({})
+      const offer = useCompatibilityOfferStore()
+      offer.offer()
+      const openPanel = vi
+        .spyOn(usePropertiesPanelStore(), 'openPanel')
+        .mockReturnValue(opened)
+
+      render(GraphView, { global: { plugins: [i18n] } })
+
+      expect(openPanel).toHaveBeenCalledExactlyOnceWith('errors')
+      expect(offer.revealPending).toBe(!opened)
     }
   )
 })
