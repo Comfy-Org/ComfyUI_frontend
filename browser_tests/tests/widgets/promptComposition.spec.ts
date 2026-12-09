@@ -68,11 +68,14 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .click()
       await expect(editor).toHaveValue('A [[subject_id]] beside a cup')
       await dialog.getByRole('button', { name: 'Resolved text' }).click()
-      await expect(
-        dialog
-          .getByRole('region', { name: 'Resolved text' })
-          .getByText('A cobalt teapot beside a cup', { exact: true })
-      ).toBeVisible()
+      const resolvedText = dialog
+        .getByRole('region', { name: 'Resolved text' })
+        .getByText('A cobalt teapot beside a cup', { exact: true })
+      await resolvedText.evaluate((element) =>
+        element.scrollIntoView({ block: 'center' })
+      )
+      await expect(resolvedText).toBeInViewport()
+      await resolvedText.hover()
       await dialog.getByRole('button', { name: 'Close editor' }).click()
       await expect(prompt).toHaveValue('A [[subject_id]] beside a cup')
     })
@@ -212,11 +215,14 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('textbox', { name: 'Variable 1 value' })
         .fill('A cobalt teapot')
       await dialog.getByRole('button', { name: 'Resolved text' }).click()
-      await expect(
-        dialog
-          .getByRole('region', { name: 'Resolved text' })
-          .getByText('A cobalt teapot', { exact: true })
-      ).toBeVisible()
+      const resolvedText = dialog
+        .getByRole('region', { name: 'Resolved text' })
+        .getByText('A cobalt teapot', { exact: true })
+      await resolvedText.evaluate((element) =>
+        element.scrollIntoView({ block: 'center' })
+      )
+      await expect(resolvedText).toBeInViewport()
+      await resolvedText.hover()
       await dialog.getByRole('button', { name: 'Close editor' }).click()
       await expect(
         node.getByRole('textbox', { name: 'Variable 1 value' })
