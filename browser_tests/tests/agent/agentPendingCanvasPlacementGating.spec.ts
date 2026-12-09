@@ -106,6 +106,7 @@ test.describe(
         const node = await startPendingKSampler(comfyPage)
 
         await pressComposer(comfyPage, agentPanel, button)
+        await expect(agentPanel.composer).toBeFocused()
         await expectPending(comfyPage, node)
 
         await pressComposer(comfyPage, agentPanel, 'left')
