@@ -359,6 +359,65 @@ test.describe('FE-130 assets sidebar route mocks', () => {
     })
   })
 
+  test.describe('mobile touch controls', () => {
+    test.use({
+      assetMocks: {
+        setup: async (_, page) => {
+          const jobsRoutes = new JobsRouteMocker(page)
+          await jobsRoutes.mockJobsQueue([])
+          await jobsRoutes.mockJobsHistory([previewableCountJob])
+          await jobsRoutes.mockJobDetail(
+            'previewable-count-job',
+            previewableCountJobDetail
+          )
+          await mockInputFiles(page, ['imported.png'])
+          await mockViewFiles(page, viewFiles)
+        }
+      }
+    })
+
+    const touchControlNames = {
+      assetName: 'previewable-count-a',
+      groupedAssetName: 'previewable-count-b'
+    }
+
+    test('@mobile list, filter, group, select, and delete controls remain usable', async ({
+      comfyPage
+    }) => {
+      await comfyPage.menu.assetsTab.expectTouchControlsUsable(
+        touchControlNames
+      )
+    })
+
+    test('@mobile-ios list, filter, group, select, and delete controls remain usable', async ({
+      comfyPage
+    }) => {
+      await comfyPage.menu.assetsTab.expectTouchControlsUsable(
+        touchControlNames
+      )
+    })
+
+    // Known defect: on a phone-width screen the selection bar is narrower than
+    // its actions, so the Delete button overflows it and the sidebar panel
+    // clips about a quarter of it (viewport ratio 0.75 on both projects).
+    // test.fail keeps the full-strength assertion; when the layout is fixed
+    // this case turns red and the annotation must be removed.
+    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/16317
+    for (const tag of ['@mobile', '@mobile-ios'] as const) {
+      test(`${tag} selection bar keeps the Delete action fully on screen`, async ({
+        comfyPage
+      }) => {
+        test.fail()
+        const tab = comfyPage.menu.assetsTab
+        await tab.open()
+
+        await tab.getAssetCardByName(touchControlNames.assetName).tap()
+        await expect(tab.selectionFooter).toBeInViewport({ ratio: 1 })
+        await expect(tab.deleteSelectedButton).toBeInViewport({ ratio: 1 })
+      })
+    }
+  })
+
   test('deletes a generated output asset through explicit history refresh', async ({
     comfyPage,
     jobsRoutes
