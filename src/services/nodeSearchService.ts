@@ -1,5 +1,3 @@
-import type { FuseSearchOptions } from 'fuse.js'
-
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
@@ -13,60 +11,43 @@ export class NodeSearchService {
 
   constructor(data: ComfyNodeDefImpl[]) {
     this.nodeFuseSearch = new FuseSearch(data, {
-      fuseOptions: {
-        keys: ['name', 'display_name', 'search_aliases'],
-        includeScore: true,
-        threshold: 0.3,
-        shouldSort: false,
-        useExtendedSearch: true
-      },
-      createIndex: true,
+      keys: ['name', 'display_name', 'search_aliases'],
       advancedScoring: true
     })
-
-    const fuseOptions = {
-      includeScore: true,
-      threshold: 0.3,
-      shouldSort: true
-    }
 
     this.inputTypeFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
       id: 'input',
       name: 'Input Type',
       invokeSequence: 'i',
-      getItemOptions: (node) => node.inputTypes,
-      fuseOptions
+      getItemOptions: (node) => node.inputTypes
     })
 
     this.outputTypeFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
       id: 'output',
       name: 'Output Type',
       invokeSequence: 'o',
-      getItemOptions: (node) => node.outputTypes,
-      fuseOptions
+      getItemOptions: (node) => node.outputTypes
     })
 
     this.nodeCategoryFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
       id: 'category',
       name: 'Category',
       invokeSequence: 'c',
-      getItemOptions: (node) => [node.category],
-      fuseOptions
+      getItemOptions: (node) => [node.category]
     })
 
     this.nodeSourceFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
       id: 'source',
       name: 'Source',
       invokeSequence: 's',
-      getItemOptions: (node) => [node.nodeSource.displayText],
-      fuseOptions
+      getItemOptions: (node) => [node.nodeSource.displayText]
     })
   }
 
   public searchNode(
     query: string,
     filters: FuseFilterWithValue<ComfyNodeDefImpl>[] = [],
-    options?: FuseSearchOptions,
+    options?: { limit?: number },
     extraOptions: {
       matchWildcards?: boolean
     } = {}

@@ -109,25 +109,39 @@ export function createTermMatcher(
   return (fields) => matchTerms(terms, fields.map(toSearchText)) !== 'none'
 }
 
-/** Returns a search over `items` that matches like `createTermMatcher`, listing exact matches before typo-tolerant ones, each in their original order. */
-export function createTermSearch<T>(
+interface TermSearchMatch<T> {
+  item: T
+  typo: boolean
+}
+
+/** Like `createTermSearch`, but flags each result that matched only through typo tolerance. */
+export function createTermMatchSearch<T>(
   items: readonly T[],
   fieldsOf: (item: T) => readonly string[]
-): (query: string) => T[] {
+): (query: string) => TermSearchMatch<T>[] {
   const index = items.map((item) => ({
     item,
     fields: fieldsOf(item).map(toSearchText)
   }))
   return (query) => {
     const terms = toSearchTerms(query)
-    if (!terms.length) return [...items]
-    const literal: T[] = []
-    const fuzzy: T[] = []
+    if (!terms.length) return items.map((item) => ({ item, typo: false }))
+    const literal: TermSearchMatch<T>[] = []
+    const fuzzy: TermSearchMatch<T>[] = []
     for (const { item, fields } of index) {
       const match = matchTerms(terms, fields)
-      if (match === 'literal') literal.push(item)
-      else if (match === 'fuzzy') fuzzy.push(item)
+      if (match === 'literal') literal.push({ item, typo: false })
+      else if (match === 'fuzzy') fuzzy.push({ item, typo: true })
     }
     return [...literal, ...fuzzy]
   }
+}
+
+/** Returns a search over `items` that matches like `createTermMatcher`, listing exact matches before typo-tolerant ones, each in their original order. */
+export function createTermSearch<T>(
+  items: readonly T[],
+  fieldsOf: (item: T) => readonly string[]
+): (query: string) => T[] {
+  const search = createTermMatchSearch(items, fieldsOf)
+  return (query) => search(query).map(({ item }) => item)
 }
