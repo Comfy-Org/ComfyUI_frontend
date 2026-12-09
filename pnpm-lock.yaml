@@ -399,6 +399,9 @@ catalogs:
     firebase:
       specifier: ^11.6.0
       version: 11.10.0
+    flexsearch:
+      specifier: 0.8.212
+      version: 0.8.212
     fs-extra:
       specifier: ^11.4.1
       version: 11.4.1
@@ -768,6 +771,9 @@ importers:
       firebase:
         specifier: 'catalog:'
         version: 11.10.0
+      flexsearch:
+        specifier: 'catalog:'
+        version: 0.8.212
       fuse.js:
         specifier: 7.0.0
         version: 7.0.0
@@ -6540,6 +6546,9 @@ packages:
 
   flatted@3.4.4:
     resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
+
+  flexsearch@0.8.212:
+    resolution: {integrity: sha512-wSyJr1GUWoOOIISRu+X2IXiOcVfg9qqBRyCPRUdLMIGJqPzMo+jMRlvE83t14v1j0dRMEaBbER/adQjp6Du2pw==}
 
   follow-redirects@1.16.3:
     resolution: {integrity: sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A==}
@@ -13716,6 +13725,8 @@ snapshots:
       hookified: 1.15.1
 
   flatted@3.4.4: {}
+
+  flexsearch@0.8.212: {}
 
   follow-redirects@1.16.3(debug@4.4.3(supports-color@10.2.2)):
     optionalDependencies:
