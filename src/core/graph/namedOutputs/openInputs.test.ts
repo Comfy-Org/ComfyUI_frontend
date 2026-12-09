@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
@@ -134,6 +135,34 @@ describe('Connect to Open Inputs', () => {
     expect(events).toEqual(['before', 'after'])
     expect(feeds(graph, encode, 1)).toEqual({ from: loader.id, getter: name })
     expect(feeds(graph, refusing, 0)).toBeUndefined()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'warning',
+        title: 'Connected 1 of 2 open inputs. The other nodes refused the link.'
+      })
+    ])
+  })
+
+  it('keeps connecting the remaining inputs after a node throws on one', () => {
+    const graph = new LGraph()
+    const loader = createTestNode(graph, [], ['VAE'], 'Load VAE')
+    const failure = new Error('extension bug')
+    const throwing = createTestNode(graph, ['VAE'], [], 'Throwing Encode')
+    throwing.onConnectInput = () => {
+      throw failure
+    }
+    const encode = createTestNode(graph, ['VAE'], [], 'Encode')
+    const events: string[] = []
+
+    openInputsOption(graph, loader, events)?.action?.()
+
+    expect(events).toEqual(['before', 'after'])
+    expect(feeds(graph, encode, 0)).toEqual({ from: loader.id })
+    expect(feeds(graph, throwing, 0)).toBeUndefined()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+      surface: 'graph',
+      errorType: 'failure_connecting_open_input'
+    })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
