@@ -273,7 +273,7 @@ describe('projectWorkflowsApi', () => {
         err instanceof WorkspaceApiError &&
         err.status === 403 &&
         err.code === code &&
-        err.message === message
+        err.message === `${message} (${code})`
     )
   })
 

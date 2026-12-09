@@ -6,12 +6,18 @@ import { nextTick, watchEffect } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import BaseWorkflowsSidebarTab from '@/components/sidebar/tabs/BaseWorkflowsSidebarTab.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -131,7 +137,7 @@ const i18n = createI18n({
   messages: { en: {} }
 })
 
-const createMockWorkflow = (path: string) =>
+const createMockWorkflow = (path: string, instanceId?: string) =>
   fromPartial<ComfyWorkflow>({
     path,
     key: path.replace('workflows/', ''),
@@ -139,7 +145,8 @@ const createMockWorkflow = (path: string) =>
     isPersisted: true,
     isTemporary: false,
     suffix: 'json',
-    directory: 'workflows'
+    directory: 'workflows',
+    ...(instanceId ? { instanceId } : {})
   })
 
 const getLeafPaths = (
@@ -367,6 +374,65 @@ describe('BaseWorkflowsSidebarTab', () => {
       )
 
       expect(labels).not.toContain('projects.copy.menuItem')
+    })
+  })
+
+  describe('open workflow error handling', () => {
+    afterEach(() => {
+      clearProjectWorkflowMeta()
+    })
+
+    it('lets openWorkflow errors propagate for non-project workflows', async () => {
+      const workflow = createMockWorkflow('workflows/local.json', 'inst-local')
+      Object.assign(useWorkflowStore(), { workflows: [workflow] })
+      const failure = new Error('userdata read failed')
+      vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
+        failure
+      )
+
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'local')
+      await nextTick()
+
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      await expect(
+        leafNode.handleClick?.(new MouseEvent('click'))
+      ).rejects.toThrow('userdata read failed')
+      expect(useToast().toasts).toHaveLength(0)
+    })
+
+    it('catches and toasts openWorkflow errors with server code for project workflows', async () => {
+      const workflow = createMockWorkflow(
+        'workflows/remote.json',
+        'inst-remote'
+      )
+      setProjectWorkflowMeta('inst-remote', {
+        id: 'wf-1',
+        projectId: 'proj-studio',
+        latestVersion: 1
+      })
+      Object.assign(useWorkflowStore(), { workflows: [workflow] })
+      vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
+        new WorkspaceApiError('Not found', 404, 'not_found')
+      )
+
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'remote')
+      await nextTick()
+
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      await leafNode.handleClick?.(new MouseEvent('click'))
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          description: 'Not found (not_found)'
+        })
+      ])
     })
   })
 })

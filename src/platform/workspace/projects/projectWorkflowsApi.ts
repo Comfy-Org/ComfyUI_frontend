@@ -31,6 +31,26 @@ function invalidWorkflowId(): Promise<never> {
   )
 }
 
+export function formatProjectWorkflowError(error: unknown): unknown {
+  if (!(error instanceof WorkspaceApiError) || !error.code) return error
+  const message = !error.message
+    ? error.code
+    : error.message.includes(error.code)
+      ? error.message
+      : `${error.message} (${error.code})`
+  if (message === error.message) return error
+  return new WorkspaceApiError(
+    message,
+    error.status,
+    error.code,
+    error.failureCategory,
+    error.operation,
+    error.retryAfterSeconds,
+    error.details,
+    error.response
+  )
+}
+
 function handleWorkflowError(err: unknown, operation: string): Promise<never> {
   if (axios.isCancel(err)) {
     return Promise.reject(
@@ -40,7 +60,11 @@ function handleWorkflowError(err: unknown, operation: string): Promise<never> {
       )
     )
   }
-  handleAxiosError(err, operation)
+  try {
+    handleAxiosError(err, operation)
+  } catch (handled) {
+    return Promise.reject(formatProjectWorkflowError(handled))
+  }
 }
 
 export const projectWorkflowsApi = {

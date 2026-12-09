@@ -30,14 +30,18 @@ export async function syncEntities<T>(
     const existingEntity = entityByPath[file.path]
 
     if (!existingEntity) {
+      // New entity, add it to the map
       entityByPath[file.path] = createEntity(file)
     } else if (exclude(existingEntity)) {
+      // Entity has been excluded, skip it
       continue
     } else {
+      // Entity has been modified, update its properties
       updateEntity(existingEntity, file)
     }
   }
 
+  // Remove entities that no longer exist
   for (const [path, entity] of Object.entries(entityByPath)) {
     if (exclude(entity)) continue
     if (!files.some((file) => file.path === path)) {

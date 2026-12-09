@@ -1,6 +1,5 @@
 import { t } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 /**
  * Strategy for recovering from specific error conditions.
@@ -50,26 +49,18 @@ export interface ErrorRecoveryStrategy<
   ) => Promise<void>
 }
 
-function formatToastErrorMessage(error: unknown): string {
-  const isNetworkError =
-    error instanceof TypeError &&
-    /failed to fetch|networkerror|load failed/i.test(error.message)
-  if (isNetworkError) return t('g.disconnectedFromBackend')
-  if (error instanceof WorkspaceApiError && error.code) {
-    if (!error.message) return error.code
-    return error.message.includes(error.code)
-      ? error.message
-      : `${error.message} (${error.code})`
-  }
-  return error instanceof Error ? error.message : t('g.unknownError')
-}
-
 export function useErrorHandling() {
   const toast = useToast()
   const toastErrorHandler = (error: unknown) => {
-    toast.error(t('g.error'), {
-      description: formatToastErrorMessage(error)
-    })
+    const isNetworkError =
+      error instanceof TypeError &&
+      /failed to fetch|networkerror|load failed/i.test(error.message)
+    const message = isNetworkError
+      ? t('g.disconnectedFromBackend')
+      : error instanceof Error
+        ? error.message
+        : t('g.unknownError')
+    toast.error(t('g.error'), { description: message })
     console.error(error)
   }
 

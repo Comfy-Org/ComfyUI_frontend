@@ -18,7 +18,10 @@ import {
   projectWorkflowPath,
   setProjectWorkflowMeta
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
+import {
+  formatProjectWorkflowError,
+  projectWorkflowsApi
+} from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import type {
@@ -741,7 +744,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     pruneRemovedProjectWorkflows(keptInstanceIds)
   }
 
-  const syncUserDataWorkflows = async (dir: string, generation: number) => {
+  const syncUserDataWorkflows = async (
+    dir: string,
+    generation: number,
+    projectsAvailable: boolean
+  ) => {
     await syncEntities(
       dir ? 'workflows/' + dir : 'workflows',
       workflowLookup.value,
@@ -785,17 +792,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
         deleteProjectWorkflowMeta(workflow.instanceId)
         return true
       },
-      () => generation !== syncGeneration || activeProjectId() !== undefined
+      projectsAvailable
+        ? () => generation !== syncGeneration || activeProjectId() !== undefined
+        : undefined
     )
   }
 
-  const handleSyncWorkflowsError = (error: unknown) => {
+  const handleSyncWorkflowsError = (
+    error: unknown,
+    projectsAvailable: boolean
+  ) => {
     if (error instanceof UnauthorizedError || isAbortError(error)) return
     if (
+      projectsAvailable &&
       error instanceof WorkspaceApiError &&
       (error.status === 403 || error.status === 404)
     ) {
-      useErrorHandling().toastErrorHandler(error)
+      useErrorHandling().toastErrorHandler(formatProjectWorkflowError(error))
       return
     }
     reportError(error, {
@@ -809,22 +822,23 @@ export const useWorkflowStore = defineStore('workflow', () => {
   let syncGeneration = 0
 
   async function syncWorkflows(dir: string = '') {
+    const projectsAvailable = useProjectsStore().available
     const generation = ++syncGeneration
     const projectId = activeProjectId()
     isSyncLoading.value = true
     try {
       await (projectId !== undefined
         ? syncProjectWorkflows(projectId, generation)
-        : syncUserDataWorkflows(dir, generation))
-      if (generation === syncGeneration) {
+        : syncUserDataWorkflows(dir, generation, projectsAvailable))
+      if (!projectsAvailable || generation === syncGeneration) {
         isSyncReady.value = true
       }
     } catch (error) {
-      if (generation === syncGeneration) {
-        handleSyncWorkflowsError(error)
+      if (!projectsAvailable || generation === syncGeneration) {
+        handleSyncWorkflowsError(error, projectsAvailable)
       }
     } finally {
-      if (generation === syncGeneration) {
+      if (!projectsAvailable || generation === syncGeneration) {
         isSyncLoading.value = false
       }
     }

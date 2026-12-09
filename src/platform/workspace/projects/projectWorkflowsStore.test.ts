@@ -3,6 +3,7 @@ import type {
   WorkflowVersionContentResponse,
   WorkflowVersionResponse
 } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,15 +18,21 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { clearProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
+import {
+  formatProjectWorkflowError,
+  projectWorkflowsApi
+} from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
-vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'))
+vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
+  spy: true
+})
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -301,7 +308,9 @@ describe('project workflows panel integration', () => {
       const workflow = store.getWorkflowByPath('workflows/locked.json')
       assert.exists(workflow)
 
-      vi.mocked(projectWorkflowsApi.rename).mockRejectedValueOnce(refusal)
+      vi.mocked(projectWorkflowsApi.rename).mockRejectedValueOnce(
+        formatProjectWorkflowError(refusal)
+      )
       const { wrapWithErrorHandlingAsync } = useErrorHandling()
       await wrapWithErrorHandlingAsync(() =>
         store.renameWorkflow(workflow, 'workflows/new-name.json')
@@ -314,6 +323,58 @@ describe('project workflows panel integration', () => {
       ])
     }
   )
+
+  it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
+    const store = useWorkflowStore()
+    expect(useProjectsStore().available).toBe(false)
+
+    const first =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    const second =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    vi.mocked(api.listUserDataFullInfo)
+      .mockReturnValueOnce(fromPartial(first.promise))
+      .mockReturnValueOnce(fromPartial(second.promise))
+
+    const sync1 = store.syncWorkflows()
+    const sync2 = store.syncWorkflows()
+
+    second.resolve([{ path: 'second.json', modified: 200, size: 10 }])
+    await sync2
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/second.json'
+    ])
+
+    first.resolve([{ path: 'first.json', modified: 100, size: 10 }])
+    await sync1
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/first.json'
+    ])
+
+    vi.mocked(reportError).mockClear()
+    const failingFirst =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    const succeedingSecond =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    vi.mocked(api.listUserDataFullInfo)
+      .mockReturnValueOnce(fromPartial(failingFirst.promise))
+      .mockReturnValueOnce(fromPartial(succeedingSecond.promise))
+
+    const errSync1 = store.syncWorkflows()
+    const errSync2 = store.syncWorkflows()
+
+    succeedingSecond.resolve([{ path: 'ok.json', modified: 300, size: 10 }])
+    await errSync2
+
+    const firstFailure = new Error('transient userdata failure')
+    failingFirst.reject(firstFailure)
+    await errSync1
+
+    expect(reportError).toHaveBeenCalledWith(firstFailure, {
+      surface: 'graph',
+      errorType: 'error_listing_workflows'
+    })
+  })
 
   it('handles 404 on open, rename, delete, and copy without triggering project-not-found', async () => {
     await enableProjectsAndSelect('proj-studio')

@@ -1527,6 +1527,7 @@ export const useWorkflowService = () => {
     }
     if (!workflow.isLoaded) await workflow.load()
     const state = JSON.parse(JSON.stringify(workflow.activeState))
+    // Ensure duplicates are always treated as distinct workflows.
     if (state) state.id = generateUUID()
     const duplicate = workflowStore.createNewTemporary(
       appendJsonExt(filename),

@@ -184,6 +184,8 @@ import {
 } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { formatProjectWorkflowError } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { mirrorNameOf } from '@/platform/workspace/projects/workflowCopyApi'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
@@ -375,10 +377,14 @@ const renderTreeNode = (
     e: MouseEvent
   ) {
     if (this.leaf && workflow) {
-      try {
+      if (getProjectWorkflowMeta(workflow.instanceId)) {
+        try {
+          await workflowService.openWorkflow(workflow, { initiator: 'user' })
+        } catch (error) {
+          toastErrorHandler(formatProjectWorkflowError(error))
+        }
+      } else {
         await workflowService.openWorkflow(workflow, { initiator: 'user' })
-      } catch (error) {
-        toastErrorHandler(error)
       }
     } else {
       toggleNodeOnEvent(e, this)
