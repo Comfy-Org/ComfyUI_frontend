@@ -167,28 +167,48 @@ export class Topbar {
 
     if (command === 'Export' || command === 'Export (Workflow Image)') return
 
-    const confirmationDialog = this.page
-      .getByRole('dialog')
-      .filter({ hasText: 'Overwrite' })
     await expect
-      .poll(async () => {
-        if (await confirmationDialog.isVisible()) return true
-        return this.page.evaluate(
-          (name) => {
-            const store = (window.app!.extensionManager as WorkspaceStore)
-              .workflow
-            const workflow = store.activeWorkflow
-            return (
-              workflow?.filename === name &&
-              workflow.isPersisted &&
-              !workflow.isModified &&
-              !store.isBusy
-            )
-          },
-          workflowName.replace(/\.json$/, '')
-        )
-      })
+      .poll(
+        async () =>
+          (await this.overwriteDialog.isVisible()) ||
+          this.isSavedAs(workflowName)
+      )
       .toBe(true)
+  }
+
+  /**
+   * Saves through the topbar and confirms the Overwrite prompt when a workflow
+   * with the same name already exists. `saveWorkflow` resolves only once the
+   * save finished or that prompt is showing, so the visibility read is settled.
+   */
+  async saveWorkflowOverwriting(workflowName: string): Promise<void> {
+    await this.saveWorkflow(workflowName)
+    if (!(await this.overwriteDialog.isVisible())) return
+    await this.overwriteDialog
+      .getByRole('button', { name: 'Overwrite' })
+      .click()
+    await expect(this.overwriteDialog).toBeHidden()
+    await expect.poll(() => this.isSavedAs(workflowName)).toBe(true)
+  }
+
+  private get overwriteDialog(): Locator {
+    return this.page.getByRole('dialog').filter({ hasText: 'Overwrite' })
+  }
+
+  private isSavedAs(workflowName: string): Promise<boolean> {
+    return this.page.evaluate(
+      (name) => {
+        const store = (window.app!.extensionManager as WorkspaceStore).workflow
+        const workflow = store.activeWorkflow
+        return (
+          workflow?.filename === name &&
+          workflow.isPersisted &&
+          !workflow.isModified &&
+          !store.isBusy
+        )
+      },
+      workflowName.replace(/\.json$/, '')
+    )
   }
 
   async dismissWorkflowPopover() {
