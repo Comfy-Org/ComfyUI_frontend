@@ -25,6 +25,12 @@ const MIXED_ASSETS: Asset[] = (['images', 'video', 'audio', '3D'] as const).map(
     return {
       id: `${kind}-${String(i + 1).padStart(3, '0')}`,
       name: filename,
+      mime_type: {
+        images: 'image/png',
+        video: 'video/mp4',
+        audio: 'audio/wav',
+        '3D': 'model/gltf-binary'
+      }[kind],
       tags: ['output'],
       preview_url: `/api/view?filename=${filename}&type=output`,
       created_at: createdAt,

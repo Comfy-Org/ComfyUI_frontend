@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
-import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
+import { transparentPng } from '@e2e/fixtures/utils/viewFileMocks'
 
 // Regression test for the Sentry error CLOUD-FRONTEND-STAGING-4J4:
 // `NotSupportedError: Failed to execute 'add' on 'DataTransferItemList':
@@ -23,12 +23,8 @@ const PREVIEW_FILENAME = 'preview_3d-thumbnail.png'
 const THREE_D_ASSET: Asset = {
   id: '3d-asset-001',
   name: 'output_3d-001.glb',
+  mime_type: 'model/gltf-binary',
   tags: ['output'],
-  // Media3DTop.vue only renders the <img> immediately when both preview_id
-  // and preview_url are present; preview_id must be a UUID to pass the
-  // response schema's preview_id: z.string().uuid() (inherited from
-  // @comfyorg/ingest-types). Without it, the card falls back to querying the
-  // server for a preview by filename, which this mock does not serve.
   preview_id: '54e35f35-63ae-4983-b43e-defe504869c1',
   preview_url: `/api/view?filename=${PREVIEW_FILENAME}&type=output`,
   created_at: new Date().toISOString(),
@@ -64,7 +60,11 @@ const test = comfyPageFixture.extend<{
           body: JSON.stringify(makeAssetsResponse([THREE_D_ASSET]))
         })
       })
-      await mockViewFiles(page, { [PREVIEW_FILENAME]: {} })
+      await page.route(
+        `**/api/assets/${THREE_D_ASSET.preview_id}/content**`,
+        (route) =>
+          route.fulfill({ body: transparentPng, contentType: 'image/png' })
+      )
       await use()
       await page.unroute(pattern)
     },

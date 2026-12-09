@@ -10,6 +10,7 @@ interface AssetSpec {
   id: string
   name: string
   displayName?: string
+  mimeType?: AssetItem['mime_type']
   /** Unix ms; written into both `created_at` (ISO) and `user_metadata.create_time`. */
   createTime?: number
   /** Seconds, written into `user_metadata.executionTimeInSeconds`. */
@@ -28,6 +29,7 @@ function makeAsset(spec: AssetSpec): AssetItem {
     id: spec.id,
     name: spec.name,
     display_name: spec.displayName,
+    mime_type: spec.mimeType,
     tags: [],
     created_at:
       spec.createTime !== undefined
@@ -56,10 +58,14 @@ describe('useMediaAssetFiltering', () => {
 
     it('filters to a single media kind', () => {
       const assets = ref<AssetItem[]>([
-        makeAsset({ id: 'img', name: 'img.png' }),
-        makeAsset({ id: 'vid', name: 'vid.mp4' }),
-        makeAsset({ id: 'aud', name: 'aud.wav' }),
-        makeAsset({ id: '3d', name: 'model.glb' })
+        makeAsset({ id: 'img', name: 'img.png', mimeType: 'image/png' }),
+        makeAsset({ id: 'vid', name: 'vid.mp4', mimeType: 'video/mp4' }),
+        makeAsset({ id: 'aud', name: 'aud.wav', mimeType: 'audio/wav' }),
+        makeAsset({
+          id: '3d',
+          name: 'model.glb',
+          mimeType: 'model/gltf-binary'
+        })
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -70,9 +76,9 @@ describe('useMediaAssetFiltering', () => {
 
     it('combines multiple kinds via OR', () => {
       const assets = ref<AssetItem[]>([
-        makeAsset({ id: 'img', name: 'img.png' }),
-        makeAsset({ id: 'vid', name: 'vid.mp4' }),
-        makeAsset({ id: 'aud', name: 'aud.wav' })
+        makeAsset({ id: 'img', name: 'img.png', mimeType: 'image/png' }),
+        makeAsset({ id: 'vid', name: 'vid.mp4', mimeType: 'video/mp4' }),
+        makeAsset({ id: 'aud', name: 'aud.wav', mimeType: 'audio/wav' })
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -81,12 +87,14 @@ describe('useMediaAssetFiltering', () => {
       expect(ids(filteredAssets.value).sort()).toEqual(['aud', 'img'])
     })
 
-    it("normalizes '3D' filename detection to lowercase '3d' for filter match", () => {
-      // getMediaTypeFromFilename returns '3D' for .glb, but the filter array
-      // stores the lowercase '3d' the menu emits — composable must reconcile.
+    it('matches model metadata to the 3d filter', () => {
       const assets = ref<AssetItem[]>([
-        makeAsset({ id: 'img', name: 'img.png' }),
-        makeAsset({ id: 'mesh', name: 'mesh.glb' })
+        makeAsset({ id: 'img', name: 'img.png', mimeType: 'image/png' }),
+        makeAsset({
+          id: 'mesh',
+          name: 'mesh.glb',
+          mimeType: 'model/gltf-binary'
+        })
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -97,8 +105,8 @@ describe('useMediaAssetFiltering', () => {
 
     it('excludes unsupported media kinds (e.g. text) when any filter is active', () => {
       const assets = ref<AssetItem[]>([
-        makeAsset({ id: 'img', name: 'img.png' }),
-        makeAsset({ id: 'doc', name: 'notes.txt' })
+        makeAsset({ id: 'img', name: 'img.png', mimeType: 'image/png' }),
+        makeAsset({ id: 'doc', name: 'notes.txt', mimeType: 'text/plain' })
       ])
       const { mediaTypeFilters, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -361,9 +369,24 @@ describe('useMediaAssetFiltering', () => {
       const t2 = 2_000_000
       const t3 = 3_000_000
       const assets = ref<AssetItem[]>([
-        makeAsset({ id: 'img-old', name: 'a.png', createTime: t1 }),
-        makeAsset({ id: 'vid', name: 'b.mp4', createTime: t2 }),
-        makeAsset({ id: 'img-new', name: 'c.png', createTime: t3 })
+        makeAsset({
+          id: 'img-old',
+          name: 'a.png',
+          mimeType: 'image/png',
+          createTime: t1
+        }),
+        makeAsset({
+          id: 'vid',
+          name: 'b.mp4',
+          mimeType: 'video/mp4',
+          createTime: t2
+        }),
+        makeAsset({
+          id: 'img-new',
+          name: 'c.png',
+          mimeType: 'image/png',
+          createTime: t3
+        })
       ])
       const { mediaTypeFilters, sortBy, filteredAssets } =
         useMediaAssetFiltering(assets)
@@ -381,16 +404,19 @@ describe('useMediaAssetFiltering', () => {
         makeAsset({
           id: 'recent-image',
           name: 'recent.png',
+          mimeType: 'image/png',
           createTime: now
         }),
         makeAsset({
           id: 'old-image',
           name: 'old.png',
+          mimeType: 'image/png',
           createTime: now - 31 * 86_400_000
         }),
         makeAsset({
           id: 'recent-video',
           name: 'recent.mp4',
+          mimeType: 'video/mp4',
           createTime: now - 1
         })
       ])
