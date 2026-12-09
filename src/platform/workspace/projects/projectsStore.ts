@@ -6,12 +6,13 @@ import type {
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import {
   currentProjectId,
+  onProjectNotFound,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
@@ -37,12 +38,14 @@ export const useProjectsStore = defineStore('projects', () => {
   const available = ref(false)
   let latestRequest = 0
   let unavailableFor: string | null = null
+  let recoveringProjectId: string | null = null
 
   function reset() {
     projects.value = []
     projectsInUse.value = false
     quota.value = null
     available.value = false
+    recoveringProjectId = null
     setSelectedProjectId(undefined)
   }
 
@@ -152,6 +155,20 @@ export const useProjectsStore = defineStore('projects', () => {
     if (outcome.ok) await load()
     return outcome
   }
+
+  function handleProjectNotFound(projectId: string): void {
+    if (projectId !== currentProjectId() || recoveringProjectId === projectId) {
+      return
+    }
+    recoveringProjectId = projectId
+    void load().finally(() => {
+      if (recoveringProjectId === projectId) {
+        recoveringProjectId = null
+      }
+    })
+  }
+
+  onScopeDispose(onProjectNotFound(handleProjectNotFound))
 
   return {
     projects,

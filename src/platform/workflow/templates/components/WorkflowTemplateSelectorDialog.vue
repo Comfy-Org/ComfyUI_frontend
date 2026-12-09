@@ -156,6 +156,9 @@
     </template>
 
     <template #content>
+      <div v-if="!isLoading && !activeDetail" class="px-6 pb-4 empty:hidden">
+        <TemplateCatalogNotice />
+      </div>
       <!-- No Results State (only show when loaded and no results) -->
       <div
         v-if="
@@ -496,6 +499,7 @@ import WorkflowTemplateDetail from '@/platform/workflow/templates/components/Wor
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import TemplatePreview from '@/platform/workflow/templates/components/thumbnails/TemplatePreview.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import TemplateCatalogNotice from '@/platform/workflow/templates/components/TemplateCatalogNotice.vue'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
@@ -1275,7 +1279,8 @@ function getPreparedSampleInputs(
     data.json,
     getPendingTemplateSampleInputs(inputs, inputAssets),
     {
-      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore')
+      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore'),
+      inputUrls: data.template?.inputUrls
     }
   )
   return [...files.keys()]
