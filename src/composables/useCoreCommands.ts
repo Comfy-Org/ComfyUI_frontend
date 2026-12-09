@@ -14,14 +14,18 @@ import {
   DEFAULT_LIGHT_THEME_PRESET
 } from '@comfyorg/theme-core/builtInThemePresets'
 
+import {
+  cycleLinkVisibilityMode,
+  getLinkVisibilityMode,
+  setLinkVisibilityMode
+} from '@/composables/graph/linkVisibilityMode'
 import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
   LGraphEventMode,
   LGraphGroup,
-  LGraphNode,
-  LiteGraph
+  LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import {
   deleteSelectedLinks,
@@ -423,42 +427,18 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Canvas Toggle Link Visibility',
       menubarLabel: 'Node Links',
       versionAdded: '1.3.6',
-
-      function: (() => {
-        const settingStore = useSettingStore()
-        let lastLinksRenderMode = LiteGraph.SPLINE_LINK
-
-        return async () => {
-          const currentMode = settingStore.get('Comfy.LinkRenderMode')
-
-          if (currentMode === LiteGraph.HIDDEN_LINK) {
-            await settingStore.set('Comfy.LinkRenderMode', lastLinksRenderMode)
-          } else {
-            lastLinksRenderMode = currentMode
-            await settingStore.set(
-              'Comfy.LinkRenderMode',
-              LiteGraph.HIDDEN_LINK
-            )
-          }
-        }
-      })(),
-      active: () =>
-        useSettingStore().get('Comfy.LinkRenderMode') !== LiteGraph.HIDDEN_LINK
+      function: () =>
+        setLinkVisibilityMode(
+          getLinkVisibilityMode() === 'hideAll' ? 'hideHidden' : 'hideAll'
+        ),
+      active: () => getLinkVisibilityMode() !== 'hideAll'
     },
     {
-      id: 'Comfy.Canvas.ToggleHiddenLinksReveal',
-      icon: 'icon-[lucide--scan-eye]',
-      label: 'Canvas Toggle Hidden Links Reveal',
-      menubarLabel: 'Hidden Links',
+      id: 'Comfy.Canvas.CycleLinkVisibility',
+      icon: 'icon-[lucide--route]',
+      label: 'Canvas Cycle Link Visibility',
       versionAdded: '1.62.0',
-      function: async () => {
-        const settingStore = useSettingStore()
-        await settingStore.set(
-          'Comfy.Canvas.RevealHiddenLinks',
-          !settingStore.get('Comfy.Canvas.RevealHiddenLinks')
-        )
-      },
-      active: () => useSettingStore().get('Comfy.Canvas.RevealHiddenLinks')
+      function: cycleLinkVisibilityMode
     },
     {
       id: 'Comfy.Canvas.ToggleMinimap',

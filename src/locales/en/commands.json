@@ -92,14 +92,14 @@
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Show Selected Links"
   },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas Cycle Link Visibility"
+  },
   "Comfy_Canvas_ToggleLinkVisibility": {
     "label": "Canvas Toggle Link Visibility"
   },
   "Comfy_Canvas_ToggleLock": {
     "label": "Canvas Toggle Lock"
-  },
-  "Comfy_Canvas_ToggleHiddenLinksReveal": {
-    "label": "Canvas Toggle Hidden Links Reveal"
   },
   "Comfy_Canvas_ToggleMinimap": {
     "label": "Canvas Toggle Minimap"
