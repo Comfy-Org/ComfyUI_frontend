@@ -1,13 +1,14 @@
+import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
+import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter, useRouter } from 'vue-router'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
 import { useDialogService } from '@/services/dialogService'
 
 vi.mock(import('vue-router'), { spy: true })
-vi.mock(import('vue-i18n'), () => ({
-  useI18n: () => ({ t: (key: string) => key }) as never
-}))
 vi.mock(import('@/services/dialogService'))
 
 const router = createRouter({
@@ -22,6 +23,30 @@ const router = createRouter({
   ]
 })
 
+async function askForFreshSignIn() {
+  let ask!: () => Promise<void>
+  render(
+    defineComponent({
+      setup() {
+        ask = useFreshSignIn().askForFreshSignIn
+        return () => null
+      }
+    }),
+    {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: enMessages }
+          })
+        ]
+      }
+    }
+  )
+  await ask()
+}
+
 describe('useFreshSignIn', () => {
   beforeEach(async () => {
     vi.mocked(useRouter).mockReturnValue(router)
@@ -29,11 +54,16 @@ describe('useFreshSignIn', () => {
     await router.push('/workflows?tab=recent')
   })
 
-  it('returns the user to Settings, Account after the sign-in', async () => {
+  it('asks with the translated prompt and returns the user to Settings, Account', async () => {
     vi.mocked(useDialogService().confirm).mockResolvedValue(true)
 
-    await useFreshSignIn().askForFreshSignIn()
+    await askForFreshSignIn()
 
+    expect(useDialogService().confirm).toHaveBeenCalledWith({
+      title: 'Re-authentication Required',
+      message:
+        'For security reasons, this action requires you to sign in again. Would you like to proceed?'
+    })
     const href = vi.mocked(location.assign).mock.calls[0][0] as string
     const query = new URL(href, 'http://app').searchParams
     expect(query.get('switchAccount')).toBe('true')
@@ -45,7 +75,7 @@ describe('useFreshSignIn', () => {
   it('stays put when the user declines', async () => {
     vi.mocked(useDialogService().confirm).mockResolvedValue(false)
 
-    await useFreshSignIn().askForFreshSignIn()
+    await askForFreshSignIn()
 
     expect(location.assign).not.toHaveBeenCalled()
   })
