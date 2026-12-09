@@ -134,6 +134,21 @@ describe('top-bar badges', () => {
     ])
   })
 
+  it('keeps a badge apart from an extension API badge with the same full id', () => {
+    const { comfy } = createApi()
+    const ours = comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'v4' })
+    useTopbarBadgeStore().registerDynamicBadge('MyPack.gpu', { text: 'h' })
+
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual([
+      'v4',
+      'h'
+    ])
+
+    ours.remove()
+
+    expect(useTopbarBadgeStore().badges.map(({ text }) => text)).toEqual(['h'])
+  })
+
   it('refuses an id another badge has, and keeps the first', () => {
     const { comfy } = createApi()
     comfy.ui.addTopBarBadge({ id: 'MyPack.gpu', text: 'first' })
@@ -261,6 +276,21 @@ describe('action-bar buttons', () => {
       broken,
       expect.objectContaining({ tags: { event: 'ui.addActionBarButton' } })
     )
+  })
+
+  it('keeps a button apart from an extension API button with the same full id', () => {
+    const { comfy } = createApi()
+    const ours = comfy.ui.addActionBarButton(button)
+    useActionBarButtonStore().registerDynamicButton('MyPack.open', {
+      icon: 'icon-[lucide--star]',
+      onClick: vi.fn()
+    })
+
+    ours.remove()
+
+    expect(useActionBarButtonStore().buttons.map(({ icon }) => icon)).toEqual([
+      'icon-[lucide--star]'
+    ])
   })
 
   it('keeps badges and buttons apart, so a badge id does not block a button', () => {

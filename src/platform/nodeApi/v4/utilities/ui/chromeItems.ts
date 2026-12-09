@@ -21,9 +21,10 @@ interface ChromeSlot<TItem extends { readonly id: string }> {
   add(item: unknown): ChromeItemHandle<TItem>
 }
 
+/** The host store a slot shows its items in. Its keys start with `nodeApi:`, apart from the extension API's `packId.id` keys in the same store. */
 interface ChromeShelf<THost> {
-  show(id: string, item: THost): void
-  hide(id: string): void
+  show(key: string, item: THost): void
+  hide(key: string): void
 }
 
 type ReadItem<TItem> = (value: unknown, member: string) => TItem
@@ -64,9 +65,9 @@ export function createBadgeSlot(): ChromeSlot<BadgeContribution> {
       tooltip: badge.tooltip
     }),
     {
-      show: (id, badge) =>
-        useTopbarBadgeStore().registerDynamicBadge(id, badge),
-      hide: (id) => useTopbarBadgeStore().unregisterDynamicBadge(id)
+      show: (key, badge) =>
+        useTopbarBadgeStore().registerDynamicBadge(key, badge),
+      hide: (key) => useTopbarBadgeStore().unregisterDynamicBadge(key)
     }
   )
 }
@@ -86,9 +87,9 @@ export function createButtonSlot(): ChromeSlot<ButtonContribution> {
         )
     }),
     {
-      show: (id, button) =>
-        useActionBarButtonStore().registerDynamicButton(id, button),
-      hide: (id) => useActionBarButtonStore().unregisterDynamicButton(id)
+      show: (key, button) =>
+        useActionBarButtonStore().registerDynamicButton(key, button),
+      hide: (key) => useActionBarButtonStore().unregisterDynamicButton(key)
     }
   )
 }
@@ -109,7 +110,8 @@ function createChromeSlot<TItem extends { readonly id: string }, THost>(
         throw invalidArgument(member, 'an id nothing shown has', item.id)
       }
       shownIds.add(item.id)
-      shelf.show(item.id, toHost(item))
+      const storeKey = `nodeApi:${item.id}`
+      shelf.show(storeKey, toHost(item))
       let current: TItem | undefined = item
       return Object.freeze({
         update(changes: unknown) {
@@ -121,14 +123,14 @@ function createChromeSlot<TItem extends { readonly id: string }, THost>(
             changeable
           )
           current = readItem({ ...current, ...given, id: item.id }, 'update')
-          shelf.show(item.id, toHost(current))
+          shelf.show(storeKey, toHost(current))
           return true
         },
         remove() {
           if (!current) return
           current = undefined
           shownIds.delete(item.id)
-          shelf.hide(item.id)
+          shelf.hide(storeKey)
         }
       })
     }
