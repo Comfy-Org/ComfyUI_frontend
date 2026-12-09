@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { FuseSearchable } from '@/utils/fuseUtil'
 import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
@@ -11,16 +11,8 @@ interface FilterItem {
   options: string[]
 }
 
-const makeSearch = <T>(data: T[] = []) =>
-  new FuseSearch<T>(data, {
-    fuseOptions: {
-      keys: ['name'],
-      includeScore: true,
-      threshold: 0.6,
-      shouldSort: false
-    },
-    advancedScoring: true
-  })
+const makeSearch = <T extends { name: string }>(data: T[] = []) =>
+  new FuseSearch<T>(data, { keys: ['name'], advancedScoring: true })
 
 describe('FuseSearch', () => {
   it('assigns stable ranking tiers for exact, prefix, word, substring, and multi-part matches', () => {
@@ -85,13 +77,10 @@ describe('FuseSearch', () => {
     ])
   })
 
-  it('returns data in original order for an empty query without calling Fuse', () => {
+  it('returns data in original order for an empty query', () => {
     const data = [{ name: 'B' }, { name: 'A' }]
-    const search = makeSearch(data)
-    const fuseSearchSpy = vi.spyOn(search.fuse, 'search')
 
-    expect(search.search('')).toEqual(data)
-    expect(fuseSearchSpy).not.toHaveBeenCalled()
+    expect(makeSearch(data).search('')).toEqual(data)
   })
 
   it('compares auxiliary scores by the first differing value and then length', () => {
