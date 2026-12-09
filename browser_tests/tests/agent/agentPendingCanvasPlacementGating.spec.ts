@@ -9,19 +9,6 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
-/**
- * Which panel gestures place a node that is still following the cursor.
- *
- * Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243 and its
- * review thread asking for black-box coverage of the same three behaviours
- * the unit tests pin: a right or middle press in the panel does not place the
- * node (on the canvas that gesture cancels it), a primary click does, and a
- * send places it only once the send is allowed to go out.
- *
- * The composer is reached with a right-click throughout so the send cases
- * start with the node still pending.
- */
-
 const zDraftContent = z.object({
   nodes: z.array(z.object({ type: z.string() }))
 })
@@ -57,7 +44,6 @@ async function pressComposer(
   await mouse.up({ button })
 }
 
-/** Pending means the canvas still marks it as a ghost and it follows the cursor. */
 async function expectPending(comfyPage: ComfyPage, node: Locator) {
   await expect(node).toHaveAttribute('data-ghost')
   const before = await node.boundingBox()
@@ -67,7 +53,6 @@ async function expectPending(comfyPage: ComfyPage, node: Locator) {
   await expect(node).toHaveAttribute('data-ghost')
 }
 
-/** Placed means no ghost marker and the node stays put when the cursor moves. */
 async function expectPlaced(comfyPage: ComfyPage, node: Locator) {
   await expect(node).toBeVisible()
   await expect(node).not.toHaveAttribute('data-ghost')
@@ -79,7 +64,13 @@ async function expectPlaced(comfyPage: ComfyPage, node: Locator) {
 
 test.describe(
   'Pending canvas placement: which panel gestures place the node',
-  { tag: ['@cloud', '@agent', '@canvas', '@node', '@vue-nodes'] },
+  {
+    tag: ['@cloud', '@agent', '@canvas', '@node', '@vue-nodes'],
+    annotation: {
+      type: 'source',
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243'
+    }
+  },
   () => {
     test.use({
       initialSettings: { 'Comfy.NodeSearchBoxImpl.FollowCursor': true },
@@ -135,7 +126,13 @@ test.describe(
 
 test.describe(
   'Pending canvas placement: a send that does not go out',
-  { tag: ['@cloud', '@agent', '@canvas', '@node', '@vue-nodes'] },
+  {
+    tag: ['@cloud', '@agent', '@canvas', '@node', '@vue-nodes'],
+    annotation: {
+      type: 'source',
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25243'
+    }
+  },
   () => {
     test.use({
       agentConsentAccepted: false,
@@ -148,11 +145,6 @@ test.describe(
       objectInfo: 'server'
     })
 
-    // The card holds the send at the consent gate, before the send is allowed
-    // to go out, so the node must still be pending while it is open. Closing
-    // the card returns focus to the composer, and focus entering the panel
-    // places the node (pinned in agentPendingCanvasPlacement.spec.ts), so the
-    // node is kept and nothing is sent.
     test('a send held at the consent card leaves the node pending until the card closes', async ({
       agentPanel,
       comfyPage,
