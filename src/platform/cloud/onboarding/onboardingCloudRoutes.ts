@@ -50,6 +50,12 @@ export const cloudOnboardingRoutes: RouteRecordRaw[] = [
     meta: { defersDesktopLoginRedemption: true },
     children: [
       {
+        path: 'workspace-account',
+        name: 'cloud-workspace-account',
+        component: () =>
+          import('@/platform/cloud/onboarding/CloudWorkspaceAccountView.vue')
+      },
+      {
         path: 'login',
         name: 'cloud-login',
         component: () =>

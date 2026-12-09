@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
-import type { Router } from 'vue-router'
+import type { LocationQueryRaw, Router } from 'vue-router'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
@@ -10,7 +10,9 @@ import CloudForgotPasswordView from '@/platform/cloud/onboarding/CloudForgotPass
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
-async function renderView(): Promise<{ router: Router; unmount: () => void }> {
+async function renderView(
+  query: LocationQueryRaw = {}
+): Promise<{ router: Router; unmount: () => void }> {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -26,7 +28,7 @@ async function renderView(): Promise<{ router: Router; unmount: () => void }> {
       }
     ]
   })
-  await router.push('/cloud/forgot-password')
+  await router.push({ name: 'cloud-forgot-password', query })
   await router.isReady()
   const { unmount } = render(CloudForgotPasswordView, {
     global: {
@@ -40,6 +42,10 @@ async function renderView(): Promise<{ router: Router; unmount: () => void }> {
 }
 
 describe('CloudForgotPasswordView', () => {
+  const accountSwitch = {
+    switchAccount: 'true',
+    previousFullPath: '%2Fworkspace'
+  }
   it('sends the reset for the entered email and confirms it', async () => {
     vi.mocked(useAuthActions().sendPasswordReset).mockResolvedValue(true)
     const user = userEvent.setup()
@@ -101,7 +107,7 @@ describe('CloudForgotPasswordView', () => {
     const user = userEvent.setup({
       advanceTimers: (ms) => vi.advanceTimersByTime(ms)
     })
-    const { router } = await renderView()
+    const { router } = await renderView(accountSwitch)
 
     await user.type(
       screen.getByLabelText('cloudForgotPassword_emailLabel'),
@@ -114,7 +120,10 @@ describe('CloudForgotPasswordView', () => {
     )
     await vi.advanceTimersByTimeAsync(3000)
 
-    expect(router.currentRoute.value.name).toBe('cloud-login')
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'cloud-login',
+      query: accountSwitch
+    })
   })
 
   it('does not navigate after unmounting within the redirect delay', async () => {
@@ -145,7 +154,7 @@ describe('CloudForgotPasswordView', () => {
 
   it('navigates back to login on request', async () => {
     const user = userEvent.setup()
-    const { router } = await renderView()
+    const { router } = await renderView(accountSwitch)
 
     await user.click(
       screen.getByRole('button', {
@@ -153,6 +162,9 @@ describe('CloudForgotPasswordView', () => {
       })
     )
 
-    expect(router.currentRoute.value.name).toBe('cloud-login')
+    expect(router.currentRoute.value).toMatchObject({
+      name: 'cloud-login',
+      query: accountSwitch
+    })
   })
 })
