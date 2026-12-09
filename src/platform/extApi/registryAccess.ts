@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { PromptBuildHooks } from '@/utils/executionUtil'
 
 import { getExtensionNodeId, peekExtensionNodeId } from './nodeIdentity'
 import type {
@@ -364,6 +365,22 @@ export async function runExtPromptWidgetTransforms(
         effectiveSignal
       )
   )
+}
+
+/** The prompt stages a prompt build asks of the extension API. */
+export const extPromptStages: Pick<
+  PromptBuildHooks,
+  'resolveNode' | 'transformWidgetValue'
+> = {
+  resolveNode: resolveExtLegacyVirtualNode,
+  transformWidgetValue(graph, node, widgetName, value) {
+    return runExtPromptWidgetTransforms(
+      graph,
+      node,
+      widgetName,
+      value as JsonValue
+    )
+  }
 }
 
 type QueueAfterRunListener = (event: {

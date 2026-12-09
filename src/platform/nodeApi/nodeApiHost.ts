@@ -1,10 +1,12 @@
 import { defineStore } from 'pinia'
 
 import {
+  extPromptStages,
   notifyExtQueueAfterRun,
   notifyExtQueueRejected,
   tryExtImportWorkflow
 } from '@/platform/extApi/registryAccess'
+import type { PromptBuildHooks } from '@/utils/executionUtil'
 
 import type {
   ImportedWorkflow,
@@ -54,21 +56,24 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
         if (read) return read
       }
       return tryExtImportWorkflow(file)
-    },
-    frontendExecution: {
-      adoptNodes: (nodes) => {
-        for (const { frontendExecution } of versions)
-          frontendExecution.adoptNodes(nodes)
-      },
-      omittedInputs: (node) =>
-        versions.flatMap(({ frontendExecution }) =>
-          frontendExecution.omittedInputs(node)
-        )
     }
-  } satisfies Omit<VersionHost, 'queue'>
+  } satisfies Omit<VersionHost, 'queue' | 'frontendExecution'>
+
+  const frontendExecution: PromptBuildHooks = {
+    adoptNodes: (nodes) => {
+      for (const { frontendExecution } of versions)
+        frontendExecution.adoptNodes(nodes)
+    },
+    omittedInputs: (node) =>
+      versions.flatMap(({ frontendExecution }) =>
+        frontendExecution.omittedInputs(node)
+      ),
+    ...extPromptStages
+  }
 
   return {
     ...calls,
+    frontendExecution,
     queue: {
       promptsAccepted(
         graphId: string,

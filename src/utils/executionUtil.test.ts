@@ -1,3 +1,4 @@
+import { extPromptStages } from '@/platform/extApi/registryAccess'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import type { CurveData } from '@comfyorg/graph-model/curve'
@@ -299,7 +300,7 @@ describe('graphToPrompt with the node API', () => {
 
       const { output: alone } = await graphToPrompt(graph)
       const { output: withApi } = await graphToPrompt(graph, {
-        frontendExecution: host.frontendExecution
+        frontendExecution: { ...host.frontendExecution, ...extPromptStages }
       })
 
       expect(Object.values(alone).map(({ inputs }) => inputs)).toEqual([
@@ -330,7 +331,7 @@ describe('graphToPrompt with the node API', () => {
     stash.addWidget('number', 'seed', 3, () => undefined, {})
 
     const { output } = await graphToPrompt(graph, {
-      frontendExecution: host.frontendExecution
+      frontendExecution: { ...host.frontendExecution, ...extPromptStages }
     })
 
     expect(output[String(stash.id)].inputs).toEqual({ seed: 3 })
@@ -352,7 +353,7 @@ describe('graphToPrompt with the node API', () => {
     constant.connect(0, consumer, 0)
 
     const { output } = await graphToPrompt(graph, {
-      frontendExecution: host.frontendExecution
+      frontendExecution: { ...host.frontendExecution, ...extPromptStages }
     })
 
     expect(output[String(consumer.id)].inputs).toEqual({ x: 'answered' })

@@ -1,3 +1,4 @@
+import { extPromptStages } from '@/platform/extApi/registryAccess'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -88,7 +89,7 @@ describe('a frontend node type with a resolver', () => {
 
   async function promptOf(target: LGraph = graph) {
     const { output } = await graphToPrompt(target, {
-      frontendExecution: host.frontendExecution
+      frontendExecution: { ...host.frontendExecution, ...extPromptStages }
     })
     return output
   }

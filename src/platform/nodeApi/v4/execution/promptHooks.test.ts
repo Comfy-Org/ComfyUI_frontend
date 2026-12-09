@@ -1,3 +1,4 @@
+import { extPromptStages } from '@/platform/extApi/registryAccess'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
@@ -67,7 +68,9 @@ describe('prompt and preview hooks', () => {
   }
 
   async function promptOf() {
-    return graphToPrompt(graph, { frontendExecution: host.frontendExecution })
+    return graphToPrompt(graph, {
+      frontendExecution: { ...host.frontendExecution, ...extPromptStages }
+    })
   }
 
   describe('onPromptSerialize', () => {

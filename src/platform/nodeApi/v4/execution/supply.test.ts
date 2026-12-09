@@ -1,3 +1,4 @@
+import { extPromptStages } from '@/platform/extApi/registryAccess'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
@@ -96,7 +97,7 @@ describe('a supplier', () => {
 
   async function promptOf(target: LGraph = graph) {
     const { output } = await graphToPrompt(target, {
-      frontendExecution: host.frontendExecution
+      frontendExecution: { ...host.frontendExecution, ...extPromptStages }
     })
     return output
   }

@@ -8,11 +8,6 @@ import {
   ExecutableNodeDTO,
   LGraphEventMode
 } from '@/lib/litegraph/src/litegraph'
-import {
-  resolveExtLegacyVirtualNode,
-  runExtPromptWidgetTransforms
-} from '@/platform/extApi/registryAccess'
-import type { JsonValue } from '@/platform/extApi/types'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
@@ -72,6 +67,33 @@ export interface FrontendExecution {
   omittedInputs(node: ExecutableLGraphNode): readonly string[]
 }
 
+/** What a prompt build asks of the node API and of the extension API's prompt stages. */
+export interface PromptBuildHooks extends FrontendExecution {
+  /** Whether a legacy resolver leaves `node` out of the prompt, and the inputs it writes into its entry. */
+  resolveNode(
+    graph: LGraph,
+    node: LGraphNode
+  ): {
+    readonly omitFromPrompt: boolean
+    readonly overrides: Readonly<Record<string, unknown>>
+  }
+  /** A widget's value after the prompt transforms, or the transform that stopped the prompt. */
+  transformWidgetValue(
+    graph: LGraph,
+    node: LGraphNode,
+    widgetName: string,
+    value: unknown
+  ): Promise<
+    | { readonly ok: true; readonly value: unknown }
+    | {
+        readonly ok: false
+        readonly failedTransformId: string
+        readonly stage: string
+        readonly cause: unknown
+      }
+  >
+}
+
 /**
  * Converts the current graph workflow for sending to the API.
  * @note Node widgets are updated before serialization to prepare queueing.
@@ -79,12 +101,12 @@ export interface FrontendExecution {
  * @param graph The graph to convert.
  * @param options The options for the conversion.
  *  - `sortNodes`: Whether to sort the nodes by execution order.
- *  - `frontendExecution`: The node API's resolvers, suppliers and prompt hooks.
+ *  - `frontendExecution`: The node API's resolvers, suppliers and prompt hooks, and the extension API's prompt stages.
  * @returns The workflow and node links
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean; frontendExecution?: FrontendExecution } = {}
+  options: { sortNodes?: boolean; frontendExecution?: PromptBuildHooks } = {}
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false, frontendExecution } = options
 
@@ -156,10 +178,9 @@ export const graphToPrompt = async (
     }
 
     const source = dtoSourceNodeMap.get(node.id)
-    const legacyResolution = source
-      ? resolveExtLegacyVirtualNode(source.graph, source.node)
-      : { omitFromPrompt: false, overrides: {} }
-    if (legacyResolution.omitFromPrompt) {
+    const legacyResolution =
+      source && frontendExecution?.resolveNode(source.graph, source.node)
+    if (legacyResolution?.omitFromPrompt) {
       continue
     }
 
@@ -177,12 +198,12 @@ export const graphToPrompt = async (
           ? await widget.serializeValue(node, i)
           : widget.value
 
-        if (source) {
-          const transformed = await runExtPromptWidgetTransforms(
+        if (source && frontendExecution) {
+          const transformed = await frontendExecution.transformWidgetValue(
             source.graph,
             source.node,
             widget.name,
-            widgetValue as JsonValue
+            widgetValue
           )
           if (!transformed.ok) {
             const reason =
@@ -213,7 +234,7 @@ export const graphToPrompt = async (
     }
 
     for (const [overrideKey, overrideValue] of Object.entries(
-      legacyResolution.overrides
+      legacyResolution?.overrides ?? {}
     )) {
       inputs[overrideKey] = overrideValue
     }

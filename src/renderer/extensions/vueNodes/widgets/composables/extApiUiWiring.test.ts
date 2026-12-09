@@ -59,6 +59,7 @@ import {
   shouldExpand
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { graphToPrompt } from '@/utils/executionUtil'
+import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
 
 function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
   const docInfo: DocumentInfo = {
@@ -524,7 +525,9 @@ describe('extApi UI consumer wiring', () => {
       })
     })
 
-    const { output } = await graphToPrompt(graph)
+    const { output } = await graphToPrompt(graph, {
+      frontendExecution: useNodeApiHost().frontendExecution
+    })
     expect(output['1']?.inputs.text).toBe('hello golden hour [ok]')
     expect(output['2']).toBeUndefined()
 
@@ -536,7 +539,11 @@ describe('extApi UI consumer wiring', () => {
         transform: () => abortPrompt('camera offline')
       })
     })
-    await expect(graphToPrompt(graph)).rejects.toThrow(/camera offline/)
+    await expect(
+      graphToPrompt(graph, {
+        frontendExecution: useNodeApiHost().frontendExecution
+      })
+    ).rejects.toThrow(/camera offline/)
   })
 
   it('enforces connection rules, node drops, importers, widget normalizers, previews, and queue notifications', async () => {
