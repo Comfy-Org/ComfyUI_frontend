@@ -20,6 +20,7 @@ describe('RankedSearch', () => {
 
     const cases = [
       { query: 'load image', item: 'load image', tier: 0 },
+      { query: 'acmeimage', item: 'ACME_IMAGE', tier: 0 },
       { query: 'load', item: 'Load Image', tier: 1 },
       { query: 'image', item: 'LoadImage', tier: 2 },
       { query: 'cast', item: 'broadcast', tier: 3 },
@@ -74,6 +75,19 @@ describe('RankedSearch', () => {
       camelCaseWord,
       substring,
       deprecated
+    ])
+  })
+
+  it('lists literal matches before more frequent typo-only matches', () => {
+    const literal = { name: 'Check-point Loader' }
+    const frequentTypo: SearchItem = {
+      name: 'Chekpoint Saver',
+      postProcessSearchScores: ([main, ...rest]) => [main, -100, ...rest]
+    }
+
+    expect(makeSearch([frequentTypo, literal]).search('checkpoint')).toEqual([
+      literal,
+      frequentTypo
     ])
   })
 
