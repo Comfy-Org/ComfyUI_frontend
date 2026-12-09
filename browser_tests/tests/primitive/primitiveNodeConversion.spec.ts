@@ -31,15 +31,16 @@ test.describe(
         await comfyPage.contextMenu.clickMenuItemExact(convertOne)
       })
 
-      await test.step('Seed becomes a Seed node with its value and link', async () => {
+      await test.step('Seed becomes a PrimitiveInt with its value, range and link', async () => {
         await expect
           .poll(async () => {
             const exported = await comfyPage.workflow.getExportedWorkflow()
             return exported.nodes.find((node) => node.id === 10)
           })
           .toMatchObject({
-            type: 'SeedNode',
-            widgets_values: [123456, 'randomize']
+            type: 'PrimitiveInt',
+            widgets_values: [123456, 'randomize'],
+            properties: { min: 0, step: 1 }
           })
         const converted = await comfyPage.workflow.getExportedWorkflow()
         expect(converted.links).toEqual(links)
@@ -105,7 +106,7 @@ test.describe(
           ])
         )
         expect(byId).toMatchObject({
-          10: { type: 'SeedNode', widgets_values: [123456, 'randomize'] },
+          10: { type: 'PrimitiveInt', widgets_values: [123456, 'randomize'] },
           11: { type: 'PrimitiveInt', widgets_values: [20, 'fixed'] },
           12: { type: 'PrimitiveFloat', widgets_values: [7.5] },
           13: { type: 'PrimitiveNode' },
@@ -131,6 +132,37 @@ test.describe(
               .sort((a, b) => Number(a) - Number(b))
           })
           .toEqual([10, 11, 12, 13, 14, 15, 16])
+      })
+    })
+
+    test('Keeps the downstream range, so an out-of-range edit clamps', async ({
+      comfyPage
+    }) => {
+      const steps = comfyPage.vueNodes.getNodeLocator('11')
+      const value = steps.getByRole('spinbutton', {
+        name: 'value',
+        exact: true
+      })
+
+      await test.step('Convert the Steps Primitive from its menu', async () => {
+        await steps.click()
+        await comfyPage.contextMenu.openFor(steps)
+        await comfyPage.contextMenu.clickMenuItemExact(convertOne)
+        await expect(value).toHaveValue('20')
+      })
+
+      await test.step('Typing 20000 clamps to KSampler steps max 10000', async () => {
+        await value.fill('20000')
+        await value.press('Enter')
+        await expect(value).toHaveValue('10000')
+        await expect
+          .poll(() =>
+            comfyPage.page.evaluate(async () => {
+              const { output } = await window.app!.graphToPrompt()
+              return output['11'].inputs.value
+            })
+          )
+          .toBe(10000)
       })
     })
 

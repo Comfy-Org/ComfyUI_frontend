@@ -5951,6 +5951,7 @@
       "textReplacement": "uses text replacement",
       "dynamicPrompts": "value would lose dynamic prompt expansion",
       "controlMode": "control mode range differs from the core primitive",
+      "rounding": "would round differently in the core primitive",
       "valueChanged": "value would change in the core primitive",
       "failed": "could not be converted"
     }
