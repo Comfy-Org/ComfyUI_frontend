@@ -37,7 +37,7 @@
       >
         <div class="flex flex-col gap-1">
           <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
-          <ModelAvailabilityHint :visible="goesToLibrary" />
+          <ModelAvailabilityHint :visible="!goesToDeployment" />
         </div>
         <AppSingleSelect
           v-model="modelType"
@@ -170,11 +170,13 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 const {
   state,
   folders,
-  canChooseDestination = false
+  canChooseDestination = false,
+  goesToDeployment = false
 } = defineProps<{
   state: Exclude<ModelFileUpload, { status: 'idle' }>
   folders: readonly string[]
   canChooseDestination?: boolean
+  goesToDeployment?: boolean
 }>()
 
 const modelType = defineModel<string>({ required: true })
@@ -257,10 +259,6 @@ const showDestination = computed(
   () =>
     canChooseDestination &&
     (state.status === 'chosen' || state.status === 'failed')
-)
-
-const goesToLibrary = computed(
-  () => !(canChooseDestination && destination.value === 'deployment')
 )
 
 const isWaitingOnServer = computed(

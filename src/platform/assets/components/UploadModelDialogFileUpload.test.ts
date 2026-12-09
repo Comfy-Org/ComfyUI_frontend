@@ -733,4 +733,36 @@ describe('UploadModelDialog file upload project availability helper', () => {
 
     expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
+
+  it('hides the workspace availability helper for a deployment-only upload with no library folders', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    Object.assign(useDeploymentPickStore(), {
+      bootDeployment: {
+        deployment_id: 'dep-1',
+        release_id: 'release-1',
+        status: 'ready',
+        can_start: false,
+        created_at: '2026-10-01T00:00:00Z'
+      }
+    })
+    Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
+    uploadsOn([])
+    const user = userEvent.setup()
+    renderDialog({ initialDestination: 'deployment' })
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    expect(
+      screen.queryByRole('radio', {
+        name: enMessages.assetBrowser.fileUpload.toLibrary
+      })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(enMessages.assetBrowser.modelTypeSelectorLabel)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+  })
 })
