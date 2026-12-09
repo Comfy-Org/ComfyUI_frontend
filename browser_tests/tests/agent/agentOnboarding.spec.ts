@@ -80,8 +80,6 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       .not.toBe('true')
   })
 
-  // FRONT-4413: Take-the-tour stays clickable while App Mode defers the coach,
-  // so the replay must wait for App Mode to end instead of being dropped.
   test('replays a tour requested in App Mode after App Mode ends', async ({
     page,
     agentFlagEnabled
