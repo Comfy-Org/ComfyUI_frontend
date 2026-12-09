@@ -193,6 +193,12 @@ describe('convertSetGetNodesToNamedLinks', () => {
       reason: 'unfed'
     },
     {
+      node: 'a Get of a Set fed only by an unfed Set',
+      name: 'chained',
+      set: false,
+      reason: 'unfed'
+    },
+    {
       node: 'a Get of a name set twice',
       name: 'twice',
       set: false,
@@ -205,6 +211,11 @@ describe('convertSetGetNodesToNamedLinks', () => {
     loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
     loader.connect(0, addSetGet(graph, 'SetNode', 'twice'), 0)
     addSetGet(graph, 'SetNode', 'idle')
+    addSetGet(graph, 'SetNode', 'head').connect(
+      0,
+      addSetGet(graph, 'SetNode', 'chained'),
+      0
+    )
     const node = addSetGet(graph, set ? 'SetNode' : 'GetNode', name)
 
     convertSetGetNodesToNamedLinks(createHost(), graph)
