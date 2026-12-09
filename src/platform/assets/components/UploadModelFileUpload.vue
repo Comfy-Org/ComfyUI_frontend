@@ -31,15 +31,13 @@
 
       <UploadModelDestination v-if="showDestination" v-model="destination" />
 
-      <div v-if="showTypePicker" class="flex flex-col gap-2">
+      <div
+        v-if="state.status === 'chosen' || state.status === 'failed'"
+        class="flex flex-col gap-2"
+      >
         <div class="flex flex-col gap-1">
           <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
-          <p
-            v-if="showAllProjectsHint"
-            class="m-0 text-xs"
-          >
-            {{ $t('assetBrowser.modelAvailableInAllProjects') }}
-          </p>
+          <ModelAvailabilityHint />
         </div>
         <AppSingleSelect
           v-model="modelType"
@@ -49,23 +47,22 @@
           :disabled="isLoading"
           data-attr="upload-model-file-type-selector"
         />
+        <div v-if="typesUnavailable" class="flex items-center gap-2">
+          <p role="alert" class="m-0 text-destructive">
+            {{ $t('assetBrowser.fileUpload.typesNotLoaded') }}
+          </p>
+          <Button
+            variant="muted-textonly"
+            size="sm"
+            data-attr="upload-model-file-types-retry-button"
+            @click="fetchModelTypes"
+          >
+            {{ $t('assetBrowser.fileUpload.tryAgain') }}
+          </Button>
+        </div>
       </div>
 
-      <div v-if="typesUnavailable" class="flex items-center gap-2">
-        <p role="alert" class="m-0 text-destructive">
-          {{ $t('assetBrowser.fileUpload.typesNotLoaded') }}
-        </p>
-        <Button
-          variant="muted-textonly"
-          size="sm"
-          data-attr="upload-model-file-types-retry-button"
-          @click="fetchModelTypes"
-        >
-          {{ $t('assetBrowser.fileUpload.tryAgain') }}
-        </Button>
-      </div>
-
-      <div v-if="state.status === 'done'" class="flex flex-col gap-2">
+      <div v-else-if="state.status === 'done'" class="flex flex-col gap-2">
         <p class="m-0 font-bold text-foreground">{{ doneTitle }}</p>
         <p class="m-0">{{ doneDetail }}</p>
       </div>
@@ -161,13 +158,13 @@ import { useI18n } from 'vue-i18n'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import ModelAvailabilityHint from '@/platform/assets/components/ModelAvailabilityHint.vue'
 import UploadModelDestination from '@/platform/assets/components/UploadModelDestination.vue'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type {
   ModelFileUpload,
   UploadDestination
 } from '@/platform/assets/composables/useUploadModelFile'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 const {
@@ -195,17 +192,9 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const { modelTypes, isLoading, fetchModelTypes } = useModelTypes()
-const projectsStore = useProjectsStore()
-
-const showAllProjectsHint = computed(
-  () =>
-    projectsStore.available &&
-    projectsStore.selectedProject !== undefined &&
-    !projectsStore.selectedProject.is_default
-)
 
 const typesUnavailable = computed(
-  () => showTypePicker.value && !isLoading.value && folders.length === 0
+  () => !isLoading.value && folders.length === 0
 )
 
 const typeSelectorLabel = computed(() =>
@@ -264,12 +253,10 @@ const statusLine = computed(() => {
   return undefined
 })
 
-const showTypePicker = computed(
-  () => state.status === 'chosen' || state.status === 'failed'
-)
-
 const showDestination = computed(
-  () => canChooseDestination && showTypePicker.value
+  () =>
+    canChooseDestination &&
+    (state.status === 'chosen' || state.status === 'failed')
 )
 
 const isWaitingOnServer = computed(
