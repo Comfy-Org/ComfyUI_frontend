@@ -6,6 +6,10 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { boxAspectRatio } from '@e2e/fixtures/utils/locatorBox'
+import {
+  imageColorCount,
+  imageDifference
+} from '@e2e/fixtures/utils/imagePixel'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
@@ -711,3 +715,60 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     await expect(afterNext).toBeDisabled()
   })
 })
+
+test.describe(
+  'Image Compare — sides behind unrun filters',
+  { tag: ['@widget', '@vue-nodes'] },
+  () => {
+    test('Compare sharpened and quantized previews before running', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/image_compare_through_filters'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const compare = comfyPage.vueNodes.getNodeLocator('4')
+      const before = compare.locator('img[alt="Before image"]')
+      const after = compare.locator('img[alt="After image"]')
+      const quantizeColors = comfyPage.vueNodes
+        .getNodeLocator('3')
+        .getByRole('spinbutton', { name: 'colors', exact: true })
+
+      await test.step('Open the workflow without running it', async () => {
+        await expect(before, 'the sharpened side renders').toBeVisible()
+        await expect
+          .poll(() => imageDifference(before, loadedImage), {
+            message: 'the before side is sharpened, not the loaded image'
+          })
+          .toBeGreaterThan(0.01)
+        await expect
+          .poll(() => imageColorCount(after), {
+            message: 'the after side is quantized to 4 colours'
+          })
+          .toBeLessThanOrEqual(4)
+      })
+
+      await test.step('Set Quantize Image colors to 2', async () => {
+        await quantizeColors.fill('2')
+        await quantizeColors.press('Enter')
+        await expect
+          .poll(() => imageColorCount(after), {
+            message: 'the after side follows the new colour count'
+          })
+          .toBeLessThanOrEqual(2)
+      })
+
+      await test.step('Mute Sharpen Image with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('2')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(compare.locator('img')).toHaveCount(0)
+      })
+
+      await test.step('Unmute Sharpen Image with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect.poll(() => imageColorCount(after)).toBeLessThanOrEqual(2)
+        await expect(before).toBeVisible()
+      })
+    })
+  }
+)

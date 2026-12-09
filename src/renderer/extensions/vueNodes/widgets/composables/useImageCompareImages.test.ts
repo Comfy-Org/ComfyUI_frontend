@@ -192,7 +192,7 @@ describe('useImageCompareImages', () => {
     ])
   })
 
-  it('shows nothing for a side whose filter has not run yet', () => {
+  it('shows nothing for a side behind an unrun filter until its preview renders', () => {
     const { graph, compare, producerA } = buildGraph()
     useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
       images: [{ filename: 'source.png', type: 'input' }]

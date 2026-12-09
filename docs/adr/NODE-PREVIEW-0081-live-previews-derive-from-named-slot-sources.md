@@ -162,11 +162,17 @@ type PreviewValue =
 A recipe is plain, serializable data. Equal graph state produces an equal
 recipe, so its serialized form keys a cache of rendered images.
 `previewImageUrls` renders a recipe once on a 2D canvas into an object URL and
-keeps the most recent renders, revoking the URL of each one it drops. Invert
-and blur render; filters without a renderer pass their source through, which
-keeps its geometry. Until a render lands, crop, painter, and bounding boxes
-show the recipe's source image. Image compare shows only executed images,
-because the source image would misrepresent the comparison.
+keeps the most recent renders, revoking the URL of each one it drops. Invert,
+blur, sharpen, and quantize render with the backend node's algorithm; blur and
+sharpen use its reflect-padded Gaussian kernel, and quantize approximates
+Pillow's median cut and dithering. Filters without a renderer, such as noise,
+pass their source through, which keeps its geometry. Until a render lands,
+crop, painter, and bounding boxes show the recipe's source image.
+
+Image compare reads `renderedImageUrls`, which returns a URL only once every
+step of the recipe has rendered exactly. It shows nothing while a render is
+pending or when a step has no renderer, because the source image would
+misrepresent the comparison.
 
 ### `outputPreview` ties them together
 
@@ -243,7 +249,8 @@ walk links themselves; each moves over with the recipe kind it needs.
 - Output names are not guaranteed unique; a preview function on a node with
   two outputs of one name sees the first.
 - Client-side previews of image operations can differ from backend results.
-  The backend result replaces them after execution.
+  Quantize picks its palette differently from Pillow on images with many
+  colours. The backend result replaces them after execution.
 - A painter's published drawing is keyed by root graph and node, like its
   widget value, so every host of one definition composites the same drawing.
 - Node types without a preview function still break live derivation at that
@@ -262,6 +269,6 @@ adds an API and removes no extension-facing one.
 - Widget panels resolve at most one host from navigation state, so a view
   nested two subgraphs deep stops at the outer boundary.
 - Whether the GLSL renderer should replace the 2D canvas for filters it can
-  express, such as sharpen and quantize.
+  express, such as blur and sharpen on large images.
 - Whether bypass and passthrough rules should come from backend node
   definitions so the frontend and backend cannot drift.
