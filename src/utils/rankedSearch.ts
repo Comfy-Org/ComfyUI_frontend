@@ -81,6 +81,8 @@ function isRankedSearchable(item: unknown): item is RankedSearchable {
   )
 }
 
+const matchTiers = ['literal', 'typo', 'approximate']
+
 function compactText(text: string): string {
   return text.replace(/[^\p{L}\p{N}]/gu, '')
 }
@@ -104,23 +106,26 @@ export class RankedSearch<T> {
     options: {
       keys?: readonly (keyof T)[]
       advancedScoring?: boolean
+      approximate?: boolean
     } = {}
   ) {
-    const { keys = [], advancedScoring = false } = options
+    const { keys = [], advancedScoring = false, approximate } = options
     this.data = data
     this.keys = keys
     this.advancedScoring = advancedScoring
-    const match = createTermMatchSearch(data, (entry) =>
-      searchFields(entry, keys)
+    const match = createTermMatchSearch(
+      data,
+      (entry) => searchFields(entry, keys),
+      { approximate }
     )
     this.search = (query) => {
       const matches = match(query)
       if (!advancedScoring) return matches.map(({ item }) => item)
       return matches
-        .map(({ item, typo }) => ({
+        .map(({ item, match }) => ({
           item,
           scores: [
-            Number(typo),
+            matchTiers.indexOf(match),
             ...this.calcAuxScores(query.toLocaleLowerCase(), item, 0)
           ]
         }))
