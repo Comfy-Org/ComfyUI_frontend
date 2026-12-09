@@ -225,6 +225,7 @@
     "@iconify/tailwind4": "catalog:",
     "@iconify/tools": "catalog:",
     "@iconify/utils": "catalog:",
+    "@tanstack/vue-virtual": "catalog:",
     "chart.js": "^4.5.0",
     "clsx": "^2.1.1",
     "cva": "catalog:",

@@ -571,6 +571,7 @@ describe('Menu', () => {
   })
 
   it('shows a submenu filter search results in place of its items', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(320)
     const add = vi.fn()
     render(Menu, {
       props: {
