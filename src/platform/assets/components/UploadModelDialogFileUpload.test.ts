@@ -24,6 +24,8 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -698,5 +700,37 @@ describe('UploadModelDialog file upload project availability helper', () => {
 
     expect(projectsStore.available).toBe(false)
     expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+  })
+
+  it('hides the workspace availability helper for a deployment upload and shows it when switched to the library', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    Object.assign(useDeploymentPickStore(), {
+      bootDeployment: {
+        deployment_id: 'dep-1',
+        release_id: 'release-1',
+        status: 'ready',
+        can_start: false,
+        created_at: '2026-10-01T00:00:00Z'
+      }
+    })
+    Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
+    uploadsOn()
+    const user = userEvent.setup()
+    renderDialog({ initialDestination: 'deployment' })
+
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+
+    expect(screen.queryByText(HELPER_TEXT)).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('radio', {
+        name: enMessages.assetBrowser.fileUpload.toLibrary
+      })
+    )
+
+    expect(screen.getByText(HELPER_TEXT)).toBeInTheDocument()
   })
 })

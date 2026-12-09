@@ -37,7 +37,7 @@
       >
         <div class="flex flex-col gap-1">
           <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
-          <ModelAvailabilityHint />
+          <ModelAvailabilityHint :visible="goesToLibrary" />
         </div>
         <AppSingleSelect
           v-model="modelType"
@@ -257,6 +257,10 @@ const showDestination = computed(
   () =>
     canChooseDestination &&
     (state.status === 'chosen' || state.status === 'failed')
+)
+
+const goesToLibrary = computed(
+  () => !(canChooseDestination && destination.value === 'deployment')
 )
 
 const isWaitingOnServer = computed(

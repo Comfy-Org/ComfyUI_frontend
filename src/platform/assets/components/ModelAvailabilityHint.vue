@@ -9,10 +9,15 @@ import { computed } from 'vue'
 
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
+const { visible = true } = defineProps<{
+  visible?: boolean
+}>()
+
 const projectsStore = useProjectsStore()
 
 const show = computed(
   () =>
+    visible &&
     projectsStore.available &&
     projectsStore.selectedProject !== undefined &&
     !projectsStore.selectedProject.is_default
