@@ -1,7 +1,7 @@
 {
   "id": "bootstrap",
   "capability": "Startup sequence",
-  "description": "The named startup phases and the state they produce: the bootstrap phase tracer and performance marks that report each phase to the Performance API, Sentry breadcrumbs, Datadog RUM timings, and the bootstrap-complete event; the bootstrap store that loads i18n, settings, workflows, and the cloud auth gate; and the task yield that keeps long startup loops responsive. Entry modules (bootstrap.ts, main.ts) and GraphCanvas remain app-host composition roots that call into this domain. Lab performance benchmarks live outside src.",
+  "description": "The named startup phases and the state they produce: the bootstrap phase tracer and performance marks that report each phase to the Performance API, Sentry breadcrumbs, Datadog RUM timings, and the bootstrap-complete event; the workflow_load vital for workflow loads after startup; the bootstrap store that loads i18n, settings, workflows, and the cloud auth gate; and the task yield that keeps long startup loops responsive. Entry modules (bootstrap.ts, main.ts) and GraphCanvas remain app-host composition roots that call into this domain. Lab performance benchmarks live outside src.",
   "modules": [
     {
       "path": "src/platform/bootstrap/**"
@@ -27,6 +27,13 @@
     {
       "name": "Node registration yields to queued tasks and still finishes registrations that wait on later ones",
       "checks": ["src/scripts/app.test.ts"]
+    },
+    {
+      "name": "Each workflow load after startup reports one workflow_load vital with its outcome and node count",
+      "checks": [
+        "src/platform/bootstrap/bootstrapTracer.test.ts",
+        "src/scripts/app.test.ts"
+      ]
     }
   ],
   "adrs": [
@@ -37,7 +44,8 @@
   "compatibilityPromises": [
     "Phase names in BOOTSTRAP_PHASES keep their spelling because RUM timings and dashboards are keyed on them; adding a phase is compatible, renaming one is not.",
     "bootstrapTracer emits through the buffered datadogRum API before the telemetry registry exists, so it keeps importing the RUM SDK directly.",
-    "The bootstrapTracer singleton remains importable from bootstrap.ts, main.ts, and GraphView startup code."
+    "The bootstrapTracer singleton remains importable from bootstrap.ts, main.ts, and GraphView startup code.",
+    "The workflow_load RUM vital keeps its name and its outcome and node_count context keys, because RUM queries are keyed on them."
   ],
   "deepImports": "enforced"
 }

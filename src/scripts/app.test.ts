@@ -1,4 +1,5 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import type { DatadogRum } from '@datadog/browser-rum'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
@@ -147,6 +148,8 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import { installDatadogRum } from '@comfyorg/telemetry/rumContext'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -1178,6 +1181,44 @@ describe('ComfyApp', () => {
       expect(owned.subgraphs.has(subgraph.id)).toBe(true)
       expect(active.subgraphs.has(subgraph.id)).toBe(false)
       expect(app.rootGraph).toBe(active)
+    })
+
+    it('reports root and subgraph nodes of each workflow load after startup', async () => {
+      const addDurationVital = vi.fn()
+      installDatadogRum(fromPartial<DatadogRum>({ addDurationVital }))
+      bootstrapTracer.complete()
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/counted.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      workflow.adoptGraph(new LGraph())
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const subgraph = createTestSubgraph({
+        rootGraph: createTestRootGraph(),
+        nodeCount: 3
+      })
+      const data = zComfyWorkflow.parse({
+        ...createWorkflowGraphData(),
+        definitions: { subgraphs: [subgraph.asSerialisable()] }
+      })
+      workflow.changeTracker = new ChangeTracker(workflow, data)
+
+      await app.loadGraphData(data, false, false, workflow)
+      await app.loadGraphData(data, true, false, null)
+
+      expect(
+        addDurationVital.mock.calls.map(([name, { context }]) => [
+          name,
+          context
+        ])
+      ).toEqual([
+        ['workflow_load', { outcome: 'loaded', node_count: 3 }],
+        ['workflow_load', { outcome: 'loaded', node_count: 3 }]
+      ])
     })
 
     it('hands both configure hooks the restored workflow and its graph during a background restore', async () => {

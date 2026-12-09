@@ -60,6 +60,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
@@ -290,6 +291,20 @@ function reportUserGraphActivation(
   if (options?.initiator === 'user') {
     reportActiveWorkflowIfCurrent(workflow)
   }
+}
+
+function describeWorkflowLoad(
+  loaded: LoadedComfyWorkflow | boolean | undefined,
+  targetGraph: LGraph | null
+): WorkflowLoadContext {
+  if (loaded === false) return { outcome: 'skipped' }
+  if (loaded === undefined) return { outcome: 'failed' }
+  const graph = loaded instanceof ComfyWorkflow ? loaded.graph : targetGraph
+  if (!graph) return { outcome: 'loaded' }
+  let nodeCount = graph.nodes.length
+  for (const subgraph of graph.subgraphs.values())
+    nodeCount += subgraph.nodes.length
+  return { outcome: 'loaded', node_count: nodeCount }
 }
 
 function forwardActivationOptions(options?: GraphActivationOptions) {
@@ -1389,7 +1404,23 @@ export class ComfyApp implements IComfyApp {
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
-        this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
+        bootstrapTracer.traceWorkflowLoad(
+          () =>
+            this.loadGraphDataNow(
+              graphData,
+              clean,
+              restore_view,
+              workflow,
+              options
+            ),
+          (result) =>
+            describeWorkflowLoad(
+              result.loaded,
+              workflow instanceof ComfyWorkflow
+                ? workflow.graph
+                : this.rootGraph
+            )
+        )
       )
       if (loaded === false && clean && !(workflow instanceof ComfyWorkflow))
         await useWorkflowService().restoreRetainedWorkflow()

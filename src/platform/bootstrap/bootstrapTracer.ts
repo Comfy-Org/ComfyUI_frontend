@@ -202,6 +202,11 @@ class HiddenTimeMeter {
   }
 }
 
+export interface WorkflowLoadContext {
+  outcome: 'loaded' | 'skipped' | 'failed'
+  node_count?: number
+}
+
 export interface BootstrapPhaseTiming {
   name: BootstrapPhase
   startMs: number
@@ -258,6 +263,37 @@ export class BootstrapTracer {
       throw error
     } finally {
       span.stop()
+    }
+  }
+
+  /** Time a workflow load that starts after startup completed and report it as the `workflow_load` RUM duration vital; loads during startup run untimed here. */
+  traceWorkflowLoad<T>(
+    work: () => Promise<T>,
+    describe: (result: T) => WorkflowLoadContext
+  ): Promise<T> {
+    if (!this._completed) return work()
+    const span = perfMark('workflow-load')
+    const loading = work()
+    void loading.then(
+      (result) => this._reportWorkflowLoad(span, () => describe(result)),
+      () => this._reportWorkflowLoad(span, () => ({ outcome: 'failed' }))
+    )
+    return loading
+  }
+
+  private _reportWorkflowLoad(
+    span: PerfSpan,
+    describe: () => WorkflowLoadContext
+  ): void {
+    try {
+      const duration = span.stop()
+      getDatadogRum()?.addDurationVital('workflow_load', {
+        startTime: performance.timeOrigin + span.startMs,
+        duration,
+        context: { ...describe() }
+      })
+    } catch {
+      return
     }
   }
 

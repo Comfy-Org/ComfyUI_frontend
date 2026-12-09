@@ -51,6 +51,15 @@ The composition roots stay where they are and call into the domain:
 - `ComfyApp.setup` and node registration stay in `extension-runtime`, because
   they are the extension-facing lifecycle.
 
+Workflow loads that start after startup completes, such as opening another
+workflow or switching tabs, are timed by `bootstrapTracer.traceWorkflowLoad`
+and reported as the `workflow_load` RUM duration vital, with `outcome` and
+`node_count` in its context. A later load is a discrete operation inside a
+view, the case
+[ADR-TELEMETRY-STARTUP-0030](TELEMETRY-STARTUP-0030-production-startup-telemetry.md)
+reserves duration vitals for, so it adds no phase and does not reopen the
+startup trace. Loads during startup stay inside `bootstrap/workflow-restore`.
+
 Startup behavior that belongs to another domain, such as safe extension boot,
 cloud identity boot, and the deployment pick, stays with that domain and
 reports its phase through the tracer.
@@ -74,6 +83,9 @@ Startup changes now land in one folder with one record and one set of
 characterization tests. Other domains import the tracer, store, and yield only
 through their public files, and Fallow reports any deep import.
 
-The sequence itself is still split across three composition roots. Graph loads
-after startup, such as opening another workflow, have no production timing;
-only the first load is measured, inside `bootstrap/workflow-restore`.
+The sequence itself is still split across three composition roots.
+
+Every workflow load after startup emits one RUM vital, so RUM volume grows with
+how often users open and switch workflows. The vital names the load's outcome
+and node count but not the time spent waiting behind an earlier load in the
+graph load queue, which it excludes.
