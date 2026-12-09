@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib'
 
 import type { Page } from '@playwright/test'
 
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type { DesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 import type { operations } from '@/types/comfyRegistryTypes'
 
@@ -23,6 +24,7 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const OPENER_PATH = '/__e2e_local_opener'
 const NONCE = '00000000-0000-4000-8000-000000000001'
 const FILENAME = 'handed-over.json'
+const WEB_APP_FILENAME = 'Remove Background - 2026-12-08 18.13'
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -88,7 +90,7 @@ async function signIn(cloudTab: Page): Promise<void> {
 
 function webAppHandoffUrl(prompt: Record<string, unknown>): string {
   const handoff = {
-    filename: 'Remove Background - 2026-12-08 18.13',
+    filename: WEB_APP_FILENAME,
     workflow: prompt,
     expiresAt: Date.now() + 10 * 60_000
   } satisfies DesktopWorkflowHandoff
@@ -143,10 +145,25 @@ test.describe(
         .toBe(false)
     })
 
-    test("opens a comfy.org app's API-format run from its hand-off link after sign-in", async ({
-      page
+    test('opens an API-format run in a new workflow when its name matches a saved workflow', async ({
+      page,
+      toast
     }) => {
       await mockSignedOutCloud(page, 'server')
+      const savedWorkflow = {
+        path: `${WEB_APP_FILENAME}.json`,
+        modified: Date.now(),
+        size: JSON.stringify(handedOverWorkflow).length
+      } satisfies UserDataFullInfo
+      await page.route('**/api/userdata?*', (route) => {
+        const dir = new URL(route.request().url()).searchParams.get('dir')
+        if (dir !== 'workflows') return route.fallback()
+        return route.fulfill({ json: [savedWorkflow] })
+      })
+      await page.route(
+        `**/api/userdata/${encodeURIComponent(`workflows/${savedWorkflow.path}`)}`,
+        (route) => route.fulfill({ json: handedOverWorkflow })
+      )
       await page.goto(
         webAppHandoffUrl({
           '1': {
@@ -183,12 +200,11 @@ test.describe(
           })
         )
         .toBe('EmptyLatentImage')
-      await expect(
-        page.getByTestId('toast').filter({
-          visible: true,
-          hasText: "Couldn't open the workflow"
-        })
-      ).toHaveCount(0)
+      await expect(page.getByRole('tab', { selected: true })).toContainText(
+        `${WEB_APP_FILENAME} (2)`
+      )
+      await expect(toast.withText("Couldn't open the workflow")).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect
         .poll(() => new URL(page.url()).searchParams.has('from_local'))
         .toBe(false)

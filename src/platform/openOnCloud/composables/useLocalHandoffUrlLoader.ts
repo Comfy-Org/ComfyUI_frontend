@@ -38,7 +38,10 @@ async function openHandedOffWebAppRun(
   prompt: ComfyApiWorkflow
 ): Promise<void> {
   try {
-    await useApp().loadApiJson(prompt, filename, { initiator: 'user' })
+    await useApp().loadApiJson(prompt, filename, {
+      initiator: 'user',
+      newWorkflow: true
+    })
   } catch (error) {
     reportError(error, {
       errorType: 'failure_loading_open_on_cloud_workflow',
@@ -66,7 +69,7 @@ async function openHandedOffWorkflow(
       true,
       true,
       filename,
-      { initiator: 'user' }
+      { initiator: 'user', newWorkflow: true }
     )
     if (outcome === false || outcome === undefined) return
   } catch (error) {

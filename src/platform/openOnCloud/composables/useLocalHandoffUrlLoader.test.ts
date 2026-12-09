@@ -91,7 +91,7 @@ describe(useLocalHandoffUrlLoader, () => {
       true,
       true,
       'desktop-portrait',
-      { initiator: 'user' }
+      { initiator: 'user', newWorkflow: true }
     )
     expect(window.postMessage).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
@@ -123,7 +123,7 @@ describe(useLocalHandoffUrlLoader, () => {
     expect(app.loadApiJson).toHaveBeenCalledExactlyOnceWith(
       prompt,
       'Remove Background - 2026-12-08 18.13',
-      { initiator: 'user' }
+      { initiator: 'user', newWorkflow: true }
     )
     expect(app.loadGraphData).not.toHaveBeenCalled()
     expect(useToast().toasts).not.toContainEqual(
@@ -174,7 +174,7 @@ describe(useLocalHandoffUrlLoader, () => {
       true,
       true,
       'portrait',
-      { initiator: 'user' }
+      { initiator: 'user', newWorkflow: true }
     )
   })
 
