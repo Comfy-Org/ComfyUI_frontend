@@ -1,4 +1,4 @@
-import { partition, sortBy } from 'es-toolkit'
+import { isString, partition, sortBy } from 'es-toolkit'
 
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 
@@ -92,7 +92,7 @@ function searchNodeTypes(
 ): (query: string) => MenuItem[] {
   const search = createTermSearch(
     sortBy(types, [(type) => type.title ?? type.type]),
-    (type) => `${type.title}\n${type.type}\n${type.category}`
+    (type) => [type.title, type.type, type.category].filter(isString)
   )
   return (query) =>
     search(query).map((type) => ({
