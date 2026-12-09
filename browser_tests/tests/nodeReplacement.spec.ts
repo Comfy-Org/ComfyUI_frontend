@@ -273,7 +273,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
   })
 
   test.describe('Compatible replacements', () => {
-    const workflow = 'missing/compatibility_offer'
+    const workflow = 'nodes/compatibility_offer'
 
     test.beforeEach(async ({ comfyPage }) => {
       await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
