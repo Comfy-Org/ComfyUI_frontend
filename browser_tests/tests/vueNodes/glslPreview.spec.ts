@@ -7,6 +7,7 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { imagePixel } from '@e2e/fixtures/utils/imagePixel'
 import { getPromotedWidgetNames } from '@e2e/fixtures/utils/promotedWidgets'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -444,6 +445,57 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
         .poll(() => glsl.getPreviewNaturalSize())
         .toEqual({ width: 64, height: 64 })
       await glsl.expectEveryPixelToBe([255, 0, 0, 255])
+    })
+  })
+
+  test.describe('through an unrun filter', () => {
+    test('Shows the loaded image through an unrun Invert, then the original while Invert is bypassed', async ({
+      comfyPage,
+      getWebSocket
+    }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/glsl_shader_through_invert')
+      const ws = await getWebSocket()
+      const glsl = new GLSLShaderNode(comfyPage, GLSL_NODE_ID, GLSL_NODE_TITLE)
+      const loaded = comfyPage.vueNodes.getNodeLocator('2').locator('img')
+      const shaderShows = async (expected: 'inverted' | 'original') => {
+        await waitForImageDecoded(glsl.previewImage)
+        const original = await imagePixel(loaded, 0.5, 0.5)
+        const shown = await imagePixel(glsl.previewImage, 0.5, 0.5)
+        const target =
+          expected === 'inverted'
+            ? original.map((channel) => 255 - channel)
+            : original
+        return shown.every((channel, i) => Math.abs(channel - target[i]) <= 4)
+      }
+
+      await test.step('Run the shader once', async () => {
+        await waitForImageDecoded(loaded)
+        await glsl.simulateExecutionOutput(ws)
+        await glsl.waitForBlobSrc()
+      })
+
+      await test.step('The shader shows Load Image with its colours inverted', async () => {
+        await expect
+          .poll(() => shaderShows('inverted'), {
+            message: 'the shader samples the unrun Invert result'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Bypass Invert Image Colors with Ctrl+B', async () => {
+        await comfyPage.vueNodes.selectNode('3')
+        await comfyPage.page.keyboard.press('Control+b')
+        await expect
+          .poll(() => shaderShows('original'), {
+            message: 'the shader samples Load Image directly'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Restore Invert Image Colors with Ctrl+B', async () => {
+        await comfyPage.page.keyboard.press('Control+b')
+        await expect.poll(() => shaderShows('inverted')).toBe(true)
+      })
     })
   })
 
