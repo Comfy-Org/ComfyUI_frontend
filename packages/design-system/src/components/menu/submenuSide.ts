@@ -3,7 +3,7 @@ interface Span {
   right: number
 }
 
-type SubmenuSide = 'left' | 'right'
+export type SubmenuSide = 'left' | 'right'
 
 function overlaps(a: Span, b: Span): boolean {
   return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
