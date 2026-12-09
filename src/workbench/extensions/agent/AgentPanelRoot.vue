@@ -6,7 +6,10 @@ import {
   entryPointAskDistribution,
   entryPointAskKey
 } from '@/workbench/extensions/agent/utils/agentEntryPoints'
-import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit
+} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -2990,9 +2993,6 @@ async function sendTurn(
       !(await ensureSendAllowed(submissionId, meta.clientMessageId, isCurrent))
     )
       return 'withdrawn'
-    // After the gate: a withdrawn or cancelled send must not place a node the
-    // user is still moving, and one started while the gate waited is placed.
-    commitCanvasPlacementForSend()
     const originThreadId = threadId.value
     const targetWorkflow = stagedTarget ?? selectedTarget.value ?? null
     const targetTabPath = targetWorkflow?.path ?? null
@@ -3010,6 +3010,10 @@ async function sendTurn(
       stagedTarget
     )
     if (selection === null) return 'withdrawn'
+    // After the gate and the selection check: a withdrawn or cancelled send
+    // must not place a node the user is still moving, and one started while
+    // the gate waited is placed.
+    commitCanvasPlacementForSend()
     const { selectionWorkflow, sentNodes } = selection
     recordSendChatVersion(
       meta.clientMessageId,
@@ -4093,9 +4097,13 @@ function clearAssetDrag(): void {
   assetDragActive.value = false
 }
 
-function commitCanvasPlacement(event?: Event): void {
-  commitPendingCanvasPlacement(canvasStore.canvas, event)
+function commitCanvasPlacement(): void {
+  commitPendingCanvasPlacement(canvasStore.canvas)
 }
+
+const panelPlacementCommit = createPanelPlacementCommit(
+  () => canvasStore.canvas
+)
 
 // A canvas listener that throws while the node is placed must not fail the
 // send: report it and keep going.
@@ -4236,8 +4244,8 @@ watch(
   <div
     id="agent-panel-root"
     class="agent-scope relative size-full"
-    @pointerdown.capture="commitCanvasPlacement"
-    @focusin="commitCanvasPlacement"
+    @pointerdown.capture="panelPlacementCommit.onPointerDown"
+    @focusin="panelPlacementCommit.onFocusIn"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"

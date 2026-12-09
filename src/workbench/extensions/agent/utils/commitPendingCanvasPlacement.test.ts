@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { commitPendingCanvasPlacement } from './commitPendingCanvasPlacement'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit
+} from './commitPendingCanvasPlacement'
 
 function canvasWith(ghostNodeId: number | string | null) {
   return {
@@ -60,5 +63,31 @@ describe('commitPendingCanvasPlacement', () => {
   it('does nothing before the canvas exists', () => {
     expect(commitPendingCanvasPlacement(undefined)).toBe(false)
     expect(commitPendingCanvasPlacement(null)).toBe(false)
+  })
+})
+
+describe('createPanelPlacementCommit', () => {
+  function press(button: number) {
+    return new MouseEvent('pointerdown', { button }) as PointerEvent
+  }
+
+  it('places the node on a primary press and on a plain focusin', () => {
+    const canvas = canvasWith(7)
+    const commit = createPanelPlacementCommit(() => canvas)
+    commit.onPointerDown(press(0))
+    commit.onFocusIn(new FocusEvent('focusin'))
+    expect(canvas.finalizeGhostPlacement).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips the focusin caused by a right-click, then commits later focus', () => {
+    vi.useFakeTimers()
+    const canvas = canvasWith(7)
+    const commit = createPanelPlacementCommit(() => canvas)
+    commit.onPointerDown(press(2))
+    commit.onFocusIn(new FocusEvent('focusin'))
+    expect(canvas.finalizeGhostPlacement).not.toHaveBeenCalled()
+    vi.runAllTimers()
+    commit.onFocusIn(new FocusEvent('focusin'))
+    expect(canvas.finalizeGhostPlacement).toHaveBeenCalledOnce()
   })
 })

@@ -24,3 +24,33 @@ export function commitPendingCanvasPlacement(
   canvas.finalizeGhostPlacement(false)
   return true
 }
+
+/**
+ * Panel handlers for committing a pending placement. A right-click or
+ * middle-click on an unfocused control also focuses it; the focusin that
+ * follows the non-primary press in the same task must not place the node.
+ */
+export function createPanelPlacementCommit(
+  getCanvas: () => PlacementCanvas | null | undefined
+): {
+  onPointerDown: (event: PointerEvent) => void
+  onFocusIn: (event: FocusEvent) => void
+} {
+  let nonPrimaryPress = false
+  return {
+    onPointerDown(event) {
+      if (event.button !== 0) {
+        nonPrimaryPress = true
+        setTimeout(() => {
+          nonPrimaryPress = false
+        }, 0)
+        return
+      }
+      commitPendingCanvasPlacement(getCanvas(), event)
+    },
+    onFocusIn(event) {
+      if (nonPrimaryPress) return
+      commitPendingCanvasPlacement(getCanvas(), event)
+    }
+  }
+}
