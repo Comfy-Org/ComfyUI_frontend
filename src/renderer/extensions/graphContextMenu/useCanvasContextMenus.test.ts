@@ -10,7 +10,7 @@ import {
 } from 'vitest'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
 import type { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { CanvasPointerEvent, Reroute } from '@/lib/litegraph/src/litegraph'
@@ -62,7 +62,7 @@ interface StubCanvas {
   selectedItems: Set<unknown>
 }
 
-describe('useGroupContextMenu', () => {
+describe('useCanvasContextMenus', () => {
   const event = fromPartial<CanvasPointerEvent>({ canvasX: 10, canvasY: 20 })
   let group: LGraphGroup
   let stubCanvas: StubCanvas
@@ -74,7 +74,7 @@ describe('useGroupContextMenu', () => {
     graph.add(group)
     mockGetCanvasContextMenuTarget.mockReturnValue({ group })
 
-    useGroupContextMenu()
+    useCanvasContextMenus()
 
     stubCanvas = {
       graph,
@@ -221,10 +221,37 @@ describe('useGroupContextMenu', () => {
     expect(canvas.groupSelectChildren).toBe(false)
   })
 
-  it('falls through to the legacy menu when a node is under the cursor', () => {
-    expect(openMenu(stubCanvas, fromPartial<LGraphNode>({}))).toBe(false)
+  it.for([true, false])(
+    'opens the Vue node menu for a node body when vueNodesMode is %s',
+    (vueNodesMode) => {
+      LiteGraph.vueNodesMode = vueNodesMode
+      const node = new LGraphNode('Body')
 
-    expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
+      expect(openMenu(stubCanvas, node)).toBe(true)
+
+      expect(mockShowNodeOptions).toHaveBeenCalledWith(event, {
+        nodeId: node.id,
+        widgetName: undefined
+      })
+      expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
+    }
+  )
+
+  it('falls through to the legacy slot menu when the cursor is on a slot', () => {
+    const node = new LGraphNode('Slotted')
+    node.addInput('in', 'INT')
+    node.pos = [event.canvasX, event.canvasY]
+    node.size = [100, 100]
+    const inputPos = node.getInputPos(0)
+    const onSlot = fromPartial<CanvasPointerEvent>({
+      canvasX: inputPos[0],
+      canvasY: inputPos[1]
+    })
+
+    assert.exists(graphMenuHooks.openContextMenu)
+    expect(
+      graphMenuHooks.openContextMenu(fromAny(stubCanvas), node, onSlot)
+    ).toBe(false)
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
   })
 

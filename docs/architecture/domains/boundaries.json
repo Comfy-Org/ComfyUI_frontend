@@ -97,7 +97,7 @@
         "patterns": [
           "src/renderer/extensions/graphContextMenu/NodeContextMenu.vue",
           "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts",
-          "src/renderer/extensions/graphContextMenu/useGroupContextMenu.ts",
+          "src/renderer/extensions/graphContextMenu/useCanvasContextMenus.ts",
           "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts",
           "src/renderer/extensions/graphContextMenu/nodeMenu.ts"
         ]

@@ -6,11 +6,8 @@ import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
-function shouldUseLegacyContextMenu(
-  canvas: LGraphCanvas,
-  node: LGraphNode | undefined
-) {
-  return Boolean(node) || !LiteGraph.vueNodesMode || !canvas.graph
+function shouldUseLegacyGroupMenu(canvas: LGraphCanvas) {
+  return !LiteGraph.vueNodesMode || !canvas.graph
 }
 
 function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
@@ -22,12 +19,18 @@ function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
   return reroute || link || stack ? undefined : group
 }
 
-function openGroupMenu(
-  canvas: LGraphCanvas,
-  node: LGraphNode | undefined,
-  event: CanvasPointerEvent
-): boolean {
-  if (shouldUseLegacyContextMenu(canvas, node)) return false
+function openNodeMenu(node: LGraphNode, event: CanvasPointerEvent): boolean {
+  const { canvasX, canvasY } = event
+  if (node.getSlotInPosition(canvasX, canvasY)) return false
+  showNodeOptions(event, {
+    nodeId: node.id,
+    widgetName: node.getWidgetOnPos(canvasX, canvasY, true)?.name
+  })
+  return true
+}
+
+function openGroupMenu(canvas: LGraphCanvas, event: CanvasPointerEvent) {
+  if (shouldUseLegacyGroupMenu(canvas)) return false
 
   const group = groupUnderBareCursor(canvas, event.canvasX, event.canvasY)
   if (!group) return false
@@ -51,10 +54,15 @@ function openGroupMenu(
   return true
 }
 
-/**
- * Routes Nodes 2.0 group right-clicks to Vue while nodes, reroutes,
- * background, and legacy mode stay on litegraph.
- */
-export function useGroupContextMenu() {
-  graphMenuHooks.openContextMenu = openGroupMenu
+function openContextMenu(
+  canvas: LGraphCanvas,
+  node: LGraphNode | undefined,
+  event: CanvasPointerEvent
+): boolean {
+  return node ? openNodeMenu(node, event) : openGroupMenu(canvas, event)
+}
+
+/** Opens canvas-drawn node right-clicks, and Nodes 2.0 group right-clicks, in the Vue node menu; slots and everything else stay on litegraph. */
+export function useCanvasContextMenus() {
+  graphMenuHooks.openContextMenu = openContextMenu
 }
