@@ -1,5 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
 import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
@@ -31,6 +32,7 @@ import { effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -4903,9 +4905,9 @@ describe('ComfyApp', () => {
       prepareEmptyPromptQueue()
       const executionErrorStore = useExecutionErrorStore()
       const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
-      const recordPromptError = vi.spyOn(
+      const recordSubmissionRefusal = vi.spyOn(
         executionErrorStore,
-        'recordPromptError'
+        'recordSubmissionRefusal'
       )
       let rejectQueue: (error: PromptExecutionError) => void = () => {}
       vi.spyOn(api, 'queuePrompt').mockImplementation(
@@ -4929,7 +4931,7 @@ describe('ComfyApp', () => {
       )
 
       await expect(submission).resolves.toBe(true)
-      expect(recordPromptError).toHaveBeenCalledWith(
+      expect(recordSubmissionRefusal).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'prompt_no_outputs' }),
         queuedRunErrorKey
       )
@@ -7787,6 +7789,61 @@ describe('ComfyApp', () => {
   })
 
   describe('reloadNodeDefs', () => {
+    it('preserves Custom Combo choices built from its option widgets', async () => {
+      const rootGraph = createTestRootGraph()
+      Reflect.set(app, 'rootGraphInternal', rootGraph)
+      vi.spyOn(app, 'registerNodeDef').mockResolvedValue(undefined)
+      const defs: Record<string, ComfyNodeDef> = {
+        CustomCombo: {
+          name: 'CustomCombo',
+          display_name: 'Custom Combo',
+          category: 'utils',
+          python_module: 'nodes',
+          description: '',
+          input: {
+            required: { choice: ['COMBO', { options: [] }] },
+            optional: {}
+          },
+          output: ['STRING', 'INT'],
+          output_name: ['STRING', 'INDEX'],
+          output_tooltips: [],
+          output_node: false,
+          deprecated: false,
+          experimental: false
+        }
+      }
+
+      class CustomComboNode extends LGraphNode {
+        constructor() {
+          super('Custom Combo', 'CustomCombo')
+          this.addWidget('combo', 'choice', '', () => {}, { values: [] })
+        }
+      }
+      await customWidgetsExtension.beforeRegisterNodeDef?.(
+        CustomComboNode,
+        defs.CustomCombo,
+        app
+      )
+      const node = new CustomComboNode()
+      node.onNodeCreated?.()
+      rootGraph.add(node)
+      const choice = node.widgets![0]
+      node.widgets![2].value = '1'
+      node.widgets![3].value = '2'
+      node.widgets![4].value = '3'
+      choice.value = '2'
+
+      await app.reloadNodeDefs(defs)
+
+      expect(choice.options.values).toEqual(['1', '2', '3'])
+      expect(choice.value).toBe('2')
+
+      node.widgets![2].value = 'edited'
+
+      expect(choice.options.values).toEqual(['edited', '2', '3'])
+      expect(choice.value).toBe('2')
+    })
+
     it('syncs refreshed combo options into promoted combo host state', async () => {
       const initialOptions = ['missing.safetensors']
       const refreshedOptions = ['missing.safetensors', 'present.safetensors']
@@ -9167,6 +9224,64 @@ describe('ComfyApp', () => {
 
       await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
       expect(activated).not.toHaveBeenCalled()
+    })
+
+    it('blocks file drop while a full-page sidebar tab is open, sets dragover dropEffect to none, and restores drop on close', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('plain.png', 'image/png')
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+      addScopedDropHandler()
+
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        {
+          id: 'projects',
+          title: 'Projects',
+          type: 'custom',
+          fullPage: true,
+          render: () => {}
+        }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'projects'
+
+      const dragoverData = new DataTransfer()
+      const dragoverEvent = new DragEvent('dragover', {
+        dataTransfer: dragoverData,
+        cancelable: true
+      })
+      document.dispatchEvent(dragoverEvent)
+      expect(dragoverEvent.defaultPrevented).toBe(true)
+      expect(dragoverData.dropEffect).toBe('none')
+
+      const acceptedData = new DataTransfer()
+      acceptedData.dropEffect = 'copy'
+      const acceptedDragover = new DragEvent('dragover', {
+        dataTransfer: acceptedData,
+        cancelable: true
+      })
+      acceptedDragover.preventDefault()
+      document.dispatchEvent(acceptedDragover)
+      expect(acceptedData.dropEffect).toBe('copy')
+
+      const blockedDrop = new DragEvent('drop', { cancelable: true })
+      document.dispatchEvent(blockedDrop)
+      expect(blockedDrop.defaultPrevented).toBe(true)
+      expect(extractFilesFromDragEvent).not.toHaveBeenCalled()
+      expect(pasteImageNode).not.toHaveBeenCalled()
+
+      sidebarTabStore.activeSidebarTabId = null
+
+      document.dispatchEvent(new DragEvent('drop', { cancelable: true }))
+      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
     })
   })
 

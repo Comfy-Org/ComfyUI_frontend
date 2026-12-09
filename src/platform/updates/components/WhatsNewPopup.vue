@@ -52,12 +52,16 @@
 
 <script setup lang="ts">
 import { default as DOMPurify } from 'dompurify'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import Button from '@comfyorg/design-system/button/Button'
 import { useExternalLink } from '@/composables/useExternalLink'
+import {
+  defaultWhatsNewDeliveryDeps,
+  gateWhatsNewDelivery
+} from '@/platform/messaging/whatsNewDelivery'
 import { formatVersionAnchor } from '@/utils/formatUtil'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
@@ -82,9 +86,33 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-// Show popup when on latest version and not dismissed
+const wantedVersion = computed(() =>
+  releaseStore.shouldShowPopup && !isDismissed.value
+    ? (latestRelease.value?.version ?? null)
+    : null
+)
+
+const delivery = gateWhatsNewDelivery(
+  wantedVersion,
+  defaultWhatsNewDeliveryDeps()
+)
+onScopeDispose(delivery.stop)
+
 const shouldShow = computed(
-  () => releaseStore.shouldShowPopup && !isDismissed.value && isVisible
+  () =>
+    wantedVersion.value !== null &&
+    delivery.allowed.value === wantedVersion.value &&
+    isVisible
+)
+
+watch(
+  shouldShow,
+  async (visible) => {
+    if (!visible) return
+    await nextTick()
+    delivery.confirmShown()
+  },
+  { immediate: true }
 )
 
 watch(
@@ -156,6 +184,7 @@ const hide = () => {
 }
 
 const closePopup = async () => {
+  delivery.dismiss()
   // Mark "what's new" seen when popup is closed
   if (latestRelease.value) {
     await releaseStore.handleWhatsNewSeen(latestRelease.value.version)

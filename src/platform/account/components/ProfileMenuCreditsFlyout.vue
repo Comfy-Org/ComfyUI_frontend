@@ -17,13 +17,13 @@
         >
           {{ refusalReason }}
         </p>
-        <p
+        <PlanRequiredCallout
           v-if="planCreditNote"
-          class="m-0 text-xs text-muted-foreground"
+          :note="planCreditNote"
+          callout-class="text-xs"
           data-testid="credits-flyout-plan-note"
-        >
-          {{ planCreditNote }}
-        </p>
+          @choose-plan="handleChoosePlan"
+        />
       </template>
     </BillingCreditsBreakdown>
     <div class="border-t border-border" role="separator" />
@@ -85,7 +85,10 @@ import {
   addCreditsAvailability,
   deriveCreditsFlyout
 } from '@comfyorg/account-core/billing'
-import { BillingCreditsBreakdown } from '@comfyorg/account-ui/billing'
+import {
+  BillingCreditsBreakdown,
+  PlanRequiredCallout
+} from '@comfyorg/account-ui/billing'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
@@ -103,7 +106,8 @@ import { useCreditsBreakdownCopy } from '@/platform/billing/composables/useCredi
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
+import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 
@@ -124,11 +128,12 @@ const {
 } = useBillingContext()
 const { state: planRow } = useBillingPlanRow()
 const breakdownCopy = useCreditsBreakdownCopy()
-const planCreditNote = useTopUpPlanCreditCopy()
+const planCreditNote = usePlanRequiredNote()
+const { showSubscriptionDialog } = useSubscriptionPaywall()
 const breakdown = computed(() =>
   deriveCreditsFlyout({
-    loading: isLoading.value,
-    balance: balance.value,
+    loading: isLoading.value || !hasResolvedCapabilities.value,
+    balance: hasResolvedCapabilities.value ? balance.value : null,
     planKind: planRow.value.kind,
     billingStatus: billingStatus.value,
     periodCreditGrant: periodCreditGrant.value,
@@ -170,6 +175,11 @@ const refusalReason = computed(() => {
     ? t('profileMenu.purchasesStopped')
     : t(addCredits.value.reasonKey)
 })
+
+function handleChoosePlan() {
+  showSubscriptionDialog({ reason: 'avatar_menu_plans' })
+  emit('close')
+}
 
 function handleTopUp() {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })

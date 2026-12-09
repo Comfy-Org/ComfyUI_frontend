@@ -316,6 +316,7 @@ describe('useBillingCapabilities', () => {
     expect(billingCapabilities.canManageMembers.value).toBe(false)
     expect(billingCapabilities.canDowngradeToPersonal.value).toBe(false)
     expect(billingCapabilities.snapshotAuthoritative.value).toBe(false)
+    expect(billingCapabilities.canViewWorkspaceUsage.value).toBe(false)
 
     const initialization = billingCapabilities.initialize()
     expect(billingCapabilities.hasResolvedCapabilities.value).toBe(false)
@@ -2177,6 +2178,27 @@ describe('useBillingCapabilities capability gates', () => {
 
       expect(billingCapabilities.canViewAutoTopUpMemberNotice.value).toBe(
         notice
+      )
+    }
+  )
+
+  it.for([
+    { served: true, expected: true },
+    { served: false, expected: false },
+    { served: undefined, expected: false }
+  ])(
+    'exposes canViewProjectsOwnerNotice as $expected when can_view_projects_owner_notice is $served',
+    async ({ served, expected }) => {
+      if (served === undefined) {
+        delete response.capabilities.can_view_projects_owner_notice
+      } else {
+        response.capabilities.can_view_projects_owner_notice = served
+      }
+
+      const billingCapabilities = await mount()
+
+      expect(billingCapabilities.canViewProjectsOwnerNotice.value).toBe(
+        expected
       )
     }
   )

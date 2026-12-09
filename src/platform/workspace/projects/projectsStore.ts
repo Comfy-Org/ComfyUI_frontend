@@ -6,13 +6,13 @@ import type {
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import {
   currentProjectId,
+  onProjectNotFound,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
@@ -30,30 +30,31 @@ const unavailable: ProjectOutcome = {
 }
 
 export const useProjectsStore = defineStore('projects', () => {
-  const { flags } = useFeatureFlags()
   const workspaceStore = useTeamWorkspaceStore()
 
   const projects = shallowRef<Project[]>([])
   const projectsInUse = ref(false)
   const quota = shallowRef<ProjectQuota | null>(null)
+  const available = ref(false)
   let latestRequest = 0
+  let unavailableFor: string | null = null
+  let recoveringProjectId: string | null = null
+
+  function reset() {
+    projects.value = []
+    projectsInUse.value = false
+    quota.value = null
+    available.value = false
+    recoveringProjectId = null
+    setSelectedProjectId(undefined)
+  }
 
   watch(
     () => workspaceStore.activeWorkspaceId,
     () => {
       latestRequest++
-      projects.value = []
-      projectsInUse.value = false
-      quota.value = null
-      setSelectedProjectId(undefined)
-    },
-    { flush: 'sync' }
-  )
-
-  watch(
-    () => flags.projectsEnabled,
-    (enabled) => {
-      if (!enabled) setSelectedProjectId(undefined)
+      unavailableFor = null
+      reset()
     },
     { flush: 'sync' }
   )
@@ -71,7 +72,7 @@ export const useProjectsStore = defineStore('projects', () => {
   }
 
   const createEntry = computed<CreateEntry>(() => {
-    if (!flags.projectsEnabled || !quota.value) return 'hidden'
+    if (!available.value || !quota.value) return 'hidden'
     if (quota.value.can_create) return 'allowed'
     switch (quota.value.denied_reasons?.can_create) {
       case 'limit_reached':
@@ -84,7 +85,8 @@ export const useProjectsStore = defineStore('projects', () => {
   })
 
   async function load(): Promise<void> {
-    if (!flags.projectsEnabled) return
+    const workspaceId = workspaceStore.activeWorkspaceId
+    if (workspaceId && workspaceId === unavailableFor) return
     const request = ++latestRequest
     try {
       const response = await projectsApi.list()
@@ -92,15 +94,17 @@ export const useProjectsStore = defineStore('projects', () => {
       projects.value = response.projects
       projectsInUse.value = response.projects_in_use
       quota.value = response.quota
+      available.value = true
       if (!response.projects.some(({ id }) => id === currentProjectId())) {
         setSelectedProjectId(undefined)
       }
     } catch (cause) {
-      if (
-        request === latestRequest &&
-        projectFailureFrom(cause).kind === 'not_available'
-      ) {
-        setSelectedProjectId(undefined)
+      if (projectFailureFrom(cause).kind === 'not_available') {
+        if (request === latestRequest) {
+          reset()
+          unavailableFor = workspaceId
+        }
+        return
       }
       reportError(cause, {
         errorType: 'failure_loading_projects',
@@ -131,7 +135,7 @@ export const useProjectsStore = defineStore('projects', () => {
   async function create(
     payload: CreateProjectRequest
   ): Promise<ProjectOutcome> {
-    if (!flags.projectsEnabled) return unavailable
+    if (!available.value) return unavailable
     const outcome = await settle(projectsApi.create(payload), [
       'limit_reached',
       'not_available'
@@ -144,7 +148,7 @@ export const useProjectsStore = defineStore('projects', () => {
     projectId: string,
     payload: UpdateProjectRequest
   ): Promise<ProjectOutcome> {
-    if (!flags.projectsEnabled) return unavailable
+    if (!available.value) return unavailable
     const outcome = await settle(projectsApi.update(projectId, payload), [
       'project_frozen'
     ])
@@ -152,10 +156,25 @@ export const useProjectsStore = defineStore('projects', () => {
     return outcome
   }
 
+  function handleProjectNotFound(projectId: string): void {
+    if (projectId !== currentProjectId() || recoveringProjectId === projectId) {
+      return
+    }
+    recoveringProjectId = projectId
+    void load().finally(() => {
+      if (recoveringProjectId === projectId) {
+        recoveringProjectId = null
+      }
+    })
+  }
+
+  onScopeDispose(onProjectNotFound(handleProjectNotFound))
+
   return {
     projects,
     projectsInUse,
     quota,
+    available,
     createEntry,
     selectedProject,
     load,

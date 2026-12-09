@@ -1023,6 +1023,7 @@
     "nodes": "Nodes",
     "workflows": "Workflows",
     "templates": "Templates",
+    "projects": "Projects",
     "assets": "Assets",
     "mediaAssets": {
       "title": "Media Assets",
@@ -1063,6 +1064,7 @@
       "queue": "Queue",
       "nodes": "Nodes",
       "models": "Models",
+      "projects": "Projects",
       "assets": "Assets",
       "workflows": "Work­flows",
       "templates": "Tem­plates",
@@ -1303,6 +1305,12 @@
     "removeFromBookmarks": "Remove from Bookmarks"
   },
   "templateWorkflows": {
+    "catalogNotice": {
+      "bundled": "Can't reach the template catalog. Showing the templates that came with ComfyUI.",
+      "cache": "Can't reach the template catalog. Showing templates from {date}.",
+      "cacheUndated": "Can't reach the template catalog. Showing previously saved templates.",
+      "retry": "Retry"
+    },
     "preparingMedia": "Preparing example media...",
     "title": "Get Started with a Template",
     "loadingMore": "Loading more templates...",
@@ -3259,6 +3267,16 @@
       "planRequiredContactSales": "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
       "planRequiredResubscribe": "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
       "planRequiredSubscribe": "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
+      "planCallout": {
+        "titleNoPlan": "You need a Cloud plan to run workflows on Cloud",
+        "titleFreeRuns": "You need a Cloud plan to keep running workflows on Cloud",
+        "titleEnded": "You need an active Cloud plan to run workflows on Cloud",
+        "bodyNoPlan": "Buying credits doesn't start a plan.",
+        "bodyFreeRuns": "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan.",
+        "bodyEnded": "Buying credits doesn't restart your plan.",
+        "bodyContactSales": "Buying credits doesn't restart your plan. Contact sales to renew it.",
+        "choosePlan": "Choose a plan"
+      },
       "confirmSubtitle": "Credits are added to this workspace as soon as payment completes.",
       "confirmTitle": "Confirm",
       "howManyCredits": "How many credits would you like to add?",
@@ -3609,8 +3627,11 @@
         "userNoDate": "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
         "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
         "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
+        "unscopedNoDate": "A budget in this workspace has been used up for this month. Contact a workspace owner to raise it.",
         "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
         "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget.",
+        "batchQueued": "{queued} of {n} run queued. | {queued} of {n} runs queued.",
+        "batchNotRun": "{n} didn't run.",
         "owner": {
           "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. Raise the budget to run now, or wait until {resetDate}.",
           "user": "You've used your budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
@@ -4076,6 +4097,11 @@
           "title": "Your plan"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.",
+        "dismiss": "Dismiss",
+        "title": "Members will stop seeing the credit balance"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Your credits are being added. You won't be charged again.",
@@ -4444,7 +4470,15 @@
     }
   },
   "projects": {
-    "newProject": "Project",
+    "title": "Projects",
+    "newProject": "New project",
+    "defaultName": "Project",
+    "defaultBadge": "Default",
+    "list": {
+      "name": "Name",
+      "created": "Created",
+      "empty": "No projects yet"
+    },
     "create": {
       "title": "Create project",
       "submit": "Create project",
@@ -4503,7 +4537,37 @@
       "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
       "plansUnavailable": "The plans could not be opened. Try again.",
       "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "contentNotPublishable": "Content in a project cannot be published. Switch to the default project to publish.",
       "unknown": "Something went wrong. Try again."
+    },
+    "switcher": {
+      "label": "Switch project, current project: {name}",
+      "defaultName": "Project",
+      "defaultBadge": "Default",
+      "searchPlaceholder": "Search projects",
+      "noResults": "No projects match “{query}”.",
+      "escHint": "ESC",
+      "disabledReason": "Switching project…"
+    },
+    "copy": {
+      "menuItem": "Copy to project…",
+      "title": "Copy to project",
+      "intro": "Copy “{name}” into a project. The original stays as it is.",
+      "project": "Project",
+      "selectProject": "Select a project",
+      "hint": "Only projects where you can add workflows are listed.",
+      "copiedHeading": "Copied",
+      "theWorkflow": "the workflow",
+      "notCopiedHeading": "Not copied",
+      "runs": "runs",
+      "outputs": "outputs",
+      "shareLinks": "share links",
+      "copied": "Copied to {project}",
+      "copiedDescription": "{name} is now in {project}. The original is unchanged.",
+      "search": "Search projects",
+      "noProjects": "No projects available",
+      "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
+      "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
     }
   },
   "teamWorkspacesDialog": {
@@ -5891,7 +5955,7 @@
     "resetAllParameters": "Reset all parameters",
     "missingNodePacks": {
       "title": "Missing Node Packs",
-      "unsupportedTitle": "Unsupported Node Packs",
+      "unsupportedTitle": "Missing node packs",
       "ossManagerDisabledHint": "To install missing nodes, first run {pipCmd} in your Python environment to install Node Manager, then restart ComfyUI with the {flag} flag.",
       "installAll": "Install All",
       "unknownPack": "Unknown pack",
@@ -6238,6 +6302,41 @@
         "itemLabel": "{nodeName}",
         "toastTitle": "Insufficient credits",
         "toastMessage": "This run billed your personal account, which is out of credits."
+      },
+      "budget_exceeded": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate"
+      },
+      "budget_exceeded_workspace": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate"
+      },
+      "budget_exceeded_user": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate"
+      },
+      "budget_exceeded_apiKey": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate"
+      },
+      "budget_exceeded_deployment": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment"
       },
       "workspace_insufficient_credits": {
         "title": "Insufficient credits",
@@ -6745,6 +6844,15 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "agent": {
+    "compare": {
+      "before": "Before",
+      "after": "After",
+      "divider": "Before and after divider for {name}",
+      "inspect": "Inspect before and after",
+      "openResult": "Open result: {name}",
+      "lightboxTitle": "Before and after: {name}",
+      "lightboxDescription": "Scroll or pinch to zoom, drag to pan, and drag the divider to compare."
+    },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",
     "openVideo": "Open video: {name}",
@@ -7080,6 +7188,12 @@
     "thinking": "Thinking...",
     "thinkingShortened": "Reasoning shortened: the rest was too long to save.",
     "working": "Working...",
+    "turnWaitStarting": "Waiting to start…",
+    "turnWaitBusy": "Agent is busy. Starting soon…",
+    "turnWaitLimitNotice": "{heading} This starts when it finishes. | {heading} This starts when one of them finishes.",
+    "turnWaitLimitHeading": "{count} agent is working. | {count} agents are working.",
+    "turnWaitLimitNoticeFallback": "{heading} This starts when one of them finishes.",
+    "turnWaitLimitHeadingFallback": "Your agents are all busy.",
     "helpful": "Helpful",
     "notHelpful": "Not helpful",
     "worked": "Worked",
@@ -7278,6 +7392,7 @@
   },
   "addCreditsDialog": {
     "title": "Add credits",
+    "plansOpenFailed": "Couldn’t open plans. Try again.",
     "customAmountLabel": "Or enter an amount",
     "amountError": {
       "below_min": "Minimum is {amount}.",
@@ -7287,12 +7402,19 @@
     "negativeBalance": "Your balance is −{credits} credits.",
     "balanceAfter": "After this top-up: {credits} credits.",
     "stillNegativeAfter": "Still negative after this top-up: −{credits} credits.",
-    "planLine": {
-      "no_plan": "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
-      "ended": "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
-      "ended_sales_managed": "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
-      "free_runs": "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used."
+    "planTitle": {
+      "no_plan": "You need a Cloud plan to run workflows on Cloud",
+      "ended": "You need an active Cloud plan to run workflows on Cloud",
+      "ended_sales_managed": "You need an active Cloud plan to run workflows on Cloud",
+      "free_runs": "You need a Cloud plan to keep running workflows on Cloud"
     },
+    "planLine": {
+      "no_plan": "Buying credits doesn't start a plan.",
+      "ended": "Buying credits doesn't restart your plan.",
+      "ended_sales_managed": "Buying credits doesn't restart your plan. Contact sales to renew it.",
+      "free_runs": "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan."
+    },
+    "choosePlan": "Choose a plan",
     "credits": "{credits} credits",
     "creditsUnavailable": "— credits",
     "paidAtCheckout": "{amount}, paid at checkout",

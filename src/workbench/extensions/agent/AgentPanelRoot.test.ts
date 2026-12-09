@@ -70,6 +70,10 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
+import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
@@ -3835,7 +3839,10 @@ describe('AgentPanelRoot attach flow', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
 
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
@@ -5788,7 +5795,8 @@ describe('AgentPanelRoot attach flow', () => {
         project_context: 'agent_composer',
         upload_failure_cause: 'http_500',
         file_type: 'image/png',
-        file_size_bytes: 1
+        file_size_bytes: 1,
+        upload_error_detail: 'disk full'
       }
     })
     const serializedReport = JSON.stringify(vi.mocked(reportError).mock.calls)
@@ -13325,6 +13333,49 @@ describe('AgentPanelRoot feedback capture', () => {
     ])
   })
 
+  it('keeps the workflow of a reply restored from server history', async () => {
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    useAgentConversationStore().hydrate([
+      {
+        id: 'row-user',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        content: { text: 'make a cat' },
+        workflow_id: 'wf-restored'
+      },
+      {
+        id: 'row-assistant',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        content: { text: 'Here is a cat' },
+        workflow_id: 'wf-restored'
+      }
+    ])
+    await nextTick()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Helpful' })
+    )
+
+    expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
+      [
+        {
+          message_id: 'turn-12',
+          turn_id: 'turn-12',
+          vote: 'up',
+          workflow_id: 'wf-restored'
+        }
+      ]
+    ])
+  })
+
   it('reports a null workflow when the rated message never linked a tab', async () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -14015,7 +14066,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ])
@@ -14098,7 +14152,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ],
         [
@@ -14112,7 +14169,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14689,7 +14749,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'suggestion',
             starter_prompt_id: 'slot_2',
             starter_prompt_click_id: 'client-message-1',
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14740,7 +14803,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14777,7 +14843,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14866,7 +14935,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14928,7 +15000,10 @@ describe('AgentPanelRoot workflow binding', () => {
             input_method: 'typed',
             starter_prompt_id: null,
             starter_prompt_click_id: null,
-            canvas_stale_cause: null
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -17187,6 +17262,54 @@ describe('AgentPanelRoot workflow binding', () => {
       })
     )
   })
+
+  async function exhaustPanelSubscribeRetries() {
+    for (let attempt = 0; attempt < 7; attempt++) {
+      dispatchApiEvent('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: false,
+        code: 'too_large',
+        message: 'the document catch-up exceeds this protocol frame size'
+      })
+      await vi.advanceTimersByTimeAsync(20_000)
+    }
+  }
+
+  it.for([
+    { isOpen: true, panelScreen: 'chat', uiTreatment: 'inline_notice' },
+    { isOpen: true, panelScreen: 'skills', uiTreatment: 'none' },
+    { isOpen: false, panelScreen: 'chat', uiTreatment: 'none' }
+  ] as const)(
+    'reports sync exhaustion as $uiTreatment on $panelScreen (panel open: $isOpen)',
+    async ({ isOpen, panelScreen, uiTreatment }) => {
+      makeTab('wf-42')
+      mockMessagesEndpoint('wf-42')
+
+      await renderAndSend('add a node')
+      const panelStore = useAgentPanelStore()
+      panelStore.isOpen = isOpen
+      panelStore.view = { screen: panelScreen }
+      telemetry.trackAgentError.mockClear()
+
+      vi.useFakeTimers()
+      try {
+        await exhaustPanelSubscribeRetries()
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(telemetry.trackAgentError).toHaveBeenCalledExactlyOnceWith({
+        error_class: 'workflow_sync_failed',
+        failure_stage: 'post_acceptance',
+        retryable: true,
+        turn_accepted: true,
+        ui_treatment: uiTreatment,
+        sync_error_code: 'retry_exhausted',
+        sync_refusal_code: 'too_large'
+      })
+    }
+  )
 
   it('reports a refused subscribe as a workflow sync failure with its code, never the host message', async () => {
     makeTab('wf-42')
@@ -19878,8 +20001,88 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
         expect.objectContaining({
           workflow_id: 'wf-42',
-          canvas_stale_cause: null
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         })
+      )
+    })
+
+    it('reports a draft that carries fewer nodes than the live canvas shows', async () => {
+      const tab = makeTab('wf-42')
+      const bodies = mockMessagesEndpoint('wf-42')
+      await renderAndSend('first message')
+      ws.emit('agent_message_done', { message_id: 'm-1', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+      ws.emit('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: true,
+        seq: 1
+      })
+      Object.assign(tab, {
+        activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
+      })
+      appMock.graph.nodes = [{ id: 1 }, { id: 2 }, { id: 3 }]
+      appMock.isGraphReady = true
+
+      await sendFromComposer('second message')
+
+      expect(bodies[1]).toMatchObject({ draft: { content: { nodes: [] } } })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: null,
+          canvas_node_count: 0,
+          canvas_live_node_count: 3,
+          canvas_cleared_since_last_send: false
+        })
+      )
+    })
+
+    function clearCanvas(source: 'local' | 'agent-remote'): void {
+      withGraphIntentSource(source, () =>
+        emitGraphIntent({ type: 'clear', graphId: 'root', nodeIds: [] })
+      )
+      ws.emit('graphChanged', { nodes: [] })
+    }
+
+    it('does not report a clear that nodes were added back after', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('does not report a clear when an Agent frame removed the last node', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('reports a deliberate clear once, on the next send only', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: true })
+      )
+      ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+
+      await sendFromComposer('third message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
       )
     })
 
@@ -21039,7 +21242,10 @@ describe('AgentPanelRoot workflow binding', () => {
       input_method: 'typed',
       starter_prompt_id: null,
       starter_prompt_click_id: null,
-      canvas_stale_cause: null
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
     expect(screen.getByText('VAEDecode #7')).toBeInTheDocument()
     expect(screen.queryByText(/KSampler/)).not.toBeInTheDocument()
@@ -24296,7 +24502,13 @@ describe('AgentPanelRoot proactive qualification', () => {
   const assignment = {
     userId: 'account-a',
     workspaceId: 'workspace-proactive',
-    variant: 'B' as const
+    variant: 'B' as const,
+    telemetry: {
+      user_id: 'account-a',
+      workspace_id: 'workspace-proactive',
+      group_key: '["account-a","workspace-proactive"]',
+      variant: 'generic' as const
+    }
   }
 
   beforeEach(() => {
@@ -24308,6 +24520,7 @@ describe('AgentPanelRoot proactive qualification', () => {
       'Comfy.AgentPanel.onboarded.account-a.workspace-proactive',
       'true'
     )
+    telemetry.trackProactiveGreetingEnrolled.mockResolvedValue(true)
     mockMessagesEndpoint('wf-proactive')
   })
 
@@ -24316,12 +24529,204 @@ describe('AgentPanelRoot proactive qualification', () => {
     await screen.findByRole('textbox')
     await settleFollow()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
+    expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
     expect(
       screen.getByRole('heading', { name: 'What do you want to make?' })
     ).toBeVisible()
   })
 
+  it.for([
+    {
+      scope: undefined,
+      expectedHeading: 'What do you want to make?',
+      enrollments: 0
+    },
+    {
+      scope: 'local_installation',
+      expectedHeading: 'A little help to get you started!',
+      enrollments: 1
+    }
+  ])(
+    'Desktop uses only installation-scoped history: $scope',
+    async ({ scope, expectedHeading, enrollments }) => {
+      const remoteConfigStore = useRemoteConfigStore()
+      const previousConfig = remoteConfigStore.config
+      remoteConfigStore.acceptConfig({ enable_telemetry: false }, false)
+      onTestFinished(() => {
+        remoteConfigStore.acceptConfig(previousConfig, false)
+      })
+      distribution.isCloud = false
+      vi.mocked(useAuthStore().getWorkspaceAuthTokenOrThrow).mockResolvedValue(
+        'workspace-token'
+      )
+      const enrollProactiveGreeting = vi.fn(async () => true)
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        Telemetry: Object.assign(
+          { capture: vi.fn() },
+          {
+            proactiveGreetingExperimentVersion: 2,
+            getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
+            enrollProactiveGreeting,
+            onProactiveGreetingAdmissionChanged: () => () => undefined
+          }
+        )
+      }
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      const delegate = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).includes('/agent/usage-status')
+          ? Promise.resolve(json(200, { has_used_agent: false, scope }))
+          : delegate(input, init)
+      )
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await waitFor(() =>
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+      )
+      await settleFollow()
+      expect(
+        await screen.findByRole('heading', { name: expectedHeading })
+      ).toBeVisible()
+      expect(enrollProactiveGreeting).toHaveBeenCalledTimes(enrollments)
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([false, true])(
+    'keeps old Desktop hosts outside the experiment with Cloud=%s',
+    async (cloud) => {
+      distribution.isCloud = cloud
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        Telemetry: { capture: vi.fn() }
+      }
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await screen.findByRole('textbox')
+      await settleFollow()
+      expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole('heading', { name: 'What do you want to make?' })
+      ).toBeVisible()
+    }
+  )
+
+  it.for([
+    { admitted: false, heading: 'What do you want to make?' },
+    { admitted: true, heading: 'A little help to get you started!' }
+  ])(
+    'uses the host capture decision for Cloud in Desktop: $admitted',
+    async ({ admitted, heading }) => {
+      const remoteConfigStore = useRemoteConfigStore()
+      const previousConfig = remoteConfigStore.config
+      remoteConfigStore.acceptConfig({ enable_telemetry: false }, false)
+      const enrollProactiveGreeting = vi.fn(async () => admitted)
+      window.__comfyDesktop2 = {
+        isRemote: () => true,
+        Telemetry: Object.assign(
+          { capture: vi.fn() },
+          {
+            proactiveGreetingExperimentVersion: 2,
+            getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
+            enrollProactiveGreeting,
+            onProactiveGreetingAdmissionChanged: () => () => undefined
+          }
+        )
+      }
+      onTestFinished(() => {
+        remoteConfigStore.acceptConfig(previousConfig, false)
+        delete window.__comfyDesktop2
+      })
+      const delegate = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).includes('/agent/usage-status')
+          ? Promise.resolve(json(200, { has_used_agent: false }))
+          : delegate(input, init)
+      )
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await waitFor(() =>
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+      )
+      await settleFollow()
+      expect(
+        await screen.findByRole('heading', { name: heading })
+      ).toBeVisible()
+      expect(enrollProactiveGreeting).toHaveBeenCalledOnce()
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps the sending pair when identity changes during workflow preparation', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let holdPreparation = false
+    let releasePreparation: (() => void) | undefined
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (holdPreparation && String(input).includes('/workflows')) {
+        holdPreparation = false
+        await new Promise<void>((resolve) => {
+          releasePreparation = resolve
+        })
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+    await settleFollow()
+    holdPreparation = true
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(releasePreparation).toBeDefined())
+    expect(telemetry.trackAgentMessageSent).not.toHaveBeenCalled()
+
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'account-b' })
+    currentUserInfo.value = { id: 'account-b' }
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-other'
+    })
+    releasePreparation!()
+
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+        expect.objectContaining({ proactive_greeting: assignment.telemetry })
+      )
+    )
+  })
+
   it('shows the assigned greeting only after qualification and retires it at the accepted send', async () => {
+    const previousLocale = i18n.global.locale.value
+    i18n.global.locale.value = 'zh'
+    onTestFinished(() => {
+      i18n.global.locale.value = previousLocale
+    })
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
@@ -24349,14 +24754,124 @@ describe('AgentPanelRoot proactive qualification', () => {
     expect(screen.getByRole('textbox')).toHaveTextContent(
       'What can you help me with?'
     )
+    expect(
+      telemetry.trackProactiveGreetingEnrolled
+    ).toHaveBeenCalledExactlyOnceWith(
+      {
+        ...assignment.telemetry,
+        canvas_state: 'empty',
+        copy_locale: 'en'
+      },
+      expect.any(AbortSignal)
+    )
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
+    expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
       await screen.findByRole('heading', { name: 'What do you want to make?' })
     ).toBeVisible()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+  })
+
+  it('preserves proactive attribution when a failed send is retried', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let messagePosts = 0
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (url.includes('/messages') && init?.method === 'POST') {
+        messagePosts += 1
+        return messagePosts === 1
+          ? json(500, { detail: 'temporary error' })
+          : json(202, ack('wf-proactive', `m-${messagePosts}`))
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+    )
+
+    expect(telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
+  })
+
+  it('keeps an accepted baseline send unattributed while exposure is pending', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).includes('/agent/usage-status')
+        ? Promise.resolve(json(200, { has_used_agent: false }))
+        : delegate(input, init)
+    )
+    let finishExposure!: (admitted: boolean) => void
+    const exposure = new Promise<boolean>((resolve) => {
+      finishExposure = resolve
+    })
+    telemetry.trackProactiveGreetingEnrolled.mockReturnValue(exposure)
+
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await waitFor(() =>
+      expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
+    )
+    expect(
+      screen.getByRole('heading', { name: 'What do you want to make?' })
+    ).toBeVisible()
+    await userEvent.type(screen.getByRole('textbox'), 'Explain this app')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+      expect.objectContaining({ input_method: 'typed' })
+    )
+    expect(
+      telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]
+    ).not.toHaveProperty('proactive_greeting')
+
+    finishExposure(true)
+    await exposure
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(
+      await screen.findByRole('heading', { name: 'What do you want to make?' })
+    ).toBeVisible()
+    expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
   })
 })
 

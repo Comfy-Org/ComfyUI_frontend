@@ -202,6 +202,114 @@ test.describe('Preview as Text node', () => {
   )
 
   wstest(
+    'double-clicking a resize corner fits the node to its plain text and Markdown output',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage, getWebSocket }) => {
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const source = Array.from(
+        { length: 8 },
+        (_, index) => `- item ${index + 1}`
+      ).join('\n')
+
+      await comfyPage.menu.topbar.newWorkflowButton.click()
+      await comfyPage.searchBoxV2.addNode('Preview as Text')
+      const node = await comfyPage.vueNodes.getFixtureByTitle('Preview as Text')
+      const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
+      const preview = comfyPage.vueNodes.getWidgetByName(
+        'Preview as Text',
+        'preview_text'
+      )
+      const jobId = await execution.run()
+      execution.executed(jobId, id, { text: [source] })
+      await expect(preview).toHaveValue(source)
+
+      await test.step('plain text fits all of its lines', async () => {
+        await node.resizeFromCorner('SE', 0, 200)
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeGreaterThan(20)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+      })
+
+      await test.step('a fitted textarea sheds the space a later resize added', async () => {
+        const fittedHeight = await heightOf(node.root)
+        await node.resizeFromCorner('SE', 0, 150)
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 150, 0)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight, 0)
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+      })
+
+      await test.step('Markdown fits its rendered content', async () => {
+        await node.root.getByRole('button', { name: 'Markdown' }).click()
+        const markdown = node.root.getByRole('region', { name: 'preview_text' })
+        await expect(markdown.getByRole('listitem')).toHaveCount(8)
+        const getEmptyLines = () =>
+          markdown.evaluate((element: HTMLElement) => {
+            const style = getComputedStyle(element)
+            const box = element.getBoundingClientRect()
+            const scale = box.height / element.offsetHeight
+            const contentBottom =
+              element.lastElementChild!.getBoundingClientRect().bottom
+            const emptySpace =
+              (box.bottom - contentBottom) / scale -
+              Number.parseFloat(style.paddingBottom) -
+              Number.parseFloat(style.borderBottomWidth)
+            return emptySpace / Number.parseFloat(style.lineHeight)
+          })
+        const isScrollable = () =>
+          markdown.evaluate(
+            (element) => element.scrollHeight > element.clientHeight
+          )
+        await expect.poll(isScrollable).toBe(true)
+
+        await node.getResizeHandle('NE').dblclick()
+
+        await expect.poll(isScrollable).toBe(false)
+        await expect.poll(getEmptyLines).toBeLessThan(1)
+      })
+
+      await test.step('a dragged textarea height survives a corner fit', async () => {
+        await node.root.getByRole('button', { name: 'Plain text' }).click()
+        await expect(preview).toHaveValue(source)
+        await node.getResizeHandle('SE').dblclick()
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+        const row = node.widgetRow('preview_text')
+        const fittedRow = await heightOf(row)
+        const fittedHeight = await heightOf(node.root)
+        await node.dragHandle(node.growableRegionHandle(row), 0, 60)
+        await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
+        await node.resizeFromCorner('SE', 0, 100)
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 160, 0)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 60, 0)
+        await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
+      })
+    }
+  )
+
+  wstest(
     'renders the payloads users reported blank',
     { tag: '@vue-nodes' },
     async ({ comfyPage, getWebSocket }) => {

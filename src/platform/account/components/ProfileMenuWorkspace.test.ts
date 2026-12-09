@@ -30,7 +30,8 @@ import {
 import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
@@ -43,6 +44,7 @@ vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const WorkspaceSwitcherFlyoutStub = defineComponent({
   emits: ['select', 'create'],
@@ -242,6 +244,25 @@ describe('ProfileMenuWorkspace', () => {
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
         'Only workspace owners and workspace admins can see the balance.'
       )
+    })
+
+    it('shows a skeleton, not the dash or the note, until the capability is known', () => {
+      Object.assign(useBillingCapabilities(), {
+        canViewWorkspaceUsage: computed(() =>
+          receiveServerFact('can_view_workspace_usage', false)
+        ),
+        hasResolvedCapabilities: computed(() => false)
+      })
+      renderMenu({ balance: null })
+
+      expect(screen.getByTestId('credits-balance-skeleton')).toBeVisible()
+      expect(
+        screen.queryByTestId('credits-hidden-note')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('credits-balance-unavailable')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('credits-balance')).not.toBeInTheDocument()
     })
 
     it('shows no note to someone who may see the balance', () => {
@@ -558,20 +579,22 @@ describe('ProfileMenuWorkspace', () => {
   })
 
   it('offers Create project in the redesigned menu when projects are on', async () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = true
     renderMenu()
 
     expect(
-      await screen.findByRole('button', { name: 'Project' })
+      await screen.findByRole('button', { name: 'New project' })
     ).toBeInTheDocument()
   })
 
-  it('has no Create project entry when projects are off', () => {
-    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+  it('has no Create project entry when the server says projects are off', async () => {
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('refused', 403, 'projects_not_available')
+    )
     renderMenu()
 
+    await vi.waitFor(() => expect(projectsApi.list).toHaveBeenCalled())
     expect(
-      screen.queryByRole('button', { name: 'Project' })
+      screen.queryByRole('button', { name: 'New project' })
     ).not.toBeInTheDocument()
   })
 

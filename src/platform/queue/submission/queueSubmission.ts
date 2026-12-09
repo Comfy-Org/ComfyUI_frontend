@@ -733,8 +733,15 @@ export class QueueSubmission {
                 (!nodeErrors || Object.keys(nodeErrors).length === 0) &&
                 promptError
               ) {
-                executionErrorStore.recordPromptError(
-                  withCloudRefusalReason(promptError, error),
+                const refusal = {
+                  ...withCloudRefusalReason(promptError, error),
+                  ...(acceptedCount > 0 && {
+                    batch_queued: acceptedCount,
+                    batch_requested: batchCount
+                  })
+                }
+                executionErrorStore.recordSubmissionRefusal(
+                  refusal,
                   queuedRunErrorKey
                 )
               }
