@@ -13,7 +13,6 @@ export interface PackIdentity {
   readonly verified: boolean
 }
 
-/** What a pack lookup needed, and what it was given instead. */
 interface PackRefusal {
   readonly ok: false
   readonly needed: string
@@ -25,9 +24,7 @@ export type PackLookup =
   | PackRefusal
 
 interface PackIdentities {
-  /** The backend's verified packs, or `undefined` when it gave none. A folder the list names ambiguously loads unverified. */
   provide(served: readonly ServedPack[] | undefined): void
-  /** The pack of the module whose `import.meta` is `meta`; never throws. */
   identify(meta: unknown): PackLookup
 }
 

@@ -110,14 +110,15 @@ describe('registerPack', () => {
 
   it("ends both modules' registrations when the pack is deactivated, and a re-import registers one set", () => {
     const { comfy, runtime } = setup([ANCHORS])
-    const importBoth = () => {
+    function importBoth() {
       attach(comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/a.js` }), 'a')
       attach(comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/b.js` }), 'b')
     }
-    const attachedIds = () =>
-      runtime.registries
+    function attachedIds() {
+      return runtime.registries
         .listAttachedWidgets('KSampler')
         .map(({ definition }) => definition.id)
+    }
     importBoth()
     const before = comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/a.js` })
 
