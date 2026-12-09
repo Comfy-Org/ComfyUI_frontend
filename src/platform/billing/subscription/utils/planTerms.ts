@@ -16,7 +16,12 @@ function runtimeKeyAndCount(minutes: number): {
 /** A max runtime as a short value, such as "30 min" or "2 hr". */
 export function formatMaxRuntime(minutes: number, t: Translate): string {
   const { unit, count } = runtimeKeyAndCount(minutes)
-  return t(`subscription.duration.${unit}`, { count })
+  return t(
+    unit === 'hours'
+      ? 'subscription.duration.hours'
+      : 'subscription.duration.minutes',
+    { count }
+  )
 }
 
 /** A max runtime as a plan line, such as "1-hour max runtime per job". */
