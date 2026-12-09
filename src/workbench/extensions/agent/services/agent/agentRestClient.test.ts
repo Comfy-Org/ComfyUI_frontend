@@ -632,14 +632,9 @@ describe('agentRestClient route + method', () => {
       await pages.answer(0, pageAt(0, 13))
       await pages.answer(2, offsetPage(2, ['wf-2', 'wf-3'], true, 13))
       await pages.answer(3, offsetPage(3, ['wf-3', 'wf-4'], true, 13))
-      await vi.waitFor(() =>
-        expect(pages.requested()).toEqual(
-          expect.arrayContaining(
-            [4, 5, 6, 7].map((o) => `/workflows?limit=100&offset=${o}`)
-          )
-        )
-      )
-      expect(pages.signalFor(8).aborted).toBe(true)
+      // PR #25193 review: the new plan still needs 4, 6 and 8, so they stay.
+      for (const offset of [4, 6, 8])
+        expect(pages.signalFor(offset).aborted).toBe(false)
       for (const offset of [4, 5, 6, 7, 8, 9, 10, 11])
         await pages.answer(
           offset,
@@ -652,6 +647,36 @@ describe('agentRestClient route + method', () => {
         )
 
       await expect(listing).resolves.toMatchObject({ complete: true })
+      const routes = vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)
+      expect(routes).toHaveLength(new Set(routes).size)
+    })
+
+    // PR #25193 review: a plan made after page k may only cover the pages
+    // the walk will still read before its MAX_LIST_PAGES stop.
+    it('never reads ahead past the page limit after replanning', async () => {
+      vi.mocked(api.fetchApi).mockImplementation(async (route) => {
+        const offset = Number(
+          new URL(route, 'http://test').searchParams.get('offset') ?? 0
+        )
+        const length = offset < 98 ? 3 : 2
+        return offsetPage(
+          offset,
+          Array.from({ length }, (_, i) => `wf-${offset + i}`),
+          true,
+          1_000_000
+        )
+      })
+
+      const listing = await makeClient().listCloudWorkflows()
+
+      expect(listing.complete).toBe(false)
+      // Pages 1-50 step by 2 to offset 98; pages 51-100 step by 1 from 99.
+      const offsets = vi
+        .mocked(api.fetchApi)
+        .mock.calls.map(([route]) =>
+          Number(new URL(route, 'http://test').searchParams.get('offset') ?? 0)
+        )
+      expect(Math.max(...offsets)).toBe(148)
     })
 
     it('aborts the pages read ahead when the walk stops early', async () => {

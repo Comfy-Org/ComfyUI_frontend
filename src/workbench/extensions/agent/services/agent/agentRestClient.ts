@@ -789,6 +789,9 @@ function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
     get byOffset(): boolean {
       return offsetWalk !== undefined
     },
+    get pagesRead(): number {
+      return pageCount
+    },
     advance(pagination: PaginationInfo, pageItems: Item[]): PageStep<Item> {
       pageCount++
       if (pageCount === 1 && offsetIdOf && !pagination.next_cursor)
@@ -813,46 +816,67 @@ function createOffsetReadAhead<Result>(
   requestPage: (query: string, signal?: AbortSignal) => Promise<Result>,
   walkSignal?: AbortSignal
 ) {
-  const requested = new Map<string, Promise<Result>>()
+  const requested = new Map<
+    string,
+    { page: Promise<Result>; controller: AbortController }
+  >()
   let upcoming: string[] = []
-  let controller = new AbortController()
+
+  const offsetOf = (query: string) =>
+    Number(new URLSearchParams(query).get('offset'))
+
+  /** Aborts and forgets every requested page `keep` rejects. */
+  function abortUnless(keep: (query: string) => boolean): void {
+    for (const [query, { controller }] of requested) {
+      if (keep(query)) continue
+      controller.abort()
+      requested.delete(query)
+    }
+  }
 
   function discard(): void {
-    controller.abort()
-    controller = new AbortController()
-    requested.clear()
+    abortUnless(() => false)
     upcoming = []
   }
 
   return {
     take(query: string): Promise<Result> {
-      const page = requested.get(query) ?? requestPage(query, walkSignal)
+      const page = requested.get(query)?.page ?? requestPage(query, walkSignal)
       requested.delete(query)
       return page
     },
     /**
-     * Keeps the current plan while it holds `nextQuery`. Otherwise (first
-     * page, or a short page moved the offsets) plans again from there.
+     * Keeps the current plan while it holds `nextQuery`. Otherwise (first page, or a page whose length moved
+     * the offsets) plans again from there, keeping requests the new plan still
+     * needs. Never plans past the walk's {@link MAX_LIST_PAGES} limit.
      */
-    plan(nextQuery: string, pageLength: number, total: number): void {
+    plan(
+      nextQuery: string,
+      pageLength: number,
+      total: number,
+      pagesRead: number
+    ): void {
       const stride = pageLength - 1
       if (requested.has(nextQuery) || stride < 1) return
-      discard()
-      const next = Number(new URLSearchParams(nextQuery).get('offset'))
+      const next = offsetOf(nextQuery)
       const count = Math.min(
         Math.ceil((total - 1 - next) / stride),
-        MAX_LIST_PAGES - 1
+        MAX_LIST_PAGES - pagesRead
       )
-      upcoming = Array.from(
+      const planned = Array.from(
         { length: Math.max(0, count) },
         (_, index) => `&offset=${next + index * stride}`
       )
+      const keep = new Set(planned)
+      abortUnless((query) => keep.has(query))
+      upcoming = planned.filter((query) => !requested.has(query))
     },
     fill(): void {
       for (const query of upcoming.splice(
         0,
         OFFSET_PAGES_IN_FLIGHT - requested.size
       )) {
+        const controller = new AbortController()
         const page = requestPage(
           query,
           walkSignal
@@ -861,7 +885,7 @@ function createOffsetReadAhead<Result>(
         )
         // A walk that stops first never reads this page.
         page.catch(() => {})
-        requested.set(query, page)
+        requested.set(query, { page, controller })
       }
     },
     discard
@@ -1190,7 +1214,8 @@ export function createAgentRestClient() {
           readAhead.plan(
             step.query,
             itemsOf(result.value).length,
-            result.value.pagination.total
+            result.value.pagination.total,
+            advancer.pagesRead
           )
         readAhead.fill()
         pageQuery = step.query
