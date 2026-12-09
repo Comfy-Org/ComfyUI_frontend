@@ -110,7 +110,7 @@ export function restoreTemporaryWorkflowsFromDrafts(
       const restored = workflowStore.createTemporary(draft.name, workflowData)
       if (restored.path === path) {
         restored.lastModified = draft.updatedAt
-      } else {
+      } else if (options.skipExistingPath) {
         draftStore.moveDraft(path, restored.path, restored.key)
       }
       restoredPaths.set(path, restored.path)
