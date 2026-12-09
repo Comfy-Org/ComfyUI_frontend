@@ -491,22 +491,212 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
-  // A listing that gave up mid-walk must say so. Callers use an absent id as
-  // proof a workflow is gone, and a page it never read is not proof of
-  // anything.
-  it('stops pagination when the server does not provide a new cursor', async () => {
-    respond(
+  describe('listCloudWorkflows offset paging (Cloud sends no cursor)', () => {
+    const offsetPage = (
+      offset: number,
+      ids: string[],
+      hasMore: boolean,
+      total = 3
+    ) =>
       jsonResponse(200, {
-        data: [{ id: 'wf-1', name: 'one' }],
-        pagination: { offset: 0, limit: 100, total: 2, has_more: true }
+        data: ids.map((id) => ({ id, name: id })),
+        pagination: { offset, limit: 100, total, has_more: hasMore }
       })
+
+    it('re-reads the last row of each page so a shift cannot go unseen', async () => {
+      respond(offsetPage(0, ['wf-1', 'wf-2'], true))
+      respond(offsetPage(1, ['wf-2', 'wf-3'], false))
+
+      const listing = await makeClient().listCloudWorkflows()
+
+      expect(
+        vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)
+      ).toEqual(['/workflows?limit=100', '/workflows?limit=100&offset=1'])
+      expect(listing.entries.map(({ id }) => id)).toEqual([
+        'wf-1',
+        'wf-2',
+        'wf-3'
+      ])
+      expect(listing.complete).toBe(true)
+    })
+
+    // PR #24817 review: Cloud has no snapshot and no stable sort, so a
+    // workflow deleted or created mid-walk shifts later rows. A listing that
+    // may have skipped a row must not claim to be complete: callers read
+    // "complete" as proof a workflow is gone or a name is unique.
+    it.for([
+      {
+        name: 'a row deleted before the boundary',
+        next: offsetPage(1, ['wf-3'], false, 2)
+      },
+      {
+        name: 'a row deleted with the total unchanged',
+        next: offsetPage(1, ['wf-3', 'wf-4'], false)
+      },
+      {
+        name: 'a row inserted before the boundary',
+        next: offsetPage(1, ['wf-1', 'wf-2', 'wf-3'], false, 4)
+      },
+      {
+        name: 'a changed total',
+        next: offsetPage(1, ['wf-2', 'wf-3'], false, 4)
+      },
+      {
+        name: 'a repeated row',
+        next: offsetPage(1, ['wf-2', 'wf-1', 'wf-3'], false)
+      },
+      { name: 'a page with no new rows', next: offsetPage(1, ['wf-2'], true) },
+      { name: 'an empty page', next: offsetPage(1, [], true) }
+    ])('reports $name as incomplete', async ({ next }) => {
+      respond(offsetPage(0, ['wf-1', 'wf-2'], true))
+      respond(next)
+
+      const listing = await makeClient().listCloudWorkflows()
+
+      expect(api.fetchApi).toHaveBeenCalledTimes(2)
+      expect(listing.entries.map(({ id }) => id)).toEqual(['wf-1', 'wf-2'])
+      expect(listing.complete).toBe(false)
+    })
+
+    // PM-2754: one page at a time, a large library outlasts the pre-send wait.
+    function holdPages() {
+      const held = new Map<string, (response: Response) => void>()
+      vi.mocked(api.fetchApi).mockImplementation(
+        (route) => new Promise<Response>((resolve) => held.set(route, resolve))
+      )
+      return {
+        requested: () => [...held.keys()],
+        async answer(offset: number, response: Response) {
+          const route =
+            offset === 0
+              ? '/workflows?limit=100'
+              : `/workflows?limit=100&offset=${offset}`
+          await vi.waitFor(() => expect(held.has(route)).toBe(true))
+          held.get(route)!(response)
+        }
+      }
+    }
+    const pageAt = (offset: number, total: number) =>
+      offsetPage(
+        offset,
+        [0, 1, 2].map((i) => `wf-${offset + i}`),
+        offset + 3 < total,
+        total
+      )
+
+    it('requests four later pages at a time and lists them in order', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await vi.waitFor(() => expect(pages.requested()).toHaveLength(5))
+      for (const offset of [8, 6, 4, 2])
+        await pages.answer(offset, pageAt(offset, 13))
+      await pages.answer(10, pageAt(10, 13))
+
+      const { entries, complete } = await listing
+      expect(entries.map(({ id }) => id)).toEqual(
+        Array.from({ length: 13 }, (_, i) => `wf-${i}`)
+      )
+      expect(complete).toBe(true)
+      expect(pages.requested()).toHaveLength(6)
+    })
+
+    it('reports a shift seen by a page requested early as incomplete', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 7))
+      await pages.answer(4, pageAt(4, 7))
+      await pages.answer(2, offsetPage(2, ['wf-3', 'wf-4'], true, 7))
+
+      const { entries, complete } = await listing
+      expect(entries.map(({ id }) => id)).toEqual(['wf-0', 'wf-1', 'wf-2'])
+      expect(complete).toBe(false)
+    })
+
+    it('stops an endless walk at the page limit', async () => {
+      vi.mocked(api.fetchApi).mockImplementation(async (route) => {
+        const offset = Number(
+          new URL(route, 'http://test').searchParams.get('offset') ?? 0
+        )
+        return offsetPage(
+          offset,
+          [`wf-${offset}`, `wf-${offset + 1}`],
+          true,
+          1_000_000
+        )
+      })
+
+      const listing = await makeClient().listCloudWorkflows()
+
+      expect(api.fetchApi).toHaveBeenCalledTimes(100)
+      expect(listing.complete).toBe(false)
+    })
+
+    it('stops walking when a superseded caller aborts', async () => {
+      const controller = new AbortController()
+      vi.mocked(api.fetchApi).mockImplementationOnce(async () => {
+        controller.abort()
+        return offsetPage(0, ['wf-1', 'wf-2'], true)
+      })
+
+      await expect(
+        makeClient().listCloudWorkflows({ signal: controller.signal })
+      ).rejects.toBeDefined()
+      expect(api.fetchApi).toHaveBeenCalledTimes(1)
+    })
+
+    it.for([
+      {
+        name: 'a network failure',
+        cause: () => new TypeError('Failed to fetch')
+      },
+      {
+        name: 'a server error',
+        cause: () => jsonResponse(503, { message: 'unavailable' })
+      }
+    ])(
+      'keeps the pages already read when a later page hits $name',
+      async ({ cause }) => {
+        respond(offsetPage(0, ['wf-1', 'wf-2'], true))
+        const failure = cause()
+        if (failure instanceof Response) respond(failure)
+        else vi.mocked(api.fetchApi).mockRejectedValueOnce(failure)
+
+        const listing = await makeClient().listCloudWorkflows()
+
+        expect(listing.entries.map(({ id }) => id)).toEqual(['wf-1', 'wf-2'])
+        expect(listing.complete).toBe(false)
+        expect(reportError).toHaveBeenCalledWith(expect.anything(), {
+          surface: 'agent',
+          errorType: 'agent_cloud_workflow_later_page_failed'
+        })
+      }
     )
 
-    const listing = await makeClient().listCloudWorkflows()
+    // An expired token or a malformed page is not a partial success: the
+    // listing fails the same way a first-page failure does.
+    it.for([
+      { name: 'an auth rejection', response: () => jsonResponse(401, {}) },
+      { name: 'a rate limit', response: () => jsonResponse(429, {}) },
+      {
+        name: 'an unreadable page',
+        response: () => jsonResponse(200, { data: 'not a list' })
+      }
+    ])(
+      'fails the listing when a later page hits $name',
+      async ({ response }) => {
+        respond(offsetPage(0, ['wf-1', 'wf-2'], true))
+        respond(response())
 
-    expect(api.fetchApi).toHaveBeenCalledTimes(1)
-    expect(listing.entries.map(({ id }) => id)).toEqual(['wf-1'])
-    expect(listing.complete).toBe(false)
+        await expect(makeClient().listCloudWorkflows()).rejects.toBeDefined()
+        expect(reportError).not.toHaveBeenCalledWith(expect.anything(), {
+          surface: 'agent',
+          errorType: 'agent_cloud_workflow_later_page_failed'
+        })
+      }
+    )
   })
 
   it('stops when pagination cycles through previously seen cursors', async () => {

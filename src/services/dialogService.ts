@@ -4,7 +4,6 @@ import { merge } from 'es-toolkit/compat'
 import type { Component } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
-import { assert } from '@/base/assert'
 import ConfirmationDialogContent from '@/components/dialog/content/ConfirmationDialogContent.vue'
 import ErrorDialogContent from '@/components/dialog/content/ErrorDialogContent.vue'
 import PromptDialogContent from '@/components/dialog/content/PromptDialogContent.vue'
@@ -23,8 +22,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import type {
   ConfirmOptions,
   CoreDialogService,
-  ExecutionErrorDialogInput,
-  ExtensionDialogService
+  ExecutionErrorDialogInput
 } from '@/services/dialogServiceTypes'
 import type {
   DialogComponentProps,
@@ -120,10 +118,10 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
 }
 
 function formatDialogError(error: Error): string {
+  if (!(error instanceof PromptExecutionError)) return error.toString()
   try {
     return error.toString()
-  } catch (cause) {
-    if (!(error instanceof PromptExecutionError)) throw cause
+  } catch {
     return JSON.stringify(error.response)
   }
 }
@@ -408,19 +406,3 @@ export type {
   ExecutionErrorDialogInput,
   ExtensionDialogService
 } from '@/services/dialogServiceTypes'
-
-let extensionDialogService: ExtensionDialogService | undefined
-
-export function registerExtensionDialogService(
-  service: ExtensionDialogService
-) {
-  extensionDialogService = service
-}
-
-export function useExtensionDialogService(): ExtensionDialogService {
-  assert(
-    extensionDialogService,
-    'Extension dialog service accessed before registerExtensionDialogService'
-  )
-  return extensionDialogService
-}

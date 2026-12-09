@@ -91,9 +91,10 @@ export function loseCapture(element: Element, pointerId = 1): void {
 
 export function keyEvent(
   type: 'keydown' | 'keyup',
-  key: string
+  key: string,
+  init: KeyboardEventInit = {}
 ): KeyboardEvent {
-  const event = new KeyboardEvent(type, { key })
+  const event = new KeyboardEvent(type, { ...init, key })
   Object.defineProperty(event, 'target', { value: { localName: 'div' } })
   return event
 }

@@ -20,7 +20,6 @@
         <div
           :data-testid="row.testId"
           :data-widget-name="row.widget.name"
-          :data-autogrow-group="row.autogrowGroup"
           :data-part="row.part"
           :data-widget-type="row.widget.type"
           :data-linked="row.linked"
@@ -31,8 +30,7 @@
               'group relative mr-3 grid grid-cols-[min-content_minmax(0,1fr)] items-stretch',
               row.flexClass,
               rowSpacingClass(row.showsControl),
-              rowEdgeClass(sectionIndex, rowIndex),
-              row.highlightClass
+              rowEdgeClass(sectionIndex, rowIndex)
             )
           "
         >
@@ -55,7 +53,6 @@
               :has-error="row.widget.hasError"
               :index="row.widget.slotMetadata.index"
               :connected="row.widget.slotMetadata.linked"
-              :compatible="row.inHoveredGroup"
               :socketless="row.widget.spec?.socketless"
               :standalone="row.standalone"
               :dot-only="row.showsControl"
@@ -127,12 +124,7 @@ import type { FunctionalComponent } from 'vue'
 
 import { useResizeObserver } from '@vueuse/core'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
-import {
-  autogrowIoInputDragType,
-  hoveredAutogrowGroup
-} from '@/renderer/core/canvas/links/autogrowGroupDropState'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
   growableRegionsKey,
@@ -188,6 +180,7 @@ function rowSizing(
       growable,
       sizing,
       userHeight: undefined,
+      fills: false,
       flexClass: 'flex-none',
       style: { minHeight },
       controlClass: 'grid min-w-0 grid-cols-1 self-center'
@@ -200,6 +193,7 @@ function rowSizing(
     sizing,
     userHeight,
     floorHeight: sizing && minRowHeight(sizing),
+    fills,
     maxHeight,
     flexClass: fills ? 'grow shrink-0' : 'flex-none',
     style: fills
@@ -230,25 +224,6 @@ const {
 
 const body =
   syncLayout && nodeId ? inject(vueNodeBodyKey, undefined) : undefined
-const hoveredGroupName = computed(() => {
-  const hovered = hoveredAutogrowGroup.value
-  return hovered && hovered.nodeId === nodeId ? hovered.groupName : undefined
-})
-
-function revealedAutogrowGroup(widget: WidgetGridItem) {
-  const slot = widget.slotMetadata
-  if (widget.inputRole !== 'autogrowGroup' || !slot) return undefined
-  const dragType = autogrowIoInputDragType.value
-  const accepts =
-    dragType !== undefined && LiteGraph.isValidConnection(dragType, slot.type)
-  return slot.linked || accepts ? widget.name : undefined
-}
-
-function isInHoveredGroup(name: string) {
-  const group = hoveredGroupName.value
-  return !!group && (name === group || name.startsWith(`${group}.`))
-}
-
 const socketRow = {
   showsControl: false,
   part: 'socket-row',
@@ -268,16 +243,15 @@ const rowKinds = {
   convertedSocket: { ...socketRow, standalone: false }
 }
 
-function rowKind(widget: WidgetGridItem, autogrowGroup?: string) {
+function rowKind(widget: WidgetGridItem) {
   const { slotMetadata, suppressedByConnection } = widget
   if (isConvertedWidgetType(widget.type)) {
     if (!slotMetadata) return undefined
-    return suppressedByConnection ? 'socket' : 'convertedSocket'
+    if (suppressedByConnection) return 'socket'
+    return widget.visible ? 'convertedSocket' : undefined
   }
-  if (widget.visible)
-    return widget.inputRole === 'socket' ? 'socket' : 'control'
-  const revealed = suppressedByConnection || autogrowGroup
-  return revealed && slotMetadata ? 'socket' : undefined
+  if (widget.visible) return 'control'
+  return suppressedByConnection && slotMetadata ? 'socket' : undefined
 }
 
 type RawRow = (typeof rawRows.value)[number]
@@ -369,12 +343,10 @@ function fillWithLastLegacyRow(rows: typeof rawRows.value) {
 
 const rawRows = computed(() =>
   processedWidgets.flatMap((widget) => {
-    const autogrowGroup = revealedAutogrowGroup(widget)
-    const kind = rowKind(widget, autogrowGroup)
+    const kind = rowKind(widget)
     if (!kind) return []
     const { showsControl } = rowKinds[kind]
     const sizing = showsControl ? widget.sizing : undefined
-    const inHoveredGroup = isInHoveredGroup(widget.name)
     return [
       {
         ...rowKinds[kind],
@@ -385,10 +357,7 @@ const rawRows = computed(() =>
           widget.name,
           showsControl && shouldExpand(widget.type, sizing),
           sizing
-        ),
-        autogrowGroup,
-        inHoveredGroup,
-        highlightClass: inHoveredGroup && 'rounded-sm ring-1 ring-primary'
+        )
       }
     ]
   })
@@ -467,7 +436,7 @@ async function restoreRowFocus(name: string) {
 }
 
 const expands = computed(
-  () => renderedRows.value.some((row) => row.growable) || undefined
+  () => renderedRows.value.some((row) => row.fills) || undefined
 )
 
 const layoutKey = computed(() =>

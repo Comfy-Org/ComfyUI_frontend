@@ -39,6 +39,12 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => {
   return { useExtensionService: () => service }
 })
 vi.mock(import('@/utils/litegraphUtil'))
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 const askAgentAboutNodes = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAskAgentAboutNodes'),
@@ -364,6 +370,18 @@ describe('SelectionToolbox Ask agent', () => {
     setCanvasSelection(nodes(1))
     renderToolbox()
     expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
+  })
+
+  it('shows no Ask agent button outside Cloud', () => {
+    distribution.isCloud = false
+    try {
+      useAgentPanelStore().enabled = true
+      setCanvasSelection(nodes(1))
+      renderToolbox()
+      expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
+    } finally {
+      distribution.isCloud = true
+    }
   })
 
   it('turns the toolbar into the composer and tracks the button click', async () => {

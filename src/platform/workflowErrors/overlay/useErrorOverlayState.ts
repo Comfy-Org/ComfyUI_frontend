@@ -17,7 +17,12 @@ import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 
-type OverlayCopy = { title?: string; message: string; aggregate?: true }
+type OverlayCopy = {
+  title?: string
+  message: string
+  aggregate?: true
+  unclamped?: true
+}
 
 function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
   if (group.type === 'execution') {
@@ -29,7 +34,8 @@ function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
 
     return {
       title: error.toastTitle ?? error.displayTitle ?? group.displayTitle,
-      message
+      message,
+      unclamped: error.toastUnclamped
     }
   }
 
@@ -215,6 +221,8 @@ export function useErrorOverlayState() {
 
   const overlayTitle = computed(() => overlayCopy.value?.title ?? '')
 
+  const overlayUnclamped = computed(() => overlayCopy.value?.unclamped === true)
+
   const overlayGroupKeys = computed(() =>
     allErrorGroups.value.map((group) => group.groupKey)
   )
@@ -253,6 +261,7 @@ export function useErrorOverlayState() {
     isVisible,
     overlayMessage,
     overlayTitle,
+    overlayUnclamped,
     overlayGroupKeys,
     totalErrorCount,
     askAgentContext
