@@ -27,10 +27,11 @@ export type PreviewFunction = (
 
 function imageFilter(
   filter: string,
-  paramNames: readonly string[]
+  paramNames: readonly string[],
+  inputName = 'image'
 ): PreviewFunction {
   return ({ input, widget }) => {
-    const source = input('image')
+    const source = input(inputName)
     if (!source) return undefined
     const params = Object.fromEntries(
       paramNames.map((name) => [name, widget(name)])
@@ -42,7 +43,7 @@ function imageFilter(
 const previewFunctions: ReadonlyMap<
   string,
   Readonly<Record<string, PreviewFunction>>
-> = new Map([
+> = new Map<string, Readonly<Record<string, PreviewFunction>>>([
   ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
   ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }],
   [
@@ -51,6 +52,13 @@ const previewFunctions: ReadonlyMap<
   ],
   ['ImageQuantize', { IMAGE: imageFilter('quantize', ['colors', 'dither']) }],
   ['ImageAddNoise', { IMAGE: imageFilter('noise', ['seed', 'strength']) }],
+  ['ImageFlip', { IMAGE: imageFilter('flip', ['flip_method']) }],
+  ['ImageRotate', { IMAGE: imageFilter('rotate', ['rotation']) }],
+  [
+    'AdjustBrightness',
+    { images: imageFilter('brightness', ['factor'], 'images') }
+  ],
+  ['AdjustContrast', { images: imageFilter('contrast', ['factor'], 'images') }],
   ['Painter', { IMAGE: paintedImage }],
   ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
   ['ImageCropV2', { IMAGE: croppedRegion }]

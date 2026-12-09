@@ -342,6 +342,34 @@ test.describe(
       })
     })
 
+    test('Preview Image shows an unrun rotation of the loaded image', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/preview_image_through_rotate'
+      )
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
+      const naturalSize = (image: Locator) =>
+        image.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
+
+      await expect(preview, 'the rotated image renders').toBeVisible()
+      const [width, height] = await naturalSize(loadedImage)
+      await expect
+        .poll(() => naturalSize(preview), {
+          message: 'a quarter turn swaps width and height'
+        })
+        .toEqual([height, width])
+      await expect
+        .poll(async () => imagePixel(preview, 0, 0), {
+          message: 'the top-left of the preview is the loaded bottom-left'
+        })
+        .toEqual(await imagePixel(loadedImage, 0, (height - 0.5) / height))
+    })
+
     test('Preview Image shows an unrun crop of a filtered image as the crop changes', async ({
       comfyPage
     }) => {

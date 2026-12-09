@@ -164,10 +164,11 @@ A recipe is plain, serializable data. Equal graph state produces an equal
 recipe, so its serialized form keys a cache of rendered images.
 `previewImageUrls` renders a recipe once on a 2D canvas into an object URL and
 keeps the most recent renders, revoking the URL of each one it drops. Invert,
-blur, sharpen, quantize, and crop render with the backend node's algorithm;
-blur and sharpen use its reflect-padded Gaussian kernel, quantize approximates
-Pillow's median cut and dithering, and crop clamps its origin into the image
-and slices like the backend, so the rendered image takes the cropped size.
+blur, sharpen, quantize, crop, flip, rotate, brightness, and contrast render
+with the backend node's algorithm; blur and sharpen use its reflect-padded
+Gaussian kernel, quantize approximates Pillow's median cut and dithering, and
+crop clamps its origin into the image and slices like the backend. Crop and
+rotate change the image's size, so the rendered image takes the new size.
 Filters without a renderer, such as noise, pass their source through. Until a
 render lands, crop, painter, and bounding boxes show the recipe's source image,
 which is uncropped when the chain holds a crop.
@@ -200,9 +201,10 @@ cannot revive what ran before it.
 
 `outputPreview` is cached per output slot the same way. A consumer reads
 `outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, image
-compare, and Preview Image read through this path, and `resolveInputSourceNode` is
-deleted. Video, GLSL, camera angle, and the curve and range widgets still
-walk links themselves; each moves over with the recipe kind it needs.
+compare, Preview Image, and the camera angle subject image read through this
+path, and `resolveInputSourceNode` is deleted. Video, GLSL, and the curve and
+range widgets still walk links themselves; each moves over with the recipe
+kind it needs.
 
 ## Alternatives considered
 

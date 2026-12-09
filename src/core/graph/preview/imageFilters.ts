@@ -7,6 +7,8 @@ export interface Pixels {
 
 type Params = Readonly<Record<string, unknown>>
 
+const ROTATIONS = ['none', '90 degrees', '180 degrees', '270 degrees']
+
 const QUANTIZE_DITHERS = [
   'none',
   'floyd-steinberg',
@@ -22,7 +24,24 @@ type PixelTransform = (pixels: Pixels) => Pixels
 const filters: Readonly<
   Record<string, (params: Params) => PixelTransform | undefined>
 > = {
-  invert: () => invertColors,
+  invert: () => (pixels) => mapColorBytes(pixels, (v) => 255 - v),
+  brightness: ({ factor }) =>
+    nonNegative(factor)
+      ? (pixels) => mapColorBytes(pixels, (v) => v * factor)
+      : undefined,
+  contrast: ({ factor }) =>
+    nonNegative(factor)
+      ? (pixels) => mapColorBytes(pixels, (v) => (v - 127.5) * factor + 127.5)
+      : undefined,
+  flip: ({ flip_method }) =>
+    flip_method === 'x-axis: vertically' ||
+    flip_method === 'y-axis: horizontally'
+      ? (pixels) => flip(pixels, flip_method.startsWith('x'))
+      : undefined,
+  rotate: ({ rotation }) => {
+    const turns = ROTATIONS.indexOf(String(rotation))
+    return turns < 0 ? undefined : (pixels) => rotateClockwise(pixels, turns)
+  },
   blur: ({ blur_radius, sigma }) =>
     positive(blur_radius) && positive(sigma)
       ? (pixels) => gaussianBlur(pixels, Math.round(blur_radius), sigma)
@@ -107,11 +126,52 @@ function channelPlane({ width, height, data }: Pixels, c: number) {
   return plane
 }
 
-function invertColors({ width, height, data }: Pixels): Pixels {
-  const inverted = new Uint8ClampedArray(data)
-  for (let i = 0; i < inverted.length; i++)
-    if (i % 4 !== 3) inverted[i] = 255 - inverted[i]
-  return { width, height, data: inverted }
+function mapColorBytes(
+  { width, height, data }: Pixels,
+  map: (value: number) => number
+): Pixels {
+  const mapped = new Uint8ClampedArray(data)
+  for (let i = 0; i < mapped.length; i++)
+    if (i % 4 !== 3) mapped[i] = map(mapped[i])
+  return { width, height, data: mapped }
+}
+
+function remap(
+  source: Pixels,
+  width: number,
+  height: number,
+  sourceIndex: (x: number, y: number) => number
+): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const from = sourceIndex(x, y) * 4
+      data.set(source.data.subarray(from, from + 4), (y * width + x) * 4)
+    }
+  return { width, height, data }
+}
+
+function flip(pixels: Pixels, vertically: boolean): Pixels {
+  const { width, height } = pixels
+  return remap(pixels, width, height, (x, y) =>
+    vertically ? (height - 1 - y) * width + x : y * width + (width - 1 - x)
+  )
+}
+
+function rotateClockwise(pixels: Pixels, turns: number): Pixels {
+  const { width, height } = pixels
+  if (turns === 1)
+    return remap(pixels, height, width, (x, y) => (height - 1 - x) * width + y)
+  if (turns === 2)
+    return remap(
+      pixels,
+      width,
+      height,
+      (x, y) => (height - 1 - y) * width + (width - 1 - x)
+    )
+  if (turns === 3)
+    return remap(pixels, height, width, (x, y) => x * width + (width - 1 - y))
+  return pixels
 }
 
 function mapColorChannels(

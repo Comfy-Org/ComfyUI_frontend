@@ -40,12 +40,43 @@ describe('applyFilter matches the backend node', () => {
       'sharpen',
       { sharpen_radius: 2, sigma: 1.5, alpha: 0.2 },
       backend.filters.sharpen_r2_s15_a02
-    ]
+    ],
+    ['brightness', { factor: 0.7 }, backend.filters.brightness_07],
+    ['brightness', { factor: 1.6 }, backend.filters.brightness_16],
+    ['contrast', { factor: 0.5 }, backend.filters.contrast_05],
+    ['contrast', { factor: 1.8 }, backend.filters.contrast_18]
   ] as const)('%s with %o', ([filter, params, expected]) => {
     const actual = rgbOf(applyFilter(edge, filter, params))
 
     expect(largestDifference(actual, [...expected])).toBeLessThanOrEqual(1)
   })
+
+  it.for([
+    [
+      'flip',
+      { flip_method: 'x-axis: vertically' },
+      [6, 5],
+      backend.filters.flip_x
+    ],
+    [
+      'flip',
+      { flip_method: 'y-axis: horizontally' },
+      [6, 5],
+      backend.filters.flip_y
+    ],
+    ['rotate', { rotation: '90 degrees' }, [5, 6], backend.filters.rotate_90],
+    ['rotate', { rotation: '180 degrees' }, [6, 5], backend.filters.rotate_180],
+    ['rotate', { rotation: '270 degrees' }, [5, 6], backend.filters.rotate_270],
+    ['rotate', { rotation: 'none' }, [6, 5], backend.filters.source]
+  ] as const)(
+    '%s with %o moves every pixel as the backend does',
+    ([filter, params, size, expected]) => {
+      const result = applyFilter(edge, filter, params)
+
+      expect([result?.width, result?.height]).toEqual(size)
+      expect(rgbOf(result)).toEqual(expected)
+    }
+  )
 
   it.for(['none', 'floyd-steinberg', 'bayer-2', 'bayer-4'] as const)(
     'quantizes two colour clusters to two colours with %s dithering',

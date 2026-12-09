@@ -448,6 +448,33 @@ describe('outputPreview', () => {
     })
   })
 
+  it('derives an adjustment whose image slots are named images', () => {
+    const graph = createTestRootGraph()
+    const source = addImageSource(graph)
+    const brightness = new LGraphNode('AdjustBrightness')
+    brightness.type = 'AdjustBrightness'
+    brightness.addInput('images', 'IMAGE')
+    brightness.addOutput('images', 'IMAGE')
+    graph.add(brightness)
+    const consumer = addImageConsumer(graph)
+    source.connect(0, brightness, 0)
+    brightness.connect(0, consumer, 0)
+    stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+    useWidgetValueStore().registerWidget(
+      widgetId(graph.id, brightness.id, 'factor'),
+      { type: 'number', value: 1.4, options: {} }
+    )
+
+    const output = sourceOf(imageInput(consumer))
+
+    expect(output && outputPreview(output)).toEqual({
+      kind: 'filter',
+      filter: 'brightness',
+      params: { factor: 1.4 },
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+    })
+  })
+
   it('derives a crop from the Crop Image node’s crop region', () => {
     const { graph, source, filter, consumer } = filterChain('ImageCropV2')
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
