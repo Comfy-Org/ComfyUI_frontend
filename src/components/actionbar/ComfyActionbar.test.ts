@@ -7,6 +7,10 @@ import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
 import { i18n } from '@/i18n'
 import { coachmarkElements } from '@/platform/onboarding/coachmarkRegistry'
 import { vCoachmark } from '@/platform/onboarding/vCoachmark'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -173,4 +177,51 @@ describe('ComfyActionbar floating position', () => {
 
     expect(panel.style.left).toBe(`${window.innerWidth - 400}px`)
   })
+})
+
+describe('ComfyActionbar project permissions', () => {
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'shows Run button = %s for %s',
+    async ([, response, projectId, expected]) => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      if (response) {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { dockedProgressContainer, rendered } = renderActionbar(false)
+      onTestFinished(() => dockedProgressContainer.remove())
+      await nextTick()
+
+      if (expected) {
+        expect(await rendered.findByText('Run')).toBeInTheDocument()
+      } else {
+        expect(rendered.queryByText('Run')).toBeNull()
+      }
+    }
+  )
 })

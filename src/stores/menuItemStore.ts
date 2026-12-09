@@ -9,6 +9,15 @@ import { CORE_MENU_COMMANDS } from '@/constants/coreMenuCommands'
 import type { ComfyExtension } from '@/types/comfy'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+
+const WORKFLOW_WRITE_COMMANDS = new Set([
+  'Comfy.NewBlankWorkflow',
+  'Comfy.SaveWorkflow',
+  'Comfy.SaveWorkflowAs',
+  'Comfy.RenameWorkflow',
+  'Comfy.DuplicateWorkflow'
+])
 
 export interface CommandMenuItem extends MenuItemAction {
   commandId: string
@@ -18,6 +27,7 @@ export type AppMenuItem = MenuItem | CommandMenuItem
 
 export const useMenuItemStore = defineStore('menuItem', () => {
   const commandStore = useCommandStore()
+  const { can } = useProjectPermissions()
   const menuItems = ref<AppMenuItem[]>([])
 
   const registerMenuGroup = (path: string[], items: AppMenuItem[]) => {
@@ -68,6 +78,9 @@ export const useMenuItemStore = defineStore('menuItem', () => {
       tooltip: command.tooltip,
       commandId: command.id,
       checked: command.active,
+      visible: WORKFLOW_WRITE_COMMANDS.has(command.id)
+        ? () => can('project.workflow', 'write_own')
+        : undefined,
       shortcut: () => command.keybinding?.combo.toString(),
       pressAndHoldInterval:
         command.id === 'Comfy.Canvas.ZoomIn' ||

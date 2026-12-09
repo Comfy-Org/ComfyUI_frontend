@@ -10,6 +10,10 @@ import { createI18n } from 'vue-i18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useEnterBuilder } from '@/components/builder/useEnterBuilder'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useWorkflowActionsMenu as useWorkflowActionsMenuComposable } from '@/composables/useWorkflowActionsMenu'
 import * as lazyDeployToComfyApiDialog from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -442,4 +446,52 @@ describe('useWorkflowActionsMenu', () => {
       lazyDeployToComfyApiDialog.openDeployToComfyApiDialog
     ).toHaveBeenCalledOnce()
   })
+
+  it.for([
+    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
+    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
+    [
+      'project_admin in project',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true
+    ],
+    [
+      'workspace_admin in project',
+      listProjectsByRole.workspaceAdmin,
+      'proj-studio',
+      true
+    ],
+    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
+    [
+      'viewer in default project',
+      listProjectsByRole.viewer,
+      'proj-default',
+      true
+    ],
+    ['projects off', null, null, true]
+  ] as const)(
+    'gates workflow write menu items by project.workflow permission for %s',
+    async ([, response, projectId, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+        const { menuItems } = useWorkflowActionsMenu(vi.fn(), { isRoot: true })
+        const visibleIds = menuItems.value
+          .filter((item) => !('separator' in item) && item.visible !== false)
+          .map((item) => ('id' in item ? item.id : undefined))
+
+        for (const id of ['rename', 'duplicate', 'save', 'save-as', 'delete']) {
+          expect(visibleIds.includes(id)).toBe(expected)
+        }
+        expect(visibleIds).toContain('export')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
 })

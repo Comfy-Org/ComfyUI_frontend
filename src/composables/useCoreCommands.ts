@@ -34,6 +34,7 @@ import { useQueueCommands } from '@/platform/queue/commands/useQueueCommands'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -95,6 +96,7 @@ export function useCoreCommands(): ComfyCommand[] {
   const telemetry = useTelemetry()
   const { staticUrls, buildDocsUrl } = useExternalLink()
   const settingStore = useSettingStore()
+  const { can } = useProjectPermissions()
 
   const bottomPanelStore = useBottomPanelStore()
 
@@ -126,6 +128,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'New',
       category: 'essentials' as const,
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const previousWorkflowHadNodes = useApp().rootGraph._nodes.length > 0
         await workflowService.loadBlankWorkflow({ initiator: 'user' })
         telemetry?.trackWorkflowCreated({
@@ -164,6 +167,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save',
       category: 'essentials' as const,
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
         await workflowService.saveWorkflow(workflow)
       }
@@ -185,6 +189,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save As',
       category: 'essentials' as const,
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
         await workflowService.saveWorkflowAs(workflow)
       }
@@ -195,6 +200,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Rename Workflow',
       menubarLabel: 'Rename',
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const workflow = workflowStore.activeWorkflow
         if (!workflow || !workflow.isPersisted) return
 
@@ -741,6 +747,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Duplicate Current Workflow',
       versionAdded: '1.6.15',
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         await workflowService.duplicateWorkflow(workflowStore.activeWorkflow!, {
           initiator: 'user'
         })

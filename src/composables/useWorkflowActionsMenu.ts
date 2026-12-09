@@ -13,6 +13,7 @@ import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import type {
@@ -50,6 +51,7 @@ export function useWorkflowActionsMenu(
   const workflowService = useWorkflowService()
   const bookmarkStore = useWorkflowBookmarkStore()
   const commandStore = useCommandStore()
+  const { can } = useProjectPermissions()
   const subgraphStore = useSubgraphStore()
   const appModeStore = useAppModeStore()
   const { pruneLinearData } = appModeStore
@@ -102,6 +104,7 @@ export function useWorkflowActionsMenu(
         metadata: { source: 'breadcrumb_menu' }
       })
     }
+    const canWriteWorkflow = can('project.workflow', 'write_own')
     addItem({
       id: 'rename',
       label: t('g.rename'),
@@ -110,6 +113,7 @@ export function useWorkflowActionsMenu(
         await ensureWorkflowActive(targetWorkflow.value)
         startRename()
       },
+      visible: canWriteWorkflow,
       disabled: isRoot && !workflow?.isPersisted
     })
 
@@ -124,7 +128,7 @@ export function useWorkflowActionsMenu(
           })
         }
       },
-      visible: isRoot && !isBlueprint
+      visible: isRoot && !isBlueprint && canWriteWorkflow
     })
 
     addItem({
@@ -150,7 +154,7 @@ export function useWorkflowActionsMenu(
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.SaveWorkflow')
       },
-      visible: isRoot,
+      visible: isRoot && canWriteWorkflow,
       prependSeparator: true
     })
 
@@ -162,7 +166,7 @@ export function useWorkflowActionsMenu(
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.SaveWorkflowAs')
       },
-      visible: isRoot
+      visible: isRoot && canWriteWorkflow
     })
 
     addItem({
@@ -301,7 +305,7 @@ export function useWorkflowActionsMenu(
         : t('breadcrumbsMenu.deleteWorkflow'),
       icon: 'icon-[lucide--x]',
       command: async () => await workflowService.deleteWorkflow(workflow),
-      visible: isRoot && includeDelete,
+      visible: isRoot && includeDelete && canWriteWorkflow,
       prependSeparator: true
     })
 

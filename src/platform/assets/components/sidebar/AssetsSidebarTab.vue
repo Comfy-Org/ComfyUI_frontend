@@ -233,6 +233,7 @@ import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtr
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -253,6 +254,7 @@ const Load3dViewerContent = defineAsyncComponent(
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
+const { can } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -303,10 +305,10 @@ useDismissableOverlay({
   dismissOnScroll: true
 })
 
-// Determine if delete button should be shown
-// Hide delete button when in input tab and not in cloud (OSS mode - files are from local folders)
 const shouldShowDeleteButton = computed(
-  () => activeTab.value !== 'input' || flags.assetDeletionEnabled
+  () =>
+    (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
+    can('project.assets', 'write_own')
 )
 
 const showOutputCount = (item: AssetItem): boolean => {

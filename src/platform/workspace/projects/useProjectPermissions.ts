@@ -42,8 +42,10 @@ export function satisfiesProjectPermission(
 export function useProjectPermissions() {
   const projectsStore = useProjectsStore()
 
-  const permissions = computed<ProjectPermissions | undefined>(
-    () => projectsStore.selectedProject?.permissions
+  const permissions = computed<ProjectPermissions | undefined>(() =>
+    projectsStore.available
+      ? projectsStore.selectedProject?.permissions
+      : undefined
   )
 
   function can(

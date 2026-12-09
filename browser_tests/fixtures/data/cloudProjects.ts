@@ -14,7 +14,15 @@ const DEFAULT_PROJECT: Project = {
   writable: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
-  permissions: {},
+  permissions: {
+    project: 'read',
+    'project.assets': 'write_own',
+    'project.deployments': 'write',
+    'project.members': 'read',
+    'project.queue': 'write_own',
+    'project.usage': 'read_own',
+    'project.workflow': 'write_own'
+  },
   create_time: '2026-01-01T00:00:00Z',
   update_time: '2026-01-01T00:00:00Z'
 }

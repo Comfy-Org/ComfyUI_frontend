@@ -185,6 +185,7 @@ import {
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { formatProjectWorkflowError } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { mirrorNameOf } from '@/platform/workspace/projects/workflowCopyApi'
@@ -310,9 +311,11 @@ function renamedWorkflowPath(
 }
 
 function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
+  const canWriteWorkflow = can('project.workflow', 'write_own')
   const duplicate: MenuItem = {
     label: t('g.duplicate'),
     icon: 'icon-[lucide--file-output]',
+    visible: canWriteWorkflow,
     command: () =>
       workflowService.duplicateWorkflow(workflow, { initiator: 'user' })
   }
@@ -330,6 +333,7 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
 }
 
 const projectsStore = useProjectsStore()
+const { can } = useProjectPermissions()
 const { showCopyToProjectDialog } = useProjectDialogs()
 
 function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
@@ -357,19 +361,22 @@ function workflowLeafActions(
   workflow: ComfyWorkflow,
   type: WorkflowTreeType
 ): Partial<TreeExplorerNode<ComfyWorkflow>> {
+  const canWriteWorkflow = can('project.workflow', 'write_own')
   const actions: Partial<TreeExplorerNode<ComfyWorkflow>> = {
     contextMenuItems: () => workflowContextMenuItems(workflow),
-    draggable: true,
-    handleRename: async (newName: string) => {
+    draggable: true
+  }
+  if (canWriteWorkflow) {
+    actions.handleRename = async (newName: string) => {
       await workflowService.renameWorkflow(
         workflow,
         renamedWorkflowPath(workflow, type, newName)
       )
     }
-  }
-  if (!workflow.isTemporary) {
-    actions.handleDelete = async () => {
-      await workflowService.deleteWorkflow(workflow)
+    if (!workflow.isTemporary) {
+      actions.handleDelete = async () => {
+        await workflowService.deleteWorkflow(workflow)
+      }
     }
   }
   return actions

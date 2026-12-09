@@ -1,5 +1,6 @@
 <template>
   <Button
+    v-if="can('project.queue', 'write_own')"
     :tooltip="t('menu.interrupt')"
     tooltip-side="bottom"
     :variant="canInterrupt ? 'destructive' : 'secondary'"
@@ -55,6 +56,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useInterruptibleJob } from '@/platform/queue/composables/useInterruptibleJob'
 import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 const { queueOverlayExpanded = false } = defineProps<{
@@ -65,6 +67,7 @@ const { t, n } = useI18n()
 const commandStore = useCommandStore()
 const queueStore = useQueueStore()
 const sidebarTabStore = useSidebarTabStore()
+const { can } = useProjectPermissions()
 const { interruptibleJobId, canInterrupt } = useInterruptibleJob()
 const { activeJobsCount } = storeToRefs(queueStore)
 const { activeSidebarTabId } = storeToRefs(sidebarTabStore)
@@ -90,6 +93,7 @@ const queueContextMenuItems = computed<MenuItem[]>(() => [
     label: t('sideToolbar.queueProgressOverlay.clearQueueTooltip'),
     icon: 'icon-[lucide--list-x] text-destructive',
     class: '*:text-destructive',
+    visible: can('project.queue', 'write_own'),
     disabled: queueStore.pendingTasks.length === 0,
     command: () => {
       void commandStore.execute('Comfy.ClearPendingTasks')

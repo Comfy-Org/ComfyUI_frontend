@@ -19,6 +19,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -43,6 +44,7 @@ export function useQueueCommands(
   const { getSelectedNodes } = useSelectedLiteGraphItems()
   const settingStore = useSettingStore()
   const workflowStore = useWorkflowStore()
+  const { can } = useProjectPermissions()
   const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
 
   function activeWorkflowTarget(): readonly unknown[] {
@@ -96,6 +98,7 @@ export function useQueueCommands(
       label: 'Interrupt',
       category: 'essentials',
       function: async (metadata?: Record<string, unknown>) => {
+        if (!can('project.queue', 'write_own')) return
         const requestedJobId = metadata?.jobId
         const jobId =
           typeof requestedJobId === 'string' && requestedJobId.length > 0
@@ -114,6 +117,7 @@ export function useQueueCommands(
       label: 'Clear Pending Tasks',
       category: 'essentials',
       function: async () => {
+        if (!can('project.queue', 'write_own')) return
         if (!(await useQueueStore().clear(['queue']))) {
           toast.error(t('queue.failedToClearJobs'))
           return
@@ -146,6 +150,7 @@ export function useQueueCommands(
         subscribe_to_run?: boolean
         trigger_source?: ExecutionTriggerSource
       }) => {
+        if (!can('project.queue', 'write_own')) return
         if (await deploymentStopsRun(activeWorkflowTarget)) return
         trackRunButton(metadata)
         if (await blockRunWithoutSubscription()) return
@@ -167,6 +172,7 @@ export function useQueueCommands(
         subscribe_to_run?: boolean
         trigger_source?: ExecutionTriggerSource
       }) => {
+        if (!can('project.queue', 'write_own')) return
         if (await deploymentStopsRun(activeWorkflowTarget)) return
         trackRunButton(metadata)
         if (await blockRunWithoutSubscription()) return
@@ -187,6 +193,7 @@ export function useQueueCommands(
         subscribe_to_run?: boolean
         trigger_source?: ExecutionTriggerSource
       }) => {
+        if (!can('project.queue', 'write_own')) return
         if (await deploymentStopsRun(selectedNodesTarget)) return
         trackRunButton(metadata)
         if (await blockRunWithoutSubscription()) return
