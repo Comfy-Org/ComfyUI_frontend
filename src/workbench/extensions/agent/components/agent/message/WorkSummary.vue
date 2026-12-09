@@ -7,13 +7,9 @@ import {
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { totalDurationMs } from '../../../services/agent/agentActivityRows'
-import type { ActivityPart } from '../../../services/agent/agentMessageParts'
-import {
-  MS_PER_MINUTE,
-  splitMinutes,
-  tenthsOfSecond
-} from '../../../utils/formatDuration'
+import type { ActivityPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { isUnconfirmedCanvasWrite } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { toolCanMutateCanvas } from '@/workbench/extensions/agent/services/agent/agentToolClassification'
 
 import ActivityTrace from './ActivityTrace.vue'
 
@@ -21,26 +17,52 @@ const { parts } = defineProps<{ parts: readonly ActivityPart[] }>()
 
 const { t } = useI18n()
 
-const totalMs = computed(() => totalDurationMs(parts))
+const unconfirmedCanvasWrite = computed(() =>
+  parts.some(
+    (part) =>
+      part.type === 'tool' &&
+      (isUnconfirmedCanvasWrite(part) ||
+        (part.ok === true &&
+          part.state === 'streaming' &&
+          toolCanMutateCanvas(part.name)))
+  )
+)
 
-const label = computed(() => {
-  if (totalMs.value <= 0) return t('agent.worked')
-  if (totalMs.value < MS_PER_MINUTE)
-    return t('agent.workedForSeconds', {
-      seconds: tenthsOfSecond(totalMs.value)
-    })
-  return t('agent.workedForMinutes', splitMinutes(totalMs.value))
+const durationSeconds = computed(() => {
+  const durationMs = parts.reduce(
+    (total, part) => total + (part.durationMs ?? 0),
+    0
+  )
+  return durationMs > 0 ? Math.ceil(durationMs / 1000) : undefined
+})
+
+const workedLabel = computed(() => {
+  if (unconfirmedCanvasWrite.value) return t('agent.workedNotConfirmedOnCanvas')
+  if (durationSeconds.value === undefined) return t('agent.worked')
+
+  const minutes = Math.floor(durationSeconds.value / 60)
+  const seconds = durationSeconds.value % 60
+  return minutes > 0
+    ? t('agent.workedForMinutes', { minutes, seconds })
+    : t('agent.workedForSeconds', { seconds })
 })
 </script>
 
 <template>
   <CollapsibleRoot>
     <CollapsibleTrigger
-      class="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-sm leading-none font-normal text-muted-foreground transition-colors hover:bg-secondary-background-hover hover:text-base-foreground"
+      class="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-sm leading-none font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
     >
-      <span class="text-left">{{ label }}</span>
-      <span
-        class="icon-[lucide--chevron-down] size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180"
+      <i
+        v-if="unconfirmedCanvasWrite"
+        aria-hidden="true"
+        class="icon-[lucide--triangle-alert]"
+        data-testid="agent-canvas-unconfirmed"
+      />
+      <span class="text-left">{{ workedLabel }}</span>
+      <i
+        aria-hidden="true"
+        class="icon-[lucide--chevron-down] transition-transform group-data-[state=open]:rotate-180"
       />
     </CollapsibleTrigger>
     <CollapsibleContent class="agent-work-summary overflow-hidden">

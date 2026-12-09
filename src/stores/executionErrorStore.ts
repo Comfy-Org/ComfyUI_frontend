@@ -2,8 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, ref, toRaw, watch } from 'vue'
 import { whenever } from '@vueuse/core'
 
-import { classifyValidationErrorAbsorption } from '@/components/rightSidePanel/errors/missingResourceAbsorption'
-import type { MissingResourceAbsorption } from '@/components/rightSidePanel/errors/missingResourceAbsorption'
+import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
+import { classifyValidationErrorAbsorption } from '@/utils/missingResourceAbsorption'
+import type { MissingResourceAbsorption } from '@/utils/missingResourceAbsorption'
 
 import { useNodeErrorFlagSync } from '@/composables/graph/useNodeErrorFlagSync'
 import {
@@ -12,30 +13,33 @@ import {
   resolveLiftChain
 } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
 import type { LGraphNode, LGraph } from '@/lib/litegraph/src/litegraph'
-import { useMissingModelStore } from '@/platform/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/missingMedia/missingMediaStore'
-import type { MissingModelCandidate } from '@/platform/missingModel/types'
-import type { MissingMediaCandidate } from '@/platform/missingMedia/types'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { app } from '@/scripts/app'
-import { ChangeTracker } from '@/scripts/changeTracker'
+import { useApp } from '@/scripts/appInstance'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { useDialogService } from '@/services/dialogService'
-import type { ExecutionErrorWsMessage } from '@/platform/remote/comfyui/execution/types'
-import type { NodeError, PromptError } from '@/platform/remote/comfyui/types'
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeError, PromptError } from '@comfyorg/api-client/types'
 import {
   getAncestorExecutionIds,
   tryNormalizeNodeExecutionId
-} from '@/types/nodeIdentification'
-import type { NodeExecutionId, NodeLocatorId } from '@/types/nodeIdentification'
+} from '@comfyorg/graph-model/nodeIdentification'
+import type {
+  NodeExecutionId,
+  NodeLocatorId
+} from '@comfyorg/graph-model/nodeIdentification'
 import {
   executionIdToNodeLocatorId,
   getExecutionIdByNode,
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
 import type { UUID } from '@/utils/uuid'
-import { zeroUuid } from '@/utils/uuid'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import {
   SIMPLE_ERROR_TYPES,
   errorsForSlot,
@@ -45,7 +49,7 @@ import {
   isValueStillOutOfRange
 } from '@/utils/executionErrorUtil'
 import type { NodeValidationError } from '@/utils/executionErrorUtil'
-import { useMissingNodesErrorStore } from '@/platform/nodeReplacement/missingNodesErrorStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 
 interface SlotNodeErrorClearTarget {
   executionId: NodeExecutionId
@@ -71,8 +75,10 @@ interface RunErrorState {
     MissingResourceAbsorption
   >
   nodeErrors: Record<string, NodeError> | null
+  nodeErrorsJobId: string | null
   executionError: ExecutionErrorWsMessage | null
   promptError: PromptError | null
+  promptErrorRecordedAt: number | null
 }
 
 /** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
@@ -114,8 +120,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const next: RunErrorState = {
       absorbedValidationErrors: new WeakMap(),
       nodeErrors: null,
+      nodeErrorsJobId: null,
       executionError: null,
       promptError: null,
+      promptErrorRecordedAt: null,
       ...runErrorsByWorkflow.value.get(key),
       ...patch
     }
@@ -178,6 +186,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   >()
 
   function getValidationErrorSurfaces(
+    rootGraph: LGraph | undefined,
     rawNodeId: NodeExecutionId,
     nodeError: NodeError,
     error: NodeValidationError
@@ -185,8 +194,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const rawErrorRecord = {
       [rawNodeId]: { ...nodeError, errors: [error] }
     }
-    const surfacedErrorRecord = app.isGraphReady
-      ? liftNodeErrorsToBoundary(app.rootGraph, rawErrorRecord)
+    const surfacedErrorRecord = rootGraph
+      ? liftNodeErrorsToBoundary(rootGraph, rawErrorRecord)
       : rawErrorRecord
 
     return Object.entries(surfacedErrorRecord).flatMap(
@@ -201,7 +210,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function captureValidationErrorSurfaces(
     nodeErrors: Record<string, NodeError>
   ): void {
-    if (!app.isGraphReady) return
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
 
     for (const [rawNodeId, nodeError] of Object.entries(nodeErrors)) {
       const executionId = tryNormalizeNodeExecutionId(rawNodeId)
@@ -209,7 +219,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       for (const error of nodeError.errors) {
         validationErrorSurfaces.set(
           toRaw(error),
-          getValidationErrorSurfaces(executionId, nodeError, error)
+          getValidationErrorSurfaces(rootGraph, executionId, nodeError, error)
         )
       }
     }
@@ -224,8 +234,14 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const cached = validationErrorSurfaces.get(rawError)
     if (cached) return cached
 
-    const surfaces = getValidationErrorSurfaces(executionId, nodeError, error)
-    if (app.isGraphReady) validationErrorSurfaces.set(rawError, surfaces)
+    const rootGraph = useApp().rootGraphOrUndefined
+    const surfaces = getValidationErrorSurfaces(
+      rootGraph,
+      executionId,
+      nodeError,
+      error
+    )
+    if (rootGraph) validationErrorSurfaces.set(rawError, surfaces)
     return surfaces
   }
 
@@ -273,10 +289,9 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   whenever(
     () => !missingNodesStore.missingNodesError?.nodeTypes.length,
     () => {
-      if (ChangeTracker.isLoadingGraph) return
+      if (isGraphLoading(useApp().rootGraphOrUndefined)) return
       retireResolvedMissingNodePromptError()
     },
-    // The missing-node scan and prompt recording share a synchronous block; clear before recording the new error.
     { flush: 'sync' }
   )
 
@@ -310,7 +325,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     previous?: MissingResourceCandidates
   ) {
     if (
-      ChangeTracker.isLoadingGraph ||
+      isGraphLoading(useApp().rootGraphOrUndefined) ||
       key === null ||
       key !== activeRunErrorKey.value
     )
@@ -422,12 +437,17 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    */
   function recordNodeErrors(
     nodeErrors: Record<string, NodeError> | null,
-    key: string | null = activeRunErrorKey.value
+    key: string | null = activeRunErrorKey.value,
+    jobId: string | null = null
   ) {
     const record =
       nodeErrors && Object.keys(nodeErrors).length > 0 ? nodeErrors : null
     updateRunErrors(
-      { nodeErrors: record, absorbedValidationErrors: new WeakMap() },
+      {
+        nodeErrors: record,
+        nodeErrorsJobId: record ? jobId : null,
+        absorbedValidationErrors: new WeakMap()
+      },
       key
     )
     if (record && key !== null && key === activeRunErrorKey.value) {
@@ -439,6 +459,45 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         },
         key
       )
+    }
+  }
+
+  /**
+   * Records submission `jobId`'s node errors under `key`. An empty response
+   * keeps errors already recorded for `jobId` and clears any other job's.
+   */
+  function recordSubmissionNodeErrors(
+    nodeErrors: Record<string, NodeError> | null | undefined,
+    key: string | null,
+    jobId: string | undefined
+  ) {
+    if (nodeErrors && Object.keys(nodeErrors).length > 0) {
+      recordNodeErrors(nodeErrors, key, jobId ?? null)
+      return
+    }
+    const recordedJobId =
+      key === null ? null : runErrorsByWorkflow.value.get(key)?.nodeErrorsJobId
+    if (jobId === undefined || recordedJobId !== jobId) {
+      recordNodeErrors(null, key)
+    }
+  }
+
+  /**
+   * Records `nodeErrors` of job `jobId` under `key` and opens the error
+   * overlay when that run is on screen.
+   */
+  function surfaceNodeErrors(
+    nodeErrors: Record<string, NodeError>,
+    key: string,
+    jobId: string
+  ) {
+    recordNodeErrors(nodeErrors, key, jobId)
+    if (
+      key === activeRunErrorKey.value &&
+      hasNodeError.value &&
+      useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
+    ) {
+      showErrorOverlay()
     }
   }
 
@@ -466,7 +525,18 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     promptError: PromptError,
     key: string | null = activeRunErrorKey.value
   ) {
-    updateRunErrors({ promptError }, key)
+    updateRunErrors({ promptError, promptErrorRecordedAt: null }, key)
+  }
+
+  /** Records a run the server refused at submission; runs queued before it don't clear it. */
+  function recordSubmissionRefusal(
+    promptError: PromptError,
+    key: string | null = activeRunErrorKey.value
+  ) {
+    updateRunErrors(
+      { promptError, promptErrorRecordedAt: performance.now() },
+      key
+    )
   }
 
   function showErrorOverlay() {
@@ -487,17 +557,47 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     isErrorOverlayOpen.value = false
   }
 
-  function clearExecutionStartErrors(
-    key: string | null = activeRunErrorKey.value
+  function promptErrorOutlivesJob(
+    key: string | null,
+    jobSubmittedAt: number | undefined
   ) {
-    updateRunErrors({ executionError: null, promptError: null }, key)
-    if (key === activeRunErrorKey.value && !lastNodeErrors.value) {
+    const recordedAt =
+      key === null
+        ? null
+        : runErrorsByWorkflow.value.get(key)?.promptErrorRecordedAt
+    return (
+      jobSubmittedAt !== undefined &&
+      recordedAt != null &&
+      recordedAt > jobSubmittedAt
+    )
+  }
+
+  /** Clears the errors a job's start makes obsolete; a prompt error recorded after the job was submitted outlives it. */
+  function clearExecutionStartErrors(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    updateRunErrors(
+      promptErrorOutlivesJob(key, jobSubmittedAt)
+        ? { executionError: null }
+        : { executionError: null, promptError: null },
+      key
+    )
+    if (
+      key === activeRunErrorKey.value &&
+      !lastNodeErrors.value &&
+      !lastPromptError.value
+    ) {
       isErrorOverlayOpen.value = false
     }
   }
 
-  /** Clear only prompt-level errors. Called during resetExecutionState. */
-  function clearPromptError(key: string | null = activeRunErrorKey.value) {
+  /** Clears the prompt error when a job ends, unless it was recorded after that job was submitted. */
+  function clearPromptError(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    if (promptErrorOutlivesJob(key, jobSubmittedAt)) return
     updateRunErrors({ promptError: null }, key)
   }
 
@@ -550,7 +650,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     slotName: string
   ): SlotNodeErrorClearTarget[] {
     const surfaced = surfacedNodeErrors.value
-    if (!surfaced || !app.isGraphReady) return []
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!surfaced || !rootGraph) return []
 
     return Object.values(surfaced).flatMap((surface) =>
       surface.errors.flatMap((error): SlotNodeErrorClearTarget[] => {
@@ -563,7 +664,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         if (!sourceExecutionId) return []
 
         const clearsThisError = resolveLiftChain(
-          app.rootGraph,
+          rootGraph,
           sourceExecutionId,
           source.source_input_name
         ).some(
@@ -767,7 +868,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const lastExecutionErrorNodeLocatorId = computed(() => {
     const err = lastExecutionError.value
     if (!err) return null
-    return executionIdToNodeLocatorId(app.rootGraph, String(err.node_id))
+    return executionIdToNodeLocatorId(
+      useApp().rootGraphOrUndefined,
+      String(err.node_id)
+    )
   })
 
   const lastExecutionErrorNodeId = computed(() => {
@@ -784,11 +888,45 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const hasNodeError = computed(() => lastNodeErrors.value !== null)
 
   // Re-lifts only when the record changes; topology is assumed stable while errors are displayed.
-  const surfacedNodeErrors = computed(() =>
-    lastNodeErrors.value && app.isGraphReady
-      ? liftNodeErrorsToBoundary(app.rootGraph, lastNodeErrors.value)
+  const surfacedNodeErrors = computed(() => {
+    const rootGraph = useApp().rootGraphOrUndefined
+    return lastNodeErrors.value && rootGraph
+      ? liftNodeErrorsToBoundary(rootGraph, lastNodeErrors.value)
       : lastNodeErrors.value
+  })
+
+  const errorClassification = computed(() =>
+    classifyPanelErrors({
+      promptError: lastPromptError.value,
+      executionError: lastExecutionError.value,
+      nodeErrors: surfacedNodeErrors.value,
+      missingModels: missingModelStore.visibleMissingModelCandidates,
+      missingMedia: missingMediaStore.visibleMissingMediaCandidates,
+      hasMissingNodes: missingNodesStore.hasMissingNodes
+    })
   )
+
+  const blockingErrorNodeLocatorIds = computed(() => {
+    const classification = errorClassification.value
+    const executionIds = classification.nodeErrors
+      .filter(({ errors }) => errors.some(({ absorption }) => !absorption))
+      .map(({ rawNodeId }) => rawNodeId)
+    if (classification.executionError?.rawNodeId != null) {
+      executionIds.push(classification.executionError.rawNodeId)
+    }
+
+    const locators = new Set<NodeLocatorId>()
+    for (const executionId of executionIds) {
+      for (const ancestorId of getAncestorExecutionIds(executionId)) {
+        const locator = executionIdToNodeLocatorId(
+          useApp().rootGraphOrUndefined,
+          ancestorId
+        )
+        if (locator) locators.add(locator)
+      }
+    }
+    return locators
+  })
 
   const hasMissingError = computed(
     () =>
@@ -822,14 +960,15 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   /** Graph node IDs (as strings) that have errors in the current graph scope. */
   const activeGraphErrorNodeIds = computed<Set<string>>(() => {
     const ids = new Set<string>()
-    if (!app.isGraphReady) return ids
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return ids
 
     // Fall back to rootGraph when currentGraph hasn't been initialized yet
-    const activeGraph = canvasStore.currentGraph ?? app.rootGraph
+    const activeGraph = canvasStore.currentGraph ?? rootGraph
 
     if (surfacedNodeErrors.value) {
       for (const executionId of Object.keys(surfacedNodeErrors.value)) {
-        const graphNode = getNodeByExecutionId(app.rootGraph, executionId)
+        const graphNode = getNodeByExecutionId(rootGraph, executionId)
         if (graphNode?.graph === activeGraph) {
           ids.add(String(graphNode.id))
         }
@@ -838,7 +977,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
     if (lastExecutionError.value) {
       const execNodeId = String(lastExecutionError.value.node_id)
-      const graphNode = getNodeByExecutionId(app.rootGraph, execNodeId)
+      const graphNode = getNodeByExecutionId(rootGraph, execNodeId)
       if (graphNode?.graph === activeGraph) {
         ids.add(String(graphNode.id))
       }
@@ -858,7 +997,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         surfacedNodeErrors.value
       )) {
         const locatorId = executionIdToNodeLocatorId(
-          app.rootGraphOrUndefined,
+          useApp().rootGraphOrUndefined,
           executionId
         )
         if (locatorId) {
@@ -906,8 +1045,9 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   /** True if the node has errors inside it at any nesting depth. */
   function isContainerWithInternalError(node: LGraphNode): boolean {
-    if (!app.isGraphReady) return false
-    const execId = getExecutionIdByNode(app.rootGraph, node)
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return false
+    const execId = getExecutionIdByNode(rootGraph, node)
     if (!execId) return false
     return errorAncestorExecutionIds.value.has(execId)
   }
@@ -927,8 +1067,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
     // Recording
     recordNodeErrors,
+    recordSubmissionNodeErrors,
+    surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
+    recordSubmissionRefusal,
 
     // Workflow scoping
     captureRunErrorKey,
@@ -954,10 +1097,13 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     hasExecutionError,
     hasPromptError,
     hasNodeError,
+    errorClassification,
+    blockingErrorNodeLocatorIds,
     hasMissingError,
     hasAnyError,
     allErrorExecutionIds,
     lastExecutionErrorNodeId,
+    lastExecutionErrorNodeLocatorId,
     activeGraphErrorNodeIds,
 
     // Added-node scan coordination

@@ -142,6 +142,24 @@ describe('zRecordedWsEvent', () => {
     expect(() =>
       zRecordedWsEvent.parse({ type: 'agent_done', data: {} })
     ).toThrow()
+
+    const wait = {
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 1,
+        wait_seconds: 0,
+        limit: 3
+      }
+    }
+    expect(zRecordedWsEvent.parse(wait)).toEqual(wait)
+    expect(() =>
+      zRecordedWsEvent.parse({
+        ...wait,
+        data: { ...wait.data, phase: 'hold' }
+      })
+    ).toThrow()
   })
 })
 
@@ -151,7 +169,9 @@ describe('committed recordings', () => {
     process.cwd(),
     'browser_tests/fixtures/data/agent/conversations'
   )
-  const files = readdirSync(dir).filter((file) => file.endsWith('.json'))
+  const files = readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith('.json'))
   const load = (file: string): unknown =>
     JSON.parse(readFileSync(join(dir, file), 'utf8'))
 

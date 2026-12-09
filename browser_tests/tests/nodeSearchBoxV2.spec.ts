@@ -21,9 +21,15 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
 
     await comfyPage.page.keyboard.press('Enter')
     await expect(searchBoxV2.input).toBeHidden()
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(initialCount + 1)
+    await comfyPage.expectNodeCount(initialCount + 1)
+  })
+
+  test('Opens fully inside the viewport', async ({ comfyPage }) => {
+    const { searchBoxV2 } = comfyPage
+
+    await searchBoxV2.open()
+
+    await expect(searchBoxV2.dialog).toBeInViewport({ ratio: 1 })
   })
 
   test('Can add first default result with Enter', async ({ comfyPage }) => {
@@ -36,12 +42,30 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
 
     await comfyPage.page.keyboard.press('Enter')
     await expect(searchBoxV2.input).toBeHidden()
-    await expect
-      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-      .toBe(initialCount + 1)
+    await comfyPage.expectNodeCount(initialCount + 1)
   })
 
   test.describe('Category navigation', () => {
+    test('Leaf category labels align with expandable category labels', async ({
+      comfyPage
+    }) => {
+      const { searchBoxV2 } = comfyPage
+      await searchBoxV2.open()
+
+      const branch = searchBoxV2.categoryButton('model')
+      const leaf = searchBoxV2.categoryButton('logic')
+      await expect(branch).toHaveAttribute('aria-expanded', 'false')
+      await expect(leaf).not.toHaveAttribute('aria-expanded')
+      const branchLabel = await branch
+        .getByText('model', { exact: true })
+        .boundingBox()
+      const leafLabel = await leaf
+        .getByText('logic', { exact: true })
+        .boundingBox()
+      expect(branchLabel).not.toBeNull()
+      expect(leafLabel?.x).toBe(branchLabel?.x)
+    })
+
     test('Bookmarked filter shows only bookmarked nodes', async ({
       comfyPage
     }) => {
@@ -120,12 +144,29 @@ test.describe('Node search box V2', { tag: '@node' }, () => {
         await expect(results.first()).toHaveAttribute('aria-selected', 'true')
       })
 
+      await test.step('ArrowDown reveals a selection scrolled out of view', async () => {
+        await results.first().hover()
+        await comfyPage.page.mouse.wheel(0, 2000)
+        await searchBoxV2.input.hover()
+        await comfyPage.page.keyboard.press('ArrowDown')
+        await expect(
+          searchBoxV2.dialog.getByRole('option', { selected: true })
+        ).toBeInViewport()
+      })
+
+      await test.step('A new query shows its first result', async () => {
+        await results.first().hover()
+        await comfyPage.page.mouse.wheel(0, 2000)
+        await searchBoxV2.input.hover()
+        await searchBoxV2.input.fill('Sampler')
+        await expect(results.first()).toHaveAttribute('aria-selected', 'true')
+        await expect(results.first()).toBeInViewport()
+      })
+
       await test.step('Enter selects and adds the node', async () => {
         await comfyPage.page.keyboard.press('Enter')
         await expect(searchBoxV2.input).toBeHidden()
-        await expect
-          .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-          .toBe(initialCount + 1)
+        await comfyPage.expectNodeCount(initialCount + 1)
       })
     })
   })

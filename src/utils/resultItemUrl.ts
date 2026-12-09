@@ -1,7 +1,9 @@
+import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { api } from '@/scripts/api'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { isImageResult } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 
 function resultItemUrlParams(item: AugmentedResultItem): URLSearchParams {
   const params = new URLSearchParams()
@@ -19,12 +21,28 @@ export function resultItemUrl(item: AugmentedResultItem): string {
   return api.apiURL('/view?' + resultItemUrlParams(item))
 }
 
-export function resultItemPreviewUrl(item: AugmentedResultItem): string {
+interface ResultItemPreviewUrlOptions {
+  fullRes?: boolean
+  previewFormat?: string
+  rand?: string
+}
+
+export function resultItemPreviewUrl(
+  item: AugmentedResultItem,
+  options: ResultItemPreviewUrlOptions = {}
+): string {
+  if (isHdrImageFilename(item.filename))
+    return (
+      item.previewUrl ??
+      (item.preview_id ? hdrPreviewAssetUrl(item.preview_id) : '')
+    )
+  if (options.fullRes) return resultItemUrl(item)
   if (item.previewUrl !== undefined) return item.previewUrl
-  if (!isImageResult(item)) return resultItemUrl(item)
+  if (item.url !== undefined) return item.url
   const params = resultItemUrlParams(item)
-  appendCloudResParam(params, item.filename)
-  return api.apiURL('/view?' + params)
+  if (isImageResult(item)) appendCloudResParam(params, item.filename)
+  const url = item.filename ? api.apiURL('/view?' + params) : ''
+  return url + (options.previewFormat ?? '') + (options.rand ?? '')
 }
 
 export function resultItemVhsAdvancedPreviewUrl(

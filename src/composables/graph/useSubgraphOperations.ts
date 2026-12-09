@@ -1,9 +1,10 @@
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { useToastStore } from '@/platform/updates/common/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { onceNodeSizesMounted } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 
@@ -16,7 +17,7 @@ export function useSubgraphOperations() {
   const workflowStore = useWorkflowStore()
   const nodeOutputStore = useNodeOutputStore()
   const subgraphStore = useSubgraphStore()
-  const toastStore = useToastStore()
+  const toast = useToast()
 
   const convertToSubgraph = () => {
     const canvas = canvasStore.getCanvas()
@@ -28,7 +29,6 @@ export function useSubgraphOperations() {
     const res = graph.convertToSubgraph(canvas.selectedItems)
     const { node } = res
     canvas.select(node)
-    canvasStore.updateSelectedItems()
     // Trigger change tracking
     workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
   }
@@ -41,10 +41,19 @@ export function useSubgraphOperations() {
     const graph = canvas.subgraph ?? canvas.graph
     if (!graph) return
 
+    const changeTracker = workflowStore.activeWorkflow?.changeTracker
     let changed = false
     let refused = false
     for (const subgraphNode of subgraphNodes) {
-      if (!graph.unpackSubgraph(subgraphNode, { skipMissingNodes })) {
+      const unpacked = graph.unpackSubgraph(subgraphNode, {
+        skipMissingNodes,
+        onceMounted: (unpackedInto, nodeIds, correct) =>
+          onceNodeSizesMounted(unpackedInto, nodeIds, () => {
+            correct()
+            void changeTracker?.squashState()
+          })
+      })
+      if (!unpacked) {
         refused = true
         continue
       }
@@ -52,15 +61,11 @@ export function useSubgraphOperations() {
       changed = true
     }
     if (refused) {
-      toastStore.add({
-        severity: 'error',
-        summary: t('g.error'),
-        detail: t('g.subgraphUnpackFailed')
+      toast.error(t('g.error'), {
+        description: t('g.subgraphUnpackFailed')
       })
     }
-    if (changed) {
-      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
-    }
+    if (changed) changeTracker?.captureCanvasState()
   }
 
   const unpackSubgraph = () => {
