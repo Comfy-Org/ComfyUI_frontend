@@ -1,40 +1,47 @@
-import { render, screen } from '@testing-library/vue'
-import { createNodeLocatorId } from '@/types/nodeIdentification'
-import { toNodeId } from '@/types/nodeId'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import type {
   IWidgetRangeOptions,
   RangeValue
-} from '@/lib/litegraph/src/types/widgets'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+} from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { app } from '@/scripts/app'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
+import WidgetRange from './WidgetRange.vue'
+
+vi.mock(import('@/scripts/app'))
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: { widgetHistory: { undo: 'Undo', redo: 'Redo' } } }
+})
 
 const upstreamHolder = vi.hoisted(() => ({
   ref: null as { value: unknown } | null
 }))
 
-vi.mock('@/composables/useUpstreamValue', async () => {
-  const { ref } = await import('vue')
+vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
+  const { computed, ref } = await import('vue')
   return {
-    useUpstreamValue: () => {
-      upstreamHolder.ref = upstreamHolder.ref ?? ref<unknown>(undefined)
-      return upstreamHolder.ref
+    useUpstreamValue: (getLinkedUpstream: () => unknown) => {
+      const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
+      return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
     },
     singleValueExtractor: () => () => undefined
   }
 })
-
-const outputsHolder = vi.hoisted(() => ({
-  nodeOutputs: {} as Record<string, unknown>
-}))
-
-vi.mock('@/stores/nodeOutputStore', () => ({
-  useNodeOutputStore: () => outputsHolder
-}))
-
-import WidgetRange from './WidgetRange.vue'
 
 const RangeEditorStub = defineComponent({
   name: 'RangeEditor',
@@ -45,32 +52,56 @@ const RangeEditorStub = defineComponent({
     display: { type: String, default: '' }
   },
 
-  emits: ['update:modelValue'],
+  emits: ['update:modelValue', 'editEnd'],
   template: `
-    <div data-testid="range-editor"
-      :data-disabled="String(disabled)"
-      :data-has-histogram="String(!!histogram)"
-      :data-model="JSON.stringify(modelValue)"
-      :data-display="display"
-      @click="$emit('update:modelValue', { min: 5, max: 10 })"
-    />
+    <div>
+      <div data-testid="range-editor"
+        :data-disabled="String(disabled)"
+        :data-has-histogram="String(!!histogram)"
+        :data-model="JSON.stringify(modelValue)"
+        :data-display="display"
+        @click="$emit('update:modelValue', { min: 5, max: 10 }); $emit('editEnd')"
+      />
+      <div data-testid="range-min-field"
+        @click="$emit('update:modelValue', { ...modelValue, min: modelValue.min + 0.25 }); $emit('editEnd', 'min')"
+      />
+      <slot name="actions" />
+    </div>
   `
 })
 
-function makeWidget(
-  options: Partial<IWidgetRangeOptions> = {},
-  widgetOverrides: Partial<
-    SimplifiedWidget<RangeValue, IWidgetRangeOptions>
-  > = {}
-): SimplifiedWidget<RangeValue, IWidgetRangeOptions> {
-  return {
+function makeWidget(options: Partial<IWidgetRangeOptions> = {}): WidgetId {
+  return registerTestWidget({
     name: 'range_w',
     type: 'range',
     value: { min: 0, max: 1 },
-    options: options as IWidgetRangeOptions,
-    ...widgetOverrides
-  } as SimplifiedWidget<RangeValue, IWidgetRangeOptions>
+    options
+  })
 }
+
+function makeLinkableWidget() {
+  const graph = new LGraph()
+  vi.mocked(app).rootGraph = graph
+  const source = new LGraphNode('Source')
+  source.addOutput('range', 'RANGE')
+  graph.add(source)
+  const target = new LGraphNode('Target')
+  target.addInput('range_w', 'RANGE', { widget: { name: 'range_w' } })
+  graph.add(target)
+  const id = widgetId(graph.id, target.id, 'range_w')
+  useWidgetValueStore().registerWidget(id, {
+    type: 'range',
+    value: { min: 0, max: 1 },
+    options: {}
+  })
+  return {
+    widgetId: id,
+    link: () => source.connect(0, target, 0),
+    unlink: () => target.disconnectInput(0)
+  }
+}
+
+const WIDGET_NODE_LOCATOR = createNodeLocatorId(null, toNodeId(1))
 
 function setUpstream(value: RangeValue | undefined) {
   if (!upstreamHolder.ref) upstreamHolder.ref = { value: undefined }
@@ -78,25 +109,25 @@ function setUpstream(value: RangeValue | undefined) {
 }
 
 function renderWidget(
-  widget: SimplifiedWidget<RangeValue, IWidgetRangeOptions>,
+  widgetId: WidgetId,
   initialModel: RangeValue = { min: 0, max: 1 }
 ) {
   const value = ref<RangeValue>(initialModel)
   const Harness = defineComponent({
     components: { WidgetRange },
-    setup: () => ({ value, widget }),
-    template: '<WidgetRange v-model="value" :widget="widget" />'
+    setup: () => ({ value, widgetId }),
+    template: '<WidgetRange v-model="value" :widget-id="widgetId" />'
   })
   const utils = render(Harness, {
-    global: { stubs: { RangeEditor: RangeEditorStub } }
+    global: { plugins: [i18n], stubs: { RangeEditor: RangeEditorStub } }
   })
-  return { ...utils, value }
+  return { ...utils, value, widgetId }
 }
 
 describe('WidgetRange', () => {
   beforeEach(() => {
     upstreamHolder.ref = null
-    outputsHolder.nodeOutputs = {}
+    useNodeOutputStore().nodeOutputs = {}
   })
 
   describe('Value pass-through', () => {
@@ -132,34 +163,67 @@ describe('WidgetRange', () => {
       expect(screen.getByTestId('range-editor').dataset.disabled).toBe('false')
     })
 
-    it('shows upstream value when disabled with a valid upstream', () => {
+    it('shows the upstream value while linked to an upstream node', () => {
       setUpstream({ min: 0.3, max: 0.7 })
-      renderWidget(
-        makeWidget({ disabled: true } as IWidgetRangeOptions, {
-          linkedUpstream: { nodeId: toNodeId('n1') }
-        }),
-        { min: 0, max: 1 }
-      )
+      const linkable = makeLinkableWidget()
+      linkable.link()
+      renderWidget(linkable.widgetId, { min: 0, max: 1 })
       const el = screen.getByTestId('range-editor')
       expect(JSON.parse(el.dataset.model!)).toEqual({ min: 0.3, max: 0.7 })
     })
+  })
 
-    it('ignores upstream value when not disabled', () => {
+  describe('Node history', () => {
+    it('undoes and redoes an edit', async () => {
+      const { value } = renderWidget(makeWidget())
+      const user = userEvent.setup()
+      await user.click(screen.getByTestId('range-editor'))
+
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(value.value).toEqual({ min: 0, max: 1 })
+
+      await user.click(screen.getByRole('button', { name: 'Redo' }))
+      expect(value.value).toEqual({ min: 5, max: 10 })
+    })
+
+    it('undoes consecutive changes to one field as a single step', async () => {
+      const { value } = renderWidget(makeWidget())
+      const user = userEvent.setup()
+      await user.click(screen.getByTestId('range-min-field'))
+      await user.click(screen.getByTestId('range-min-field'))
+      expect(value.value.min).toBe(0.5)
+
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(value.value).toEqual({ min: 0, max: 1 })
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    })
+
+    it('drops edits made before the upstream link replaced the range', async () => {
+      const linkable = makeLinkableWidget()
+      const { value } = renderWidget(linkable.widgetId)
+      const user = userEvent.setup()
+      await user.click(screen.getByTestId('range-min-field'))
       setUpstream({ min: 0.3, max: 0.7 })
-      renderWidget(
-        makeWidget({}, { linkedUpstream: { nodeId: toNodeId('n1') } }),
-        {
-          min: 0,
-          max: 1
-        }
-      )
-      const el = screen.getByTestId('range-editor')
-      expect(JSON.parse(el.dataset.model!)).toEqual({ min: 0, max: 1 })
+      linkable.link()
+      await nextTick()
+      await nextTick()
+      linkable.unlink()
+      await nextTick()
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+
+      await user.click(screen.getByTestId('range-editor'))
+
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(value.value).toEqual({ min: 0.3, max: 0.7 })
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
     })
   })
 
   describe('Histogram', () => {
-    it('passes null histogram when nodeLocatorId is absent', () => {
+    it('passes null histogram when no node output matches the widget node', () => {
+      useNodeOutputStore().nodeOutputs = {
+        other: { histogram_range_w: [1, 2, 3, 4] }
+      }
       renderWidget(makeWidget())
       expect(screen.getByTestId('range-editor').dataset.hasHistogram).toBe(
         'false'
@@ -167,30 +231,20 @@ describe('WidgetRange', () => {
     })
 
     it('passes a histogram when node output has a matching histogram entry', () => {
-      outputsHolder.nodeOutputs = {
-        loc1: { histogram_range_w: [1, 2, 3, 4] }
+      useNodeOutputStore().nodeOutputs = {
+        [WIDGET_NODE_LOCATOR]: { histogram_range_w: [1, 2, 3, 4] }
       }
-      renderWidget(
-        makeWidget(
-          {},
-          { nodeLocatorId: createNodeLocatorId(null, toNodeId('loc1')) }
-        )
-      )
+      renderWidget(makeWidget())
       expect(screen.getByTestId('range-editor').dataset.hasHistogram).toBe(
         'true'
       )
     })
 
     it('treats an empty histogram array as null', () => {
-      outputsHolder.nodeOutputs = {
-        loc1: { histogram_range_w: [] }
+      useNodeOutputStore().nodeOutputs = {
+        [WIDGET_NODE_LOCATOR]: { histogram_range_w: [] }
       }
-      renderWidget(
-        makeWidget(
-          {},
-          { nodeLocatorId: createNodeLocatorId(null, toNodeId('loc1')) }
-        )
-      )
+      renderWidget(makeWidget())
       expect(screen.getByTestId('range-editor').dataset.hasHistogram).toBe(
         'false'
       )
