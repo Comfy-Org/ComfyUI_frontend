@@ -433,78 +433,88 @@ test.describe(
       )
     })
 
-    test('undo remains scoped to the edited workflow after switching tabs', async ({
-      comfyPage,
-      comfyMouse
-    }) => {
-      await comfyPage.workflow.loadWorkflow('default')
-      await comfyPage.workflow.setupWorkflowsDirectory({})
-      await comfyPage.menu.topbar.saveWorkflow('Undo Tab A')
-      if (await comfyPage.confirmDialog.overwrite.isVisible()) {
-        await comfyPage.confirmDialog.click('overwrite')
-      }
-      await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
-      const node = await comfyPage.nodeOps.getNodeRefById('3')
-      const initialPosition = await node.getProperty<[number, number]>('pos')
-
-      await test.step('Move a node in Tab A', async () => {
-        const vueNode = comfyPage.vueNodes.getNodeByTitle('KSampler')
-        if (await vueNode.isVisible()) {
-          const ksampler =
-            await comfyPage.vueNodes.getFixtureByTitle('KSampler')
-          await comfyMouse.dragElementBy(ksampler.title, { x: 100, y: 50 })
-        } else {
-          await node.dragBy({ x: 100, y: 50 })
+    test.describe('workflow tab history', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.UseNewMenu': 'Top',
+          'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
+          'Comfy.VueNodes.Enabled': false
         }
-        await expect
-          .poll(() => node.getProperty<[number, number]>('pos'))
-          .not.toEqual(initialPosition)
-        await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
       })
 
-      const tabsBeforeNew = await comfyPage.menu.topbar.getTabNames()
-
-      await test.step('Open a fresh Tab B', async () => {
-        await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
-        await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
-        await comfyPage.menu.topbar.saveWorkflow('Undo Tab B')
+      test('undo remains scoped to the edited workflow after switching tabs', async ({
+        comfyPage
+      }) => {
+        await comfyPage.workflow.loadWorkflow('default')
+        await comfyPage.workflow.setupWorkflowsDirectory({})
+        await comfyPage.menu.topbar.saveWorkflow('Undo Tab A')
         if (await comfyPage.confirmDialog.overwrite.isVisible()) {
           await comfyPage.confirmDialog.click('overwrite')
         }
-      })
-
-      const tabBName = 'Undo Tab B'
-      const tabsAfterNew = await comfyPage.menu.topbar.getTabNames()
-      expect(
-        tabsAfterNew.filter((name) => !tabsBeforeNew.includes(name))
-      ).toEqual([tabBName])
-      const tabB = comfyPage.menu.topbar.getWorkflowTab(tabBName)
-      await expect(tabB).toBeVisible()
-
-      await test.step('Undo is isolated in the fresh tab', async () => {
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
-        await comfyPage.keyboard.undo()
-        await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
-      })
+        const node = await comfyPage.nodeOps.getNodeRefById('3')
+        const initialPosition = await node.getProperty<[number, number]>('pos')
 
-      await test.step('Undo the edit after returning to Tab A', async () => {
-        await comfyPage.workflow.switchToTab('Undo Tab A')
-        await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(7)
-        await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
-        await expect
-          .poll(() => node.getProperty<[number, number]>('pos'))
-          .not.toEqual(initialPosition)
-        await expect(async () => {
-          await comfyPage.menu.topbar.triggerTopbarCommand(['Edit', 'Undo'])
-        }).toPass({ timeout: 5000 })
-        await expect
-          .poll(() => node.getProperty<[number, number]>('pos'))
-          .toEqual(initialPosition)
-      })
+        await test.step('Move a node in Tab A', async () => {
+          await node.dragBy({ x: 100, y: 50 })
+          await expect
+            .poll(() => node.getProperty<[number, number]>('pos'))
+            .not.toEqual(initialPosition)
+          await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+        })
 
-      await test.step('Tab B remains empty after Tab A undo', async () => {
-        await comfyPage.workflow.switchToTab(tabBName)
-        await expect.poll(() => comfyPage.nodeOps.getGraphNodesCount()).toBe(0)
+        const tabsBeforeNew = await comfyPage.menu.topbar.getTabNames()
+
+        await test.step('Open a fresh Tab B', async () => {
+          await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
+          await expect
+            .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+            .toBe(0)
+          await comfyPage.menu.topbar.saveWorkflow('Undo Tab B')
+          if (await comfyPage.confirmDialog.overwrite.isVisible()) {
+            await comfyPage.confirmDialog.click('overwrite')
+          }
+        })
+
+        const tabBName = 'Undo Tab B'
+        const tabsAfterNew = await comfyPage.menu.topbar.getTabNames()
+        expect(
+          tabsAfterNew.filter((name) => !tabsBeforeNew.includes(name))
+        ).toEqual([tabBName])
+        const tabB = comfyPage.menu.topbar.getWorkflowTab(tabBName)
+        await expect(tabB).toBeVisible()
+
+        await test.step('Undo is isolated in the fresh tab', async () => {
+          await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
+          await comfyPage.keyboard.undo()
+          await expect
+            .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+            .toBe(0)
+        })
+
+        await test.step('Undo the edit after returning to Tab A', async () => {
+          await comfyPage.workflow.switchToTab('Undo Tab A')
+          await expect
+            .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+            .toBe(7)
+          await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
+          await expect
+            .poll(() => node.getProperty<[number, number]>('pos'))
+            .not.toEqual(initialPosition)
+          await expect(async () => {
+            await comfyPage.menu.topbar.triggerTopbarCommand(['Edit', 'Undo'])
+          }).toPass({ timeout: 5000 })
+          await expect
+            .poll(() => node.getProperty<[number, number]>('pos'))
+            .toEqual(initialPosition)
+        })
+
+        await test.step('Tab B remains empty after Tab A undo', async () => {
+          await comfyPage.workflow.switchToTab(tabBName)
+          await expect
+            .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+            .toBe(0)
+        })
       })
     })
   }
