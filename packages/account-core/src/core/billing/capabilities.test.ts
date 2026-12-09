@@ -105,32 +105,6 @@ describe('createCapabilitiesReader', () => {
   )
 
   it.for([
-    { wire: { can_view_projects_owner_notice: true }, expected: true },
-    { wire: { can_view_projects_owner_notice: false }, expected: false },
-    { wire: {}, expected: undefined }
-  ])(
-    'parses optional can_view_projects_owner_notice as $expected',
-    async ({ wire, expected }) => {
-      const { scopeSource } = fakeSession()
-      const { transport } = fakeTransport([
-        httpOk(
-          capabilitiesBody({
-            capabilities: { ...CAPABILITIES, ...wire }
-          })
-        )
-      ])
-      const reader = createCapabilitiesReader({ transport, scopeSource })
-
-      const result = await reader.read()
-
-      expect(result.status).toBe('ok')
-      expect(
-        reader.getSnapshot()?.capabilities.can_view_projects_owner_notice
-      ).toBe(expected)
-    }
-  )
-
-  it.for([
     { wire: { billing_web_checkout_ui: 'full_page' }, expected: 'full_page' },
     { wire: { billing_web_checkout_ui: 'embedded' }, expected: 'embedded' },
     { wire: { billing_web_checkout_ui: 'sideways' }, expected: undefined },

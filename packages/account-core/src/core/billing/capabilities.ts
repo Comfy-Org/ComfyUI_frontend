@@ -48,11 +48,7 @@ const FALLBACK_FRESH_MS = 60_000
 
 export const CAPABILITY_REVISION_HEADER = 'X-Capability-Revision'
 
-const BillingCapabilitiesSchema = zBillingCapabilities.extend({
-  can_view_projects_owner_notice: z.boolean().optional()
-})
-
-export type BillingCapabilities = z.infer<typeof BillingCapabilitiesSchema>
+export type BillingCapabilities = z.infer<typeof zBillingCapabilities>
 export type CapabilityRolloutDefaults = z.infer<
   typeof zBillingCapabilityRolloutDefaults
 >
@@ -86,7 +82,7 @@ const CapabilitiesBodySchema = z.object({
       .catch(undefined),
   cancel_takes_effect_immediately:
     zBillingCapabilitiesResponse.shape.cancel_takes_effect_immediately,
-  capabilities: BillingCapabilitiesSchema,
+  capabilities: zBillingCapabilities,
   ending_notice_starts_at:
     zBillingCapabilitiesResponse.shape.ending_notice_starts_at,
   expires_at: z.string(),

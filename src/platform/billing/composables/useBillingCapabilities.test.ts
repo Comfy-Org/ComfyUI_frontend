@@ -6,7 +6,6 @@ import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
 import type { BillingCapabilitiesResponse } from '@comfyorg/ingest-types'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import axios, { AxiosError, AxiosHeaders } from 'axios'
@@ -2110,7 +2109,7 @@ describe('useBillingCapabilities on the SDK rail', () => {
 describe('useBillingCapabilities capability gates', () => {
   type Capabilities = BillingCapabilitiesResponse['capabilities']
 
-  let response: BillingCapabilitiesRead
+  let response: BillingCapabilitiesResponse
   let scope: EffectScope | null = null
 
   beforeEach(() => {

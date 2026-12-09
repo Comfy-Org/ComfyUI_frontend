@@ -119,7 +119,6 @@ export type BillingCapabilitiesRead = Omit<
       'auto_top_up_enabled' | 'billing_web_checkout_ui'
     >
   > & {
-    capabilities: { can_view_projects_owner_notice?: boolean }
     denied_reasons?: Readonly<Partial<Record<string, string>>>
   }
 export type BillingTopUpDenial = NonNullable<
@@ -222,10 +221,10 @@ export function createBillingApi({
     },
     async getBillingCapabilities(
       signal?: AbortSignal
-    ): Promise<BillingCapabilitiesRead> {
+    ): Promise<BillingCapabilitiesResponse> {
       const auth = await requestAuth()
       try {
-        const response = await client.get<BillingCapabilitiesRead>(
+        const response = await client.get<BillingCapabilitiesResponse>(
           resolveUrl('/billing/capabilities'),
           { ...auth, timeout: 10_000, signal }
         )
