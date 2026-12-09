@@ -20,6 +20,7 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
@@ -327,6 +328,7 @@ export const useWorkflowService = () => {
     const activeState = activeWorkflow.activeState
     if (!activeState) return
 
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const savedState = activeWorkflow.changeTracker?.initialState
     try {
       if (
@@ -335,12 +337,12 @@ export const useWorkflowService = () => {
         savedState &&
         ChangeTracker.graphEqual(savedState, activeState)
       ) {
-        workflowDraftStore.removeDraft(activeWorkflow.path)
+        workflowDraftStore.removeDraft(draftKey)
         return
       }
 
       const saved = workflowDraftStore.saveDraft(
-        activeWorkflow.path,
+        draftKey,
         JSON.stringify(activeState),
         {
           name: activeWorkflow.key,
@@ -1045,6 +1047,7 @@ export const useWorkflowService = () => {
 
     // Captured once: a mid-close rename mutates workflow.path in place.
     const closingPath = workflow.path
+    const closingDraftKey = projectWorkflowDraftKey(workflow)
     const closing = closingKey(workflow)
     closingWorkflowCounts.set(
       closing,
@@ -1113,7 +1116,7 @@ export const useWorkflowService = () => {
       await (options.keepDraft
         ? workflowStore.closeWorkflow(workflow, { keepDraft: true })
         : workflowStore.closeWorkflow(workflow))
-      if (!options.keepDraft) workflowDraftStore.removeDraft(closingPath)
+      if (!options.keepDraft) workflowDraftStore.removeDraft(closingDraftKey)
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
     } finally {
@@ -1519,13 +1522,25 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     options: { initiator?: 'user' } = {}
   ) => {
+    const suffix = workflow.isPersisted ? ' (Copy)' : ''
+    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
+    const dirPrefix = workflow.key.includes('/')
+      ? workflow.key.slice(0, workflow.key.lastIndexOf('/') + 1)
+      : ''
+    const forked = !workflow.isModified
+      ? await workflowStore.forkProjectWorkflow(
+          workflow,
+          `${dirPrefix}${filename}`
+        )
+      : null
+    if (forked) {
+      await openWorkflow(forked, options)
+      return
+    }
     if (!workflow.isLoaded) await workflow.load()
     const state = JSON.parse(JSON.stringify(workflow.activeState))
     // Ensure duplicates are always treated as distinct workflows.
     if (state) state.id = generateUUID()
-    const suffix = workflow.isPersisted ? ' (Copy)' : ''
-    // Remove the suffix `(2)` or similar
-    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
     const duplicate = workflowStore.createNewTemporary(
       appendJsonExt(filename),
       state

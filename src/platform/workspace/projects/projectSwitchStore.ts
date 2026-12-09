@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -277,6 +277,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       removeDiscardedDrafts(discardedPaths)
       recordLeavingStrip(fromId, leaving, leavingActive)
       projectsStore.select(toId)
+      await nextTick()
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
       const { opened, remappedStrip, failedPaths } = await openTabStrip(

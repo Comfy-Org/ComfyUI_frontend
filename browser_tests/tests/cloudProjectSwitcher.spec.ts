@@ -433,6 +433,7 @@ test.describe(
       await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
         'Project'
       )
+      await expect(page.getByTestId('project-switcher-trigger')).toBeEnabled()
       await expect(
         page.getByRole('tab', { name: 'default-flow' })
       ).toHaveAttribute('aria-selected', 'true')

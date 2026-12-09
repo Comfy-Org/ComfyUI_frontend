@@ -568,6 +568,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: () => handleBulkDownload(selection)
       },
       {
+        separator: true,
+        visible: canDelete
+      },
+      {
         label: t('mediaAsset.selection.deleteSelectedAll'),
         icon: 'icon-[lucide--trash-2]',
         visible: canDelete,
