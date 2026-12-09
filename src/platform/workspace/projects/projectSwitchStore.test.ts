@@ -18,6 +18,10 @@ import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -65,6 +69,7 @@ function createTabsScenario() {
 
   function workflowAt(path: string) {
     return fromPartial<LoadedComfyWorkflow>({
+      instanceId: `${viewedProject()}:${path}`,
       path,
       key: path.replace(/^workflows\//, ''),
       isTemporary: isBlank(path),
@@ -282,6 +287,30 @@ describe('useProjectSwitchStore', () => {
     expect(
       useWorkflowDraftStoreV2().getDraft('workflows/a.json')
     ).not.toBeNull()
+
+    clearProjectWorkflowMeta()
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+    scenario.openTabs(['workflows/studio.json'], 'workflows/studio.json')
+    setProjectWorkflowMeta('proj-studio:workflows/studio.json', {
+      id: 'wf-studio-1',
+      projectId: 'proj-studio',
+      latestVersion: 1
+    })
+    const projectDraftKey = 'projects/proj-studio/wf-studio-1'
+    useWorkflowDraftStoreV2().saveDraft(
+      projectDraftKey,
+      JSON.stringify({ id: 'discard-project-draft', nodes: [] }),
+      { name: 'studio.json', isTemporary: false }
+    )
+    scenario.state.modified.add('workflows/studio.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(false)
+
+    expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+
+    setSelectedProjectId('proj-studio')
+    expect(useWorkflowDraftStoreV2().getDraft(projectDraftKey)).toBeNull()
+    clearProjectWorkflowMeta()
   })
 
   it('aborts the switch and stays in the source project if closeWorkflows leaves a tab open', async () => {

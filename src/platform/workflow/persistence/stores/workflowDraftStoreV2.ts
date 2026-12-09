@@ -29,7 +29,12 @@ import {
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
-import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { migrateLegacyProjectDrafts } from '@/platform/workflow/persistence/base/migrateLegacyProjectDrafts'
+import {
+  getWorkflowPersistenceScope,
+  getWorkspaceId
+} from '@/platform/workflow/persistence/base/storageKeys'
 import {
   deleteOrphanPayloads,
   deletePayload,
@@ -68,15 +73,18 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
   const reportedQuotaByDraft = new Set<string>()
   const authSubject = ref<string | null | undefined>(undefined)
 
+  function scopeWithSubject(baseScope: string): string {
+    const subject = authSubject.value
+    if (subject === undefined) return baseScope
+    return `${encodeURIComponent(subject ?? 'unauthenticated')}:${baseScope}`
+  }
+
   /**
    * Gets the current workspace ID fresh (not cached).
    * This ensures operations use the correct workspace after switches.
    */
   function currentWorkspaceId(): string {
-    const workspaceId = getWorkflowPersistenceScope()
-    const subject = authSubject.value
-    if (subject === undefined) return workspaceId
-    return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`
+    return scopeWithSubject(getWorkflowPersistenceScope())
   }
 
   function setAuthSubject(subject: string | null | undefined): void {
@@ -97,22 +105,33 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (cached) return cached
 
     const stored = readIndex(workspaceId)
+    let index: DraftIndexV2
     if (stored) {
-      // Clean up any index/payload drift
       const payloadKeys = new Set(getPayloadKeys(workspaceId))
-      const cleaned = removeOrphanedEntries(stored, payloadKeys)
-      indexCacheByWorkspace.value[workspaceId] = cleaned
-
-      // Also clean up orphan payloads
-      const indexKeys = new Set(cleaned.order)
+      index = removeOrphanedEntries(stored, payloadKeys)
+      const indexKeys = new Set(index.order)
       deleteOrphanPayloads(workspaceId, indexKeys)
-
-      return cleaned
+    } else {
+      index = createEmptyIndex()
     }
 
-    const emptyIndex = createEmptyIndex()
-    indexCacheByWorkspace.value[workspaceId] = emptyIndex
-    return emptyIndex
+    const projectId = currentProjectId()
+    if (projectId) {
+      const legacyScope = scopeWithSubject(getWorkspaceId())
+      const migrated = migrateLegacyProjectDrafts(
+        legacyScope,
+        workspaceId,
+        projectId,
+        index
+      )
+      index = migrated.targetIndex
+      if (migrated.legacyIndex && getCachedIndex(legacyScope)) {
+        indexCacheByWorkspace.value[legacyScope] = migrated.legacyIndex
+      }
+    }
+
+    indexCacheByWorkspace.value[workspaceId] = index
+    return index
   }
 
   function getCachedIndex(workspaceId: string): DraftIndexV2 | null {

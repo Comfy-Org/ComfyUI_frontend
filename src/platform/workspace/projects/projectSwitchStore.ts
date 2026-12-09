@@ -18,6 +18,7 @@ import {
   markUnrecoveredDraftPaths,
   setProjectSwitching
 } from '@/platform/workspace/projects/projectSwitchState'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
@@ -251,11 +252,16 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     persistTabStrip(currentTabStrip())
   }
 
-  function removeDiscardedDrafts(discardedPaths: ReadonlySet<string>): void {
+  function removeDiscardedDrafts(
+    discardedDrafts: ReadonlyMap<string, string>
+  ): void {
     const scope = draftStore.getScope()
-    for (const path of discardedPaths) {
-      if (!isUnrecoveredDraftPath(scope, path)) {
-        draftStore.removeDraft(path)
+    for (const [path, draftKey] of discardedDrafts) {
+      if (
+        !isUnrecoveredDraftPath(scope, path) &&
+        !isUnrecoveredDraftPath(scope, draftKey)
+      ) {
+        draftStore.removeDraft(draftKey)
       }
     }
   }
@@ -265,7 +271,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     toId: string,
     leaving: ComfyWorkflow[],
     leavingActive: ComfyWorkflow | null,
-    discardedPaths: ReadonlySet<string>
+    discardedDrafts: ReadonlyMap<string, string>
   ): Promise<boolean> {
     const canvas = currentCanvas()
     const previousReadOnly = canvas?.read_only
@@ -274,7 +280,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     try {
       const holding = await holdBlankTab()
       if (!holding || !(await closeLeavingTabs(leaving, holding))) return false
-      removeDiscardedDrafts(discardedPaths)
+      removeDiscardedDrafts(discardedDrafts)
       recordLeavingStrip(fromId, leaving, leavingActive)
       projectsStore.select(toId)
       await nextTick()
@@ -308,11 +314,16 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     if (!from || !to || from.id === to.id) return false
     isSwitching.value = true
     try {
-      const discardedPaths = new Set<string>()
+      const discardedDrafts = new Map<string, string>()
       const proceed = await confirmUnsavedWorkBeforeSwitch(projectLabel(to), {
         project: true,
         onDiscard: (workflows) => {
-          for (const { path } of workflows) discardedPaths.add(path)
+          for (const workflow of workflows) {
+            discardedDrafts.set(
+              workflow.path,
+              projectWorkflowDraftKey(workflow)
+            )
+          }
         }
       })
       if (!proceed) return false
@@ -321,7 +332,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         to.id,
         [...workflowStore.openWorkflows],
         workflowStore.activeWorkflow,
-        discardedPaths
+        discardedDrafts
       )
     } finally {
       isSwitching.value = false
