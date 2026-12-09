@@ -66,9 +66,6 @@ const preview = computed(() =>
       class="min-h-36 leading-7"
       @update:model-value="draft = { ...draft, text: String($event) }"
     />
-    <p class="text-xs text-muted-foreground">
-      {{ t('promptComposition.disclaimer') }}
-    </p>
   </section>
   <PromptCompositionDialog v-model:open="open">
     <PromptCompositionEditor
