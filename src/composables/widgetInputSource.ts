@@ -4,10 +4,11 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { PortRef } from '@/core/graph/preview/portRef'
-import { sourceOf } from '@/core/graph/preview/portRef'
-import { portValue } from '@/core/graph/preview/portValue'
+import { outputPreview } from '@/core/graph/preview/outputPreview'
 import { previewImageUrls } from '@/core/graph/preview/previewRegistry'
+import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
+import { sourceOf } from '@/core/graph/preview/slotSource'
+import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
@@ -26,30 +27,38 @@ function viewedSubgraphHost(
   return host?.isSubgraphNode() ? host : undefined
 }
 
-function widgetInputSourcePort(
+function widgetInputSource(
   node: LGraphNode,
-  slot: number,
+  inputName: string,
   renderedNodeId: NodeId
-): PortRef | undefined {
+): InstanceSlot | undefined {
   const host = viewedSubgraphHost(node, renderedNodeId)
-  return sourceOf({ instance: { node, hosts: host ? [host] : [] }, slot })
+  return sourceOf({ node, hosts: host ? [host] : [], name: inputName })
 }
 
 export function resolveWidgetInputSource(
   node: LGraphNode,
-  slot: number,
+  inputName: string,
   renderedNodeId: NodeId
 ): LGraphNode | undefined {
-  return widgetInputSourcePort(node, slot, renderedNodeId)?.instance.node
+  return widgetInputSource(node, inputName, renderedNodeId)?.node
+}
+
+export function widgetInputPreview(
+  node: LGraphNode,
+  inputName: string,
+  renderedNodeId: NodeId
+): PreviewValue | undefined {
+  const source = widgetInputSource(node, inputName, renderedNodeId)
+  return source && outputPreview(source)
 }
 
 export function widgetInputImageUrls(
   node: LGraphNode,
-  slot: number,
+  inputName: string,
   renderedNodeId: NodeId
 ): readonly string[] | undefined {
-  const source = widgetInputSourcePort(node, slot, renderedNodeId)
-  return source && previewImageUrls(portValue(source))
+  return previewImageUrls(widgetInputPreview(node, inputName, renderedNodeId))
 }
 
 export function isWidgetInputConnected(

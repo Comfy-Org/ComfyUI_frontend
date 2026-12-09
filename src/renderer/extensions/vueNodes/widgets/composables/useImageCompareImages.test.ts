@@ -192,6 +192,31 @@ describe('useImageCompareImages', () => {
     ])
   })
 
+  it('shows nothing for a side whose filter has not run yet', () => {
+    const { graph, compare, producerA } = buildGraph()
+    useNodeOutputStore().nodeOutputs[String(producerA.id)] = {
+      images: [{ filename: 'source.png', type: 'input' }]
+    }
+    const invert = new LGraphNode('ImageInvert')
+    invert.type = 'ImageInvert'
+    invert.addInput('image', 'IMAGE')
+    invert.addOutput('IMAGE', 'IMAGE')
+    graph.add(invert)
+    producerA.connect(0, compare, 0)
+    producerA.connect(0, invert, 0)
+    invert.connect(0, compare, 1)
+
+    const { beforeImages, afterImages } = useImageCompareImages(
+      computed(() => compare),
+      compare.id
+    )
+
+    expect([beforeImages.value, afterImages.value]).toEqual([
+      ['/api/view?filename=source.png&type=input'],
+      []
+    ])
+  })
+
   it('has nothing to show while the node is unconnected and unrun', () => {
     const { compare } = buildGraph()
 

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { sourceOf } from '@/core/graph/preview/portRef'
-import type { NodeInstance } from '@/core/graph/preview/portRef'
-import { portValue } from '@/core/graph/preview/portValue'
+import { outputPreview } from '@/core/graph/preview/outputPreview'
+import { sourceOf } from '@/core/graph/preview/slotSource'
+import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewImageUrls } from '@/core/graph/preview/previewRegistry'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -29,8 +29,11 @@ function addImageConsumer(graph: LGraph, type = 'Consumer') {
   return consumer
 }
 
-function rootInstance(node: LGraphNode): NodeInstance {
-  return { node, hosts: [] }
+function imageInput(
+  node: LGraphNode,
+  hosts: InstanceSlot['hosts'] = []
+): InstanceSlot {
+  return { node, hosts, name: 'image' }
 }
 
 function hostedConsumer() {
@@ -62,8 +65,7 @@ describe('sourceOf', () => {
     const second = addHost()
 
     const sourceThrough = (host: typeof first.host) =>
-      sourceOf({ instance: { node: consumer, hosts: [host] }, slot: 0 })
-        ?.instance.node
+      sourceOf(imageInput(consumer, [host]))?.node
 
     expect([sourceThrough(first.host), sourceThrough(second.host)]).toEqual([
       first.source,
@@ -75,9 +77,7 @@ describe('sourceOf', () => {
     const { consumer, addHost } = hostedConsumer()
     addHost()
 
-    expect(sourceOf({ instance: rootInstance(consumer), slot: 0 })).toBe(
-      undefined
-    )
+    expect(sourceOf(imageInput(consumer))).toBe(undefined)
   })
 
   it('ignores a host that instantiates a different subgraph', () => {
@@ -90,9 +90,7 @@ describe('sourceOf', () => {
       })
     )
 
-    expect(
-      sourceOf({ instance: { node: consumer, hosts: [otherHost] }, slot: 0 })
-    ).toBe(undefined)
+    expect(sourceOf(imageInput(consumer, [otherHost]))).toBe(undefined)
   })
 
   it('follows a subgraph output into the inner node, entered through its host', () => {
@@ -108,9 +106,9 @@ describe('sourceOf', () => {
     const consumer = addImageConsumer(rootGraph)
     host.connect(0, consumer, 0)
 
-    const source = sourceOf({ instance: rootInstance(consumer), slot: 0 })
+    const source = sourceOf(imageInput(consumer))
 
-    expect(source?.instance).toEqual({ node: inner, hosts: [host] })
+    expect(source).toEqual({ node: inner, hosts: [host], name: 'IMAGE' })
   })
 
   it.for([
@@ -128,9 +126,9 @@ describe('sourceOf', () => {
       source.connect(0, middle, 0)
       middle.connect(0, consumer, 0)
 
-      const resolved = sourceOf({ instance: rootInstance(consumer), slot: 0 })
+      const resolved = sourceOf(imageInput(consumer))
 
-      expect(resolved?.instance.node).toBe(passesThrough ? source : undefined)
+      expect(resolved?.node).toBe(passesThrough ? source : undefined)
     }
   )
 
@@ -146,9 +144,7 @@ describe('sourceOf', () => {
     source.connect(0, reroute, 0)
     reroute.connect(0, consumer, 0)
 
-    expect(
-      sourceOf({ instance: rootInstance(consumer), slot: 0 })?.instance.node
-    ).toBe(source)
+    expect(sourceOf(imageInput(consumer))?.node).toBe(source)
   })
 
   it.for([
@@ -177,13 +173,81 @@ describe('sourceOf', () => {
       const consumer = addImageConsumer(rootGraph)
       host.connect(0, consumer, 0)
 
-      const source = sourceOf({ instance: rootInstance(consumer), slot: 0 })
+      const source = sourceOf(imageInput(consumer))
 
-      expect(source?.instance).toEqual(
-        reachable ? { node: forwardedTo, hosts: [] } : undefined
+      expect(source).toEqual(
+        reachable ? { node: forwardedTo, hosts: [], name: 'IMAGE' } : undefined
       )
     }
   )
+
+  it('resolves nothing for a virtual node with nothing connected', () => {
+    const graph = createTestRootGraph()
+    const reroute = new LGraphNode('Reroute')
+    reroute.isVirtualNode = true
+    reroute.addInput('', '*')
+    reroute.addOutput('', '*')
+    graph.add(reroute)
+    const consumer = addImageConsumer(graph)
+    reroute.connect(0, consumer, 0)
+
+    expect(sourceOf(imageInput(consumer))).toBe(undefined)
+  })
+
+  it('stops at a subgraph that contains an instance of itself', () => {
+    const rootGraph = createTestRootGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph,
+      outputs: [{ name: 'image', type: 'IMAGE' }]
+    })
+    const selfHost = createTestSubgraphNode(subgraph, { parentGraph: subgraph })
+    subgraph.add(selfHost)
+    subgraph.outputNode.slots[0].connect(selfHost.outputs[0], selfHost)
+    const host = createTestSubgraphNode(subgraph)
+    rootGraph.add(host)
+    const consumer = addImageConsumer(rootGraph)
+    host.connect(0, consumer, 0)
+
+    expect(sourceOf(imageInput(consumer))).toBe(undefined)
+  })
+
+  interface Chain {
+    graph: LGraph
+    source: LGraphNode
+    middle: LGraphNode
+    consumer: LGraphNode
+  }
+
+  it.for([
+    {
+      change: 'rewiring the input',
+      apply: ({ graph, consumer }: Chain) => {
+        const other = addImageSource(graph)
+        other.connect(0, consumer, 0)
+        return other
+      }
+    },
+    {
+      change: 'bypassing the upstream node',
+      apply: ({ source, middle }: Chain) => {
+        middle.mode = LGraphEventMode.BYPASS
+        return source
+      }
+    }
+  ])('resolves again after $change', ({ apply }) => {
+    const graph = createTestRootGraph()
+    const source = addImageSource(graph)
+    const middle = addImageConsumer(graph, 'ImageScale')
+    middle.addOutput('IMAGE', 'IMAGE')
+    const consumer = addImageConsumer(graph)
+    source.connect(0, middle, 0)
+    middle.connect(0, consumer, 0)
+    expect(sourceOf(imageInput(consumer))?.node).toBe(middle)
+
+    const expected = apply({ graph, source, middle, consumer })
+
+    expect(sourceOf(imageInput(consumer))?.node).toBe(expected)
+  })
 
   it('returns nothing for a cycle of virtual nodes', () => {
     const graph = createTestRootGraph()
@@ -200,13 +264,11 @@ describe('sourceOf', () => {
     const consumer = addImageConsumer(graph)
     second.connect(0, consumer, 0)
 
-    expect(sourceOf({ instance: rootInstance(consumer), slot: 0 })).toBe(
-      undefined
-    )
+    expect(sourceOf(imageInput(consumer))).toBe(undefined)
   })
 })
 
-describe('portValue', () => {
+describe('outputPreview', () => {
   function filterChain(filterType: string) {
     const graph = createTestRootGraph()
     const source = addImageSource(graph)
@@ -225,18 +287,18 @@ describe('portValue', () => {
   }
 
   function consumerImageUrls(consumer: LGraphNode) {
-    const source = sourceOf({ instance: rootInstance(consumer), slot: 0 })
-    return source && previewImageUrls(portValue(source))
+    const source = sourceOf(imageInput(consumer))
+    return source && previewImageUrls(outputPreview(source))
   }
 
   it('derives an unexecuted registered filter from its upstream image', () => {
     const { source, filter, consumer } = filterChain('ImageInvert')
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
 
-    const output = sourceOf({ instance: rootInstance(consumer), slot: 0 })
+    const output = sourceOf(imageInput(consumer))
 
-    expect(output?.instance.node).toBe(filter)
-    expect(output && portValue(output)).toEqual({
+    expect(output?.node).toBe(filter)
+    expect(output && outputPreview(output)).toEqual({
       kind: 'filter',
       filter: 'invert',
       params: {},

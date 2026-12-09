@@ -70,13 +70,13 @@ interface UseImageCropOptions {
   onEditEnd?: () => void
 }
 
-function imageInputSlot(node: LGraphNode): number {
-  if (node.isSubgraphNode()) return 0
-
-  const slot = node.inputs.findIndex((input) =>
-    LiteGraph.isValidConnection('IMAGE', input.type)
-  )
-  return slot === -1 ? 0 : slot
+function imageInputName(node: LGraphNode): string | undefined {
+  const image = node.isSubgraphNode()
+    ? undefined
+    : node.inputs.find((input) =>
+        LiteGraph.isValidConnection('IMAGE', input.type)
+      )
+  return (image ?? node.inputs.at(0))?.name
 }
 
 export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
@@ -201,10 +201,9 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     const cropNode = node.value
     if (!cropNode) return null
 
-    return (
-      widgetInputImageUrls(cropNode, imageInputSlot(cropNode), nodeId)?.[0] ??
-      null
-    )
+    const inputName = imageInputName(cropNode)
+    if (inputName === undefined) return null
+    return widgetInputImageUrls(cropNode, inputName, nodeId)?.[0] ?? null
   })
 
   watch(

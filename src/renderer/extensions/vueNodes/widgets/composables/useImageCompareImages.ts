@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
-import { widgetInputImageUrls } from '@/composables/widgetInputSource'
+import { widgetInputPreview } from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
@@ -28,10 +28,8 @@ export function useImageCompareImages(
     const target = node.value
     if (!target) return NO_IMAGES
 
-    const slot = target.inputs.findIndex((input) => input.name === inputName)
-    if (slot < 0) return NO_IMAGES
-
-    return widgetInputImageUrls(target, slot, renderedNodeId) ?? NO_IMAGES
+    const preview = widgetInputPreview(target, inputName, renderedNodeId)
+    return preview?.kind === 'image' ? preview.urls : NO_IMAGES
   }
 
   function savedImages(outputKey: string): readonly string[] {

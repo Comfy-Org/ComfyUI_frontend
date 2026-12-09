@@ -40,11 +40,7 @@ export function useBoundingBoxesSources(
     const target = node.value
     if (!target || !backgroundConnected.value) return undefined
 
-    return resolveWidgetInputSource(
-      target,
-      target.findInputSlot(BACKGROUND_INPUT),
-      renderedNodeId
-    )
+    return resolveWidgetInputSource(target, BACKGROUND_INPUT, renderedNodeId)
   })
 
   const savedBackground = computed(() => {
@@ -70,7 +66,7 @@ export function useBoundingBoxesSources(
 
     const upstream = widgetInputImageUrls(
       target,
-      target.findInputSlot(BACKGROUND_INPUT),
+      BACKGROUND_INPUT,
       renderedNodeId
     )?.[0]
     if (upstream) return upstream

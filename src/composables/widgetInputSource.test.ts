@@ -65,14 +65,16 @@ describe('resolveWidgetInputSource', () => {
   it('follows the input out through the subgraph node the widget is promoted to', () => {
     const { host, source, consumer } = hostedConsumer()
 
-    expect(resolveWidgetInputSource(consumer, 0, host.id)).toBe(source)
+    expect(resolveWidgetInputSource(consumer, 'image', host.id)).toBe(source)
   })
 
   it('follows the input out through the only instance of the opened subgraph', () => {
     const { subgraph, source, consumer } = hostedConsumer()
     useCanvasStore().currentGraph = subgraph
 
-    expect(resolveWidgetInputSource(consumer, 0, consumer.id)).toBe(source)
+    expect(resolveWidgetInputSource(consumer, 'image', consumer.id)).toBe(
+      source
+    )
   })
 
   it('stops at the subgraph boundary when the opened subgraph has several instances', () => {
@@ -80,7 +82,9 @@ describe('resolveWidgetInputSource', () => {
     app.rootGraph.add(createTestSubgraphNode(subgraph))
     useCanvasStore().currentGraph = subgraph
 
-    expect(resolveWidgetInputSource(consumer, 0, consumer.id)).toBeUndefined()
+    expect(
+      resolveWidgetInputSource(consumer, 'image', consumer.id)
+    ).toBeUndefined()
   })
 
   it('follows the input out through the instance the subgraph was opened from', async () => {
@@ -102,7 +106,7 @@ describe('resolveWidgetInputSource', () => {
 
     canvas.openSubgraph(subgraph, opened.host)
 
-    expect(resolveWidgetInputSource(consumer, 0, consumer.id)).toBe(
+    expect(resolveWidgetInputSource(consumer, 'image', consumer.id)).toBe(
       opened.source
     )
   })
@@ -116,7 +120,9 @@ describe('resolveWidgetInputSource', () => {
     app.rootGraph.add(consumer)
     source.connect(0, consumer, 0)
 
-    expect(resolveWidgetInputSource(consumer, 0, consumer.id)).toBe(source)
+    expect(resolveWidgetInputSource(consumer, 'image', consumer.id)).toBe(
+      source
+    )
   })
 })
 

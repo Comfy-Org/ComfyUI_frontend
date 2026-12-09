@@ -33,24 +33,26 @@ function imageFilter(
   }
 }
 
-const previewFunctions: ReadonlyMap<string, readonly PreviewFunction[]> =
-  new Map([
-    ['ImageInvert', [imageFilter('invert', [])]],
-    ['ImageBlur', [imageFilter('blur', ['blur_radius', 'sigma'])]],
-    [
-      'ImageSharpen',
-      [imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha'])]
-    ],
-    ['ImageQuantize', [imageFilter('quantize', ['colors', 'dither'])]],
-    ['ImageAddNoise', [imageFilter('noise', ['seed', 'strength'])]]
-  ])
+const previewFunctions: ReadonlyMap<
+  string,
+  Readonly<Record<string, PreviewFunction>>
+> = new Map([
+  ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
+  ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }],
+  [
+    'ImageSharpen',
+    { IMAGE: imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha']) }
+  ],
+  ['ImageQuantize', { IMAGE: imageFilter('quantize', ['colors', 'dither']) }],
+  ['ImageAddNoise', { IMAGE: imageFilter('noise', ['seed', 'strength']) }]
+])
 
-/** The registered preview function for a node type's output slot. */
+/** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
   nodeType: string,
-  slot: number
+  outputName: string
 ): PreviewFunction | undefined {
-  return previewFunctions.get(nodeType)?.[slot]
+  return previewFunctions.get(nodeType)?.[outputName]
 }
 
 /** Image URLs that stand in for a preview; a filter shows its unfiltered source. */

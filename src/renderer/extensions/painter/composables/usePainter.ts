@@ -207,8 +207,8 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   const inputImageUrl = computed<string | null>(() => {
     const node = litegraphNode.value
-    if (!node || imageInputSlot.value < 0) return null
-    return widgetInputImageUrls(node, imageInputSlot.value, nodeId)?.[0] ?? null
+    if (!node) return null
+    return widgetInputImageUrls(node, 'image', nodeId)?.[0] ?? null
   })
 
   function activeHardness(): number {
