@@ -29,9 +29,9 @@ import {
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createUuidv4 } from '@/utils/uuid'
 import { agentClientSessionId } from '@/workbench/extensions/agent/agentClientSession'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
   AgentActiveTabData,
   AgentAnswerReceipt,
@@ -110,11 +110,7 @@ type SentAttachment = Pick<
   'ref' | 'name' | 'previewUrl' | 'mediaUrl' | 'mediaKind'
 >
 
-interface SentTag {
-  id: string
-  locatorId?: NodeLocatorId
-  title: string
-}
+type SentTag = Pick<SelectedNode, 'id' | 'locatorId' | 'title'>
 
 function selectionNodeId({ id, locatorId }: SentTag): string {
   return locatorId && parseNodeLocatorId(locatorId)?.subgraphUuid
