@@ -142,22 +142,6 @@ export const activateKjNodesSimulacrum: ExtensionActivate = (ctx) => {
     render: renderSplineWidget
   })
 
-  ctx.present.forAllNodes((node) => {
-    const spline = node.widgets.find((w) => w.type === 'SPLINE_COORDS')
-    if (!spline) return undefined
-    const count = parsePoints(spline.value).length
-    return {
-      badges: [
-        {
-          id: 'spline-pts',
-          text: `${count} pts`,
-          tone: 'info',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   const alignSelected = (
     doc: NonNullable<ReturnType<typeof ctx.documents.active>>,
     selectedNodeIds: readonly (typeof doc extends never ? never : string)[]

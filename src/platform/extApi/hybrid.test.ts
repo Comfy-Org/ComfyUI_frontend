@@ -18,7 +18,6 @@ import {
   SrAliasComponent
 } from './simulacra/hybrid/coreExtensionsHybrid'
 import { activateSmartSwitchHybrid } from './simulacra/hybrid/smartSwitchHybrid'
-import { activateTimingBadgesHybrid } from './simulacra/hybrid/timingAndBadgesHybrid'
 import {
   activateVideoExportHybrid,
   VideoExportEnabled,
@@ -723,18 +722,17 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     const runtime = createExtensionRuntime(state.host)
 
     await runtime.activatePack('video-owner', activateVideoExportHybrid)
-    // Competing pack tries to force loop_count visible while hiding crf; wildcard adds a badge
     await runtime.activatePack('wildcard-pack', (ctx) => {
       ctx.present.forAllNodes(() => ({
-        badges: [{ id: 'wild', text: 'W', slot: 'header' }]
+        slots: { VHS_VIDEO_STREAM: { label: 'wildcard' } }
       }))
     })
     await runtime.activatePack('competing-pack', (ctx) => {
       ctx.present.forNode(VideoExportSpec, () => ({
-        badges: [{ id: 'type', text: 'T', slot: 'header' }],
+        slots: { VHS_VIDEO_STREAM: { label: 'type' } },
         widgets: {
-          loop_count: { state: 'visible' }, // cannot override owner's 'disabled'
-          crf: { state: 'hidden', reason: 'Managed by preset' } // overrides owner's 'visible'
+          loop_count: { state: 'visible' },
+          crf: { state: 'hidden', reason: 'Managed by preset' }
         }
       }))
     })
@@ -745,17 +743,12 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       owningPackId: 'video-owner' as PackId
     })
 
-    // Monotone lattice: hidden > disabled > visible regardless of registration order
     expect(merged.widgets.crf.state).toBe('hidden')
     expect(merged.widgets.loop_count.state).toBe('disabled')
     expect(merged.node.minSize).toEqual([320, 220])
     expect(merged.node.fitHeight).toBe(true)
     expect(merged.slots.VHS_VIDEO_STREAM.color).toBe('#38bdf8')
-
-    // Ben Q9: type-targeted rule runs BEFORE wildcard '*' rule even when registered later
-    expect(merged.badges.map((b) => b.id)).toEqual(['type', 'wild'])
-
-    // Typed component legacy migration + typed setting work with zero casts
+    expect(merged.slots.VHS_VIDEO_STREAM.label).toBe('wildcard')
     expect(doc.getComponent(VideoExportPreset, 'n:video' as NodeId)).toEqual({
       presetId: 'cinema-hq',
       pinned: false
@@ -763,13 +756,17 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(state.host.settings.get(VideoExportEnabled.id)).toBe(true)
   })
 
-  it('Op 5 + Overlap Rule 2: execution hooks expose ephemeral-only present writer & multi-pack badge tray', async () => {
+  it("Op 5 + Overlap Rule 2: execution hooks give each pack an ephemeral present writer, and two packs' previews coexist", async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
-    await runtime.activatePack('pack-a', activateTimingBadgesHybrid)
+    await runtime.activatePack('pack-a', (ctx) => {
+      ctx.queue.onNodeExecuted(({ nodeId, at }, present) => {
+        present.setPreview(nodeId, { text: `${at}ms` })
+      })
+    })
     await runtime.activatePack('pack-b', (ctx) => {
       ctx.queue.onNodeExecuted(({ nodeId }, present) => {
-        present.setBadge(nodeId, 'cache', { text: 'HIT', tone: 'info' })
+        present.setPreview(nodeId, { text: 'HIT' })
       })
     })
 
@@ -782,11 +779,9 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       output: {}
     })
 
-    // Both packs' badges coexist in the tray with zero clobbering
-    const badges = runtime.presentation.getNodeBadges(state.docUid, nodeId)
-    expect(badges.map((b) => `${b.packId}:${b.key}=${b.text}`)).toEqual([
-      'pack-a:timing=142ms',
-      'pack-b:cache=HIT'
+    expect(runtime.presentation.getNodePreviews(state.docUid, nodeId)).toEqual([
+      { kind: 'text', lines: ['1142ms'] },
+      { kind: 'text', lines: ['HIT'] }
     ])
   })
 

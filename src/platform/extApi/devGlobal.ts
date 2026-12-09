@@ -9,7 +9,6 @@ import {
   documentUidForGraphId,
   evaluateExtNodePresentationForNode,
   executeExtTextCommand,
-  getExtNodeBadgesForNode,
   getExtNodePreviewsForNode,
   notifyExtExecutionStart,
   queryExtCompletions
@@ -29,7 +28,6 @@ export interface ExtApiDevGlobal {
   getNodeId: (graph: LGraph, node: LGraphNode) => string
   documentUidForGraphId: typeof documentUidForGraphId
   evaluateNodePresentation: typeof evaluateExtNodePresentationForNode
-  getNodeBadges: typeof getExtNodeBadgesForNode
   getNodePreviews: typeof getExtNodePreviewsForNode
   queryCompletions: typeof queryExtCompletions
   executeTextCommand: typeof executeExtTextCommand
@@ -58,7 +56,6 @@ export function installExtApiDevGlobal(): ExtApiDevGlobal {
     getNodeId: (graph, node) => getExtensionNodeId(graph, node),
     documentUidForGraphId,
     evaluateNodePresentation: evaluateExtNodePresentationForNode,
-    getNodeBadges: getExtNodeBadgesForNode,
     getNodePreviews: getExtNodePreviewsForNode,
     queryCompletions: queryExtCompletions,
     executeTextCommand: executeExtTextCommand,

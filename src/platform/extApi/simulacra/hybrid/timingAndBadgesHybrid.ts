@@ -1,21 +1,12 @@
 import type { ExtensionActivate, NodeId } from '@/platform/extApi/types'
 
-/**
- * Proposal H — Op 5 (Execution Timing + Multi-Badge Tray):
- * Uses `onNodeExecuting` / `onNodeExecuted` with compile-time ephemeral `present`
- * writer. Badges are keyed by `(packId, 'timing')` so competing telemetry packs
- * never clobber each other.
- */
+/** Shows each node's execution time as its status, through the ephemeral `present` writer. */
 export const activateTimingBadgesHybrid: ExtensionActivate = (ctx) => {
   const startedAt = new Map<NodeId, number>()
 
   ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {
     startedAt.set(nodeId, at)
-    present.setBadge(nodeId, 'timing', {
-      text: '…',
-      tone: 'active',
-      slot: 'header'
-    })
+    present.setStatus(nodeId, { level: 'info', text: '…' })
   })
 
   ctx.queue.onNodeExecuted(({ nodeId, at, output }, present) => {
@@ -27,10 +18,6 @@ export const activateTimingBadgesHybrid: ExtensionActivate = (ctx) => {
         : start !== undefined && at !== undefined
           ? Math.round(at - start)
           : 0
-    present.setBadge(nodeId, 'timing', {
-      text: `${ms}ms`,
-      tone: 'ok',
-      slot: 'header'
-    })
+    present.setStatus(nodeId, { level: 'info', text: `${ms}ms` })
   })
 }

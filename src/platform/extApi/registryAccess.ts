@@ -21,7 +21,6 @@ import type {
   MenuContext,
   MenuTarget,
   MergedNodePresentation,
-  NodeBadgeSpec,
   NodeId,
   PackId,
   TextCommandEdit,
@@ -36,7 +35,7 @@ let detachPresentation: (() => void) | undefined
 /** Reactive version counter incremented when extension providers change. */
 export const extRegistryVersion = ref(0)
 
-/** Reactive version counter incremented when declarative presentation or badge tray changes. */
+/** Reactive version counter incremented when declarative or ephemeral presentation changes. */
 export const extPresentationVersion = ref(0)
 
 /** Computes the canonical `DocumentUid` for a root graph ID. */
@@ -137,25 +136,6 @@ export function evaluateExtNodePresentationForNode(
   const record = doc.getNode(extNodeId)
   if (!record) return undefined
   return activeRuntime.presentation.evaluateNode(record, { owningPackId })
-}
-
-export function getExtNodeBadgesForNode(
-  graph: LGraph,
-  node: LGraphNode
-): readonly (NodeBadgeSpec & { readonly packId: PackId })[] {
-  void extPresentationVersion.value
-  if (!activeRuntime) return []
-  const extNodeId = peekExtensionNodeId(graph, node)
-  if (!extNodeId) return []
-  const docUid = documentUidForGraphId(graph.rootGraph.id)
-  const trayBadges = activeRuntime.presentation.getNodeBadges(docUid, extNodeId)
-  const doc = activeRuntime.getActiveDocumentReader()
-  const record = doc?.getNode(extNodeId)
-  const ruleBadges = record
-    ? activeRuntime.presentation.evaluateNode(record).badges
-    : []
-  if (trayBadges.length === 0 && ruleBadges.length === 0) return []
-  return [...ruleBadges, ...trayBadges]
 }
 
 export function dispatchExtNodeDoubleClick(

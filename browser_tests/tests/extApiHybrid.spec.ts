@@ -84,19 +84,13 @@ test.describe(
       const teardownState = await page.evaluate(() => {
         const win = window as WindowWithExtApiGlobals
         const extApi = win.__comfyExtApi!
-        const graph = window.app!.rootGraph
-        const totalBadges = graph.nodes.reduce(
-          (sum, node) => sum + extApi.getNodeBadges(graph, node).length,
-          0
-        )
         return {
           activePacks: extApi.activePacks().length,
           widgetTypes: extApi.runtime.registries.listWidgetTypes().length,
           hasCompletions: extApi.runtime.registries.hasCompletionProviders(),
           hasAssetMeta: extApi.runtime.registries.hasAssetMetadataProviders(),
           hasConnectionRules: extApi.runtime.registries.hasConnectionRules(),
-          hasTransforms: extApi.runtime.promptPipeline.hasTransforms(),
-          totalBadges
+          hasTransforms: extApi.runtime.promptPipeline.hasTransforms()
         }
       })
 
@@ -106,107 +100,8 @@ test.describe(
         hasCompletions: false,
         hasAssetMeta: false,
         hasConnectionRules: false,
-        hasTransforms: false,
-        totalBadges: 0
+        hasTransforms: false
       })
-      expect(pageErrors).toEqual([])
-    })
-
-    test('coexists Easy-Use/Timing badges with rgthree badges without dirtying workflow undo state', async ({
-      comfyPage,
-      page
-    }) => {
-      const pageErrors: string[] = []
-      page.on('pageerror', (error) => {
-        pageErrors.push(error.message)
-      })
-
-      const setupResult = await page.evaluate(async () => {
-        const win = window as WindowWithExtApiGlobals
-        const simulacra = win.__comfyExtApiSimulacra!
-        const graph = window.app!.rootGraph
-        const NodeCtor = window.LGraphNode!
-
-        const node = new NodeCtor('Coexistence Sampler')
-        node.type = 'KSampler'
-        node.comfyClass = 'KSampler'
-        node.mode = 4 // BYPASS so rgthree emits its RG3 Bypass badge
-        graph.add(node)
-
-        await simulacra.enable('simulacra/easy-use')
-        await simulacra.enable('simulacra/rgthree')
-        await simulacra.enable('simulacra/hybrid-timing-badges')
-
-        return {
-          nodeId: String(node.id)
-        }
-      })
-
-      const undoBefore = await comfyPage.workflow.getUndoQueueSize()
-      const changeCountBefore = await comfyPage.workflow.getChangeCount()
-
-      const badgeSnapshots = await page.evaluate(({ nodeId }) => {
-        const win = window as WindowWithExtApiGlobals
-        const extApi = win.__comfyExtApi!
-        const app = window.app!
-        const graph = app.rootGraph
-        const node = graph.nodes.find((n) => String(n.id) === nodeId)!
-
-        const readBadges = () =>
-          extApi.getNodeBadges(graph, node).map((badge) => ({
-            packId: badge.packId,
-            text: badge.text,
-            tone: badge.tone
-          }))
-
-        extApi.notifyExecutionStart(graph.id, 'prompt-e2e-coexist')
-        app.api.dispatchCustomEvent('executing', nodeId)
-        const whileExecuting = readBadges()
-
-        app.api.dispatchCustomEvent('executed', {
-          node: nodeId,
-          display_node: nodeId,
-          output: { duration_ms: 245 },
-          prompt_id: 'prompt-e2e-coexist'
-        })
-        const afterExecuted = readBadges()
-
-        return { whileExecuting, afterExecuted }
-      }, setupResult)
-
-      const undoAfter = await comfyPage.workflow.getUndoQueueSize()
-      const changeCountAfter = await comfyPage.workflow.getChangeCount()
-
-      expect(badgeSnapshots.whileExecuting).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            packId: 'simulacra/rgthree',
-            text: 'RG3 Bypass'
-          }),
-          expect.objectContaining({
-            packId: 'simulacra/hybrid-timing-badges',
-            text: '…'
-          })
-        ])
-      )
-
-      expect(badgeSnapshots.afterExecuted).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            packId: 'simulacra/rgthree',
-            text: 'RG3 Bypass',
-            tone: 'warn'
-          }),
-          expect.objectContaining({
-            packId: 'simulacra/hybrid-timing-badges',
-            text: '245ms',
-            tone: 'ok'
-          })
-        ])
-      )
-
-      expect(undoAfter).toBe(undoBefore)
-      expect(changeCountAfter).toBe(changeCountBefore)
       expect(pageErrors).toEqual([])
     })
 
@@ -477,7 +372,6 @@ test.describe(
         const loopNode = new NodeCtor('Self Loop Target')
         loopNode.type = 'KSampler'
         loopNode.comfyClass = 'KSampler'
-        loopNode.mode = 4 // BYPASS to create a badge we verify clears on teardown
         loopNode.addInput('latent_in', 'LATENT')
         loopNode.addOutput('latent_out', 'LATENT')
         graph.add(loopNode)
@@ -492,33 +386,22 @@ test.describe(
         )
         const linksAfter = graph.links.size
 
-        const badgesBeforeDisable = extApi.getNodeBadges(graph, loopNode).length
-
         simulacra.disableAll()
-
-        const residualBadges = graph.nodes.reduce(
-          (sum, node) => sum + extApi.getNodeBadges(graph, node).length,
-          0
-        )
 
         return {
           selfLoopLinkIsNull: selfLoopLink === null,
           linksUnchanged: linksBefore === linksAfter,
-          badgesBeforeDisable,
           remainingPacks: extApi.activePacks().length,
           hasConnectionRulesAfter:
-            extApi.runtime.registries.hasConnectionRules(),
-          residualBadges
+            extApi.runtime.registries.hasConnectionRules()
         }
       })
 
       expect(vetoAndTeardown).toEqual({
         selfLoopLinkIsNull: true,
         linksUnchanged: true,
-        badgesBeforeDisable: 1,
         remainingPacks: 0,
-        hasConnectionRulesAfter: false,
-        residualBadges: 0
+        hasConnectionRulesAfter: false
       })
       expect(pageErrors).toEqual([])
     })

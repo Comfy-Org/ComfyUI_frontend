@@ -537,7 +537,7 @@ export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
     render: createPresetWidgetRenderer(ctx, presets)
   })
 
-  ctx.queue.onNodeExecuted((event, present) => {
+  ctx.queue.onNodeExecuted((event) => {
     const incoming = extractOutputImages(event.output, event.nodeId, (route) =>
       ctx.backend.assetUrl(route)
     )
@@ -547,11 +547,6 @@ export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
     if (feedItems.length > limit) {
       feedItems.length = limit
     }
-    present.setBadge(event.nodeId, 'image-feed', {
-      text: `+${incoming.length} img`,
-      tone: 'ok',
-      slot: 'header'
-    })
     for (const listener of feedListeners) listener()
   })
 

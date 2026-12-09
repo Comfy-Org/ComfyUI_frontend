@@ -127,7 +127,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     harness.dispose()
   })
 
-  it('P1-3a: QueueService.onExecutionStart clears stale ephemeral badges and passes docUid/promptId', async () => {
+  it('P1-3a: QueueService.onExecutionStart clears a stale ephemeral preview and passes docUid/promptId', async () => {
     const harness = createTestExtApiHost({
       nodes: [{ id: 'n:sampler', type: 'KSampler' }]
     })
@@ -137,28 +137,24 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     await harness.activatePack('easy-use-timing', (ctx) => {
       ctx.queue.onExecutionStart((event, present) => {
         seenStarts.push({ docUid: event.docUid, promptId: event.promptId })
-        present.setBadge(nodeId, 'timing', null)
+        present.setPreview(nodeId, null)
       })
       ctx.queue.onNodeExecuted((event, present) => {
-        present.setBadge(event.nodeId, 'timing', {
-          text: '142ms',
-          tone: 'ok',
-          slot: 'header'
-        })
+        present.setPreview(event.nodeId, { text: '142ms' })
       })
     })
 
     harness.emitNodeExecuted(nodeId, {})
     expect(
-      harness.runtime.presentation.getNodeBadges(harness.doc.uid, nodeId)
-    ).toHaveLength(1)
+      harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
+    ).toEqual([{ kind: 'text', lines: ['142ms'] }])
 
     harness.emitExecutionStart('prompt-42')
     expect(seenStarts).toEqual([
       { docUid: harness.doc.uid, promptId: 'prompt-42' }
     ])
     expect(
-      harness.runtime.presentation.getNodeBadges(harness.doc.uid, nodeId)
+      harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
     ).toEqual([])
     harness.dispose()
   })
@@ -235,41 +231,30 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       ctx.settings.onChange(SHOW_TIMING_SETTING, (enabled) => {
         const doc = ctx.documents.active()
         const writer = doc && ctx.present.getEphemeralWriter(doc.info.uid)
-        writer?.setBadge(
-          nodeId,
-          'setting-badge',
-          enabled ? { text: 'ON', tone: 'ok' } : null
-        )
+        writer?.setPreview(nodeId, enabled ? { text: 'ON' } : null)
       })
 
       ctx.menus.addAction({
-        id: 'pulse-menu-badge',
+        id: 'pulse-menu-preview',
         target: 'node',
-        label: 'Pulse Ephemeral Badge',
+        label: 'Pulse Ephemeral Preview',
         run(menuCtx) {
           if (!menuCtx.nodeId) return
-          menuCtx.ephemeral?.setBadge(menuCtx.nodeId, 'menu-badge', {
-            text: 'From Menu',
-            tone: 'info'
-          })
+          menuCtx.ephemeral?.setPreview(menuCtx.nodeId, { text: 'From Menu' })
         }
       })
     })
 
-    // 1. settings.onChange uses ctx.present.getEphemeralWriter(docUid) with no pack-local cache
     await harness.setSetting(SHOW_TIMING_SETTING.id, true)
     expect(
-      harness.runtime.presentation
-        .getNodeBadges(harness.doc.uid, nodeId)
-        .map((b) => `${b.key}:${b.text}`)
-    ).toEqual(['setting-badge:ON'])
+      harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
+    ).toEqual([{ kind: 'text', lines: ['ON'] }])
 
     await harness.setSetting(SHOW_TIMING_SETTING.id, false)
     expect(
-      harness.runtime.presentation.getNodeBadges(harness.doc.uid, nodeId)
+      harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
     ).toEqual([])
 
-    // 2. MenuContext receives pack-scoped ephemeral writer
     const doc = harness.runtime.getActiveDocumentReader()
     assert.exists(doc)
     const actions = harness.runtime.registries.collectMenuActions(
@@ -279,12 +264,9 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     )
     await actions[0]?.run?.()
     expect(
-      harness.runtime.presentation
-        .getNodeBadges(harness.doc.uid, nodeId)
-        .map((b) => `${b.packId}:${b.key}=${b.text}`)
-    ).toEqual(['ephemeral-pack:menu-badge=From Menu'])
+      harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
+    ).toEqual([{ kind: 'text', lines: ['From Menu'] }])
 
-    // 3. WidgetBinding exposes pack-scoped ephemeral writer
     const binding = harness.createWidgetBinding(nodeId, 'seed', {
       packId: 'ephemeral-pack' as PackId
     })
@@ -293,6 +275,10 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
     ).toEqual([{ kind: 'text', lines: ['Widget preview'] }])
 
+    harness.runtime.deactivatePack('ephemeral-pack')
+    expect(
+      harness.runtime.presentation.getNodePreviews(harness.doc.uid, nodeId)
+    ).toEqual([])
     harness.dispose()
   })
 

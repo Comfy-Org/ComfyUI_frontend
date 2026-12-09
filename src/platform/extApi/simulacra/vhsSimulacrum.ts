@@ -174,10 +174,9 @@ export const activateVhsSimulacrum: ExtensionActivate = (ctx) => {
   ctx.queue.onNodeExecuted((event, present) => {
     const gifs = event.output.gifs
     if (!Array.isArray(gifs) || gifs.length === 0) return
-    present.setBadge(event.nodeId, 'vhs-output', {
-      text: `${gifs.length} clip${gifs.length === 1 ? '' : 's'}`,
-      tone: 'ok',
-      slot: 'header'
+    present.setStatus(event.nodeId, {
+      level: 'info',
+      text: `${gifs.length} clip${gifs.length === 1 ? '' : 's'}`
     })
   })
 

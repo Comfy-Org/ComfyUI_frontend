@@ -465,10 +465,5 @@ export const activateEfficiencyNodesSimulacrum: ExtensionActivate = (ctx) => {
       level: 'info',
       text: readout
     })
-    present.setBadge(event.nodeId, 'xy-readout', {
-      text: readout.slice(0, 24),
-      tone: 'info',
-      slot: 'header'
-    })
   })
 }

@@ -266,21 +266,10 @@ export const activateLoraManagerSimulacrum: ExtensionActivate = (ctx) => {
   ctx.present.forAllNodes((node) => {
     const stackWidget = node.widgets.find((w) => w.type === 'LORA_STACK')
     if (!stackWidget) return undefined
-    const activeCount = readStack(stackWidget.value).filter(
-      (entry) => entry.enabled
-    ).length
     return {
       slots: {
         lora_stack: { color: '#a855f7', shape: 'box' }
-      },
-      badges: [
-        {
-          id: 'active-loras',
-          text: `${activeCount} LoRA${activeCount === 1 ? '' : 's'}`,
-          tone: activeCount > 0 ? 'info' : 'neutral',
-          slot: 'header'
-        }
-      ]
+      }
     }
   })
 

@@ -19,7 +19,6 @@ import {
   extRegistryVersion,
   getExtCustomTypeColor,
   getExtEphemeralWriter,
-  getExtNodeBadgesForNode,
   getExtNodePreviewsForNode,
   getExtWidgetType,
   handleExtNodeDrop,
@@ -351,8 +350,7 @@ describe('extApi UI consumer wiring', () => {
             n.widgets.format === 'gif'
               ? { state: 'hidden' }
               : { state: 'visible' }
-        },
-        badges: [{ id: 'codec', text: 'GIF', tone: 'info' }]
+        }
       }))
       ctx.editors.registerTextCommand({
         id: 'a:up',
@@ -373,7 +371,6 @@ describe('extApi UI consumer wiring', () => {
     })
     expect(packA.ok).toBe(true)
 
-    // Second pack adds an ephemeral timing badge to the same node without clobbering packA
     const writer = runtime.presentation.createEphemeralWriter(
       'hybrid-b' as PackId,
       documentUidForGraphId(graph.id),
@@ -384,14 +381,15 @@ describe('extApi UI consumer wiring', () => {
         onAuditedEdit: () => {}
       }
     )
-    writer.setBadge(extNodeId, 'timing', { text: '84ms', tone: 'ok' })
+    writer.setPreview(extNodeId, { text: '84ms' })
 
     expect(extPresentationVersion.value).toBeGreaterThan(initialPresVersion)
     const pres = evaluateExtNodePresentationForNode(graph, node)
     expect(pres?.widgets.crf.state).toBe('hidden')
 
-    const trayBadges = getExtNodeBadgesForNode(graph, node)
-    expect(trayBadges.map((b) => b.text)).toEqual(['GIF', '84ms'])
+    expect(getExtNodePreviewsForNode(graph, node)).toEqual([
+      { kind: 'text', lines: ['84ms'] }
+    ])
 
     expect(
       executeExtTextCommand(

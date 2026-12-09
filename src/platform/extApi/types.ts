@@ -531,7 +531,7 @@ export interface WidgetBinding {
   readonly name: string
   readonly options: Readonly<Record<string, JsonValue>>
   readonly theme: ThemeTokens
-  /** Pack-scoped ephemeral presentation writer for updating badges/previews without caching. */
+  /** Pack-scoped ephemeral presentation writer for updating previews without caching. */
   readonly ephemeral?: EphemeralPresentWriter
   getValue(): JsonValue | undefined
   getSiblingValue?(widgetName: string): JsonValue | undefined
@@ -665,7 +665,7 @@ export interface MenuContext {
   readonly nodeId?: NodeId
   readonly selectedNodeIds: readonly NodeId[]
   readonly groupId?: string
-  /** Pack-scoped ephemeral presentation writer for updating badges/previews from menu actions. */
+  /** Pack-scoped ephemeral presentation writer for updating previews from menu actions. */
   readonly ephemeral?: EphemeralPresentWriter
 }
 
@@ -1125,19 +1125,10 @@ export interface SlotDecoration {
   readonly label?: string
 }
 
-export interface NodeBadgeSpec {
-  readonly id: string
-  readonly text: string
-  readonly tone?: 'neutral' | 'info' | 'active' | 'ok' | 'warn' | 'error'
-  readonly slot?: 'header' | 'footer' | 'corner'
-  readonly tooltip?: string
-}
-
 export interface NodePresentationResult<WidgetNames extends string = string> {
   readonly widgets?: WidgetDirectiveMap<WidgetNames>
   readonly node?: NodeSizeConstraints
   readonly slots?: Readonly<Record<string, SlotDecoration>>
-  readonly badges?: readonly NodeBadgeSpec[]
 }
 
 export interface AppChromeEnv {
@@ -1192,11 +1183,6 @@ export interface AuditedEditRequest {
  * edits go only through the audited `requestEdit()` escape hatch.
  */
 export interface EphemeralPresentWriter {
-  setBadge(
-    nodeId: NodeId,
-    badgeKey: string,
-    badge: Omit<NodeBadgeSpec, 'id'> | null
-  ): void
   setStatus(nodeId: NodeId, status: NodeStatusOverlay | null): void
   setProgress(nodeId: NodeId, fraction: number | null): void
   setPreview(nodeId: NodeId, preview: EphemeralPreviewInput): void
@@ -1251,12 +1237,6 @@ export interface MergedNodePresentation {
   readonly widgets: Readonly<Record<string, WidgetStateDirective>>
   readonly node: NodeSizeConstraints
   readonly slots: Readonly<Record<string, SlotDecoration>>
-  readonly badges: readonly (NodeBadgeSpec & { readonly packId: PackId })[]
-}
-
-export interface TrayBadgeEntry extends NodeBadgeSpec {
-  readonly packId: PackId
-  readonly key: string
 }
 
 /**

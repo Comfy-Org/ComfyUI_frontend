@@ -485,11 +485,7 @@ function setupExecutionTimingOverlays(ctx: ComfyExtensionContext): void {
 
   ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {
     startedAtByNode.set(nodeId, at)
-    present.setBadge(nodeId, 'exec-time', {
-      text: '…',
-      tone: 'active',
-      slot: 'header'
-    })
+    present.setStatus(nodeId, { level: 'info', text: '…' })
   })
 
   ctx.queue.onNodeExecuted(({ docUid, nodeId, at, output }, present) => {
@@ -512,11 +508,6 @@ function setupExecutionTimingOverlays(ctx: ComfyExtensionContext): void {
     present.setStatus(nodeId, {
       level: isSlow ? 'warning' : 'info',
       text: formatted
-    })
-    present.setBadge(nodeId, 'exec-time', {
-      text: formatted,
-      tone: isSlow ? 'warn' : 'ok',
-      slot: 'header'
     })
   })
 

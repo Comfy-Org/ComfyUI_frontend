@@ -242,22 +242,6 @@ export const activateUseEverywhereSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
-  ctx.present.forAllNodes((node) => {
-    const doc = ctx.documents.active()
-    const rule = doc?.getComponent(broadcastRule, node.id)
-    if (!rule?.enabled) return undefined
-    return {
-      badges: [
-        {
-          id: 'ue-scope',
-          text: `UE: ${rule.titlePattern}`,
-          tone: 'info',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   ctx.menus.addAction({
     id: 'ue-materialize-links',
     target: 'node',

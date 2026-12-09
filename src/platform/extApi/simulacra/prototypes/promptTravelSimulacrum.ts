@@ -364,24 +364,6 @@ export const activatePromptTravelSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
-  ctx.present.forAllNodes((node) => {
-    const scheduleWidget = node.widgets.find(
-      (w) => w.type === 'FIZZ_PROMPT_SCHEDULE'
-    )
-    if (!scheduleWidget) return undefined
-    const rows = parseSchedule(scheduleWidget.value)
-    return {
-      badges: [
-        {
-          id: 'keyframe-count',
-          text: `${rows.length} KF`,
-          tone: 'info',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   ctx.queue.registerPromptTransform({
     id: 'fizz-schedule-serialize',
     stage: 'template',

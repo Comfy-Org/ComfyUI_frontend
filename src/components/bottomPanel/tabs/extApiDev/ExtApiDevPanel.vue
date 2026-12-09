@@ -20,13 +20,11 @@ import type {
   CompletionItem,
   DocumentUid,
   NodeId,
-  NodeOverlayService,
-  PackId
+  NodeOverlayService
 } from '@/platform/extApi/types'
 
 import ExtApiDevWidgetPreview from './ExtApiDevWidgetPreview.vue'
 
-// Script-side strings: dev-only panel kept out of src/locales.
 const S = {
   heading: 'Extension API Simulacra Lab',
   subheading:
@@ -42,7 +40,6 @@ const S = {
   probeCompletions: 'Probe <lora: completions',
   probeMetadata: 'Probe LoRA metadata',
   probeTextCmd: 'Probe Ctrl+ArrowUp',
-  probeBadgeTray: 'Pulse multi-badge tray',
   probeEdit: 'Run doc.edit() on selected',
   probeOverlay: 'Pulse overlay on selected node',
   clearOverlay: 'Clear selected overlay',
@@ -206,54 +203,16 @@ function runTextCommandProbe(): void {
     : 'Activate "Core Extensions Bundle (Hybrid H)" to test Ctrl+ArrowUp.'
 }
 
-function pulseBadgeTrayProbe(): void {
-  const target = selectedNodeTarget()
-  if (!target) {
-    probeSummary.value = S.noSelection
-    return
-  }
-  const runtime = getSharedExtensionRuntime()
-  const makeWriter = (packId: string) =>
-    runtime.presentation.createEphemeralWriter(
-      packId as PackId,
-      target.docUid,
-      {
-        setStatus: () => {},
-        setProgress: () => {},
-        setEphemeralComponent: () => false,
-        onAuditedEdit: () => {}
-      }
-    )
-  makeWriter('simulacra/timing').setBadge(target.nodeId, 'timing', {
-    text: '142ms',
-    tone: 'ok',
-    slot: 'header'
-  })
-  makeWriter('simulacra/cache').setBadge(target.nodeId, 'cache', {
-    text: 'HIT',
-    tone: 'info',
-    slot: 'header'
-  })
-  const badges = runtime.presentation.getNodeBadges(
-    target.docUid,
-    target.nodeId
-  )
-  probeSummary.value = JSON.stringify(badges, null, 2)
-}
-
 async function clearSelectedOverlay(): Promise<void> {
   const target = selectedNodeTarget()
   if (!target) {
     probeSummary.value = S.noSelection
     return
   }
-  const runtime = getSharedExtensionRuntime()
-  runtime.presentation.clearPackEphemeral('simulacra/timing' as PackId)
-  runtime.presentation.clearPackEphemeral('simulacra/cache' as PackId)
   const overlays = await getDevOverlayService()
   overlays.setStatus(target.docUid, target.nodeId, null)
   overlays.setProgress(target.docUid, target.nodeId, null)
-  probeSummary.value = `Cleared overlay & badge tray on node ${target.nodeId}`
+  probeSummary.value = `Cleared overlay on node ${target.nodeId}`
 }
 
 function categoryVariant(id: CategoryFilter): 'primary' | 'secondary' {
@@ -411,9 +370,6 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
             </Button>
             <Button size="sm" variant="secondary" @click="runTextCommandProbe">
               {{ S.probeTextCmd }}
-            </Button>
-            <Button size="sm" variant="secondary" @click="pulseBadgeTrayProbe">
-              {{ S.probeBadgeTray }}
             </Button>
             <Button size="sm" variant="secondary" @click="runFluentEditProbe">
               {{ S.probeEdit }}

@@ -473,24 +473,6 @@ export const activateLayerStyleSimulacrum: ExtensionActivate = (ctx) => {
     return serializeColorGrade(readColorGrade(value))
   })
 
-  ctx.present.forAllNodes((node) => {
-    const gradeWidget = node.widgets.find(
-      (w) => w.type === 'LAYERSTYLE_COLOR_GRADE'
-    )
-    if (!gradeWidget) return undefined
-    const grade = readColorGrade(gradeWidget.value)
-    return {
-      badges: [
-        {
-          id: 'grade-summary',
-          text: `EV ${grade.exposure >= 0 ? '+' : ''}${grade.exposure.toFixed(1)}`,
-          tone: 'info',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   ctx.documents.registerImporter({
     id: 'layerstyle-a1111-params',
     extensions: ['.a1111.txt', '.txt'],

@@ -33,20 +33,6 @@ const RGTHREE_NODE_META = defineComponent('rgthree.nodeMeta', {
 export const activateRgthreeSimulacrum: ExtensionActivate = (ctx) => {
   ctx.components.register(RGTHREE_NODE_META)
 
-  ctx.present.forAllNodes((node) => {
-    if (node.mode !== 'bypass') return undefined
-    return {
-      badges: [
-        {
-          id: 'fast-bypass',
-          text: 'RG3 Bypass',
-          tone: 'warn',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   ctx.menus.addAction({
     id: 'rgthree-queue-selected',
     target: 'node',

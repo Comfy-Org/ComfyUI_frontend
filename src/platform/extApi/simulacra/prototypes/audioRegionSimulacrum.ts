@@ -404,22 +404,6 @@ export const activateAudioRegionSimulacrum: ExtensionActivate = (ctx) => {
     render: renderAudioRegionWidget
   })
 
-  ctx.present.forAllNodes((node) => {
-    const trimWidget = node.widgets.find((w) => w.type === 'AUDIO_REGION_TRIM')
-    if (!trimWidget) return undefined
-    const region = readAudioRegion(trimWidget.value)
-    return {
-      badges: [
-        {
-          id: 'audio-span',
-          text: `${region.startSec.toFixed(1)}–${region.endSec.toFixed(1)}s`,
-          tone: 'info',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   ctx.rules.registerNodeDropHandler({
     nodeTypes: [],
     canDrop: isAudioFile,

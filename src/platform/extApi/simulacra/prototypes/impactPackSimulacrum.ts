@@ -390,11 +390,6 @@ export const activateImpactPackSimulacrum: ExtensionActivate = (ctx) => {
       level: count > 0 ? 'info' : 'warning',
       text: label
     })
-    present.setBadge(event.nodeId, 'segs-count', {
-      text: `${count} SEGS`,
-      tone: count > 0 ? 'ok' : 'warn',
-      slot: 'header'
-    })
   })
 
   ctx.backend.on('impact-detector-progress', (payload) => {

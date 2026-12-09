@@ -11,7 +11,6 @@ import type {
   EphemeralPreviewItem,
   JsonValue,
   MergedNodePresentation,
-  NodeBadgeSpec,
   NodeId,
   NodePresentationResult,
   NodeRecord,
@@ -21,7 +20,6 @@ import type {
   PackId,
   PresentService,
   SlotDecoration,
-  TrayBadgeEntry,
   TypedNodeView,
   Unsubscribe,
   WidgetDirectiveMap,
@@ -73,10 +71,9 @@ function isNodePresentationResult(
 ): value is NodePresentationResult {
   const keys = Object.keys(value)
   if (keys.length === 0) return true
-  const structuralKeys = new Set(['widgets', 'node', 'slots', 'badges'])
+  const structuralKeys = new Set(['widgets', 'node', 'slots'])
   if (keys.every((k) => structuralKeys.has(k))) {
     const candidate = value as Record<string, unknown>
-    // Distinguish a widget literally named "node" ({ state: 'hidden' }) from a result bag.
     const looksLikeDirective = (v: unknown) =>
       typeof v === 'object' &&
       v !== null &&
@@ -212,7 +209,6 @@ export interface PresentationRegistry {
       AppChromePresentation['actionBarButtons']
     >[number] & { readonly packId: PackId })[]
   }
-  getNodeBadges(docUid: DocumentUid, nodeId: NodeId): readonly TrayBadgeEntry[]
   getNodePreviews(
     docUid: DocumentUid,
     nodeId: NodeId
@@ -309,11 +305,9 @@ function applyNodeConstraints(
 
 function mergePresentationInto(
   res: NodePresentationResult,
-  packId: PackId,
   widgets: Record<string, WidgetStateDirective>,
   constraints: MutableConstraints,
-  slots: Record<string, SlotDecoration>,
-  badges: (NodeBadgeSpec & { readonly packId: PackId })[]
+  slots: Record<string, SlotDecoration>
 ): void {
   for (const [widgetName, directive] of Object.entries(res.widgets ?? {})) {
     if (directive) {
@@ -323,9 +317,6 @@ function mergePresentationInto(
   if (res.node) applyNodeConstraints(constraints, res.node)
   for (const [slotKey, decoration] of Object.entries(res.slots ?? {})) {
     slots[slotKey] = { ...slots[slotKey], ...decoration }
-  }
-  for (const badge of res.badges ?? []) {
-    badges.push({ ...badge, packId })
   }
 }
 
@@ -337,8 +328,6 @@ export function createPresentationRegistry(
   const chromeRules: ChromeRuleEntry[] = []
   const listeners = new Set<() => void>()
 
-  // Pack-keyed multi-badge tray: `${docUid}\0${nodeId}` -> Map<`${packId}\0${key}`, TrayBadgeEntry>
-  const badgeTray = new Map<string, Map<string, TrayBadgeEntry>>()
   const previews = new Map<
     string,
     Map<PackId, readonly EphemeralPreviewItem[]>
@@ -362,10 +351,9 @@ export function createPresentationRegistry(
   }
 
   function clearPackEphemeral(packId: PackId): void {
-    const badgesChanged = removePackFromNestedMap(badgeTray, packId)
     const previewsChanged = removePackFromMap(previews, packId)
     const dataChanged = removePackFromNestedMap(nodeData, packId)
-    if (badgesChanged || previewsChanged || dataChanged) notify()
+    if (previewsChanged || dataChanged) notify()
   }
 
   function createPresentService(
@@ -489,21 +477,11 @@ export function createPresentationRegistry(
       hideOutputImages: undefined
     }
     const slots: Record<string, SlotDecoration> = {}
-    const badges: (NodeBadgeSpec & { readonly packId: PackId })[] = []
 
     for (const rule of matching) {
       try {
         const res = rule.evaluate(node)
-        if (res) {
-          mergePresentationInto(
-            res,
-            rule.packId,
-            widgets,
-            constraints,
-            slots,
-            badges
-          )
-        }
+        if (res) mergePresentationInto(res, widgets, constraints, slots)
       } catch (error) {
         reportFailure(rule.packId, `present.forNode:${rule.targetType}`, error)
       }
@@ -526,8 +504,7 @@ export function createPresentationRegistry(
         fitHeight: constraints.fitHeight,
         hideOutputImages: constraints.hideOutputImages
       },
-      slots,
-      badges
+      slots
     }
   }
 
@@ -579,30 +556,6 @@ export function createPresentationRegistry(
     }
   ): EphemeralPresentWriter {
     return {
-      setBadge(nodeId, badgeKey, badge) {
-        const k = entityKey(docUid, nodeId)
-        const trayKey = `${packId}\0${badgeKey}`
-        if (badge === null) {
-          const map = badgeTray.get(k)
-          if (map?.delete(trayKey)) {
-            if (map.size === 0) badgeTray.delete(k)
-            notify()
-          }
-          return
-        }
-        let map = badgeTray.get(k)
-        if (!map) {
-          map = new Map()
-          badgeTray.set(k, map)
-        }
-        map.set(trayKey, {
-          id: `${packId}:${badgeKey}`,
-          key: badgeKey,
-          packId,
-          ...badge
-        })
-        notify()
-      },
       setStatus(nodeId, status) {
         callbacks.setStatus(nodeId, status)
       },
@@ -680,10 +633,6 @@ export function createPresentationRegistry(
     createEphemeralWriter,
     evaluateNode,
     evaluateAppChrome,
-    getNodeBadges(docUid, nodeId) {
-      const map = badgeTray.get(entityKey(docUid, nodeId))
-      return map ? [...map.values()] : []
-    },
     getNodePreviews(docUid, nodeId) {
       const map = previews.get(entityKey(docUid, nodeId))
       if (!map) return []

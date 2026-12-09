@@ -317,22 +317,6 @@ export const activateSamPointsSimulacrum: ExtensionActivate = (ctx) => {
     render: renderSamPointsWidget
   })
 
-  ctx.present.forAllNodes((node) => {
-    const ptsWidget = node.widgets.find((w) => w.type === 'SAM_POINT_EDITOR')
-    if (!ptsWidget) return undefined
-    const state = parsePointsState(ptsWidget.value)
-    return {
-      badges: [
-        {
-          id: 'sam-counts',
-          text: `+${state.positive.length} / -${state.negative.length}`,
-          tone: 'info',
-          slot: 'header'
-        }
-      ]
-    }
-  })
-
   const openExpandedEditor = (doc: DocumentReader, targetNodeId: NodeId) => {
     const widgetName = resolvePointsWidgetName(doc, targetNodeId)
     const dialogHandle = ctx.ui.openDialog({
