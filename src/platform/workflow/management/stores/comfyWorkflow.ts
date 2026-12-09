@@ -416,6 +416,48 @@ async function loadStoredWorkflowContent(
   }
 }
 
+function applyLoadedDraft(
+  workflow: ComfyWorkflow,
+  runtime: WorkflowRuntime,
+  initialState: ComfyWorkflowJSON,
+  draft: ReturnType<typeof readUsableDraft>
+): void {
+  if (!draft?.state || !draft.content || !workflow.changeTracker) return
+  const state = withTabId(draft.state, initialState)
+  const draftId: unknown = draft.state.id
+  if (state !== draft.state && typeof draftId === 'string') {
+    workflow.legacyId ??= getLegacyWorkflowId(draftId)
+  }
+  workflow.changeTracker.activeState = state
+  workflow.content =
+    state === draft.state ? draft.content : JSON.stringify(state)
+  workflow._isModified = !draftMatchesSavedFile(runtime, initialState, state)
+  runtime.markDraftUsed(runtime.getDraftKey(workflow))
+}
+
+function reconcilePostSaveDraft(
+  workflow: ComfyWorkflow,
+  runtime: WorkflowRuntime,
+  tracker: WorkflowChangeTracker,
+  draftScope: string,
+  preSaveDraftKey: string
+): void {
+  if (draftScope !== runtime.getDraftScope()) return
+  const postSaveDraftKey = runtime.getDraftKey(workflow)
+  if (!workflow.isModified) {
+    runtime.removeDraft(postSaveDraftKey)
+    if (preSaveDraftKey !== postSaveDraftKey) {
+      runtime.removeDraft(preSaveDraftKey)
+    }
+    return
+  }
+  if (!runtime.isDraftPersistenceEnabled()) return
+  const saved = runtime.saveDraft(workflow, tracker.activeState)
+  if (saved && preSaveDraftKey !== postSaveDraftKey) {
+    runtime.removeDraft(preSaveDraftKey)
+  }
+}
+
 export class ComfyWorkflow extends UserFile {
   [ownedGraph]: Raw<LGraph> | null = null
 
@@ -525,17 +567,7 @@ export class ComfyWorkflow extends UserFile {
       )
       if (previousTracker && isCanvasOwner(previousTracker))
         bindCanvasTracker(this.changeTracker)
-      if (draft?.state && draft.content) {
-        const state = withTabId(draft.state, initialState)
-        const draftId: unknown = draft.state.id
-        if (state !== draft.state && typeof draftId === 'string')
-          this.legacyId ??= getLegacyWorkflowId(draftId)
-        this.changeTracker.activeState = state
-        this.content =
-          state === draft.state ? draft.content : JSON.stringify(state)
-        this._isModified = !draftMatchesSavedFile(runtime, initialState, state)
-        runtime.markDraftUsed(runtime.getDraftKey(this))
-      }
+      applyLoadedDraft(this, runtime, initialState, draft)
       return this as this & LoadedComfyWorkflow
     })()
     if (force) return loading
@@ -600,20 +632,7 @@ export class ComfyWorkflow extends UserFile {
     if (isCanvasOwner(tracker)) tracker.captureCanvasState()
     tracker.initialState = savedState
     this.isModified = !runtime.graphEqual(savedState, tracker.activeState)
-    if (draftScope === runtime.getDraftScope()) {
-      const postSaveDraftKey = runtime.getDraftKey(this)
-      if (!this.isModified) {
-        runtime.removeDraft(postSaveDraftKey)
-        if (preSaveDraftKey !== postSaveDraftKey) {
-          runtime.removeDraft(preSaveDraftKey)
-        }
-      } else if (runtime.isDraftPersistenceEnabled()) {
-        const saved = runtime.saveDraft(this, tracker.activeState)
-        if (saved && preSaveDraftKey !== postSaveDraftKey) {
-          runtime.removeDraft(preSaveDraftKey)
-        }
-      }
-    }
+    reconcilePostSaveDraft(this, runtime, tracker, draftScope, preSaveDraftKey)
     return savedFile ?? this
   }
 

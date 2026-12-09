@@ -131,6 +131,24 @@ async function forkIntoTarget(targetId: string): Promise<boolean> {
   return true
 }
 
+function handleCopyError(cause: unknown): void {
+  const refused =
+    cause instanceof WorkspaceApiError &&
+    cause.status !== undefined &&
+    cause.status < 500
+  if (!refused) {
+    reportError(cause, {
+      errorType: 'failure_copying_workflow',
+      surface: 'workspace'
+    })
+  }
+  toast.error(
+    cause instanceof Error && cause.message
+      ? cause.message
+      : t('g.unknownError')
+  )
+}
+
 async function copy() {
   const target = destination.value
   if (!target || copying.value) return
@@ -148,21 +166,7 @@ async function copy() {
     })
     if (!disposed) close()
   } catch (cause) {
-    const refused =
-      cause instanceof WorkspaceApiError &&
-      cause.status !== undefined &&
-      cause.status < 500
-    if (!refused) {
-      reportError(cause, {
-        errorType: 'failure_copying_workflow',
-        surface: 'workspace'
-      })
-    }
-    toast.error(
-      cause instanceof Error && cause.message
-        ? cause.message
-        : t('g.unknownError')
-    )
+    handleCopyError(cause)
   } finally {
     copying.value = false
   }
