@@ -12,7 +12,10 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
-import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import {
+  addValueControlWidgets,
+  pinControlFilterLabel
+} from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
@@ -270,12 +273,7 @@ export function onPrimitiveComboCreated(this: LGraphNode) {
   syncPresentationOnWrite(this, sourceWidget)
   valueWidget.linkedWidgets = addValueControlWidgets(this, valueWidget, 'fixed')
   const filter = valueWidget.linkedWidgets.at(1)
-  if (filter)
-    Object.defineProperty(filter, 'label', {
-      configurable: true,
-      get: () => t('primitiveCombo.filterLabel'),
-      set: () => {}
-    })
+  if (filter) pinControlFilterLabel(filter)
   const picker = this.addWidget(
     'combo',
     PICKER,
