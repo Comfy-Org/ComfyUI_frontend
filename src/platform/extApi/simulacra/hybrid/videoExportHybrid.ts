@@ -4,7 +4,7 @@ import {
   defineNodeSpec,
   defineSetting
 } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 /** Optional Python V3 `io.Schema` -> TS generated node spec (progressive strictness). */
 export const VideoExportSpec = defineNodeSpec('VideoExport', {
@@ -45,7 +45,7 @@ export const VideoExportPreset = defineComponent('hybridVideo:preset', {
  * `ctx.present.forNode`, monotone lattice composition, typed tokens, and corpus
  * size constraints + custom slot colors.
  */
-export const activateVideoExportHybrid: ExtensionActivate = (ctx) => {
+export const activateVideoExportHybrid: SimulacrumActivate = (ctx) => {
   ctx.settings.register(VideoExportEnabled)
   ctx.components.register(VideoExportPreset)
   ctx.defs.setTypeColor('VHS_VIDEO_STREAM', '#38bdf8')

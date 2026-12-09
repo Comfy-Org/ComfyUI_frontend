@@ -1,18 +1,46 @@
 import { describe, expect, it } from 'vitest'
 
+import { createTestExtApiHost } from '@/platform/extApi/__tests__/testing'
+import { createPackIdentities } from '@/platform/nodeApi/packIdentity'
+import { createNodeApiRuntime } from '@/platform/nodeApi/runtime'
+
 import { createApi } from './api'
+
+function comfy() {
+  const { identify } = createPackIdentities(
+    () => 'https://comfy.test/extensions/'
+  )
+  return createApi(
+    createNodeApiRuntime(identify, createTestExtApiHost().runtime)
+  )
+}
 
 describe('comfy of /comfy/api/v4.js', () => {
   it('is frozen', () => {
-    expect(Object.isFrozen(createApi())).toBe(true)
+    expect(Object.isFrozen(comfy())).toBe(true)
+  })
+
+  it('freezes the groups it carries', () => {
+    const api = comfy()
+
+    for (const group of [
+      api.documents,
+      api.nodes,
+      api.widgets,
+      api.slots,
+      api.links,
+      api.groups
+    ]) {
+      expect(Object.isFrozen(group)).toBe(true)
+    }
   })
 
   it('is not stable yet', () => {
-    expect(createApi().STABLE).toBe(false)
+    expect(comfy().STABLE).toBe(false)
   })
 
   it('gives 4.0.0 as a frozen version', () => {
-    const version = createApi().getApiVersion()
+    const version = comfy().getApiVersion()
 
     expect(version).toEqual([4, 0, 0])
     expect(Object.isFrozen(version)).toBe(true)
@@ -24,10 +52,10 @@ describe('comfy of /comfy/api/v4.js', () => {
     { text: 'v4.0.1', atLeast: false },
     { text: 'v5.0.0', atLeast: false }
   ])('compares $text with 4.0.0 as $atLeast', ({ text, atLeast }) => {
-    expect(createApi().isApiVersionAtLeast(text)).toBe(atLeast)
+    expect(comfy().isApiVersionAtLeast(text)).toBe(atLeast)
   })
 
   it('ships no additive feature at 4.0.0', () => {
-    expect(createApi().hasFeature('batch_edits')).toBe(false)
+    expect(comfy().hasFeature('batch_edits')).toBe(false)
   })
 })

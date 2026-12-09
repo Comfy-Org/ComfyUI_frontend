@@ -3,12 +3,12 @@ import type {
   ComfyExtensionContext,
   CompletionItem,
   DocumentUid,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface WildcardCatalogEntry {
   readonly name: string
@@ -311,7 +311,7 @@ function expandWildcardTokens(
 }
 
 /** Simulacrum of ComfyUI-Impact-Pack built on Proposal H (`@comfyorg/ext`). */
-export const activateImpactPackSimulacrum: ExtensionActivate = (ctx) => {
+export const activateImpactPackSimulacrum: SimulacrumActivate = (ctx) => {
   const catalog: WildcardCatalogEntry[] = [...DEFAULT_WILDCARDS]
   ctx.defs.setTypeColor('SEGS', '#f97316')
 

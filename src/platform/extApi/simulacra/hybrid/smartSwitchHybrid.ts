@@ -1,4 +1,4 @@
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 /**
  * Proposal H — Op 1 (`SmartSwitch` dynamic slots):
@@ -6,7 +6,7 @@ import type { ExtensionActivate } from '@/platform/extApi/types'
  * preventing CRDT echo loops and Ben's KJNodes/rgthree redo-stack wipe bug) plus
  * granular `addInput`/`removeInput` ops with a 4-pass host re-entry cap.
  */
-export const activateSmartSwitchHybrid: ExtensionActivate = (ctx) => {
+export const activateSmartSwitchHybrid: SimulacrumActivate = (ctx) => {
   ctx.documents.onLocalCommit(({ doc }) => {
     doc.edit((tx) => {
       for (const node of doc.queryNodes({

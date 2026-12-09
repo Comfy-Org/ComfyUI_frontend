@@ -15,7 +15,7 @@ import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOper
 
 import { createComfyExtApiHost } from '@/platform/extApi/hostAdapter'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
-import type { DocumentReader, NodeDraft } from '@/platform/extApi/types'
+import type { NodeDraft } from '@/platform/extApi/types'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/scripts/app'))
@@ -81,11 +81,7 @@ async function setup() {
   onTestFinished(() => minter.detach())
   const runtime = createExtensionRuntime(createComfyExtApiHost())
   onTestFinished(() => runtime.dispose())
-  let document: DocumentReader | undefined
-  const activation = await runtime.activatePack('edit-test', (ctx) => {
-    document = ctx.documents.active()
-  })
-  expect(activation.ok).toBe(true)
+  const document = runtime.packContext('edit-test').documents.active()
   assert.exists(document)
   const [firstRecord, secondRecord] = document.queryNodes()
   assert.exists(firstRecord)

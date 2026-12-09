@@ -2,12 +2,12 @@ import type {
   ComfyExtensionContext,
   DocumentReader,
   DocumentUid,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface KeyframeRow {
   readonly frame: number
@@ -353,7 +353,7 @@ function formatSchedulePromptString(rows: readonly KeyframeRow[]): string {
 }
 
 /** Simulacrum of FizzNodes / AnimateDiff prompt-travel schedule editor on Proposal H (`@comfyorg/ext`). */
-export const activatePromptTravelSimulacrum: ExtensionActivate = (ctx) => {
+export const activatePromptTravelSimulacrum: SimulacrumActivate = (ctx) => {
   const stepCursors = new Map<string, number>()
 
   ctx.widgets.defineType('FIZZ_PROMPT_SCHEDULE', {

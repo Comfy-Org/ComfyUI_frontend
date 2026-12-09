@@ -58,6 +58,7 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { graphToPrompt } from '@/utils/executionUtil'
 import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
+import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
 
 function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
   const docInfo: DocumentInfo = {
@@ -201,7 +202,7 @@ describe('extApi UI consumer wiring', () => {
 
     const initialRegVersion = extRegistryVersion.value
 
-    const activation = await runtime.activatePack('ui-test-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'ui-test-pack', (ctx) => {
       ctx.widgets.defineType('EXT_CUSTOM_SLIDER', {
         sizing: { minHeight: 160, grow: true },
         render: () => {}
@@ -231,7 +232,6 @@ describe('extApi UI consumer wiring', () => {
       })
     })
 
-    expect(activation.ok).toBe(true)
     expect(extRegistryVersion.value).toBeGreaterThan(initialRegVersion)
 
     expect(getComponent('EXT_CUSTOM_SLIDER')).not.toBeNull()
@@ -266,7 +266,7 @@ describe('extApi UI consumer wiring', () => {
       }).map((action) => action.label)
     ).toEqual(['Inspect node'])
 
-    if (activation.ok) activation.dispose()
+    runtime.deactivatePack('ui-test-pack')
     expect(getComponent('EXT_CUSTOM_SLIDER')).toBeNull()
   })
 
@@ -345,7 +345,7 @@ describe('extApi UI consumer wiring', () => {
       }
     })
 
-    const packA = await runtime.activatePack('hybrid-a', (ctx) => {
+    await activateSimulacrum(runtime, 'hybrid-a', (ctx) => {
       ctx.present.forNode(VideoSpec, (n) => ({
         widgets: {
           crf:
@@ -371,7 +371,6 @@ describe('extApi UI consumer wiring', () => {
         render: () => {}
       })
     })
-    expect(packA.ok).toBe(true)
 
     const writer = runtime.presentation.createEphemeralWriter(
       'hybrid-b' as PackId,
@@ -489,7 +488,7 @@ describe('extApi UI consumer wiring', () => {
     const runtime = createExtensionRuntime(host)
     setActiveExtensionRuntime(runtime)
 
-    await runtime.activatePack('prompt-pipe-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'prompt-pipe-pack', (ctx) => {
       ctx.queue.registerPromptTransform({
         id: 'expand-mood',
         stage: 'expand',
@@ -517,7 +516,7 @@ describe('extApi UI consumer wiring', () => {
     expect(output['1']?.inputs.text).toBe('hello golden hour [ok]')
     expect(output['2']).toBeUndefined()
 
-    await runtime.activatePack('abort-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'abort-pack', (ctx) => {
       ctx.queue.registerPromptTransform({
         id: 'block-empty',
         stage: 'prepare',
@@ -572,7 +571,7 @@ describe('extApi UI consumer wiring', () => {
     const transform = vi.fn(({ value }: { value: JsonValue }) =>
       typeof value === 'string' ? `${value}!` : value
     )
-    await runtime.activatePack('prompt-pipe-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'prompt-pipe-pack', (ctx) => {
       ctx.queue.registerPromptTransform({
         id: 'watch',
         stage: 'expand',
@@ -645,7 +644,7 @@ describe('extApi UI consumer wiring', () => {
     setActiveExtensionRuntime(runtime)
 
     const droppedNames: string[] = []
-    await runtime.activatePack('wiring-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'wiring-pack', (ctx) => {
       ctx.rules.registerConnectionRule(
         (candidate) => candidate.source.nodeId !== candidate.target.nodeId
       )
@@ -740,7 +739,6 @@ describe('extApi UI consumer wiring', () => {
     expect(rejected).toEqual([documentUidForGraphId(graph.id)])
     expect(startedPrompts).toEqual(['p-start-1'])
 
-    // Verify pack-scoped ephemeral writer & text preview & widget coalesced edit bridge
     const packWriter = getExtEphemeralWriter(
       'wiring-pack' as PackId,
       documentUidForGraphId(graph.id)

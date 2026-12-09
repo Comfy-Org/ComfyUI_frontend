@@ -2,12 +2,12 @@ import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
 import type {
   DocumentReader,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface AudioRegionValue {
   readonly startSec: number
@@ -394,7 +394,7 @@ function buildDroppedWidgetPatch(
 }
 
 /** Simulacrum of audio trim & drop workflows built on Proposal H (`@comfyorg/ext`). */
-export const activateAudioRegionSimulacrum: ExtensionActivate = (ctx) => {
+export const activateAudioRegionSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.components.register(AUDIO_SOURCE_COMPONENT)
 
   ctx.widgets.defineType('AUDIO_REGION_TRIM', {

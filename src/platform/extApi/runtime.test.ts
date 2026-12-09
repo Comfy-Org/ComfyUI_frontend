@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import { createExtensionRuntime } from './runtime'
 import { buildSlotRecords } from './slotRef'
-import { API_VERSION, STABLE } from './types'
+import { STABLE } from './types'
 import type {
   ComponentTarget,
   DocumentInfo,
@@ -20,6 +20,7 @@ import type {
   PackId,
   WidgetId
 } from './types'
+import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
 
 interface FakeHostState {
   host: ExtApiHost
@@ -434,20 +435,19 @@ function createFakeHost(): FakeHostState {
 }
 
 describe('minimal extension runtime (@comfyorg/ext preview)', () => {
-  it('exposes STABLE = false and semantic API_VERSION tuple', () => {
+  it('exposes STABLE = false', () => {
     const fake = createFakeHost()
     const runtime = createExtensionRuntime(fake.host)
 
     expect(STABLE).toBe(false)
     expect(runtime.stable).toBe(false)
-    expect(runtime.apiVersion).toEqual(API_VERSION)
   })
 
   it('disposes all pack registrations automatically when deactivated', async () => {
     const fake = createFakeHost()
     const runtime = createExtensionRuntime(fake.host)
 
-    const activated = await runtime.activatePack('lora-manager', (ctx) => {
+    await activateSimulacrum(runtime, 'lora-manager', (ctx) => {
       ctx.widgets.defineType('LORA_STACK', {
         sizing: { minHeight: 120, grow: true },
         serialize: false,
@@ -482,7 +482,6 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       ctx.nodes.setProgress(fake.docUid, '1' as NodeId, 1.5)
     })
 
-    expect(activated.ok).toBe(true)
     expect(
       runtime.registries.getWidgetType('LORA_STACK')?.definition.serialize
     ).toBe(false)
@@ -509,8 +508,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
     expect(fake.registeredSidebarTabs.has('lora-manager.browser')).toBe(true)
     expect(fake.registeredCommands.has('lora.open')).toBe(true)
 
-    assert.isTrue(activated.ok)
-    activated.dispose()
+    runtime.deactivatePack('lora-manager')
 
     expect(runtime.registries.getWidgetType('LORA_STACK')).toBeUndefined()
     expect(
@@ -539,7 +537,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
 
     let batchResult
     let createdSamplerId: NodeId | undefined
-    await runtime.activatePack('builder', (ctx) => {
+    await activateSimulacrum(runtime, 'builder', (ctx) => {
       const doc = ctx.documents.active()
       assert.exists(doc)
       batchResult = doc.dispatch([
@@ -686,7 +684,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       fake.setDocOpen(open)
       const runtime = createExtensionRuntime(fake.host)
 
-      await runtime.activatePack('validator', (ctx) => {
+      await activateSimulacrum(runtime, 'validator', (ctx) => {
         const doc = ctx.documents.active()
         assert.exists(doc)
         const result = doc.dispatch(ops)
@@ -704,7 +702,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
   it('resolves pending component targets and refuses their reuse in another edit', async () => {
     const fake = createFakeHost()
     const runtime = createExtensionRuntime(fake.host)
-    const activation = await runtime.activatePack('pending', (ctx) => {
+    await activateSimulacrum(runtime, 'pending', (ctx) => {
       const doc = ctx.documents.active()
       assert.exists(doc)
       const preset = ctx.components.define({
@@ -725,14 +723,13 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       expect(reused).toMatchObject({ ok: false, reason: 'entity_not_found' })
       expect(fake.undoSteps).toBe(1)
     })
-    expect(activation.ok).toBe(true)
   })
 
   it('honors registered connection veto rules during dispatch preflight', async () => {
     const fake = createFakeHost()
     const runtime = createExtensionRuntime(fake.host)
 
-    await runtime.activatePack('veto-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'veto-pack', (ctx) => {
       ctx.rules.registerConnectionRule(
         (candidate) => candidate.target.type !== 'KSampler'
       )
@@ -760,7 +757,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
     const fake = createFakeHost()
     const runtime = createExtensionRuntime(fake.host)
 
-    const packA = await runtime.activatePack('pack-a', (ctx) => {
+    await activateSimulacrum(runtime, 'pack-a', (ctx) => {
       const ref = ctx.components.define<{ readonly tag: string }>({
         key: 'pack-a.meta',
         target: 'node',
@@ -803,8 +800,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       expect(doc.getComponent(ref, '1' as NodeId)).toEqual({ tag: 'updated' })
     })
 
-    assert.isTrue(packA.ok)
-    packA.dispose()
+    runtime.deactivatePack('pack-a')
 
     expect(fake.persistedComponents.get('node:1:pack-a.meta')).toEqual({
       tag: 'updated'
@@ -816,7 +812,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
     const runtime = createExtensionRuntime(fake.host)
 
     const fallthroughSpy = vi.fn(() => true)
-    await runtime.activatePack('menu-drop-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'menu-drop-pack', (ctx) => {
       ctx.menus.addAction({
         id: 'second',
         target: 'node',
@@ -851,7 +847,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
     })
 
     let claimed = false
-    await runtime.activatePack('drop-caller', async (ctx) => {
+    await activateSimulacrum(runtime, 'drop-caller', async (ctx) => {
       const doc = ctx.documents.active()
       assert.exists(doc)
       const file = new File(['{}'], 'node.json', { type: 'application/json' })
@@ -871,7 +867,7 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
     const fake = createFakeHost()
     const runtime = createExtensionRuntime(fake.host)
 
-    await runtime.activatePack('safe-pack', async (ctx) => {
+    await activateSimulacrum(runtime, 'safe-pack', async (ctx) => {
       expect(await ctx.storage.set('../escape.txt', 'bad')).toBe(false)
       expect(await ctx.storage.set('/abs.txt', 'bad')).toBe(false)
       expect(await ctx.storage.set('a\\b.txt', 'bad')).toBe(false)

@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { createComfyExtApiHost } from '@/platform/extApi/hostAdapter'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
@@ -14,33 +14,28 @@ function serverSends(flags: Record<string, unknown>) {
   })
 }
 
-async function packBackend(): Promise<BackendService> {
+function packBackend(): BackendService {
   const runtime = createExtensionRuntime(createComfyExtApiHost())
   onTestFinished(() => runtime.dispose())
-  let backend: BackendService | undefined
-  await runtime.activatePack('backend-pack', (ctx) => {
-    backend = ctx.backend
-  })
-  assert(backend, 'the pack was not activated')
-  return backend
+  return runtime.packContext('backend-pack').backend
 }
 
 describe('ctx.backend on the host adapter', () => {
   it('resolves the node API version the server sends', async () => {
     serverSends({ node_api: { v4: '4.0.0' } })
 
-    await expect((await packBackend()).getApiVersion()).resolves.toBe('4.0.0')
+    await expect(packBackend().getApiVersion()).resolves.toBe('4.0.0')
   })
 
   it('resolves no version from a server without the node API', async () => {
     serverSends({ other: true })
 
-    await expect((await packBackend()).getApiVersion()).resolves.toBeUndefined()
+    await expect(packBackend().getApiVersion()).resolves.toBeUndefined()
   })
 
   it('has a feature the server lists, and no other', async () => {
     serverSends({ node_api: { v4: '4.0.1', v4_features: ['batch_edits'] } })
-    const backend = await packBackend()
+    const backend = packBackend()
 
     await expect(backend.hasFeature('batch_edits')).resolves.toBe(true)
     await expect(backend.hasFeature('other_feature')).resolves.toBe(false)
@@ -56,8 +51,6 @@ describe('ctx.backend on the host adapter', () => {
   ])('has no feature from a server with $name', async ({ flags }) => {
     serverSends(flags)
 
-    await expect((await packBackend()).hasFeature('batch_edits')).resolves.toBe(
-      false
-    )
+    await expect(packBackend().hasFeature('batch_edits')).resolves.toBe(false)
   })
 })

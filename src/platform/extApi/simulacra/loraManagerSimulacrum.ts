@@ -2,11 +2,11 @@ import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   AssetMetadata,
   CompletionItem,
-  ExtensionActivate,
   JsonValue,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface LoraEntry {
   readonly name: string
@@ -252,7 +252,7 @@ const INSERT_DEFAULT_LORA_CMD = defineCommand('loraManager.insertDefault', {
 })
 
 /** Simulacrum of ComfyUI-Lora-Manager built on Proposal H (`@comfyorg/ext`). */
-export const activateLoraManagerSimulacrum: ExtensionActivate = (ctx) => {
+export const activateLoraManagerSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.defs.setTypeColor('LORA_STACK', '#a855f7')
 
   ctx.widgets.defineType('LORA_STACK', {

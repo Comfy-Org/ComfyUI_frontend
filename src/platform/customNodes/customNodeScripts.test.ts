@@ -2,6 +2,10 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import { CUSTOM_NODE_FAILURES_TRUNCATED_FIELD } from '@/platform/telemetry/customNodeLoadTelemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { createTestExtApiHost } from '@/platform/extApi/__tests__/testing'
+import { createPackIdentities } from '@/platform/nodeApi/packIdentity'
+import { createNodeApiRuntime } from '@/platform/nodeApi/runtime'
+import { createApi } from '@/platform/nodeApi/v4/api'
 import { api } from '@/scripts/api'
 
 import type { CustomNodeLoadFailure } from './customNodeScripts'
@@ -102,6 +106,45 @@ describe('loadCustomNodeScripts', () => {
     )
 
     expect(executed).toEqual(['/extensions/enabled/main.js'])
+  })
+
+  it("keeps a pack module's registrations when another module of the pack throws, and reports only that one", async () => {
+    const identities = createPackIdentities(
+      () => 'https://comfy.test/extensions/'
+    )
+    identities.provide(undefined)
+    const { runtime } = createTestExtApiHost()
+    const comfy = createApi(createNodeApiRuntime(identities.identify, runtime))
+    vi.stubGlobal('registerFixtureModule', (script: string) =>
+      comfy
+        .registerPack({ url: `https://comfy.test${script}` })
+        .widgets.attachToNodeTypes(['KSampler'], {
+          id: script,
+          render: () => {}
+        })
+    )
+    const attempt = crypto.randomUUID()
+    vi.spyOn(api, 'fileURL').mockImplementation((script) =>
+      script.endsWith('/broken.js')
+        ? `data:text/javascript,throw new Error('broken')#${attempt}`
+        : `data:text/javascript,globalThis.registerFixtureModule(${JSON.stringify(script)})#${attempt}`
+    )
+
+    await loadCustomNodeScripts(
+      ['/extensions/anchors/main.js', '/extensions/anchors/broken.js'],
+      new AbortController().signal,
+      undefined
+    )
+
+    expect(
+      runtime.registries
+        .listAttachedWidgets('KSampler')
+        .map(({ definition }) => definition.id)
+    ).toEqual(['/extensions/anchors/main.js'])
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(vi.mocked(reportError).mock.calls[0][1].context).toMatchObject({
+      failures: [{ ext: '/extensions/anchors/broken.js' }]
+    })
   })
 })
 

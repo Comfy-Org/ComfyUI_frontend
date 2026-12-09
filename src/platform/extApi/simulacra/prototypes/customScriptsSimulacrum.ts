@@ -8,12 +8,12 @@ import type {
   ComfyExtensionContext,
   CompletionItem,
   DocumentReader,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface TagEntry {
   readonly tag: string
@@ -508,7 +508,7 @@ function createImageFeedPanelRenderer(
 }
 
 /** Simulacrum of ComfyUI-Custom-Scripts (pysssss) built on Proposal H (`@comfyorg/ext`). */
-export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
+export const activateCustomScriptsSimulacrum: SimulacrumActivate = (ctx) => {
   const presets: TextPreset[] = [...DEFAULT_PRESETS]
   const feedItems: FeedImageItem[] = []
   const feedListeners = new Set<() => void>()

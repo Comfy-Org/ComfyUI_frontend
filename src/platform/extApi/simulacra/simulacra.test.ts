@@ -23,6 +23,7 @@ import type {
   WidgetBinding,
   WidgetId
 } from '@/platform/extApi/types'
+import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
 
 const TEST_THEME: ThemeTokens = {
   surface: '#111',
@@ -279,11 +280,9 @@ describe('extApi devtools simulacra packs', () => {
     const sim = createSimHost()
     const runtime = createExtensionRuntime(sim.host)
 
-    const result = await activateSimulacrumPack(
-      runtime,
-      'simulacra/lora-manager'
-    )
-    expect(result?.ok).toBe(true)
+    await expect(
+      activateSimulacrumPack(runtime, 'simulacra/lora-manager')
+    ).resolves.toBe(true)
     expect(sim.sidebarTabs.has('lora-library-sim')).toBe(true)
     expect(sim.topBarBadges.has('lora-manager-sim')).toBe(true)
 
@@ -489,8 +488,7 @@ describe('extApi devtools simulacra packs', () => {
     const runtime = createExtensionRuntime(sim.host)
 
     for (const pack of SIMULACRUM_PACKS) {
-      const result = await activateSimulacrumPack(runtime, pack.id)
-      expect(result?.ok).toBe(true)
+      await expect(activateSimulacrumPack(runtime, pack.id)).resolves.toBe(true)
 
       for (const widgetType of pack.widgetTypes) {
         const widget = runtime.registries.getWidgetType(widgetType)
@@ -522,7 +520,7 @@ describe('extApi devtools simulacra packs', () => {
     const sim = createSimHost()
     const runtime = createExtensionRuntime(sim.host)
 
-    const activation = await runtime.activatePack('devex-test', (ctx) => {
+    await activateSimulacrum(runtime, 'devex-test', (ctx) => {
       ctx.rules.registerWidgetPresentationRule((_node, widget) =>
         widget.name === 'advanced_cfg'
           ? { hidden: true, disabled: true }
@@ -538,7 +536,6 @@ describe('extApi devtools simulacra packs', () => {
             : []
       })
     })
-    expect(activation.ok).toBe(true)
 
     const node = sim.nodes.get('1' as NodeId)!
     expect(
@@ -580,7 +577,7 @@ describe('extApi devtools simulacra packs', () => {
       'removeGroup'
     ])
 
-    if (activation.ok) activation.dispose()
+    runtime.deactivatePack('devex-test')
     expect(
       runtime.registries.evaluateWidgetPresentation(node, {
         id: 'w:1' as WidgetId,

@@ -144,16 +144,10 @@ function selectedNodeTarget():
 }
 
 const DEV_PACK_ID = 'simulacra/devtools'
-let devOverlays: Promise<NodeOverlayService> | undefined
 onBeforeUnmount(() => getSharedExtensionRuntime().deactivatePack(DEV_PACK_ID))
 
-function getDevOverlayService(): Promise<NodeOverlayService> {
-  devOverlays ??= new Promise((resolve) => {
-    void getSharedExtensionRuntime().activatePack(DEV_PACK_ID, (ctx) =>
-      resolve(ctx.nodes)
-    )
-  })
-  return devOverlays
+function devOverlayService(): NodeOverlayService {
+  return getSharedExtensionRuntime().packContext(DEV_PACK_ID).nodes
 }
 
 function runFluentEditProbe(): void {
@@ -172,13 +166,13 @@ function runFluentEditProbe(): void {
   probeSummary.value = JSON.stringify(result, null, 2)
 }
 
-async function pulseSelectedOverlay(): Promise<void> {
+function pulseSelectedOverlay(): void {
   const target = selectedNodeTarget()
   if (!target) {
     probeSummary.value = S.noSelection
     return
   }
-  const overlays = await getDevOverlayService()
+  const overlays = devOverlayService()
   overlays.setStatus(target.docUid, target.nodeId, {
     level: 'warning',
     text: 'Simulacrum overlay (75%)'
@@ -203,13 +197,13 @@ function runTextCommandProbe(): void {
     : 'Activate "Core Extensions Bundle (Hybrid H)" to test Ctrl+ArrowUp.'
 }
 
-async function clearSelectedOverlay(): Promise<void> {
+function clearSelectedOverlay(): void {
   const target = selectedNodeTarget()
   if (!target) {
     probeSummary.value = S.noSelection
     return
   }
-  const overlays = await getDevOverlayService()
+  const overlays = devOverlayService()
   overlays.setStatus(target.docUid, target.nodeId, null)
   overlays.setProgress(target.docUid, target.nodeId, null)
   probeSummary.value = `Cleared overlay on node ${target.nodeId}`

@@ -2,12 +2,12 @@ import { t } from '@/platform/extApi/schema'
 import { defineNodeSpec } from '@/platform/extApi/tokens'
 import type {
   DocumentReader,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 const X_AXIS_PARAMS = ['cfg', 'steps', 'denoise', 'sampler'] as const
 const Y_AXIS_PARAMS = ['steps', 'cfg', 'scheduler', 'denoise'] as const
@@ -402,7 +402,7 @@ const EFFICIENT_SAMPLER_SPEC = defineNodeSpec('KSampler (Efficient)', {
 })
 
 /** Simulacrum of efficiency-nodes-comfyui built on Proposal H (`@comfyorg/ext`). */
-export const activateEfficiencyNodesSimulacrum: ExtensionActivate = (ctx) => {
+export const activateEfficiencyNodesSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.defs.setTypeColor('XY', '#eab308')
 
   ctx.widgets.defineType('EFF_XY_PLOT_MATRIX', {

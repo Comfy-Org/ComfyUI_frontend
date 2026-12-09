@@ -1,12 +1,12 @@
 import type {
   DocumentReader,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   Point,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const POSITIVE_COLOR = '#22c55e'
@@ -309,7 +309,7 @@ function resolvePointsWidgetName(doc: DocumentReader, nodeId: NodeId): string {
 }
 
 /** Simulacrum of SAM / SAM2 interactive point-prompt canvas built on Proposal H (`@comfyorg/ext`). */
-export const activateSamPointsSimulacrum: ExtensionActivate = (ctx) => {
+export const activateSamPointsSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.widgets.defineType('SAM_POINT_EDITOR', {
     sizing: { minHeight: 176, grow: true },
     interaction: { captureDrag: true, captureWheel: true },

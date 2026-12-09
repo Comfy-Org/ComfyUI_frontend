@@ -1,7 +1,7 @@
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 /** Shows a widget normalizer, a node double-click rule, a custom slot type colour and the deprecated virtual-node resolver. */
-export const activateBenCorpusHardeningHybrid: ExtensionActivate = (ctx) => {
+export const activateBenCorpusHardeningHybrid: SimulacrumActivate = (ctx) => {
   ctx.defs.setTypeColor('MYPACK_BUS', '#f59e0b')
 
   ctx.rules.registerWidgetNormalizer(({ nodeType, widgetName, value }) => {

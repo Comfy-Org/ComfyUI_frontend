@@ -19,7 +19,7 @@ import {
   createStorageService,
   createUiService
 } from './services'
-import { API_VERSION, STABLE } from './types'
+import { STABLE } from './types'
 import type {
   AuditedEditRequest,
   ComfyExtensionContext,
@@ -27,19 +27,19 @@ import type {
   DocumentUid,
   EditBuilder,
   EphemeralPresentWriter,
-  ExtensionActivate,
   NodeOverlayService,
   PackId,
+  PackRefusedReason,
   PromptTransformContext
 } from './types'
 
-export type PackActivationResult =
-  | { readonly ok: true; readonly packId: PackId; readonly dispose: () => void }
-  | { readonly ok: false; readonly packId: PackId; readonly cause: unknown }
+interface LivePack {
+  readonly controller: AbortController
+  readonly ctx: ComfyExtensionContext
+}
 
 export interface ExtensionRuntime {
   readonly stable: typeof STABLE
-  readonly apiVersion: typeof API_VERSION
   readonly components: ComponentsRegistry
   readonly registries: ExtensionRegistries
   readonly presentation: PresentationRegistry
@@ -55,11 +55,10 @@ export interface ExtensionRuntime {
     docUid: DocumentUid,
     signal: AbortSignal
   ): PromptTransformContext
-  activatePack(
-    packId: string,
-    activate: ExtensionActivate,
-    options?: { readonly version?: string; readonly signal?: AbortSignal }
-  ): Promise<PackActivationResult>
+  /** The one context of the pack `packId` until it is deactivated; the first call makes it. */
+  packContext(packId: string, version?: string): ComfyExtensionContext
+  /** A context whose signal is already aborted with `message`, so every registration on it is a no-op. */
+  refusedContext(message: string): ComfyExtensionContext
   deactivatePack(packId: string): boolean
   activePacks(): readonly PackId[]
   dispose(): void
@@ -83,8 +82,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     host.reportDeprecation
   )
   const auditedEdits: AuditedEditRequest[] = []
-  const activeControllers = new Map<PackId, AbortController>()
-  const packOverlaysMap = new Map<PackId, NodeOverlayService>()
+  const livePacks = new Map<PackId, LivePack>()
   const hostReaderController = new AbortController()
   const hostDocuments = createDocumentsService(
     host,
@@ -138,74 +136,46 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     packId: PackId,
     docUid: DocumentUid
   ): EphemeralPresentWriter | undefined {
-    const controller = activeControllers.get(packId)
-    const packOverlays = packOverlaysMap.get(packId)
-    if (!controller || controller.signal.aborted || !packOverlays) {
-      return undefined
-    }
-    if (!host.documents.get(docUid)) return undefined
-    return makeEphemeralWriter(packId, docUid, packOverlays)
+    const live = livePacks.get(packId)
+    if (!live || !host.documents.get(docUid)) return undefined
+    return makeEphemeralWriter(packId, docUid, live.ctx.nodes)
   }
 
   function deactivatePack(packId: string): boolean {
     const branded = packId as PackId
-    const controller = activeControllers.get(branded)
-    if (!controller) return false
-    activeControllers.delete(branded)
-    packOverlaysMap.delete(branded)
-    controller.abort()
+    const live = livePacks.get(branded)
+    if (!live) return false
+    livePacks.delete(branded)
+    live.controller.abort()
     return true
   }
 
-  async function activatePack(
-    packId: string,
-    activate: ExtensionActivate,
-    options?: { readonly version?: string; readonly signal?: AbortSignal }
-  ): Promise<PackActivationResult> {
-    const branded = packId as PackId
-    deactivatePack(branded)
-
-    const controller = new AbortController()
-    activeControllers.set(branded, controller)
-
-    if (options?.signal) {
-      if (options.signal.aborted) {
-        deactivatePack(branded)
-        return {
-          ok: true,
-          packId: branded,
-          dispose: () => deactivatePack(branded)
-        }
-      }
-      options.signal.addEventListener('abort', () => deactivatePack(branded), {
-        once: true
-      })
-    }
-
-    const { signal } = controller
-    const overlays = createNodeOverlayService(host, branded, signal)
-    packOverlaysMap.set(branded, overlays)
-    const ctx: ComfyExtensionContext = {
-      apiVersion: API_VERSION,
-      pack: { id: branded, version: options?.version },
+  function createContext(
+    pack: ComfyExtensionContext['pack'],
+    signal: AbortSignal
+  ): ComfyExtensionContext {
+    const packId = pack.id
+    const overlays = createNodeOverlayService(host, packId, signal)
+    return {
+      pack,
       signal,
       documents: createDocumentsService(
         host,
         components,
         registries,
-        branded,
+        packId,
         signal
       ),
-      defs: createDefinitionsService(host, registries, branded, signal),
-      components: components.createPackService(branded, signal),
-      present: presentation.createPresentService(branded, signal, (docUid) =>
-        getEphemeralWriter(branded, docUid)
+      defs: createDefinitionsService(host, registries, packId, signal),
+      components: components.createPackService(packId, signal),
+      present: presentation.createPresentService(packId, signal, (docUid) =>
+        getEphemeralWriter(packId, docUid)
       ),
-      widgets: registries.createWidgetsService(branded, signal),
-      editors: registries.createEditorsService(branded, signal),
-      assets: registries.createAssetsService(branded, signal, host.assets),
-      menus: registries.createMenusService(branded, signal),
-      rules: registries.createRulesService(branded, signal),
+      widgets: registries.createWidgetsService(packId, signal),
+      editors: registries.createEditorsService(packId, signal),
+      assets: registries.createAssetsService(packId, signal, host.assets),
+      menus: registries.createMenusService(packId, signal),
+      rules: registries.createRulesService(packId, signal),
       nodes: overlays,
       queue: createQueueService(
         host,
@@ -214,34 +184,42 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
         components,
         overlays,
         handleAuditedEdit,
-        branded,
+        packId,
         signal
       ),
-      ui: createUiService(host, branded, signal),
-      commands: createCommandsService(host, branded, signal),
-      settings: createSettingsService(host, branded, signal),
-      storage: createStorageService(host, branded),
-      backend: createBackendService(host, branded, signal),
+      ui: createUiService(host, packId, signal),
+      commands: createCommandsService(host, packId, signal),
+      settings: createSettingsService(host, packId, signal),
+      storage: createStorageService(host, packId),
+      backend: createBackendService(host, packId, signal),
       models: createModelsService(host)
     }
+  }
 
-    try {
-      await activate(ctx)
-      return {
-        ok: true,
-        packId: branded,
-        dispose: () => deactivatePack(branded)
-      }
-    } catch (cause) {
-      deactivatePack(branded)
-      host.reportFailure(branded, 'runtime.activate', cause)
-      return { ok: false, packId: branded, cause }
-    }
+  function packContext(
+    packId: string,
+    version?: string
+  ): ComfyExtensionContext {
+    const branded = packId as PackId
+    const live = livePacks.get(branded)
+    if (live) return live.ctx
+    const controller = new AbortController()
+    const ctx = createContext({ id: branded, version }, controller.signal)
+    livePacks.set(branded, { controller, ctx })
+    return ctx
+  }
+
+  function refusedContext(message: string): ComfyExtensionContext {
+    const reason: PackRefusedReason = { reason: 'pack_refused', message }
+    return createContext(
+      { id: '' as PackId, version: undefined },
+      AbortSignal.abort(reason)
+    )
   }
 
   function dispose(): void {
     hostReaderController.abort()
-    for (const packId of activeControllers.keys()) {
+    for (const packId of livePacks.keys()) {
       deactivatePack(packId)
     }
   }
@@ -252,7 +230,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     signal: AbortSignal
   ): PromptTransformContext {
     const packOverlays =
-      packOverlaysMap.get(packId) ??
+      livePacks.get(packId)?.ctx.nodes ??
       createNodeOverlayService(host, packId, AbortSignal.abort())
     const present = makeEphemeralWriter(packId, docUid, packOverlays)
     return {
@@ -266,7 +244,6 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
 
   return {
     stable: STABLE,
-    apiVersion: API_VERSION,
     components,
     registries,
     presentation,
@@ -275,9 +252,10 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     getActiveDocumentReader: () => hostDocuments.active(),
     getEphemeralWriter,
     createPromptTransformContext,
-    activatePack,
+    packContext,
+    refusedContext,
     deactivatePack,
-    activePacks: () => [...activeControllers.keys()],
+    activePacks: () => [...livePacks.keys()],
     dispose
   }
 }

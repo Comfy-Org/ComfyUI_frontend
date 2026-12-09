@@ -3,6 +3,7 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { CanvasSource } from '@/platform/nodeApi/shared/canvasSource'
 import { createDocumentHandles } from '@/platform/nodeApi/shared/documentHandles'
 import type { GraphResolver } from '@/platform/nodeApi/shared/documentHandles'
+import type { PackLookup } from '@/platform/nodeApi/packIdentity'
 import type { VersionHost } from '@/platform/nodeApi/shared/versionHost'
 
 import { createAppLifecycle } from './appLifecycle'
@@ -68,6 +69,8 @@ export interface ComfyApiHost extends Omit<
   readonly nodeTypeHooks: NodeTypeHooks
   /** A startup of the canvas begins: `onReady` waits for its {@link VersionHost.markReady}. */
   markStarting(): void
+  /** The pack of the module whose `import.meta` is `meta`, from the packs the host provided; never throws. */
+  identifyPack(meta: unknown): PackLookup
 }
 
 export interface ComfyApi {
@@ -194,6 +197,7 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
       markStarting: lifecycle.markStarting,
       markReady: lifecycle.markReady,
       providePacks: packs.provide,
+      identifyPack: packs.identify,
       workflowLoaded: documents.workflowLoaded,
       queue: queue.host,
       importWorkflowFile: importers.importUnreadFile,

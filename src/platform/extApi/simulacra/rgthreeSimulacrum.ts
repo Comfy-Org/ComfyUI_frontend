@@ -1,6 +1,6 @@
 import { t } from '@/platform/extApi/schema'
 import { defineComponent } from '@/platform/extApi/tokens'
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 type RgthreeNodeMeta = Readonly<Record<string, string | boolean>>
 
@@ -30,7 +30,7 @@ const RGTHREE_NODE_META = defineComponent('rgthree.nodeMeta', {
 })
 
 /** Simulacrum of rgthree-comfy built on Proposal H (`@comfyorg/ext`). */
-export const activateRgthreeSimulacrum: ExtensionActivate = (ctx) => {
+export const activateRgthreeSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.components.register(RGTHREE_NODE_META)
 
   ctx.menus.addAction({

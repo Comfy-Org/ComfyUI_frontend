@@ -7,10 +7,11 @@ import {
   defineSetting,
   defineStorage
 } from '@/platform/extApi/tokens'
-import type { ExtensionActivate, PendingNodeId } from '@/platform/extApi/types'
+import type { PendingNodeId } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 /** Op 9: `dynamicPrompts` in deterministic `'expand'` prompt pipeline stage. */
-export const activateDynamicPromptsHybrid: ExtensionActivate = (ctx) => {
+export const activateDynamicPromptsHybrid: SimulacrumActivate = (ctx) => {
   ctx.queue.registerPromptTransform({
     id: 'comfy:dynamicPrompts',
     stage: 'expand',
@@ -35,7 +36,7 @@ const BypassGroupCmd = defineCommand('comfy:bypassGroup', {
   label: 'Bypass Group Nodes'
 })
 
-export const activateGroupOptionsHybrid: ExtensionActivate = (ctx) => {
+export const activateGroupOptionsHybrid: SimulacrumActivate = (ctx) => {
   ctx.menus.addAction({
     command: AddGroupCmd,
     target: 'canvas',
@@ -90,7 +91,7 @@ export const AttentionDeltaSetting = defineSetting(
   })
 )
 
-export const activateEditAttentionHybrid: ExtensionActivate = (ctx) => {
+export const activateEditAttentionHybrid: SimulacrumActivate = (ctx) => {
   ctx.settings.register(AttentionDeltaSetting)
 
   const registerDir = (id: string, keybinding: string, dir: 1 | -1) => {
@@ -126,7 +127,7 @@ export const SrAliasComponent = defineComponent('comfy:srAlias', {
   schema: t.string()
 })
 
-export const activateSaveImageTemplatesHybrid: ExtensionActivate = (ctx) => {
+export const activateSaveImageTemplatesHybrid: SimulacrumActivate = (ctx) => {
   ctx.components.register(SrAliasComponent)
 
   ctx.queue.registerPromptTransform({
@@ -159,7 +160,7 @@ export const activateSaveImageTemplatesHybrid: ExtensionActivate = (ctx) => {
 /** Op 13: Async `'prepare'` stage (`webcamCapture`) with scoped upload + clean abort. */
 export function createWebcamCaptureHybrid(
   captureFrame: (signal: AbortSignal) => Promise<Blob | undefined>
-): ExtensionActivate {
+): SimulacrumActivate {
   return (ctx) => {
     ctx.queue.registerPromptTransform({
       id: 'comfy:webcamCapture',
@@ -195,7 +196,7 @@ const ImageCompositorSpec = defineNodeSpec('ImageCompositor', {
   }
 })
 
-export const activateImageCompositorHybrid: ExtensionActivate = (ctx) => {
+export const activateImageCompositorHybrid: SimulacrumActivate = (ctx) => {
   ctx.present.forNode(ImageCompositorSpec, () => ({
     node: { minSize: [420, 460], hideOutputImages: true },
     widgets: { compositor_state: { state: 'hidden' } }
@@ -224,7 +225,7 @@ export const PreviewTextComponent = defineComponent('comfy:previewText', {
   })
 })
 
-export const activatePreviewAnyHybrid: ExtensionActivate = (ctx) => {
+export const activatePreviewAnyHybrid: SimulacrumActivate = (ctx) => {
   ctx.components.register(PreviewTextComponent)
 
   ctx.queue.onNodeExecuted(({ nodeId, nodeType, output }, present) => {
@@ -281,7 +282,7 @@ const InsertDefaultTemplateCmd = defineCommand('comfy:insertFirstTemplate', {
   label: 'Insert First Saved Template'
 })
 
-export const activateNodeTemplatesHybrid: ExtensionActivate = (ctx) => {
+export const activateNodeTemplatesHybrid: SimulacrumActivate = (ctx) => {
   ctx.menus.addAction({
     command: InsertDefaultTemplateCmd,
     target: 'canvas',
@@ -317,7 +318,7 @@ const SendCloudFeedbackCmd = defineCommand('comfy:cloudFeedback', {
   label: 'Send Cloud Feedback'
 })
 
-export const activateCloudChromeHybrid: ExtensionActivate = (ctx) => {
+export const activateCloudChromeHybrid: SimulacrumActivate = (ctx) => {
   ctx.present.appChrome((env) => ({
     topBarBadges: env.isCloud
       ? [{ id: 'cloud-beta', text: 'Cloud Beta', tone: 'info' }]

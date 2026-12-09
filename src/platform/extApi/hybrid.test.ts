@@ -28,7 +28,7 @@ import { createExtensionRuntime } from './runtime'
 import { isSavableJsonValue, t, toFrozenSavable } from './schema'
 import { buildSlotRecords } from './slotRef'
 import { defineComponent } from './tokens'
-import { API_VERSION, STABLE } from './types'
+import { STABLE } from './types'
 import type {
   CommitEvent,
   CommitSource,
@@ -48,6 +48,7 @@ import type {
   PackId,
   WidgetId
 } from './types'
+import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
 
 interface MutableNode {
   id: NodeId
@@ -667,9 +668,8 @@ function createHybridTestHost() {
 }
 
 describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
-  it('exposes versioned v1 contract constants and strict savable-JSON guards (Ben Q17)', () => {
+  it('marks the contract unstable and guards savable JSON strictly', () => {
     expect(STABLE).toBe(false)
-    expect(API_VERSION).toEqual([0, 2, 0])
     expect(isSavableJsonValue({ a: 1, b: [true, null, 'ok'] })).toBe(true)
     expect(isSavableJsonValue(Number.NaN)).toBe(false)
     expect(isSavableJsonValue(Number.POSITIVE_INFINITY)).toBe(false)
@@ -684,9 +684,8 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
   it('Op 1 + Ben H1 + Overlap Rule 4: onLocalCommit ignores undo/redo/remote/load and caps re-entry at 4 passes', async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
-    await runtime.activatePack('smart-switch', activateSmartSwitchHybrid)
+    await activateSimulacrum(runtime, 'smart-switch', activateSmartSwitchHybrid)
 
-    // Ben H1: undo/redo/remote/load MUST NOT trigger reactive slot edits (prevents redo-stack wipe!)
     state.emitCommit('undo')
     state.emitCommit('redo')
     state.emitCommit('remote')
@@ -694,15 +693,13 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(state.nodes.get('n:switch' as NodeId)?.inputs).toHaveLength(1)
     expect(state.getUndoSteps()).toBe(0)
 
-    // Local commit grows a spare input_2 via granular addInput
     state.emitCommit('local')
     expect(
       state.nodes.get('n:switch' as NodeId)?.inputs.map((s) => s.name)
     ).toEqual(['input_1', 'input_2'])
 
-    // Overlap Rule 4: infinite reactive loop is capped at 4 passes
     let passCount = 0
-    await runtime.activatePack('loop-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'loop-pack', (ctx) => {
       ctx.documents.onLocalCommit(({ pass }) => {
         passCount = Math.max(passCount, pass)
         state.emitCommit('local')
@@ -722,13 +719,13 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     state.legacyFields.set('node:n:video', { legacyPreset: 'cinema-hq' })
     const runtime = createExtensionRuntime(state.host)
 
-    await runtime.activatePack('video-owner', activateVideoExportHybrid)
-    await runtime.activatePack('wildcard-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'video-owner', activateVideoExportHybrid)
+    await activateSimulacrum(runtime, 'wildcard-pack', (ctx) => {
       ctx.present.forAllNodes(() => ({
         slots: { VHS_VIDEO_STREAM: { label: 'wildcard' } }
       }))
     })
-    await runtime.activatePack('competing-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'competing-pack', (ctx) => {
       ctx.present.forNode(VideoExportSpec, () => ({
         slots: { VHS_VIDEO_STREAM: { label: 'type' } },
         widgets: {
@@ -760,12 +757,12 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
   it("Op 5 + Overlap Rule 2: execution hooks give each pack an ephemeral present writer, and two packs' previews coexist", async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
-    await runtime.activatePack('pack-a', (ctx) => {
+    await activateSimulacrum(runtime, 'pack-a', (ctx) => {
       ctx.queue.onNodeExecuted(({ nodeId, at }, present) => {
         present.setPreview(nodeId, { text: `${at}ms` })
       })
     })
-    await runtime.activatePack('pack-b', (ctx) => {
+    await activateSimulacrum(runtime, 'pack-b', (ctx) => {
       ctx.queue.onNodeExecuted(({ nodeId }, present) => {
         present.setPreview(nodeId, { text: 'HIT' })
       })
@@ -789,11 +786,14 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
   it('Ops 9, 12, 13 + Overlap Rule 3: staged prompt pipeline executes prepare -> expand -> template & aborts cleanly on prepare failure', async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
-    await runtime.activatePack('core-save', activateSaveImageTemplatesHybrid)
-    await runtime.activatePack('core-dyn', activateDynamicPromptsHybrid)
+    await activateSimulacrum(
+      runtime,
+      'core-save',
+      activateSaveImageTemplatesHybrid
+    )
+    await activateSimulacrum(runtime, 'core-dyn', activateDynamicPromptsHybrid)
 
     const doc = runtime.getActiveDocumentReader()!
-    // Set alias 'res' on ResolutionPad so %res.width% resolves in template stage
     doc.edit((tx) => tx.node('n:res' as NodeId).set(SrAliasComponent, 'res'))
 
     const saveNode = doc.getNode('n:save' as NodeId)!
@@ -813,7 +813,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       signal: new AbortController().signal
     })
 
-    // Registered template BEFORE expand, yet expand still runs FIRST!
     const res = await runtime.promptPipeline.runWidgetTransforms(
       {
         doc,
@@ -826,12 +825,12 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     )
     expect(res).toEqual({ ok: true, value: 'cat_512' })
 
-    // Op 13: async webcam prepare succeeds and writes ephemeral preview
     const webcamNode = doc.getNode('n:webcam' as NodeId)!
     const captureOk = vi.fn(
       async () => new Blob(['img'], { type: 'image/png' })
     )
-    await runtime.activatePack(
+    await activateSimulacrum(
+      runtime,
       'core-webcam',
       createWebcamCaptureHybrid(captureOk)
     )
@@ -850,8 +849,8 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       runtime.presentation.getNodePreviews(state.docUid, webcamNode.id)
     ).toEqual([{ url: '/view?filename=webcam.png&type=temp', kind: 'image' }])
 
-    // Failing webcam capture in 'prepare' aborts prompt submission cleanly
-    await runtime.activatePack(
+    await activateSimulacrum(
+      runtime,
       'core-webcam',
       createWebcamCaptureHybrid(async () => undefined)
     )
@@ -872,16 +871,27 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
   it('Ops 10, 11, 14, 15, 16, 17: internal core extensions run natively with single-winner keymap, audited edits, and typed storage', async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
-    await runtime.activatePack('core-groups', activateGroupOptionsHybrid)
-    await runtime.activatePack('core-attention', activateEditAttentionHybrid)
-    await runtime.activatePack('core-comp', activateImageCompositorHybrid)
-    await runtime.activatePack('core-preview', activatePreviewAnyHybrid)
-    await runtime.activatePack('core-templates', activateNodeTemplatesHybrid)
-    await runtime.activatePack('core-chrome', activateCloudChromeHybrid)
+    await activateSimulacrum(runtime, 'core-groups', activateGroupOptionsHybrid)
+    await activateSimulacrum(
+      runtime,
+      'core-attention',
+      activateEditAttentionHybrid
+    )
+    await activateSimulacrum(
+      runtime,
+      'core-comp',
+      activateImageCompositorHybrid
+    )
+    await activateSimulacrum(runtime, 'core-preview', activatePreviewAnyHybrid)
+    await activateSimulacrum(
+      runtime,
+      'core-templates',
+      activateNodeTemplatesHybrid
+    )
+    await activateSimulacrum(runtime, 'core-chrome', activateCloudChromeHybrid)
 
     const doc = runtime.getActiveDocumentReader()!
 
-    // Op 10: 1-undo atomic bypass of all group members
     const groupActions = runtime.registries.collectMenuActions('group', {
       doc,
       selectedNodeIds: [],
@@ -895,8 +905,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(state.nodes.get('n:switch' as NodeId)?.mode).toBe('bypass')
     expect(state.nodes.get('n:video' as NodeId)?.mode).toBe('bypass')
 
-    // Op 11 + Overlap Rule 5: single-winner text command keymap surfaces conflicts
-    await runtime.activatePack('shadow-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'shadow-pack', (ctx) => {
       ctx.editors.registerTextCommand({
         id: 'shadow:up',
         keybinding: 'Ctrl+ArrowUp',
@@ -917,7 +926,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     )
     expect(edited?.text).toBe('a (red cat:1.05)')
 
-    // Op 14: audited escape hatch logs reason and resets stale widget outside event
     state.emitExecuted({
       docUid: state.docUid,
       nodeId: 'n:comp' as NodeId,
@@ -934,7 +942,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     ])
     expect(doc.getWidgetValue('n:comp' as NodeId, 'compositor_state')).toBe('')
 
-    // Op 15: ephemeral PreviewAny component + non-serialized companion widget (Ben Q16)
     state.emitExecuted({
       docUid: state.docUid,
       nodeId: 'n:preview' as NodeId,
@@ -951,7 +958,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(attached).toHaveLength(1)
     expect(attached[0].definition.serialize).toBe(false)
 
-    // Op 16: typed storage + atomic PendingNodeId template insertion
     const scopedKey = `extensions/core-templates/${NodeTemplatesStorage.path}`
     await state.host.storage.set(
       scopedKey,
@@ -972,7 +978,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     await insertAction!.run?.()
     expect(state.links).toHaveLength(1)
 
-    // Op 17: reactive appChrome switches cleanly between Cloud and Desktop
     const cloudChrome = runtime.presentation.evaluateAppChrome({
       isCloud: true
     })
@@ -987,7 +992,8 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
   it('runs a double-click rule, a single-undo widget normalizer, protected core type colors and the deprecated virtual bridge', async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
-    await runtime.activatePack(
+    await activateSimulacrum(
+      runtime,
       'ben-hardening',
       activateBenCorpusHardeningHybrid
     )
@@ -1007,7 +1013,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(doc.getNode('n:res' as NodeId)?.collapsed).toBe(true)
 
     expect(runtime.registries.getCustomTypeColor('MYPACK_BUS')).toBe('#f59e0b')
-    await runtime.activatePack('bad-color-pack', (ctx) => {
+    await activateSimulacrum(runtime, 'bad-color-pack', (ctx) => {
       ctx.defs.setTypeColor('IMAGE', '#ff00ff')
       ctx.defs.setTypeColor('MYPACK_BUS', '#000000')
     })

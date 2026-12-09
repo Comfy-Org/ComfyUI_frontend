@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
@@ -208,9 +209,9 @@ describe('registerPack', () => {
       warning: `${ANCHORS.id}, other-anchors under the one folder ComfyUI_Anchors`
     }
   ])(
-    'loads each folder of a list with $name unverified, warns once naming the id and folders, and keeps the rest',
+    'loads each folder of a list with $name unverified, reports it once naming the id and folders, and keeps the rest',
     ({ records, unverified, warning }) => {
-      const warn = vi.mocked(console.warn)
+      const reported = vi.mocked(reportError)
       const list = [
         ...records,
         { segment: 'Steady', id: 'steady', version: null }
@@ -224,8 +225,8 @@ describe('registerPack', () => {
         )
       }
       expect(registered(`${BASE}Steady/main.js`).id).toBe('steady')
-      expect(warn).toHaveBeenCalledOnce()
-      expect(warn.mock.calls[0][0]).toContain(warning)
+      expect(reported).toHaveBeenCalledOnce()
+      expect(String(reported.mock.calls[0][0])).toContain(warning)
     }
   )
 

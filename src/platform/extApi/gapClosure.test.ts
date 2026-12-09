@@ -15,6 +15,7 @@ import type {
   PackId,
   PromptTransformDefinition
 } from '@/platform/extApi/types'
+import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
 
 interface PresetEntry {
   name: string
@@ -114,12 +115,11 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     })
     const harness = createTestExtApiHost({ doc: standaloneDoc })
 
-    const activation = await harness.activatePack('minimal-pack', (ctx) => {
+    await activateSimulacrum(harness.runtime, 'minimal-pack', (ctx) => {
       const doc = ctx.documents.active()
       doc?.edit((tx) => tx.node('n:1' as NodeId).widgets({ steps: 30 }))
     })
 
-    expect(activation.ok).toBe(true)
     expect(standaloneDoc.backend.getWidgetValue('n:1' as NodeId, 'steps')).toBe(
       30
     )
@@ -134,7 +134,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     const nodeId = 'n:sampler' as NodeId
     const seenStarts: { docUid: string; promptId?: string }[] = []
 
-    await harness.activatePack('easy-use-timing', (ctx) => {
+    await activateSimulacrum(harness.runtime, 'easy-use-timing', (ctx) => {
       ctx.queue.onExecutionStart((event, present) => {
         seenStarts.push({ docUid: event.docUid, promptId: event.promptId })
         present.setPreview(nodeId, null)
@@ -165,7 +165,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     })
     const nodeId = 'n:show' as NodeId
 
-    await harness.activatePack('show-text-pack', (ctx) => {
+    await activateSimulacrum(harness.runtime, 'show-text-pack', (ctx) => {
       ctx.queue.onNodeExecuted((event, present) => {
         const mode = event.output.mode
         if (mode === 'lines') {
@@ -226,7 +226,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     })
     const nodeId = 'n:1' as NodeId
 
-    await harness.activatePack('ephemeral-pack', (ctx) => {
+    await activateSimulacrum(harness.runtime, 'ephemeral-pack', (ctx) => {
       ctx.settings.register(SHOW_TIMING_SETTING)
       ctx.settings.onChange(SHOW_TIMING_SETTING, (enabled) => {
         const doc = ctx.documents.active()
@@ -319,7 +319,6 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       value: '35mm film'
     })
 
-    // Invalid type for an optional field must be rejected rather than silently stripped
     expect(
       PRESET_SCHEMA.parse({
         name: 'Cinematic',
@@ -334,17 +333,21 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     let loadedList: readonly PresetEntry[] = []
     let loadedSingle: PresetEntry | undefined
 
-    await harness.activatePack('interface-storage-pack', async (ctx) => {
-      const entry: PresetEntry = {
-        name: 'Portrait',
-        value: '85mm lens',
-        category: 'photo'
+    await activateSimulacrum(
+      harness.runtime,
+      'interface-storage-pack',
+      async (ctx) => {
+        const entry: PresetEntry = {
+          name: 'Portrait',
+          value: '85mm lens',
+          category: 'photo'
+        }
+        expect(await ctx.storage.set(PRESET_STORAGE, [entry])).toBe(true)
+        expect(await ctx.storage.set(SINGLE_PRESET_STORAGE, entry)).toBe(true)
+        loadedList = await ctx.storage.get(PRESET_STORAGE)
+        loadedSingle = await ctx.storage.get(SINGLE_PRESET_STORAGE)
       }
-      expect(await ctx.storage.set(PRESET_STORAGE, [entry])).toBe(true)
-      expect(await ctx.storage.set(SINGLE_PRESET_STORAGE, entry)).toBe(true)
-      loadedList = await ctx.storage.get(PRESET_STORAGE)
-      loadedSingle = await ctx.storage.get(SINGLE_PRESET_STORAGE)
-    })
+    )
 
     expect(loadedList).toEqual([
       { name: 'Portrait', value: '85mm lens', category: 'photo' }
@@ -369,7 +372,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
     })
     const nodeId = 'n:vhs' as NodeId
 
-    await harness.activatePack('vhs-migrator', (ctx) => {
+    await activateSimulacrum(harness.runtime, 'vhs-migrator', (ctx) => {
       ctx.components.register(VHS_LEGACY_COMPONENT)
       const doc = ctx.documents.active()
       assert.exists(doc)
@@ -393,7 +396,6 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       untouched: 123
     })
 
-    // Refuses empty key and shared CRDT documents cleanly
     const doc = harness.runtime.getActiveDocumentReader()!
     const emptyKeyResult = doc.edit((tx) => {
       tx.node(nodeId).deleteLegacyProperty('  ')
@@ -474,17 +476,17 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       }
 
       if (order === 'wild-first') {
-        await harness.activatePack('a-custom-scripts', (ctx) => {
+        await activateSimulacrum(harness.runtime, 'a-custom-scripts', (ctx) => {
           ctx.queue.registerPromptTransform(wildcardTransform)
         })
-        await harness.activatePack('z-vhs', (ctx) => {
+        await activateSimulacrum(harness.runtime, 'z-vhs', (ctx) => {
           ctx.queue.registerPromptTransform(vhsTargetedTransform)
         })
       } else {
-        await harness.activatePack('z-vhs', (ctx) => {
+        await activateSimulacrum(harness.runtime, 'z-vhs', (ctx) => {
           ctx.queue.registerPromptTransform(vhsTargetedTransform)
         })
-        await harness.activatePack('a-custom-scripts', (ctx) => {
+        await activateSimulacrum(harness.runtime, 'a-custom-scripts', (ctx) => {
           ctx.queue.registerPromptTransform(wildcardTransform)
         })
       }
@@ -497,7 +499,6 @@ describe('Proposal H 6-pack empirical gap closures', () => {
           new AbortController().signal
         )
 
-      // On VHS_VideoCombine: VHS targeted transform ALWAYS wins before Custom-Scripts wildcard!
       const vhsNode = doc.getNode('n:vhs' as NodeId)!
       const vhsRes = await harness.runtime.promptPipeline.runWidgetTransforms(
         {
@@ -512,7 +513,6 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       expect(vhsRes).toEqual({ ok: true, value: 'clip_VHS_CUSTOM_DATE' })
       expect(executionTrace).toEqual(['vhs-targeted', 'wildcard'])
 
-      // On SaveImage: VHS targeted transform is skipped, Custom-Scripts wildcard handles it
       executionTrace.length = 0
       const saveNode = doc.getNode('n:save' as NodeId)!
       const saveRes = await harness.runtime.promptPipeline.runWidgetTransforms(
@@ -547,7 +547,7 @@ describe('Proposal H 6-pack empirical gap closures', () => {
       ]
     })
 
-    await harness.activatePack('vhs', (ctx) => {
+    await activateSimulacrum(harness.runtime, 'vhs', (ctx) => {
       ctx.present.forNode('VHS_VideoCombine', () => ({
         widgets: { crf: { state: 'hidden' } }
       }))

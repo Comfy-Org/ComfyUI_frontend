@@ -3,13 +3,13 @@ import { defineCommand, defineSetting } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
   DocumentUid,
-  ExtensionActivate,
   JsonValue,
   NodeId,
   ThemeTokens,
   TopBarBadgePatch,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface GpuMetric {
   readonly utilization: number
@@ -537,7 +537,7 @@ function setupExecutionTimingOverlays(ctx: ComfyExtensionContext): void {
 }
 
 /** Simulacrum of ComfyUI-Crystools built on Proposal H (`@comfyorg/ext`). */
-export const activateCrystoolsSimulacrum: ExtensionActivate = (ctx) => {
+export const activateCrystoolsSimulacrum: SimulacrumActivate = (ctx) => {
   setupTelemetryMonitor(ctx)
   setupExecutionTimingOverlays(ctx)
 

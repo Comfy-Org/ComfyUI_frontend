@@ -1,8 +1,8 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { ApiVersion, Comfy } from '@/platform/extApi/types'
+import type { Comfy } from '@/platform/extApi/comfy'
+import type { ApiVersion } from '@/platform/extApi/types'
 
 import { invalidArgumentText } from './shared/invalidArgument'
+import { reportWarning } from './shared/reportWarning'
 
 const SPELLING = /^v?(\d+)\.(\d+)\.(\d+)$/
 
@@ -26,12 +26,7 @@ export function versionMembers(
     )
     if (reported.has(message)) return undefined
     reported.add(message)
-    reportError(new Error(message), {
-      errorType: 'failure_comparing_node_api_version',
-      surface: 'platform',
-      level: 'warning',
-      sentryMode: 'never'
-    })
+    reportWarning('failure_comparing_node_api_version', message)
     return undefined
   }
 

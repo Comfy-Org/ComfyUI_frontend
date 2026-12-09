@@ -1,8 +1,6 @@
-import type {
-  ExtensionRuntime,
-  PackActivationResult
-} from '@/platform/extApi/runtime'
-import type { ExtensionActivate } from '@/platform/extApi/types'
+import type { ExtensionRuntime } from '@/platform/extApi/runtime'
+import { activateSimulacrum } from '@/platform/extApi/simulacra/activate'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 import { activateBenCorpusHardeningHybrid } from './hybrid/benCorpusHardeningHybrid'
 import {
@@ -49,7 +47,7 @@ export interface SimulacrumPackEntry {
   readonly summary: string
   readonly capabilities: readonly string[]
   readonly widgetTypes: readonly string[]
-  readonly activate: ExtensionActivate
+  readonly activate: SimulacrumActivate
 }
 
 export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
@@ -360,16 +358,20 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
   }
 ]
 
-/** Activates a named simulacrum pack inside the given extension runtime. */
+/** Activates a named simulacrum pack inside the given extension runtime; false when no simulacrum has that id. */
 export async function activateSimulacrumPack(
   runtime: ExtensionRuntime,
   packId: string
-): Promise<PackActivationResult | undefined> {
+): Promise<boolean> {
   const entry = SIMULACRUM_PACKS.find((pack) => pack.id === packId)
-  if (!entry) return undefined
-  return runtime.activatePack(entry.id, entry.activate, {
-    version: '0.1.0-simulacrum'
-  })
+  if (!entry) return false
+  await activateSimulacrum(
+    runtime,
+    entry.id,
+    entry.activate,
+    '0.1.0-simulacrum'
+  )
+  return true
 }
 
 /** Deactivates a named simulacrum pack, aborting its signal and cleaning up all registrations. */

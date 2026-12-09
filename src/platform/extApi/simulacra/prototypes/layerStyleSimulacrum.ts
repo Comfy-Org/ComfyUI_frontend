@@ -1,9 +1,9 @@
 import type {
-  ExtensionActivate,
   JsonValue,
   ThemeTokens,
   WidgetBinding
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface ColorGradeValue {
   readonly exposure: number
@@ -450,7 +450,7 @@ function buildComfyPromptFromA1111(
 }
 
 /** Simulacrum of LayerStyle color grading & A1111 import on Proposal H (`@comfyorg/ext`). */
-export const activateLayerStyleSimulacrum: ExtensionActivate = (ctx) => {
+export const activateLayerStyleSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.defs.setTypeColor('LAYER_STYLE', '#f43f5e')
 
   ctx.widgets.defineType('LAYERSTYLE_COLOR_GRADE', {

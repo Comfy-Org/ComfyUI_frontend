@@ -6,7 +6,6 @@ import { createComfyExtApiHost } from '@/platform/extApi/hostAdapter'
 import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
 import { documentUidForGraphId } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
-import type { NodeOverlayService } from '@/platform/extApi/types'
 import { app } from '@/scripts/app'
 import { nodeBadges } from '@/systems/badgeSystem'
 import { nodeStatusProgress } from '@/systems/nodeStatus'
@@ -32,47 +31,42 @@ function addDemoNode() {
 }
 
 describe('ctx.nodes on the host adapter', () => {
-  it('shows a status and a progress in the node badges, and clears them when the pack goes', async () => {
+  it('shows a status and a progress in the node badges, and clears them when the pack goes', () => {
     const { node, docUid, nodeId } = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
     onTestFinished(() => runtime.dispose())
 
-    const activation = await runtime.activatePack('status-pack', (ctx) => {
-      ctx.nodes.setStatus(docUid, nodeId, {
-        level: 'warning',
-        text: 'Missing LoRA'
-      })
-      ctx.nodes.setProgress(docUid, nodeId, 1.5)
-    })
+    const { nodes } = runtime.packContext('status-pack')
+    nodes.setStatus(docUid, nodeId, { level: 'warning', text: 'Missing LoRA' })
+    nodes.setProgress(docUid, nodeId, 1.5)
 
     expect(statusRows(node)).toEqual([
       { level: 'warning', text: 'Missing LoRA' }
     ])
     expect(nodeStatusProgress(node)).toBe(1)
 
-    if (activation.ok) activation.dispose()
+    runtime.deactivatePack('status-pack')
 
     expect(statusRows(node)).toEqual([])
     expect(nodeStatusProgress(node)).toBeUndefined()
   })
 
-  it('clears only the nodes still showing its status or progress when the pack goes', async () => {
+  it('clears only the nodes still showing its status or progress when the pack goes', () => {
     const shown = addDemoNode()
     const cleared = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
     onTestFinished(() => runtime.dispose())
-    const activation = await runtime.activatePack('status-pack', (ctx) => {
-      for (const { docUid, nodeId } of [shown, cleared]) {
-        ctx.nodes.setStatus(docUid, nodeId, { level: 'info', text: 'Busy' })
-        ctx.nodes.setProgress(docUid, nodeId, 0.5)
-      }
-      ctx.nodes.setStatus(cleared.docUid, cleared.nodeId, null)
-      ctx.nodes.setProgress(cleared.docUid, cleared.nodeId, null)
-    })
+    const { nodes } = runtime.packContext('status-pack')
+    for (const { docUid, nodeId } of [shown, cleared]) {
+      nodes.setStatus(docUid, nodeId, { level: 'info', text: 'Busy' })
+      nodes.setProgress(docUid, nodeId, 0.5)
+    }
+    nodes.setStatus(cleared.docUid, cleared.nodeId, null)
+    nodes.setProgress(cleared.docUid, cleared.nodeId, null)
     const shownRedraw = vi.spyOn(shown.node, 'setDirtyCanvas')
     const clearedRedraw = vi.spyOn(cleared.node, 'setDirtyCanvas')
 
-    if (activation.ok) activation.dispose()
+    runtime.deactivatePack('status-pack')
 
     expect(statusRows(shown.node)).toEqual([])
     expect(nodeStatusProgress(shown.node)).toBeUndefined()
@@ -80,13 +74,11 @@ describe('ctx.nodes on the host adapter', () => {
     expect(clearedRedraw).not.toHaveBeenCalled()
   })
 
-  it('ignores a status and a progress set after the pack goes', async () => {
+  it('ignores a status and a progress set after the pack goes', () => {
     const { node, docUid, nodeId } = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
     onTestFinished(() => runtime.dispose())
-    const nodes = await new Promise<NodeOverlayService>((resolve) => {
-      void runtime.activatePack('status-pack', (ctx) => resolve(ctx.nodes))
-    })
+    const { nodes } = runtime.packContext('status-pack')
 
     runtime.deactivatePack('status-pack')
     nodes.setStatus(docUid, nodeId, { level: 'info', text: 'Too late' })
@@ -98,30 +90,28 @@ describe('ctx.nodes on the host adapter', () => {
 
   it.for([Number.NaN, Number.POSITIVE_INFINITY])(
     'clears the progress when it is set to %s',
-    async (fraction) => {
+    (fraction) => {
       const { node, docUid, nodeId } = addDemoNode()
       const runtime = createExtensionRuntime(createComfyExtApiHost())
       onTestFinished(() => runtime.dispose())
 
-      const activation = await runtime.activatePack('status-pack', (ctx) => {
-        ctx.nodes.setProgress(docUid, nodeId, 0.5)
-        ctx.nodes.setProgress(docUid, nodeId, fraction)
-      })
+      const { nodes } = runtime.packContext('status-pack')
+      nodes.setProgress(docUid, nodeId, 0.5)
+      nodes.setProgress(docUid, nodeId, fraction)
 
       expect(nodeStatusProgress(node)).toBeUndefined()
-      if (activation.ok) activation.dispose()
     }
   )
 
-  it('clears a status a prompt transform set when the pack goes', async () => {
+  it('clears a status a prompt transform set when the pack goes', () => {
     const { node, docUid, nodeId } = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
     onTestFinished(() => runtime.dispose())
-    const activation = await runtime.activatePack('transform-pack', () => {})
+    const { pack } = runtime.packContext('transform-pack')
 
     runtime
       .createPromptTransformContext(
-        activation.packId,
+        pack.id,
         docUid,
         new AbortController().signal
       )
@@ -131,7 +121,7 @@ describe('ctx.nodes on the host adapter', () => {
       { level: 'info', text: 'From a transform' }
     ])
 
-    if (activation.ok) activation.dispose()
+    runtime.deactivatePack('transform-pack')
 
     expect(statusRows(node)).toEqual([])
   })
@@ -140,18 +130,17 @@ describe('ctx.nodes on the host adapter', () => {
     { case: 'a status with no text', status: { level: 'warning' } },
     { case: 'a bare string', status: 'Missing LoRA' },
     { case: 'an unknown level', status: { level: 'fatal', text: 'Boom' } }
-  ])('refuses $case without throwing, and reports it', async ({ status }) => {
+  ])('refuses $case without throwing, and reports it', ({ status }) => {
     const { node, docUid, nodeId } = addDemoNode()
     const host = createComfyExtApiHost()
     const reportFailure = vi.spyOn(host, 'reportFailure')
     const runtime = createExtensionRuntime(host)
     onTestFinished(() => runtime.dispose())
 
-    const activation = await runtime.activatePack('status-pack', (ctx) => {
-      ctx.nodes.setStatus(docUid, nodeId, status as never)
-    })
+    runtime
+      .packContext('status-pack')
+      .nodes.setStatus(docUid, nodeId, status as never)
 
-    expect(activation.ok).toBe(true)
     expect(statusRows(node)).toEqual([])
     expect(reportFailure).toHaveBeenCalledExactlyOnceWith(
       'status-pack',

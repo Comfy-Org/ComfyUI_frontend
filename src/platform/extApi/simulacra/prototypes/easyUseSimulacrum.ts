@@ -2,13 +2,13 @@ import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
   DocumentReader,
-  ExtensionActivate,
   GroupRecord,
   NodeId,
   NodeMode,
   NodeRecord,
   Unsubscribe
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 function resolveGroupNodes(
   doc: DocumentReader,
@@ -371,7 +371,7 @@ const FREE_VRAM_CMD = defineCommand('easyuse.freeVram', {
 })
 
 /** Simulacrum of ComfyUI-Easy-Use built on Proposal H (`@comfyorg/ext`). */
-export const activateEasyUseSimulacrum: ExtensionActivate = (ctx) => {
+export const activateEasyUseSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.defs.setTypeColor('PIPE_LINE', '#ec4899')
 
   ctx.ui.addSidebarTab({

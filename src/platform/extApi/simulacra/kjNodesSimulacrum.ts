@@ -1,11 +1,7 @@
 import { t } from '@/platform/extApi/schema'
 import { defineCommand, defineComponent } from '@/platform/extApi/tokens'
-import type {
-  ExtensionActivate,
-  JsonValue,
-  Point,
-  WidgetBinding
-} from '@/platform/extApi/types'
+import type { JsonValue, Point, WidgetBinding } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const DEFAULT_POINTS: readonly Point[] = [
@@ -131,7 +127,7 @@ const KJ_ALIGN_ROW_CMD = defineCommand('kjnodes.alignRow', {
 })
 
 /** Simulacrum of ComfyUI-KJNodes built on Proposal H (`@comfyorg/ext`). */
-export const activateKjNodesSimulacrum: ExtensionActivate = (ctx) => {
+export const activateKjNodesSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.components.register(KJ_STYLE_TAG)
   ctx.defs.setTypeColor('SPLINE_COORDS', '#38bdf8')
 

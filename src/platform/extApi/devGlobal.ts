@@ -13,7 +13,9 @@ import {
   notifyExtExecutionStart,
   queryExtCompletions
 } from './registryAccess'
-import type { ExtensionRuntime, PackActivationResult } from './runtime'
+import type { ExtensionRuntime } from './runtime'
+import { activateSimulacrum } from './simulacra/activate'
+import type { SimulacrumActivate } from './simulacra/activate'
 import {
   SIMULACRUM_PACKS,
   activateSimulacrumPack,
@@ -22,7 +24,7 @@ import {
 
 export interface ExtApiDevGlobal {
   readonly runtime: ExtensionRuntime
-  activatePack: ExtensionRuntime['activatePack']
+  activatePack: (packId: string, activate: SimulacrumActivate) => Promise<void>
   deactivatePack: ExtensionRuntime['deactivatePack']
   activePacks: () => readonly string[]
   getNodeId: (graph: LGraph, node: LGraphNode) => string
@@ -38,7 +40,7 @@ export interface ExtApiDevGlobal {
 
 export interface ExtApiSimulacraDevGlobal {
   readonly packs: readonly string[]
-  enable: (id: string) => Promise<PackActivationResult | undefined>
+  enable: (id: string) => Promise<boolean>
   disable: (id: string) => boolean
   enableAll: () => Promise<readonly string[]>
   disableAll: () => readonly string[]
@@ -49,8 +51,8 @@ export function installExtApiDevGlobal(): ExtApiDevGlobal {
   const runtime = getSharedExtensionRuntime()
   const api: ExtApiDevGlobal = {
     runtime,
-    activatePack: (packId, activate, options) =>
-      runtime.activatePack(packId, activate, options),
+    activatePack: (packId, activate) =>
+      activateSimulacrum(runtime, packId, activate),
     deactivatePack: (packId) => runtime.deactivatePack(packId),
     activePacks: () => runtime.activePacks(),
     getNodeId: (graph, node) => getExtensionNodeId(graph, node),

@@ -4,13 +4,13 @@ import type {
   ComponentRef,
   DefinitionsService,
   DocumentReader,
-  ExtensionActivate,
   GroupRecord,
   NodeId,
   NodeOverlayService,
   NodeRecord,
   SlotRef
 } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 type UeBroadcastRule = {
   readonly enabled: boolean
@@ -222,7 +222,7 @@ const UE_BROADCAST_RULE = defineComponent('ue.broadcastRule', {
  * (`@comfyorg/ext`). Persists schema-validated routing rules and materializes real
  * serialized links via `doc.edit()` instead of mutating `graphToPrompt`.
  */
-export const activateUseEverywhereSimulacrum: ExtensionActivate = (ctx) => {
+export const activateUseEverywhereSimulacrum: SimulacrumActivate = (ctx) => {
   ctx.components.register(UE_BROADCAST_RULE)
   const broadcastRule = UE_BROADCAST_RULE
 

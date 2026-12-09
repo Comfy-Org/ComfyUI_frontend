@@ -1,10 +1,7 @@
 import { t } from '@/platform/extApi/schema'
 import { defineComponent, defineNodeSpec } from '@/platform/extApi/tokens'
-import type {
-  ExtensionActivate,
-  JsonValue,
-  WidgetBinding
-} from '@/platform/extApi/types'
+import type { JsonValue, WidgetBinding } from '@/platform/extApi/types'
+import type { SimulacrumActivate } from '@/platform/extApi/simulacra/activate'
 
 interface VhsVideoInfo {
   readonly fps: number
@@ -138,7 +135,7 @@ const VHS_VIDEO_COMBINE_SPEC = defineNodeSpec('VHS_VideoCombine', {
 })
 
 /** Simulacrum of ComfyUI-VideoHelperSuite built on Proposal H (`@comfyorg/ext`). */
-export const activateVhsSimulacrum: ExtensionActivate = (ctx) => {
+export const activateVhsSimulacrum: SimulacrumActivate = (ctx) => {
   const activeAnalyses = new Set<string>()
   ctx.components.register(VHS_KV_STATE)
   ctx.defs.setTypeColor('VHS_FILENAMES', '#22c55e')

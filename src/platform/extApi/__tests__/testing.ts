@@ -1,9 +1,6 @@
 import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
-import type {
-  ExtensionRuntime,
-  PackActivationResult
-} from '@/platform/extApi/runtime'
+import type { ExtensionRuntime } from '@/platform/extApi/runtime'
 import { buildSlotRecords, resolveSlotRef } from '@/platform/extApi/slotRef'
 import type {
   CommitEvent,
@@ -13,7 +10,6 @@ import type {
   DocumentLifecyclePhase,
   DocumentUid,
   ExecutionStartEvent,
-  ExtensionActivate,
   GraphOp,
   GraphScopeId,
   GroupRecord,
@@ -972,16 +968,6 @@ export function createTestExtApiHost(options: TestExtApiHostOptions = {}) {
     notifications,
     settingsMap,
     storageFiles,
-    activatePack(
-      packId: string,
-      activate: ExtensionActivate,
-      activateOptions?: {
-        readonly version?: string
-        readonly signal?: AbortSignal
-      }
-    ): Promise<PackActivationResult> {
-      return runtime.activatePack(packId, activate, activateOptions)
-    },
     async setSetting(id: string, value: JsonValue): Promise<void> {
       await host.settings.set(id, value)
     },
