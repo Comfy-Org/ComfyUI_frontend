@@ -223,10 +223,10 @@ function isFedBy(graph: LGraph, source: SlotRef, target: SlotRef): boolean {
 }
 
 function relinkPair(graph: LGraph, pair: SetGetPair): boolean {
-  addName(graph, pair.source, pair.name)
+  const name = addName(graph, pair.source, pair.name)
   for (const target of pair.getters) {
     if (canHoldOutputName(target.node))
-      connectGetter(graph, pair.source, target, pair.name)
+      connectGetter(graph, pair.source, target, name)
     else connectPlain(pair.source, target)
   }
   for (const target of pair.passthrough) connectPlain(pair.source, target)

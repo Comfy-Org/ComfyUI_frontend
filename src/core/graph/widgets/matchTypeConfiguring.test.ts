@@ -131,7 +131,7 @@ describe('MatchType during configure', () => {
     expect(switchNode.outputs[0].type).toBe('IMAGE')
   })
 
-  test('gives an output name a new identity when the output turns to a type that already holds it', () => {
+  test("keeps the suffixed name a taken name got when the output later turns to the holder's type", () => {
     const graph = new LGraph()
     const switchNode = createMatchTypeNode(graph)
     const named = createSourceNode(graph, 'IMAGE')
@@ -148,7 +148,7 @@ describe('MatchType during configure', () => {
       )
     ).toEqual([
       { out: [{ name: 'picture', label: 'picture' }] },
-      { out: [{ name: 'picture#1', label: 'picture' }] }
+      { out: [{ name: 'picture#1', label: 'picture#1' }] }
     ])
   })
 

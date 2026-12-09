@@ -124,7 +124,6 @@ import {
   cancelPendingLinkBadgeStackExpansion,
   clearLinkBadgeHitAreas,
   collapseLinkBadgeStacks,
-  collapseRenamedLinkBadgeStack,
   drawHiddenLinkBadges,
   queryLinkBadgeHitAtPoint,
   requestLinkBadgeStackToggle
@@ -139,11 +138,10 @@ import {
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
-  promptRenameLinkBadge,
   showLink,
   showLinks
 } from './canvas/linkVisibility'
-import { renameNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
+import { openLinkNameField } from '@/core/graph/namedOutputs/nameField'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -580,26 +578,17 @@ interface HiddenLinkStack {
   links: LLink[]
 }
 
-function promptRenameLinkStack(
+function renameLinkStack(
   canvas: LGraphCanvas,
   graph: LGraph,
-  { stackKey, links }: HiddenLinkStack,
-  event: CanvasPointerEvent
+  { stackKey, links }: HiddenLinkStack
 ): void {
-  promptRenameLinkBadge(
+  cancelPendingLinkBadgeStackExpansion(canvas)
+  openLinkNameField(
     canvas,
-    graphScopeOf(graph),
+    graph,
     links.map(({ id }) => id),
-    event,
-    (label) => {
-      renameNamedLinks(
-        canvas,
-        graph,
-        links.map(({ id }) => id),
-        label
-      )
-      collapseRenamedLinkBadgeStack(canvas, stackKey, label)
-    }
+    stackKey
   )
 }
 
@@ -2929,10 +2918,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           moveBadgeLinks(linkConnector, graph, [link])
         )
           return this._linkConnectorDrop()
-        pointer.onDoubleClick = () =>
-          promptRenameLinkBadge(this, graphScopeOf(graph), [link.id], e, (v) =>
-            renameNamedLinks(this, graph, [link.id], v)
-          )
+        pointer.onDoubleClick = () => {
+          cancelPendingLinkBadgeStackExpansion(this)
+          openLinkNameField(this, graph, [link.id])
+        }
         pointer.onDragStart = () => (this.dragging_canvas = true)
         pointer.finally = () => (this.dragging_canvas = false)
         return
@@ -2953,7 +2942,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           })
         pointer.onDoubleClick = () => {
           if (this.read_only || this.selectOnly) return
-          promptRenameLinkStack(this, graph, target, e)
+          renameLinkStack(this, graph, target)
         }
         pointer.onDragStart = () => (this.dragging_canvas = true)
         pointer.finally = () => (this.dragging_canvas = false)
@@ -6733,10 +6722,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           if (link) showLink(this, graphScope, link.id)
           break
         case 'Rename':
-          if (link)
-            promptRenameLinkBadge(this, graphScope, [link.id], e, (v) =>
-              renameNamedLinks(this, graph, [link.id], v)
-            )
+          if (link) openLinkNameField(this, graph, [link.id])
           break
         default:
       }
@@ -8595,15 +8581,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const slotMenu = getSlotMenuSource(this)
           if (graph && slotMenu) {
             menu_info.push(
-              ...slotMenu(
-                graph,
-                {
-                  node,
-                  slot: slot.slot,
-                  direction: slot.output ? 'output' : 'input'
-                },
-                event
-              )
+              ...slotMenu(graph, {
+                node,
+                slot: slot.slot,
+                direction: slot.output ? 'output' : 'input'
+              })
             )
           }
 
@@ -8656,8 +8638,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           event,
           callback: (item) => {
             const action = typeof item === 'string' ? item : item?.value
-            if (action === 'Rename')
-              promptRenameLinkStack(this, graph, stack, event)
+            if (action === 'Rename') renameLinkStack(this, graph, stack)
             if (action === 'Show Links')
               showLinks(this, graphScope, stackedLinkIds)
           }

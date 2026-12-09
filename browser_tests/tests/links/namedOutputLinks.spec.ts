@@ -24,7 +24,7 @@ for (const { renderer, tag } of [
   test(
     `hides, names, connects, retargets, rebinds, moves, pastes, shows, and reloads links in ${renderer}`,
     { tag },
-    async ({ comfyPage, linkVisibility }) => {
+    async ({ comfyPage, linkVisibility, namedOutputs }) => {
       await comfyPage.workflow.loadWorkflow('links/named_outputs')
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
 
@@ -37,7 +37,7 @@ for (const { renderer, tag } of [
         presentation?: { hidden?: true; label?: string }
       ) =>
         expect
-          .poll(() => linkVisibility.getLinkInto(encoder, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(encoder, 'clip'))
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
@@ -47,14 +47,14 @@ for (const { renderer, tag } of [
       const getter = (label: string) => ({ hidden: true as const, label })
 
       await test.step('Hide Link on the input slot menu hides the link', async () => {
-        await linkVisibility.openSlotMenu(encodeOne, 'input', 'clip')
-        await linkVisibility.chooseMenuPath('Hide Link')
+        await namedOutputs.openSlotMenu(encodeOne, 'input', 'clip')
+        await namedOutputs.chooseMenuPath('Hide Link')
         await expectClipFrom(encodeOne, loaderOne, hidden)
         await expectUndoSteps(1)
       })
 
       await test.step('Show Link on the badge shows it again', async () => {
-        await linkVisibility.showLinksAtOutputBadge(loaderOne, clipSlot)
+        await namedOutputs.showLinksAtOutputBadge(loaderOne, clipSlot)
         await expectClipFrom(encodeOne, loaderOne)
         await expectUndoSteps(2)
       })
@@ -62,40 +62,40 @@ for (const { renderer, tag } of [
       await test.step('Hide Link on the noodle midpoint hides it until its badge shows it', async () => {
         await linkVisibility.hideFirstLink()
         await expectClipFrom(encodeOne, loaderOne, hidden)
-        await linkVisibility.showLinksAtOutputBadge(loaderOne, clipSlot)
+        await namedOutputs.showLinksAtOutputBadge(loaderOne, clipSlot)
         await expectClipFrom(encodeOne, loaderOne)
         await expectUndoSteps(4)
       })
 
       await test.step('Hide Links on the output slot menu hides its links', async () => {
-        await linkVisibility.openSlotMenu(loaderOne, 'output', 'CLIP')
-        await linkVisibility.chooseMenuPath('Hide Links')
+        await namedOutputs.openSlotMenu(loaderOne, 'output', 'CLIP')
+        await namedOutputs.chooseMenuPath('Hide Links')
         await expectClipFrom(encodeOne, loaderOne, hidden)
         await expectUndoSteps(5)
       })
 
-      await test.step('Name outputs; another type may reuse a name', async () => {
-        await linkVisibility.nameOutput(loaderOne, 'CLIP', 'clip_one')
-        await linkVisibility.nameOutput(loaderTwo, 'CLIP', 'clip_the_second')
-        await linkVisibility.nameOutput(loaderOne, 'MODEL', 'clip_one')
+      await test.step('Name outputs; a name another output holds gets the next #n suffix', async () => {
+        await namedOutputs.nameOutput(loaderOne, 'CLIP', 'clip_one')
+        await namedOutputs.nameOutput(loaderTwo, 'CLIP', 'clip_the_second')
+        await namedOutputs.nameOutput(loaderOne, 'MODEL', 'clip_one')
         await expectClipFrom(encodeOne, loaderOne, getter('clip_one'))
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .poll(() => namedOutputs.getOutputNames(loaderOne))
           .toEqual({
             CLIP: [{ name: 'clip_one', label: 'clip_one' }],
-            MODEL: [{ name: 'clip_one', label: 'clip_one' }]
+            MODEL: [{ name: 'clip_one#1', label: 'clip_one#1' }]
           })
         await expectUndoSteps(8)
       })
 
       await test.step('Connect to Named Output offers only CLIP outputs and connects one', async () => {
-        await linkVisibility.openSlotMenu(encodeTwo, 'input', 'clip')
+        await namedOutputs.openSlotMenu(encodeTwo, 'input', 'clip')
         await comfyPage.contextMenu.menuItem('Connect to Named Output').click()
-        await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
+        await softExpect(namedOutputs.innermostMenuItems()).toHaveText([
           'clip_one (Load Checkpoint #1)',
           'clip_the_second (Load Checkpoint #2)'
         ])
-        await linkVisibility.chooseMenuPath(
+        await namedOutputs.chooseMenuPath(
           'clip_the_second (Load Checkpoint #2)'
         )
         await expectClipFrom(encodeTwo, loaderTwo, getter('clip_the_second'))
@@ -107,16 +107,16 @@ for (const { renderer, tag } of [
           [encodeThree, 'CLIP Text Encode (Prompt) #6'],
           [encodeFour, 'CLIP Text Encode (Prompt) #7']
         ] as const) {
-          await linkVisibility.openSlotMenu(loaderTwo, 'output', 'CLIP')
-          await linkVisibility.chooseMenuPath('Connect to Input', title, 'clip')
+          await namedOutputs.openSlotMenu(loaderTwo, 'output', 'CLIP')
+          await namedOutputs.chooseMenuPath('Connect to Input', title, 'clip')
           await expectClipFrom(encoder, loaderTwo, getter('clip_the_second'))
         }
         await expectUndoSteps(11)
       })
 
       await test.step('Retarget an input to the other named output', async () => {
-        await linkVisibility.openSlotMenu(encodeTwo, 'input', 'clip')
-        await linkVisibility.chooseMenuPath(
+        await namedOutputs.openSlotMenu(encodeTwo, 'input', 'clip')
+        await namedOutputs.chooseMenuPath(
           'Connect to Named Output',
           'clip_one (Load Checkpoint #1)'
         )
@@ -125,90 +125,90 @@ for (const { renderer, tag } of [
       })
 
       await test.step('Naming a third loader clip_one rebinds its links and unnames the first', async () => {
-        await linkVisibility.nameOutput(loaderThree, 'CLIP', 'clip_one')
+        await namedOutputs.nameOutput(loaderThree, 'CLIP', 'clip_one')
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))
         await expectClipFrom(encodeTwo, loaderThree, getter('clip_one'))
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(encodeThree, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(encodeThree, 'clip'))
           .toMatchObject({ originId: String(loaderTwo) })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(encodeFour, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(encodeFour, 'clip'))
           .toMatchObject({ originId: String(loaderTwo) })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderOne))
-          .toEqual({ MODEL: [{ name: 'clip_one', label: 'clip_one' }] })
+          .poll(() => namedOutputs.getOutputNames(loaderOne))
+          .toEqual({ MODEL: [{ name: 'clip_one#1', label: 'clip_one#1' }] })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .poll(() => namedOutputs.getOutputNames(loaderThree))
           .toEqual({ CLIP: [{ name: 'clip_one', label: 'clip_one' }] })
         await expectUndoSteps(13)
       })
 
       await test.step('Shift-dragging a nametag moves its links and name to another output', async () => {
-        await linkVisibility.shiftDragOutputBadge(
+        await namedOutputs.shiftDragOutputBadge(
           { nodeId: loaderTwo, slot: clipSlot },
           { nodeId: loaderOne, slot: 'CLIP' }
         )
         await expectClipFrom(encodeThree, loaderOne, getter('clip_the_second'))
         await expectClipFrom(encodeFour, loaderOne, getter('clip_the_second'))
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .poll(() => namedOutputs.getOutputNames(loaderOne))
           .toEqual({
             CLIP: [{ name: 'clip_the_second', label: 'clip_the_second' }],
-            MODEL: [{ name: 'clip_one', label: 'clip_one' }]
+            MODEL: [{ name: 'clip_one#1', label: 'clip_one#1' }]
           })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderTwo))
+          .poll(() => namedOutputs.getOutputNames(loaderTwo))
           .toBeUndefined()
         await expectUndoSteps(14)
       })
 
       await test.step('Shift-dragging an output slot moves its links and name to another output', async () => {
-        await linkVisibility.shiftDragOutputSlot(
+        await namedOutputs.shiftDragOutputSlot(
           { nodeId: loaderThree, slotName: 'CLIP' },
           { nodeId: loaderTwo, slotName: 'CLIP' }
         )
         await expectClipFrom(encodeOne, loaderTwo, getter('clip_one'))
         await expectClipFrom(encodeTwo, loaderTwo, getter('clip_one'))
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderTwo))
+          .poll(() => namedOutputs.getOutputNames(loaderTwo))
           .toEqual({ CLIP: [{ name: 'clip_one', label: 'clip_one' }] })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .poll(() => namedOutputs.getOutputNames(loaderThree))
           .toBeUndefined()
         await expectUndoSteps(15)
       })
 
       await test.step('Make Setter in the new source output slot menu moves the name and its links', async () => {
-        await linkVisibility.openSlotMenu(loaderThree, 'output', 'CLIP')
-        await linkVisibility.chooseMenuPath(
+        await namedOutputs.openSlotMenu(loaderThree, 'output', 'CLIP')
+        await namedOutputs.chooseMenuPath(
           'Make Setter',
           'clip_one (Load Checkpoint #2)'
         )
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))
         await expectClipFrom(encodeTwo, loaderThree, getter('clip_one'))
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .poll(() => namedOutputs.getOutputNames(loaderThree))
           .toEqual({ CLIP: [{ name: 'clip_one', label: 'clip_one' }] })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderTwo))
+          .poll(() => namedOutputs.getOutputNames(loaderTwo))
           .toBeUndefined()
         await expectUndoSteps(16)
       })
 
       await test.step('A second name on an output gets its own getter', async () => {
-        await linkVisibility.nameOutput(loaderThree, 'CLIP', 'clip_alt')
-        await linkVisibility.openSlotMenu(encodeThree, 'input', 'clip')
+        await namedOutputs.nameOutput(loaderThree, 'CLIP', 'clip_alt')
+        await namedOutputs.openSlotMenu(encodeThree, 'input', 'clip')
         await comfyPage.contextMenu.menuItem('Connect to Named Output').click()
-        await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
+        await softExpect(namedOutputs.innermostMenuItems()).toHaveText([
           'clip_alt (Load Checkpoint #3)',
           'clip_one (Load Checkpoint #3)',
           'clip_the_second (Load Checkpoint #1)'
         ])
-        await linkVisibility.chooseMenuPath('clip_alt (Load Checkpoint #3)')
+        await namedOutputs.chooseMenuPath('clip_alt (Load Checkpoint #3)')
         await expectClipFrom(encodeThree, loaderThree, getter('clip_alt'))
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .poll(() => namedOutputs.getOutputNames(loaderThree))
           .toEqual({
             CLIP: [
               { name: 'clip_one', label: 'clip_one' },
@@ -219,107 +219,100 @@ for (const { renderer, tag } of [
       })
 
       await test.step('Getters and Go to Setter in the slot menus frame the far end of a named link', async () => {
-        await linkVisibility.keepingCamera(async () => {
-          await linkVisibility.openSlotMenu(loaderThree, 'output', 'CLIP')
+        await namedOutputs.keepingCamera(async () => {
+          await namedOutputs.openSlotMenu(loaderThree, 'output', 'CLIP')
           await comfyPage.contextMenu.menuItem('Getters').click()
-          await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
+          await softExpect(namedOutputs.innermostMenuItems()).toHaveText([
             'clip_alt',
             'clip_one'
           ])
-          await linkVisibility.chooseMenuPath(
+          await namedOutputs.chooseMenuPath(
             'clip_one',
             'CLIP Text Encode (Prompt) #5'
           )
           await softExpect
-            .poll(() => linkVisibility.isNodeCenteredInView(encodeTwo))
+            .poll(() => namedOutputs.isNodeCenteredInView(encodeTwo))
             .toBe(true)
-          await linkVisibility.openSlotMenu(encodeTwo, 'input', 'clip')
-          await linkVisibility.chooseMenuPath('Go to Setter')
+          await namedOutputs.openSlotMenu(encodeTwo, 'input', 'clip')
+          await namedOutputs.chooseMenuPath('Go to Setter')
           await softExpect
-            .poll(() => linkVisibility.isNodeCenteredInView(loaderThree))
+            .poll(() => namedOutputs.isNodeCenteredInView(loaderThree))
             .toBe(true)
           await expectUndoSteps(18)
         })
       })
 
       await test.step('Shift-dragging a nametag onto a Reroute is refused, leaving its getter on its setter', async () => {
-        await linkVisibility.shiftDragOutputBadge(
+        await namedOutputs.shiftDragOutputBadge(
           { nodeId: loaderOne, slot: clipSlot },
           { nodeId: reroute, slot: 0 }
         )
         await expectClipFrom(encodeFour, loaderOne, getter('clip_the_second'))
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(reroute))
+          .poll(() => namedOutputs.getOutputNames(reroute))
           .toBeUndefined()
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .poll(() => namedOutputs.getOutputNames(loaderOne))
           .toEqual({
             CLIP: [{ name: 'clip_the_second', label: 'clip_the_second' }],
-            MODEL: [{ name: 'clip_one', label: 'clip_one' }]
+            MODEL: [{ name: 'clip_one#1', label: 'clip_one#1' }]
           })
         await expectUndoSteps(18)
       })
 
-      await test.step('A pasted setter keeps its labels under new identities, and the picker groups both outputs under each label', async () => {
-        await linkVisibility.duplicateNode(loaderThree, [1000, 0])
+      await test.step('A pasted setter takes the next free name for each of its names', async () => {
+        await namedOutputs.duplicateNode(loaderThree, [1000, 0])
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(pastedLoader))
+          .poll(() => namedOutputs.getOutputNames(pastedLoader))
           .toEqual({
             CLIP: [
-              { name: 'clip_one#1', label: 'clip_one' },
-              { name: 'clip_alt#1', label: 'clip_alt' }
+              { name: 'clip_one#2', label: 'clip_one#2' },
+              { name: 'clip_alt#1', label: 'clip_alt#1' }
             ]
           })
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))
-        await linkVisibility.openSlotMenu(encodeFour, 'input', 'clip')
+        await namedOutputs.openSlotMenu(encodeFour, 'input', 'clip')
         await comfyPage.contextMenu.menuItem('Connect to Named Output').click()
-        await softExpect(linkVisibility.innermostMenuItems()).toHaveText([
-          'clip_alt',
-          'clip_one',
+        await softExpect(namedOutputs.innermostMenuItems()).toHaveText([
+          'clip_alt (Load Checkpoint #3)',
+          'clip_alt#1 (Load Checkpoint #9)',
+          'clip_one (Load Checkpoint #3)',
+          'clip_one#2 (Load Checkpoint #9)',
           'clip_the_second (Load Checkpoint #1)'
         ])
-        await comfyPage.contextMenu.menuItem('clip_one').click()
-        const holders = linkVisibility.innermostMenuItems()
-        await softExpect(holders).toHaveCount(2)
-        await softExpect(holders.nth(0)).toHaveAccessibleName(
-          'Load Checkpoint #3'
-        )
-        await softExpect(holders.nth(1)).toHaveAccessibleName(
-          'Load Checkpoint #9'
-        )
-        await linkVisibility.chooseMenuPath('Load Checkpoint #9')
-        await expectClipFrom(encodeFour, pastedLoader, getter('clip_one'))
+        await namedOutputs.chooseMenuPath('clip_one#2 (Load Checkpoint #9)')
+        await expectClipFrom(encodeFour, pastedLoader, getter('clip_one#2'))
         await expectClipFrom(encodeOne, loaderThree, getter('clip_one'))
         await expectUndoSteps(20)
       })
 
       await test.step('Show Links on each badge shows every noodle again, keeping the names', async () => {
-        await linkVisibility.showLinksAtOutputBadge(loaderThree, clipSlot)
-        await linkVisibility.showLinksAtOutputBadge(loaderThree, clipSlot, 1)
-        await linkVisibility.showLinksAtOutputBadge(pastedLoader, clipSlot, 1)
+        await namedOutputs.showLinksAtOutputBadge(loaderThree, clipSlot)
+        await namedOutputs.showLinksAtOutputBadge(loaderThree, clipSlot, 1)
+        await namedOutputs.showLinksAtOutputBadge(pastedLoader, clipSlot, 1)
         await expectClipFrom(encodeOne, loaderThree, { label: 'clip_one' })
         await expectClipFrom(encodeTwo, loaderThree, { label: 'clip_one' })
         await expectClipFrom(encodeThree, loaderThree, { label: 'clip_alt' })
-        await expectClipFrom(encodeFour, pastedLoader, { label: 'clip_one' })
+        await expectClipFrom(encodeFour, pastedLoader, { label: 'clip_one#2' })
         await expectUndoSteps(23)
       })
 
       await test.step('Output names and link labels survive a reload', async () => {
         await comfyPage.workflow.reloadAndWaitForApp()
         await expectClipFrom(encodeOne, loaderThree, { label: 'clip_one' })
-        await expectClipFrom(encodeFour, pastedLoader, { label: 'clip_one' })
+        await expectClipFrom(encodeFour, pastedLoader, { label: 'clip_one#2' })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .poll(() => namedOutputs.getOutputNames(loaderOne))
           .toEqual({
             CLIP: [{ name: 'clip_the_second', label: 'clip_the_second' }],
-            MODEL: [{ name: 'clip_one', label: 'clip_one' }]
+            MODEL: [{ name: 'clip_one#1', label: 'clip_one#1' }]
           })
         await softExpect
-          .poll(() => linkVisibility.getOutputNames(pastedLoader))
+          .poll(() => namedOutputs.getOutputNames(pastedLoader))
           .toEqual({
             CLIP: [
-              { name: 'clip_one#1', label: 'clip_one' },
-              { name: 'clip_alt#1', label: 'clip_alt' }
+              { name: 'clip_one#2', label: 'clip_one#2' },
+              { name: 'clip_alt#1', label: 'clip_alt#1' }
             ]
           })
       })
@@ -336,25 +329,25 @@ for (const { renderer, tag } of [
 
     test('names an output inline, connects an empty input by name, and makes another output its setter', async ({
       comfyPage,
-      linkVisibility
+      namedOutputs
     }) => {
       await comfyPage.workflow.loadWorkflow('links/named_outputs')
       const toolbox = comfyPage.selectionToolbox
 
       await test.step('Clicking an unconnected output offers Name Output, which names it inline', async () => {
-        await linkVisibility.clickSlot(loaderThree, 'output', 'CLIP')
+        await namedOutputs.clickSlot(loaderThree, 'output', 'CLIP')
         await toolbox.getByRole('button', { name: 'Name Output' }).click()
         const field = toolbox.getByRole('textbox', { name: 'Name Output' })
         await field.fill('clip_three')
         await field.press('Enter')
         await expect(field).toBeHidden()
         await expect
-          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .poll(() => namedOutputs.getOutputNames(loaderThree))
           .toEqual({ CLIP: [{ name: 'clip_three', label: 'clip_three' }] })
       })
 
       await test.step('Clicking an empty input connects it to a named output with a hidden link', async () => {
-        await linkVisibility.clickSlot(encodeTwo, 'input', 'clip')
+        await namedOutputs.clickSlot(encodeTwo, 'input', 'clip')
         await toolbox
           .getByRole('button', { name: 'Connect to Named Output' })
           .click()
@@ -362,7 +355,7 @@ for (const { renderer, tag } of [
           .getByRole('menuitem', { name: 'clip_three (Load Checkpoint #3)' })
           .click()
         await expect
-          .poll(() => linkVisibility.getLinkInto(encodeTwo, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(encodeTwo, 'clip'))
           .toEqual({
             originId: String(loaderThree),
             originSlot: clipSlot,
@@ -372,39 +365,39 @@ for (const { renderer, tag } of [
       })
 
       await test.step('Make Setter on another output moves the name and its hidden link to it', async () => {
-        await linkVisibility.clickSlot(loaderOne, 'output', 'CLIP')
+        await namedOutputs.clickSlot(loaderOne, 'output', 'CLIP')
         await toolbox.getByRole('button', { name: 'Make Setter' }).click()
         await comfyPage.page
           .getByRole('menuitem', { name: 'clip_three (Load Checkpoint #3)' })
           .click()
         await expect
-          .poll(() => linkVisibility.getLinkInto(encodeTwo, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(encodeTwo, 'clip'))
           .toEqual({
             originId: String(loaderOne),
             originSlot: clipSlot,
             presentation: { hidden: true, label: 'clip_three' }
           })
         await expect
-          .poll(() => linkVisibility.getOutputNames(loaderOne))
+          .poll(() => namedOutputs.getOutputNames(loaderOne))
           .toEqual({ CLIP: [{ name: 'clip_three', label: 'clip_three' }] })
         await expect
-          .poll(() => linkVisibility.getOutputNames(loaderThree))
+          .poll(() => namedOutputs.getOutputNames(loaderThree))
           .toBeUndefined()
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(3)
       })
 
       await test.step('Go to Setter and Getters in the bar go between a getter and its setter', async () => {
-        await linkVisibility.clickSlot(encodeTwo, 'input', 'clip')
+        await namedOutputs.clickSlot(encodeTwo, 'input', 'clip')
         await toolbox.getByRole('button', { name: 'Go to Setter' }).click()
         await expect
-          .poll(() => linkVisibility.isNodeCenteredInView(loaderOne))
+          .poll(() => namedOutputs.isNodeCenteredInView(loaderOne))
           .toBe(true)
         await toolbox.getByRole('button', { name: 'Getters' }).click()
         await comfyPage.page
           .getByRole('menuitem', { name: 'CLIP Text Encode (Prompt) #5' })
           .click()
         await expect
-          .poll(() => linkVisibility.isNodeCenteredInView(encodeTwo))
+          .poll(() => namedOutputs.isNodeCenteredInView(encodeTwo))
           .toBe(true)
         await expect(
           toolbox.getByRole('button', { name: 'Go to Setter' })
@@ -417,7 +410,7 @@ for (const { renderer, tag } of [
 test(
   "converts a node's outputs to named links and shows every hidden link from the canvas toolbar",
   { tag: ['@canvas', '@vue-nodes'] },
-  async ({ comfyPage, linkVisibility }) => {
+  async ({ comfyPage, namedOutputs }) => {
     await comfyPage.workflow.loadWorkflow('links/named_outputs')
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
 
@@ -430,14 +423,14 @@ test(
         )
         .then((menu) => menu.clickMenuItemExact('Convert to Named Links'))
       await expect
-        .poll(() => linkVisibility.getLinkInto(encodeOne, 'clip'))
+        .poll(() => namedOutputs.getLinkInto(encodeOne, 'clip'))
         .toEqual({
           originId: String(loaderOne),
           originSlot: clipSlot,
           presentation: { hidden: true, label: 'CLIP' }
         })
       await expect
-        .poll(() => linkVisibility.getOutputNames(loaderOne))
+        .poll(() => namedOutputs.getOutputNames(loaderOne))
         .toEqual({ CLIP: [{ name: 'CLIP', label: 'CLIP' }] })
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     })
@@ -452,7 +445,7 @@ test(
       await expect(reveal).toHaveAttribute('aria-pressed', 'true')
       await expect(reveal).toHaveAccessibleName('Stop Showing Hidden Links')
       await expect
-        .poll(() => linkVisibility.getLinkInto(encodeOne, 'clip'))
+        .poll(() => namedOutputs.getLinkInto(encodeOne, 'clip'))
         .toMatchObject({ presentation: { hidden: true, label: 'CLIP' } })
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     })
