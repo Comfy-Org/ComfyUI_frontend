@@ -68,6 +68,32 @@ export class NamedOutputHelper {
     await expect(this.links.nameField).toBeHidden()
   }
 
+  /** Shows an output's hidden links through the slot action bar in Nodes 2.0, else each listed badge row's menu, and returns the undo steps taken. */
+  async showOutputLinks(
+    nodeId: NodeId,
+    slotName: string,
+    badgeRows: number[] = [0]
+  ): Promise<number> {
+    if (!this.comfyPage.isVueNodes) {
+      const slot = await this.comfyPage.page.evaluate(
+        ([nodeId, slotName]) =>
+          window
+            .app!.graph.getNodeById(nodeId)
+            ?.outputs.findIndex(({ name }) => name === slotName) ?? -1,
+        [nodeId, slotName] as const
+      )
+      for (const row of badgeRows)
+        await this.showLinksAtOutputBadge(nodeId, slot, row)
+      return badgeRows.length
+    }
+    await this.clickSlot(nodeId, 'output', slotName)
+    await this.comfyPage.selectionToolbox
+      .getByRole('button', { name: 'Show Links' })
+      .click()
+    await this.links.parkPointer()
+    return 1
+  }
+
   async shiftDragOutputSlot(
     from: { nodeId: NodeId; slotName: string },
     to: { nodeId: NodeId; slotName: string }
@@ -97,10 +123,20 @@ export class NamedOutputHelper {
       from.slot,
       0
     )
-    await this.comfyPage.canvasOps.shiftDrag(
-      { x, y },
-      await this.slotClientPoint(to.nodeId, 'output', to.slot)
-    )
+    if (this.comfyPage.isVueNodes) {
+      const { keyboard, mouse } = this.comfyPage.page
+      await mouse.move(x, y)
+      await keyboard.down('Shift')
+      await mouse.down()
+      await this.vueSlotDot(to.nodeId, 'output', to.slot).hover()
+      await mouse.up()
+      await keyboard.up('Shift')
+    } else {
+      await this.comfyPage.canvasOps.shiftDrag(
+        { x, y },
+        await this.slotClientPoint(to.nodeId, 'output', to.slot)
+      )
+    }
     await this.links.parkPointer()
   }
 
@@ -115,10 +151,13 @@ export class NamedOutputHelper {
     direction: 'input' | 'output',
     slot: string | number
   ): Locator {
+    const { page } = this.comfyPage
     return typeof slot === 'number'
-      ? this.comfyPage.page.locator(
-          `[data-slot-key="${nodeId}-${direction === 'input' ? 'in' : 'out'}-${slot}"]`
-        )
+      ? page.getByTestId('slot-connection-dot').filter({
+          has: page.locator(
+            `[data-slot-key="${nodeId}-${direction === 'input' ? 'in' : 'out'}-${slot}"]`
+          )
+        })
       : this.vueSlot(nodeId, slot)
   }
 
@@ -127,28 +166,14 @@ export class NamedOutputHelper {
     direction: 'input' | 'output',
     slot: string | number
   ): Promise<Position> {
-    if (this.comfyPage.isVueNodes) {
-      const box = await this.vueSlotDot(nodeId, direction, slot).boundingBox()
-      if (!box) throw new Error(`Slot ${nodeId}:${slot} is not visible`)
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-    }
-    const [x, y] = await this.comfyPage.page.evaluate(
-      ([nodeId, isInput, slotOrName]) => {
-        const node = window.app!.graph.getNodeById(nodeId)
-        const slots = isInput ? node?.inputs : node?.outputs
-        const slot =
-          typeof slotOrName === 'number'
-            ? slotOrName
-            : (slots?.findIndex(({ name }) => name === slotOrName) ?? -1)
-        if (!node || !slots?.[slot])
-          throw new Error(`Slot ${nodeId}:${slotOrName} was not found`)
-        return window.app!.canvasPosToClientPos(
-          node.getConnectionPos(isInput, slot)
-        )
-      },
-      [nodeId, direction === 'input', slot] as const
-    )
-    return { x, y }
+    const node = await this.comfyPage.nodeOps.getNodeRefById(nodeId)
+    if (typeof slot === 'string')
+      return direction === 'input'
+        ? (await node.getInputByName(slot)).getPosition()
+        : (await node.getOutputByName(slot)).getPosition()
+    return direction === 'input'
+      ? (await node.getInput(slot)).getPosition()
+      : (await node.getOutput(slot)).getPosition()
   }
 
   async showLinksAtOutputBadge(
