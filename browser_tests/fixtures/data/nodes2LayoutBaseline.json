@@ -1269,30 +1269,6 @@
     },
     {
       "pack": "radiance",
-      "type": "RadianceResolution",
-      "kind": "hidden",
-      "status": "by-design",
-      "summary": "Not a problem: the pack hides these widgets after a 100 ms timer on both renderers; the classic reading came before the timer.",
-      "ticket": null
-    },
-    {
-      "pack": "radiance",
-      "type": "RadianceSamplerPro",
-      "kind": "tooSmall",
-      "status": "by-design",
-      "summary": "Not a problem: the pack folds its widgets after a 150 ms timer on both renderers; the classic size was read before the fold.",
-      "ticket": null
-    },
-    {
-      "pack": "radiance",
-      "type": "RadianceSamplerPro",
-      "kind": "hidden",
-      "status": "by-design",
-      "summary": "Not a problem: the pack’s Auto preset hides these widgets on both renderers; the classic reading came before its timer.",
-      "ticket": null
-    },
-    {
-      "pack": "radiance",
       "type": "RadianceViewer",
       "kind": "noResponse",
       "status": "by-design",
