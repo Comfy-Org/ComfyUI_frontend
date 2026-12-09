@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CoreManifestEntry } from '@e2e/fixtures/customNode/manifest'
 import {
   assertCloudManifestShape,
@@ -412,20 +412,36 @@ describe('customNode manifest', () => {
 })
 
 describe('scenario pack applicability', () => {
-  const prior = process.env.CUSTOM_NODES_MANIFEST
-
-  afterEach(() => {
-    if (prior === undefined) delete process.env.CUSTOM_NODES_MANIFEST
-    else process.env.CUSTOM_NODES_MANIFEST = prior
-  })
-
   it.for([
-    { manifest: 'core', videoHelperSuite: true, promptCombinator: false },
-    { manifest: 'cloud', videoHelperSuite: true, promptCombinator: true }
+    {
+      manifest: 'core',
+      shard: undefined,
+      videoHelperSuite: true,
+      promptCombinator: false
+    },
+    {
+      manifest: 'cloud',
+      shard: undefined,
+      videoHelperSuite: true,
+      promptCombinator: true
+    },
+    {
+      manifest: 'cloud',
+      shard: '2/5',
+      videoHelperSuite: true,
+      promptCombinator: false
+    },
+    {
+      manifest: 'cloud',
+      shard: '3/5',
+      videoHelperSuite: false,
+      promptCombinator: true
+    }
   ])(
-    'matches the $manifest manifest packs',
-    ({ manifest, videoHelperSuite, promptCombinator }) => {
-      process.env.CUSTOM_NODES_MANIFEST = manifest
+    'matches the $manifest manifest packs on shard $shard',
+    ({ manifest, shard, videoHelperSuite, promptCombinator }) => {
+      vi.stubEnv('CUSTOM_NODES_MANIFEST', manifest)
+      vi.stubEnv('CUSTOM_NODES_SHARD', shard)
       expect(sliceHasVideoHelperSuite()).toBe(videoHelperSuite)
       expect(sliceHasPromptCombinator()).toBe(promptCombinator)
     }
