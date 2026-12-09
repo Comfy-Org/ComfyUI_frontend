@@ -4,11 +4,10 @@ import { computed, ref, toValue, watch } from 'vue'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
-import { resolveWidgetInputSource } from '@/composables/widgetInputSource'
+import { widgetInputImageUrls } from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -82,7 +81,6 @@ function imageInputSlot(node: LGraphNode): number {
 
 export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
   const { widgetId, imageEl, containerEl, modelValue, onEditEnd } = options
-  const nodeOutputStore = useNodeOutputStore()
 
   const node = useLiveGraphNode(() => {
     const location = locateWidgetNode(toValue(widgetId), nodeId)
@@ -203,14 +201,10 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     const cropNode = node.value
     if (!cropNode) return null
 
-    const sourceNode = resolveWidgetInputSource(
-      cropNode,
-      imageInputSlot(cropNode),
-      nodeId
+    return (
+      widgetInputImageUrls(cropNode, imageInputSlot(cropNode), nodeId)?.[0] ??
+      null
     )
-    if (!sourceNode) return null
-
-    return nodeOutputStore.getNodeImageUrls(sourceNode)?.[0] ?? null
   })
 
   watch(

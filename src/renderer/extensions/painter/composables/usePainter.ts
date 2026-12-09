@@ -12,7 +12,7 @@ import { StrokeProcessor } from '@comfyorg/mask-editor/StrokeProcessor'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
 import {
   isWidgetInputConnected,
-  resolveWidgetInputSource
+  widgetInputImageUrls
 } from '@/composables/widgetInputSource'
 import {
   captureCanvasRegion,
@@ -28,7 +28,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { api } from '@/scripts/api'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -79,7 +78,6 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     historyScope = () => null
   } = options
   const { t } = useI18n()
-  const nodeOutputStore = useNodeOutputStore()
   const toast = useToast()
 
   const isDirty = ref(false)
@@ -210,10 +208,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   const inputImageUrl = computed<string | null>(() => {
     const node = litegraphNode.value
     if (!node || imageInputSlot.value < 0) return null
-    const source = resolveWidgetInputSource(node, imageInputSlot.value, nodeId)
-    return source
-      ? (nodeOutputStore.getNodeImageUrls(source)?.[0] ?? null)
-      : null
+    return widgetInputImageUrls(node, imageInputSlot.value, nodeId)?.[0] ?? null
   })
 
   function activeHardness(): number {

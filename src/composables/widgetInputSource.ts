@@ -4,10 +4,11 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  getNodeByState,
-  resolveInputSourceNode
-} from '@/utils/graphTraversalUtil'
+import type { PortRef } from '@/core/graph/preview/portRef'
+import { sourceOf } from '@/core/graph/preview/portRef'
+import { portValue } from '@/core/graph/preview/portValue'
+import { previewImageUrls } from '@/core/graph/preview/previewRegistry'
+import { getNodeByState } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
 function viewedSubgraphHost(
@@ -25,16 +26,30 @@ function viewedSubgraphHost(
   return host?.isSubgraphNode() ? host : undefined
 }
 
+function widgetInputSourcePort(
+  node: LGraphNode,
+  slot: number,
+  renderedNodeId: NodeId
+): PortRef | undefined {
+  const host = viewedSubgraphHost(node, renderedNodeId)
+  return sourceOf({ instance: { node, hosts: host ? [host] : [] }, slot })
+}
+
 export function resolveWidgetInputSource(
   node: LGraphNode,
   slot: number,
   renderedNodeId: NodeId
 ): LGraphNode | undefined {
-  return resolveInputSourceNode(
-    node,
-    slot,
-    viewedSubgraphHost(node, renderedNodeId)
-  )
+  return widgetInputSourcePort(node, slot, renderedNodeId)?.instance.node
+}
+
+export function widgetInputImageUrls(
+  node: LGraphNode,
+  slot: number,
+  renderedNodeId: NodeId
+): readonly string[] | undefined {
+  const source = widgetInputSourcePort(node, slot, renderedNodeId)
+  return source && previewImageUrls(portValue(source))
 }
 
 export function isWidgetInputConnected(
