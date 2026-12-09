@@ -3,16 +3,29 @@ import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
-function widgetValue({ node }: InstanceSlot, name: string): unknown {
+function widgetIdOf({ node }: InstanceSlot, name: string) {
   const graphId = node.graph?.rootGraph.id
-  if (!graphId) return undefined
-  return useWidgetValueStore().getWidget(widgetId(graphId, node.id, name))
-    ?.value
+  return graphId ? widgetId(graphId, node.id, name) : undefined
+}
+
+function widgetValue(output: InstanceSlot, name: string): unknown {
+  const id = widgetIdOf(output, name)
+  return id && useWidgetValueStore().getWidget(id)?.value
+}
+
+function widgetPreview(
+  output: InstanceSlot,
+  name: string
+): PreviewValue | undefined {
+  const id = widgetIdOf(output, name)
+  const url = id && useWidgetPreviewStore().getImageUrl(id)
+  return url ? { kind: 'image', urls: [url] } : undefined
 }
 
 function rootedExecutionId({
@@ -39,7 +52,8 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
       const source = sourceOf({ node, hosts, name })
       return source && outputPreview(source)
     },
-    widget: (name) => widgetValue(output, name)
+    widget: (name) => widgetValue(output, name),
+    widgetPreview: (name) => widgetPreview(output, name)
   })
 }
 

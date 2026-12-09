@@ -123,18 +123,26 @@ next link change resolves it again.
 type PreviewFunction = (context: {
   input(name: string): PreviewValue | undefined
   widget(name: string): unknown
+  widgetPreview(name: string): PreviewValue | undefined
 }) => PreviewValue | undefined
 
 const previewFunctions = new Map([
   ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
-  ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }]
+  ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }],
+  ['Painter', { IMAGE: paintedImage }]
 ])
 ```
 
 The registry maps a node type to preview functions keyed by output name. A
-preview function is pure: it reads its inputs' previews by input name and its
-widget values by widget name. It cannot read the graph, a store, or another
-node. Core registers core node types; an extension registration API follows
+preview function is pure: it reads its inputs' previews by input name, its
+widget values by widget name, and the image a widget shows before its value
+reaches the backend. It cannot read the graph, a store, or another node.
+
+A widget publishes that image to `widgetPreviewStore`, keyed by `WidgetId`.
+The painter publishes its drawing after each stroke, undo, redo, and restored
+mask, and clears it when the canvas clears. Painter's `IMAGE` preview is its
+input image with the drawing composited on top, so a stroke reaches every
+node downstream before the graph runs. Core registers core node types; an extension registration API follows
 once the vocabulary settles.
 
 ### Preview values are recipes, not pixels
@@ -148,14 +156,17 @@ type PreviewValue =
       source: PreviewValue
       params: Readonly<Record<string, unknown>>
     }
+  | { kind: 'composite'; base: PreviewValue; overlay: PreviewValue }
 ```
 
 A recipe is plain, serializable data. Equal graph state produces an equal
-recipe, so a recipe hash can key cached renders. Until a renderer applies
-filter recipes, each consumer decides what an unapplied recipe shows: crop,
-painter, and bounding boxes show the unfiltered source, because the
-registered filters keep its geometry; image compare shows only executed
-images, because the unfiltered source would misrepresent the comparison.
+recipe, so its serialized form keys a cache of rendered images.
+`previewImageUrls` renders a recipe once on a 2D canvas into an object URL and
+keeps the most recent renders, revoking the URL of each one it drops. Invert
+and blur render; filters without a renderer pass their source through, which
+keeps its geometry. Until a render lands, crop, painter, and bounding boxes
+show the recipe's source image. Image compare shows only executed images,
+because the source image would misrepresent the comparison.
 
 ### `outputPreview` ties them together
 
@@ -200,7 +211,7 @@ walk links themselves; each moves over with the recipe kind it needs.
   names a different slot after dynamic inputs grow.
 - **Preview values as rendered images.** Direct to display, but expensive to
   recompute, impossible to compare cheaply, and not deterministic across
-  devices.
+  devices. Rendering stays a cached step after derivation instead.
 - **Declare preview behavior on `LGraphNode` subclasses.** Violates the
   no-god-object rule in ADR-ECS-0008 and ties the behavior to class
   inheritance that extensions replace.
@@ -233,6 +244,8 @@ walk links themselves; each moves over with the recipe kind it needs.
   two outputs of one name sees the first.
 - Client-side previews of image operations can differ from backend results.
   The backend result replaces them after execution.
+- A painter's published drawing is keyed by root graph and node, like its
+  widget value, so every host of one definition composites the same drawing.
 - Node types without a preview function still break live derivation at that
   node.
 
@@ -248,7 +261,7 @@ adds an API and removes no extension-facing one.
   input recipe hash when a prompt is queued would make staleness exact.
 - Widget panels resolve at most one host from navigation state, so a view
   nested two subgraphs deep stops at the outer boundary.
-- Which renderer applies filter recipes: CSS filters, a 2D canvas, or the GLSL
-  renderer.
+- Whether the GLSL renderer should replace the 2D canvas for filters it can
+  express, such as sharpen and quantize.
 - Whether bypass and passthrough rules should come from backend node
   definitions so the frontend and backend cannot drift.

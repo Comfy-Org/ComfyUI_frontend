@@ -29,6 +29,7 @@ import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { api } from '@/scripts/api'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -232,8 +233,27 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     canRestore: () => !isDrawing,
     onRestore: () => {
       isDirty.value = true
+      publishDrawing()
     }
   })
+
+  const widgetPreviewStore = useWidgetPreviewStore()
+
+  function publishDrawing() {
+    const el = canvasEl.value
+    if (!el) return
+    const target = toValue(id)
+    el.toBlob((blob) => {
+      widgetPreviewStore.setImageUrl(
+        target,
+        blob ? URL.createObjectURL(blob) : undefined
+      )
+    }, 'image/png')
+  }
+
+  function unpublishDrawing() {
+    widgetPreviewStore.setImageUrl(toValue(id), undefined)
+  }
 
   function getCtx() {
     if (!mainCtx && canvasEl.value) {
@@ -536,6 +556,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
     compositeStrokeToMain()
     recordStroke()
+    publishDrawing()
 
     isDrawing = false
     strokeProcessor = null
@@ -593,6 +614,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     pendingMaskImage = null
     canvasMask = ''
     modelValue.value = ''
+    unpublishDrawing()
   }
 
   function clearToEmptyMask() {
@@ -602,6 +624,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     ctx.clearRect(0, 0, el.width, el.height)
     pendingMaskImage = null
     canvasMask = ''
+    unpublishDrawing()
   }
 
   function updateCursorPos(e: PointerEvent) {
@@ -798,6 +821,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       getCtx()?.drawImage(img, 0, 0)
       canvasMask = requestedMask
       isDirty.value = false
+      publishDrawing()
     }
     img.onerror = () => {
       if (!isStillWanted()) return

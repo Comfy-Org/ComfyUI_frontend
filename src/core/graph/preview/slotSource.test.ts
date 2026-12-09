@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { outputPreview } from '@/core/graph/preview/outputPreview'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import { previewImageUrls } from '@/core/graph/preview/previewRegistry'
+import { previewImageUrls } from '@/core/graph/preview/previewImageUrls'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -12,7 +12,9 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function addImageSource(graph: LGraph, type = 'LoadImage') {
   const source = new LGraphNode(type)
@@ -325,7 +327,7 @@ describe('outputPreview', () => {
     const consumer = addImageConsumer(graph)
     source.connect(0, filter, 0)
     filter.connect(0, consumer, 0)
-    return { source, filter, consumer }
+    return { graph, source, filter, consumer }
   }
 
   function stubExecutedImages(urls: Map<LGraphNode | string, string[]>) {
@@ -420,6 +422,29 @@ describe('outputPreview', () => {
     )
 
     expect(consumerImageUrls(consumer)).toEqual(['/view?filename=inverted.png'])
+  })
+
+  it('composites a painter’s published drawing over its input image', () => {
+    const { graph, source, filter, consumer } = filterChain('Painter')
+    stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+    const sourceImage = { kind: 'image', urls: ['/view?filename=cat.png'] }
+    const preview = () => {
+      const output = sourceOf(imageInput(consumer))
+      return output && outputPreview(output)
+    }
+
+    expect(preview()).toEqual(sourceImage)
+
+    useWidgetPreviewStore().setImageUrl(
+      widgetId(graph.id, filter.id, 'mask'),
+      'blob:stroke'
+    )
+
+    expect(preview()).toEqual({
+      kind: 'composite',
+      base: sourceImage,
+      overlay: { kind: 'image', urls: ['blob:stroke'] }
+    })
   })
 
   it('has no preview for an unexecuted node without a preview function', () => {

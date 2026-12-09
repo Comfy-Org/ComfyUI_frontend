@@ -7,11 +7,17 @@ export type PreviewValue =
       readonly source: PreviewValue
       readonly params: Readonly<Record<string, unknown>>
     }
+  | {
+      readonly kind: 'composite'
+      readonly base: PreviewValue
+      readonly overlay: PreviewValue
+    }
 
-/** What a preview function may read: its inputs' previews and its widget values. */
+/** What a preview function may read: its inputs' previews, its widget values, and images its widgets show. */
 interface PreviewContext {
   input(name: string): PreviewValue | undefined
   widget(name: string): unknown
+  widgetPreview(name: string): PreviewValue | undefined
 }
 
 /** Derives one output's preview purely from its node's inputs and widgets. */
@@ -44,8 +50,18 @@ const previewFunctions: ReadonlyMap<
     { IMAGE: imageFilter('sharpen', ['sharpen_radius', 'sigma', 'alpha']) }
   ],
   ['ImageQuantize', { IMAGE: imageFilter('quantize', ['colors', 'dither']) }],
-  ['ImageAddNoise', { IMAGE: imageFilter('noise', ['seed', 'strength']) }]
+  ['ImageAddNoise', { IMAGE: imageFilter('noise', ['seed', 'strength']) }],
+  ['Painter', { IMAGE: paintedImage }]
 ])
+
+function paintedImage({
+  input,
+  widgetPreview
+}: PreviewContext): PreviewValue | undefined {
+  const base = input('image')
+  const overlay = widgetPreview('mask')
+  return base && overlay ? { kind: 'composite', base, overlay } : base
+}
 
 /** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
@@ -55,10 +71,9 @@ export function previewFunctionFor(
   return previewFunctions.get(nodeType)?.[outputName]
 }
 
-/** Image URLs that stand in for a preview; a filter shows its unfiltered source. */
-export function previewImageUrls(
-  value: PreviewValue | undefined
-): readonly string[] | undefined {
-  if (!value) return undefined
-  return value.kind === 'image' ? value.urls : previewImageUrls(value.source)
+/** The image a recipe starts from: a filter's source, or a composite's base. */
+export function sourceImage(
+  value: Exclude<PreviewValue, { kind: 'image' }>
+): PreviewValue {
+  return value.kind === 'filter' ? value.source : value.base
 }

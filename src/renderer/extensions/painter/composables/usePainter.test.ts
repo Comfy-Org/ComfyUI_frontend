@@ -770,7 +770,10 @@ describe('usePainter', () => {
       const canvas = fromPartial<HTMLCanvasElement>({
         width: 2,
         height: 2,
-        getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(() => ctx)
+        getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(
+          () => ctx
+        ),
+        toBlob: vi.fn()
       })
       Object.assign(ctx, { canvas })
       mounted.canvasEl.value = canvas
@@ -983,6 +986,7 @@ describe('usePainter', () => {
             width: size.width,
             height: size.height
           }),
+        toBlob: vi.fn(),
         getContext: fromAny<HTMLCanvasElement['getContext'], unknown>(() =>
           paintingContext({
             clear: () => {
