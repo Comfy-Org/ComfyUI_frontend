@@ -68,13 +68,13 @@ function uniqueSetter(
   return matching.length === 1 ? matching[0] : undefined
 }
 
-function sourceOf(
+function chainInput(
   graph: LGraph,
   family: SetGetFamily,
   setters: LGraphNode[],
   setter: LGraphNode,
   visited = new Set<LGraphNode>()
-): SlotRef | undefined {
+): { origin: LGraphNode; slot: number } | undefined {
   const link = inputLink(graph, setter.id, 0)
   const origin = link && graph.getNodeById(link.origin_id)
   if (!link || !origin || visited.has(setter)) return undefined
@@ -85,9 +85,19 @@ function sourceOf(
       : origin.type === family.set
         ? origin
         : undefined
-  if (upstream) return sourceOf(graph, family, setters, upstream, visited)
-  return canHoldOutputName(origin) && !isSetGetNode(origin)
-    ? { node: origin, slot: link.origin_slot }
+  if (upstream) return chainInput(graph, family, setters, upstream, visited)
+  return isSetGetNode(origin) ? undefined : { origin, slot: link.origin_slot }
+}
+
+function sourceOf(
+  graph: LGraph,
+  family: SetGetFamily,
+  setters: LGraphNode[],
+  setter: LGraphNode
+): SlotRef | undefined {
+  const input = chainInput(graph, family, setters, setter)
+  return input && canHoldOutputName(input.origin)
+    ? { node: input.origin, slot: input.slot }
     : undefined
 }
 
@@ -144,7 +154,9 @@ export function setGetSkipReason(node: LGraphNode): SetGetSkipReason {
   if (scopes.some((setters) => setters.length > 1)) return 'duplicate'
   if (!scopes.length || scopes.some((setters) => !setters.length))
     return 'noSetter'
-  return scopes.every(([{ scope, setter }]) => inputLink(scope, setter.id, 0))
+  return scopes.every(([{ scope, setter }]) =>
+    chainInput(scope, family, namesOf(scope, family.set), setter)
+  )
     ? 'refused'
     : 'unfed'
 }
