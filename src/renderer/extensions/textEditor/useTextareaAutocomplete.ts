@@ -148,8 +148,12 @@ export function useTextareaAutocomplete({
     }
   }
 
+  function followCaret() {
+    if (query.value) sync()
+  }
+
   useEventListener(element, 'input', sync)
-  useEventListener(element, 'click', sync)
+  useEventListener(element, 'click', followCaret)
   useEventListener(element, 'select', () => {
     const input = element()
     if (
@@ -160,7 +164,8 @@ export function useTextareaAutocomplete({
       close()
   })
   useEventListener(element, 'keyup', (event) => {
-    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) sync()
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+      followCaret()
   })
   useEventListener(element, 'scroll', close)
   useEventListener(element, 'blur', close)
