@@ -8,18 +8,18 @@ import type {
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -28,7 +28,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {
   stubAccountIdentityPort,
   stubFirebaseAuthHarness
-} from '@/utils/__tests__/stubAccountIdentityPort'
+} from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import WorkspaceAuthGate from '@/platform/account/auth/WorkspaceAuthGate.vue'
 
@@ -48,7 +48,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportError
 }))
 
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 const mockRefreshRemoteConfig = vi.fn()
 vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({

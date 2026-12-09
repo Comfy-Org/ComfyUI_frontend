@@ -7,6 +7,57 @@ import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
+test.describe('Primitive Node renderers', { tag: ['@node'] }, () => {
+  for (const renderer of [
+    { name: 'LiteGraph', tag: '@ui' },
+    { name: 'Vue', tag: ['@ui', '@vue-nodes'] }
+  ]) {
+    test.describe(`${renderer.name} renderer`, { tag: renderer.tag }, () => {
+      test('widget and socket coexist through connect and disconnect with the connected value', async ({
+        comfyPage
+      }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'primitive/primitive_node_unconnected'
+        )
+        const primitive = await comfyPage.nodeOps.getNodeRefById(1)
+        const ksampler = await comfyPage.nodeOps.getNodeRefById(2)
+        const seed = await ksampler.getWidgetByName('seed')
+
+        const output =
+          await test.step('Connect the primitive to the sampler seed', async () => {
+            const output = await primitive.connectWidget(0, ksampler, 0)
+            await output.expectLinkCount(1)
+            return output
+          })
+
+        await test.step('Edit the primitive and see the connected seed update', async () => {
+          const primitiveWidget = await primitive.getWidget(0)
+          await primitiveWidget.fillNumber(333)
+          await expect.poll(() => primitiveWidget.getValue()).toBe(333)
+          await expect.poll(() => seed.getValue()).toBe(333)
+        })
+
+        await test.step('Disconnect the seed and keep its last connected value', async () => {
+          await seed.disconnect()
+          await output.expectLinkCount(0)
+          if (comfyPage.isVueNodes) {
+            await expect(
+              comfyPage.vueNodes
+                .getNodeLocator(ksampler.id)
+                .getByRole('spinbutton', { name: 'seed', exact: true })
+            ).toHaveValue('333')
+          } else {
+            const restoredSeed = await ksampler.getWidgetByName('seed')
+            await expect.poll(() => restoredSeed.getValue()).toBe(333)
+            await restoredSeed.fillNumber(444)
+            await expect.poll(() => restoredSeed.getValue()).toBe(444)
+          }
+        })
+      })
+    })
+  }
+})
+
 test.describe('Primitive Node', { tag: ['@screenshot', '@node'] }, () => {
   test('Can load with correct size', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('primitive/primitive_node')

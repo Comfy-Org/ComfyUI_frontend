@@ -272,6 +272,30 @@ export function useJobMenu(
         }
       ])
     }
+    if (state === 'cancelled') {
+      return handleErrors([
+        {
+          key: 'open-workflow',
+          label: jobMenuOpenWorkflowFailedLabel.value,
+          icon: 'icon-[comfy--workflow]',
+          command: () => openJobWorkflow()
+        },
+        { separator: true, key: 'd1' },
+        {
+          key: 'copy-id',
+          label: jobMenuCopyJobIdLabel.value,
+          icon: 'icon-[lucide--copy]',
+          command: () => copyJobId()
+        },
+        { separator: true, key: 'd2' },
+        {
+          key: 'delete',
+          label: st('queue.jobMenu.removeJob', 'Remove job'),
+          icon: 'icon-[lucide--circle-minus]',
+          command: () => removeFailedJob()
+        }
+      ])
+    }
     if (state === 'failed') {
       return handleErrors([
         {
