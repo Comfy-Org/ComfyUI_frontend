@@ -67,6 +67,7 @@ import {
 } from '@/stores/subgraphNavigationStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -1550,6 +1551,7 @@ export const useWorkflowService = () => {
 
     const rootGraph = useApp().rootGraphOrUndefined
     useDeprecatedNodesStore().rescan(rootGraph)
+    if (!options?.silent) useCompatibilityOfferStore().offer()
     if (nodeTypesMayStillArrive()) {
       if (rootGraph) showPlaceholdersAsWaiting(rootGraph)
     } else if (

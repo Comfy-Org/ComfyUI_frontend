@@ -5799,7 +5799,10 @@
     "swapNodesTitle": "Swap Nodes",
     "deprecatedNodesTitle": "Deprecated Nodes",
     "deprecatedNodesMessage": "These nodes still run, but have newer replacements. Replacing them updates the workflow.",
-    "deprecatedNodesLabel": "Deprecated nodes can be replaced"
+    "deprecatedNodesLabel": "Deprecated nodes can be replaced",
+    "compatibilityOfferTitle": "Compatible Replacements",
+    "compatibilityOfferMessage": "Some nodes in this workflow are incompatible with the latest version of ComfyUI. Would you like to use Comfy compatible replacement nodes until the pack author provides an update?",
+    "compatibilityOfferLabel": "Compatible replacements are available"
   },
   "rightSidePanel": {
     "togglePanel": "Toggle properties panel",

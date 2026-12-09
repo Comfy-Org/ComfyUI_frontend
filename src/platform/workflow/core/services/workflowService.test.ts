@@ -46,6 +46,12 @@ import {
   useWorkflowService
 } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import {
+  COMPATIBLE_SLIDER,
+  registerCompatibleSlider
+} from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -413,6 +419,30 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledWith(['CustomNode1'])
       expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { silent: true, revealPending: false },
+      { silent: false, revealPending: true }
+    ])(
+      'lists compatible replacements, owing a reveal only when not silent (silent: $silent)',
+      ({ silent, revealPending }) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+        useNodeReplacementStore().replacements = {
+          mxSlider: [COMPATIBLE_SLIDER]
+        }
+        useNodeReplacementStore().isLoaded = true
+        const Slider = registerCompatibleSlider()
+        const slider = new Slider()
+        app.rootGraph.add(slider)
+        const workflow = createModeTestWorkflow()
+        useWorkflowStore().activeWorkflow = workflow
+
+        useWorkflowService().showPendingWarnings(workflow, { silent })
+
+        expect(useCompatibilityOfferStore().nodes).toEqual([slider])
+        expect(useCompatibilityOfferStore().revealPending).toBe(revealPending)
+      }
+    )
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
       vi.spyOn(useSettingStore(), 'get').mockImplementation(

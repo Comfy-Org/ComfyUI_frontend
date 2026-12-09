@@ -16,6 +16,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import type { PropertiesPanelTab } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import ReturnToPromptButton from '@/renderer/extensions/textEditor/promptPanel/ReturnToPromptButton.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -146,6 +147,10 @@ const deprecatedNodesStore = useDeprecatedNodesStore()
 const hasDeprecatedNodes = computed(
   () => deprecatedNodesStore.nodeTypes.length > 0
 )
+const compatibilityOffer = useCompatibilityOfferStore()
+const hasCompatibilityOffer = computed(
+  () => compatibilityOffer.nodes.length > 0
+)
 
 function errorsTabIcon() {
   if (hasRelevantErrors.value)
@@ -168,6 +173,11 @@ function errorsTabIcon() {
       className: 'ml-1 icon-[lucide--info] bg-muted-foreground',
       label: () => t('nodeReplacement.deprecatedNodesLabel')
     }
+  if (hasCompatibilityOffer.value)
+    return {
+      className: 'ml-1 icon-[lucide--info] bg-muted-foreground',
+      label: () => t('nodeReplacement.compatibilityOfferLabel')
+    }
   return undefined
 }
 
@@ -178,6 +188,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
     settingStore.get('Comfy.RightSidePanel.ShowErrorsTab') &&
     (hasRelevantErrors.value ||
       hasDeprecatedNodes.value ||
+      hasCompatibilityOffer.value ||
       (activeTab.value === 'errors' && hasPendingErrorScanSelected.value))
   ) {
     list.push({

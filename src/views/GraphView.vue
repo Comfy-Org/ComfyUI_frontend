@@ -98,6 +98,7 @@ import { getPageVisibilityMetadata } from '@/workbench/extensions/agent/utils/ge
 import { useFrontendVersionMismatchWarning } from '@/platform/updates/common/useFrontendVersionMismatchWarning'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
 import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDeploymentPickAtBoot'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { setMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -152,6 +153,15 @@ if (isCloud) {
     )
   )
 }
+const compatibilityOffer = useCompatibilityOfferStore()
+watch(
+  () => compatibilityOffer.revealPending,
+  (pending) => {
+    if (pending && usePropertiesPanelStore().openPanel('errors'))
+      compatibilityOffer.markRevealed()
+  },
+  { immediate: true }
+)
 
 const settingStore = useSettingStore()
 const executionStore = useExecutionStore()
