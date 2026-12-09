@@ -8,6 +8,8 @@ import {
   hasCanvasContent,
   triggerSerialization
 } from '@e2e/fixtures/utils/painter'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
+import type { Rgb } from '@e2e/fixtures/utils/imagePixel'
 import type { TestGraphAccess } from '@e2e/types/globals'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -1038,29 +1040,55 @@ test.describe(
         .locator('.widget-expands')
       const inputImage = painterWidget.locator('img')
       const canvas = painterWidget.getByTestId('painter-canvas')
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('2').locator('img')
+      const downstreamImage = comfyPage.vueNodes
+        .getNodeLocator('4')
+        .locator('img')
+      const strokeRow = 0.85
+      const isWhite = (pixel: Rgb) => pixel.every((channel) => channel > 239)
+      const expectDownstreamStroke = () =>
+        expect
+          .poll(
+            async () =>
+              isWhite(await imagePixel(downstreamImage, 0.5, strokeRow)),
+            { message: 'Crop Image after Painter shows the painted stroke' }
+          )
+          .toBe(true)
 
       await test.step('Open the workflow without running it', async () => {
         await expect
           .poll(
-            () =>
-              inputImage.evaluate(
-                (el: HTMLImageElement) => el.complete && el.naturalWidth > 0
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, strokeRow),
+                await imagePixel(inputImage, 0.5, strokeRow)
               ),
-            { message: 'image seen through Invert should load' }
+            { message: 'Painter shows Load Image with its colours inverted' }
           )
           .toBe(true)
         await expect(
           painterWidget.getByTestId('painter-dimension-text')
         ).toHaveText('768 x 768')
+        await expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, strokeRow),
+                await imagePixel(downstreamImage, 0.5, strokeRow)
+              ),
+            { message: 'Crop Image after Painter shows the inverted image' }
+          )
+          .toBe(true)
       })
 
-      await test.step('Draw a stroke across the image', async () => {
-        await drawStroke(comfyPage.page, canvas, { yPct: 0.85 })
+      await test.step('Draw a white stroke across the image', async () => {
+        await drawStroke(comfyPage.page, canvas, { yPct: strokeRow })
         await expect
           .poll(() => hasCanvasContent(canvas), {
             message: 'stroke should land on the canvas'
           })
           .toBe(true)
+        await expectDownstreamStroke()
       })
 
       await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
@@ -1085,6 +1113,7 @@ test.describe(
             message: 'the stroke stays over the returning image'
           })
           .toBe(true)
+        await expectDownstreamStroke()
       })
     })
   }

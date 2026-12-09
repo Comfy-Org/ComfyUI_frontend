@@ -6,6 +6,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { imagePixel, isInverted } from '@e2e/fixtures/utils/imagePixel'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 type CropValue = { x: number; y: number; width: number; height: number } | null
@@ -1257,6 +1258,19 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByTestId('node-inner-wrapper')
       const bypassed = /before:bg-bypass\/60/
 
+      const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
+      const expectInvertedPreview = () =>
+        expect
+          .poll(
+            async () =>
+              isInverted(
+                await imagePixel(loadedImage, 0.5, 0.5),
+                await imagePixel(crop.locator('img'), 0.5, 0.5)
+              ),
+            { message: 'Crop Image shows Load Image with its colours inverted' }
+          )
+          .toBe(true)
+
       await test.step('Open the workflow without running it', async () => {
         await expect(upscale, 'Upscale Image starts bypassed').toHaveClass(
           bypassed
@@ -1266,6 +1280,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
           crop.getByTestId('crop-overlay'),
           'crop box over the image seen through Upscale and Invert'
         ).toBeVisible()
+        await expectInvertedPreview()
       })
 
       await test.step('Turn off bypass on Upscale Image with Ctrl+B', async () => {
@@ -1298,6 +1313,7 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
         await comfyPage.page.keyboard.press('Control+m')
         await waitForImageNaturalSize(crop.locator('img'))
         await expect(crop.getByTestId('crop-overlay')).toBeVisible()
+        await expectInvertedPreview()
       })
     })
   })

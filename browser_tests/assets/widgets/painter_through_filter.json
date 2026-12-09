@@ -1,6 +1,6 @@
 {
-  "last_node_id": 3,
-  "last_link_id": 2,
+  "last_node_id": 4,
+  "last_link_id": 3,
   "nodes": [
     {
       "id": 2,
@@ -74,7 +74,7 @@
         {
           "name": "IMAGE",
           "type": "IMAGE",
-          "links": null
+          "links": [3]
         },
         {
           "name": "MASK",
@@ -86,11 +86,46 @@
         "Node name for S&R": "Painter"
       },
       "widgets_values": ["", 512, 512, "#000000"]
+    },
+    {
+      "id": 4,
+      "type": "ImageCropV2",
+      "pos": [1230, 120],
+      "size": [400, 500],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageCropV2"
+      },
+      "widgets_values": [
+        {
+          "x": 10,
+          "y": 10,
+          "width": 100,
+          "height": 100
+        }
+      ]
     }
   ],
   "links": [
     [1, 2, 0, 3, 0, "IMAGE"],
-    [2, 3, 0, 1, 0, "IMAGE"]
+    [2, 3, 0, 1, 0, "IMAGE"],
+    [3, 1, 0, 4, 0, "IMAGE"]
   ],
   "groups": [],
   "config": {},
