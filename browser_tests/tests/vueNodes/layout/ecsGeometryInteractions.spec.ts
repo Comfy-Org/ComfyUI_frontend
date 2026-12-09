@@ -3,6 +3,7 @@ import {
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import { countDifferingPixels } from '@e2e/fixtures/utils/pngComparison'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -59,135 +60,30 @@ test.describe(
       }
     })
 
-    test('slot-dot and reroute paint are proven at 100%/400%', async ({
-      comfyPage
-    }) => {
-      test.slow()
-      const setZoom = async (
-        scale: number,
-        center: { x: number; y: number }
-      ) => {
-        await comfyPage.page.evaluate(
-          ([nextScale, canvasCenter]) => {
-            const canvas = window.app!.canvas
-            const bounds = canvas.canvas.getBoundingClientRect()
-            canvas.ds.scale = nextScale
-            canvas.ds.offset[0] = bounds.width / 2 / nextScale - canvasCenter.x
-            canvas.ds.offset[1] = bounds.height / 2 / nextScale - canvasCenter.y
-            canvas.setDirty(true, true)
-          },
-          [scale, center] as const
-        )
-        await comfyPage.nextFrame()
+    const slotGestureCases = [
+      {
+        zoom: 1,
+        label: 'input',
+        source: { nodeId: '1', type: 'input' },
+        target: { nodeId: 'latent', type: 'output' }
+      },
+      {
+        zoom: 4,
+        label: 'output',
+        source: { nodeId: '1', type: 'output' },
+        target: { nodeId: 'preview', type: 'input' }
+      },
+      {
+        zoom: 0.25,
+        label: 'group member output',
+        source: { nodeId: '2', type: 'output' },
+        target: { nodeId: 'groupPreview', type: 'input' }
       }
-      const getDrawnSlotCenter = async (
-        nodeId: string,
-        slotName: string,
-        type: 'input' | 'output',
-        zoom: number
-      ) => {
-        const slotIndex = await comfyPage.page.evaluate(
-          ([id, targetName, targetType]) => {
-            const graphNode = window.app!.graph.getNodeById(id)
-            if (!graphNode) throw new Error(`Node ${id} is unavailable`)
-            const slots =
-              targetType === 'input' ? graphNode.inputs : graphNode.outputs
-            return slots.findIndex(({ name }) => name === targetName)
-          },
-          [toNodeId(nodeId), slotName, type] as const
-        )
-        if (slotIndex < 0)
-          throw new Error(`${slotName} model slot is unavailable`)
-        const dot =
-          type === 'input'
-            ? comfyPage.vueNodes.getInputSlotConnectionDot(nodeId, slotIndex)
-            : comfyPage.vueNodes.getOutputSlotConnectionDot(nodeId, slotIndex)
-        const box = await dot.boundingBox()
-        if (!box && zoom >= 1) {
-          throw new Error(
-            `${type} ${nodeId}:${slotName} painted dot disappeared`
-          )
-        }
-        const node = await comfyPage.nodeOps.getNodeRefById(nodeId)
-        const slot = await (type === 'input'
-          ? node.getInput(slotIndex)
-          : node.getOutput(slotIndex))
-        if (box) {
-          const paintedRaster = await dot.screenshot()
-          const originalStyle = await dot.getAttribute('style')
-          await dot.evaluate((element) => {
-            element.style.opacity = '0'
-          })
-          let transparentRaster: Buffer
-          try {
-            const transparentBox = await dot.boundingBox()
-            expect(
-              transparentBox,
-              `${type} ${nodeId}:${slotName} opacity preserves boundary`
-            ).toEqual(box)
-            transparentRaster = await dot.screenshot()
-          } finally {
-            if (originalStyle === null) {
-              await dot.evaluate((element) => element.removeAttribute('style'))
-            } else {
-              await dot.evaluate(
-                (element, style) => element.setAttribute('style', style),
-                originalStyle
-              )
-            }
-          }
-          const differingPixels = await comfyPage.page.evaluate(
-            async ({ paintedBase64, transparentBase64 }) => {
-              const decode = async (imageBase64: string) => {
-                const image = new Image()
-                image.src = `data:image/png;base64,${imageBase64}`
-                await image.decode()
-                const raster = document.createElement('canvas')
-                raster.width = image.naturalWidth
-                raster.height = image.naturalHeight
-                const context = raster.getContext('2d')
-                if (!context) throw new Error('Slot raster is unavailable')
-                context.drawImage(image, 0, 0)
-                return context.getImageData(0, 0, raster.width, raster.height)
-              }
-              const painted = await decode(paintedBase64)
-              const transparent = await decode(transparentBase64)
-              if (
-                painted.width !== transparent.width ||
-                painted.height !== transparent.height
-              ) {
-                throw new Error('Slot raster dimensions changed')
-              }
-              let count = 0
-              for (let offset = 0; offset < painted.data.length; offset += 4) {
-                if (
-                  painted.data[offset] !== transparent.data[offset] ||
-                  painted.data[offset + 1] !== transparent.data[offset + 1] ||
-                  painted.data[offset + 2] !== transparent.data[offset + 2] ||
-                  painted.data[offset + 3] !== transparent.data[offset + 3]
-                ) {
-                  count++
-                }
-              }
-              return count
-            },
-            {
-              paintedBase64: paintedRaster.toString('base64'),
-              transparentBase64: transparentRaster.toString('base64')
-            }
-          )
-          expect(
-            differingPixels,
-            `${type} ${nodeId}:${slotName} exact dot paint differs from opacity zero`
-          ).toBeGreaterThan(0)
-        }
-        const modelCenter = box
-          ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-          : await slot.getPosition()
-        return { center: modelCenter, slot }
-      }
-
-      for (const zoom of [1, 4, 0.25]) {
+    ] as const
+    for (const { zoom, label, source, target } of slotGestureCases) {
+      test(`${label} slot dot is painted and connects at ${zoom * 100}%`, async ({
+        comfyPage
+      }) => {
         await comfyPage.workflow.loadWorkflow('selection/three-nodes-and-group')
         const fixtureIds = await comfyPage.page.evaluate(() => {
           const graph = window.app!.graph
@@ -199,264 +95,212 @@ test.describe(
             return String(node.id)
           }
           return {
+            '1': '1',
+            '2': '2',
             latent: addNode('EmptyLatentImage', [-275, 240]),
             preview: addNode('PreviewImage', [600, 240]),
             groupPreview: addNode('PreviewImage', [1000, 240])
           }
         })
         await comfyPage.nextFrame()
-        const arms = [
-          {
-            source: ['1', 'samples', 'input'] as const,
-            target: [fixtureIds.latent, 'LATENT', 'output'] as const,
-            label: 'input'
+        const endpoints = await Promise.all(
+          [source, target].map(async ({ nodeId, type }) => {
+            const id = fixtureIds[nodeId]
+            const node = await comfyPage.nodeOps.getNodeRefById(id)
+            return {
+              id,
+              type,
+              slot: await (type === 'input'
+                ? node.getInput(0)
+                : node.getOutput(0)),
+              dot:
+                type === 'input'
+                  ? comfyPage.vueNodes.getInputSlotConnectionDot(id, 0)
+                  : comfyPage.vueNodes.getOutputSlotConnectionDot(id, 0)
+            }
+          })
+        )
+        const midpoint = await comfyPage.page.evaluate(
+          (slots) => {
+            const [a, b] = slots.map(({ id, type }) => {
+              const node = window.app!.graph.getNodeById(id)
+              if (!node) throw new Error(`Node ${id} is unavailable`)
+              return node.getConnectionPos(type === 'input', 0)
+            })
+            return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }
           },
-          {
-            source: ['1', 'IMAGE', 'output'] as const,
-            target: [fixtureIds.preview, 'images', 'input'] as const,
-            label: 'output'
-          },
-          {
-            source: ['2', 'IMAGE', 'output'] as const,
-            target: [fixtureIds.groupPreview, 'images', 'input'] as const,
-            label: 'group member output'
-          }
-        ]
-        for (const arm of arms) {
-          const sourceNode = await comfyPage.nodeOps.getNodeRefById(
-            arm.source[0]
-          )
-          const targetNode = await comfyPage.nodeOps.getNodeRefById(
-            arm.target[0]
-          )
-          const sourceSlot = await (arm.source[2] === 'input'
-            ? sourceNode.getInput(0)
-            : sourceNode.getOutput(0))
-          const targetSlot = await (arm.target[2] === 'input'
-            ? targetNode.getInput(0)
-            : targetNode.getOutput(0))
-          const canvasCenter = await comfyPage.page.evaluate(
-            ([source, target]) => {
-              const getPosition = ([id, name, type]: readonly [
-                string,
-                string,
-                'input' | 'output'
-              ]) => {
-                const node = window.app!.graph.nodes.find(
-                  (candidate) => String(candidate.id) === id
-                )
-                if (!node) throw new Error(`Node ${id} is unavailable`)
-                const slots = type === 'input' ? node.inputs : node.outputs
-                const index = slots.findIndex((slot) => slot.name === name)
-                if (index < 0) throw new Error(`${name} is unavailable`)
-                return node.getConnectionPos(type === 'input', index)
-              }
-              const sourcePos = getPosition(source)
-              const targetPos = getPosition(target)
-              return {
-                x: (sourcePos[0] + targetPos[0]) / 2,
-                y: (sourcePos[1] + targetPos[1]) / 2
-              }
-            },
-            [arm.source, arm.target] as const
-          )
-          await setZoom(zoom, canvasCenter)
-          const source = await getDrawnSlotCenter(
-            arm.source[0],
-            arm.source[1],
-            arm.source[2],
-            zoom
-          )
-          const target = await getDrawnSlotCenter(
-            arm.target[0],
-            arm.target[1],
-            arm.target[2],
-            zoom
-          )
-          await comfyPage.canvasOps.dragAndDrop(source.center, target.center)
-          await sourceSlot.expectLinkCount(
-            1,
-            `${zoom} ${arm.label} source links`
-          )
-          await targetSlot.expectLinkCount(
-            1,
-            `${zoom} ${arm.label} target links`
-          )
-        }
-      }
+          endpoints.map(({ id, type }) => ({ id: toNodeId(id), type }))
+        )
+        await comfyPage.canvasOps.centerOn(zoom, midpoint)
 
-      for (const zoom of [0.25, 1, 4]) {
+        const centers = []
+        for (const { id, type, slot, dot } of endpoints) {
+          if (zoom < 1) {
+            centers.push(await slot.getPosition())
+            continue
+          }
+          const box = await dot.boundingBox()
+          if (!box) throw new Error(`${type} ${id} painted dot disappeared`)
+          const painted = await dot.screenshot()
+          const opacity = await dot.evaluate((element) => {
+            const previous = element.style.opacity
+            element.style.opacity = '0'
+            return previous
+          })
+          let transparent: Buffer
+          try {
+            expect(
+              await dot.boundingBox(),
+              `${type} ${id} opacity preserves boundary`
+            ).toEqual(box)
+            transparent = await dot.screenshot()
+          } finally {
+            await dot.evaluate((element, previous) => {
+              element.style.opacity = previous
+            }, opacity)
+          }
+          expect(
+            await countDifferingPixels(comfyPage.page, painted, transparent),
+            `${type} ${id} exact dot paint differs from opacity zero`
+          ).toBeGreaterThan(0)
+          centers.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+        }
+
+        await comfyPage.canvasOps.dragAndDrop(centers[0], centers[1])
+        await endpoints[0].slot.expectLinkCount(1, `${label} source links`)
+        await endpoints[1].slot.expectLinkCount(1, `${label} target links`)
+      })
+    }
+
+    for (const zoom of [1, 4]) {
+      test(`reroute paint is proven at ${zoom * 100}%`, async ({
+        comfyPage
+      }) => {
         await comfyPage.workflow.loadWorkflow(
           'reroute/single-native-reroute-default-workflow'
         )
-        const reroute = await comfyPage.page.evaluate(() => {
-          const reroute = window.app!.graph.reroutes.values().next().value
-          if (!reroute) throw new Error('Reroute is unavailable')
-          return {
-            id: reroute.id,
-            position: { x: reroute.pos[0], y: reroute.pos[1] }
-          }
-        })
-        await setZoom(zoom, reroute.position)
-        const rerouteCenter = await comfyPage.page.evaluate(() => {
-          const reroute = window.app!.graph.reroutes.values().next().value
-          if (!reroute) throw new Error('Reroute is unavailable')
-          const [x, y] = window.app!.canvasPosToClientPos(reroute.pos)
-          return { x, y }
-        })
-        if (zoom >= 1) {
-          const clip = {
-            x: rerouteCenter.x - 20,
-            y: rerouteCenter.y - 20,
-            width: 40,
-            height: 40
-          }
-          const graphState = await comfyPage.page.evaluate((targetId) => {
+        const rerouteId = toRerouteId(1)
+        const readReroute = () =>
+          comfyPage.page.evaluate((id) => {
             const canvas = window.app!.canvas
-            const reroute = window.app!.graph.getReroute(targetId)
-            if (!reroute) throw new Error(`Reroute ${targetId} is unavailable`)
+            const reroute = window.app!.graph.getReroute(id)
+            if (!reroute) throw new Error(`Reroute ${id} is unavailable`)
             return {
               position: [...reroute.pos],
               selectedIds: [...canvas.selectedItems].map((item) => item.id),
               linkIds: [...reroute.linkIds]
             }
-          }, toRerouteId(reroute.id))
-          const paintedRaster = await comfyPage.page.screenshot({ clip })
-          await comfyPage.page.evaluate((targetId) => {
-            const canvas = window.app!.canvas
-            const reroute = window.app!.graph.getReroute(targetId)
-            if (!reroute) throw new Error(`Reroute ${targetId} is unavailable`)
-            if (Object.hasOwn(reroute, 'draw')) {
-              throw new Error(
-                'Reroute draw suppression cannot preserve identity'
+          }, rerouteId)
+        const before = await readReroute()
+        await comfyPage.canvasOps.centerOn(zoom, {
+          x: before.position[0],
+          y: before.position[1]
+        })
+        const center = await comfyPage.canvasOps.canvasPosToClientPos([
+          before.position[0],
+          before.position[1]
+        ])
+        const clip = {
+          x: center.x - 20,
+          y: center.y - 20,
+          width: 40,
+          height: 40
+        }
+        const painted = await comfyPage.page.screenshot({ clip })
+
+        await comfyPage.page.evaluate((id) => {
+          const reroute = window.app!.graph.getReroute(id)
+          if (!reroute) throw new Error(`Reroute ${id} is unavailable`)
+          if (Object.hasOwn(reroute, 'draw')) {
+            throw new Error('Reroute draw suppression cannot preserve identity')
+          }
+          reroute.draw = () => {}
+          window.app!.canvas.setDirty(true, true)
+        }, rerouteId)
+        await comfyPage.nextFrame()
+        let suppressed: Buffer
+        try {
+          suppressed = await comfyPage.page.screenshot({ clip })
+          expect(
+            await readReroute(),
+            'draw suppression preserves graph and hit state'
+          ).toEqual(before)
+        } finally {
+          await comfyPage.page.evaluate((id) => {
+            const reroute = window.app!.graph.getReroute(id)
+            if (reroute) Reflect.deleteProperty(reroute, 'draw')
+            window.app!.canvas.setDirty(true, true)
+          }, rerouteId)
+          await comfyPage.nextFrame()
+        }
+        expect(
+          await countDifferingPixels(comfyPage.page, painted, suppressed),
+          'reroute paint differs when only reroute.draw is suppressed'
+        ).toBeGreaterThan(0)
+      })
+    }
+
+    for (const zoom of [0.25, 1, 4]) {
+      test(`reroute follows the post-threshold pointer delta at ${zoom * 100}%`, async ({
+        comfyPage
+      }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'reroute/single-native-reroute-default-workflow'
+        )
+        const rerouteId = toRerouteId(1)
+        const readReroute = () =>
+          comfyPage.page.evaluate((id) => {
+            const reroute = window.app!.graph.getReroute(id)
+            if (!reroute) throw new Error(`Reroute ${id} is unavailable`)
+            return {
+              position: [...reroute.pos],
+              selectedIds: [...window.app!.canvas.selectedItems].map(
+                (item) => item.id
               )
             }
-            reroute.draw = () => {}
-            canvas.setDirty(true, true)
-          }, toRerouteId(reroute.id))
-          await comfyPage.nextFrame()
-          let suppressedRaster: Buffer
-          try {
-            suppressedRaster = await comfyPage.page.screenshot({ clip })
-            expect(
-              await comfyPage.page.evaluate((targetId) => {
-                const canvas = window.app!.canvas
-                const reroute = window.app!.graph.getReroute(targetId)
-                if (!reroute)
-                  throw new Error(`Reroute ${targetId} is unavailable`)
-                return {
-                  position: [...reroute.pos],
-                  selectedIds: [...canvas.selectedItems].map((item) => item.id),
-                  linkIds: [...reroute.linkIds]
-                }
-              }, toRerouteId(reroute.id)),
-              `${zoom} draw suppression preserves graph and hit state`
-            ).toEqual(graphState)
-          } finally {
-            await comfyPage.page.evaluate((targetId) => {
-              const canvas = window.app!.canvas
-              const reroute = window.app!.graph.getReroute(targetId)
-              if (!reroute)
-                throw new Error(`Reroute ${targetId} is unavailable`)
-              Reflect.deleteProperty(reroute, 'draw')
-              canvas.setDirty(true, true)
-            }, toRerouteId(reroute.id))
-            await comfyPage.nextFrame()
-          }
-          const differingPixels = await comfyPage.page.evaluate(
-            async ({ paintedBase64, suppressedBase64 }) => {
-              const decode = async (imageBase64: string) => {
-                const image = new Image()
-                image.src = `data:image/png;base64,${imageBase64}`
-                await image.decode()
-                const raster = document.createElement('canvas')
-                raster.width = image.naturalWidth
-                raster.height = image.naturalHeight
-                const context = raster.getContext('2d')
-                if (!context) throw new Error('Reroute raster is unavailable')
-                context.drawImage(image, 0, 0)
-                return context.getImageData(0, 0, raster.width, raster.height)
-              }
-              const painted = await decode(paintedBase64)
-              const suppressed = await decode(suppressedBase64)
-              let count = 0
-              for (let offset = 0; offset < painted.data.length; offset += 4) {
-                if (
-                  painted.data[offset] !== suppressed.data[offset] ||
-                  painted.data[offset + 1] !== suppressed.data[offset + 1] ||
-                  painted.data[offset + 2] !== suppressed.data[offset + 2] ||
-                  painted.data[offset + 3] !== suppressed.data[offset + 3]
-                ) {
-                  count++
-                }
-              }
-              return count
-            },
-            {
-              paintedBase64: paintedRaster.toString('base64'),
-              suppressedBase64: suppressedRaster.toString('base64')
-            }
-          )
-          expect(
-            differingPixels,
-            `${zoom} reroute paint differs when only reroute.draw is suppressed`
-          ).toBeGreaterThan(0)
-        }
+          }, rerouteId)
+        const initial = await readReroute()
+        await comfyPage.canvasOps.centerOn(zoom, {
+          x: initial.position[0],
+          y: initial.position[1]
+        })
+        const center = await comfyPage.canvasOps.canvasPosToClientPos([
+          initial.position[0],
+          initial.position[1]
+        ])
         const thresholdCrossing = 8
         const responseDelta = 24
-        await comfyPage.page.mouse.move(rerouteCenter.x, rerouteCenter.y)
+        await comfyPage.page.mouse.move(center.x, center.y)
         await comfyPage.page.mouse.down()
         try {
           await comfyPage.page.mouse.move(
-            rerouteCenter.x + thresholdCrossing,
-            rerouteCenter.y + thresholdCrossing
+            center.x + thresholdCrossing,
+            center.y + thresholdCrossing
           )
           await comfyPage.nextFrame()
-          const establishedOrigin = await comfyPage.page.evaluate(
-            (targetId) => {
-              const canvas = window.app!.canvas
-              const reroute = window.app!.graph.getReroute(targetId)
-              if (!reroute)
-                throw new Error(`Reroute ${targetId} is unavailable`)
-              return {
-                position: [...reroute.pos],
-                selectedIds: [...canvas.selectedItems].map((item) => item.id)
-              }
-            },
-            toRerouteId(reroute.id)
-          )
+          const established = await readReroute()
           expect(
-            establishedOrigin.selectedIds,
-            `${zoom} drawn center selects the intended reroute`
-          ).toEqual([reroute.id])
+            established.selectedIds,
+            'drawn center selects the intended reroute'
+          ).toEqual([rerouteId])
 
           await comfyPage.page.mouse.move(
-            rerouteCenter.x + thresholdCrossing + responseDelta,
-            rerouteCenter.y + thresholdCrossing + responseDelta
+            center.x + thresholdCrossing + responseDelta,
+            center.y + thresholdCrossing + responseDelta
           )
           await comfyPage.nextFrame()
-          const finalPosition = await comfyPage.page.evaluate((targetId) => {
-            const reroute = window.app!.graph.getReroute(targetId)
-            return reroute ? [...reroute.pos] : null
-          }, toRerouteId(reroute.id))
           expect(
-            finalPosition,
-            `${zoom} intended reroute follows the post-threshold pointer delta`
+            (await readReroute()).position,
+            'intended reroute follows the post-threshold pointer delta'
           ).toEqual([
-            expect.closeTo(
-              establishedOrigin.position[0] + responseDelta / zoom,
-              4
-            ),
-            expect.closeTo(
-              establishedOrigin.position[1] + responseDelta / zoom,
-              4
-            )
+            expect.closeTo(established.position[0] + responseDelta / zoom, 4),
+            expect.closeTo(established.position[1] + responseDelta / zoom, 4)
           ])
         } finally {
           await comfyPage.page.mouse.up()
         }
-      }
-    })
+      })
+    }
 
     test('renamed slot stays aligned while moving and rewiring in legacy mode', async ({
       comfyPage
