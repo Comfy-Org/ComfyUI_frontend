@@ -231,7 +231,9 @@ export class PrimitiveComboNode extends LGraphNode {
         placeholder: t('primitiveCombo.chooseSource')
       }
     )
-    const controls = addValueControlWidgets(this, this.valueWidget, 'fixed')
+    const controls = addValueControlWidgets(this, this.valueWidget, 'fixed', {
+      controlFilterListName: 'options_filter'
+    })
     this.valueWidget.linkedWidgets = controls
     const filter = controls.at(1)
     if (filter) filter.label = t('g.options_filter')

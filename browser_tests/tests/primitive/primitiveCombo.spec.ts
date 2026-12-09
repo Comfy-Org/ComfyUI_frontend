@@ -276,7 +276,7 @@ test.describe(
         value: 'kept',
         source: 'MissingPack.choice',
         control_after_generate: 'fixed',
-        control_filter_list: ''
+        options_filter: ''
       }
       await comfyPage.nodeOps.loadGraph(workflow)
 

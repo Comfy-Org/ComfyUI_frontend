@@ -271,7 +271,7 @@ describe('PrimitiveCombo', () => {
     expect(node.widgets!.filter((w) => w.hidden).map((w) => w.name)).toEqual([
       'value',
       'control_after_generate',
-      'control_filter_list',
+      'options_filter',
       'clear_source'
     ])
   })
@@ -301,12 +301,12 @@ describe('PrimitiveCombo', () => {
     })
   })
 
-  it('labels its control filter options_filter', () => {
+  it('names and labels its control filter options_filter', () => {
     const node = primitiveCombo(new LGraph())
 
-    expect(
-      node.widgets!.find((w) => w.name === 'control_filter_list')!.label
-    ).toBe('options_filter')
+    expect(node.widgets!.find((w) => w.name === 'options_filter')!.label).toBe(
+      'options_filter'
+    )
   })
 
   it('keeps a renamed value label when it is linked', () => {
