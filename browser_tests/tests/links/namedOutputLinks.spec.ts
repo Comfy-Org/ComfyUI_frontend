@@ -414,7 +414,7 @@ test(
   "converts a node's outputs to named links and shows every hidden link from the canvas toolbar",
   { tag: ['@canvas', '@vue-nodes'] },
   async ({ comfyPage, namedOutputs }) => {
-    await comfyPage.workflow.loadWorkflow('links/named_outputs')
+    await comfyPage.workflow.loadWorkflow('links/named_outputs_with_wire')
     await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
 
     await test.step("Convert to Named Links hides the node's links as getters of its named outputs", async () => {
@@ -431,6 +431,13 @@ test(
           originId: String(loaderOne),
           originSlot: clipSlot,
           presentation: { hidden: true, label: 'CLIP' }
+        })
+      await expect
+        .poll(() => namedOutputs.getLinkInto(encodeTwo, 'clip'))
+        .toEqual({
+          originId: String(loaderTwo),
+          originSlot: clipSlot,
+          presentation: undefined
         })
       await expect
         .poll(() => namedOutputs.getOutputNames(loaderOne))
