@@ -108,11 +108,25 @@ export class ComfyNodeSearchBoxV2 {
     await this.input.fill(query)
     await expect(this.results.first()).toContainText(query)
     await this.comfyPage.page.keyboard.press('Enter')
+    await this.waitForClosed()
+    await this.comfyPage.page.mouse.click(position.x, position.y)
+  }
+
+  /** Close with Escape and wait until the canvas receives pointer input again. */
+  async dismiss(): Promise<void> {
+    await this.comfyPage.page.keyboard.press('Escape')
+    await this.waitForClosed()
+  }
+
+  /**
+   * The dialog overlay fades out after the dialog itself is hidden and keeps
+   * intercepting pointer events until it is removed.
+   */
+  private async waitForClosed(): Promise<void> {
     await expect(this.dialog).toBeHidden()
     await expect(this.comfyPage.page.getByTestId('dialog-overlay')).toHaveCount(
       0
     )
-    await this.comfyPage.page.mouse.click(position.x, position.y)
   }
 
   /** {@link addNode}, returning the id the graph gave the added node. */

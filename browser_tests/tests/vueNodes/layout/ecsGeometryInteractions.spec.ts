@@ -618,8 +618,7 @@ test.describe(
             y: 600
           })
           await expect(comfyPage.searchBoxV2.input).toBeVisible()
-          await comfyPage.page.keyboard.press('Escape')
-          await expect(comfyPage.searchBoxV2.input).toBeHidden()
+          await comfyPage.searchBoxV2.dismiss()
         })
 
         const afterLinkSearchX =
