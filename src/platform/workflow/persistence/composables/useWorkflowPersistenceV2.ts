@@ -120,25 +120,29 @@ export function useWorkflowPersistenceV2() {
     }
   })
 
-  function shouldBackOffPersistence(workflowPath: string): boolean {
-    const retryAfter = persistenceRetryAfterByPath.get(workflowPath)
+  function persistenceCacheKey(workflowPath: string): string {
+    return `${draftStore.getScope()}:${workflowPath}`
+  }
+
+  function shouldBackOffPersistence(cacheKey: string): boolean {
+    const retryAfter = persistenceRetryAfterByPath.get(cacheKey)
     return retryAfter !== undefined && Date.now() < retryAfter
   }
 
-  function recordPersistenceFailure(workflowPath: string): void {
+  function recordPersistenceFailure(cacheKey: string): void {
     persistenceRetryAfterByPath.set(
-      workflowPath,
+      cacheKey,
       Date.now() + PERSIST_RETRY_BACKOFF_MS
     )
-    if (reportedPersistenceFailurePaths.has(workflowPath)) return
+    if (reportedPersistenceFailurePaths.has(cacheKey)) return
 
-    reportedPersistenceFailurePaths.add(workflowPath)
+    reportedPersistenceFailurePaths.add(cacheKey)
     showDraftSaveFailedToast()
   }
 
-  function clearPersistenceFailure(workflowPath: string): void {
-    persistenceRetryAfterByPath.delete(workflowPath)
-    reportedPersistenceFailurePaths.delete(workflowPath)
+  function clearPersistenceFailure(cacheKey: string): void {
+    persistenceRetryAfterByPath.delete(cacheKey)
+    reportedPersistenceFailurePaths.delete(cacheKey)
   }
 
   const persistCurrentWorkflow = () => {
@@ -148,14 +152,15 @@ export function useWorkflowPersistenceV2() {
     if (!activeWorkflow) return
 
     const workflowPath = activeWorkflow.path
-    if (shouldBackOffPersistence(workflowPath)) return
+    const cacheKey = persistenceCacheKey(workflowPath)
+    if (shouldBackOffPersistence(cacheKey)) return
 
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState
       : useApp().rootGraph.serialize()
     const workflowJson = JSON.stringify(graph)
 
-    if (workflowJson === lastSavedJsonByPath.value[workflowPath]) return
+    if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
 
     const saved = draftStore.saveDraft(
       workflowPath,
@@ -168,14 +173,14 @@ export function useWorkflowPersistenceV2() {
     )
 
     if (!saved) {
-      recordPersistenceFailure(workflowPath)
+      recordPersistenceFailure(cacheKey)
       return
     }
 
-    clearPersistenceFailure(workflowPath)
+    clearPersistenceFailure(cacheKey)
     tabState.setActivePath(workflowPath)
 
-    lastSavedJsonByPath.value[workflowPath] = workflowJson
+    lastSavedJsonByPath.value[cacheKey] = workflowJson
 
     if (!activeWorkflow.isTemporary && !activeWorkflow.isModified) {
       draftStore.removeDraft(workflowPath)
@@ -326,7 +331,7 @@ export function useWorkflowPersistenceV2() {
 
     debouncedPersist.cancel()
     draftStore.removeDraft(blank.path)
-    delete lastSavedJsonByPath.value[blank.path]
+    delete lastSavedJsonByPath.value[persistenceCacheKey(blank.path)]
     tabState.clearActivePathPointer()
   }
 

@@ -21,6 +21,7 @@ import { api } from '@/scripts/api'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { isValidUuid } from '@/utils/formatUtil'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -1792,5 +1793,42 @@ describe('useWorkflowPersistenceV2', () => {
     ).toBe(false)
     blankLoaded.resolve()
     await vi.runAllTimersAsync()
+  })
+
+  it('does not skip persisting identical JSON for the same workflow path in a different project', async () => {
+    onTestFinished(() => setSelectedProjectId(undefined))
+    const workflowStore = useWorkflowStore()
+    const sharedGraph = {
+      ...blankGraph,
+      extra: { marker: 'same-across-projects' }
+    }
+    mocks.state.currentGraph = sharedGraph
+
+    const workflowA = await workflowStore.createTemporary('Shared.json').load()
+    workflowStore.activeWorkflow = workflowA
+    mountWorkflowPersistence()
+    await nextTick()
+
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const defaultPayloadKey = StorageKeys.draftPayload(
+      workflowA.path,
+      'personal'
+    )
+    expect(localStorage.getItem(defaultPayloadKey)).not.toBeNull()
+
+    setSelectedProjectId('proj-studio')
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    const projectPayloadKey = StorageKeys.draftPayload(
+      workflowA.path,
+      'personal~proj-studio'
+    )
+    expect(localStorage.getItem(projectPayloadKey)).not.toBeNull()
+    expect(
+      JSON.parse(JSON.parse(localStorage.getItem(projectPayloadKey)!).data)
+    ).toEqual(sharedGraph)
   })
 })

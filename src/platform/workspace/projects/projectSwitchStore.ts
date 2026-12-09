@@ -25,6 +25,17 @@ function currentCanvas(): LGraphCanvas | undefined {
   return useApp().canvas
 }
 
+function mergePendingStrip(pending: TabStrip, leaving: TabStrip): TabStrip {
+  const paths = [...pending.paths]
+  for (const path of leaving.paths) {
+    if (!paths.includes(path)) paths.push(path)
+  }
+  return {
+    paths,
+    activePath: pending.activePath ?? leaving.activePath
+  }
+}
+
 export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   const projectsStore = useProjectsStore()
   const workspaceStore = useTeamWorkspaceStore()
@@ -34,10 +45,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   const draftStore = useWorkflowDraftStoreV2()
   const tabState = useWorkflowTabState()
   const tabStrips = new Map<string, TabStrip>()
-  const pendingRestores = new Map<
-    string,
-    { strip: TabStrip; holdingPath: string }
-  >()
+  const pendingRestores = new Map<string, TabStrip>()
   const isSwitching = ref(false)
 
   watch(
@@ -171,7 +179,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     )
     if (stillOpen.length === 0) return true
     if (await workflowService.openWorkflow(stillOpen[0])) {
-      await closeTabs([holding])
+      await closeTabs([holding], { keepDraft: true })
     }
     return false
   }
@@ -183,13 +191,10 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   ): void {
     const leavingStrip = buildTabStrip(leaving, leavingActive)
     const pending = pendingRestores.get(fromId)
-    const keepPending =
-      pending !== undefined &&
-      leaving.length === 1 &&
-      leaving[0].path === pending.holdingPath &&
-      leavingStrip.paths.length === 0
-    const stripToSave = keepPending ? pending.strip : leavingStrip
-    if (!keepPending) pendingRestores.delete(fromId)
+    const stripToSave = pending
+      ? mergePendingStrip(pending, leavingStrip)
+      : leavingStrip
+    if (pending) pendingRestores.set(fromId, stripToSave)
     tabStrips.set(fromId, stripToSave)
     persistTabStrip(stripToSave)
   }
@@ -202,16 +207,13 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   ): Promise<void> {
     if (opened) {
       pendingRestores.delete(toId)
-      await closeTabs([holding])
+      await closeTabs([holding], { keepDraft: true })
       await workflowStore.syncWorkflows()
       persistTabStrip(currentTabStrip())
       return
     }
     if (remappedStrip.paths.length > 0) {
-      pendingRestores.set(toId, {
-        strip: remappedStrip,
-        holdingPath: holding.path
-      })
+      pendingRestores.set(toId, remappedStrip)
       tabStrips.set(toId, remappedStrip)
       persistTabStrip(remappedStrip)
       return

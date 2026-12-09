@@ -7,6 +7,7 @@ import {
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
+import { getPathDetails } from '@/utils/formatUtil'
 
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
 import { getWorkflowPersistenceScope } from './base/storageKeys'
@@ -91,6 +92,51 @@ export function checkpointWorkflowRecovery(): boolean {
   }
 }
 
+function pickUnconflictedDraftName(
+  baseName: string,
+  isOccupied: (path: string) => boolean
+): string {
+  const fullBase = ComfyWorkflow.basePath + baseName
+  if (!isOccupied(fullBase)) return baseName
+  const { filename, suffix } = getPathDetails(fullBase)
+  for (let counter = 2; ; counter++) {
+    const candidateName = `${filename} (${counter}).${suffix}`
+    if (!isOccupied(ComfyWorkflow.basePath + candidateName)) {
+      return candidateName
+    }
+  }
+}
+
+function restoreRemappedTemporaryDraft(
+  path: string,
+  draft: { name: string; updatedAt: number },
+  workflowData: Parameters<
+    ReturnType<typeof useWorkflowStore>['createTemporary']
+  >[1]
+): string | null {
+  const workflowStore = useWorkflowStore()
+  const draftStore = useWorkflowDraftStoreV2()
+  const targetName = pickUnconflictedDraftName(
+    draft.name,
+    (candidate) =>
+      workflowStore.getWorkflowByPath(candidate) !== null ||
+      (candidate !== path && draftStore.hasDraft(candidate))
+  )
+  const restored = workflowStore.createTemporary(targetName, workflowData)
+  if (restored.path === path) {
+    restored.lastModified = draft.updatedAt
+    return restored.path
+  }
+  if (draftStore.moveDraft(path, restored.path, restored.key)) {
+    restored.lastModified = draft.updatedAt
+    return restored.path
+  }
+  if (!workflowStore.isOpen(restored)) {
+    void workflowStore.closeWorkflow(restored, { keepDraft: true })
+  }
+  return null
+}
+
 /** Recovers temporary workflows from their stored drafts and returns any remapped paths. */
 export function restoreTemporaryWorkflowsFromDrafts(
   paths: readonly string[],
@@ -114,14 +160,20 @@ export function restoreTemporaryWorkflowsFromDrafts(
     if (!draft?.isTemporary) continue
     try {
       const workflowData = JSON.parse(draft.data)
-      const restored = workflowStore.createTemporary(draft.name, workflowData)
-      if (restored.path === path) {
-        restored.lastModified = draft.updatedAt
-      } else if (options.skipExistingPath) {
-        draftStore.moveDraft(path, restored.path, restored.key)
-        restored.lastModified = draft.updatedAt
+      if (options.skipExistingPath) {
+        const restoredPath = restoreRemappedTemporaryDraft(
+          path,
+          draft,
+          workflowData
+        )
+        if (restoredPath) restoredPaths.set(path, restoredPath)
+      } else {
+        const restored = workflowStore.createTemporary(draft.name, workflowData)
+        if (restored.path === path) {
+          restored.lastModified = draft.updatedAt
+        }
+        restoredPaths.set(path, restored.path)
       }
-      restoredPaths.set(path, restored.path)
     } catch (err) {
       console.warn('Failed to parse workflow draft, creating with default', err)
       draftStore.removeDraft(path)

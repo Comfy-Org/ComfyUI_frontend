@@ -452,7 +452,7 @@ describe('useProjectSwitchStore', () => {
 
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
 
-    const remappedTempPath = 'workflows/Unsaved Workflow (2).json'
+    const remappedTempPath = 'workflows/Unsaved Workflow (1) (2).json'
     expect(useWorkflowTabState().getOpenPaths()).toEqual({
       paths: [remappedTempPath, 'workflows/studio.json'],
       activeIndex: 1
@@ -500,7 +500,7 @@ describe('useProjectSwitchStore', () => {
 
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
 
-    const remappedTempPath = 'workflows/Unsaved Workflow (2).json'
+    const remappedTempPath = 'workflows/Unsaved Workflow (1) (2).json'
     expect(useWorkflowStore().closeWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({ path: remappedTempPath }),
       { keepDraft: true }
@@ -558,12 +558,94 @@ describe('useProjectSwitchStore', () => {
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
 
     expect(scenario.state.open).toEqual([
-      'workflows/Unsaved Workflow (2).json',
+      'workflows/Unsaved Workflow (1) (2).json',
       'workflows/studio.json'
     ])
     expect(scenario.state.active).toBe('workflows/studio.json')
     expect(
-      scenario.state.temporaryData.get('workflows/Unsaved Workflow (2).json')
+      scenario.state.temporaryData.get(
+        'workflows/Unsaved Workflow (1) (2).json'
+      )
+    ).toEqual(draftPayload)
+  })
+
+  it('keeps pending recovery paths when the fallback blank is edited and saved before switching', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+
+    const originalTempPath = 'workflows/Unsaved Workflow (1).json'
+    const draftPayload = { id: 'pending-after-save-draft', nodes: [] }
+    scenario.projectFiles('proj-studio').add('workflows/studio.json')
+    useWorkflowDraftStoreV2().saveDraft(
+      originalTempPath,
+      JSON.stringify(draftPayload),
+      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+    )
+    useWorkflowTabState().setOpenPaths(
+      [originalTempPath, 'workflows/studio.json'],
+      1
+    )
+    useWorkflowTabState().setActivePath('workflows/studio.json')
+
+    const simulateReload = async () => {
+      sessionStorage.clear()
+      sessionStorage.setItem(
+        'Comfy.Workspace.Current',
+        JSON.stringify({ type: 'team', id: 'ws-1' })
+      )
+      Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+      Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+      await useProjectsStore().load()
+      scenario.state.open = []
+      scenario.state.active = undefined
+      scenario.state.blankFiles.clear()
+      scenario.state.temporaryData.clear()
+      scenario.state.blanks = 0
+      scenario.openTabs(['workflows/a.json'], 'workflows/a.json')
+    }
+
+    await simulateReload()
+
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    const fallbackPath = scenario.state.active!
+    scenario.state.modified.add(fallbackPath)
+    scenario.showTabs()
+
+    const savedFallbackPath = 'workflows/fallback-saved.json'
+    vi.mocked(useWorkflowService().saveWorkflow).mockImplementationOnce(
+      async () => {
+        scenario.projectFiles('proj-studio').add(savedFallbackPath)
+        scenario.state.blankFiles.delete(fallbackPath)
+        scenario.state.modified.delete(fallbackPath)
+        scenario.state.open = scenario.state.open.map((path) =>
+          path === fallbackPath ? savedFallbackPath : path
+        )
+        scenario.state.active = savedFallbackPath
+        scenario.showTabs()
+        return true
+      }
+    )
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+
+    expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+    expect(useWorkflowService().saveWorkflow).toHaveBeenCalledTimes(1)
+
+    await simulateReload()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    expect(scenario.state.open).toEqual([
+      'workflows/Unsaved Workflow (1) (2).json',
+      'workflows/studio.json',
+      savedFallbackPath
+    ])
+    expect(scenario.state.active).toBe('workflows/studio.json')
+    expect(
+      scenario.state.temporaryData.get(
+        'workflows/Unsaved Workflow (1) (2).json'
+      )
     ).toEqual(draftPayload)
   })
 
