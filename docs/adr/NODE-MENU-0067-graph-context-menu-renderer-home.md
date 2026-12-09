@@ -30,7 +30,7 @@ clipboard helpers, and Vue node utilities under `src/renderer`. The layer rule
 The graph context menu lives in `src/renderer/extensions/graphContextMenu`, as
 the `graph-context-menu` domain with enforced deep imports. Other modules use
 its public entry points: `NodeContextMenu.vue` to mount the node menu,
-`useMoreOptionsMenu.ts` to open it, `useGroupContextMenu.ts`,
+`useMoreOptionsMenu.ts` to open it, `useCanvasContextMenus.ts`,
 `useContextMenuTranslation.ts`, and `nodeMenu.ts` for action identities.
 
 The native `ContextMenu`, its extension-facing types, `contextMenuCompat`, and

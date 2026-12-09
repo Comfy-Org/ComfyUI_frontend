@@ -181,7 +181,7 @@ import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
@@ -573,7 +573,7 @@ useTextPreviewSystem()
 
 useGlobalLitegraph()
 useContextMenuTranslation()
-useGroupContextMenu()
+useCanvasContextMenus()
 useGraphClipboard()
 useWorkflowAutoSave()
 

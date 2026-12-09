@@ -50,10 +50,7 @@ async function expectNodeMenuScreenshot(comfyPage: ComfyPage, name: string) {
   await comfyPage.nextFrame()
   await expectRegionScreenshot(
     comfyPage.page,
-    [
-      await emptyLatentNode(comfyPage),
-      comfyPage.contextMenu.litegraphContextMenu
-    ],
+    [await emptyLatentNode(comfyPage), comfyPage.contextMenu.ariaMenu],
     name
   )
 }
@@ -330,23 +327,6 @@ test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
 })
 
 test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
-  test('Can open properties panel', async ({ comfyPage }) => {
-    await comfyPage.canvas.click({
-      position: DefaultGraphPositions.emptyLatentWidgetClick,
-      button: 'right'
-    })
-    await comfyPage.page.mouse.move(10, 10)
-    await expectNodeMenuScreenshot(comfyPage, 'right-click-node.png')
-    await comfyPage.page.getByText('Properties Panel').click()
-    await comfyPage.contextMenu.waitForHidden()
-    await comfyPage.nextFrame()
-    await expectRegionScreenshot(
-      comfyPage.page,
-      [await emptyLatentNode(comfyPage), comfyPage.page.locator('#node-panel')],
-      'right-click-node-properties-panel.png'
-    )
-  })
-
   test('Can collapse', async ({ comfyPage }) => {
     await comfyPage.canvas.click({
       position: DefaultGraphPositions.emptyLatentWidgetClick,
@@ -354,7 +334,7 @@ test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
     })
     await comfyPage.page.mouse.move(10, 10)
     await expectNodeMenuScreenshot(comfyPage, 'right-click-node.png')
-    await comfyPage.page.getByText('Collapse').click()
+    await menuItem(comfyPage, 'Minimize Node').click()
     await comfyPage.contextMenu.waitForHidden()
     await comfyPage.nextFrame()
     await expectRegionScreenshot(
@@ -380,7 +360,7 @@ test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
     })
     await comfyPage.page.mouse.move(10, 10)
     await comfyPage.nextFrame()
-    await comfyPage.page.getByText('Collapse').click()
+    await menuItem(comfyPage, 'Minimize Node').click()
     await comfyPage.contextMenu.waitForHidden()
     await comfyPage.nextFrame()
     await expectRegionScreenshot(
@@ -488,13 +468,8 @@ test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
     await node.clickContextMenuOption('Pin')
     await comfyPage.contextMenu.waitForHidden()
     await node.click('title', { button: 'right' })
-    await expect(
-      comfyPage.page.locator('.litemenu-entry:has-text("Unpin")')
-    ).toBeAttached()
-    const cloneItem = comfyPage.page.locator(
-      '.litemenu-entry:has-text("Clone")'
-    )
-    await cloneItem.click()
+    await expect(menuItem(comfyPage, 'Unpin')).toBeVisible()
+    await menuItem(comfyPage, 'Duplicate').click()
     await comfyPage.contextMenu.waitForHidden()
     await comfyPage.expectNodeCount(nodeCount + 1)
   })
