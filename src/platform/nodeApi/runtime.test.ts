@@ -19,9 +19,9 @@ const ANCHORS: ServedPack = {
 function setup(served?: readonly ServedPack[]) {
   const identities = createPackIdentities(() => BASE)
   identities.provide(served)
-  const { runtime } = createTestExtApiHost()
+  const { runtime, storageFiles } = createTestExtApiHost()
   const comfy = createApi(createNodeApiRuntime(identities.identify, runtime))
-  return { comfy, runtime }
+  return { comfy, runtime, storageFiles }
 }
 
 function attach(ctx: ComfyExtensionContext, id: string): void {
@@ -85,8 +85,8 @@ describe('registerPack', () => {
     { case: 'in a folder whose id is reserved', url: `${BASE}Clash/main.js` }
   ])(
     'gives a module $case an aborted context, reported once, without throwing',
-    ({ url }) => {
-      const { comfy, runtime } = setup([
+    async ({ url }) => {
+      const { comfy, runtime, storageFiles } = setup([
         ANCHORS,
         { segment: 'Clash', id: 'properties', version: null }
       ])
@@ -94,6 +94,9 @@ describe('registerPack', () => {
       const ctx = comfy.registerPack({ url })
       attach(ctx, 'refused-widget')
 
+      expect(await ctx.storage.set('notes.json', 'kept')).toBe(false)
+      expect(await ctx.storage.list()).toBeUndefined()
+      expect(storageFiles.size).toBe(0)
       expect(ctx.signal.aborted).toBe(true)
       expect(ctx.signal.reason).toMatchObject({ reason: 'pack_refused' })
       expect(reportError).toHaveBeenCalledExactlyOnceWith(

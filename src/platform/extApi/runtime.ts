@@ -190,7 +190,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
       ui: createUiService(host, packId, signal),
       commands: createCommandsService(host, packId, signal),
       settings: createSettingsService(host, packId, signal),
-      storage: createStorageService(host, packId),
+      storage: createStorageService(host, packId, signal),
       backend: createBackendService(host, packId, signal),
       models: createModelsService(host)
     }

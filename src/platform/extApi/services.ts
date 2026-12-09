@@ -504,17 +504,25 @@ export function createSettingsService(
   }
 }
 
+/** A pack's `ctx.storage`, under `extensions/<packId>/`; once `signal` aborts, every call returns no data and sends no request. */
 export function createStorageService(
   host: ExtApiHost,
-  packId: PackId
+  packId: PackId,
+  signal: AbortSignal
 ): StorageService {
+  function scopedPath(relativePath: string): string | undefined {
+    return signal.aborted
+      ? undefined
+      : resolveScopedStoragePath(packId, relativePath)
+  }
+
   const get = (async (pathOrToken: string | StorageToken) => {
     if (!isStorageToken(pathOrToken)) {
-      const scoped = resolveScopedStoragePath(packId, pathOrToken)
+      const scoped = scopedPath(pathOrToken)
       if (!scoped) return undefined
       return host.storage.get(scoped)
     }
-    const scoped = resolveScopedStoragePath(packId, pathOrToken.path)
+    const scoped = scopedPath(pathOrToken.path)
     if (!scoped) return pathOrToken.defaultValue
     const rawText = await host.storage.get(scoped)
     if (rawText === undefined) return pathOrToken.defaultValue
@@ -528,11 +536,11 @@ export function createStorageService(
 
   const set = (async (pathOrToken: string | StorageToken, value: unknown) => {
     if (!isStorageToken(pathOrToken)) {
-      const scoped = resolveScopedStoragePath(packId, pathOrToken)
+      const scoped = scopedPath(pathOrToken)
       if (!scoped) return false
       return host.storage.set(scoped, String(value))
     }
-    const scoped = resolveScopedStoragePath(packId, pathOrToken.path)
+    const scoped = scopedPath(pathOrToken.path)
     if (!scoped) return false
     const parsed = pathOrToken.parse(value)
     if (parsed === undefined || !isSavableJsonValue(parsed)) return false
@@ -543,12 +551,14 @@ export function createStorageService(
     get,
     set,
     async remove(relativePath) {
-      const scoped = resolveScopedStoragePath(packId, relativePath)
+      const scoped = scopedPath(relativePath)
       if (!scoped) return false
       return host.storage.remove(scoped)
     },
     async list(folder) {
-      const scoped = resolveScopedStorageFolder(packId, folder)
+      const scoped = signal.aborted
+        ? undefined
+        : resolveScopedStorageFolder(packId, folder)
       if (!scoped) return undefined
       return host.storage.list(scoped)
     }
