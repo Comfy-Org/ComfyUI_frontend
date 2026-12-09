@@ -1254,24 +1254,26 @@ describe('LGraphNode after its graph node is replaced under the same id', () => 
   }
 
   function replaceWith(type: string) {
-    useNodeReplacement().replaceNodesInPlace([
-      {
-        type: 'OutputNode',
-        isReplaceable: true,
-        replacement: {
-          new_node_id: type,
-          old_node_id: 'OutputNode',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null
+    return (_graph: LGraph, node: LiteGraphNode) =>
+      useNodeReplacement().replaceNodesInPlace([
+        {
+          type: 'OutputNode',
+          nodeId: node.id,
+          isReplaceable: true,
+          replacement: {
+            new_node_id: type,
+            old_node_id: 'OutputNode',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null
+          }
         }
-      }
-    ])
+      ])
   }
 
   it.for([
-    ['replaced by another type', () => replaceWith('OtherOutputNode')],
-    ['replaced by its own type', () => replaceWith('OutputNode')],
+    ['replaced by another type', replaceWith('OtherOutputNode')],
+    ['replaced by its own type', replaceWith('OutputNode')],
     [
       'removed and added again',
       (graph: LGraph, node: LiteGraphNode) => {

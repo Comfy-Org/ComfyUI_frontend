@@ -120,6 +120,7 @@ describe('useWidgetHostNode', () => {
     useNodeReplacement().replaceNodesInPlace([
       {
         type: 'PlacedNode',
+        nodeId: placed.id,
         isReplaceable: true,
         replacement: {
           new_node_id: 'ReplacementNode',
