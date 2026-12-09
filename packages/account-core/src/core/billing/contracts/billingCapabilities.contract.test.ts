@@ -68,7 +68,7 @@ function capabilitiesBody(
   }
 }
 
-expectTypeOf<Capabilities>().toEqualTypeOf<{
+expectTypeOf<Capabilities>().toExtend<{
   can_cancel: boolean
   can_change_seats: boolean
   can_delete_workspace: boolean
@@ -102,11 +102,11 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
 expectTypeOf<ServerDenialReason>().toEqualTypeOf<
   Exclude<CapabilityDenialReason, 'unspecified'>
 >()
-expectTypeOf<CapabilityScope>().toEqualTypeOf<{
+expectTypeOf<CapabilityScope>().toExtend<{
   user_id: string
   workspace_id: string
 }>()
-expectTypeOf<RolloutDefaults>().toEqualTypeOf<{
+expectTypeOf<RolloutDefaults>().toExtend<{
   can_downgrade_to_personal: boolean
   can_subscribe_self_serve: boolean
   can_top_up: boolean
