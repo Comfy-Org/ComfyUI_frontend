@@ -23,6 +23,7 @@ const meta: Meta<ComponentPropsAndSlots<typeof Badge>> = {
         'chip',
         'badge',
         'compact',
+        'status',
         'label',
         'circle',
         'outline',
@@ -81,6 +82,19 @@ export const Severities: Story = {
         <Badge severity="info">Info</Badge>
         <Badge severity="success">Success</Badge>
         <Badge severity="warning">Warning</Badge>
+      </div>`
+  })
+}
+export const Status: Story = {
+  render: () => ({
+    components: { Badge },
+    template: `
+      <div class="flex gap-2">
+        <Badge variant="status" severity="success">Running</Badge>
+        <Badge variant="status" severity="danger">Install failed</Badge>
+        <Badge variant="status" severity="warning">Warning</Badge>
+        <Badge variant="status" severity="info">Updating</Badge>
+        <Badge variant="status" severity="muted">Stopped</Badge>
       </div>`
   })
 }

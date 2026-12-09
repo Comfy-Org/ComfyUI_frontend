@@ -48,6 +48,34 @@ describe('Badge', () => {
     )
   })
 
+  it.for([
+    { severity: 'success', tint: 'bg-success/15', solid: 'bg-success' },
+    { severity: 'danger', tint: 'bg-destructive/15', solid: 'bg-destructive' },
+    { severity: 'warning', tint: 'bg-warning/15', solid: 'bg-warning' },
+    { severity: 'info', tint: 'bg-primary/20', solid: 'bg-primary' }
+  ] as const)(
+    'gives a $severity status badge a soft tint with readable text',
+    ({ severity, tint, solid }) => {
+      render(Badge, {
+        props: { variant: 'status', severity },
+        slots: { default: 'Status' }
+      })
+
+      const badge = screen.getByText('Status')
+      expect(badge).toHaveClass(tint, 'text-foreground')
+      expect(badge).not.toHaveClass(solid)
+    }
+  )
+
+  it('keeps the solid danger fill outside the status variant', () => {
+    render(Badge, {
+      props: { variant: 'compact', severity: 'danger' },
+      slots: { default: 'Failed' }
+    })
+
+    expect(screen.getByText('Failed')).toHaveClass('bg-destructive')
+  })
+
   it('emits remove from a removable chip', async () => {
     const user = userEvent.setup()
     const onRemove = vi.fn()
