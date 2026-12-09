@@ -36,7 +36,11 @@ function addMultilineWidget(
     owner ??= node.widgets?.find(
       (widget) => isDOMWidget(widget) && widget.element === inputEl
     )
-    const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
+    const graphId = resolveNodeRootGraphId(
+      node,
+      useApp().rootGraphOrUndefined?.id
+    )
+    if (!graphId) return undefined
     const id = widgetId(graphId, node.id, owner?.name ?? name)
     const state = widgetStore.getWidget(id)
     const listed = owner !== undefined && node.widgets?.includes(owner) === true

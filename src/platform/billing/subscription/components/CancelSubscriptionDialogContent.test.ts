@@ -1,4 +1,5 @@
-import { computed, ref } from 'vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { computed, nextTick, ref } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
@@ -10,6 +11,7 @@ import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import type { PlanProjectChange } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -90,6 +92,27 @@ vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
+const mockPlans = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return {
+    cancelProjectChange: ref<PlanProjectChange | undefined>(),
+    catalogRevision: ref(0),
+    fetchPlans: vi.fn(async () => undefined)
+  }
+})
+
+vi.mock(
+  import('@/platform/billing/subscription/composables/useBillingPlans'),
+  () => ({
+    useBillingPlans: () =>
+      fromPartial({
+        cancelProjectChange: mockPlans.cancelProjectChange,
+        catalogRevision: mockPlans.catalogRevision,
+        fetchPlans: mockPlans.fetchPlans
+      })
+  })
+)
+
 function renderComponent(
   props: {
     cancelAt?: string
@@ -133,6 +156,49 @@ describe('CancelSubscriptionDialogContent', () => {
     useBillingCapabilities().canCancel = computed(() => true)
     mockCanManageSubscriptionLifecycle.value = true
     mockDistributionTypes.isCloud = true
+    mockPlans.cancelProjectChange.value = undefined
+    mockPlans.catalogRevision.value = 0
+    mockPlans.fetchPlans.mockReset()
+  })
+
+  describe('project change notice', () => {
+    it('reloads plans and names the projects that freeze when the plan ends', async () => {
+      mockPlans.cancelProjectChange.value = {
+        freezes_projects: [{ id: 'p1', name: 'Stale' }],
+        over_project_limit: false
+      }
+      mockPlans.fetchPlans.mockImplementation(async () => {
+        mockPlans.cancelProjectChange.value = {
+          freezes_projects: [{ id: 'p2', name: 'Marketing' }],
+          over_project_limit: false
+        }
+        mockPlans.catalogRevision.value++
+      })
+      renderComponent()
+
+      expect(await screen.findByText('Marketing')).toBeInTheDocument()
+      expect(screen.queryByText('Stale')).toBeNull()
+      expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
+    })
+
+    it('shows no project list when the reload adopts no answer', async () => {
+      mockPlans.cancelProjectChange.value = {
+        freezes_projects: [{ id: 'p1', name: 'Stale' }],
+        over_project_limit: false
+      }
+      renderComponent()
+      await vi.waitFor(() =>
+        expect(mockPlans.fetchPlans).toHaveBeenCalledOnce()
+      )
+      await nextTick()
+
+      expect(screen.queryByText('Stale')).toBeNull()
+    })
+
+    it('shows nothing about projects when the server reports no change', () => {
+      renderComponent()
+      expect(screen.queryByTestId('project-change-notice')).toBeNull()
+    })
   })
 
   describe('cancellation telemetry', () => {

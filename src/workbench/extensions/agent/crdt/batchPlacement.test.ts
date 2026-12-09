@@ -76,7 +76,7 @@ describe('placementOffset', () => {
       viewport: rect(0, 0, 2000, 1500)
     }
   ])(
-    'moves a batch that lands on an existing node beside existing content, $name',
+    'moves a batch that lands on an existing node, as one block, to the nearest clear area, $name',
     ({ viewport }) => {
       expect(
         placementOffset({
@@ -85,9 +85,61 @@ describe('placementOffset', () => {
           incoming: [rect(-400, 50), rect(350, 60), rect(1000, 400)],
           moveCollisions: true
         })
-      ).toEqual({ dx: 980, dy: -50 })
+      ).toEqual({ dx: 0, dy: 130 })
     }
   )
+
+  it('moves a connected batch only as far as its own nodes need, not its bounding box', () => {
+    expect(
+      placementOffset({
+        existing: [rect(0, 0), rect(300, 0)],
+        viewport: null,
+        incoming: [rect(-400, 50), rect(350, 60), rect(1000, 400)],
+        moveCollisions: true,
+        connectedBatch: true
+      })
+    ).toEqual({ dx: 0, dy: 120 })
+  })
+
+  it.for([
+    {
+      name: 'up when the shorter vertical path is clear',
+      obstacles: [rect(300, 150)],
+      expected: { dx: 0, dy: -180 }
+    },
+    {
+      name: 'right when the second incoming node blocks the upward path',
+      obstacles: [rect(300, 150), rect(600, -200)],
+      expected: { dx: 280, dy: 0 }
+    },
+    {
+      name: 'down when the second incoming node blocks the upward path',
+      obstacles: [rect(600, -200)],
+      expected: { dx: 0, dy: 180 }
+    }
+  ])('moves a connected batch $name', ({ obstacles, expected }) => {
+    expect(
+      placementOffset({
+        existing: [rect(0, 0), rect(300, 0), rect(8000, 0), ...obstacles],
+        viewport: null,
+        incoming: [rect(300, 0), rect(600, 0)],
+        moveCollisions: true,
+        connectedBatch: true
+      })
+    ).toEqual(expected)
+  })
+
+  it('moves left when that is the shortest clear translation', () => {
+    expect(
+      placementOffset({
+        existing: [rect(490, 0, 200, 500)],
+        viewport: null,
+        incoming: [rect(300, 0, 200, 500)],
+        moveCollisions: true,
+        connectedBatch: true
+      })
+    ).toEqual({ dx: -90, dy: 0 })
+  })
 
   it.for([
     {

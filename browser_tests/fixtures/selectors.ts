@@ -132,6 +132,7 @@ export const TestIds = {
     topMenuActions: 'top-menu-actionbars',
     cloudButton: 'cloud-button',
     freeTierQuota: 'free-tier-quota',
+    freeTierMaxDuration: 'free-tier-max-duration',
     queueInlineProgress: 'queue-inline-progress',
     queueInlineProgressNodeFill: 'queue-inline-progress-node-fill'
   },

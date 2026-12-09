@@ -10,6 +10,7 @@ import type {
 } from '@comfyorg/graph-model/slots'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -179,6 +180,31 @@ describe('calculateInputSlotPosFromSlot', () => {
       expect(position).toEqual([100, 200])
     })
 
+    it('skips empty entries in a sparse inputs array', () => {
+      const regular = makeInput({ name: 'regular' })
+      const inputs = [makeInput({ name: 'first' })] as INodeInputSlot[]
+      inputs[2] = regular
+      const ctx = makeContext({ inputs })
+
+      const [, y] = calculateInputSlotPosFromSlot(ctx, regular)
+
+      expect(y).toBeCloseTo(200 + 1.7 * SLOT_HEIGHT)
+    })
+
+    it('does not throw when an earlier input is undefined', () => {
+      const regular = makeInput({ name: 'regular' })
+      const inputs = [
+        undefined as unknown as INodeInputSlot,
+        makeInput({ name: 'second' }),
+        regular
+      ]
+      const ctx = makeContext({ inputs })
+
+      const [, y] = calculateInputSlotPosFromSlot(ctx, regular)
+
+      expect(y).toBeCloseTo(200 + 1.7 * SLOT_HEIGHT)
+    })
+
     it('excludes slots with hard-coded positions from vertical ordering', () => {
       const fixed = makeInput({ name: 'fixed', pos: [0, 50] })
       const regular = makeInput({ name: 'regular' })
@@ -259,6 +285,26 @@ describe('Vue slot geometry', () => {
     node.pos[0] = 450
     node.pos[1] = 500
     expect(getSlotPosition(node, 0, true)).toEqual([450, 573])
+  })
+
+  it('skips empty input entries when placing unanchored Vue slots', () => {
+    const inputs = [
+      undefined as unknown as INodeInputSlot,
+      makeInput({ name: 'a' }),
+      makeInput({ name: 'b' })
+    ]
+    const node = makeNode({ inputs, position: [300, 400] })
+    const dense = makeNode({
+      inputs: [makeInput({ name: 'a' }), makeInput({ name: 'b' })],
+      position: [300, 400]
+    })
+
+    expect(getSlotPosition(node, 1, true)).toEqual(
+      getSlotPosition(dense, 0, true)
+    )
+    expect(getSlotPosition(node, 2, true)).toEqual(
+      getSlotPosition(dense, 1, true)
+    )
   })
 
   it('places slots below the Vue header before the node publishes anchors', () => {
@@ -369,6 +415,39 @@ describe('Vue slot geometry', () => {
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
     expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
+  })
+
+  it('places collapsed and unanchored slots by the active theme geometry', () => {
+    useThemeStore().activePresetId = 'classic'
+    const collapsed = makeNode({
+      inputs: [makeInput()],
+      collapsed: true,
+      position: [300, 400],
+      renderingSize: [80, 30]
+    })
+    const unanchored = makeNode({
+      inputs: [makeInput()],
+      position: [300, 400],
+      size: [240, 160]
+    })
+
+    expect(getSlotPosition(collapsed, 0, true)).toEqual([300, 385])
+    expect(getSlotPosition(unanchored, 0, true)).toEqual([310, 414])
+  })
+
+  it('insets unanchored reroute slots by the active theme slot inset', () => {
+    useThemeStore().activePresetId = 'classic'
+    const reroute = makeNode({
+      inputs: [makeInput()],
+      outputs: [makeOutput()],
+      titleMode: TitleMode.NO_TITLE,
+      type: 'Reroute',
+      position: [300, 400],
+      size: [240, 160]
+    })
+
+    expect(getSlotPosition(reroute, 0, true)).toEqual([310, 380])
+    expect(getSlotPosition(reroute, 0, false)).toEqual([530, 380])
   })
 
   it('ignores expanded slot anchors after the node collapses', () => {

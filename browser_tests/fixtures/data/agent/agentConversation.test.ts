@@ -142,6 +142,24 @@ describe('zRecordedWsEvent', () => {
     expect(() =>
       zRecordedWsEvent.parse({ type: 'agent_done', data: {} })
     ).toThrow()
+
+    const wait = {
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 1,
+        wait_seconds: 0,
+        limit: 3
+      }
+    }
+    expect(zRecordedWsEvent.parse(wait)).toEqual(wait)
+    expect(() =>
+      zRecordedWsEvent.parse({
+        ...wait,
+        data: { ...wait.data, phase: 'hold' }
+      })
+    ).toThrow()
   })
 })
 

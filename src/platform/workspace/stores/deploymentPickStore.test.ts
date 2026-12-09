@@ -303,7 +303,10 @@ describe('useDeploymentPickStore', () => {
     await boot
 
     expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
   })
 
   it('boots on Comfy Cloud, quietly, when ingest has no deployment routes (404)', async () => {
@@ -366,7 +369,10 @@ describe('useDeploymentPickStore', () => {
 
     await store.load()
 
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(store.state.phase).toBe('ready')
     expect(store.isVisible).toBe(true)
     expect(store.deployments).toHaveLength(2)
@@ -1027,10 +1033,10 @@ describe('useDeploymentPickStore', () => {
     expect(store.pickedDeploymentId).toBeNull()
 
     await store.load()
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
-      'ws-2',
-      []
-    )
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-2', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(store.state.phase).toBe('hidden')
   })
 
@@ -1042,10 +1048,10 @@ describe('useDeploymentPickStore', () => {
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
     await store.loadOnce()
 
-    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
-      'ws-2',
-      []
-    )
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-2', {
+      startedDeploymentIds: [],
+      refusedDeploymentIds: []
+    })
     expect(store.pickedDeploymentId).toBe('dep-2')
   })
 
@@ -1736,8 +1742,11 @@ describe('useDeploymentPickStore', () => {
         await store.load()
 
         expect(mockWorkspaceApi.listDeployments.mock.calls).toEqual([
-          ['ws-1', ['dep-1']],
-          ['ws-1', named]
+          [
+            'ws-1',
+            { startedDeploymentIds: ['dep-1'], refusedDeploymentIds: [] }
+          ],
+          ['ws-1', { startedDeploymentIds: named, refusedDeploymentIds: [] }]
         ])
       }
     )
@@ -1759,7 +1768,7 @@ describe('useDeploymentPickStore', () => {
 
       expect(mockWorkspaceApi.listDeployments).toHaveBeenLastCalledWith(
         'ws-1',
-        ['dep-1']
+        { startedDeploymentIds: ['dep-1'], refusedDeploymentIds: [] }
       )
     })
   })

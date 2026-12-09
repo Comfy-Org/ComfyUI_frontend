@@ -29,22 +29,26 @@ function addMarkdownWidget(
     editor?.commands.setContent(value)
   }
 
+  function storedWidget() {
+    const graphId = resolveNodeRootGraphId(
+      node,
+      useApp().rootGraphOrUndefined?.id
+    )
+    return graphId
+      ? widgetStore.getWidget(widgetId(graphId, node.id, name))
+      : undefined
+  }
+
   const widget = node.addDOMWidget(name, 'MARKDOWN', inputEl, {
     vueNodeRenderer: 'native',
     getValue(): string {
-      const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
-      const storedValue = widgetStore.getWidget(
-        widgetId(graphId, node.id, name)
-      )?.value
+      const storedValue = storedWidget()?.value
       return typeof storedValue === 'string' ? storedValue : textarea.value
     },
     setValue(v: string) {
       textarea.value = v
       render(v)
-      const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
-      const widgetState = widgetStore.getWidget(
-        widgetId(graphId, node.id, name)
-      )
+      const widgetState = storedWidget()
       if (widgetState) widgetState.value = v
     }
   })

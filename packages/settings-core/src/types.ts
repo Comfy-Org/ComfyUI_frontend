@@ -36,6 +36,7 @@ export type Settings = {
   'Comfy.EnableTooltips': boolean
   'Comfy.EnableWorkflowViewRestore': boolean
   'Comfy.FloatRoundingPrecision': number
+  'Comfy.TrimFloatTrailingZeros': boolean
   'Comfy.Graph.AutoPanSpeed': number
   'Comfy.Graph.CanvasInfo': boolean
   'Comfy.Graph.CanvasMenu': boolean
@@ -96,6 +97,11 @@ export type Settings = {
   'Comfy.Workflow.NamedValuesRestore': boolean
   'Comfy.Execution.PreviewMethod': PreviewMethod
   'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' | 'Topbar'
+  'Comfy.Workflow.DefaultGraph':
+    | 'Default'
+    | 'Empty'
+    | 'Stable Diffusion 1.5'
+    | 'Z-Image Turbo'
   'Comfy.Node.DoubleClickTitleToEdit': boolean
   'Comfy.WidgetControlMode': 'before' | 'after'
   'Comfy.Window.UnloadConfirmation': boolean
@@ -148,6 +154,8 @@ export type Settings = {
   'Comfy.Canvas.MouseWheelScroll': string
   'Comfy.VueNodes.Enabled': boolean
   'Comfy.VueNodes.HideSafeModelExtensions': boolean
+  'Comfy.VueNodes.CaseInsensitiveModelSort': boolean
+  'Comfy.VueNodes.ShowNestedValuePath': 'Never' | 'Always' | 'When Locked'
   'Comfy.AppBuilder.VueNodeSwitchDismissed': boolean
   'Comfy.PartnerNodesEducation.Dismissed': boolean
   'Comfy.ModelLibrary.UseAssetBrowser': boolean
