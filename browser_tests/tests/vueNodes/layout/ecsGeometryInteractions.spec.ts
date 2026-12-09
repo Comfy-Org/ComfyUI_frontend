@@ -321,10 +321,9 @@ test.describe(
 
       await targetSlot.removeLinks()
       const initialSlotPosition = await sourceSlot.getPosition()
-      await comfyPage.page.mouse.click(
+      await comfyPage.canvasOps.rightClick(
         initialSlotPosition.x,
-        initialSlotPosition.y,
-        { button: 'right' }
+        initialSlotPosition.y
       )
       await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
       await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
