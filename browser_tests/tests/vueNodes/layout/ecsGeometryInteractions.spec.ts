@@ -266,35 +266,41 @@ test.describe(
           await comfyPage.page.mouse.move(center.x, center.y)
           await comfyPage.page.mouse.down()
           try {
-            await comfyPage.page.mouse.move(
-              center.x + thresholdCrossing,
-              center.y + thresholdCrossing
-            )
-            await comfyPage.nextFrame()
-            const established = await readReroute()
-            expect(
-              established.selectedIds,
-              'drawn center selects the intended reroute'
-            ).toEqual([rerouteId])
+            const established =
+              await test.step('cross the drag threshold on the drawn reroute', async () => {
+                await comfyPage.page.mouse.move(
+                  center.x + thresholdCrossing,
+                  center.y + thresholdCrossing
+                )
+                await comfyPage.nextFrame()
+                const established = await readReroute()
+                expect(
+                  established.selectedIds,
+                  'drawn center selects the intended reroute'
+                ).toEqual([rerouteId])
+                return established
+              })
 
-            await comfyPage.page.mouse.move(
-              center.x + thresholdCrossing + responseDelta.x,
-              center.y + thresholdCrossing + responseDelta.y
-            )
-            await comfyPage.nextFrame()
-            expect(
-              (await readReroute()).position,
-              'intended reroute follows the post-threshold pointer delta'
-            ).toEqual([
-              expect.closeTo(
-                established.position[0] + responseDelta.x / zoom,
-                4
-              ),
-              expect.closeTo(
-                established.position[1] + responseDelta.y / zoom,
-                4
+            await test.step('move by the response delta', async () => {
+              await comfyPage.page.mouse.move(
+                center.x + thresholdCrossing + responseDelta.x,
+                center.y + thresholdCrossing + responseDelta.y
               )
-            ])
+              await comfyPage.nextFrame()
+              expect(
+                (await readReroute()).position,
+                'intended reroute follows the post-threshold pointer delta'
+              ).toEqual([
+                expect.closeTo(
+                  established.position[0] + responseDelta.x / zoom,
+                  4
+                ),
+                expect.closeTo(
+                  established.position[1] + responseDelta.y / zoom,
+                  4
+                )
+              ])
+            })
           } finally {
             await comfyPage.page.mouse.up()
           }
@@ -323,37 +329,48 @@ test.describe(
       const renamedLabel = 'renamed_latent'
 
       await targetSlot.removeLinks()
-      const initialSlotPosition = await sourceSlot.getPosition()
-      await comfyPage.canvasOps.rightClick(
-        initialSlotPosition.x,
-        initialSlotPosition.y
-      )
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
-      await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
 
-      await sourceNode.dragBy({ x: -100, y: 80 })
-      await sourceSlot.expectLinkCount(0)
-      await targetSlot.expectLinkCount(0)
-
-      const sourceCenter = await sourceSlot.getPosition()
-      const targetCenter = await targetSlot.getPosition()
-      await comfyPage.canvasOps.dragAndDrop(sourceCenter, targetCenter)
-
-      await sourceSlot.expectLinkCount(1)
-      await targetSlot.expectLinkCount(1)
-      expect(
-        await comfyPage.page.evaluate(
-          (nodeId) => window.app!.graph.getNodeById(nodeId)?.outputs[1]?.label,
-          toNodeId('5')
+      await test.step('rename the added output slot', async () => {
+        const initialSlotPosition = await sourceSlot.getPosition()
+        await comfyPage.canvasOps.rightClick(
+          initialSlotPosition.x,
+          initialSlotPosition.y
         )
-      ).toBe(renamedLabel)
-      await comfyPage.canvasOps.moveMouseToEmptyArea()
-      await comfyPage.nextFrame()
-      await expectRegionScreenshot(
-        comfyPage.page,
-        [sourceNode, targetNode],
-        'ecs-renamed-moved-wired-legacy.png'
-      )
+        await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+        await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
+      })
+
+      await test.step('move the source node', async () => {
+        await sourceNode.dragBy({ x: -100, y: 80 })
+        await sourceSlot.expectLinkCount(0)
+        await targetSlot.expectLinkCount(0)
+      })
+
+      await test.step('wire the renamed slot at its moved position', async () => {
+        const sourceCenter = await sourceSlot.getPosition()
+        const targetCenter = await targetSlot.getPosition()
+        await comfyPage.canvasOps.dragAndDrop(sourceCenter, targetCenter)
+
+        await sourceSlot.expectLinkCount(1)
+        await targetSlot.expectLinkCount(1)
+        expect(
+          await comfyPage.page.evaluate(
+            (nodeId) =>
+              window.app!.graph.getNodeById(nodeId)?.outputs[1]?.label,
+            toNodeId('5')
+          )
+        ).toBe(renamedLabel)
+      })
+
+      await test.step('compare the wired slot geometry', async () => {
+        await comfyPage.canvasOps.moveMouseToEmptyArea()
+        await comfyPage.nextFrame()
+        await expectRegionScreenshot(
+          comfyPage.page,
+          [sourceNode, targetNode],
+          'ecs-renamed-moved-wired-legacy.png'
+        )
+      })
     })
 
     for (const vueNodesEnabled of [false, true]) {
@@ -382,22 +399,27 @@ test.describe(
         expect(originalOutputLink).not.toBeNull()
         expect(originalInputLink).not.toBeNull()
 
-        await comfyPage.canvasOps.dragAndDrop(
-          await output.getPosition(),
-          await incompatibleInput.getPosition()
-        )
-        await output.expectLinkCount(1)
-        await incompatibleInput.expectLinkCount(1)
-        expect(await output.getLink()).toEqual(originalOutputLink)
-        expect(await incompatibleInput.getLink()).toEqual(originalInputLink)
-
-        await sampler.dragBy({ x: 80, y: 40 })
-        await expect
-          .poll(
-            async () => (await sampler.getProperty<[number, number]>('pos'))[0]
+        await test.step('drop the output on an incompatible input', async () => {
+          await comfyPage.canvasOps.dragAndDrop(
+            await output.getPosition(),
+            await incompatibleInput.getPosition()
           )
-          .toBeGreaterThan(beforeX)
-        await expect(comfyPage.toast.toastErrors).toHaveCount(0)
+          await output.expectLinkCount(1)
+          await incompatibleInput.expectLinkCount(1)
+          expect(await output.getLink()).toEqual(originalOutputLink)
+          expect(await incompatibleInput.getLink()).toEqual(originalInputLink)
+        })
+
+        await test.step('drag the node after the rejected gesture', async () => {
+          await sampler.dragBy({ x: 80, y: 40 })
+          await expect
+            .poll(
+              async () =>
+                (await sampler.getProperty<[number, number]>('pos'))[0]
+            )
+            .toBeGreaterThan(beforeX)
+          await expect(comfyPage.toast.toastErrors).toHaveCount(0)
+        })
       })
     }
 
@@ -605,43 +627,57 @@ test.describe(
         const sampler = await comfyPage.nodeOps.getNodeRefById('3')
         const output = await sampler.getOutput(0)
         const [beforeX] = await sampler.getProperty<[number, number]>('pos')
-        const outputPosition = await output.getPosition()
-        await comfyPage.canvasOps.dragAndDrop(outputPosition, {
-          x: 1000,
-          y: 600
-        })
-        await expect(comfyPage.searchBoxV2.input).toBeVisible()
-        await comfyPage.page.keyboard.press('Escape')
-        await expect(comfyPage.searchBoxV2.input).toBeHidden()
 
-        await sampler.dragBy({ x: 30, y: 15 })
-        await expect
-          .poll(
-            async () => (await sampler.getProperty<[number, number]>('pos'))[0]
-          )
-          .toBeGreaterThan(beforeX)
-        const [afterLinkSearchX] =
-          await sampler.getProperty<[number, number]>('pos')
-
-        await comfyPage.page
-          .context()
-          .grantPermissions(['clipboard-read', 'clipboard-write'])
-        await comfyPage.page.evaluate(async () => {
-          await navigator.clipboard.writeText('{ malformed workflow')
+        await test.step('cancel an empty link search', async () => {
+          const outputPosition = await output.getPosition()
+          await comfyPage.canvasOps.dragAndDrop(outputPosition, {
+            x: 1000,
+            y: 600
+          })
+          await expect(comfyPage.searchBoxV2.input).toBeVisible()
+          await comfyPage.page.keyboard.press('Escape')
+          await expect(comfyPage.searchBoxV2.input).toBeHidden()
         })
-        const nodeCount = await comfyPage.nodeOps.getGraphNodesCount()
-        await comfyPage.clipboard.paste()
-        await comfyPage.page.keyboard.press('Escape')
-        await expect
-          .poll(() => comfyPage.nodeOps.getGraphNodesCount())
-          .toBe(nodeCount)
-        await sampler.dragBy({ x: 60, y: 30 })
-        await expect
-          .poll(
-            async () => (await sampler.getProperty<[number, number]>('pos'))[0]
-          )
-          .toBeGreaterThan(afterLinkSearchX)
-        await expect(comfyPage.toast.toastErrors).toHaveCount(0)
+
+        const afterLinkSearchX =
+          await test.step('drag after search cancellation', async () => {
+            await sampler.dragBy({ x: 30, y: 15 })
+            await expect
+              .poll(
+                async () =>
+                  (await sampler.getProperty<[number, number]>('pos'))[0]
+              )
+              .toBeGreaterThan(beforeX)
+            const [afterLinkSearchX] =
+              await sampler.getProperty<[number, number]>('pos')
+            return afterLinkSearchX
+          })
+
+        await test.step('cancel a malformed paste', async () => {
+          await comfyPage.page
+            .context()
+            .grantPermissions(['clipboard-read', 'clipboard-write'])
+          await comfyPage.page.evaluate(async () => {
+            await navigator.clipboard.writeText('{ malformed workflow')
+          })
+          const nodeCount = await comfyPage.nodeOps.getGraphNodesCount()
+          await comfyPage.clipboard.paste()
+          await comfyPage.page.keyboard.press('Escape')
+          await expect
+            .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+            .toBe(nodeCount)
+        })
+
+        await test.step('drag after paste cancellation', async () => {
+          await sampler.dragBy({ x: 60, y: 30 })
+          await expect
+            .poll(
+              async () =>
+                (await sampler.getProperty<[number, number]>('pos'))[0]
+            )
+            .toBeGreaterThan(afterLinkSearchX)
+          await expect(comfyPage.toast.toastErrors).toHaveCount(0)
+        })
       })
     }
 
@@ -677,51 +713,67 @@ test.describe(
         const overlapPosition = await lower.getTitlePosition()
         const overlap = await comfyPage.canvasOps.toAbsolute(overlapPosition)
 
-        await comfyPage.canvasOps.mouseClickAt(overlapPosition)
-        await expect
-          .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
-          .toEqual([toNodeId('7')])
-        const firstClickAt = await comfyPage.page.evaluate(() =>
-          performance.now()
-        )
-        await comfyPage.page.evaluate(() => {
-          window.app!.canvas.deselectAllNodes()
-          window.app!.canvas.setDirty(true, true)
-        })
-        await comfyPage.nextFrame()
-        const before = await comfyPage.page.screenshot({
-          clip: { x: overlap.x - 40, y: overlap.y - 14, width: 180, height: 70 }
+        const firstClickAt =
+          await test.step('click the overlap to select the upper node', async () => {
+            await comfyPage.canvasOps.mouseClickAt(overlapPosition)
+            await expect
+              .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+              .toEqual([toNodeId('7')])
+            return comfyPage.page.evaluate(() => performance.now())
+          })
+
+        await test.step('Send to Back repaints the overlap', async () => {
+          await comfyPage.page.evaluate(() => {
+            window.app!.canvas.deselectAllNodes()
+            window.app!.canvas.setDirty(true, true)
+          })
+          await comfyPage.nextFrame()
+          const before = await comfyPage.page.screenshot({
+            clip: {
+              x: overlap.x - 40,
+              y: overlap.y - 14,
+              width: 180,
+              height: 70
+            }
+          })
+
+          await comfyPage.page.evaluate((nodeId) => {
+            const graph = window.app!.graph
+            const node = graph.getNodeById(nodeId)
+            if (!node) throw new Error('Upper overlap node is unavailable')
+            window.app!.canvas.sendToBack(node)
+            window.app!.canvas.deselectAllNodes()
+            window.app!.canvas.setDirty(true, true)
+          }, toNodeId('7'))
+          await comfyPage.nextFrame()
+          const after = await comfyPage.page.screenshot({
+            clip: {
+              x: overlap.x - 40,
+              y: overlap.y - 14,
+              width: 180,
+              height: 70
+            }
+          })
+          expect(
+            after.equals(before),
+            'Send to Back changes overlap paint without a selection highlight'
+          ).toBe(false)
         })
 
-        await comfyPage.page.evaluate((nodeId) => {
-          const graph = window.app!.graph
-          const node = graph.getNodeById(nodeId)
-          if (!node) throw new Error('Upper overlap node is unavailable')
-          window.app!.canvas.sendToBack(node)
-          window.app!.canvas.deselectAllNodes()
-          window.app!.canvas.setDirty(true, true)
-        }, toNodeId('7'))
-        await comfyPage.nextFrame()
-        const after = await comfyPage.page.screenshot({
-          clip: { x: overlap.x - 40, y: overlap.y - 14, width: 180, height: 70 }
-        })
-        expect(
-          after.equals(before),
-          'Send to Back changes overlap paint without a selection highlight'
-        ).toBe(false)
-
-        await expect
-          .poll(() =>
-            comfyPage.page.evaluate(
-              (clickedAt) => performance.now() - clickedAt > 300,
-              firstClickAt
+        await test.step('click the overlap to select the lower node', async () => {
+          await expect
+            .poll(() =>
+              comfyPage.page.evaluate(
+                (clickedAt) => performance.now() - clickedAt > 300,
+                firstClickAt
+              )
             )
-          )
-          .toBe(true)
-        await comfyPage.canvasOps.mouseClickAt(overlapPosition)
-        await expect
-          .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
-          .toEqual([toNodeId('6')])
+            .toBe(true)
+          await comfyPage.canvasOps.mouseClickAt(overlapPosition)
+          await expect
+            .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
+            .toEqual([toNodeId('6')])
+        })
       })
     }
 
@@ -740,46 +792,48 @@ test.describe(
           sampler.setDirtyCanvas(true, true)
         }, toNodeId('3'))
         for (const vueNodesEnabled of [false, true]) {
-          await comfyPage.settings.setSetting(
-            'Comfy.VueNodes.Enabled',
-            vueNodesEnabled
-          )
-          if (vueNodesEnabled) {
-            await comfyPage.vueNodes.waitForNodes()
-          } else {
-            await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
-          }
-          await fitToViewInstant(comfyPage)
-          const first = await comfyPage.nodeOps.getNodeRefById('6')
-          const second = await comfyPage.nodeOps.getNodeRefById('7')
-          const [firstX, firstY] =
-            await first.getProperty<[number, number]>('pos')
-          const targetPosition: [number, number] = [firstX + 100, firstY + 70]
-          await comfyPage.page.evaluate(
-            ([nodeId, position]) => {
-              const node = window.app!.graph.getNodeById(nodeId)
-              if (!node) throw new Error('Text node is unavailable')
-              node.pos = position
-              node.setDirtyCanvas(true, true)
-            },
-            [toNodeId('7'), targetPosition] as const
-          )
-          await expect
-            .poll(async () => [
-              ...(await second.getProperty<[number, number]>('pos'))
-            ])
-            .toEqual(targetPosition)
-          await comfyPage.page.evaluate(() => {
-            window.app!.canvas.deselectAllNodes()
+          await test.step(`${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'} clips overlapping text`, async () => {
+            await comfyPage.settings.setSetting(
+              'Comfy.VueNodes.Enabled',
+              vueNodesEnabled
+            )
+            if (vueNodesEnabled) {
+              await comfyPage.vueNodes.waitForNodes()
+            } else {
+              await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+            }
+            await fitToViewInstant(comfyPage)
+            const first = await comfyPage.nodeOps.getNodeRefById('6')
+            const second = await comfyPage.nodeOps.getNodeRefById('7')
+            const [firstX, firstY] =
+              await first.getProperty<[number, number]>('pos')
+            const targetPosition: [number, number] = [firstX + 100, firstY + 70]
+            await comfyPage.page.evaluate(
+              ([nodeId, position]) => {
+                const node = window.app!.graph.getNodeById(nodeId)
+                if (!node) throw new Error('Text node is unavailable')
+                node.pos = position
+                node.setDirtyCanvas(true, true)
+              },
+              [toNodeId('7'), targetPosition] as const
+            )
+            await expect
+              .poll(async () => [
+                ...(await second.getProperty<[number, number]>('pos'))
+              ])
+              .toEqual(targetPosition)
+            await comfyPage.page.evaluate(() => {
+              window.app!.canvas.deselectAllNodes()
+            })
+            await comfyPage.canvasOps.moveMouseToEmptyArea()
+            await comfyPage.nextFrame()
+            await expectRegionScreenshot(
+              comfyPage.page,
+              [first, second],
+              `ecs-overlapping-text-${vueNodesEnabled ? 'vue' : 'legacy'}.png`,
+              { padding: 20 }
+            )
           })
-          await comfyPage.canvasOps.moveMouseToEmptyArea()
-          await comfyPage.nextFrame()
-          await expectRegionScreenshot(
-            comfyPage.page,
-            [first, second],
-            `ecs-overlapping-text-${vueNodesEnabled ? 'vue' : 'legacy'}.png`,
-            { padding: 20 }
-          )
         }
       }
     )
@@ -801,33 +855,35 @@ test.describe(
         }, toNodeId('3'))
         await comfyPage.vueNodes.selectNode('3')
         for (const zoom of [0.5, 2]) {
-          await comfyPage.page.evaluate(
-            ([scale, nodeId]) => {
-              const canvas = window.app!.canvas
-              const node = window.app!.graph.getNodeById(nodeId)
-              if (!node) throw new Error('KSampler is unavailable')
-              const [x, y, width, height] = node.boundingRect
-              canvas.ds.scale = scale
-              canvas.ds.offset = [
-                canvas.canvas.width / 2 / scale - (x + width / 2),
-                canvas.canvas.height / 2 / scale - (y + height / 2)
-              ]
-              canvas.setDirty(true, true)
-            },
-            [zoom, toNodeId('3')] as const
-          )
-          await comfyPage.nextFrame()
-          await expect(sampler.title).toBeVisible()
-          const seedLabel = sampler.root.getByText('seed', { exact: true })
-          await expect(seedLabel).toBeVisible()
-          await expectElementScreenshot(
-            sampler.title,
-            `ecs-title-zoom-${zoom * 100}.png`
-          )
-          await expectElementScreenshot(
-            seedLabel,
-            `ecs-seed-label-zoom-${zoom * 100}.png`
-          )
+          await test.step(`text renders at ${zoom * 100}%`, async () => {
+            await comfyPage.page.evaluate(
+              ([scale, nodeId]) => {
+                const canvas = window.app!.canvas
+                const node = window.app!.graph.getNodeById(nodeId)
+                if (!node) throw new Error('KSampler is unavailable')
+                const [x, y, width, height] = node.boundingRect
+                canvas.ds.scale = scale
+                canvas.ds.offset = [
+                  canvas.canvas.width / 2 / scale - (x + width / 2),
+                  canvas.canvas.height / 2 / scale - (y + height / 2)
+                ]
+                canvas.setDirty(true, true)
+              },
+              [zoom, toNodeId('3')] as const
+            )
+            await comfyPage.nextFrame()
+            await expect(sampler.title).toBeVisible()
+            const seedLabel = sampler.root.getByText('seed', { exact: true })
+            await expect(seedLabel).toBeVisible()
+            await expectElementScreenshot(
+              sampler.title,
+              `ecs-title-zoom-${zoom * 100}.png`
+            )
+            await expectElementScreenshot(
+              seedLabel,
+              `ecs-seed-label-zoom-${zoom * 100}.png`
+            )
+          })
         }
       }
     )
