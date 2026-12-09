@@ -1,16 +1,19 @@
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
 import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { getCnrIdFromProperties, getRegistryCnrId } from './cnrIdUtil'
 import {
@@ -24,11 +27,6 @@ import type {
   PackSwapKind
 } from './types'
 import { PACK_SWAP_KINDS } from './types'
-
-function registeredDefinition(type: string): ComfyNodeDefImpl | undefined {
-  const definition = LiteGraph.registered_node_types[type]?.nodeData
-  return definition instanceof ComfyNodeDefImpl ? definition : undefined
-}
 
 /** A missing node's saved widgets: workflow `widgets_values`, or an API prompt's named inputs. */
 export type SavedWidgets =
@@ -61,24 +59,17 @@ function fitsSavedWidgets(
   return Array.isArray(values) && values.length === widgetIds.length
 }
 
-function isCoreTarget(type: string): boolean {
-  return registeredDefinition(type)?.isCoreNode === true
-}
-
-function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | undefined {
-  if (!node.graph || node.last_serialization) return undefined
-  if (node.constructor !== LiteGraph.registered_node_types[node.type])
-    return undefined
-  const source = node.constructor.nodeData
-  return source instanceof ComfyNodeDefImpl ? source : undefined
-}
-
 /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
 export function isPackSwap(replacement: NodeReplacement): boolean {
   return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
 }
 
-function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
+type NodeInterface = Pick<
+  ComfyNodeDefV1,
+  'input' | 'output' | 'output_is_list' | 'output_name'
+>
+
+function hasSameInterface(source: NodeInterface, target: NodeInterface) {
   return (
     isEqual(source.input, target.input) &&
     isEqual(source.output, target.output) &&
@@ -101,6 +92,7 @@ function serializeForReplacement(node: LGraphNode) {
 
 export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const settingStore = useSettingStore()
+  const nodeDefStore = useNodeDefStore()
   const replacements = ref<NodeReplacementResponse>({})
   const isLoaded = ref(false)
   const isEnabled = computed(() =>
@@ -122,6 +114,19 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   function hasNodeReplacementFeature(): boolean {
     return api.getServerFeature(ServerFeatureFlag.NODE_REPLACEMENTS, false)
   }
+
+  const compatibilityTypes = computed(
+    () =>
+      new Set(
+        isEnabled.value && settingStore.get('Comfy.VueNodes.Enabled')
+          ? Object.entries(replacements.value)
+              .filter(([, entries]) =>
+                entries.some((entry) => entry.kind === 'compatibility')
+              )
+              .map(([type]) => type)
+          : []
+      )
+  )
 
   function allEntriesFor(nodeType: string): NodeReplacement[] {
     return Object.hasOwn(replacements.value, nodeType)
@@ -206,6 +211,19 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     )
   }
 
+  function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
+    if (!node.graph || node.last_serialization) return null
+    const installed = nodeDefStore.fromLGraphNode(node)
+    const built = nodeDefinition(node)
+    return installed && built && hasSameInterface(built, installed)
+      ? installed
+      : null
+  }
+
+  function isCoreTarget(type: string): boolean {
+    return nodeDefStore.getNodeDefByName(type)?.isCoreNode === true
+  }
+
   function getInstalledNodeReplacement(node: LGraphNode) {
     if (!isEnabled.value) return null
     const source = liveDefinition(node)
@@ -225,15 +243,17 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     kind: PackSwapKind
   ): NodeReplacement | null {
     if (!isEnabled.value) return null
-    if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
+    if (kind === 'compatibility' && !compatibilityTypes.value.has(node.type))
       return null
+    const candidates = allEntriesFor(node.type).filter(
+      (candidate) => candidate.kind === kind
+    )
+    if (!candidates.length) return null
     const source = liveDefinition(node)
     const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
     if (!source || !pack) return null
-    const entry = allEntriesFor(node.type).find(
-      (candidate) => candidate.kind === kind && candidate.old_pack === pack
-    )
-    const target = entry && registeredDefinition(entry.new_node_id)
+    const entry = candidates.find((candidate) => candidate.old_pack === pack)
+    const target = entry && nodeDefStore.getNodeDefByName(entry.new_node_id)
     return entry && target && hasSameInterface(source, target) ? entry : null
   }
 
@@ -255,6 +275,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     replacements,
     isLoaded,
     isEnabled,
+    compatibilityTypes,
     load,
     getInstalledNodeReplacement,
     getInstalledPackSwap,

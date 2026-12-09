@@ -1,156 +1,330 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  canTransferReplacementOwnership,
+  transferReplacementOwnership
+} from '@/core/graph/nodeShell/nodeShellState'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 
+import {
+  COMPATIBLE_SLIDER,
+  registerCompatibleSlider,
+  registerFloatNode
+} from './__fixtures__/compatibleSliders'
 import { useCompatibilityOfferStore } from './compatibilityOfferStore'
 import { useNodeReplacementStore } from './nodeReplacementStore'
-import type { useNodeReplacement } from './useNodeReplacement'
+import { packSwapRepair } from './packSwapRepair'
 
-const { replaceInstalledNodes } = vi.hoisted(() => ({
-  replaceInstalledNodes:
-    vi.fn<ReturnType<typeof useNodeReplacement>['replaceInstalledNodes']>()
-}))
-
-vi.mock(import('./useNodeReplacement'), () => ({
-  useNodeReplacement: () => fromPartial({ replaceInstalledNodes })
-}))
-vi.mock(import('@/scripts/app'))
-
-function register(name: string, python_module: string) {
-  class Node extends LGraphNode {
-    static override nodeData = new ComfyNodeDefImpl({
-      name,
-      display_name: name,
-      description: '',
-      category: 'utils',
-      python_module,
-      input: { required: { value: ['FLOAT', {}] } },
-      output: ['FLOAT'],
-      output_is_list: [false],
-      output_name: ['FLOAT'],
-      output_node: false
+vi.mock(import('@/core/graph/nodeShell/nodeShellState'), { spy: true })
+vi.mock<unknown>(import('@/scripts/app'), async () => {
+  const { shallowReactive } = await import('vue')
+  return {
+    app: shallowReactive({
+      rootGraph: null,
+      rootGraphOrUndefined: undefined,
+      canvas: null
     })
   }
-  LiteGraph.registered_node_types[name] = Node
-  onTestFinished(() => {
-    delete LiteGraph.registered_node_types[name]
+})
+vi.mock(import('@/i18n'))
+
+function loadedGraph({ readOnly = false } = {}) {
+  const Slider = registerCompatibleSlider()
+  const Other = registerFloatNode('Other', 'custom_nodes.another-pack')
+  const graph = new LGraph()
+  const sliders = [new Slider(), new Slider()]
+  for (const node of [...sliders, new Other()]) graph.add(node)
+  Object.assign(app, {
+    rootGraph: graph,
+    rootGraphOrUndefined: graph,
+    canvas: { graph, state: { readOnly }, selectedItems: new Set() }
   })
-  return Node
+  return { graph, sliders, Slider }
 }
 
-function loadedGraph() {
-  const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
-  register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
-  const Other = register('Other', 'custom_nodes.another-pack')
-  const graph = new LGraph()
-  const sliders = [
-    new Slider('mxSlider', 'mxSlider'),
-    new Slider('mxSlider', 'mxSlider')
-  ]
-  for (const node of [...sliders, new Other('Other', 'Other')]) graph.add(node)
-  return { graph, sliders }
+function types(graph: LGraph) {
+  return graph.nodes.map((node) => node.type)
 }
 
 describe('useCompatibilityOfferStore', () => {
+  const beforeChange = vi.fn()
+  const afterChange = vi.fn()
+
   beforeEach(() => {
-    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-    useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] = true
-    useNodeReplacementStore().replacements = {
-      mxSlider: [
-        {
-          new_node_id: 'mxSlider (Compat)',
-          old_node_id: 'mxSlider',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfyui-mxtoolkit',
-          kind: 'compatibility'
-        }
-      ]
-    }
+    const settings = useSettingStore().settingValues
+    settings['Comfy.NodeReplacement.Enabled'] = true
+    settings['Comfy.VueNodes.Enabled'] = true
+    settings['Comfy.RightSidePanel.ShowErrorsTab'] = true
+    useNodeReplacementStore().replacements = { mxSlider: [COMPATIBLE_SLIDER] }
+    useNodeReplacementStore().isLoaded = true
+    vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)
+    vi.mocked(transferReplacementOwnership).mockReturnValue(true)
+    beforeChange.mockClear()
+    afterChange.mockClear()
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { beforeChange, afterChange }
+    })
   })
 
-  it('asks once per workflow to reveal the Issues panel on Nodes 2.0, listing every eligible node', () => {
+  it('owes one Issues panel reveal per workflow on Nodes 2.0, listing every eligible node', () => {
     const offer = useCompatibilityOfferStore()
-    const workflow = fromPartial<ComfyWorkflow>({})
-    const { graph, sliders } = loadedGraph()
+    const { sliders } = loadedGraph()
 
-    offer.offer(workflow, graph)
-    offer.offer(workflow, graph)
+    offer.offer()
 
     expect(offer.nodes).toEqual(sliders)
-    expect(useErrorsTabRequestStore().revealRequests).toBe(1)
+    expect(offer.revealPending).toBe(true)
+    offer.markRevealed()
+    offer.offer()
+    expect(offer.revealPending).toBe(false)
   })
 
-  it('never offers on the classic canvas', () => {
-    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+  it.for([
+    {
+      when: 'on the classic canvas',
+      arrange: () => {
+        useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      }
+    },
+    {
+      when: 'with node replacement suggestions off',
+      arrange: () => {
+        useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = false
+      }
+    },
+    {
+      when: 'when no replacement is a compatible one',
+      arrange: () => {
+        useNodeReplacementStore().replacements = {
+          mxSlider: [{ ...COMPATIBLE_SLIDER, kind: 'restore' }]
+        }
+      }
+    }
+  ])('never offers, and never checks a node, $when', ({ arrange }) => {
+    arrange()
+    const checkNode = vi.spyOn(
+      useNodeReplacementStore(),
+      'getInstalledPackSwap'
+    )
     const offer = useCompatibilityOfferStore()
+    const { graph, Slider } = loadedGraph()
 
-    offer.offer(fromPartial<ComfyWorkflow>({}), loadedGraph().graph)
+    offer.offer()
+    graph.add(new Slider())
 
     expect(offer.nodes).toEqual([])
-    expect(useErrorsTabRequestStore().revealRequests).toBe(0)
+    expect(offer.revealPending).toBe(false)
+    expect(checkNode).not.toHaveBeenCalled()
   })
 
-  it('lists the nodes without a reveal request when the Issues tab is turned off', () => {
+  it.for(['Comfy.VueNodes.Enabled', 'Comfy.NodeReplacement.Enabled'] as const)(
+    'withdraws the offer and its owed reveal when %s is turned off',
+    (setting) => {
+      const offer = useCompatibilityOfferStore()
+      loadedGraph()
+      offer.offer()
+      expect(offer.revealPending).toBe(true)
+
+      useSettingStore().settingValues[setting] = false
+
+      expect(offer.nodes).toEqual([])
+      expect(offer.revealPending).toBe(false)
+    }
+  )
+
+  it('checks only the nodes whose type has a compatible replacement', () => {
+    const checkNode = vi.spyOn(
+      useNodeReplacementStore(),
+      'getInstalledPackSwap'
+    )
+    const { sliders } = loadedGraph()
+
+    expect(useCompatibilityOfferStore().nodes).toEqual(sliders)
+    expect(checkNode.mock.calls.map(([node]) => node)).toEqual(sliders)
+  })
+
+  it('lists the nodes without owing a reveal when the Issues tab is turned off', () => {
     useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
       false
     const offer = useCompatibilityOfferStore()
-    const { graph, sliders } = loadedGraph()
+    const { sliders } = loadedGraph()
 
-    offer.offer(fromPartial<ComfyWorkflow>({}), graph)
+    offer.offer()
 
     expect(offer.nodes).toEqual(sliders)
-    expect(useErrorsTabRequestStore().revealRequests).toBe(0)
+    expect(offer.revealPending).toBe(false)
   })
 
-  it('stops counting a listed node once it is removed from the graph', () => {
+  it('decides the reveal at the first offer after the load, so a later offer owes none', () => {
+    const settings = useSettingStore().settingValues
+    settings['Comfy.VueNodes.Enabled'] = false
+    const offer = useCompatibilityOfferStore()
+    const { sliders } = loadedGraph()
+    offer.offer()
+    settings['Comfy.VueNodes.Enabled'] = true
+
+    offer.offer()
+
+    expect(offer.nodes).toEqual(sliders)
+    expect(offer.revealPending).toBe(false)
+  })
+
+  it.for([
+    {
+      case: 'the replacements are still loading',
+      hold: () => {
+        useNodeReplacementStore().isLoaded = false
+      },
+      release: () => {
+        useNodeReplacementStore().isLoaded = true
+      }
+    },
+    {
+      case: 'node types may still arrive',
+      hold: () => useExtensionStore().holdNewCustomNodes(),
+      release: () => useExtensionStore().finishLateCustomNodes()
+    }
+  ])('waits to decide the reveal while $case', ({ hold, release }) => {
+    const offer = useCompatibilityOfferStore()
+    loadedGraph()
+    hold()
+    offer.offer()
+    expect(offer.revealPending).toBe(false)
+    release()
+
+    offer.offer()
+
+    expect(offer.revealPending).toBe(true)
+  })
+
+  it('stops counting a removed node', () => {
     const offer = useCompatibilityOfferStore()
     const { graph, sliders } = loadedGraph()
-    onTestFinished(installErrorClearingHooks(graph))
-    offer.offer(fromPartial<ComfyWorkflow>({}), graph)
+    offer.offer()
 
     graph.remove(sliders[0])
 
     expect(offer.nodes).toEqual([sliders[1]])
   })
 
-  it('accepting swaps exactly the listed nodes, in the root graph', () => {
+  it('lists nothing once the root graph is cleared', () => {
     const offer = useCompatibilityOfferStore()
-    const { graph, sliders } = loadedGraph()
-    vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
-    offer.offer(fromPartial<ComfyWorkflow>({}), graph)
+    const { graph } = loadedGraph()
+    offer.offer()
 
-    offer.accept()
+    graph.clear()
 
-    expect(replaceInstalledNodes).toHaveBeenCalledExactlyOnceWith(
-      sliders,
-      expect.any(Function),
-      graph
-    )
     expect(offer.nodes).toEqual([])
   })
 
-  it('declining clears the offer and leaves the graph unchanged', () => {
+  it('accepting swaps every listed node of the root graph in one undo step, even while the canvas shows another graph', () => {
     const offer = useCompatibilityOfferStore()
     const { graph } = loadedGraph()
-    offer.offer(fromPartial<ComfyWorkflow>({}), graph)
+    offer.offer()
+    app.canvas.graph = new LGraph()
 
-    offer.decline()
+    offer.accept()
 
-    expect(offer.nodes).toEqual([])
-    expect(graph.nodes.map((node) => node.type)).toEqual([
-      'mxSlider',
-      'mxSlider',
+    expect(types(graph)).toEqual([
+      'mxSlider (Compat)',
+      'mxSlider (Compat)',
       'Other'
     ])
+    expect(beforeChange).toHaveBeenCalledOnce()
+    expect(afterChange).toHaveBeenCalledOnce()
+    expect(offer.nodes).toEqual([])
+  })
+
+  it('stops counting a node swapped from the Repair menu', () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, sliders } = loadedGraph()
+    offer.offer()
+
+    packSwapRepair([sliders[0]], 'compatibility')?.action()
+
+    expect(types(graph)).toEqual(['mxSlider (Compat)', 'mxSlider', 'Other'])
+    expect(offer.nodes).toEqual([sliders[1]])
+  })
+
+  it('counts and swaps a node added after the workflow loaded', () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, sliders, Slider } = loadedGraph()
+    offer.offer()
+    const added = new Slider()
+    graph.add(added)
+    expect(offer.nodes).toEqual([...sliders, added])
+
+    offer.accept()
+
+    expect(types(graph)).toEqual([
+      'mxSlider (Compat)',
+      'mxSlider (Compat)',
+      'Other',
+      'mxSlider (Compat)'
+    ])
+    expect(offer.nodes).toEqual([])
+  })
+
+  it('swaps every counted node after the node definitions are registered again', () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, sliders } = loadedGraph()
+    offer.offer()
+
+    registerCompatibleSlider()
+
+    expect(offer.nodes).toEqual(sliders)
+    offer.accept()
+    expect(types(graph)).toEqual([
+      'mxSlider (Compat)',
+      'mxSlider (Compat)',
+      'Other'
+    ])
+  })
+
+  it('keeps offering the nodes an accept could not swap', () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, sliders } = loadedGraph({ readOnly: true })
+    offer.offer()
+
+    offer.accept()
+
+    expect(types(graph)).toEqual(['mxSlider', 'mxSlider', 'Other'])
+    expect(offer.nodes).toEqual(sliders)
+  })
+
+  it('declining clears the offer for the workflow it was made for, and it stays cleared', () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, Slider } = loadedGraph()
+    offer.offer()
+
+    offer.decline()
+    expect(offer.nodes).toEqual([])
+    expect(offer.revealPending).toBe(false)
+    graph.add(new Slider())
+
+    expect(offer.nodes).toEqual([])
+    expect(types(graph)).toEqual(['mxSlider', 'mxSlider', 'Other', 'mxSlider'])
+  })
+
+  it('follows the workflow and root graph the app shows', () => {
+    const offer = useCompatibilityOfferStore()
+    const first = useWorkflowStore().activeWorkflow
+    loadedGraph()
+    offer.offer()
+    offer.decline()
+    const other = fromPartial<LoadedComfyWorkflow>({})
+
+    useWorkflowStore().activeWorkflow = other
+    const second = loadedGraph()
+
+    expect(offer.nodes).toEqual(second.sliders)
+    useWorkflowStore().activeWorkflow = first
+    expect(offer.nodes).toEqual([])
   })
 })

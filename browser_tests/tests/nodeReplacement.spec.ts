@@ -16,6 +16,7 @@ import {
 import {
   getDeprecatedNodesGroup,
   getSwapNodesGroup,
+  registerCompatibleSliders,
   setupNodeReplacement
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -272,31 +273,64 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     })
   })
 
-  test.describe('Compatible replacements', () => {
-    const workflow = 'missing/compatibility_offer'
+  test.describe('Compatible replacements', { tag: '@vue-nodes' }, () => {
+    test.beforeEach(async ({ comfyPage }) => {
+      await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+      await registerCompatibleSliders(comfyPage)
+      await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
+    })
+
+    test('Swaps one node to its compatible replacement and back from the Repair menu', async ({
+      comfyPage
+    }) => {
+      async function savedNodes() {
+        return (await comfyPage.workflow.getExportedWorkflow()).nodes.map(
+          ({ id, type, widgets_values }) => ({ id, type, widgets_values })
+        )
+      }
+
+      await test.step('Use the compatible replacement for the first slider', async () => {
+        const { header } =
+          await comfyPage.vueNodes.getFixtureByTitle(/^E2E_Slider$/)
+        await comfyPage.contextMenu.openFor(header)
+        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+        await comfyPage.contextMenu.clickMenuItemExact(
+          'Use Compatible Replacement'
+        )
+        await expect.poll(savedNodes).toEqual([
+          { id: 1, type: 'E2E_Slider (Compat)', widgets_values: [0.25] },
+          { id: 2, type: 'E2E_Slider', widgets_values: [0.75] }
+        ])
+      })
+
+      await test.step('Use the original node again', async () => {
+        const { header } = await comfyPage.vueNodes.getFixtureByTitle(
+          'E2E_Slider (Compat)'
+        )
+        await comfyPage.contextMenu.openFor(header)
+        await comfyPage.contextMenu.clickMenuItemExact('Use Original Node')
+        await expect.poll(savedNodes).toEqual([
+          { id: 1, type: 'E2E_Slider', widgets_values: [0.25] },
+          { id: 2, type: 'E2E_Slider', widgets_values: [0.75] }
+        ])
+      })
+
+      await test.step('Undo takes back only the restore', async () => {
+        await comfyPage.keyboard.undo()
+        await expect.poll(savedNodes).toEqual([
+          { id: 1, type: 'E2E_Slider (Compat)', widgets_values: [0.25] },
+          { id: 2, type: 'E2E_Slider', widgets_values: [0.75] }
+        ])
+      })
+    })
+  })
+
+  test.describe('Compatible replacements offered on load', () => {
+    const workflow = 'nodes/compatible_sliders'
 
     test.beforeEach(async ({ comfyPage }) => {
       await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
-      const definitions = [
-        ['E2E_Slider', 'custom_nodes.e2e-sliders'],
-        ['E2E_Slider (Compat)', 'custom_nodes.ComfyCompatibilityNodes']
-      ].map(([name, python_module]): ComfyNodeDef => ({
-        name,
-        display_name: name,
-        description: '',
-        category: 'utils',
-        output_node: false,
-        python_module,
-        input: {
-          required: {
-            value: ['FLOAT', { default: 0.5, min: 0, max: 1, step: 0.01 }]
-          }
-        },
-        output: ['FLOAT']
-      }))
-      await comfyPage.page.evaluate(async (defs) => {
-        for (const def of defs) await window.app!.registerNodeDef(def.name, def)
-      }, definitions)
+      await registerCompatibleSliders(comfyPage)
     })
 
     test(
@@ -343,11 +377,13 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
 
         await test.step('Undo restores both originals in one step', async () => {
           await comfyPage.keyboard.undo()
-          const saved = await comfyPage.workflow.getExportedWorkflow()
-          expect(saved.nodes.map((node) => node.type)).toEqual([
-            'E2E_Slider',
-            'E2E_Slider'
-          ])
+          await expect
+            .poll(async () =>
+              (await comfyPage.workflow.getExportedWorkflow()).nodes.map(
+                (node) => node.type
+              )
+            )
+            .toEqual(['E2E_Slider', 'E2E_Slider'])
         })
       }
     )

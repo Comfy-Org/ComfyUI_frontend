@@ -26,7 +26,7 @@ export interface NodeReplacement {
   input_mapping: InputMap[] | null
   output_mapping: OutputMap[] | null
   old_pack?: string | null
-  kind?: 'deprecated' | 'equivalent' | PackSwapKind
+  kind?: 'unknown' | 'deprecated' | 'equivalent' | PackSwapKind
   editorOnly?: true
 }
 

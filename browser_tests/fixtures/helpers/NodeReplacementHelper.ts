@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 export async function setupNodeReplacement(
   comfyPage: ComfyPage,
@@ -68,6 +69,33 @@ export async function setupNodeReplacement(
       )
     )
     .toBe(true)
+}
+
+/** Registers E2E_Slider and its compatible stand-in, as a pack and the
+ * ComfyCompatibilityNodes pack would. */
+export async function registerCompatibleSliders(
+  comfyPage: ComfyPage
+): Promise<void> {
+  const definitions = [
+    ['E2E_Slider', 'custom_nodes.e2e-sliders'],
+    ['E2E_Slider (Compat)', 'custom_nodes.ComfyCompatibilityNodes']
+  ].map(([name, python_module]): ComfyNodeDef => ({
+    name,
+    display_name: name,
+    description: '',
+    category: 'utils',
+    output_node: false,
+    python_module,
+    input: {
+      required: {
+        value: ['FLOAT', { default: 0.5, min: 0, max: 1, step: 0.01 }]
+      }
+    },
+    output: ['FLOAT']
+  }))
+  await comfyPage.page.evaluate(async (defs) => {
+    for (const def of defs) await window.app!.registerNodeDef(def.name, def)
+  }, definitions)
 }
 
 export function getSwapNodesGroup(page: Page): Locator {

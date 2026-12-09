@@ -149,6 +149,12 @@ export interface DynamicComboSelection {
 
 const TOP_NODE_DEF_LIMIT = 64
 
+function toNodeDefImpl(nodeDef: ComfyNodeDefV1): ComfyNodeDefImpl {
+  return nodeDef instanceof ComfyNodeDefImpl
+    ? nodeDef
+    : new ComfyNodeDefImpl(nodeDef)
+}
+
 export const useNodeDefStore = defineStore('nodeDef', () => {
   const settingStore = useSettingStore()
 
@@ -219,23 +225,27 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   )
   const nodeTree = computed(() => buildNodeDefTree(visibleNodeDefs.value))
 
+  let hasLoadedNodeDefs = false
   function updateNodeDefs(nodeDefs: ComfyNodeDefV1[]) {
     const newNodeDefsByName: Record<string, ComfyNodeDefImpl> = {}
 
     for (const nodeDef of nodeDefs) {
-      const nodeDefImpl =
-        nodeDef instanceof ComfyNodeDefImpl
-          ? nodeDef
-          : new ComfyNodeDefImpl(nodeDef)
-
-      newNodeDefsByName[nodeDef.name] = nodeDefImpl
+      newNodeDefsByName[nodeDef.name] = toNodeDefImpl(nodeDef)
     }
 
     nodeDefsByName.value = newNodeDefsByName
+    hasLoadedNodeDefs = true
   }
   function addNodeDef(nodeDef: ComfyNodeDefV1) {
-    const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
-    nodeDefsByName.value[nodeDef.name] = nodeDefImpl
+    nodeDefsByName.value[nodeDef.name] = toNodeDefImpl(nodeDef)
+  }
+  /**
+   * Adds a type registered after the definitions were loaded, unless one is
+   * held under its name: loads replace every definition at once.
+   */
+  function addRegisteredNodeDef(nodeDef: ComfyNodeDefV1) {
+    if (hasLoadedNodeDefs && !Object.hasOwn(nodeDefsByName.value, nodeDef.name))
+      addNodeDef(nodeDef)
   }
   function removeNodeDef(nodeName: string) {
     delete nodeDefsByName.value[nodeName]
@@ -409,6 +419,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
 
     updateNodeDefs,
     addNodeDef,
+    addRegisteredNodeDef,
     removeNodeDef,
     registerBlueprintNodeDef,
     removeBlueprintNodeDef,

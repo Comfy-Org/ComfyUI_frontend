@@ -10,6 +10,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
+import { computed } from 'vue'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -17,6 +18,7 @@ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { fetchNodeReplacements } from './nodeReplacementService'
 import { useNodeReplacementStore } from './nodeReplacementStore'
 
@@ -70,6 +72,7 @@ function installBooleanFixture(source: string, target: string) {
   }
   LiteGraph.registerNodeType('BooleanBasic', SourceNode)
   LiteGraph.registerNodeType('PrimitiveBoolean', TargetNode)
+  useNodeDefStore().updateNodeDefs([SourceNode.nodeData, TargetNode.nodeData])
   const node = LiteGraph.createNode('BooleanBasic')
   assert.exists(node)
   new LGraph().add(node)
@@ -101,6 +104,29 @@ describe('useNodeReplacementStore', () => {
     'offers installed swaps only for the expected live modules (%s, %s)',
     ([source, target, eligible]) => {
       const node = installBooleanFixture(source, target)
+      expect(store.getInstalledNodeReplacement(node)?.new_node_id).toBe(
+        eligible ? 'PrimitiveBoolean' : undefined
+      )
+    }
+  )
+
+  it.for([
+    { reloaded: 'unchanged', target: true, eligible: true },
+    { reloaded: 'without the core equivalent', target: false, eligible: false }
+  ])(
+    'follows the node definitions for an installed swap when they are reloaded $reloaded',
+    ({ target, eligible }) => {
+      const node = installBooleanFixture(
+        'custom_nodes.ControlAltAI-Nodes',
+        'comfy_extras.nodes_primitive'
+      )
+      const nodeDefStore = useNodeDefStore()
+      const definitions = nodeDefStore.nodeDefs.filter(
+        ({ name }) => target || name !== 'PrimitiveBoolean'
+      )
+      LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+      nodeDefStore.updateNodeDefs(definitions)
+
       expect(store.getInstalledNodeReplacement(node)?.new_node_id).toBe(
         eligible ? 'PrimitiveBoolean' : undefined
       )
@@ -776,15 +802,11 @@ function installPackSwapFixture({
   class SourceNode extends LGraphNode {
     static override nodeData = source
   }
-  class TargetNode extends LGraphNode {
-    static override nodeData = target
-  }
   LiteGraph.registered_node_types[source.name] = SourceNode
-  if (registerTarget) LiteGraph.registered_node_types[target.name] = TargetNode
   onTestFinished(() => {
     delete LiteGraph.registered_node_types[source.name]
-    delete LiteGraph.registered_node_types[target.name]
   })
+  useNodeDefStore().updateNodeDefs(registerTarget ? [source, target] : [source])
   const node = new SourceNode(source.name, source.name)
   new LGraph().add(node)
   return node
@@ -807,20 +829,64 @@ const deprecated: NodeReplacement = {
   kind: 'deprecated'
 }
 
+function createPackSwapStore(
+  replacements: NodeReplacementResponse = { mxSlider: [compatibility] }
+) {
+  const store = createStore()
+  store.replacements = replacements
+  return store
+}
+
 describe('pack swaps', () => {
-  let store: ReturnType<typeof useNodeReplacementStore>
-
-  beforeEach(() => {
-    store = createStore()
-    store.replacements = { mxSlider: [compatibility] }
-  })
-
   it('offers the compatible replacement for the installed pack’s node on Nodes 2.0', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    const store = createPackSwapStore()
     expect(
       store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
     ).toEqual(compatibility)
   })
+
+  it.for([
+    {
+      reloaded: 'unchanged',
+      definitions: [
+        sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
+        compatTarget()
+      ],
+      expected: compatibility
+    },
+    {
+      reloaded: 'without the node’s definition',
+      definitions: [compatTarget()],
+      expected: null
+    },
+    {
+      reloaded: 'with an interface the node was not built with',
+      definitions: [
+        sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92', {
+          max: 5
+        }),
+        compatTarget({ max: 5 })
+      ],
+      expected: null
+    }
+  ])(
+    'follows the node definitions when they are reloaded $reloaded',
+    ({ definitions, expected }) => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      const store = createPackSwapStore()
+      const node = installPackSwapFixture()
+      const offer = computed(() =>
+        store.getInstalledPackSwap(node, 'compatibility')
+      )
+      expect(offer.value).toEqual(compatibility)
+
+      LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+      useNodeDefStore().updateNodeDefs(definitions)
+
+      expect(offer.value).toEqual(expected)
+    }
+  )
 
   it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
@@ -831,7 +897,7 @@ describe('pack swaps', () => {
       old_pack: 'comfycompatibilitynodes',
       kind: 'restore'
     }
-    store.replacements = { 'mxSlider (Compat)': [restore] }
+    const store = createPackSwapStore({ 'mxSlider (Compat)': [restore] })
     const swapped = installPackSwapFixture({
       source: sliderDef(
         'mxSlider (Compat)',
@@ -878,12 +944,6 @@ describe('pack swaps', () => {
     { case: 'Nodes 2.0 is off', nodes2: false },
     { case: 'node replacement is off', replacementsOn: false },
     {
-      case: 'the node’s class is no longer the registered one',
-      prepare: (node: LGraphNode) => {
-        LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
-      }
-    },
-    {
       case: 'the node is a missing-node placeholder',
       prepare: (node: LGraphNode) => {
         node.last_serialization = node.serialize()
@@ -903,10 +963,10 @@ describe('pack swaps', () => {
       prepare,
       ...fixture
     }) => {
+      const store = createPackSwapStore({ mxSlider: [entry] })
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = nodes2
       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] =
         replacementsOn
-      store.replacements = { mxSlider: [entry] }
       const node = installPackSwapFixture(fixture)
       prepare?.(node)
       expect(store.getInstalledPackSwap(node, kind)).toBeNull()
@@ -920,7 +980,7 @@ describe('pack swaps', () => {
     'keeps the pack swap and the missing-node replacement apart when the swap is listed $order it',
     ({ first, second }) => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
-      store.replacements = { mxSlider: [first, second] }
+      const store = createPackSwapStore({ mxSlider: [first, second] })
       expect(
         store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
           widgetsValues: []
@@ -935,7 +995,9 @@ describe('pack swaps', () => {
   it.for(['compatibility', 'restore'] as const)(
     'never offers a %s entry as the replacement for a missing node',
     (kind) => {
-      store.replacements = { mxSlider: [{ ...compatibility, kind }] }
+      const store = createPackSwapStore({
+        mxSlider: [{ ...compatibility, kind }]
+      })
       expect(
         store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
           widgetsValues: []
@@ -944,6 +1006,16 @@ describe('pack swaps', () => {
       expect(store.hasReplacement('mxSlider')).toBe(false)
     }
   )
+
+  it("offers an entry of the backend's default unknown kind for a missing node", () => {
+    const unknown = { ...deprecated, kind: 'unknown' as const }
+    const store = createPackSwapStore({ mxSlider: [unknown] })
+    expect(
+      store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+        widgetsValues: []
+      })
+    ).toEqual(unknown)
+  })
 })
 
 vi.mock(import('@/scripts/app'))

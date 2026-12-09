@@ -33,15 +33,16 @@ import {
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  LGraph,
-  LGraphCanvas,
-  Subgraph
-} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas, Subgraph } from '@/lib/litegraph/src/litegraph'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   nodeError,
@@ -203,7 +204,10 @@ function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
       plugins: [testI18n, pinia, router],
       stubs: {
         AsyncSearchInput: {
-          template: '<input />'
+          props: ['modelValue'],
+          emits: ['update:modelValue'],
+          template:
+            '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />'
         }
       }
     }
@@ -891,3 +895,100 @@ it.for([
     )
   }
 )
+
+function showCompatibleSliderInRootGraph() {
+  const shownRootGraph = app.rootGraphOrUndefined
+  const graph = new LGraph()
+  const Slider = addCompatibleSlider(graph)
+  Object.assign(app, { rootGraphOrUndefined: graph })
+  onTestFinished(() => {
+    Object.assign(app, { rootGraphOrUndefined: shownRootGraph })
+  })
+  return { graph, Slider }
+}
+
+it('collapses the compatible replacements and deprecated nodes sections independently', async () => {
+  const pinia = getActivePinia()!
+  useDeprecatedNodesStore(pinia).nodeTypes = [
+    { type: 'ImageBatch', nodeId: '1', isReplaceable: true }
+  ]
+  showCompatibleSliderInRootGraph()
+  const { user } = renderList(pinia)
+  const deprecated = screen.getByTestId('deprecated-nodes-group')
+  const offer = screen.getByTestId('compatibility-offer-group')
+
+  await user.click(within(deprecated).getByRole('button', { name: 'Collapse' }))
+
+  expect(isSectionExpanded(deprecated)).toBe(false)
+  expect(isSectionExpanded(offer)).toBe(true)
+})
+
+it('shows the compatible replacements offer only while the Issues search matches the original node type', async () => {
+  const pinia = getActivePinia()!
+  showCompatibleSliderInRootGraph()
+  const { user } = renderList(pinia)
+  function offer() {
+    return screen.queryByTestId('compatibility-offer-group')
+  }
+  expect(offer()).toBeInTheDocument()
+
+  await user.type(screen.getByRole('textbox'), 'KSampler')
+  expect(offer()).not.toBeInTheDocument()
+  expect(screen.getByText('No items match your search')).toBeInTheDocument()
+
+  await user.clear(screen.getByRole('textbox'))
+  await user.type(screen.getByRole('textbox'), 'slider')
+  expect(offer()).toBeInTheDocument()
+  expect(
+    screen.queryByText('No items match your search')
+  ).not.toBeInTheDocument()
+})
+
+it('counts the listed nodes in the compatible replacements offer, accepts them all, and Skip for Now withdraws it', async () => {
+  const pinia = getActivePinia()!
+  const { graph, Slider } = showCompatibleSliderInRootGraph()
+  graph.add(new Slider())
+  useWorkflowStore(pinia).activeWorkflow = fromPartial<LoadedComfyWorkflow>({})
+  const accept = vi
+    .spyOn(useCompatibilityOfferStore(pinia), 'accept')
+    .mockImplementation(() => {})
+  const { user } = renderList(pinia)
+  const offer = screen.getByTestId('compatibility-offer-group')
+
+  expect(
+    within(offer).getByTestId('error-section-count-badge')
+  ).toHaveTextContent('2')
+  expect(
+    within(offer).getByText(/incompatible with the latest version of ComfyUI/)
+  ).toBeInTheDocument()
+  await user.click(
+    within(offer).getByRole('button', {
+      name: 'Use Compatible Replacements for 2 Nodes'
+    })
+  )
+  expect(accept).toHaveBeenCalledOnce()
+
+  await user.click(within(offer).getByRole('button', { name: 'Skip for Now' }))
+  expect(
+    screen.queryByTestId('compatibility-offer-group')
+  ).not.toBeInTheDocument()
+})
+
+it('keeps the compatible replacements section collapsed after the Issues search hides it and shows it again', async () => {
+  const pinia = getActivePinia()!
+  showCompatibleSliderInRootGraph()
+  const { user } = renderList(pinia)
+  await user.click(
+    within(screen.getByTestId('compatibility-offer-group')).getByRole(
+      'button',
+      { name: 'Collapse' }
+    )
+  )
+
+  await user.type(screen.getByRole('textbox'), 'KSampler')
+  await user.clear(screen.getByRole('textbox'))
+
+  expect(
+    isSectionExpanded(screen.getByTestId('compatibility-offer-group'))
+  ).toBe(false)
+})
