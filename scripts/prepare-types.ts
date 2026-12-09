@@ -69,7 +69,7 @@ fs.writeFileSync(
 
 const apiDir = path.join(distDir, 'api')
 fs.mkdirSync(apiDir, { recursive: true })
-for (const name of Object.keys(VERSION_NAMES)) {
+for (const name of VERSION_NAMES) {
   fs.writeFileSync(
     path.join(apiDir, `${name}.d.ts`),
     `import type { ${name} } from '../index'\n\nexport declare const comfy: ${name}.Comfy\n`

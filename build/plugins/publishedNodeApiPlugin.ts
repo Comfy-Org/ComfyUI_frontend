@@ -4,7 +4,7 @@ import { VERSION_NAMES } from '../../src/platform/nodeApi/versionNames'
 
 const SERVED_PATH = /^\/comfy\/api\/([^/]+)\.js$/
 const MODULE_ID = '\0comfy-node-api:'
-const NAMES: readonly string[] = Object.keys(VERSION_NAMES)
+const NAMES: readonly string[] = VERSION_NAMES
 
 function servedSource(name: string): string {
   return [

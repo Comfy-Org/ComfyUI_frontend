@@ -4,7 +4,7 @@ import type { NodeApiRuntime } from './runtime'
 import type { VERSION_NAMES } from './versionNames'
 
 /** The name of a served version, as in `/comfy/api/<name>.js`. */
-export type VersionName = keyof typeof VERSION_NAMES
+export type VersionName = (typeof VERSION_NAMES)[number]
 
 interface ServedVersion {
   createApi(runtime: NodeApiRuntime): Comfy
