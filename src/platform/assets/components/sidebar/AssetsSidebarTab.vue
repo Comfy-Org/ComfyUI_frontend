@@ -542,7 +542,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const isBulk = selection.length > 1 && isSelected(asset.id)
 
   if (isBulk) {
-    const precedingItems: MenuItem[] = [
+    contextMenuItems.value = [
       {
         label: t('mediaAsset.selection.multipleSelectedAssets'),
         disabled: true
@@ -566,16 +566,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         label: t('mediaAsset.selection.downloadSelectedAll'),
         icon: 'icon-[lucide--download]',
         command: () => handleBulkDownload(selection)
-      }
-    ]
-    const hasPrecedingVisibleItem = precedingItems.some(
-      (item) => !item.separator && toValue(item.visible) !== false
-    )
-    contextMenuItems.value = [
-      ...precedingItems,
+      },
       {
         separator: true,
-        visible: canDelete && hasPrecedingVisibleItem
+        visible: canDelete
       },
       {
         label: t('mediaAsset.selection.deleteSelectedAll'),
