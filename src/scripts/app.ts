@@ -1,6 +1,7 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
+import { Mutex } from 'es-toolkit'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -387,6 +388,7 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
 
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
+  private readonly nodeRegistration = new Mutex()
 
   /**
    * Content Clipboard, kept as statics for custom-node compatibility.
@@ -1302,10 +1304,18 @@ export class ComfyApp implements IComfyApp {
   }
 
   async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
-    await useExtensionService().invokeExtensionsAsync('addCustomNodeDefs', defs)
-    await launchYielding(Object.keys(defs), (nodeId) =>
-      this.registerNodeDef(nodeId, defs[nodeId])
-    )
+    await this.nodeRegistration.acquire()
+    try {
+      await useExtensionService().invokeExtensionsAsync(
+        'addCustomNodeDefs',
+        defs
+      )
+      await launchYielding(Object.keys(defs), (nodeId) =>
+        this.registerNodeDef(nodeId, defs[nodeId])
+      )
+    } finally {
+      this.nodeRegistration.release()
+    }
   }
 
   loadTemplateData(templateData: {
@@ -2614,13 +2624,18 @@ export class ComfyApp implements IComfyApp {
   ): Promise<boolean> {
     const defs = given ?? (await this.fetchReloadedNodeDefs())
     if (!defs) return false
-    if (useExtensionStore().takeOwedNodeDefHooks())
-      await useExtensionService().invokeExtensionsAsync(
-        'addCustomNodeDefs',
-        defs
-      )
-    for (const nodeId in defs) {
-      await this.registerNodeDef(nodeId, defs[nodeId])
+    await this.nodeRegistration.acquire()
+    try {
+      if (useExtensionStore().takeOwedNodeDefHooks())
+        await useExtensionService().invokeExtensionsAsync(
+          'addCustomNodeDefs',
+          defs
+        )
+      for (const nodeId in defs) {
+        await this.registerNodeDef(nodeId, defs[nodeId])
+      }
+    } finally {
+      this.nodeRegistration.release()
     }
     markOpenGraphsAwaitingNodeTypes({ except: this.rootGraphOrUndefined })
     const nodeOutputStore = useNodeOutputStore()

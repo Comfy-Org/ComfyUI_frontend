@@ -147,6 +147,7 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import { yieldToBrowser } from '@/utils/yieldToBrowser'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -7831,6 +7832,33 @@ describe('ComfyApp', () => {
 
       expect(registered).toHaveLength(101)
       expect(registered.at(-1)).toBe('Node0')
+    })
+
+    it('waits for an in-flight registration before a reload registers the same node', async () => {
+      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      const startupDefs = nodeDefs(1)
+      const reloadDefs = nodeDefs(1)
+      let releaseStartup = () => {}
+      const startupHeld = new Promise<void>((resolve) => {
+        releaseStartup = resolve
+      })
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(
+        async (_nodeId, def) => {
+          if (def === startupDefs.Node0) {
+            await startupHeld
+            registered.push('startup')
+          } else registered.push('reload')
+        }
+      )
+
+      const startup = app.registerNodesFromDefs(startupDefs)
+      const reload = app.reloadNodeDefs(reloadDefs)
+      await yieldToBrowser()
+      releaseStartup()
+      await Promise.all([startup, reload])
+
+      expect(registered).toEqual(['startup', 'reload'])
     })
   })
 
