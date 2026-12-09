@@ -62,17 +62,6 @@
 
       <div v-if="!project" class="flex flex-col gap-2">
         <span class="font-semibold">{{ $t('projects.form.members') }}</span>
-        <Message
-          v-if="projectsStore.available"
-          severity="secondary"
-          role="note"
-          aria-live="off"
-        >
-          <template #icon>
-            <i class="mt-0.5 icon-[lucide--info]" aria-hidden="true" />
-          </template>
-          {{ $t('projects.assetsVisibilityNotice') }}
-        </Message>
         <ProjectMembersField
           v-model="members"
           :disabled="saving"

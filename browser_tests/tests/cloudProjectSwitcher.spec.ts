@@ -321,26 +321,5 @@ test.describe(
       await expect(notFoundDialog).toHaveCount(0)
       await expect(page.getByRole('dialog', { name: 'Gallery' })).toHaveCount(0)
     })
-
-    test('shows the assets visibility notice in the create-project dialog in create mode', async ({
-      page
-    }) => {
-      await page.goto(APP_URL)
-      await waitForCloudApp(page)
-
-      await page.getByRole('button', { name: 'Current user' }).click()
-      await page
-        .getByTestId('current-user-popover')
-        .getByRole('button', { name: 'New project', exact: true })
-        .click()
-
-      const createDialog = page.getByRole('dialog', { name: 'Create project' })
-      await expect(createDialog).toBeVisible()
-
-      const notice = createDialog.getByRole('note')
-      await expect(notice).toBeVisible()
-      await expect(notice).toHaveText(ASSETS_VISIBILITY_NOTICE)
-      await expect(notice.getByRole('button')).toHaveCount(0)
-    })
   }
 )
