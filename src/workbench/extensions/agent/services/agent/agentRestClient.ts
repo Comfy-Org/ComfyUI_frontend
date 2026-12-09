@@ -695,13 +695,13 @@ function getNextPageCursor(
 /**
  * A later page of the Cloud workflow list failed. Keep the pages already read
  * (as an incomplete listing) only when the failure is transient - a network
- * error, a rate limit or a 5xx. An auth rejection or unreadable page fails the
+ * error or a 5xx. An auth rejection, rate limit or unreadable page fails the
  * whole listing, exactly as it would on the first page.
  */
 function retainWorkflowPagesAfterFailure(cause: unknown): boolean {
   const transient =
     cause instanceof AgentApiError
-      ? isRetryableHttpFeaturesError(cause)
+      ? cause.status >= 500
       : cause instanceof TypeError
   if (transient)
     reportError(cause, {

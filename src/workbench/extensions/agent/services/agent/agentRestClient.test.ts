@@ -564,9 +564,12 @@ describe('agentRestClient route + method', () => {
       const signals = new Map<string, AbortSignal>()
       vi.mocked(api.fetchApi).mockImplementation(
         (route, init) =>
-          new Promise<Response>((resolve) => {
+          new Promise<Response>((resolve, reject) => {
             held.set(route, resolve)
-            if (init?.signal) signals.set(route, init.signal)
+            const signal = init?.signal
+            if (!signal) return
+            signals.set(route, signal)
+            signal.addEventListener('abort', () => reject(signal.reason))
           })
       )
       return {
@@ -676,7 +679,6 @@ describe('agentRestClient route + method', () => {
 
       for (const offset of [2, 4, 6, 8])
         expect(pages.signalFor(offset).aborted).toBe(true)
-      await pages.answer(2, pageAt(2, 13))
       await expect(listing).rejects.toBeDefined()
     })
 
@@ -735,8 +737,7 @@ describe('agentRestClient route + method', () => {
       {
         name: 'a server error',
         cause: () => jsonResponse(503, { message: 'unavailable' })
-      },
-      { name: 'a rate limit', cause: () => jsonResponse(429, {}) }
+      }
     ])(
       'keeps the pages already read when a later page hits $name',
       async ({ cause }) => {
@@ -760,6 +761,7 @@ describe('agentRestClient route + method', () => {
     // listing fails the same way a first-page failure does.
     it.for([
       { name: 'an auth rejection', response: () => jsonResponse(401, {}) },
+      { name: 'a rate limit', response: () => jsonResponse(429, {}) },
       {
         name: 'an unreadable page',
         response: () => jsonResponse(200, { data: 'not a list' })
