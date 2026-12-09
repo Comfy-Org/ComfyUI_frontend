@@ -7,6 +7,7 @@ import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStor
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type {
   AgentConsentNotOfferedReason,
@@ -490,10 +491,18 @@ function setupFlagGate(
     import.meta.env.MODE === 'development' &&
     import.meta.env.VITE_AGENT_STANDALONE === 'true'
 
+  // PM-2802: the Agent drives Comfy Cloud, not a workspace's custom
+  // deployment, so the editor hides it while booted on one. Comfy Cloud
+  // (null) and a still-unknown boot (undefined) keep today's behaviour.
+  const deploymentPick = isCloud ? useDeploymentPickStore() : null
+  const onCustomDeployment = () => !!deploymentPick?.bootDeployment
+
   watch(
     () =>
       [
-        devForcedOn || agentPanelStore.comfyAgent?.state === 'ready',
+        devForcedOn ||
+          (agentPanelStore.comfyAgent?.state === 'ready' &&
+            !onCustomDeployment()),
         agentPanelStore.comfyAgent
       ] as const,
     ([enabled]) => {
