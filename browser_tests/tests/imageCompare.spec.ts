@@ -778,21 +778,42 @@ test.describe(
         'widgets/image_compare_through_filters'
       )
       await comfyPage.page.evaluate(() => {
-        const image = {
-          filename: 'example.png',
+        const inputImage = (filename: string) => ({
+          filename,
           subfolder: '',
           type: 'input' as const
+        })
+        window.app!.nodeOutputs['1'] = {
+          images: [inputImage('example.png'), inputImage('image64x64.webp')]
         }
-        window.app!.nodeOutputs['1'] = { images: [image, image] }
       })
-      const beforeBatch = comfyPage.vueNodes
-        .getNodeLocator('4')
-        .getByTestId(TestIds.imageCompare.beforeBatch)
+      const compare = comfyPage.vueNodes.getNodeLocator('4')
+      const beforeBatch = compare.getByTestId(TestIds.imageCompare.beforeBatch)
+      const before = compare.locator('img[alt="Before image"]')
+      const naturalSize = () =>
+        before.evaluate(async (el: HTMLImageElement) => {
+          await el.decode()
+          return [el.naturalWidth, el.naturalHeight]
+        })
 
       await expect(
         beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
         'both images of Load Image reach the sharpened before side'
       ).toHaveText('1 / 2')
+      await expect
+        .poll(naturalSize, { message: 'the first image is example.png' })
+        .not.toEqual([64, 64])
+
+      await beforeBatch.getByTestId(TestIds.imageCompare.batchNext).click()
+
+      await expect(
+        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter)
+      ).toHaveText('2 / 2')
+      await expect
+        .poll(naturalSize, {
+          message: 'the second image is the sharpened 64×64 image'
+        })
+        .toEqual([64, 64])
     })
   }
 )
