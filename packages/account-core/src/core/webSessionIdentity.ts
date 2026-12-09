@@ -563,6 +563,7 @@ function createAccountIdentity(
   const listeners = new Set<(state: WebSessionIdentityState) => void>()
   let state: WebSessionIdentityState = { phase: 'idle' }
   let epoch = 0
+  let restoreGeneration = 0
   let signOuts = 0
   let signIns = 0
   let liveSignIn = 0
@@ -571,12 +572,18 @@ function createAccountIdentity(
   let cancelBeat: (() => void) | undefined
   let releaseLeadership: (() => void) | undefined
   let stopWatching: (() => void)[] = []
-  let restoring = { epoch, settled: Promise.resolve(), inFlight: false }
+  let restoring = {
+    epoch,
+    generation: restoreGeneration,
+    settled: Promise.resolve(),
+    inFlight: false
+  }
 
   function dispatch(event: WebSessionIdentityEvent): void {
     const next = transitionWebSessionIdentity(state, event)
     const changed = next.state !== state
     if (changed) {
+      restoreGeneration += 1
       cancelProofRetry?.()
       cancelProofRetry = undefined
     }
@@ -719,11 +726,12 @@ function createAccountIdentity(
 
   async function restore(
     started: number,
+    generation: number,
     expectedUserId: string,
     retried: boolean
   ): Promise<void> {
     const proof = await proofWithinTimeout()
-    if (started !== epoch) return
+    if (started !== epoch || generation !== restoreGeneration) return
     if (proof.kind === 'revoked') {
       return dispatch({ type: 'proof_revoked' })
     }
@@ -732,7 +740,11 @@ function createAccountIdentity(
         cancelProofRetry?.()
         cancelProofRetry = schedule(() => {
           cancelProofRetry = undefined
-          if (started === epoch && state.phase === 'signed_in') {
+          if (
+            started === epoch &&
+            generation === restoreGeneration &&
+            state.phase === 'signed_in'
+          ) {
             startRestore(expectedUserId, true)
           }
         }, retryBaseMs)
@@ -747,13 +759,22 @@ function createAccountIdentity(
   }
 
   function startRestore(expectedUserId: string, retried: boolean): void {
-    if (restoring.inFlight && restoring.epoch === epoch) return
-    const settled = restore(epoch, expectedUserId, retried).finally(() => {
-      if (restoring.settled === settled) {
-        restoring = { ...restoring, inFlight: false }
+    if (
+      restoring.inFlight &&
+      restoring.epoch === epoch &&
+      restoring.generation === restoreGeneration
+    ) {
+      return
+    }
+    const generation = restoreGeneration
+    const settled = restore(epoch, generation, expectedUserId, retried).finally(
+      () => {
+        if (restoring.settled === settled) {
+          restoring = { ...restoring, inFlight: false }
+        }
       }
-    })
-    restoring = { epoch, settled, inFlight: true }
+    )
+    restoring = { epoch, generation, settled, inFlight: true }
   }
 
   function run(effect: WebSessionIdentityEffect): void {
@@ -855,12 +876,18 @@ function createAccountIdentity(
         return state
       }
       await beat()
-      if (restoring.epoch === epoch) await restoring.settled
+      if (
+        restoring.epoch === epoch &&
+        restoring.generation === restoreGeneration
+      ) {
+        await restoring.settled
+      }
       return state
     },
     getEpoch: () => epoch,
     dispose: () => {
       epoch += 1
+      restoreGeneration += 1
       cancelRetry?.()
       cancelRetry = undefined
       cancelProofRetry?.()
