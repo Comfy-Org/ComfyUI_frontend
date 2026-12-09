@@ -22,6 +22,7 @@ import type {
   JobDetail,
   RawJobListItem
 } from '@comfyorg/api-client/jobs/jobTypes'
+import type { ListAssetsResponse } from '@comfyorg/ingest-types'
 
 const test = mergeTests(
   comfyPageFixture,
@@ -93,7 +94,7 @@ const multiOutputJobDetail: JobDetail = {
 }
 
 const previewableCountJob = createRouteMockJob({
-  id: 'previewable-count-job',
+  id: '00000000-0000-4000-a000-000000000004',
   create_time: routeMockJobTimestamp - 4_000,
   execution_start_time: routeMockJobTimestamp - 4_000,
   execution_end_time: routeMockJobTimestamp,
@@ -147,6 +148,27 @@ const viewFiles = {
   'multi-output-b.png': {},
   'previewable-count-a.png': {},
   'previewable-count-b.png': {}
+}
+
+const previewableCountCloudAssets: ListAssetsResponse = {
+  assets: ['previewable-count-a.png', 'previewable-count-b.png'].map(
+    (name, index) => ({
+      id: `00000000-0000-4000-b000-00000000000${index}`,
+      name,
+      job_id: previewableCountJob.id,
+      mime_type: 'image/png',
+      tags: ['output'],
+      preview_url: `/api/view?filename=${name}&type=output`,
+      created_at: new Date(
+        previewableCountJob.create_time - index
+      ).toISOString(),
+      updated_at: new Date(
+        previewableCountJob.create_time - index
+      ).toISOString()
+    })
+  ),
+  total: 2,
+  has_more: false
 }
 
 async function mockInputFiles(page: Page, files: readonly string[]) {
@@ -333,7 +355,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
           await jobsRoutes.mockJobsQueue([])
           await jobsRoutes.mockJobsHistory([previewableCountJob])
           await jobsRoutes.mockJobDetail(
-            'previewable-count-job',
+            previewableCountJob.id,
             previewableCountJobDetail
           )
           await mockInputFiles(page, ['imported.png'])
@@ -362,12 +384,13 @@ test.describe('FE-130 assets sidebar route mocks', () => {
   test.describe('mobile touch controls', () => {
     test.use({
       assetMocks: {
-        setup: async (_, page) => {
+        setup: async (assets, page) => {
+          await assets.mockCloudAssets(previewableCountCloudAssets)
           const jobsRoutes = new JobsRouteMocker(page)
           await jobsRoutes.mockJobsQueue([])
           await jobsRoutes.mockJobsHistory([previewableCountJob])
           await jobsRoutes.mockJobDetail(
-            'previewable-count-job',
+            previewableCountJob.id,
             previewableCountJobDetail
           )
           await mockInputFiles(page, ['imported.png'])
