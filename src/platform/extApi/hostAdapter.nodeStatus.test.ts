@@ -6,6 +6,7 @@ import { createComfyExtApiHost } from '@/platform/extApi/hostAdapter'
 import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
 import { documentUidForGraphId } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
+import type { NodeOverlayService } from '@/platform/extApi/types'
 import { app } from '@/scripts/app'
 import { nodeBadges } from '@/systems/badgeSystem'
 import { nodeStatusProgress } from '@/systems/nodeStatus'
@@ -20,12 +21,19 @@ function statusRows(node: LGraphNode) {
   )
 }
 
+function addDemoNode() {
+  const node = new LGraphNode('Demo')
+  app.rootGraph.add(node)
+  return {
+    node,
+    docUid: documentUidForGraphId(app.rootGraph.id),
+    nodeId: getExtensionNodeId(app.rootGraph, node)
+  }
+}
+
 describe('ctx.nodes on the host adapter', () => {
   it('shows a status and a progress in the node badges, and clears them when the pack goes', async () => {
-    const node = new LGraphNode('Demo')
-    app.rootGraph.add(node)
-    const docUid = documentUidForGraphId(app.rootGraph.id)
-    const nodeId = getExtensionNodeId(app.rootGraph, node)
+    const { node, docUid, nodeId } = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
     onTestFinished(() => runtime.dispose())
 
@@ -48,11 +56,41 @@ describe('ctx.nodes on the host adapter', () => {
     expect(nodeStatusProgress(node)).toBeUndefined()
   })
 
+  it('ignores a status and a progress set after the pack goes', async () => {
+    const { node, docUid, nodeId } = addDemoNode()
+    const runtime = createExtensionRuntime(createComfyExtApiHost())
+    onTestFinished(() => runtime.dispose())
+    const nodes = await new Promise<NodeOverlayService>((resolve) => {
+      void runtime.activatePack('status-pack', (ctx) => resolve(ctx.nodes))
+    })
+
+    runtime.deactivatePack('status-pack')
+    nodes.setStatus(docUid, nodeId, { level: 'info', text: 'Too late' })
+    nodes.setProgress(docUid, nodeId, 0.5)
+
+    expect(statusRows(node)).toEqual([])
+    expect(nodeStatusProgress(node)).toBeUndefined()
+  })
+
+  it.for([Number.NaN, Number.POSITIVE_INFINITY])(
+    'clears the progress when it is set to %s',
+    async (fraction) => {
+      const { node, docUid, nodeId } = addDemoNode()
+      const runtime = createExtensionRuntime(createComfyExtApiHost())
+      onTestFinished(() => runtime.dispose())
+
+      const activation = await runtime.activatePack('status-pack', (ctx) => {
+        ctx.nodes.setProgress(docUid, nodeId, 0.5)
+        ctx.nodes.setProgress(docUid, nodeId, fraction)
+      })
+
+      expect(nodeStatusProgress(node)).toBeUndefined()
+      if (activation.ok) activation.dispose()
+    }
+  )
+
   it('clears a status a prompt transform set when the pack goes', async () => {
-    const node = new LGraphNode('Demo')
-    app.rootGraph.add(node)
-    const docUid = documentUidForGraphId(app.rootGraph.id)
-    const nodeId = getExtensionNodeId(app.rootGraph, node)
+    const { node, docUid, nodeId } = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
     onTestFinished(() => runtime.dispose())
     const activation = await runtime.activatePack('transform-pack', () => {})
@@ -79,10 +117,7 @@ describe('ctx.nodes on the host adapter', () => {
     { case: 'a bare string', status: 'Missing LoRA' },
     { case: 'an unknown level', status: { level: 'fatal', text: 'Boom' } }
   ])('refuses $case without throwing, and reports it', async ({ status }) => {
-    const node = new LGraphNode('Demo')
-    app.rootGraph.add(node)
-    const docUid = documentUidForGraphId(app.rootGraph.id)
-    const nodeId = getExtensionNodeId(app.rootGraph, node)
+    const { node, docUid, nodeId } = addDemoNode()
     const host = createComfyExtApiHost()
     const reportFailure = vi.spyOn(host, 'reportFailure')
     const runtime = createExtensionRuntime(host)
