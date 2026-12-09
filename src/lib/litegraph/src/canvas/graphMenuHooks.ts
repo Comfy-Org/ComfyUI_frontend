@@ -11,10 +11,6 @@ import type {
 
 /** Points where the app shapes litegraph's context menus without patching its classes. */
 interface GraphMenuHooks {
-  addNodeMenuItem?(
-    event: CanvasPointerEvent,
-    onCreated?: (node: LGraphNode) => void
-  ): IContextMenuValue<string> | undefined
   canvasMenuItems?(canvas: LGraphCanvas): IContextMenuValue[]
   nodeMenuItems?(node: LGraphNode): IContextMenuValue[]
   openContextMenu?(
@@ -23,7 +19,8 @@ interface GraphMenuHooks {
     event: CanvasPointerEvent
   ): boolean
   prepareMenu?(values: MenuValues, options: IContextMenuOptions): void
-  showMenu?(values: MenuValues, options: IContextMenuOptions): void
+  /** Shows a litegraph-built menu in the app's menu; false when the app cannot show it. */
+  showMenu?(values: MenuValues, options: IContextMenuOptions): boolean
 }
 
 type MenuValues = readonly (IContextMenuValue | string | null)[]
@@ -47,6 +44,5 @@ export function showAppMenu(
   const { prepareMenu, showMenu } = graphMenuHooks
   if (!showMenu) return false
   prepareMenu?.(values, options)
-  showMenu(values, options)
-  return true
+  return showMenu(values, options)
 }

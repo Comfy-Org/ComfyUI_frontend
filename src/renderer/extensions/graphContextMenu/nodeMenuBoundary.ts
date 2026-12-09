@@ -22,7 +22,7 @@ type LegacyItems = readonly (IContextMenuValue | string | null)[]
 interface Presentation {
   icon?: string
   shortcut?: string
-  color?: string
+  swatch?: string
   shape?: string
 }
 
@@ -52,7 +52,7 @@ export function toLegacyNodeMenu(
       shortcut: option.shortcut
     }
     if ('color' in option && typeof option.color === 'string')
-      metadata.color = option.color
+      metadata.swatch = option.color
     if (option.submenu) {
       item.has_submenu = true
       item.submenu = {

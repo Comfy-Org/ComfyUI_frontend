@@ -10,6 +10,8 @@ interface MenuItemMetadata {
   ariaLabel?: string | (() => string)
   description?: string | (() => string)
   icon?: string
+  /** A CSS color shown as a swatch in place of the icon. */
+  swatch?: string
   disabled?: boolean | (() => boolean)
   visible?: boolean | (() => boolean)
   key?: string
