@@ -14,7 +14,6 @@ import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchS
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
-import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
   isAudioNode,
@@ -173,11 +172,9 @@ async function pasteText(
 export const usePaste = () => {
   const workspaceStore = useWorkspaceStore()
   const canvasStore = useCanvasStore()
-  const fullPageSidebarVisible = useFullPageSidebarVisible()
 
   useEventListener(document, 'paste', async (e) => {
     if (e.defaultPrevented) return
-    if (fullPageSidebarVisible.value) return
     if (isProjectSwitching()) return
     if (shouldIgnoreCopyPaste(e.target)) {
       return
