@@ -312,7 +312,7 @@ export async function tryExtImportWorkflow(
   })
 }
 
-export function resolveExtLegacyVirtualNode(
+function resolveExtLegacyVirtualNode(
   graph: LGraph,
   node: LGraphNode
 ): {
@@ -332,7 +332,7 @@ export function resolveExtLegacyVirtualNode(
   return activeRuntime.promptPipeline.resolveLegacyVirtualNode(doc, record)
 }
 
-export async function runExtPromptWidgetTransforms(
+async function runExtPromptWidgetTransforms(
   graph: LGraph,
   node: LGraphNode,
   widgetName: string,
