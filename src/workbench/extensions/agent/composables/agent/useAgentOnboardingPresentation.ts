@@ -37,21 +37,13 @@ type ProactiveGreetingOptions = Parameters<typeof useProactiveGreeting>[0]
 interface AgentOnboardingPresentationOptions {
   consentAccepted: () => boolean
   userId: () => string | undefined
-  /** App Mode hides the panel chrome the coach points at, so it defers. */
   linearMode: () => boolean
-  /** The mounted coach, when the view currently renders one. */
   coach: () => InstanceType<typeof OnboardingCoach> | null | undefined
   proactiveAssignment: () => AgentGreetingAssignment | undefined
   getUsageStatus: ProactiveGreetingOptions['getUsageStatus']
 }
 
-/**
- * Owns the Agent panel's first-use presentation: the scoped onboarding coach
- * (its key, deferral, steps and restart) and the proactive greeting with the
- * canvas observation it is chosen from. Consent, auth and funds sequencing
- * stay with submission; this module only reports whether the coach is
- * deferred and exposes the greeting's existing outcomes.
- */
+/** Owns the Agent panel onboarding coach and proactive greeting. */
 export function useAgentOnboardingPresentation({
   consentAccepted,
   userId,
@@ -73,9 +65,6 @@ export function useAgentOnboardingPresentation({
   watch(
     onboardingKey,
     (key) => {
-      // Only carry the pre-consent, device-wide flag into a scope that had
-      // already accepted consent when it loaded. A newly consenting scope has
-      // not seen this scoped tour yet and should receive it once.
       if (key && consentAccepted()) adoptSharedOnboardingFlag(key)
     },
     { immediate: true }
@@ -98,9 +87,6 @@ export function useAgentOnboardingPresentation({
   )
 
   function restartCoach(): void {
-    // Take-the-tour stays clickable while the coach is deferred by App Mode, and
-    // there is no instance to hand the transition to. Clearing the persisted flag
-    // makes the replay wait for the mount instead of being dropped.
     const mounted = coach()
     if (mounted) mounted.restart()
     else if (onboardingKey.value) resetCoach(onboardingKey.value)
@@ -131,7 +117,6 @@ export function useAgentOnboardingPresentation({
     }
   ])
 
-  // The active state can be absent while a tab loads; keep the read defensive.
   function hasNodes(
     state: { nodes?: readonly unknown[] } | null | undefined
   ): boolean {
