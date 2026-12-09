@@ -12,8 +12,11 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import type { MenuOption, SubMenuOption } from './menuOption'
 import { useToast } from '@/components/ui/toast/toastStore'
+import type {
+  MenuOption,
+  SubMenuOption
+} from '@/renderer/extensions/graphContextMenu/menuOption'
 import { t } from '@/i18n'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import {
