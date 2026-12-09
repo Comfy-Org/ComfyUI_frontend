@@ -561,10 +561,17 @@ describe('agentRestClient route + method', () => {
     // PM-2754: one page at a time, a large library outlasts the pre-send wait.
     function holdPages() {
       const held = new Map<string, (response: Response) => void>()
+      const signals = new Map<string, AbortSignal>()
       vi.mocked(api.fetchApi).mockImplementation(
-        (route) => new Promise<Response>((resolve) => held.set(route, resolve))
+        (route, init) =>
+          new Promise<Response>((resolve) => {
+            held.set(route, resolve)
+            if (init?.signal) signals.set(route, init.signal)
+          })
       )
       return {
+        signalFor: (offset: number) =>
+          signals.get(`/workflows?limit=100&offset=${offset}`)!,
         requested: () => [...held.keys()],
         async answer(offset: number, response: Response) {
           const route =
@@ -615,6 +622,79 @@ describe('agentRestClient route + method', () => {
       expect(complete).toBe(false)
     })
 
+    it('reads ahead again from the offsets a short page moved to', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(2, offsetPage(2, ['wf-2', 'wf-3'], true, 13))
+      await pages.answer(3, offsetPage(3, ['wf-3', 'wf-4'], true, 13))
+      await vi.waitFor(() =>
+        expect(pages.requested()).toEqual(
+          expect.arrayContaining(
+            [4, 5, 6, 7].map((o) => `/workflows?limit=100&offset=${o}`)
+          )
+        )
+      )
+      expect(pages.signalFor(8).aborted).toBe(true)
+      for (const offset of [4, 5, 6, 7, 8, 9, 10, 11])
+        await pages.answer(
+          offset,
+          offsetPage(
+            offset,
+            [`wf-${offset}`, `wf-${offset + 1}`],
+            offset < 11,
+            13
+          )
+        )
+
+      await expect(listing).resolves.toMatchObject({ complete: true })
+    })
+
+    it('aborts the pages read ahead when the walk stops early', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(2, offsetPage(2, ['wf-9'], true, 13))
+
+      await expect(listing).resolves.toMatchObject({ complete: false })
+      for (const offset of [4, 6, 8])
+        expect(pages.signalFor(offset).aborted).toBe(true)
+    })
+
+    it('aborts the pages read ahead when the caller aborts', async () => {
+      const pages = holdPages()
+      const controller = new AbortController()
+      const listing = makeClient().listCloudWorkflows({
+        signal: controller.signal
+      })
+
+      await pages.answer(0, pageAt(0, 13))
+      await vi.waitFor(() => expect(pages.requested()).toHaveLength(5))
+      controller.abort()
+
+      for (const offset of [2, 4, 6, 8])
+        expect(pages.signalFor(offset).aborted).toBe(true)
+      await pages.answer(2, pageAt(2, 13))
+      await expect(listing).rejects.toBeDefined()
+    })
+
+    it('waits for the earlier page when a later one fails first', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 7))
+      await pages.answer(4, jsonResponse(503, {}))
+      await pages.answer(2, pageAt(2, 7))
+
+      const { entries, complete } = await listing
+      expect(entries.map(({ id }) => id)).toEqual(
+        Array.from({ length: 5 }, (_, i) => `wf-${i}`)
+      )
+      expect(complete).toBe(false)
+    })
+
     it('stops an endless walk at the page limit', async () => {
       vi.mocked(api.fetchApi).mockImplementation(async (route) => {
         const offset = Number(
@@ -655,7 +735,8 @@ describe('agentRestClient route + method', () => {
       {
         name: 'a server error',
         cause: () => jsonResponse(503, { message: 'unavailable' })
-      }
+      },
+      { name: 'a rate limit', cause: () => jsonResponse(429, {}) }
     ])(
       'keeps the pages already read when a later page hits $name',
       async ({ cause }) => {
@@ -679,7 +760,6 @@ describe('agentRestClient route + method', () => {
     // listing fails the same way a first-page failure does.
     it.for([
       { name: 'an auth rejection', response: () => jsonResponse(401, {}) },
-      { name: 'a rate limit', response: () => jsonResponse(429, {}) },
       {
         name: 'an unreadable page',
         response: () => jsonResponse(200, { data: 'not a list' })
