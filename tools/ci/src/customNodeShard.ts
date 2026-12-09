@@ -23,22 +23,13 @@ import {
   sliceHasVideoHelperSuite
 } from '@e2e/fixtures/customNode/manifest'
 
-// Tests every run registers whatever the slice holds: allNodes's
-// manifest-coverage test, connectivity (four: two drag passes, VueNodes off
-// and on), coreSmoke (three), the regression spec's extension-import test
-// plus its three self-checks, legacyWidgetRegistration, and the subgraph
-// autogrow regression. The all-nodes TIERS are counted separately because they
-// only register when the slice contains a pack that asks for them.
 const SLICE_INDEPENDENT_TESTS = 14
 // S1/S2/S3 need a 'load' pack; S9 needs a 'run' pack. A slice with neither
 // registers neither.
 const LOAD_TIERS = 3
 const RUN_TIERS = 1
-// Per pack in the slice: the regression spec's load test, VueNodes off and on.
 const TESTS_PER_PACK = 2
-// dynamicInputs per applicable autogrow case, VueNodes off and on.
 const TESTS_PER_AUTOGROW_CASE = 2
-// ecsMigrationScenarios (two) and vhsCopyPaste (one) need VideoHelperSuite.
 const VHS_SCENARIO_TESTS = 3
 
 function expectedTestCount(): number {

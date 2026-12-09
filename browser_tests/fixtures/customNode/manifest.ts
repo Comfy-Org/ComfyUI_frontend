@@ -917,9 +917,6 @@ export function loadApplicableAutogrowCases() {
   })
 }
 
-// Scenario specs register only when their pack is in this slice, and
-// customNodeShard counts the same predicates; a runtime skip would fail the
-// suite's no-skips gate on every shard without the pack.
 function sliceHasPack(...names: string[]): boolean {
   const wanted = new Set(names.map((name) => name.toLowerCase()))
   return loadManifest().some(({ pack }) => wanted.has(pack.toLowerCase()))

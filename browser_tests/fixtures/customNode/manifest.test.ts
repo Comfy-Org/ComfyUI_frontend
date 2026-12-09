@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { CoreManifestEntry } from '@e2e/fixtures/customNode/manifest'
 import {
   assertCloudManifestShape,
@@ -8,7 +8,9 @@ import {
   loadFullManifest,
   loadManifest,
   servesFrontendAssetsForPack,
-  shardOf
+  shardOf,
+  sliceHasPromptCombinator,
+  sliceHasVideoHelperSuite
 } from '@e2e/fixtures/customNode/manifest'
 
 function validEntry(): CoreManifestEntry {
@@ -407,4 +409,25 @@ describe('customNode manifest', () => {
       else process.env.CUSTOM_NODES_SHARD = original
     }
   })
+})
+
+describe('scenario pack applicability', () => {
+  const prior = process.env.CUSTOM_NODES_MANIFEST
+
+  afterEach(() => {
+    if (prior === undefined) delete process.env.CUSTOM_NODES_MANIFEST
+    else process.env.CUSTOM_NODES_MANIFEST = prior
+  })
+
+  it.for([
+    { manifest: 'core', videoHelperSuite: true, promptCombinator: false },
+    { manifest: 'cloud', videoHelperSuite: true, promptCombinator: true }
+  ])(
+    'matches the $manifest manifest packs',
+    ({ manifest, videoHelperSuite, promptCombinator }) => {
+      process.env.CUSTOM_NODES_MANIFEST = manifest
+      expect(sliceHasVideoHelperSuite()).toBe(videoHelperSuite)
+      expect(sliceHasPromptCombinator()).toBe(promptCombinator)
+    }
+  )
 })
