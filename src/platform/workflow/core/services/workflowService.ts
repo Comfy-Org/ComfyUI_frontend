@@ -22,6 +22,7 @@ import {
 } from '@/platform/workflow/core/utils/workflowId'
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
   ComfyWorkflow,
@@ -329,6 +330,13 @@ export const useWorkflowService = () => {
     if (!activeState) return
 
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
+    const scope = workflowDraftStore.getScope()
+    if (
+      isUnrecoveredDraftPath(scope, activeWorkflow.path) ||
+      isUnrecoveredDraftPath(scope, draftKey)
+    ) {
+      return
+    }
     const savedState = activeWorkflow.changeTracker?.initialState
     try {
       if (

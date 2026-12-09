@@ -89,73 +89,113 @@ function buildProjectWorkflows(
   return rows
 }
 
+function listProjectWorkflows(
+  route: Route,
+  projectWorkflows: Map<string, MockProjectWorkflow>
+) {
+  const projectId = route.request().headers()['x-comfy-project-id'] ?? null
+  const rows = [...projectWorkflows.values()]
+    .filter(({ row }) => !projectId || row.project_id === projectId)
+    .map(({ row }) => row)
+  const body: WorkflowListResponse = {
+    data: rows,
+    pagination: {
+      has_more: false,
+      limit: 100,
+      offset: 0,
+      total: rows.length
+    }
+  }
+  return route.fulfill(jsonRoute(body))
+}
+
+function readProjectWorkflowContent(
+  route: Route,
+  files: Map<string, string>,
+  entry: MockProjectWorkflow
+) {
+  const raw = files.get(entry.filePath) ?? '{}'
+  return route.fulfill(
+    jsonRoute({
+      id: `ver-${entry.row.latest_version}`,
+      version: entry.row.latest_version,
+      created_at: entry.row.updated_at,
+      created_by: entry.row.created_by,
+      workflow_json: JSON.parse(raw)
+    } satisfies WorkflowVersionContentResponse)
+  )
+}
+
+function writeProjectWorkflowVersion(
+  route: Route,
+  files: Map<string, string>,
+  entry: MockProjectWorkflow,
+  savedRequests: SavedUserdataRequest[]
+) {
+  const body = JSON.parse(route.request().postData() ?? '{}') as {
+    workflow_json?: Record<string, unknown>
+  }
+  files.set(entry.filePath, JSON.stringify(body.workflow_json ?? {}))
+  entry.row.latest_version += 1
+  savedRequests.push({
+    path: entry.filePath,
+    projectId: entry.row.project_id ?? null
+  })
+  return route.fulfill(
+    jsonRoute({
+      id: `ver-${entry.row.latest_version}`,
+      version: entry.row.latest_version,
+      latest_version: entry.row.latest_version,
+      created_at: new Date().toISOString(),
+      created_by: entry.row.created_by
+    } satisfies WorkflowVersionResponse)
+  )
+}
+
+function dispatchWorkflowItemRoute(
+  route: Route,
+  method: string,
+  suffix: string,
+  files: Map<string, string>,
+  entry: MockProjectWorkflow,
+  savedRequests: SavedUserdataRequest[]
+) {
+  if (method === 'GET' && suffix === '') {
+    return route.fulfill(jsonRoute(entry.row))
+  }
+  if (method === 'GET' && suffix === '/content') {
+    return readProjectWorkflowContent(route, files, entry)
+  }
+  if (method === 'POST' && suffix === '/versions') {
+    return writeProjectWorkflowVersion(route, files, entry, savedRequests)
+  }
+  return route.fulfill({ status: 404, body: '' })
+}
+
 function handleProjectWorkflowRoute(
   route: Route,
   files: Map<string, string>,
   projectWorkflows: Map<string, MockProjectWorkflow>,
   savedRequests: SavedUserdataRequest[]
 ) {
-  const request = route.request()
-  const method = request.method()
-  const pathname = new URL(request.url()).pathname
+  const method = route.request().method()
+  const pathname = new URL(route.request().url()).pathname
   if (method === 'GET' && pathname.endsWith('/api/workflows')) {
-    const projectId = request.headers()['x-comfy-project-id'] ?? null
-    const rows = [...projectWorkflows.values()]
-      .filter(({ row }) => !projectId || row.project_id === projectId)
-      .map(({ row }) => row)
-    const body: WorkflowListResponse = {
-      data: rows,
-      pagination: {
-        has_more: false,
-        limit: 100,
-        offset: 0,
-        total: rows.length
-      }
-    }
-    return route.fulfill(jsonRoute(body))
+    return listProjectWorkflows(route, projectWorkflows)
   }
   const match = pathname.match(
     /\/api\/workflows\/([^/]+)(\/content|\/versions)?$/
   )
   const entry = match ? projectWorkflows.get(match[1]) : undefined
   if (!entry) return route.fulfill({ status: 404, body: '' })
-  const suffix = match?.[2] ?? ''
-  if (method === 'GET' && suffix === '') {
-    return route.fulfill(jsonRoute(entry.row))
-  }
-  if (method === 'GET' && suffix === '/content') {
-    const raw = files.get(entry.filePath) ?? '{}'
-    return route.fulfill(
-      jsonRoute({
-        id: `ver-${entry.row.latest_version}`,
-        version: entry.row.latest_version,
-        created_at: entry.row.updated_at,
-        created_by: entry.row.created_by,
-        workflow_json: JSON.parse(raw)
-      } satisfies WorkflowVersionContentResponse)
-    )
-  }
-  if (method === 'POST' && suffix === '/versions') {
-    const body = JSON.parse(request.postData() ?? '{}') as {
-      workflow_json?: Record<string, unknown>
-    }
-    files.set(entry.filePath, JSON.stringify(body.workflow_json ?? {}))
-    entry.row.latest_version += 1
-    savedRequests.push({
-      path: entry.filePath,
-      projectId: entry.row.project_id ?? null
-    })
-    return route.fulfill(
-      jsonRoute({
-        id: `ver-${entry.row.latest_version}`,
-        version: entry.row.latest_version,
-        latest_version: entry.row.latest_version,
-        created_at: new Date().toISOString(),
-        created_by: entry.row.created_by
-      } satisfies WorkflowVersionResponse)
-    )
-  }
-  return route.fulfill({ status: 404, body: '' })
+  return dispatchWorkflowItemRoute(
+    route,
+    method,
+    match?.[2] ?? '',
+    files,
+    entry,
+    savedRequests
+  )
 }
 
 export async function mockWorkspaceUserdata(

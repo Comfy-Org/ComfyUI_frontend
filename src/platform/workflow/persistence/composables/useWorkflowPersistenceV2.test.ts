@@ -24,6 +24,7 @@ import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   clearUnrecoveredDraftPaths,
+  isUnrecoveredDraftPath,
   markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -1873,6 +1874,39 @@ describe('useWorkflowPersistenceV2', () => {
 
     expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
       holdingBlankGraph
+    )
+  })
+
+  it('clears the unrecovered mark on manual reopen so the next edit autosaves', async () => {
+    const draftStore = useWorkflowDraftStoreV2()
+    onTestFinished(() => {
+      clearUnrecoveredDraftPaths(draftStore.getScope())
+      setSelectedProjectId(undefined)
+    })
+    setSelectedProjectId('proj-studio')
+    const workflowStore = useWorkflowStore()
+    const workflow = workflowStore.createTemporary('Unsaved Workflow.json')
+    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
+    const nextEditGraph = { ...blankGraph, extra: { marker: 'manual-edit' } }
+    draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
+      name: workflow.key,
+      isTemporary: true
+    })
+    markUnrecoveredDraftPaths(draftStore.getScope(), [workflow.path])
+    mountWorkflowPersistence()
+    await nextTick()
+
+    await workflowStore.openWorkflow(workflow)
+    expect(isUnrecoveredDraftPath(draftStore.getScope(), workflow.path)).toBe(
+      false
+    )
+
+    mocks.state.currentGraph = nextEditGraph
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
+      nextEditGraph
     )
   })
 })

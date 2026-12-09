@@ -11,6 +11,11 @@ import { t } from '@/i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
+  clearUnrecoveredDraftPath,
+  isProjectSwitching,
+  isUnrecoveredDraftPath
+} from '@/platform/workspace/projects/projectSwitchState'
+import {
   deleteProjectWorkflowMeta,
   getProjectWorkflowMeta,
   parseWorkflowTimestamp,
@@ -129,9 +134,18 @@ export const useWorkflowStore = defineStore('workflow', () => {
     getDraftKey: (workflow) => projectWorkflowDraftKey(workflow),
     getDraft: (path) => useWorkflowDraftStoreV2().getDraft(path),
     saveDraft(workflow, state) {
+      const draftStore = useWorkflowDraftStoreV2()
+      const draftKey = projectWorkflowDraftKey(workflow)
+      const scope = draftStore.getScope()
+      if (
+        isUnrecoveredDraftPath(scope, workflow.path) ||
+        isUnrecoveredDraftPath(scope, draftKey)
+      ) {
+        return true
+      }
       try {
-        const saved = useWorkflowDraftStoreV2().saveDraft(
-          projectWorkflowDraftKey(workflow),
+        const saved = draftStore.saveDraft(
+          draftKey,
           JSON.stringify(state),
           { name: workflow.key, isTemporary: workflow.isTemporary },
           { minUpdatedAt: workflow.lastModified }
@@ -393,6 +407,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       throw new DOMException('Workflow load was replaced', 'AbortError')
     }
     activeWorkflow.value = loadedWorkflow
+    if (!isProjectSwitching()) {
+      const scope = useWorkflowDraftStoreV2().getScope()
+      clearUnrecoveredDraftPath(scope, loadedWorkflow.path)
+      clearUnrecoveredDraftPath(scope, projectWorkflowDraftKey(loadedWorkflow))
+    }
     useApp().canvas.bg_tint = loadedWorkflow.tintCanvasBg
 
     const historyIndex = tabActivationHistory.value.indexOf(workflow.path)

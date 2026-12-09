@@ -1447,6 +1447,100 @@ describe('workflowDraftStoreV2', () => {
 
       expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
     })
+
+    it('preserves and returns the legacy draft when a cached project index entry has a missing payload', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-missing-payload'
+
+      setSelectedProjectId('proj-studio')
+      const projectScope = store.getScope()
+      try {
+        store.saveDraft(projectDraftKey, '{"id":"project-copy"}', {
+          name: 'studio.json',
+          isTemporary: false
+        })
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      store.saveDraft(projectDraftKey, '{"id":"legacy-copy"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+      localStorage.removeItem(
+        StorageKeys.draftPayload(projectDraftKey, projectScope)
+      )
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"legacy-copy"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-copy"}')
+    })
+
+    it('preserves a draft written to the legacy index by another tab mid-migration', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-migrate'
+      const concurrentPath = 'workflows/other-tab.json'
+      store.saveDraft(projectDraftKey, '{"id":"migrated"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      const legacyIndexKey = StorageKeys.draftIndex('personal')
+      const concurrentDraftKey = StorageKeys.draftKey(concurrentPath)
+      const concurrentPayloadKey = StorageKeys.draftPayload(
+        concurrentPath,
+        'personal'
+      )
+      const realSetItem = localStorage.setItem.bind(localStorage)
+      let injected = false
+      const setItemSpy = vi
+        .spyOn(localStorage, 'setItem')
+        .mockImplementation((key, value) => {
+          realSetItem(key, value)
+          if (!injected && key.includes('~proj-studio')) {
+            injected = true
+            const currentLegacy = JSON.parse(
+              localStorage.getItem(legacyIndexKey)!
+            )
+            currentLegacy.order.push(concurrentDraftKey)
+            currentLegacy.entries[concurrentDraftKey] = {
+              path: concurrentPath,
+              name: 'other-tab.json',
+              isTemporary: true,
+              updatedAt: Date.now()
+            }
+            realSetItem(
+              concurrentPayloadKey,
+              JSON.stringify({
+                data: '{"id":"other-tab-save"}',
+                updatedAt: Date.now()
+              })
+            )
+            realSetItem(legacyIndexKey, JSON.stringify(currentLegacy))
+          }
+        })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"migrated"}')
+      } finally {
+        setItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+
+      store.reset()
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+      expect(store.getDraft(concurrentPath)?.data).toBe(
+        '{"id":"other-tab-save"}'
+      )
+    })
   })
 
   describe('getMostRecentPath', () => {

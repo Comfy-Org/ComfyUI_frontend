@@ -131,8 +131,10 @@ export function migrateLegacyProjectDrafts(
     )
     nextTarget = result.targetIndex
     if (!result.removeLegacy) continue
+    const freshLegacy = readIndex(legacyScope)
+    if (!freshLegacy) continue
     const { index: prunedLegacy, removedKey } = removeEntry(
-      nextLegacy,
+      freshLegacy,
       entry.path
     )
     if (removedKey && writeIndex(legacyScope, prunedLegacy)) {

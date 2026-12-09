@@ -130,9 +130,16 @@ export function useWorkflowPersistenceV2() {
 
   function shouldBackOffPersistence(
     workflowPath: string,
+    draftKey: string,
     cacheKey: string
   ): boolean {
-    if (isUnrecoveredDraftPath(draftStore.getScope(), workflowPath)) return true
+    const scope = draftStore.getScope()
+    if (
+      isUnrecoveredDraftPath(scope, workflowPath) ||
+      isUnrecoveredDraftPath(scope, draftKey)
+    ) {
+      return true
+    }
     const retryAfter = persistenceRetryAfterByPath.get(cacheKey)
     return retryAfter !== undefined && Date.now() < retryAfter
   }
@@ -160,8 +167,9 @@ export function useWorkflowPersistenceV2() {
     if (!activeWorkflow) return
 
     const workflowPath = activeWorkflow.path
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const cacheKey = persistenceCacheKey(workflowPath)
-    if (shouldBackOffPersistence(workflowPath, cacheKey)) return
+    if (shouldBackOffPersistence(workflowPath, draftKey, cacheKey)) return
 
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState
@@ -170,7 +178,6 @@ export function useWorkflowPersistenceV2() {
 
     if (workflowJson === lastSavedJsonByPath.value[cacheKey]) return
 
-    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const saved = draftStore.saveDraft(
       draftKey,
       workflowJson,

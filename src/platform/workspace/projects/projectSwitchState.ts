@@ -16,6 +16,10 @@ export function markUnrecoveredDraftPaths(
   for (const path of paths) unrecoveredDraftPaths.add(`${scope}:${path}`)
 }
 
+export function clearUnrecoveredDraftPath(scope: string, path: string): void {
+  unrecoveredDraftPaths.delete(`${scope}:${path}`)
+}
+
 export function clearUnrecoveredDraftPaths(scope: string): void {
   const prefix = `${scope}:`
   for (const entry of unrecoveredDraftPaths) {

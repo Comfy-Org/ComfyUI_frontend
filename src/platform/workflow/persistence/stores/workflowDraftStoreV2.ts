@@ -427,10 +427,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     )
   }
 
-  /**
-   * Removes a draft.
-   */
-  function removeDraft(path: string): void {
+  function pruneCurrentScopeDraft(path: string): void {
     const workspaceId = currentWorkspaceId()
     const index = ownedIndex(workspaceId, path)
     const draftId = lineageKey(workspaceId, resolveDraftKey(index, path))
@@ -443,6 +440,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       lineageByDraft.delete(lineageKey(workspaceId, removedKey))
       persistIndex(newIndex)
     }
+  }
+
+  /**
+   * Removes a draft.
+   */
+  function removeDraft(path: string): void {
+    pruneCurrentScopeDraft(path)
     removeLegacyDraftIfPresent(path)
   }
 
@@ -528,7 +532,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     if (!index.order.includes(draftKey)) return null
     const payload = readPayload(workspaceId, draftKey)
     if (!payload) {
-      if (!fresh) removeDraft(path)
+      if (!fresh) pruneCurrentScopeDraft(path)
       return null
     }
     if (payload.lineage)

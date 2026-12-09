@@ -6,6 +6,7 @@ import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
+import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey
@@ -57,13 +58,21 @@ export function checkpointWorkflowRecovery(): boolean {
           : workflow.activeState
       return { workflow, data: graph ? JSON.stringify(graph) : null }
     })
+    const activeDraftKey = projectWorkflowDraftKey(active)
+    const scope = draftStore.getScope()
+    if (
+      isUnrecoveredDraftPath(scope, active.path) ||
+      isUnrecoveredDraftPath(scope, activeDraftKey)
+    ) {
+      return false
+    }
     const current = snapshots.find(
       ({ workflow }) => workflow.path === active.path
     )
     if (
       current?.data &&
       !draftStore.saveDraft(
-        projectWorkflowDraftKey(active),
+        activeDraftKey,
         current.data,
         {
           name: active.key,
