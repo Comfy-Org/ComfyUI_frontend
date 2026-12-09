@@ -68,7 +68,7 @@ const mockModel = fromPartial<ComfyModelDef>({
   simplified_file_name: 'model',
   title: 'Model',
   directory: 'checkpoints',
-  searchable: 'checkpoints/model.safetensors',
+  searchable: ['checkpoints/model.safetensors'],
   load: () => Promise.resolve()
 })
 
@@ -400,7 +400,7 @@ describe('ModelLibrarySidebarTab', () => {
         fromPartial<ComfyModelDef>({
           key: 'checkpoints/model.safetensors',
           directory: 'checkpoints',
-          searchable: 'checkpoints/model.safetensors',
+          searchable: ['checkpoints/model.safetensors'],
           load
         })
       ]
@@ -483,7 +483,7 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'model-new',
             title: 'Model New',
             directory: 'checkpoints',
-            searchable: 'checkpoints/model-new.safetensors',
+            searchable: ['checkpoints/model-new.safetensors'],
             load: () => Promise.resolve()
           })
         ]
@@ -533,7 +533,7 @@ describe('ModelLibrarySidebarTab', () => {
               simplified_file_name: `bulk-${i}`,
               title: `bulk-${i}`,
               directory: 'checkpoints',
-              searchable: `checkpoints/bulk-${i}.safetensors`,
+              searchable: [`checkpoints/bulk-${i}.safetensors`],
               load: () => Promise.resolve()
             })
           )
@@ -578,7 +578,7 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'model-late',
             title: 'Model Late',
             directory: 'checkpoints',
-            searchable: 'checkpoints/model-late.safetensors',
+            searchable: ['checkpoints/model-late.safetensors'],
             load: () => Promise.resolve()
           })
         ]
@@ -613,7 +613,7 @@ describe('ModelLibrarySidebarTab', () => {
             simplified_file_name: 'zzz-model',
             title: 'Zzz Model',
             directory: 'checkpoints',
-            searchable: 'checkpoints/zzz-model.safetensors',
+            searchable: ['checkpoints/zzz-model.safetensors'],
             load: () => Promise.resolve()
           })
         ]
