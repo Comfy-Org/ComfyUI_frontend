@@ -173,4 +173,87 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
       pickerDialog.getByText('default-only-model.safetensors')
     ).toHaveCount(0)
   })
+
+  test('shows Manage project on row hover, swaps out the current row check, and opens the platform page in a new tab without switching', async ({
+    page
+  }) => {
+    await page.route('**/api/projects', (route) =>
+      route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO))
+    )
+    await page.addInitScript(() => {
+      const opened: Array<{ url: string; target?: string; features?: string }> =
+        []
+      ;(
+        window as unknown as {
+          __openedTabs: typeof opened
+        }
+      ).__openedTabs = opened
+      window.open = (
+        url?: string | URL,
+        target?: string,
+        features?: string
+      ) => {
+        opened.push({
+          url: String(url ?? ''),
+          target,
+          features
+        })
+        return null
+      }
+    })
+
+    await page.goto(APP_URL)
+    await waitForCloudApp(page)
+
+    const trigger = page.getByTestId('project-switcher-trigger')
+    await trigger.click()
+
+    const defaultRow = page.getByRole('menuitemradio', { name: /^Project/ })
+    const studioRow = page.getByRole('menuitemradio', { name: /^Studio/ })
+
+    const defaultCheck = defaultRow.locator('.icon-\\[lucide--check\\]')
+    await expect(defaultCheck).toBeVisible()
+
+    await defaultRow.hover()
+    await expect(defaultCheck).toBeHidden()
+    const defaultManage = defaultRow.getByRole('button', {
+      name: 'Manage project'
+    })
+    await expect(defaultManage).toHaveCSS('opacity', '1')
+
+    await studioRow.hover()
+    await expect(defaultCheck).toBeVisible()
+
+    const studioManage = studioRow.getByRole('button', {
+      name: 'Manage project'
+    })
+    await expect(studioManage).toHaveCSS('opacity', '1')
+    await studioManage.hover()
+    await expect(page.getByTestId('tooltip-content')).toHaveText(
+      'Manage project'
+    )
+
+    await studioManage.click()
+
+    const openedTabs = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __openedTabs: Array<{
+              url: string
+              target?: string
+              features?: string
+            }>
+          }
+        ).__openedTabs
+    )
+    expect(openedTabs).toHaveLength(1)
+    const openedUrl = new URL(openedTabs[0].url)
+    expect(openedUrl.pathname).toBe('/profile/projects/proj-studio')
+    expect(openedUrl.searchParams.get('workspace')).toBe(TEAM_WORKSPACE.id)
+    expect(openedTabs[0].target).toBe('_blank')
+    expect(openedTabs[0].features).toContain('noopener')
+
+    await expect(trigger).toContainText('Project')
+  })
 })
