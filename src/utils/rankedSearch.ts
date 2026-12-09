@@ -2,13 +2,13 @@ import { createTermMatchSearch } from '@/base/common/termSearch'
 
 export type SearchAuxScore = number[]
 
-export interface FuseFilterWithValue<T, O = string> {
-  filterDef: FuseFilter<T, O>
+export interface OptionFilterWithValue<T, O = string> {
+  filterDef: OptionFilter<T, O>
   value: O
 }
 
-export class FuseFilter<T, O = string> {
-  public readonly fuseSearch: FuseSearch<O>
+export class OptionFilter<T, O = string> {
+  public readonly optionSearch: RankedSearch<O>
   /** The unique identifier for the filter. */
   public readonly id: string
   /** The name of the filter for display purposes. */
@@ -32,7 +32,7 @@ export class FuseFilter<T, O = string> {
     this.invokeSequence = options.invokeSequence
     this.getItemOptions = options.getItemOptions
 
-    this.fuseSearch = new FuseSearch(this.getAllNodeOptions(data))
+    this.optionSearch = new RankedSearch(this.getAllNodeOptions(data))
   }
 
   public getAllNodeOptions(data: T[]): O[] {
@@ -67,11 +67,11 @@ export class FuseFilter<T, O = string> {
   }
 }
 
-export interface FuseSearchable {
+export interface RankedSearchable {
   postProcessSearchScores: (scores: SearchAuxScore) => SearchAuxScore
 }
 
-function isFuseSearchable(item: unknown): item is FuseSearchable {
+function isRankedSearchable(item: unknown): item is RankedSearchable {
   return (
     typeof item === 'object' &&
     item !== null &&
@@ -87,7 +87,7 @@ function searchFields<T>(entry: T, keys: readonly (keyof T)[]): string[] {
 }
 
 /** Searches `data` with the shared term matcher, optionally ranking results by match quality instead of keeping data order. */
-export class FuseSearch<T> {
+export class RankedSearch<T> {
   public readonly keys: readonly (keyof T)[]
   public readonly data: T[]
   public readonly advancedScoring: boolean
@@ -140,7 +140,7 @@ export class FuseSearch<T> {
       x.toLocaleLowerCase().includes('deprecated')
     )
     result[0] += deprecated && result[0] !== 0 ? 5 : 0
-    if (isFuseSearchable(entry)) {
+    if (isRankedSearchable(entry)) {
       result = entry.postProcessSearchScores(result)
     }
     return result
