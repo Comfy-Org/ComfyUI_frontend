@@ -240,7 +240,7 @@ describe('verified icon', () => {
       badge: en.manager.status.active
     },
     {
-      name: 'an uninstalled Active version requires CPU and the backend runs on an Intel xpu device',
+      name: 'the backend runs on an Intel xpu device and an uninstalled Active version requires CPU',
       packStatus: 'NodeStatusActive',
       installed: {},
       reported: [],
