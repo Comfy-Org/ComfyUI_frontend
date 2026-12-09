@@ -276,7 +276,7 @@ test.describe(
             initial.position[1]
           ])
           const thresholdCrossing = 8
-          const responseDelta = 24
+          const responseDelta = { x: 24, y: 40 }
           await comfyPage.page.mouse.move(center.x, center.y)
           await comfyPage.page.mouse.down()
           try {
@@ -292,16 +292,22 @@ test.describe(
             ).toEqual([rerouteId])
 
             await comfyPage.page.mouse.move(
-              center.x + thresholdCrossing + responseDelta,
-              center.y + thresholdCrossing + responseDelta
+              center.x + thresholdCrossing + responseDelta.x,
+              center.y + thresholdCrossing + responseDelta.y
             )
             await comfyPage.nextFrame()
             expect(
               (await readReroute()).position,
               'intended reroute follows the post-threshold pointer delta'
             ).toEqual([
-              expect.closeTo(established.position[0] + responseDelta / zoom, 4),
-              expect.closeTo(established.position[1] + responseDelta / zoom, 4)
+              expect.closeTo(
+                established.position[0] + responseDelta.x / zoom,
+                4
+              ),
+              expect.closeTo(
+                established.position[1] + responseDelta.y / zoom,
+                4
+              )
             ])
           } finally {
             await comfyPage.page.mouse.up()
