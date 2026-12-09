@@ -269,4 +269,114 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('draft')
   })
+
+  it('renders fullPage sidebar tabs in the full-page slot instead of the side panel', async () => {
+    vi.mocked(useSettingStore().get).mockImplementation((id) => {
+      if (id === 'Comfy.Sidebar.Location') return 'left'
+      return false
+    })
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-panel': '<div data-testid="side-panel-slot" />',
+        'side-bar-full-page': '<div data-testid="full-page-slot" />'
+      },
+      global: { plugins: [getActivePinia()!, i18n] }
+    })
+    await nextTick()
+
+    expect(screen.getByTestId('full-page-slot')).toBeInTheDocument()
+    expect(screen.queryByTestId('side-panel-slot')).not.toBeInTheDocument()
+  })
+
+  it('uses the normal side panel and does not mount the full-page area for tabs without fullPage', async () => {
+    vi.mocked(useSettingStore().get).mockImplementation((id) => {
+      if (id === 'Comfy.Sidebar.Location') return 'left'
+      return false
+    })
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'assets',
+        title: 'Assets',
+        type: 'custom',
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'assets'
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-panel': '<div data-testid="side-panel-slot" />',
+        'side-bar-full-page': '<div data-testid="full-page-slot" />'
+      },
+      global: { plugins: [getActivePinia()!, i18n] }
+    })
+    await nextTick()
+
+    expect(screen.getByTestId('side-panel-slot')).toBeInTheDocument()
+    expect(screen.queryByTestId('full-page-slot')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sidebar-full-page')).not.toBeInTheDocument()
+  })
+
+  it('hides the full-page region when Comfy.UseNewMenu is Disabled', async () => {
+    const settingStore = useSettingStore()
+    settingStore.settingValues['Comfy.Sidebar.Location'] = 'left'
+    settingStore.settingValues['Comfy.UseNewMenu'] = 'Top'
+    vi.mocked(settingStore.get).mockImplementation(
+      (id) => settingStore.settingValues[id]
+    )
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-full-page': '<div data-testid="full-page-slot" />'
+      },
+      global: { plugins: [getActivePinia()!, i18n] }
+    })
+    await nextTick()
+    expect(screen.getByTestId('sidebar-full-page')).toBeInTheDocument()
+
+    settingStore.settingValues['Comfy.UseNewMenu'] = 'Disabled'
+    await nextTick()
+
+    expect(screen.queryByTestId('sidebar-full-page')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('full-page-slot')).not.toBeInTheDocument()
+  })
 })

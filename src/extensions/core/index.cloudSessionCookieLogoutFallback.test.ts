@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { WatchHandle } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import type { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -25,7 +25,7 @@ const logoutHarness = vi.hoisted(() => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () =>
     fromPartial<ReturnType<typeof useCurrentUser>>({
       onUserLogout: (callback: () => void): WatchHandle => {

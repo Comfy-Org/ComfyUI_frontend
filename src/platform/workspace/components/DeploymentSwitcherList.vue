@@ -140,9 +140,10 @@ const STOPPED_PICK_ACTIONS = new Set<DeploymentRowAction>([
   'open'
 ])
 
-const { switchingTo, onTeamPlan } = defineProps<{
+const { switchingTo, onTeamPlan, canSetBudgets } = defineProps<{
   switchingTo: string | null
   onTeamPlan: boolean
+  canSetBudgets: boolean
 }>()
 
 const emit = defineEmits<{
@@ -167,7 +168,7 @@ const {
 } = storeToRefs(useDeploymentPickStore())
 const { currentLabel, changeSinceBootMessage } = useDeploymentLabels()
 const { sections, pickedValue, pickedRow, buildingValue, listsDeployments } =
-  useDeploymentRows()
+  useDeploymentRows(() => canSetBudgets)
 const startStore = useDeploymentStartStore()
 const sectionLabelId = useId()
 const frames = usePlatformFrameStore()

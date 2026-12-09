@@ -21,6 +21,7 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
   ComfyWorkflow,
   useWorkflowStore
@@ -345,7 +346,10 @@ export const useWorkflowService = () => {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        {
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: createDraftEvictionPolicy(workflowStore)
+        }
       )
 
       if (!saved) {
@@ -1270,9 +1274,16 @@ export const useWorkflowService = () => {
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
-    shareId?: string
+    shareId?: string,
+    newWorkflow = false
   ) => {
-    await activateLoadedWorkflow(value, workflowData, graph, shareId)
+    await activateLoadedWorkflow(
+      value,
+      workflowData,
+      graph,
+      shareId,
+      newWorkflow
+    )
     useNodeOutputStore().restorePreviewsForWorkflow(
       useWorkspaceStore().workflow.activeWorkflow?.path
     )
@@ -1282,7 +1293,8 @@ export const useWorkflowService = () => {
     value: string | ComfyWorkflow | null,
     workflowData: ComfyWorkflowJSON,
     graph: LGraph,
-    shareId?: string
+    shareId?: string,
+    newWorkflow = false
   ) => {
     const workflowStore = useWorkspaceStore().workflow
     const { isAppMode } = useAppMode()
@@ -1322,7 +1334,7 @@ export const useWorkflowService = () => {
     }
 
     if (value === null || typeof value === 'string') {
-      if (value) {
+      if (value && !newWorkflow) {
         const fullPath = ComfyWorkflow.basePath + appendJsonExt(value)
         const existingWorkflow = workflowStore.getWorkflowByPath(fullPath)
 

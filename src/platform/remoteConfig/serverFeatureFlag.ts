@@ -20,6 +20,7 @@ export enum ServerFeatureFlag {
   OPEN_ON_CLOUD_MODEL_UPLOAD_ENABLED = 'open_on_cloud_model_upload_enabled',
   OPEN_ON_CLOUD_USE_LOCAL_AGENT_ENABLED = 'open_on_cloud_use_local_agent_enabled',
   DEPLOY_TO_CLOUD = 'deploy_to_cloud',
+  TEMPLATE_CATALOG = 'template_catalog',
   NODE_LIBRARY_ESSENTIALS_ENABLED = 'node_library_essentials_enabled',
   COMFYHUB_UPLOAD_ENABLED = 'comfyhub_upload_enabled',
   COMFYHUB_PROFILE_GATE_ENABLED = 'comfyhub_profile_gate_enabled',

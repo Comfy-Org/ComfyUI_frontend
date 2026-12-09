@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="isFullPageSidebarOpen">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -63,11 +63,16 @@
   <LiteGraphCanvasSplitterOverlay v-if="comfyAppReady">
     <template v-if="showUI" #workflow-tabs>
       <div
-        v-if="workflowTabsPosition === 'Topbar'"
-        data-testid="topbar-workflow-tabs"
+        v-if="showTopbarRow"
+        :data-testid="
+          workflowTabsPosition === 'Topbar'
+            ? 'topbar-workflow-tabs'
+            : 'topbar-project-switcher'
+        "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
-        <WorkflowTabs />
+        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
     </template>
     <template #side-toolbar>
@@ -81,6 +86,9 @@
       >
         <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
       </div>
+    </template>
+    <template v-if="betaMenuEnabled" #side-bar-full-page>
+      <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
     </template>
     <template v-if="showUI && !isBuilderMode" #topmenu>
       <TopMenuSection />
@@ -156,7 +164,7 @@ import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
 import NodeTooltip from '@/components/graph/NodeTooltip.vue'
-import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'
+import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
@@ -168,14 +176,16 @@ import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useA
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
-import { useGroupContextMenu } from '@/composables/graph/useGroupContextMenu'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
 import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
-import { useContextMenuTranslation } from '@/composables/useContextMenuTranslation'
+import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
 import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
@@ -228,6 +238,7 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
@@ -286,8 +297,14 @@ const { isReady: isSettingsReady, error: settingsError } =
 const betaMenuEnabled = computed(
   () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
 )
+const projectsStore = useProjectsStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+)
+const showTopbarRow = computed(
+  () =>
+    workflowTabsPosition.value === 'Topbar' ||
+    (projectsStore.available && Boolean(projectsStore.selectedProject))
 )
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
@@ -301,6 +318,7 @@ const selectionToolboxEnabled = computed(
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
+const isFullPageSidebarOpen = useFullPageSidebarVisible()
 const showUI = computed(
   () => !workspaceStore.focusMode && betaMenuEnabled.value
 )

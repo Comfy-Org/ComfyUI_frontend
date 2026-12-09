@@ -52,6 +52,7 @@ export interface DraftPayloadV2 {
   /** Last workflow content write timestamp. */
   updatedAt: number
   lineage?: DraftLineage
+  protectedFromEviction?: true
 }
 
 export interface DraftLineage {

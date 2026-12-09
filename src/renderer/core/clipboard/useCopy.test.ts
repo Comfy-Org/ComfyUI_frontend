@@ -18,6 +18,7 @@ import {
 } from '@/core/graph/clipboard/canvasClipboard'
 import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import {
   CANVAS_CLIPBOARD_ID_KEY,
   CANVAS_CLIPBOARD_KEY,
@@ -38,6 +39,7 @@ const copyMocks = {
   }
 }
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/core/graph/clipboard/graphTransfer'), { spy: true })
 
 const multiChunkPayloadLength = 0x8000 * 6 + 123
@@ -475,5 +477,76 @@ describe('useCopy', () => {
         expect(readClipboardStorage()).toBeNull()
       }
     )
+
+    it('skips canvas copy and does not preventDefault while a full-page sidebar tab is open', () => {
+      mountCopy()
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        {
+          id: 'projects',
+          title: 'Projects',
+          type: 'custom',
+          fullPage: true,
+          render: () => {}
+        }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'projects'
+
+      const event = new ClipboardEvent('copy', {
+        clipboardData: new DataTransfer(),
+        bubbles: true,
+        cancelable: true
+      })
+      document.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(serializeItems).not.toHaveBeenCalled()
+
+      sidebarTabStore.activeSidebarTabId = null
+
+      const normalEvent = new ClipboardEvent('copy', {
+        clipboardData: new DataTransfer(),
+        bubbles: true,
+        cancelable: true
+      })
+      vi.mocked(serializeItems).mockReturnValue({
+        nodes: [],
+        groups: [],
+        reroutes: [],
+        links: []
+      })
+      document.dispatchEvent(normalEvent)
+
+      expect(normalEvent.defaultPrevented).toBe(true)
+      expect(serializeItems).toHaveBeenCalled()
+    })
+
+    it('clears the stored canvas node copy when copying selected text on the full-page sidebar', () => {
+      copyNodeWithKeyboard()
+      expect(readClipboardStorage()).not.toBeNull()
+
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        {
+          id: 'projects',
+          title: 'Projects',
+          type: 'custom',
+          fullPage: true,
+          render: () => {}
+        }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'projects'
+
+      selectDocumentText(10)
+      const event = new ClipboardEvent('copy', {
+        clipboardData: new DataTransfer(),
+        bubbles: true,
+        cancelable: true
+      })
+      document.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(readClipboardStorage()).toBeNull()
+    })
   })
 })
