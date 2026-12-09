@@ -257,6 +257,28 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
       .toBe(1)
   })
 
+  test('Reaches every match of a broad search from the keyboard', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+    await addNodeMenu.getByRole('searchbox', { name: 'Search Nodes' }).fill('v')
+
+    const highlighted = addNodeMenu
+      .getByRole('menuitem')
+      .and(page.locator('[data-highlighted]'))
+    const visited = new Set<string>()
+    for (let step = 0; step < 60; step++) {
+      await page.keyboard.press('ArrowDown')
+      visited.add(await highlighted.innerText())
+    }
+    expect(visited.size).toBe(60)
+  })
+
   test('Browses, searches, adds and undoes a node from the canvas menu', async ({
     comfyPage
   }) => {

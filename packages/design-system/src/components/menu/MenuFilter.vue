@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useVirtualizer } from '@tanstack/vue-virtual'
 import { DropdownMenuFilter } from 'reka-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 
 import type { MenuItem, MenuItemFilter } from './types'
 
@@ -10,9 +12,30 @@ const { filter, items } = defineProps<{
 }>()
 
 const query = ref('')
-const shown = computed(() =>
-  query.value.trim() ? filter.search(query.value) : items
+const results = computed(() =>
+  query.value.trim() ? filter.search(query.value) : undefined
 )
+
+const scroller = useTemplateRef('scroller')
+const virtualizer = useVirtualizer({
+  get count() {
+    return results.value?.length ?? 0
+  },
+  estimateSize: () => 48,
+  getScrollElement: () => scroller.value,
+  overscan: 8
+})
+const rows = computed(() =>
+  virtualizer.value.getVirtualItems().flatMap(({ index, key, start }) => {
+    const item = results.value?.[index]
+    return item ? [{ item, index, key, start }] : []
+  })
+)
+watch(results, () => virtualizer.value.scrollToOffset(0))
+
+function measure(row: Element | ComponentPublicInstance | null) {
+  if (row instanceof Element) virtualizer.value.measureElement(row)
+}
 </script>
 
 <template>
@@ -37,9 +60,31 @@ const shown = computed(() =>
       @keydown.right.stop
     />
   </div>
-  <slot :items="shown" />
+  <slot v-if="!results" :items />
   <div
-    v-if="!shown.length"
+    v-else-if="results.length"
+    ref="scroller"
+    data-part="menu-filter-results"
+    class="max-h-80 w-72 overflow-y-auto"
+  >
+    <div
+      class="relative"
+      :style="{ height: `${virtualizer.getTotalSize()}px` }"
+    >
+      <div
+        v-for="row in rows"
+        :key="row.key.toString()"
+        :ref="measure"
+        :data-index="row.index"
+        class="absolute inset-x-0 top-0"
+        :style="{ transform: `translateY(${row.start}px)` }"
+      >
+        <slot :items="[row.item]" />
+      </div>
+    </div>
+  </div>
+  <div
+    v-else
     data-part="menu-empty"
     class="px-3 py-1.5 text-sm text-muted-foreground"
   >
