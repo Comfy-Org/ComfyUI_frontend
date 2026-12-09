@@ -619,7 +619,9 @@ function createHybridTestHost() {
       url: (r) => `/api/${r}`,
       assetUrl: (r) => `/view?filename=${r}`,
       fetch: async () => new Response(),
-      on: () => () => {}
+      on: () => () => {},
+      getApiVersion: async () => undefined,
+      hasFeature: async () => false
     },
     models: {
       list: async () => ['anime.safetensors']

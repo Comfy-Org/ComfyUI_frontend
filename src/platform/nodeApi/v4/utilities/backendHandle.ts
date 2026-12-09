@@ -1,6 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { until } from '@vueuse/core'
 
+import { backendNodeApiVersion } from '@/platform/extApi/backendFlags'
 import { createHostEvent } from '@/platform/nodeApi/shared/hostEvent'
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { frozenSavable } from '@/platform/nodeApi/shared/savableValue'
@@ -60,10 +60,7 @@ export function createBackendHandle(): BackendHandle {
       )((detail) => listener(copyOfPayload(event, detail)))
     },
 
-    async getApiVersion() {
-      await until(api.serverFeatureFlagsSettled).toBe(true)
-      return backendV4Version(api.getServerFeature('node_api.v4'))
-    }
+    getApiVersion: backendNodeApiVersion
   }
   return Object.freeze(backend)
 }
@@ -81,12 +78,6 @@ function messagesOf(
   })
   messagesByEvent.set(event, messages)
   return messages
-}
-
-function backendV4Version(version: unknown): string | undefined {
-  return typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version)
-    ? version
-    : undefined
 }
 
 function sameOriginRoute(member: string, route: unknown): string {

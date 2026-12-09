@@ -148,7 +148,9 @@ function createMinimalHost(rootGraphId = 'root-1'): ExtApiHost {
       url: (route) => route,
       assetUrl: (route) => route,
       fetch: async () => new Response('ok'),
-      on: () => () => {}
+      on: () => () => {},
+      getApiVersion: async () => undefined,
+      hasFeature: async () => false
     },
     models: {
       list: async () => []

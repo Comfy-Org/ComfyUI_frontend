@@ -950,6 +950,10 @@ export interface BackendService {
   assetUrl(route: string): string
   fetch(route: string, init?: RequestInit): Promise<Response>
   on(event: string, listener: (payload: JsonValue) => void): Unsubscribe
+  /** Resolves the backend's node API version, such as `'4.0.0'`, or `undefined` on a ComfyUI without the V4 API. */
+  getApiVersion(): Promise<string | undefined>
+  /** Resolves whether the backend ships the additive feature `name`; an unknown name, or a backend that lists none, gives `false`. */
+  hasFeature(name: string): Promise<boolean>
 }
 
 export interface ModelsService {

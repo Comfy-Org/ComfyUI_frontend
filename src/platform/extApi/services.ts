@@ -573,7 +573,9 @@ export function createBackendService(
             host.reportFailure(packId, `backend.on:${event}`, error)
           }
         })
-      )
+      ),
+    getApiVersion: () => host.backend.getApiVersion(),
+    hasFeature: (name) => host.backend.hasFeature(name)
   }
 }
 

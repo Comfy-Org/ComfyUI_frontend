@@ -898,7 +898,9 @@ export function createTestExtApiHost(options: TestExtApiHostOptions = {}) {
         }
         set.add(listener)
         return () => set.delete(listener)
-      }
+      },
+      getApiVersion: async () => undefined,
+      hasFeature: async () => false
     },
     models: {
       list: async (folder) => modelsByFolder.get(folder) ?? []

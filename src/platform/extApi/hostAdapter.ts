@@ -45,6 +45,7 @@ import {
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
 
+import { backendHasNodeApiFeature, backendNodeApiVersion } from './backendFlags'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import {
   getExtensionNodeId,
@@ -1378,7 +1379,9 @@ export function createComfyExtApiHost(): ExtApiHost {
         }
         target.addEventListener(event, handler)
         return () => target.removeEventListener(event, handler)
-      }
+      },
+      getApiVersion: backendNodeApiVersion,
+      hasFeature: backendHasNodeApiFeature
     },
 
     models: {

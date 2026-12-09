@@ -225,7 +225,9 @@ function createSimHost(): FakeSimHost {
       url: (route) => route,
       assetUrl: (route) => route,
       fetch: async () => new Response('{}'),
-      on: () => () => {}
+      on: () => () => {},
+      getApiVersion: async () => undefined,
+      hasFeature: async () => false
     },
     models: {
       list: async () => []

@@ -229,6 +229,8 @@ export interface ExtApiHost {
     assetUrl(route: string): string
     fetch(route: string, init?: RequestInit): Promise<Response>
     on(event: string, listener: (payload: JsonValue) => void): Unsubscribe
+    getApiVersion(): Promise<string | undefined>
+    hasFeature(name: string): Promise<boolean>
   }
   models: {
     list(folder: string): Promise<readonly string[] | undefined>

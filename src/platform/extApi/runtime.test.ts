@@ -396,7 +396,9 @@ function createFakeHost(): FakeHostState {
       url: (route) => `/api${route}`,
       assetUrl: (route) => route,
       fetch: async () => new Response('ok'),
-      on: () => () => {}
+      on: () => () => {},
+      getApiVersion: async () => undefined,
+      hasFeature: async () => false
     },
     models: {
       list: async () => ['flux.safetensors']
