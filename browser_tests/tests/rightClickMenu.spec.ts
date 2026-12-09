@@ -237,6 +237,51 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
       )
       .toBe(1)
   })
+
+  test('Browses, searches, adds and undoes a node from the canvas menu', async ({
+    comfyPage
+  }) => {
+    const { page } = comfyPage
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await test.step('Browse Add Node by category', async () => {
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+        button: 'right'
+      })
+      await menuItem(comfyPage, 'Add Node').hover()
+      await menuItem(comfyPage, 'model').hover()
+      await menuItem(comfyPage, 'loaders').hover()
+      await expect(menuItem(comfyPage, 'Load VAE')).toBeVisible()
+    })
+
+    await test.step('Search every category and add the match', async () => {
+      await addNodeMenu
+        .getByRole('searchbox', { name: 'Search Nodes' })
+        .pressSequentially('vae decode tiled')
+      await expect(
+        addNodeMenu.getByRole('menuitem', { name: 'model', exact: true })
+      ).toBeHidden()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await comfyPage.contextMenu.waitForHidden()
+      await expect
+        .poll(
+          async () =>
+            (await comfyPage.nodeOps.getNodeRefsByType('VAEDecodeTiled')).length
+        )
+        .toBe(1)
+    })
+
+    await test.step('Undo the added node in one step', async () => {
+      await comfyPage.keyboard.undo()
+      await expect
+        .poll(
+          async () =>
+            (await comfyPage.nodeOps.getNodeRefsByType('VAEDecodeTiled')).length
+        )
+        .toBe(0)
+    })
+  })
 })
 
 test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
