@@ -217,6 +217,95 @@ describe('MediaLightbox', () => {
     expect(screen.queryByText('Text failed to load')).not.toBeInTheDocument()
   })
 
+  describe('media routing', () => {
+    const viewerStubs = {
+      ComfyImage: mockComfyImage,
+      ResultVideo: mockResultVideo,
+      ResultAudio: mockResultAudio,
+      ResultText: {
+        name: 'ResultText',
+        template:
+          '<div class="mock-result-text" data-testid="result-text"></div>',
+        props: ['result']
+      }
+    }
+    const viewerTestIds = [
+      'comfy-image',
+      'result-video',
+      'result-audio',
+      'result-text'
+    ]
+
+    it.for([
+      {
+        filename: 'output.png',
+        mediaType: 'images',
+        expectedTestId: 'comfy-image'
+      },
+      {
+        filename: 'output.mp4',
+        mediaType: 'video',
+        expectedTestId: 'result-video'
+      },
+      {
+        filename: 'output.mp3',
+        mediaType: 'audio',
+        expectedTestId: 'result-audio'
+      },
+      {
+        filename: 'output.txt',
+        mediaType: 'text',
+        expectedTestId: 'result-text'
+      }
+    ])(
+      'routes $mediaType assets to their dedicated viewer only',
+      async ({ filename, mediaType, expectedTestId }) => {
+        renderGallery(
+          {
+            allGalleryItems: [{ ...mockGalleryItems[0], filename, mediaType }]
+          },
+          viewerStubs
+        )
+        await nextTick()
+
+        expect(screen.getByTestId(expectedTestId)).toBeInTheDocument()
+        for (const testId of viewerTestIds) {
+          if (testId === expectedTestId) continue
+          expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
+        }
+      }
+    )
+
+    it('unmounts the active media and restores focus to the opener when closed', async () => {
+      const opener = document.createElement('button')
+      document.body.appendChild(opener)
+      opener.focus()
+      const { user } = renderGallery(
+        {
+          allGalleryItems: [
+            {
+              ...mockGalleryItems[0],
+              filename: 'output.mp4',
+              mediaType: 'video'
+            }
+          ]
+        },
+        viewerStubs
+      )
+      await nextTick()
+
+      expect(screen.getByRole('dialog')).toHaveFocus()
+      expect(screen.getByTestId('result-video')).toBeInTheDocument()
+
+      await user.click(screen.getByLabelText('Close'))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('result-video')).not.toBeInTheDocument()
+      expect(opener).toHaveFocus()
+      opener.remove()
+    })
+  })
+
   /* oxlint-disable testing-library/prefer-user-event -- keyDown on dialog element for navigation, not text input */
   describe('keyboard navigation', () => {
     it('navigates to next item on ArrowRight', async () => {
