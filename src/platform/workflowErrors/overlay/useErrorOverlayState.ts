@@ -162,18 +162,18 @@ export function useErrorOverlayState() {
     allErrorGroups.value.some((group) => group.severity === 'error')
   )
 
-  const downloadableMissingModelGroups = computed(() =>
-    allErrorGroups.value.every((group) => group.type === 'missing_model')
-      ? missingModelGroups.value
-      : []
-  )
-
   const overlayGroups = computed(() => {
     const actionable = allErrorGroups.value.filter(
       (group) => group.severity !== 'warning'
     )
     return actionable.length > 0 ? actionable : allErrorGroups.value
   })
+
+  const downloadableMissingModelGroups = computed(() =>
+    overlayGroups.value.every((group) => group.type === 'missing_model')
+      ? missingModelGroups.value
+      : []
+  )
 
   const totalErrorCount = computed(() =>
     overlayGroups.value.reduce((sum, group) => sum + group.count, 0)

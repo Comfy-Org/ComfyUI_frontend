@@ -246,7 +246,6 @@ export class ExecutionHelper {
     )
   }
 
-  /** Send `execution_warning` WS event. */
   executionWarning(jobId: string, nodeId: string, text: string): void {
     this.requireWs().send(
       JSON.stringify({

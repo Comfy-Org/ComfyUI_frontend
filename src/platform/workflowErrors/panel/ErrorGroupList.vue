@@ -33,7 +33,6 @@
         v-else-if="filteredGroups.length > 0"
         class="overflow-hidden rounded-lg border border-secondary"
       >
-        <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
           <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
@@ -769,8 +768,6 @@ const severityTotals = computed(() => {
 })
 
 const severityFilter = ref<ErrorGroupSeverity | null>(null)
-// Workflow-wide, not search-scoped: a search emptying one severity must not
-// disable an engaged filter.
 const hasMixedSeverityTotals = computed(
   () => Object.values(severityTotals.value).filter((n) => n > 0).length > 1
 )
@@ -803,7 +800,6 @@ const selectionEmphasisSignature = computed(() =>
     : ''
 )
 
-/** Issue identity per severity — membership, so same-count replacements are visible. */
 function executionIssueKeys(severity: ErrorGroupSeverity): string[] {
   return allErrorGroups.value.flatMap((group) =>
     group.type === 'execution' && group.severity === severity
@@ -854,8 +850,6 @@ const severityIssueKeys = computed<Record<ErrorGroupSeverity, Set<string>>>(
   })
 )
 
-// Release-only, never auto-select; an unchanged selection does not release,
-// since engaging the filter against it is the user's explicit call.
 watch(severityIssueKeys, (next, prev) => {
   const active = severityFilter.value
   if (!active) return
@@ -974,8 +968,6 @@ const selectionStripNodeLabel = computed(
   () => selectedNodeTitle.value ?? t('g.untitled')
 )
 
-// The strip is a status line, not a view of the current filter — summary
-// numbers are workflow-wide, never search-filtered.
 const workflowErrorCount = computed(() =>
   Object.values(severityTotals.value).reduce((sum, n) => sum + n, 0)
 )

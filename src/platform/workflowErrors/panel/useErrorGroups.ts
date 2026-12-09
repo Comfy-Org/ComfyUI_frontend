@@ -1008,12 +1008,6 @@ export function useErrorGroups(
     ]
   })
 
-  /**
-   * The subset of error groups whose errors belong to the current canvas
-   * selection. Empty when nothing is selected. Display always shows all
-   * groups; this subset only drives selection emphasis (auto-expand, card
-   * highlight, context strip).
-   */
   const selectionScopedGroups = computed<ErrorGroup[]>(() => {
     if (!hasSelection.value) return []
 

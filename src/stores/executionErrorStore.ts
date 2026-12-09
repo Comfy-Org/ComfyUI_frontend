@@ -602,9 +602,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     isErrorOverlayOpen.value = false
   }
 
-  /** Clear error state produced by a run. Missing-resource state describes the
-   *  loaded graph rather than the run, so only replacing or discarding the
-   *  graph invalidates it. Warnings stay until another job takes focus. */
   function clearRunErrors() {
     updateRunErrors(
       {
@@ -1023,7 +1020,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return ids
   })
 
-  /** Graph node IDs (as strings) that have errors in the current graph scope. */
   const activeGraphErrorNodeIds = computed<Set<string>>(() => {
     const ids = new Set<string>()
     const rootGraph = useApp().rootGraphOrUndefined
@@ -1082,12 +1078,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     return hasErrorForSlot(nodeError.errors, slotName)
   }
 
-  /**
-   * Whether a node is one of `executionIds` or contains one at any depth,
-   * via every execution ID prefix of them.
-   *
-   * Example: "65:70:63" → Set { "65", "65:70", "65:70:63" }
-   */
   function containsAny(executionIds: () => string[]) {
     const ancestorIds = computed(
       () => new Set(executionIds().flatMap(getAncestorExecutionIds))
@@ -1100,7 +1090,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     }
   }
 
-  /** True if the node has errors inside it at any nesting depth. */
   const isContainerWithInternalError = containsAny(
     () => allErrorExecutionIds.value
   )
@@ -1117,13 +1106,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   )
 
   return {
-    // Read-only state
     lastNodeErrors,
     lastExecutionError,
     lastPromptError,
     lastNodeWarnings,
 
-    // Recording
     recordNodeErrors,
     recordSubmissionNodeErrors,
     surfaceNodeErrors,
@@ -1134,13 +1121,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     pruneNodeWarnings,
     recordSubmissionRefusal,
 
-    // Workflow scoping
     captureRunErrorKey,
     runErrorKey,
     moveRunErrors,
     setActiveGraph,
 
-    // Clearing
     clearRunErrors,
     clearExecutionStartErrors,
     clearPromptError,
@@ -1148,13 +1133,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     retireResolvedMissingNodePromptError,
     retireResolvedMissingResourceErrors,
 
-    // Overlay UI
     isErrorOverlayOpen,
     showExecutionError,
     showErrorOverlay,
     dismissErrorOverlay,
 
-    // Derived state
     surfacedNodeErrors,
     hasExecutionError,
     hasPromptError,
@@ -1169,21 +1152,16 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     lastExecutionErrorNodeLocatorId,
     activeGraphErrorNodeIds,
 
-    // Added-node scan coordination
     beginAddedNodeErrorScan,
     hasPendingAddedNodeErrorScan,
 
-    // Clearing (targeted)
     clearSimpleNodeErrors,
     clearWidgetRelatedErrors,
 
-    // Missing model coordination (delegates to missingModelStore)
     surfaceMissingModels,
 
-    // Missing media coordination (delegates to missingMediaStore)
     surfaceMissingMedia,
 
-    // Lookup helpers
     getNodeErrors,
     slotHasError,
     isContainerWithInternalError,
