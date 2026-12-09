@@ -29,6 +29,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 
 import { usePainter } from './usePainter'
 
@@ -853,6 +854,21 @@ describe('usePainter', () => {
       await painter.undo()
 
       expect(painted).toContainEqual({ width: 20, height: 20, x: 45, y: 45 })
+    })
+
+    it('keeps a cleared drawing unpublished when an earlier encode finishes late', async () => {
+      const { painter, canvasEl } = mountWithHistory()
+      const store = useWidgetPreviewStore()
+      const published = vi.spyOn(store, 'setImageUrl')
+      painter.handleClear()
+      await painter.undo()
+      const [encoded] = vi.mocked(canvasEl.value!.toBlob).mock.calls[0]
+
+      painter.handleClear()
+      encoded(new Blob(['stroke']))
+
+      const [target] = published.mock.calls[0]
+      expect(store.getImageUrl(target)).toBeUndefined()
     })
 
     it('ignores a stroke started while an undo is still running', async () => {

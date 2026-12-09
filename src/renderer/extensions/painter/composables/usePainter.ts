@@ -238,12 +238,15 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   })
 
   const widgetPreviewStore = useWidgetPreviewStore()
+  let publication = 0
 
   function publishDrawing() {
     const el = canvasEl.value
     if (!el) return
     const target = toValue(id)
+    const current = ++publication
     el.toBlob((blob) => {
+      if (current !== publication) return
       widgetPreviewStore.setImageUrl(
         target,
         blob ? URL.createObjectURL(blob) : undefined
@@ -252,6 +255,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   }
 
   function unpublishDrawing() {
+    publication++
     widgetPreviewStore.setImageUrl(toValue(id), undefined)
   }
 
