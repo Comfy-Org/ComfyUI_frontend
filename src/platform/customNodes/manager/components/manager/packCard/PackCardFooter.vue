@@ -2,13 +2,17 @@
   <div
     class="flex min-h-12 items-center justify-between px-4 py-2 text-xs/3 font-medium text-muted-foreground"
   >
-    <div v-if="nodePack.downloads" class="flex items-center gap-1.5">
+    <div
+      v-if="nodePack.downloads && !isReserved"
+      class="flex items-center gap-1.5"
+    >
       <i class="icon-[lucide--download]"></i>
       <span>{{ formattedDownloads }}</span>
     </div>
     <div v-else></div>
+    <PackReservedAction v-if="isReserved" :node-packs="[nodePack]" />
     <PackInstallButton
-      v-if="!isInstalled"
+      v-else-if="!isInstalled"
       :node-packs="[nodePack]"
       :is-installing="isInstalling"
       :has-conflict="hasConflicts"
@@ -25,6 +29,7 @@ import { useI18n } from 'vue-i18n'
 import type { components } from '@/types/comfyRegistryTypes'
 import PackEnableToggle from '@/platform/customNodes/manager/components/manager/button/PackEnableToggle.vue'
 import PackInstallButton from '@/platform/customNodes/manager/components/manager/button/PackInstallButton.vue'
+import PackReservedAction from '@/platform/customNodes/manager/components/manager/PackReservedAction.vue'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { IsInstallingKey } from '@/platform/customNodes/manager/types/comfyManagerTypes'
@@ -34,8 +39,9 @@ const { nodePack } = defineProps<{
   nodePack: components['schemas']['Node']
 }>()
 
-const { isPackInstalled } = useComfyManagerStore()
+const { isPackInstalled, getReservedAction } = useComfyManagerStore()
 const isInstalled = computed(() => isPackInstalled(nodePack?.id))
+const isReserved = computed(() => !!getReservedAction(nodePack.id))
 const isInstalling = inject(IsInstallingKey)
 
 const { n } = useI18n()

@@ -1,9 +1,17 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import axios from 'axios'
 import { ConfigProvider } from 'reka-ui'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -14,11 +22,16 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import type { ReservedActions } from '@/platform/customNodes/manager/services/comfyManagerService'
+import { api } from '@/scripts/api'
+import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
+
+import ManagerProgressToast from '@/platform/customNodes/manager/components/ManagerProgressToast.vue'
 
 import HelpCenterMenuContent from './HelpCenterMenuContent.vue'
 
@@ -284,7 +297,11 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
       expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
     )
     expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ kind: 'success' })
+      expect.objectContaining({
+        kind: 'success',
+        title: 'Update Complete',
+        description: 'ComfyUI has been updated. Rebooting...'
+      })
     )
   })
 
@@ -317,6 +334,227 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
       expect.objectContaining({ kind: 'success' })
     )
   })
+})
+
+describe('HelpCenterMenuContent ComfyUI update with reserved actions', () => {
+  beforeEach(() => {
+    distribution.isCloud = false
+    distribution.isDesktop = false
+    managerState.isNewManagerUI.value = true
+    const previousClientId = api.clientId
+    const previousFlags = api.serverFeatureFlags.value
+    api.clientId = 'test-client'
+    api.serverFeatureFlags.value = {
+      extension: { manager: { supports_reserved_actions: true } }
+    }
+    onTestFinished(() => {
+      api.clientId = previousClientId
+      api.serverFeatureFlags.value = previousFlags
+    })
+    vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+  })
+
+  const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  function mockManagerRoutes(reserved: ReservedActions = {}) {
+    return vi
+      .spyOn(axios.Axios.prototype, 'request')
+      .mockImplementation(async (config) => {
+        if (config.url === 'manager/reserved')
+          return {
+            data: { reserved, last_result: {}, last_applied_at: null }
+          }
+        if (config.url === 'manager/reserved/cancel')
+          return { data: { reserved: {} } }
+        if (config.url === 'manager/reboot') return new Promise(() => {})
+        return { data: {} }
+      })
+  }
+
+  function endTask(
+    request: ReturnType<typeof mockManagerRoutes>,
+    status_str: 'success' | 'error'
+  ) {
+    const params = request.mock.calls.find(
+      ([config]) => config.url === 'manager/queue/update_comfyui'
+    )?.[0].params
+    assert(
+      typeof params === 'object' &&
+        params !== null &&
+        'ui_id' in params &&
+        typeof params.ui_id === 'string'
+    )
+    const task: ManagerComponents['schemas']['TaskHistoryItem'] = {
+      ui_id: params.ui_id,
+      client_id: 'test-client',
+      kind: 'update-comfyui',
+      result: status_str === 'error' ? 'Not a git repository' : 'success',
+      timestamp: '2026-12-10T00:00:00Z',
+      status: { status_str, completed: true, messages: [] }
+    }
+    const message: ManagerComponents['schemas']['MessageTaskDone'] & {
+      state: { reserved_packs: ReservedActions }
+    } = {
+      ...task,
+      state: {
+        history: { [task.ui_id]: task },
+        running_queue: [],
+        pending_queue: [],
+        installed_packs: {},
+        reserved_packs:
+          status_str === 'success'
+            ? { '/comfyui': { kind: 'update-comfyui', version: null } }
+            : {}
+      }
+    }
+    api.dispatchCustomEvent('cm-task-completed', message)
+  }
+
+  it('restarts only after the task that reserves the update has ended', async () => {
+    const request = mockManagerRoutes()
+    const { user } = renderComponent()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Update ComfyUI' }))
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
+      )
+    })
+    await flushPromises()
+    expect(request).not.toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'manager/reboot' })
+    )
+
+    endTask(request, 'success')
+
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'post', url: 'manager/reboot' })
+      )
+    })
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({
+        kind: 'success',
+        title: 'Update Reserved',
+        description: 'Restarting ComfyUI to apply the update...'
+      })
+    )
+    expect(useToast().toasts).not.toContainEqual(
+      expect.objectContaining({ title: 'Update Complete' })
+    )
+  })
+
+  it('sends one restart request when Apply Changes restarts first', async () => {
+    const request = mockManagerRoutes({
+      'old-pack': { kind: 'uninstall', version: null }
+    })
+    const { user } = renderComponent()
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: enMessages }
+          })
+        ]
+      }
+    })
+
+    await user.click(screen.getByRole('menuitem', { name: 'Update ComfyUI' }))
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
+      )
+    })
+    await user.click(
+      await screen.findByRole('button', { name: 'Apply Changes' })
+    )
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'post', url: 'manager/reboot' })
+      )
+    })
+    endTask(request, 'success')
+
+    await waitFor(() => {
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ kind: 'success' })
+      )
+    })
+    await flushPromises()
+    expect(
+      request.mock.calls.filter(([config]) => config.url === 'manager/reboot')
+    ).toHaveLength(1)
+  })
+
+  it('does not restart when the task fails', async () => {
+    const request = mockManagerRoutes()
+    const { user } = renderComponent()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Update ComfyUI' }))
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'post', url: 'manager/queue/start' })
+      )
+    })
+    endTask(request, 'error')
+
+    await waitFor(() => {
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          description: 'Not a git repository'
+        })
+      )
+    })
+    await flushPromises()
+    expect(request).not.toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'manager/reboot' })
+    )
+  })
+
+  it.for([
+    {
+      kind: 'update-comfyui',
+      version: null,
+      label: 'ComfyUI update reserved'
+    },
+    {
+      kind: 'switch-comfyui',
+      version: 'v0.3.70',
+      label: 'Switch of ComfyUI to v0.3.70 reserved'
+    }
+  ] as const)(
+    'shows a reserved $kind with Cancel, then the update again',
+    async ({ kind, version, label }) => {
+      const request = mockManagerRoutes({ '/comfyui': { kind, version } })
+      const { user } = renderComponent()
+
+      const reserved = await screen.findByRole('menuitem', {
+        name: `Cancel reservation for ComfyUI: ${label}`
+      })
+      expect(reserved).toHaveTextContent(label)
+      expect(within(reserved).getByText('Cancel')).toBeVisible()
+      await user.click(reserved)
+
+      const update = await screen.findByRole('menuitem', {
+        name: 'Update ComfyUI'
+      })
+      expect(update).toBeVisible()
+      expect(within(update).queryByText('Cancel')).not.toBeInTheDocument()
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'post',
+          url: 'manager/reserved/cancel',
+          data: { id: '/comfyui' }
+        })
+      )
+      expect(request).not.toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'manager/queue/update_comfyui' })
+      )
+    }
+  )
 })
 
 describe('HelpCenterMenuContent ask agent item', () => {

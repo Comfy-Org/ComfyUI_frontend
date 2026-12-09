@@ -76,24 +76,13 @@
       {{ latestUnavailableMessage }}
     </p>
     <ContentDivider class="my-2" />
-    <div class="flex justify-end gap-2 px-3 py-1">
-      <Button
-        variant="muted-textonly"
-        class="text-sm"
-        :disabled="isQueueing"
-        @click="emit('cancel')"
-      >
-        {{ $t('g.cancel') }}
-      </Button>
-      <Button
-        variant="secondary"
-        class="px-4 py-2.5 text-sm"
-        :disabled="isInstallDisabled"
-        @click="handleSubmit"
-      >
-        {{ $t('g.install') }}
-      </Button>
-    </div>
+    <PackVersionSelectorFooter
+      :node-pack
+      :is-queueing
+      :is-install-disabled
+      @cancel="emit('cancel')"
+      @install="handleSubmit"
+    />
   </div>
 </template>
 
@@ -112,13 +101,13 @@ import { useI18n } from 'vue-i18n'
 import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
-import Button from '@comfyorg/design-system/button/Button'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useComfyRegistryService } from '@/services/comfyRegistryService'
 import type { components } from '@/types/comfyRegistryTypes'
+import PackVersionSelectorFooter from '@/platform/customNodes/manager/components/manager/PackVersionSelectorFooter.vue'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'

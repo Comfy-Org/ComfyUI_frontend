@@ -174,7 +174,10 @@ describe('TabErrors.vue', () => {
     })
   })
 
-  function renderComponent(seed?: (pinia: Pinia) => void) {
+  function renderComponent(
+    seed?: (pinia: Pinia) => void,
+    managerOverrides: Partial<WorkflowErrorManager> = {}
+  ) {
     const user = userEvent.setup()
     const pinia = getActivePinia()!
     seed?.(pinia)
@@ -197,7 +200,11 @@ describe('TabErrors.vue', () => {
         applyChanges: vi.fn()
       }),
       isPackInstalled: () => false,
-      openManager: vi.fn()
+      getReservedActionLabel: () => undefined,
+      cancelReservation: vi.fn(),
+      hasReservedActions: () => false,
+      openManager: vi.fn(),
+      ...managerOverrides
     }
     const Host = defineComponent(
       () => () =>
@@ -770,6 +777,100 @@ describe('TabErrors.vue', () => {
     expect(
       screen.queryByTestId('error-group-execution')
     ).not.toBeInTheDocument()
+  })
+
+  it.for([
+    {
+      name: 'offers Install All for packs without a reservation',
+      label: undefined,
+      installAllButtons: 1
+    },
+    {
+      name: 'drops Install All once every missing pack is reserved',
+      label: 'Install reserved',
+      installAllButtons: 0
+    }
+  ])('$name', ({ label, installAllButtons }) => {
+    renderComponent(
+      (pinia) => {
+        useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT, [
+          {
+            type: 'MissingNode',
+            nodeId: '2',
+            cnrId: 'missing-pack',
+            isReplaceable: false
+          }
+        ])
+      },
+      {
+        useMissingNodes: () => ({
+          missingNodePacks: ref([{ id: 'missing-pack', name: 'Missing pack' }]),
+          missingCoreNodes: ref({}),
+          isLoading: ref(false)
+        }),
+        useManagerState: () => ({
+          shouldShowManagerButtons: ref(true),
+          shouldShowInstallButton: ref(true)
+        }),
+        getReservedActionLabel: () => label
+      }
+    )
+
+    const section = screen.getByTestId('error-group-missing-node')
+    expect(
+      within(section).queryAllByRole('button', {
+        name: 'rightSidePanel.missingNodePacks.installAll'
+      })
+    ).toHaveLength(installAllButtons)
+  })
+
+  it('installs only the missing packs without a reservation from Install All', async () => {
+    const installed: string[][] = []
+    const { user } = renderComponent(
+      (pinia) => {
+        useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT, [
+          {
+            type: 'ReservedNode',
+            nodeId: '2',
+            cnrId: 'reserved-pack',
+            isReplaceable: false
+          },
+          {
+            type: 'FreeNode',
+            nodeId: '3',
+            cnrId: 'free-pack',
+            isReplaceable: false
+          }
+        ])
+      },
+      {
+        useMissingNodes: () => ({
+          missingNodePacks: ref([{ id: 'reserved-pack' }, { id: 'free-pack' }]),
+          missingCoreNodes: ref({}),
+          isLoading: ref(false)
+        }),
+        useManagerState: () => ({
+          shouldShowManagerButtons: ref(true),
+          shouldShowInstallButton: ref(true)
+        }),
+        usePackInstall: (getNodePacks) => ({
+          isInstalling: ref(false),
+          installAllPacks: async () => {
+            installed.push(getNodePacks().map((pack) => pack.id ?? ''))
+          }
+        }),
+        getReservedActionLabel: (packId) =>
+          packId === 'reserved-pack' ? 'Install reserved' : undefined
+      }
+    )
+
+    await user.click(
+      within(screen.getByTestId('error-group-missing-node')).getByRole(
+        'button',
+        { name: 'rightSidePanel.missingNodePacks.installAll' }
+      )
+    )
+    expect(installed).toEqual([['free-pack']])
   })
 
   it('keeps absorbed missing-node markers visible when sections collapse', async () => {

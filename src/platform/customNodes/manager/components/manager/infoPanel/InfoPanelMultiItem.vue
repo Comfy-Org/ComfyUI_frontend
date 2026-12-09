@@ -8,12 +8,14 @@
         {{ t('manager.actions') }}
       </template>
       <div class="flex flex-col gap-1 px-4">
-        <!-- Mixed: Don't show any button -->
-        <div v-if="isMixed" class="text-sm text-muted-foreground">
+        <PackReservedAction :node-packs="reservedPacks" summarize size="md" />
+        <div
+          v-if="unreservedSelection === 'mixed'"
+          class="text-sm text-muted-foreground"
+        >
           {{ $t('manager.mixedSelectionMessage') }}
         </div>
-        <!-- All installed: Show update (if nightly) and uninstall buttons -->
-        <template v-else-if="isAllInstalled">
+        <template v-else-if="unreservedSelection === 'all-installed'">
           <Button
             v-if="hasNightlyPacks"
             :tooltip="$t('manager.tryUpdateTooltip')"
@@ -27,9 +29,8 @@
           </Button>
           <PackUninstallButton size="md" :node-packs="installedPacks" />
         </template>
-        <!-- None installed: Show install button -->
         <PackInstallButton
-          v-else-if="isNoneInstalled"
+          v-else-if="unreservedSelection === 'none-installed'"
           size="md"
           :node-packs="notInstalledPacks"
           :has-conflict="hasConflicts"
@@ -76,6 +77,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
+import PackReservedAction from '@/platform/customNodes/manager/components/manager/PackReservedAction.vue'
 import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import PackInstallButton from '@/platform/customNodes/manager/components/manager/button/PackInstallButton.vue'
 import PackUninstallButton from '@/platform/customNodes/manager/components/manager/button/PackUninstallButton.vue'
@@ -93,17 +95,23 @@ const { t } = useI18n()
 
 const managerStore = useComfyManagerStore()
 const nodePacksRef = toRef(() => nodePacks)
+const unreservedPacks = computed(() =>
+  nodePacks.filter((pack) => !managerStore.getReservedAction(pack.id))
+)
+const reservedPacks = computed(() =>
+  nodePacks.filter((pack) => managerStore.getReservedAction(pack.id))
+)
 
-// Use new composables for cleaner code
 const {
   installedPacks,
   notInstalledPacks,
-  isAllInstalled,
-  isNoneInstalled,
-  isMixed,
+  selectionState,
   nightlyPacks,
   hasNightlyPacks
-} = usePacksSelection(nodePacksRef)
+} = usePacksSelection(unreservedPacks)
+const unreservedSelection = computed(() =>
+  unreservedPacks.value.length ? selectionState.value : undefined
+)
 
 const { hasImportFailed, overallStatus } = usePacksStatus(nodePacksRef)
 

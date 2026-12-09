@@ -550,3 +550,52 @@ it.for([
     screen.getByText(announcement, { selector: '[role="status"]' })
   ).toBeInTheDocument()
 })
+
+it('offers Apply Changes for reservations the server holds after a reload', async () => {
+  const store = useComfyManagerStore()
+  vi.spyOn(store, 'supportsReservedActions', 'get').mockReturnValue(true)
+  vi.spyOn(store, 'hasReservedActions', 'get').mockReturnValue(true)
+  render(ManagerProgressToast, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+    }
+  })
+
+  expect(
+    screen.getByText(en.manager.restartToApplyChanges, { selector: 'span' })
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Apply Changes' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(
+    screen.queryByRole('button', { name: 'Apply Changes' })
+  ).not.toBeInTheDocument()
+})
+
+it('neither claims a reservation nor offers a restart for a successful task the server did not reserve', async () => {
+  const store = useComfyManagerStore()
+  vi.spyOn(store, 'supportsReservedActions', 'get').mockReturnValue(true)
+  vi.spyOn(store, 'hasReservedActions', 'get').mockReturnValue(false)
+  const log = {
+    taskId: 'no-op',
+    taskName: 'Enabling sweet-tea-nodes',
+    logs: [],
+    packId: 'sweet-tea-nodes'
+  }
+  store.taskLogs = [log]
+  store.succeededTasksIds = ['no-op']
+  store.succeededTasksLogs = [log]
+  render(ManagerProgressToast, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+    }
+  })
+
+  expect(
+    screen.queryByRole('button', { name: 'Apply Changes' })
+  ).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Expand' }))
+  expect(screen.getByText(en.g.completedWithCheckmark)).toBeVisible()
+  expect(
+    screen.queryByText(en.manager.reserved.forRestart)
+  ).not.toBeInTheDocument()
+})
