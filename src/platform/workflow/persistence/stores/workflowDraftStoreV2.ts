@@ -115,13 +115,17 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const legacyScope = legacyProjectScopeForPath(path)
     if (!legacyScope) return
     const index = readIndex(legacyScope)
-    if (!index) return
-    const { index: nextIndex, removedKey } = removeEntry(index, path)
-    if (!removedKey) return
-    deletePayload(legacyScope, removedKey)
-    writeIndex(legacyScope, nextIndex)
-    if (getCachedIndex(legacyScope)) {
-      indexCacheByWorkspace.value[legacyScope] = nextIndex
+    if (index) {
+      const { removedKey } = removeEntry(index, path)
+      if (removedKey) deletePayload(legacyScope, removedKey)
+    }
+    const cached = getCachedIndex(legacyScope)
+    if (cached) {
+      const { index: nextCached, removedKey } = removeEntry(cached, path)
+      if (removedKey) {
+        deletePayload(legacyScope, removedKey)
+        indexCacheByWorkspace.value[legacyScope] = nextCached
+      }
     }
   }
 
@@ -576,8 +580,13 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       ? readLegacyProjectDraft(legacyScope, path)
       : null
     if (!legacy) return current
-    if (!current || legacy.updatedAt > current.updatedAt) return legacy
-    return current
+    const persistedCurrent = fresh
+      ? current
+      : (readDraftInCurrentScope(path, true) ?? current)
+    if (!persistedCurrent || legacy.updatedAt > persistedCurrent.updatedAt) {
+      return legacy
+    }
+    return persistedCurrent
   }
 
   function setLineage(path: string, lineage: DraftLineage): void {

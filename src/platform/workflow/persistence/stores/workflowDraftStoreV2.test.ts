@@ -1459,6 +1459,115 @@ describe('workflowDraftStoreV2', () => {
 
       expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
     })
+
+    it('prefers a newer persisted project-scope draft written by another tab over a legacy copy even with a warm cache', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-warm-cache'
+      store.saveDraft(projectDraftKey, '{"id":"older-legacy"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"older-legacy"}'
+        )
+
+        vi.advanceTimersByTime(5_000)
+        const projectScope = store.getScope()
+        const draftKey = StorageKeys.draftKey(projectDraftKey)
+        const newerTimestamp = Date.now()
+        localStorage.setItem(
+          StorageKeys.draftPayload(projectDraftKey, projectScope),
+          JSON.stringify({
+            data: '{"id":"newer-from-other-tab"}',
+            updatedAt: newerTimestamp
+          })
+        )
+        localStorage.setItem(
+          StorageKeys.draftIndex(projectScope),
+          JSON.stringify({
+            v: 2,
+            updatedAt: newerTimestamp,
+            order: [draftKey],
+            entries: {
+              [draftKey]: {
+                path: projectDraftKey,
+                name: 'studio.json',
+                isTemporary: false,
+                updatedAt: newerTimestamp
+              }
+            }
+          })
+        )
+
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-from-other-tab"}'
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('deletes only the legacy payload on discard without overwriting concurrent writes to the shared workspace index', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-concurrent-discard'
+      const unrelatedPath = 'workflows/other-tab.json'
+      store.saveDraft(projectDraftKey, '{"id":"discard-me"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      const legacyIndexKey = StorageKeys.draftIndex('personal')
+      const unrelatedDraftKey = StorageKeys.draftKey(unrelatedPath)
+      const unrelatedPayloadKey = StorageKeys.draftPayload(
+        unrelatedPath,
+        'personal'
+      )
+      const realGetItem = localStorage.getItem.bind(localStorage)
+      let injected = false
+      const getItemSpy = vi
+        .spyOn(localStorage, 'getItem')
+        .mockImplementation((key) => {
+          const result = realGetItem(key)
+          if (!injected && key === legacyIndexKey && result) {
+            injected = true
+            const updated = JSON.parse(result)
+            updated.order.push(unrelatedDraftKey)
+            updated.entries[unrelatedDraftKey] = {
+              path: unrelatedPath,
+              name: 'other-tab.json',
+              isTemporary: true,
+              updatedAt: Date.now()
+            }
+            localStorage.setItem(
+              unrelatedPayloadKey,
+              JSON.stringify({
+                data: '{"id":"unrelated-tab-draft"}',
+                updatedAt: Date.now()
+              })
+            )
+            localStorage.setItem(legacyIndexKey, JSON.stringify(updated))
+          }
+          return result
+        })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        store.removeDraft(projectDraftKey)
+        expect(store.getDraft(projectDraftKey)).toBeNull()
+      } finally {
+        getItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+
+      store.reset()
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+      expect(store.getDraft(unrelatedPath)?.data).toBe(
+        '{"id":"unrelated-tab-draft"}'
+      )
+    })
   })
 
   describe('getMostRecentPath', () => {
