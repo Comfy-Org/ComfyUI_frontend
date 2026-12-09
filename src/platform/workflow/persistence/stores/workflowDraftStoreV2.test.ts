@@ -1385,7 +1385,7 @@ describe('workflowDraftStoreV2', () => {
       expect(store.getDraft(projectDraftKey)).toBeNull()
     })
 
-    it('leaves the legacy draft intact when writing to the project scope hits storage quota', () => {
+    it('falls back to the legacy draft when quota blocks migration and lets a later save win', () => {
       const store = useWorkflowDraftStoreV2()
       const projectDraftKey = 'projects/proj-studio/wf-quota'
       store.saveDraft(projectDraftKey, '{"id":"survives-quota"}', {
@@ -1396,21 +1396,56 @@ describe('workflowDraftStoreV2', () => {
       setSelectedProjectId('proj-studio')
       const projectScope = store.getScope()
       const realSetItem = localStorage.setItem.bind(localStorage)
-      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
-        if (key.includes(projectScope)) {
-          throw new DOMException('Quota exceeded', 'QuotaExceededError')
-        }
-        realSetItem(key, value)
-      })
+      const setItemSpy = vi
+        .spyOn(localStorage, 'setItem')
+        .mockImplementation((key, value) => {
+          if (key.includes(projectScope)) {
+            throw new DOMException('Quota exceeded', 'QuotaExceededError')
+          }
+          realSetItem(key, value)
+        })
       try {
-        expect(store.getDraft(projectDraftKey)).toBeNull()
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"survives-quota"}'
+        )
+
+        setItemSpy.mockRestore()
+        expect(
+          store.saveDraft(projectDraftKey, '{"id":"newer-after-quota"}', {
+            name: 'studio.json',
+            isTemporary: false
+          })
+        ).toBe(true)
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-after-quota"}'
+        )
+      } finally {
+        setItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+    })
+
+    it('never reads legacy project drafts for another project or in the default project', () => {
+      const store = useWorkflowDraftStoreV2()
+      const studioDraftKey = 'projects/proj-studio/wf-1'
+      const otherDraftKey = 'projects/proj-other/wf-2'
+      store.saveDraft(otherDraftKey, '{"id":"other-project"}', {
+        name: 'other.json',
+        isTemporary: false
+      })
+
+      expect(store.getDraft(studioDraftKey)).toBeNull()
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(otherDraftKey)).toBeNull()
       } finally {
         setSelectedProjectId(undefined)
       }
 
-      expect(store.getDraft(projectDraftKey)?.data).toBe(
-        '{"id":"survives-quota"}'
-      )
+      expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
     })
   })
 

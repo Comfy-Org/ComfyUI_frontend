@@ -4,7 +4,7 @@ import {
   resolveDraftKey,
   upsertEntry
 } from './draftCacheV2'
-import type { DraftEntryMeta, DraftIndexV2 } from './draftTypes'
+import type { DraftEntryMeta, DraftIndexV2, DraftLineage } from './draftTypes'
 import {
   deletePayload,
   readIndex,
@@ -12,6 +12,48 @@ import {
   writeIndex,
   writePayload
 } from './storageIO'
+
+/** Reads a single unmigrated project draft from the legacy workspace-only scope. */
+export function readLegacyProjectDraft(
+  legacyScope: string,
+  path: string
+): {
+  data: string
+  name: string
+  isTemporary: boolean
+  updatedAt: number
+  lineage?: DraftLineage
+} | null {
+  const index = readIndex(legacyScope)
+  if (!index) return null
+  const entry = getEntryByPath(index, path)
+  if (entry?.path !== path) return null
+  const draftKey = resolveDraftKey(index, path)
+  if (!index.order.includes(draftKey)) return null
+  const payload = readPayload(legacyScope, draftKey)
+  if (!payload) return null
+  return {
+    data: payload.data,
+    name: entry.name,
+    isTemporary: entry.isTemporary,
+    updatedAt: payload.updatedAt,
+    lineage: payload.lineage
+  }
+}
+
+/** Removes a single unmigrated project draft from the legacy workspace-only scope. */
+export function removeLegacyProjectDraft(
+  legacyScope: string,
+  path: string
+): DraftIndexV2 | null {
+  const index = readIndex(legacyScope)
+  if (!index) return null
+  const { index: nextIndex, removedKey } = removeEntry(index, path)
+  if (!removedKey) return null
+  deletePayload(legacyScope, removedKey)
+  writeIndex(legacyScope, nextIndex)
+  return nextIndex
+}
 
 function migrateSingleLegacyDraft(
   legacyScope: string,

@@ -313,6 +313,55 @@ describe('useProjectSwitchStore', () => {
     clearProjectWorkflowMeta()
   })
 
+  it('removes an unmigrated legacy project draft when discarded on switch after quota blocks migration', async () => {
+    const projectSwitch = await loadedSwitch()
+    const draftStore = useWorkflowDraftStoreV2()
+    const projectDraftKey = 'projects/proj-studio/wf-quota'
+    draftStore.saveDraft(
+      projectDraftKey,
+      JSON.stringify({ id: 'legacy-quota-draft', nodes: [] }),
+      { name: 'studio.json', isTemporary: false }
+    )
+
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    const setItemSpy = vi
+      .spyOn(localStorage, 'setItem')
+      .mockImplementation((key, value) => {
+        if (key.includes('~proj-studio')) {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        }
+        realSetItem(key, value)
+      })
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+      expect(draftStore.getDraft(projectDraftKey)?.data).toBe(
+        JSON.stringify({ id: 'legacy-quota-draft', nodes: [] })
+      )
+
+      scenario.openTabs(['workflows/studio.json'], 'workflows/studio.json')
+      setProjectWorkflowMeta('proj-studio:workflows/studio.json', {
+        id: 'wf-quota',
+        projectId: 'proj-studio',
+        latestVersion: 1
+      })
+      scenario.state.modified.add('workflows/studio.json')
+      scenario.showTabs()
+      vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(false)
+
+      expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      expect(draftStore.getDraft(projectDraftKey)).toBeNull()
+    } finally {
+      setItemSpy.mockRestore()
+      clearProjectWorkflowMeta()
+    }
+
+    setSelectedProjectId(undefined)
+    expect(draftStore.getDraft(projectDraftKey)).toBeNull()
+  })
+
   it('aborts the switch and stays in the source project if closeWorkflows leaves a tab open', async () => {
     const projectSwitch = await loadedSwitch()
     vi.mocked(useWorkflowService().closeWorkflows).mockImplementationOnce(

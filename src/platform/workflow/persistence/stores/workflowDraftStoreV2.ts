@@ -30,7 +30,11 @@ import {
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { migrateLegacyProjectDrafts } from '@/platform/workflow/persistence/base/migrateLegacyProjectDrafts'
+import {
+  migrateLegacyProjectDrafts,
+  readLegacyProjectDraft,
+  removeLegacyProjectDraft
+} from '@/platform/workflow/persistence/base/migrateLegacyProjectDrafts'
 import {
   getWorkflowPersistenceScope,
   getWorkspaceId
@@ -77,6 +81,21 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const subject = authSubject.value
     if (subject === undefined) return baseScope
     return `${encodeURIComponent(subject ?? 'unauthenticated')}:${baseScope}`
+  }
+
+  function legacyProjectScopeForPath(path: string): string | null {
+    const projectId = currentProjectId()
+    if (!projectId || !path.startsWith(`projects/${projectId}/`)) return null
+    return scopeWithSubject(getWorkspaceId())
+  }
+
+  function removeLegacyDraftIfPresent(path: string): void {
+    const legacyScope = legacyProjectScopeForPath(path)
+    if (!legacyScope) return
+    const pruned = removeLegacyProjectDraft(legacyScope, path)
+    if (pruned && getCachedIndex(legacyScope)) {
+      indexCacheByWorkspace.value[legacyScope] = pruned
+    }
   }
 
   /**
@@ -286,6 +305,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
 
     pendingLineageByPath.delete(lineageKey(workspaceId, path))
     reportedQuotaByDraft.delete(draftId)
+    removeLegacyDraftIfPresent(path)
     return true
   }
 
@@ -423,6 +443,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       lineageByDraft.delete(lineageKey(workspaceId, removedKey))
       persistIndex(newIndex)
     }
+    removeLegacyDraftIfPresent(path)
   }
 
   /**
@@ -465,7 +486,11 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     const cached = getCachedIndex(workspaceId)
     if (cached && getEntryByPath(cached, path) !== null) return true
     const stored = readIndex(workspaceId)
-    return stored !== null && getEntryByPath(stored, path) !== null
+    if (stored !== null && getEntryByPath(stored, path) !== null) return true
+    const legacyScope = legacyProjectScopeForPath(path)
+    return legacyScope
+      ? readLegacyProjectDraft(legacyScope, path) !== null
+      : false
   }
 
   function movePendingLineage(
@@ -483,9 +508,9 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       pendingLineageByPath.set(lineageKey(workspaceId, newPath), parked)
   }
 
-  function getDraft(
+  function readDraftInCurrentScope(
     path: string,
-    { fresh = false } = {}
+    fresh: boolean
   ): {
     data: string
     name: string
@@ -516,6 +541,22 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
       updatedAt: payload.updatedAt,
       lineage: payload.lineage
     }
+  }
+
+  function getDraft(
+    path: string,
+    { fresh = false } = {}
+  ): {
+    data: string
+    name: string
+    isTemporary: boolean
+    updatedAt: number
+    lineage?: DraftLineage
+  } | null {
+    const found = readDraftInCurrentScope(path, fresh)
+    if (found) return found
+    const legacyScope = legacyProjectScopeForPath(path)
+    return legacyScope ? readLegacyProjectDraft(legacyScope, path) : null
   }
 
   function setLineage(path: string, lineage: DraftLineage): void {
