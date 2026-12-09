@@ -9,29 +9,87 @@ import {
 } from 'vitest'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import { LGraphGroup } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, Positionable } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LLink,
+  Positionable,
+  Subgraph,
+  SubgraphNode
+} from '@/lib/litegraph/src/litegraph'
 import {
   createTestNode,
   createTestWidgetNode
 } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import {
+  bindMountedNodeSize,
+  onceNodeSizesMounted
+} from '@/renderer/core/layout/store/mountedNodeSizes'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { useLinkStore } from '@/stores/linkStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toRerouteId } from '@/types/rerouteId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 import {
   createTestRootGraph,
   createTestSubgraph,
+  createTestSubgraphData,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
   resetSubgraphFixtureState
 } from './__fixtures__/subgraphHelpers'
 
+const mockReportError = vi.hoisted(() => vi.fn<typeof reportError>())
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError
+}))
+
 beforeEach(() => {
   resetSubgraphFixtureState()
+  mockReportError.mockClear()
 })
+
+function expectUnpackRejected(graph: LGraph, subgraphNode: SubgraphNode): void {
+  const before = JSON.stringify(graph.serialize())
+  const nodeCount = graph.nodes.length
+  const beforeChange = vi.spyOn(graph, 'beforeChange')
+  const afterChange = vi.spyOn(graph, 'afterChange')
+
+  expect(graph.unpackSubgraph(subgraphNode)).toBe(false)
+  expect(graph.getNodeById(subgraphNode.id)).toBe(subgraphNode)
+  expect(graph.nodes.length).toBe(nodeCount)
+  expect(JSON.stringify(graph.serialize())).toBe(before)
+  expect(beforeChange).not.toHaveBeenCalled()
+  expect(afterChange).not.toHaveBeenCalled()
+}
+
+function expectUnresolvableLinkReported(
+  subgraphNode: SubgraphNode,
+  malformedLink: LLink
+) {
+  expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+    new Error('Cannot unpack subgraph: unresolvable inner link'),
+    {
+      surface: 'graph',
+      errorType: 'error_unpacking_subgraph_link',
+      context: {
+        subgraphNodeId: subgraphNode.id,
+        linkId: malformedLink.id,
+        originId: malformedLink.origin_id,
+        originSlot: malformedLink.origin_slot,
+        targetId: malformedLink.target_id,
+        targetSlot: malformedLink.target_slot
+      }
+    }
+  )
+}
 
 describe('SubgraphConversion', () => {
   describe('Convert to Subgraph store integrity', () => {
@@ -147,10 +205,224 @@ describe('SubgraphConversion', () => {
   })
 
   describe('Subgraph Unpacking Functionality', () => {
+    function unpackWideNodeBeside(addSurroundings: (graph: LGraph) => void) {
+      const subgraph = createTestSubgraph()
+      const inner = createTestNode(subgraph, [], [], 'inner')
+      inner.pos = [0, 0]
+      inner.size = [400, 200]
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+      subgraphNode.pos = [100, 100]
+      subgraphNode.size = [200, 100]
+      addSurroundings(graph)
+
+      graph.unpackSubgraph(subgraphNode)
+
+      const unpacked = graph.nodes.find((node) => node.title === 'inner')
+      assert(unpacked)
+      return [...unpacked.pos]
+    }
+
+    it.for<{ name: string; addNeighbour: (graph: LGraph) => void }>([
+      {
+        name: 'node',
+        addNeighbour: (graph) => {
+          const neighbour = createTestNode(graph)
+          neighbour.pos = [320, 100]
+          neighbour.size = [200, 100]
+        }
+      },
+      {
+        name: 'group',
+        addNeighbour: (graph) => {
+          const neighbour = new LGraphGroup('neighbour')
+          graph.add(neighbour)
+          neighbour.pos = [320, 70]
+          neighbour.size = [200, 130]
+        }
+      }
+    ])(
+      'moves unpacked contents clear of a neighbouring $name',
+      ({ addNeighbour }) => {
+        expect(unpackWideNodeBeside(addNeighbour)).toEqual([-120, 50])
+      }
+    )
+
+    it('keeps unpacked contents centred inside the group that held the subgraph node', () => {
+      const position = unpackWideNodeBeside((graph) => {
+        const frame = new LGraphGroup('frame')
+        graph.add(frame)
+        frame.pos = [50, 0]
+        frame.size = [300, 300]
+      })
+
+      expect(position).toEqual([0, 50])
+    })
+
+    it('clears a neighbour where it is now, not where it was last drawn', () => {
+      const position = unpackWideNodeBeside((graph) => {
+        const neighbour = createTestNode(graph)
+        neighbour.pos = [500, 100]
+        neighbour.size = [100, 100]
+        neighbour.updateArea()
+        neighbour.pos = [-300, 100]
+        neighbour.size = [350, 100]
+      })
+
+      expect(position).toEqual([90, 50])
+    })
+
+    it.for<{
+      name: string
+      addContents: (subgraph: Subgraph) => void
+      neighbourPos: [number, number]
+      expected: [number, number]
+    }>([
+      {
+        name: 'the empty band above a group',
+        addContents: (subgraph) => {
+          const group = new LGraphGroup('inner group')
+          subgraph.add(group)
+          group.pos = [0, 0]
+          group.size = [400, 200]
+          const inner = createTestNode(subgraph, [], [], 'inner')
+          inner.pos = [50, 80]
+          inner.size = [100, 60]
+        },
+        neighbourPos: [100, -60],
+        expected: [50, 130]
+      },
+      {
+        name: 'the hidden body of a collapsed node',
+        addContents: (subgraph) => {
+          const inner = createTestNode(subgraph, [], [], 'inner')
+          inner.pos = [0, 0]
+          inner.size = [400, 400]
+          inner.flags.collapsed = true
+        },
+        neighbourPos: [100, 200],
+        expected: [0, -50]
+      }
+    ])(
+      'keeps contents centred when only $name reaches a neighbour',
+      ({ addContents, neighbourPos, expected }) => {
+        const subgraph = createTestSubgraph()
+        addContents(subgraph)
+        const subgraphNode = createTestSubgraphNode(subgraph)
+        const graph = subgraph.rootGraph
+        graph.add(subgraphNode)
+        subgraphNode.pos = [100, 100]
+        subgraphNode.size = [200, 100]
+        const neighbour = createTestNode(graph)
+        neighbour.pos = neighbourPos
+        neighbour.size = [200, 100]
+
+        graph.unpackSubgraph(subgraphNode)
+
+        const unpacked = graph.nodes.find((node) => node.title === 'inner')
+        assert(unpacked)
+        expect([...unpacked.pos]).toEqual(expected)
+      }
+    )
+
+    it.for([
+      { nearby: 'inputNode', far: 'outputNode' },
+      { nearby: 'outputNode', far: 'inputNode' }
+    ] as const)(
+      'moves contents unpacked inside a subgraph clear of its $nearby',
+      ({ nearby, far }) => {
+        const outer = createTestSubgraph()
+        outer[nearby].pos = [0, 100]
+        outer[nearby].size = [150, 120]
+        outer[far].pos = [5000, 100]
+        const definition = createTestSubgraph({ rootGraph: outer.rootGraph })
+        const inner = createTestNode(definition, [], [], 'inner')
+        inner.pos = [0, 0]
+        inner.size = [400, 200]
+        const subgraphNode = createTestSubgraphNode(definition, {
+          parentGraph: outer
+        })
+        outer.add(subgraphNode)
+        subgraphNode.pos = [200, 110]
+        subgraphNode.size = [150, 100]
+
+        outer.unpackSubgraph(subgraphNode)
+
+        const unpacked = outer.nodes.find((node) => node.title === 'inner')
+        assert(unpacked)
+        expect([...unpacked.pos]).toEqual([190, 60])
+      }
+    )
+
+    it.for<{
+      name: string
+      beforeMount: (right: LGraphNode) => void
+      expected: number[][]
+    }>([
+      {
+        name: 'moves contents clear again once every node has mounted at its rendered size',
+        beforeMount: () => {},
+        expected: [
+          [0, -45],
+          [210, -45]
+        ]
+      },
+      {
+        name: 'leaves contents where they were moved to before they mounted',
+        beforeMount: (right) => {
+          right.pos = [600, 50]
+        },
+        expected: [
+          [0, 50],
+          [600, 50]
+        ]
+      }
+    ])('$name', ({ beforeMount, expected }) => {
+      const vueNodesMode = LiteGraph.vueNodesMode
+      LiteGraph.vueNodesMode = true
+      onTestFinished(() => {
+        LiteGraph.vueNodesMode = vueNodesMode
+      })
+      const subgraph = createTestSubgraph()
+      const left = createTestNode(subgraph, [], [], 'left')
+      left.pos = [0, 0]
+      left.size = [190, 200]
+      const right = createTestNode(subgraph, [], [], 'right')
+      right.pos = [210, 0]
+      right.size = [190, 200]
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+      subgraphNode.pos = [100, 100]
+      subgraphNode.size = [200, 100]
+      const below = createTestNode(graph)
+      below.pos = [210, 285]
+      below.size = [190, 100]
+
+      graph.unpackSubgraph(subgraphNode, { onceMounted: onceNodeSizesMounted })
+      const unpacked = ['left', 'right'].map((title) => {
+        const node = graph.nodes.find((candidate) => candidate.title === title)
+        assert(node)
+        return node
+      })
+      beforeMount(unpacked[1])
+      bindMountedNodeSize(graph, unpacked[0].id, () => {}).report(
+        { width: 190, height: 200 },
+        false
+      )
+      bindMountedNodeSize(graph, unpacked[1].id, () => {}).report(
+        { width: 190, height: 260 },
+        false
+      )
+
+      expect(unpacked.map((node) => [...node.pos])).toEqual(expected)
+    })
+
     it('keeps a shared definition link registered while copying it to the parent', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
       graph.add(createTestSubgraphNode(subgraph))
 
@@ -186,13 +458,406 @@ describe('SubgraphConversion', () => {
       expect(graph.getNodeById(parentLink.origin_id)).toBeDefined()
       expect(graph.getNodeById(parentLink.target_id)).toBeDefined()
     })
+    it('reconnects by input name when earlier links shift dynamic slots', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+
+      const sources = [
+        createTestNode(graph, [], ['number']),
+        createTestNode(graph, [], ['number', 'number']),
+        createTestNode(graph, [], ['number', 'number', 'number'])
+      ]
+      const target = createTestNode(
+        graph,
+        ['number', 'number', 'number'],
+        [],
+        'dynamic target'
+      )
+      sources.forEach((source, index) => source.connect(index, target, index))
+
+      const { subgraph, node: subgraphNode } = graph.convertToSubgraph(
+        new Set<Positionable>([target, ...sources])
+      )
+      const innerTarget = subgraph.nodes.find(
+        (node) => node.title === 'dynamic target'
+      )
+      assert(innerTarget)
+      const targetPrototype = Object.getPrototypeOf(innerTarget) as LGraphNode
+      targetPrototype.onConnectionsChange = function (_type, slot, connected) {
+        if (
+          !connected ||
+          slot !== 0 ||
+          this.findInputSlot('inserted_dynamic_input') !== -1
+        )
+          return
+        this.addInput('inserted_dynamic_input', 'number')
+        const insertedInput = this.inputs.pop()
+        assert(insertedInput)
+        this.inputs.splice(1, 0, insertedInput)
+      }
+
+      graph.unpackSubgraph(subgraphNode)
+
+      const unpackedTarget = graph.nodes.find(
+        (node) => node.title === 'dynamic target'
+      )
+      assert(unpackedTarget)
+      expect(
+        ['input_0', 'input_1', 'input_2'].map(
+          (name) =>
+            unpackedTarget.getInputLink(unpackedTarget.findInputSlot(name))
+              ?.origin_slot
+        )
+      ).toEqual([0, 1, 2])
+      expect(
+        unpackedTarget.getInputLink(
+          unpackedTarget.findInputSlot('inserted_dynamic_input')
+        )
+      ).toBeNull()
+    })
+    it('preserves links when configure rebuilds equivalent input objects', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+
+      const source = createTestNode(graph, [], ['number'], 'source')
+      const target = createTestNode(graph, ['number'], [], 'rebuilding target')
+      source.connect(0, target, 0)
+      const { subgraph, node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([source, target])
+      )
+      const innerTarget = subgraph.nodes.find(
+        (node) => node.title === 'rebuilding target'
+      )
+      assert(innerTarget)
+      const targetPrototype = Object.getPrototypeOf(innerTarget) as LGraphNode
+      targetPrototype.onConfigure = function () {
+        this.inputs = this.inputs.map(({ name, type, boundingRect }) => ({
+          name,
+          type,
+          boundingRect
+        }))
+      }
+
+      graph.unpackSubgraph(wrapper)
+
+      const unpackedTarget = graph.nodes.find(
+        (node) => node.title === 'rebuilding target'
+      )
+      assert(unpackedTarget)
+      const link = unpackedTarget.getInputLink(0)
+      assert(link)
+      expect(graph.getNodeById(link.origin_id)?.title).toBe('source')
+    })
+    it('preserves links to duplicate-named subgraph inputs by ID', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const targetDefinition = graph.createSubgraph(
+        createTestSubgraphData({ name: 'duplicate target' })
+      )
+      targetDefinition.addInput('duplicate', 'number')
+      targetDefinition.addInput('duplicate', 'number')
+      const target = LiteGraph.createNode(targetDefinition.id)
+      assert(target?.isSubgraphNode())
+      graph.add(target)
+      const source0 = createTestNode(graph, [], ['number'], 'source 0')
+      const source1 = createTestNode(graph, [], ['number'], 'source 1')
+      source0.connect(0, target, 0)
+      source1.connect(0, target, 1)
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([source0, source1, target])
+      )
+
+      graph.unpackSubgraph(wrapper)
+
+      const unpackedTarget = graph.nodes.find(
+        (node) =>
+          node.isSubgraphNode() && node.subgraph.id === targetDefinition.id
+      )
+      assert(unpackedTarget)
+      const scope = graphScopeOf(graph)
+      const firstLink = useLinkStore().getInputSlotLink(
+        scope,
+        unpackedTarget.id,
+        0
+      )
+      const secondLink = useLinkStore().getInputSlotLink(
+        scope,
+        unpackedTarget.id,
+        1
+      )
+      assert(firstLink && secondLink)
+      expect(graph.getNodeById(firstLink.originNodeId)?.title).toBe('source 0')
+      expect(graph.getNodeById(secondLink.originNodeId)?.title).toBe('source 1')
+    })
+    it('uses subgraph input IDs when reconnecting replaces a target input', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const targetDefinition = graph.createSubgraph(
+        createTestSubgraphData({ name: 'rebuilding subgraph target' })
+      )
+      targetDefinition.addInput('duplicate', 'number')
+      targetDefinition.addInput('duplicate', 'number')
+      const target = LiteGraph.createNode(targetDefinition.id)
+      assert(target?.isSubgraphNode())
+      graph.add(target)
+      const source0 = createTestNode(graph, [], ['number'], 'source 0')
+      const source1 = createTestNode(graph, [], ['number'], 'source 1')
+      source0.connect(0, target, 0)
+      source1.connect(0, target, 1)
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([source0, source1, target])
+      )
+      const targetPrototype = Object.getPrototypeOf(target) as LGraphNode
+      targetPrototype.onConnectionsChange = function (
+        _type,
+        slot,
+        connected,
+        link
+      ) {
+        if (connected && link && slot === 0) {
+          this.inputs[1] = { ...this.inputs[1] }
+        }
+      }
+
+      graph.unpackSubgraph(wrapper)
+
+      const unpackedTarget = graph.nodes.find(
+        (node) =>
+          node.isSubgraphNode() && node.subgraph.id === targetDefinition.id
+      )
+      assert(unpackedTarget)
+      const scope = graphScopeOf(graph)
+      const firstLink = useLinkStore().getInputSlotLink(
+        scope,
+        unpackedTarget.id,
+        0
+      )
+      const secondLink = useLinkStore().getInputSlotLink(
+        scope,
+        unpackedTarget.id,
+        1
+      )
+      assert(firstLink && secondLink)
+      expect(graph.getNodeById(firstLink.originNodeId)?.title).toBe('source 0')
+      expect(graph.getNodeById(secondLink.originNodeId)?.title).toBe('source 1')
+    })
+    it('preserves duplicate-named links across dynamic input removals', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const target = createTestNode(graph, [], [], 'duplicate target')
+      for (let index = 0; index < 5; index++) {
+        target.addInput('duplicate', 'number')
+      }
+      const source0 = createTestNode(graph, [], ['number'], 'source 0')
+      const source2 = createTestNode(graph, [], ['number'], 'source 2')
+      const source4 = createTestNode(graph, [], ['number'], 'source 4')
+      source0.connect(0, target, 0)
+      source2.connect(0, target, 2)
+      source4.connect(0, target, 4)
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([source0, source2, source4, target])
+      )
+      const targetPrototype = Object.getPrototypeOf(target) as LGraphNode
+      targetPrototype.onConnectionsChange = function (
+        _type,
+        slot,
+        connected,
+        link
+      ) {
+        if (!connected || slot !== 0) return
+        if (!link && this.inputs.length === 5) {
+          this.removeInput(1)
+        }
+        if (link && this.inputs.length === 4) this.removeInput(2)
+      }
+
+      graph.unpackSubgraph(wrapper)
+
+      const unpackedTarget = graph.nodes.find(
+        (node) => node.title === 'duplicate target'
+      )
+      assert(unpackedTarget)
+      expect(
+        unpackedTarget.inputs.map((_, slot) => {
+          const link = unpackedTarget.getInputLink(slot)
+          return link ? graph.getNodeById(link.origin_id)?.title : undefined
+        })
+      ).toEqual(['source 0', 'source 2', 'source 4'])
+    })
+    it('does not serialize input tracking data on missing-node placeholders', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const missing = createTestNode(graph, ['missing'], [], 'missing target')
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([missing])
+      )
+      LiteGraph.unregisterNodeType(missing.type)
+
+      graph.unpackSubgraph(wrapper, { skipMissingNodes: true })
+
+      const placeholder = graph.nodes.find(
+        (node) => node.title === 'missing target'
+      )
+      assert(placeholder)
+      const markerKey = expect.stringMatching(/^__unpackInputSlot_/)
+      expect(Object.keys(placeholder.inputs[0])).not.toEqual(
+        expect.arrayContaining([markerKey])
+      )
+      expect(
+        Object.keys(placeholder.last_serialization?.inputs?.[0] ?? {})
+      ).not.toEqual(expect.arrayContaining([markerKey]))
+      expect(
+        Object.keys(placeholder.serialize().inputs?.[0] ?? {})
+      ).not.toEqual(expect.arrayContaining([markerKey]))
+    })
+    it('refuses to unpack an unavailable node type before mutation', () => {
+      const nodeType = 'test/unavailable-during-unpack'
+      class UnavailableNode extends LGraphNode {}
+      LiteGraph.registerNodeType(nodeType, UnavailableNode)
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const missing = LiteGraph.createNode(nodeType)
+      assert(missing)
+      graph.add(missing)
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([missing])
+      )
+      LiteGraph.unregisterNodeType(nodeType)
+
+      expectUnpackRejected(graph, wrapper)
+    })
+    it('reconnects nested subgraph inputs by name after dynamic slots shift', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const seed = createTestNode(graph)
+      const { subgraph: outer } = graph.convertToSubgraph(
+        new Set<Positionable>([seed])
+      )
+      for (const name of ['input_0', 'input_1', 'input_2']) {
+        outer.addInput(name, 'number')
+      }
+      const target = createTestNode(
+        outer,
+        ['number', 'number', 'number'],
+        [],
+        'nested dynamic target'
+      )
+      outer.inputNode.slots.forEach((input, index) =>
+        input.connect(target.inputs[index], target)
+      )
+
+      const { subgraph: nested, node: nestedNode } = outer.convertToSubgraph(
+        new Set<Positionable>([target])
+      )
+      const innerTarget = nested.nodes.find(
+        (node) => node.title === 'nested dynamic target'
+      )
+      assert(innerTarget)
+      const targetPrototype = Object.getPrototypeOf(innerTarget) as LGraphNode
+      targetPrototype.onConnectionsChange = function (_type, slot, connected) {
+        if (
+          !connected ||
+          slot !== 0 ||
+          this.findInputSlot('inserted_dynamic_input') !== -1
+        )
+          return
+        this.addInput('inserted_dynamic_input', 'number')
+        const insertedInput = this.inputs.pop()
+        assert(insertedInput)
+        this.inputs.splice(1, 0, insertedInput)
+      }
+
+      outer.unpackSubgraph(nestedNode)
+
+      const unpackedTarget = outer.nodes.find(
+        (node) => node.title === 'nested dynamic target'
+      )
+      assert(unpackedTarget)
+      expect(
+        ['input_0', 'input_1', 'input_2'].map(
+          (name) =>
+            unpackedTarget.getInputLink(unpackedTarget.findInputSlot(name))
+              ?.origin_slot
+        )
+      ).toEqual([0, 1, 2])
+      expect(
+        unpackedTarget.getInputLink(
+          unpackedTarget.findInputSlot('inserted_dynamic_input')
+        )
+      ).toBeNull()
+    })
+    it('reconnects each nested widget input to its own subgraph input after unpacking', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const seed = createTestNode(graph)
+      const { subgraph: outer } = graph.convertToSubgraph(
+        new Set<Positionable>([seed])
+      )
+      const plainTarget = createTestNode(outer, ['number'])
+      outer
+        .addInput('plain', 'number')
+        .connect(plainTarget.inputs[0], plainTarget)
+      const widgetNodes = ['first', 'second'].map((name) => {
+        const node = createTestWidgetNode(outer)
+        node.title = name
+        node.inputs[0].widget = { name: 'text_widget' }
+        outer.addInput(name, 'number').connect(node.inputs[0], node)
+        return node
+      })
+      const { node: nestedNode } = outer.convertToSubgraph(
+        new Set<Positionable>(widgetNodes)
+      )
+
+      outer.unpackSubgraph(nestedNode)
+
+      expect(
+        ['first', 'second'].map((title) => {
+          const node = outer.nodes.find((n) => n.title === title)
+          const link = node?.getInputLink(0)
+          return link && outer.inputs[link.origin_slot]?.name
+        })
+      ).toEqual(['first', 'second'])
+    })
+    it('preserves output-boundary targets when earlier links shift inputs', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const source0 = createTestNode(graph, [], ['number'], 'source 0')
+      const source1 = createTestNode(graph, [], ['number'], 'source 1')
+      const target = createTestNode(
+        graph,
+        ['number', 'number'],
+        [],
+        'external target'
+      )
+      source0.connect(0, target, 0)
+      source1.connect(0, target, 1)
+      const { node: wrapper } = graph.convertToSubgraph(
+        new Set<Positionable>([source0, source1])
+      )
+      target.onConnectionsChange = function (_type, slot, connected, link) {
+        if (!connected || !link || slot !== 0) return
+        this.addInput('inserted', 'number')
+        const inserted = this.inputs.pop()
+        assert(inserted)
+        this.inputs.splice(1, 0, inserted)
+      }
+
+      graph.unpackSubgraph(wrapper)
+
+      const firstLink = target.getInputLink(target.findInputSlot('input_0'))
+      const secondLink = target.getInputLink(target.findInputSlot('input_1'))
+      assert(firstLink && secondLink)
+      expect(graph.getNodeById(firstLink.origin_id)?.title).toBe('source 0')
+      expect(graph.getNodeById(secondLink.origin_id)?.title).toBe('source 1')
+      expect(target.getInputLink(target.findInputSlot('inserted'))).toBeNull()
+    })
     it('Should merge boundary links', () => {
       const subgraph = createTestSubgraph({
         inputs: [{ name: 'value', type: 'number' }],
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const innerNode1 = createTestNode(subgraph, [], ['number'])
@@ -215,7 +880,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number'])
@@ -238,6 +903,123 @@ describe('SubgraphConversion', () => {
       expect(graph.reroutes.size).toBe(2)
       expect(graph.groups.length).toBe(1)
     })
+    it('Should leave the graph untouched when a subgraph link is malformed', () => {
+      const subgraph = createTestSubgraph()
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+
+      const innerNode1 = createTestNode(subgraph, [], ['number'])
+      const innerNode2 = createTestNode(subgraph, ['number'], [])
+      const innerLink = innerNode1.connect(0, innerNode2, 0)
+      assert(innerLink)
+
+      innerLink.target_id = toNodeId(9999)
+      expectUnpackRejected(graph, subgraphNode)
+      expectUnresolvableLinkReported(subgraphNode, innerLink)
+    })
+    it('Should leave the graph untouched when a subgraph link has an invalid origin slot', () => {
+      const subgraph = createTestSubgraph()
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+
+      const innerNode1 = createTestNode(subgraph, [], ['number'])
+      const innerNode2 = createTestNode(subgraph, ['number'], [])
+      const innerLink = innerNode1.connect(0, innerNode2, 0)
+      assert(innerLink)
+
+      innerLink.origin_slot = 9999
+      expectUnpackRejected(graph, subgraphNode)
+      expectUnresolvableLinkReported(subgraphNode, innerLink)
+    })
+    it.for([9999, 0.5])(
+      'Should leave the graph untouched when a subgraph link has invalid target slot %s',
+      (invalidSlot) => {
+        const subgraph = createTestSubgraph()
+        const subgraphNode = createTestSubgraphNode(subgraph)
+        const graph = subgraph.rootGraph
+        graph.add(subgraphNode)
+
+        const innerNode1 = createTestNode(subgraph, [], ['number'])
+        const innerNode2 = createTestNode(subgraph, ['number'], [])
+        const innerLink = innerNode1.connect(0, innerNode2, 0)
+        assert(innerLink)
+
+        innerLink.target_slot = invalidSlot
+        expectUnpackRejected(graph, subgraphNode)
+        expectUnresolvableLinkReported(subgraphNode, innerLink)
+      }
+    )
+    it.for([9999, 0.5])(
+      'Should leave the graph untouched when a subgraph input link has invalid boundary slot %s',
+      (invalidSlot) => {
+        const subgraph = createTestSubgraph({
+          inputs: [{ name: 'value', type: 'number' }]
+        })
+        const subgraphNode = createTestSubgraphNode(subgraph)
+        const graph = subgraph.rootGraph
+        graph.add(subgraphNode)
+
+        const innerNode = createTestNode(subgraph, ['number'])
+        const innerLink = subgraph.inputNode.slots[0].connect(
+          innerNode.inputs[0],
+          innerNode
+        )
+        assert(innerLink)
+        innerLink.origin_slot = invalidSlot
+        expectUnpackRejected(graph, subgraphNode)
+        expectUnresolvableLinkReported(subgraphNode, innerLink)
+      }
+    )
+    it.for([9999, 0.5])(
+      'Should leave the graph untouched when a subgraph output link has invalid boundary slot %s',
+      (invalidSlot) => {
+        const subgraph = createTestSubgraph({
+          outputs: [{ name: 'value', type: 'number' }]
+        })
+        const subgraphNode = createTestSubgraphNode(subgraph)
+        const graph = subgraph.rootGraph
+        graph.add(subgraphNode)
+
+        const innerNode = createTestNode(subgraph, [], ['number'])
+        const innerLink = subgraph.outputNode.slots[0].connect(
+          innerNode.outputs[0],
+          innerNode
+        )
+        assert(innerLink)
+        innerLink.target_slot = invalidSlot
+        expectUnpackRejected(graph, subgraphNode)
+        expectUnresolvableLinkReported(subgraphNode, innerLink)
+      }
+    )
+    it('Should report success when unpacking an intact subgraph', () => {
+      const subgraph = createTestSubgraph()
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      const graph = subgraph.rootGraph
+      graph.add(subgraphNode)
+
+      const innerNode1 = createTestNode(subgraph, [], ['number'], 'source')
+      const innerNode2 = createTestNode(subgraph, ['number'], [], 'target')
+      assert(innerNode1.connect(0, innerNode2, 0))
+
+      expect(graph.unpackSubgraph(subgraphNode)).toBe(true)
+      expect(graph.getNodeById(subgraphNode.id)).toBeNull()
+      expect(graph.nodes.map((node) => node.title)).toEqual([
+        'source',
+        'target'
+      ])
+      expect(
+        [...graph.links.values()].map((link) => ({
+          origin: graph.getNodeById(link.origin_id)?.title,
+          originSlot: link.origin_slot,
+          target: graph.getNodeById(link.target_id)?.title,
+          targetSlot: link.target_slot
+        }))
+      ).toEqual([
+        { origin: 'source', originSlot: 0, target: 'target', targetSlot: 0 }
+      ])
+    })
     it('Should map reroutes onto split outputs', () => {
       const subgraph = createTestSubgraph({
         outputs: [
@@ -246,7 +1028,7 @@ describe('SubgraphConversion', () => {
         ]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number', 'number'])
@@ -288,7 +1070,7 @@ describe('SubgraphConversion', () => {
         ]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner1 = createTestNode(subgraph, ['number', 'number'])
@@ -332,7 +1114,7 @@ describe('SubgraphConversion', () => {
           inputs: [{ name: 'value', type: 'number' }]
         })
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         for (let i = 0; i < interiorNodeCount; i++) {
@@ -357,22 +1139,32 @@ describe('SubgraphConversion', () => {
 
       it('Should not report a missing link for a promoted widget input', () => {
         const { graph, subgraphNode } = createPromotedWidgetSubgraph()
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
         graph.unpackSubgraph(subgraphNode)
 
-        expect(errorSpy).not.toHaveBeenCalled()
+        expect(mockReportError).not.toHaveBeenCalled()
       })
 
       it('Should report a missing host input and continue unpacking', () => {
         const { graph, subgraphNode } = createPromotedWidgetSubgraph()
+        const [link] = subgraphNode.subgraph.links.values()
+        assert(link)
         subgraphNode.removeInput(0)
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
         graph.unpackSubgraph(subgraphNode)
 
-        expect(errorSpy).toHaveBeenCalledWith(
-          'Missing host input when unpacking subgraph'
+        expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            message: 'Missing host input when unpacking subgraph'
+          }),
+          {
+            surface: 'graph',
+            errorType: 'subgraph_unpack_missing_host_input',
+            context: {
+              linkId: link.id,
+              subgraphNodeId: subgraphNode.id
+            }
+          }
         )
         expect(graph.nodes.length).toBe(1)
       })
@@ -384,8 +1176,9 @@ describe('SubgraphConversion', () => {
             { name: 'second', type: 'number' }
           ]
         })
+        const slots = [...subgraph.inputNode.slots]
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         for (let slot = 0; slot < 2; slot++) {
@@ -394,18 +1187,17 @@ describe('SubgraphConversion', () => {
           const widget = inner.getWidgetFromSlot(inner.inputs[0])
           assert(widget)
           widget.value = `interior ${slot}`
-          subgraph.inputNode.slots[slot].connect(inner.inputs[0], inner)
+          slots[slot].connect(inner.inputs[0], inner)
         }
 
         const secondWidgetId = subgraphNode.inputs[1].widgetId
         assert(secondWidgetId)
         useWidgetValueStore().setValue(secondWidgetId, 'second host')
         subgraphNode.removeInput(0)
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
         graph.unpackSubgraph(subgraphNode)
 
-        expect(errorSpy).toHaveBeenCalledTimes(1)
+        expect(mockReportError).toHaveBeenCalledTimes(1)
         expect(readUnpackedWidgetValues(graph)).toEqual([
           'interior 0',
           'second host'
@@ -450,16 +1242,15 @@ describe('SubgraphConversion', () => {
           inputs: [{ name: 'value', type: 'number' }]
         })
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         const inner = createTestNode(subgraph, ['number'])
         subgraph.inputNode.slots[0].connect(inner.inputs[0], inner)
-        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
         graph.unpackSubgraph(subgraphNode)
 
-        expect(errorSpy).not.toHaveBeenCalled()
+        expect(mockReportError).not.toHaveBeenCalled()
         expect(graph.nodes.length).toBe(1)
       })
     })
@@ -469,7 +1260,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number'])
@@ -501,7 +1292,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number'])

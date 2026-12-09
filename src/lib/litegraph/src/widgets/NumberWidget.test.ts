@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@/lib/litegraph/src/types/serialisation'
-import type { TWidgetValue } from '@/lib/litegraph/src/types/widgets'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
 
 function createWidget(): { node: LGraphNode; widget: NumberWidget } {
@@ -56,6 +56,17 @@ describe('NumberWidget', () => {
 
       expect(widget._displayValue).toBe('1.000')
       expect(widget.value).toBe(1)
+    })
+
+    it('hides trailing zeros when the trim setting is on', () => {
+      LiteGraph.trimNumericTrailingZeros = true
+      onTestFinished(() => {
+        LiteGraph.trimNumericTrailingZeros = false
+      })
+      const { widget } = createWidget()
+      widget.value = 1.5
+
+      expect(widget._displayValue).toBe('1.5')
     })
   })
 })

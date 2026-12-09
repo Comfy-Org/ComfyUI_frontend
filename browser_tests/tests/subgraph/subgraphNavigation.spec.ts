@@ -1,8 +1,15 @@
-import { expect } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
 
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import {
+  nestedSubgraphTopologies,
+  outerSubgraphBreadcrumbId
+} from '@e2e/fixtures/data/subgraphTopologies'
+import { subgraphBreadcrumbFixture } from '@e2e/fixtures/helpers/SubgraphBreadcrumbHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
+const test = mergeTests(comfyPageFixture, subgraphBreadcrumbFixture)
 
 const UPDATED_SUBGRAPH_TITLE = 'Updated Subgraph Title'
 
@@ -77,8 +84,7 @@ test.describe('Subgraph Navigation', { tag: ['@slow', '@subgraph'] }, () => {
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
-      const breadcrumb = comfyPage.page.getByTestId(TestIds.breadcrumb.subgraph)
-      const backButton = breadcrumb.locator('.back-button')
+      const backButton = comfyPage.page.getByTestId(TestIds.breadcrumb.back)
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
       await subgraphNode.navigateIntoSubgraph()
       await comfyPage.nextFrame()
@@ -126,9 +132,7 @@ test.describe('Subgraph Navigation', { tag: ['@slow', '@subgraph'] }, () => {
         }
       ])
 
-      await comfyPage.page.reload()
-      // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
-      await comfyPage.setup()
+      await comfyPage.workflow.reloadAndWaitForApp()
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('2')
@@ -203,56 +207,56 @@ test.describe('Subgraph Navigation', { tag: ['@slow', '@subgraph'] }, () => {
         .toBe(true)
     })
 
-    test('first visit fits viewport to subgraph nodes (Vue)', async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
-      await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
-      )
-      await comfyPage.vueNodes.waitForNodes()
-
-      await comfyPage.vueNodes.enterSubgraph('11')
-
-      await expect
-        .poll(() => comfyPage.page.evaluate(hasVisibleNodeInViewport))
-        .toBe(true)
-    })
-
-    test('viewport is restored when returning to root (Vue)', async ({
-      comfyPage
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', true)
-      await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
-      )
-      await comfyPage.vueNodes.waitForNodes()
-
-      const rootViewport = await comfyPage.page.evaluate(() => {
-        const ds = window.app!.canvas.ds
-        return { scale: ds.scale, offset: [...ds.offset] }
-      })
-
-      await comfyPage.vueNodes.enterSubgraph('11')
-      await comfyPage.nextFrame()
-
-      await comfyPage.subgraph.exitViaBreadcrumb()
-
-      await expect
-        .poll(() =>
-          comfyPage.page.evaluate(() => {
-            const ds = window.app!.canvas.ds
-            return { scale: ds.scale, offset: [...ds.offset] }
-          })
+    test(
+      'first visit fits viewport to subgraph nodes (Vue)',
+      { tag: '@vue-nodes' },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'subgraphs/subgraph-with-promoted-text-widget'
         )
-        .toEqual({
-          scale: expect.closeTo(rootViewport.scale, 2),
-          offset: [
-            expect.closeTo(rootViewport.offset[0], 0),
-            expect.closeTo(rootViewport.offset[1], 0)
-          ]
+
+        await comfyPage.vueNodes.enterSubgraph('11')
+
+        await expect
+          .poll(() => comfyPage.page.evaluate(hasVisibleNodeInViewport))
+          .toBe(true)
+      }
+    )
+
+    test(
+      'viewport is restored when returning to root (Vue)',
+      { tag: '@vue-nodes' },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'subgraphs/subgraph-with-promoted-text-widget'
+        )
+
+        const rootViewport = await comfyPage.page.evaluate(() => {
+          const ds = window.app!.canvas.ds
+          return { scale: ds.scale, offset: [...ds.offset] }
         })
-    })
+
+        await comfyPage.vueNodes.enterSubgraph('11')
+        await comfyPage.nextFrame()
+
+        await comfyPage.subgraph.exitViaBreadcrumb()
+
+        await expect
+          .poll(() =>
+            comfyPage.page.evaluate(() => {
+              const ds = window.app!.canvas.ds
+              return { scale: ds.scale, offset: [...ds.offset] }
+            })
+          )
+          .toEqual({
+            scale: expect.closeTo(rootViewport.scale, 2),
+            offset: [
+              expect.closeTo(rootViewport.offset[0], 0),
+              expect.closeTo(rootViewport.offset[1], 0)
+            ]
+          })
+      }
+    )
   })
 
   test.describe('Subgraph progress clear on navigation', () => {
@@ -335,4 +339,53 @@ test.describe('Subgraph Navigation', { tag: ['@slow', '@subgraph'] }, () => {
         .toEqual({ exists: true, progress: undefined })
     })
   })
+
+  for (const renderer of [
+    { name: 'LiteGraph', tag: '@ui' },
+    { name: 'Vue', tag: ['@ui', '@vue-nodes'] }
+  ]) {
+    test.describe(`${renderer.name} renderer`, { tag: renderer.tag }, () => {
+      test('nested controls and breadcrumbs preserve exact topology', async ({
+        comfyPage,
+        subgraphBreadcrumb
+      }) => {
+        await comfyPage.workflow.loadWorkflow('subgraphs/nested-subgraph')
+        await comfyPage.subgraph.expectActiveTopology(
+          nestedSubgraphTopologies.root
+        )
+
+        const outer = await comfyPage.nodeOps.getNodeRefById('10')
+
+        await test.step('Open the outer subgraph', async () => {
+          await comfyPage.subgraph.enterSubgraph(outer)
+          await comfyPage.subgraph.expectActiveTopology(
+            nestedSubgraphTopologies.outer
+          )
+        })
+
+        const inner = await comfyPage.nodeOps.getNodeRefById('11')
+
+        await test.step('Open the inner subgraph', async () => {
+          await comfyPage.subgraph.enterSubgraph(inner)
+          await comfyPage.subgraph.expectActiveTopology(
+            nestedSubgraphTopologies.inner
+          )
+        })
+
+        await test.step('Return to the outer subgraph', async () => {
+          await subgraphBreadcrumb.clickItem(outerSubgraphBreadcrumbId)
+          await comfyPage.subgraph.expectActiveTopology(
+            nestedSubgraphTopologies.outer
+          )
+        })
+
+        await test.step('Return to the root graph', async () => {
+          await subgraphBreadcrumb.clickItem('root')
+          await comfyPage.subgraph.expectActiveTopology(
+            nestedSubgraphTopologies.root
+          )
+        })
+      })
+    })
+  }
 })

@@ -1,151 +1,137 @@
-import { describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it, vi } from 'vitest'
 
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
+import { t } from '@/i18n'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
-import type Load3d from './Load3d'
-import { createExportMenuItems } from './exportMenuHelper'
+import {
+  createExportMenuItems,
+  createNodeExportMenuItems
+} from './exportMenuHelper'
 
-const { contextMenuMock } = vi.hoisted(() => ({
-  contextMenuMock: vi.fn()
-}))
-
-vi.mock('@/i18n', () => ({
-  t: (key: string, vars?: Record<string, unknown>) =>
-    vars ? `${key}:${JSON.stringify(vars)}` : key
-}))
-
-vi.mock(import('@/lib/litegraph/src/litegraph'), async (importOriginal) => {
-  const actual = await importOriginal()
-  class MockContextMenu {
-    constructor(...args: unknown[]) {
-      contextMenuMock(...args)
-    }
-  }
-  // Replace ContextMenu in-place on the real LiteGraph singleton so consumers
-  // that import other members keep getting the real implementations.
-  ;(actual.LiteGraph as unknown as { ContextMenu: unknown }).ContextMenu =
-    MockContextMenu
-  return actual
-})
+vi.mock(import('@/i18n'))
 
 function makeLoad3d(
-  exportImpl: (format: string) => Promise<void> = vi
-    .fn()
-    .mockResolvedValue(undefined)
+  exportModel: Load3d['exportModel'] = vi.fn().mockResolvedValue(undefined)
 ): Load3d {
-  return { exportModel: exportImpl } as unknown as Load3d
+  return fromPartial<Load3d>({ exportModel, isSplatModel: () => false })
+}
+
+function exportChildren(items: (IContextMenuValue | null)[]) {
+  const save = items.find((item) => item?.content === 'Save')
+  assert.exists(save?.submenu)
+  return save.submenu.options.filter(
+    (item): item is IContextMenuValue =>
+      item !== null && typeof item !== 'string'
+  )
 }
 
 describe('createExportMenuItems', () => {
-  it('returns a separator followed by a Save submenu', () => {
-    const items = createExportMenuItems(makeLoad3d())
+  it('declares all export formats without starting an export', () => {
+    const exportModel = vi.fn().mockResolvedValue(undefined)
+    const items = createExportMenuItems(makeLoad3d(exportModel))
 
-    expect(items).toHaveLength(2)
     expect(items[0]).toBeNull()
-    expect(items[1]).toMatchObject({
-      content: 'Save',
-      has_submenu: true
-    })
-  })
-
-  it('opens a submenu with GLB, OBJ, STL when the Save item is invoked', () => {
-    const items = createExportMenuItems(makeLoad3d())
-    const saveItem = items[1]!
-
-    ;(saveItem.callback as (...args: unknown[]) => void)(
-      undefined,
-      {},
-      undefined,
-      undefined
-    )
-
-    expect(contextMenuMock).toHaveBeenCalledOnce()
-    const submenuOptions = contextMenuMock.mock.calls[0][0]
-    expect(submenuOptions.map((o: { content: string }) => o.content)).toEqual([
+    expect(items).toHaveLength(2)
+    expect(items[1]).toMatchObject({ content: 'Save', has_submenu: true })
+    expect(items[1]?.callback).toBeUndefined()
+    expect(exportChildren(items).map((item) => item.content)).toEqual([
       'GLB',
       'OBJ',
       'STL',
       'FBX'
     ])
+    expect(exportModel).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
   })
 
-  it('forwards the parent menu and event when opening the submenu', () => {
-    const items = createExportMenuItems(makeLoad3d())
-    const event = { x: 100 } as unknown as MouseEvent
-    const parentMenu = { id: 'prev' }
-
-    ;(items[1]!.callback as (...args: unknown[]) => void)(
-      undefined,
-      {},
-      event,
-      parentMenu
-    )
-
-    expect(contextMenuMock).toHaveBeenCalledWith(
-      expect.any(Array),
-      expect.objectContaining({ event, parentMenu })
-    )
-  })
-
-  it.for<[label: string, value: string]>([
+  it.for([
     ['GLB', 'glb'],
     ['OBJ', 'obj'],
-    ['STL', 'stl']
+    ['STL', 'stl'],
+    ['FBX', 'fbx']
   ])(
-    'invokes load3d.exportModel(%s) and shows a success toast when the %s submenu item is clicked',
+    'exports %s only when selected and reports completion',
     async ([label, value]) => {
-      const exportModel = vi.fn().mockResolvedValue(undefined)
+      let completeExport: (() => void) | undefined
+      const completion = new Promise<void>((resolve) => {
+        completeExport = resolve
+      })
+      const exportModel = vi.fn(() => completion)
       const items = createExportMenuItems(makeLoad3d(exportModel))
-      ;(items[1]!.callback as (...args: unknown[]) => void)(
-        undefined,
-        {},
-        undefined,
-        undefined
-      )
-      const submenuOptions = contextMenuMock.mock.calls[0][0]
-      const item = submenuOptions.find(
-        (o: { content: string }) => o.content === label
-      )
+      const item = exportChildren(items).find((item) => item.content === label)
+      assert.exists(item?.callback)
 
-      item.callback()
-      await vi.waitFor(() => expect(exportModel).toHaveBeenCalledWith(value))
+      void item.callback.call(document.createElement('div'))
+
+      expect(exportModel).toHaveBeenCalledExactlyOnceWith(value)
+      expect(useToast().toasts).toEqual([])
+      assert.exists(completeExport)
+      completeExport()
       await vi.waitFor(() =>
-        expect(useToastStore().add).toHaveBeenCalledWith(
+        expect(useToast().toasts).toEqual([
           expect.objectContaining({
-            severity: 'success',
-            summary: `toastMessages.exportSuccess:${JSON.stringify({ format: label })}`
+            kind: 'success',
+            title: 'toastMessages.exportSuccess'
           })
-        )
+        ])
       )
-      expect(useToastStore().addAlert).not.toHaveBeenCalled()
+      expect(t).toHaveBeenCalledWith('toastMessages.exportSuccess', {
+        format: label
+      })
     }
   )
 
-  it('shows an alert toast and logs when exportModel rejects', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const exportModel = vi.fn().mockRejectedValue(new Error('boom'))
+  it('shows a warning toast and logs when exportModel rejects', async () => {
+    const error = new Error('boom')
+    const exportModel = vi.fn().mockRejectedValue(error)
     const items = createExportMenuItems(makeLoad3d(exportModel))
-    ;(items[1]!.callback as (...args: unknown[]) => void)(
-      undefined,
-      {},
-      undefined,
-      undefined
-    )
-    const glb = contextMenuMock.mock.calls[0][0].find(
-      (o: { content: string }) => o.content === 'GLB'
-    )
+    const glb = exportChildren(items).find((item) => item.content === 'GLB')
+    assert.exists(glb?.callback)
 
-    glb.callback()
+    void glb.callback.call(document.createElement('div'))
 
     await vi.waitFor(() =>
-      expect(useToastStore().addAlert).toHaveBeenCalledWith(
-        `toastMessages.failedToExportModel:${JSON.stringify({ format: 'GLB' })}`
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: 'toastMessages.failedToExportModel'
+        })
+      ])
+    )
+    expect(t).toHaveBeenCalledWith('toastMessages.failedToExportModel', {
+      format: 'GLB'
+    })
+    expect(console.error).toHaveBeenCalledWith('Export failed:', error)
+  })
+})
+
+describe('createNodeExportMenuItems', () => {
+  it('omits exports when no viewer is available', () => {
+    vi.spyOn(useLoad3dService(), 'getLoad3d').mockReturnValue(null)
+
+    expect(createNodeExportMenuItems(new LGraphNode('Load3D'))).toEqual([])
+  })
+
+  it('omits exports for splat models', () => {
+    const load3d = makeLoad3d()
+    vi.spyOn(load3d, 'isSplatModel').mockReturnValue(true)
+    vi.spyOn(useLoad3dService(), 'getLoad3d').mockReturnValue(load3d)
+
+    expect(createNodeExportMenuItems(new LGraphNode('Load3D'))).toEqual([])
+  })
+
+  it('declares exports for an available non-splat viewer', () => {
+    vi.spyOn(useLoad3dService(), 'getLoad3d').mockReturnValue(makeLoad3d())
+
+    expect(
+      exportChildren(createNodeExportMenuItems(new LGraphNode('Load3D'))).map(
+        (item) => item.content
       )
-    )
-    expect(consoleError).toHaveBeenCalledWith(
-      'Export failed:',
-      expect.any(Error)
-    )
-    expect(useToastStore().add).not.toHaveBeenCalled()
+    ).toEqual(['GLB', 'OBJ', 'STL', 'FBX'])
   })
 })
