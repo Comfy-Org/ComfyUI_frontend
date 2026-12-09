@@ -706,6 +706,32 @@ describe('agentRestClient route + method', () => {
       await expect(listing).resolves.toMatchObject({ complete: true })
     })
 
+    it('never requests a queued page a long page skipped past', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(2, offsetPage(2, ['wf-2', 'wf-3'], true, 13))
+      await pages.answer(
+        3,
+        offsetPage(
+          3,
+          [3, 4, 5, 6].map((i) => `wf-${i}`),
+          true,
+          13
+        )
+      )
+
+      await vi.waitFor(() =>
+        expect(pages.requested()).toContain('/workflows?limit=100&offset=7')
+      )
+      expect(pages.requested()).not.toContain('/workflows?limit=100&offset=5')
+      for (const offset of [6, 8, 10])
+        await pages.answer(offset, pageAt(offset, 13))
+
+      await expect(listing).resolves.toMatchObject({ complete: true })
+    })
+
     it('aborts the pages read ahead when the walk stops early', async () => {
       const pages = holdPages()
       const listing = makeClient().listCloudWorkflows()

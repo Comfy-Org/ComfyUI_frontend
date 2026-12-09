@@ -860,6 +860,7 @@ function createOffsetReadAhead<Result>(
       const next = offsetOf(nextQuery)
       if (requested.has(nextQuery)) {
         abortUnless((query) => offsetOf(query) >= next)
+        upcoming = upcoming.filter((query) => offsetOf(query) >= next)
         return
       }
       const stride = pageLength - 1
