@@ -13,6 +13,12 @@ import type {
 interface GraphMenuHooks {
   canvasMenuItems?(canvas: LGraphCanvas): IContextMenuValue[]
   nodeMenuItems?(node: LGraphNode): IContextMenuValue[]
+  /** Opens the node menu for a right-click on a node's body. */
+  openNodeMenu?(
+    canvas: LGraphCanvas,
+    node: LGraphNode,
+    event: CanvasPointerEvent
+  ): void
   openContextMenu?(
     canvas: LGraphCanvas,
     node: LGraphNode | undefined,

@@ -27,9 +27,14 @@ Litegraph builds the canvas, reroute, link, and link stack items as before and
 hands them to `graphMenuHooks.showMenu`. When the app has set the hook, the app
 prepares and translates the items, projects them with `projectLegacyMenu`, and
 shows them in the same Vue menu as the node menu, in both renderers. Without the
-hook, litegraph opens the native menu. A right-click on a node the canvas
-draws opens the Vue node menu through the `openContextMenu` hook, so the node
-menu is the same in both renderers. Slot menus keep their native path.
+hook, litegraph opens the native menu.
+
+A right-click on the body of a node the canvas draws calls the `openNodeMenu`
+hook, which opens the Vue node menu, so the node menu is the same in both
+renderers. Litegraph has no native node menu left: `getNodeMenuOptions` returns
+the node's own `getMenuOptions`, or the app's items, behind the node's
+`getExtraMenuOptions` and the app's hook items, and the static callbacks that
+only its built-in items used are gone. Slot menus keep their native path.
 
 Add Node is declarative. Litegraph's `createAddNodeMenuItem` returns one item
 whose submenu lists node categories, built by the generic `buildCategoryMenu` in
@@ -73,7 +78,14 @@ design-system look.
 
 Extensions that select `.litecontextmenu` or `.litemenu-entry`, wrap
 `LiteGraph.ContextMenu`, or read the `title`, `className`, or `scale` options
-no longer see the canvas, node, and link menus. HTML item labels render as text.
+no longer see the canvas, node, and link menus. The removed `LGraphCanvas` statics are
+`onShowMenuNodeProperties`, `onMenuResizeNode`, `onMenuNodeCollapse`,
+`onMenuToggleAdvanced`, `onMenuNodeMode`, `onMenuNodeShapes`, `onMenuNodeClone`,
+`onNodeAlign`, `createDistributeMenu`, and `showMenuNodeOptionalOutputs`, with
+the node panel (`showShowNodePanel`, `showEditPropertyValue`, `createPanel`,
+`closePanels`). An extension that replaced one of them to restyle the native
+submenu, as ComfyUI-Easy-Use does, sets a property nothing calls; the menu
+already ignored those replacements with Vue nodes. HTML item labels render as text.
 Callbacks that call `getFirstEvent()` or `close()` on the parent menu receive
 none. Extensions that find Add Node by its `onMenuAdd` callback no longer find
 it; they match its `content` instead, and the item keeps any `disabled` flag

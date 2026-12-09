@@ -19,14 +19,15 @@ function groupUnderBareCursor(canvas: LGraphCanvas, x: number, y: number) {
   return reroute || link || stack ? undefined : group
 }
 
-function openNodeMenu(node: LGraphNode, event: CanvasPointerEvent): boolean {
-  const { canvasX, canvasY } = event
-  if (node.getSlotInPosition(canvasX, canvasY)) return false
+function openNodeMenu(
+  _canvas: LGraphCanvas,
+  node: LGraphNode,
+  event: CanvasPointerEvent
+) {
   showNodeOptions(event, {
     nodeId: node.id,
-    widgetName: node.getWidgetOnPos(canvasX, canvasY, true)?.name
+    widgetName: node.getWidgetOnPos(event.canvasX, event.canvasY, true)?.name
   })
-  return true
 }
 
 function openGroupMenu(canvas: LGraphCanvas, event: CanvasPointerEvent) {
@@ -59,10 +60,11 @@ function openContextMenu(
   node: LGraphNode | undefined,
   event: CanvasPointerEvent
 ): boolean {
-  return node ? openNodeMenu(node, event) : openGroupMenu(canvas, event)
+  return !node && openGroupMenu(canvas, event)
 }
 
-/** Opens canvas-drawn node right-clicks, and Nodes 2.0 group right-clicks, in the Vue node menu; slots and everything else stay on litegraph. */
+/** Opens right-clicks on canvas-drawn nodes, and on groups in Nodes 2.0 mode, in the Vue node menu. */
 export function useCanvasContextMenus() {
+  graphMenuHooks.openNodeMenu = openNodeMenu
   graphMenuHooks.openContextMenu = openContextMenu
 }
