@@ -383,8 +383,6 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
    * @returns The index of the input slot on this node, otherwise `-1`.
    */
   private _getBypassSlotIndex(slot: number, type: ISlotType) {
-    // Autogrow group entries are placeholders for their child inputs, not
-    // values; leave them out so they do not shift slot alignment.
     const autogrowGroups = this.node.comfyDynamic?.autogrow
     const candidates = this.inputs
       .map((input, index) => ({ input, index }))

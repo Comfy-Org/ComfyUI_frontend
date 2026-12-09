@@ -504,7 +504,6 @@ describe('Bypass node output resolution', () => {
       upstreamNode.addOutput('STRING', 'STRING')
       graph.add(upstreamNode)
 
-      // Mirrors StringFormat: the autogrow group entry precedes its children.
       const bypassedNode = new LGraphNode('StringFormat')
       bypassedNode.addInput('values', 'COMFY_AUTOGROW_V3')
       bypassedNode.addInput('values.a', '*')
