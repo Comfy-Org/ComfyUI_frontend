@@ -352,9 +352,8 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
         )
         await expect(blueprintsChip).toBeVisible()
         await blueprintsChip.click()
+        await searchBoxV2.input.fill(blueprintName)
 
-        // Blueprints persist across tests on the same worker; filter by the
-        // unique name we just published rather than asserting the full list.
         await expect(
           searchBoxV2.results.filter({ hasText: blueprintName })
         ).toHaveCount(1)

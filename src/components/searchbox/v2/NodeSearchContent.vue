@@ -179,7 +179,10 @@ import {
 import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
-const RESULT_ROW_HEIGHT_PX = 56
+const RESULT_ROW_HEIGHT_REM = 3.5
+const resultRowHeightPx =
+  RESULT_ROW_HEIGHT_REM *
+  parseFloat(getComputedStyle(document.documentElement).fontSize)
 
 const sourceCategoryFilters: Record<string, (n: ComfyNodeDefImpl) => boolean> =
   {
@@ -397,7 +400,7 @@ const virtualizer = useVirtualizer({
     const index = selectedIndex.value
     return (range: Range) => rangeIncludingIndex(range, index)
   },
-  estimateSize: () => RESULT_ROW_HEIGHT_PX,
+  estimateSize: () => resultRowHeightPx,
   getScrollElement: () => resultsViewportRef.value,
   overscan: 5
 })
@@ -438,11 +441,15 @@ watch([selectedCategory, searchQuery, rootFilter, () => filters.length], () => {
 })
 
 function onPointerMove(event: PointerEvent) {
-  const item = (event.target as HTMLElement).closest('[role=option]')
+  const item = (event.target as HTMLElement).closest<HTMLElement>(
+    '[role=option]'
+  )
   if (!item) return
   const index = Number(item.id.replace('result-item-', ''))
-  if (!isNaN(index) && index !== selectedIndex.value)
-    selectedIndex.value = index
+  if (isNaN(index) || index === selectedIndex.value) return
+  selectedIndex.value = index
+  if (resultsViewportRef.value?.contains(document.activeElement))
+    item.focus({ preventScroll: true })
 }
 
 async function navigateResults(direction: number, focusItem = false) {
