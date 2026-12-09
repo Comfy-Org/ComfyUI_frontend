@@ -3,7 +3,12 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
+import {
+  formatNumericWidgetValue,
+  precisionOption
+} from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   useWidgetBorderStyle,
@@ -32,40 +37,32 @@ const { widgetId, displayLabel, rootClass } = defineProps<{
 const options = computed(() => widgetOptions(widgetId))
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 
-function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
-  return new Intl.NumberFormat(locale.value, options).format(value)
-}
-
-const decimalSeparator = computed(() =>
-  formatNumber(1.1).replace(/\p{Number}/gu, '')
-)
-const groupSeparator = computed(() =>
-  formatNumber(11111).replace(/\p{Number}/gu, '')
-)
-function unformatValue(value: string) {
-  return value
-    .replaceAll(groupSeparator.value, '')
-    .replaceAll(decimalSeparator.value, '.')
-}
-
 const modelValue = defineModel<number>({ default: 0 })
 
 const displayValue = computed(() => {
   const value = modelValue.value
   if ((value as unknown) === '' || !isFinite(value)) return `${value}`
 
-  const options: Intl.NumberFormatOptions = {
-    useGrouping: useGrouping.value
-  }
-  if (precision.value !== undefined) {
-    options.minimumFractionDigits = precision.value
-    options.maximumFractionDigits = precision.value
-  }
-  return formatNumber(value, options)
+  return formatNumericWidgetValue(value, precision.value, {
+    locale: locale.value,
+    useGrouping: useGrouping.value,
+    trimZeros: trimZeros.value
+  })
 })
 
+const displayGroupSeparator = computed(
+  () =>
+    new Intl.NumberFormat(locale.value)
+      .formatToParts(1111111)
+      .find(({ type }) => type === 'group')?.value
+)
+
 function parseValue(raw: string): number | undefined {
-  return evaluateInput(unformatValue(raw))
+  const separator = displayGroupSeparator.value
+  const ungrouped =
+    useGrouping.value && separator ? raw.replaceAll(separator, '') : raw
+  if (ungrouped.trim() === '' && raw.trim() !== '') return undefined
+  return evaluateInput(ungrouped, [locale.value, ...navigator.languages])
 }
 
 interface NumericWidgetOptions {
@@ -85,10 +82,10 @@ const filteredProps = computed(() => {
 
 const disabled = computed(() => options.value.disabled ?? false)
 
-const precision = computed(() => {
-  const p = options.value.precision
-  return typeof p === 'number' && p >= 0 ? p : undefined
-})
+const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+)
 
 const step = useNumberStepCalculation(options, precision)
 

@@ -17,9 +17,9 @@ const flushPromises = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 const mockGet = vi.fn()
-const mockSet = vi.fn<ReturnType<typeof useSettingStore>['set']>(
-  async () => undefined
-)
+const mockSet = vi.fn<ReturnType<typeof useSettingStore>['set']>(async () => ({
+  status: 'saved'
+}))
 
 let emitFormValue: ((value: unknown) => void) | null = null
 
@@ -69,7 +69,7 @@ describe('SettingItem', () => {
     }
 
     mockGet.mockReturnValue('default')
-    mockSet.mockResolvedValue(undefined)
+    mockSet.mockResolvedValue({ status: 'saved' })
 
     renderComponent(settingParams)
 

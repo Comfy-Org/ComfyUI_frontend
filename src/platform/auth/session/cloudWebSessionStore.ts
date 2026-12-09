@@ -73,7 +73,7 @@ import {
 } from '@/platform/workflow/persistence/base/storageIO'
 import type { WorkflowStorageAuthFence } from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { api } from '@/scripts/api'
 
 interface InteractiveSignIn {

@@ -102,7 +102,6 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
       load3dHost,
       modelFile ? toSubjectModelSource(modelFile) : null
     )
-    if (outcome?.status === 'too-large') reportLoadModelOutcome('too-large')
     if (outcome?.status !== 'failed') return
     reportError(outcome.cause, {
       errorType: 'error_loading_camera_info_model',

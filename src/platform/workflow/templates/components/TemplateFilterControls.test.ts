@@ -5,7 +5,7 @@ import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import type { TemplateSortMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 
 import TemplateFilterControls from './TemplateFilterControls.vue'
 

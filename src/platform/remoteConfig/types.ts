@@ -141,6 +141,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   local_mcp_connect?: boolean
   billing_control_enabled?: boolean
   member_credit_limits_enabled?: boolean
+  workspace_budgets_hard_caps_enabled?: boolean
   billing_new_ux_enabled?: boolean
   billing_auto_top_up_at_checkout_enabled?: boolean
   v1_payment_recovery?: boolean

@@ -25,10 +25,12 @@ export function useAgentTargetNavigation() {
     isOpen: (tab) => workflowStore.openWorkflows.includes(tab),
     activate: (tab) => workflowService.openWorkflow(tab),
     activeTab: () => workflowStore.activeWorkflow ?? undefined,
-    resolveIn: (tab, locatorId) =>
-      workflowStore.activeWorkflow === tab
-        ? (getNodeByLocatorId(useApp().rootGraph, locatorId) ?? undefined)
-        : undefined,
+    resolveIn: (tab, locatorId) => {
+      const rootGraph = useApp().rootGraphOrUndefined
+      return workflowStore.activeWorkflow === tab && rootGraph
+        ? (getNodeByLocatorId(rootGraph, locatorId) ?? undefined)
+        : undefined
+    },
     focus: focusNodeInstance
   })
 }
