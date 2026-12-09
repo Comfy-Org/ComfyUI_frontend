@@ -308,70 +308,74 @@ test.describe(
       }
     })
 
-    test('renamed slot stays aligned while moving and rewiring in legacy mode', async ({
-      comfyPage
-    }) => {
-      await comfyPage.workflow.loadWorkflow('default')
-      await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
-      await fitToViewInstant(comfyPage)
-      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+    test(
+      'renamed slot stays aligned while moving and rewiring in legacy mode',
+      {
+        tag: '@screenshot'
+      },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow('default')
+        await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
+        await fitToViewInstant(comfyPage)
+        await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
 
-      await comfyPage.page.evaluate((nodeId) => {
-        const node = window.app!.graph.getNodeById(nodeId)
-        if (!node) throw new Error('Empty Latent Image is unavailable')
-        node.addOutput('custom_latent', 'LATENT')
-      }, toNodeId('5'))
-      await comfyPage.nextFrame()
-      const sourceNode = await comfyPage.nodeOps.getNodeRefById('5')
-      const targetNode = await comfyPage.nodeOps.getNodeRefById('3')
-      const sourceSlot = await sourceNode.getOutput(1)
-      const targetSlot = await targetNode.getInputByName('latent_image')
-      const renamedLabel = 'renamed_latent'
-
-      await targetSlot.removeLinks()
-
-      await test.step('rename the added output slot', async () => {
-        const initialSlotPosition = await sourceSlot.getPosition()
-        await comfyPage.canvasOps.rightClick(
-          initialSlotPosition.x,
-          initialSlotPosition.y
-        )
-        await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
-        await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
-      })
-
-      await test.step('move the source node', async () => {
-        await sourceNode.dragBy({ x: -100, y: 80 })
-        await sourceSlot.expectLinkCount(0)
-        await targetSlot.expectLinkCount(0)
-      })
-
-      await test.step('wire the renamed slot at its moved position', async () => {
-        const sourceCenter = await sourceSlot.getPosition()
-        const targetCenter = await targetSlot.getPosition()
-        await comfyPage.canvasOps.dragAndDrop(sourceCenter, targetCenter)
-
-        await sourceSlot.expectLinkCount(1)
-        await targetSlot.expectLinkCount(1)
-        expect(
-          await comfyPage.page.evaluate(
-            (nodeId) =>
-              window.app!.graph.getNodeById(nodeId)?.outputs[1]?.label,
-            toNodeId('5')
-          )
-        ).toBe(renamedLabel)
-      })
-
-      await test.step('compare the wired slot geometry', async () => {
-        await comfyPage.canvasOps.moveMouseToEmptyArea()
+        await comfyPage.page.evaluate((nodeId) => {
+          const node = window.app!.graph.getNodeById(nodeId)
+          if (!node) throw new Error('Empty Latent Image is unavailable')
+          node.addOutput('custom_latent', 'LATENT')
+        }, toNodeId('5'))
         await comfyPage.nextFrame()
-        await expectRegionScreenshot(
-          comfyPage.page,
-          [sourceNode, targetNode],
-          'ecs-renamed-moved-wired-legacy.png'
-        )
-      })
-    })
+        const sourceNode = await comfyPage.nodeOps.getNodeRefById('5')
+        const targetNode = await comfyPage.nodeOps.getNodeRefById('3')
+        const sourceSlot = await sourceNode.getOutput(1)
+        const targetSlot = await targetNode.getInputByName('latent_image')
+        const renamedLabel = 'renamed_latent'
+
+        await targetSlot.removeLinks()
+
+        await test.step('rename the added output slot', async () => {
+          const initialSlotPosition = await sourceSlot.getPosition()
+          await comfyPage.canvasOps.rightClick(
+            initialSlotPosition.x,
+            initialSlotPosition.y
+          )
+          await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+          await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
+        })
+
+        await test.step('move the source node', async () => {
+          await sourceNode.dragBy({ x: -100, y: 80 })
+          await sourceSlot.expectLinkCount(0)
+          await targetSlot.expectLinkCount(0)
+        })
+
+        await test.step('wire the renamed slot at its moved position', async () => {
+          const sourceCenter = await sourceSlot.getPosition()
+          const targetCenter = await targetSlot.getPosition()
+          await comfyPage.canvasOps.dragAndDrop(sourceCenter, targetCenter)
+
+          await sourceSlot.expectLinkCount(1)
+          await targetSlot.expectLinkCount(1)
+          expect(
+            await comfyPage.page.evaluate(
+              (nodeId) =>
+                window.app!.graph.getNodeById(nodeId)?.outputs[1]?.label,
+              toNodeId('5')
+            )
+          ).toBe(renamedLabel)
+        })
+
+        await test.step('compare the wired slot geometry', async () => {
+          await comfyPage.canvasOps.moveMouseToEmptyArea()
+          await comfyPage.nextFrame()
+          await expectRegionScreenshot(
+            comfyPage.page,
+            [sourceNode, targetNode],
+            'ecs-renamed-moved-wired-legacy.png'
+          )
+        })
+      }
+    )
 
     for (const vueNodesEnabled of [false, true]) {
       test(`remains interactive after an incompatible link gesture in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'} mode`, async ({
