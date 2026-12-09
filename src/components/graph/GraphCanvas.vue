@@ -125,7 +125,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener } from '@vueuse/core'
+import { until, useEventListener, whenever } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -572,10 +572,9 @@ watch(
   }
 )
 const { goToSocketLinkDestination } = useLinkDestinationNavigation()
-watch(
+whenever(
   () => canvasStore.canvas,
   (canvas) => {
-    if (!canvas) return
     setSlotMenuSource(canvas, (graph, target, event) =>
       getSlotLinkCanvasMenu(
         canvas,
