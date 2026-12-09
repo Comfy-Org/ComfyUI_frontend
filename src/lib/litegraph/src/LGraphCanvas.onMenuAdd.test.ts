@@ -1,5 +1,3 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -56,16 +54,13 @@ type MenuEntry = IContextMenuValue<string>
 
 describe('LGraphCanvas.onMenuAdd category sorting', () => {
   let graph: LGraph
-  let canvas: LGraphCanvas
   const registeredTypes: string[] = []
   let originalContextMenu: typeof LiteGraph.ContextMenu
   const capturedEntries: MenuEntry[][] = []
 
   beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
     graph = new LGraph()
-    canvas = createCanvas(graph)
-    LGraphCanvas.active_canvas = canvas
+    createCanvas(graph)
 
     capturedEntries.length = 0
     originalContextMenu = LiteGraph.ContextMenu
@@ -86,8 +81,10 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     registeredTypes.length = 0
   })
 
-  function register(type: string, title: string) {
-    LiteGraph.registerNodeType(type, makeNodeClass(title))
+  function register(type: string, title: string, isCoreNode?: boolean) {
+    const nodeType = makeNodeClass(title)
+    nodeType.nodeData = { isCoreNode }
+    LiteGraph.registerNodeType(type, nodeType)
     registeredTypes.push(type)
   }
 
@@ -172,5 +169,24 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
     expect(ours[0].has_submenu).toBe(true)
     expect(ours[1].content).toBe('A Leaf')
     expect(ours[2].content).toBe('Z Leaf')
+  })
+
+  it('lists core entries, a separator, then custom entries, duplicating shared categories', () => {
+    register('split/Core', 'Core', true)
+    register('split/Custom', 'Custom')
+
+    const event = openTopLevelMenu()
+    const root = capturedEntries[0]
+    expect(root).toMatchObject([
+      { content: 'split' },
+      null,
+      { content: 'split' }
+    ])
+
+    drillInto('split', event)
+    capturedEntries.push(root.slice(2))
+    drillInto('split', event)
+    expect(capturedEntries[1].map((e) => e.content)).toEqual(['Core'])
+    expect(capturedEntries[3].map((e) => e.content)).toEqual(['Custom'])
   })
 })

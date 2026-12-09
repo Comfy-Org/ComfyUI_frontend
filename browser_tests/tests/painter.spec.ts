@@ -9,13 +9,14 @@ import {
   triggerSerialization
 } from '@e2e/fixtures/utils/painter'
 import type { TestGraphAccess } from '@e2e/types/globals'
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 const HIDDEN_PAINTER_WIDGET_NAMES = ['width', 'height', 'bg_color'] as const
 const HIDDEN_PAINTER_NUMBER_WIDGET_NAMES = ['width', 'height'] as const
 
 test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
   test.beforeEach(async ({ comfyPage }) => {
-    await comfyPage.page.evaluate(() => window.app?.graph?.clear())
+    await comfyPage.page.evaluate(() => window.app?.graph.clear())
     await comfyPage.workflow.loadWorkflow('widgets/painter_widget')
   })
 
@@ -23,8 +24,8 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
     test('Node enforces minimum size', async ({ comfyPage }) => {
       const size = await comfyPage.page.evaluate(() => {
         const graph = window.graph as TestGraphAccess | undefined
-        const node = graph?._nodes_by_id?.['1']
-        return node?.size as [number, number] | undefined
+        const node = graph?._nodes_by_id['1']
+        return node?.size
       })
       expect(size).toBeDefined()
       expect(size![0]).toBeGreaterThanOrEqual(450)
@@ -39,6 +40,24 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       for (const widgetName of HIDDEN_PAINTER_WIDGET_NAMES) {
         await expect(node.getByLabel(widgetName, { exact: true })).toBeHidden()
+      }
+
+      await comfyPage.page.evaluate(() => {
+        const painter = window.app!.graph.nodes.find(
+          (candidate) => candidate.type === 'Painter'
+        )
+        if (!painter) throw new Error('Painter node not found')
+        window.app!.canvas.selectNode(painter)
+      })
+      await comfyPage.actionbar.propertiesButton.click()
+      const parameters = comfyPage.menu.propertiesPanel.root
+      await expect(comfyPage.menu.propertiesPanel.panelTitle).toContainText(
+        'Painter'
+      )
+      for (const widgetName of HIDDEN_PAINTER_WIDGET_NAMES) {
+        await expect(
+          parameters.getByLabel(widgetName, { exact: true })
+        ).toBeHidden()
       }
     })
   })
@@ -67,7 +86,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         painterWidget.locator('input[type="color"]').first()
       ).toBeVisible()
 
-      await expect(node).toHaveScreenshot('painter-default-state.png')
+      await expectElementScreenshot(node, 'painter-default-state.png')
     }
   )
 
@@ -91,7 +110,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
         })
         .toBe(true)
 
-      await expect(node).toHaveScreenshot('painter-after-stroke.png')
+      await expectElementScreenshot(node, 'painter-after-stroke.png')
     }
   )
 
@@ -274,6 +293,26 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
       }
 
       await expect(hardnessDisplay).toHaveText('90%')
+    })
+
+    test('Hardness slider accepts a click just above its track', async ({
+      comfyPage
+    }) => {
+      const hardnessRow = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .getByTestId('painter-hardness-row')
+      const track = hardnessRow.locator('[data-slot="slider"]')
+      const hardnessDisplay = hardnessRow.getByTestId('painter-hardness-value')
+      await expect(hardnessDisplay).toHaveText('100%')
+
+      const box = await track.boundingBox()
+      if (!box) throw new Error('Hardness slider has no bounds')
+      await comfyPage.page.mouse.click(
+        box.x + box.width / 4,
+        box.y + box.height / 2 - 6
+      )
+
+      await expect(hardnessDisplay).not.toHaveText('100%')
     })
 
     test('Color picker changes the color of drawn strokes', async ({
@@ -466,7 +505,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
           .toBe(576)
 
         await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
-        await expect(node).toHaveScreenshot('painter-after-resize.png')
+        await expectElementScreenshot(node, 'painter-after-resize.png')
       }
     )
   })
@@ -654,7 +693,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
           () =>
             comfyPage.page.evaluate(() => {
               const graph = window.graph as TestGraphAccess | undefined
-              return graph?._nodes_by_id?.['1']?.properties?.painterTool as
+              return graph?._nodes_by_id['1']?.properties.painterTool as
                 | string
                 | undefined
             }),
@@ -687,8 +726,9 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
           () =>
             comfyPage.page.evaluate(() => {
               const graph = window.graph as TestGraphAccess | undefined
-              return graph?._nodes_by_id?.['1']?.properties
-                ?.painterBrushSize as number | undefined
+              return graph?._nodes_by_id['1']?.properties.painterBrushSize as
+                | number
+                | undefined
             }),
           { message: 'painterBrushSize property should update to 30' }
         )
@@ -719,7 +759,7 @@ test.describe('Painter', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await comfyPage.page.evaluate(() => {
       const graph = window.graph as TestGraphAccess | undefined
-      const node = graph?._nodes_by_id?.['1']
+      const node = graph?._nodes_by_id['1']
       if (node) {
         node.setSize([200, 400])
         window.app!.canvas.setDirty(true, true)
@@ -794,8 +834,7 @@ test.describe(
   { tag: ['@widget', '@canvas'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
-      await comfyPage.page.evaluate(() => window.app?.graph?.clear())
+      await comfyPage.page.evaluate(() => window.app?.graph.clear())
       await comfyPage.workflow.loadWorkflow('widgets/painter_widget')
     })
 
@@ -804,7 +843,7 @@ test.describe(
     }) => {
       const painterNodes = await comfyPage.nodeOps.getNodeRefsByType('Painter')
       expect(painterNodes).toHaveLength(1)
-      const painterNode = painterNodes[0]!
+      const painterNode = painterNodes[0]
       const maskWidget = await painterNode.getWidgetByName('mask')
       const maskWidgetClientPosition = await maskWidget.getPosition()
       const widgetRowClientHeight = await comfyPage.page.evaluate(
@@ -839,7 +878,7 @@ test.describe(
     test.setTimeout(60_000)
 
     test.beforeEach(async ({ comfyPage }) => {
-      await comfyPage.page.evaluate(() => window.app?.graph?.clear())
+      await comfyPage.page.evaluate(() => window.app?.graph.clear())
       await comfyPage.workflow.loadWorkflow('widgets/painter_with_input')
     })
 
