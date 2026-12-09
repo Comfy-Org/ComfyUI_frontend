@@ -55,15 +55,30 @@ export function removeLegacyProjectDraft(
   return nextIndex
 }
 
+interface LegacyPayloadVersion {
+  updatedAt: number
+  data: string
+}
+
 function migrateSingleLegacyDraft(
   legacyScope: string,
   projectScope: string,
   legacyKey: string,
   entry: DraftEntryMeta,
   targetIndex: DraftIndexV2
-): { targetIndex: DraftIndexV2; removeLegacy: boolean } {
+): {
+  targetIndex: DraftIndexV2
+  removeLegacy: boolean
+  actedVersion?: LegacyPayloadVersion | null
+} {
   const legacyPayload = readPayload(legacyScope, legacyKey)
-  if (!legacyPayload) return { targetIndex, removeLegacy: true }
+  if (!legacyPayload) {
+    return { targetIndex, removeLegacy: true, actedVersion: null }
+  }
+  const actedVersion: LegacyPayloadVersion = {
+    updatedAt: legacyPayload.updatedAt,
+    data: legacyPayload.data
+  }
 
   const existingEntry = getEntryByPath(targetIndex, entry.path)
   const targetKey = resolveDraftKey(targetIndex, entry.path)
@@ -71,7 +86,7 @@ function migrateSingleLegacyDraft(
     ? readPayload(projectScope, targetKey)
     : null
   if (existingPayload && existingPayload.updatedAt >= legacyPayload.updatedAt) {
-    return { targetIndex, removeLegacy: true }
+    return { targetIndex, removeLegacy: true, actedVersion }
   }
 
   if (!writePayload(projectScope, targetKey, legacyPayload)) {
@@ -93,7 +108,89 @@ function migrateSingleLegacyDraft(
     else deletePayload(projectScope, targetKey)
     return { targetIndex, removeLegacy: false }
   }
-  return { targetIndex: nextTargetIndex, removeLegacy: true }
+  return { targetIndex: nextTargetIndex, removeLegacy: true, actedVersion }
+}
+
+type PruneLegacyOutcome =
+  | { status: 'done' }
+  | { status: 'pruned'; legacyIndex: DraftIndexV2 }
+  | { status: 'changed'; freshKey: string; freshEntry: DraftEntryMeta }
+
+function matchesPayloadVersion(
+  freshPayload: { updatedAt: number; data: string } | null,
+  actedVersion: LegacyPayloadVersion | null
+): boolean {
+  if (actedVersion === null) return freshPayload === null
+  return (
+    freshPayload !== null &&
+    freshPayload.updatedAt === actedVersion.updatedAt &&
+    freshPayload.data === actedVersion.data
+  )
+}
+
+function tryPruneUnchangedLegacyEntry(
+  legacyScope: string,
+  path: string,
+  actedVersion: LegacyPayloadVersion | null
+): PruneLegacyOutcome {
+  const freshLegacy = readIndex(legacyScope)
+  if (!freshLegacy) return { status: 'done' }
+  const freshEntry = getEntryByPath(freshLegacy, path)
+  const freshKey = resolveDraftKey(freshLegacy, path)
+  if (!freshEntry || !freshLegacy.order.includes(freshKey)) {
+    return { status: 'done' }
+  }
+  const freshPayload = readPayload(legacyScope, freshKey)
+  if (!matchesPayloadVersion(freshPayload, actedVersion)) {
+    return { status: 'changed', freshKey, freshEntry }
+  }
+  const { index: prunedLegacy, removedKey } = removeEntry(freshLegacy, path)
+  if (removedKey && writeIndex(legacyScope, prunedLegacy)) {
+    deletePayload(legacyScope, removedKey)
+    return { status: 'pruned', legacyIndex: prunedLegacy }
+  }
+  return { status: 'done' }
+}
+
+function migrateAndPruneLegacyEntry(
+  legacyScope: string,
+  projectScope: string,
+  legacyKey: string,
+  entry: DraftEntryMeta,
+  targetIndex: DraftIndexV2
+): { targetIndex: DraftIndexV2; legacyIndex?: DraftIndexV2 } {
+  let currentKey = legacyKey
+  let currentEntry = entry
+  let currentTarget = targetIndex
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = migrateSingleLegacyDraft(
+      legacyScope,
+      projectScope,
+      currentKey,
+      currentEntry,
+      currentTarget
+    )
+    currentTarget = result.targetIndex
+    if (!result.removeLegacy) return { targetIndex: currentTarget }
+
+    const pruneResult = tryPruneUnchangedLegacyEntry(
+      legacyScope,
+      currentEntry.path,
+      result.actedVersion ?? null
+    )
+    if (pruneResult.status === 'pruned') {
+      return {
+        targetIndex: currentTarget,
+        legacyIndex: pruneResult.legacyIndex
+      }
+    }
+    if (pruneResult.status === 'done') return { targetIndex: currentTarget }
+    currentKey = pruneResult.freshKey
+    currentEntry = pruneResult.freshEntry
+  }
+
+  return { targetIndex: currentTarget }
 }
 
 /** Migrates workspace-scoped `projects/<projectId>/` drafts into the project-scoped index. */
@@ -118,33 +215,21 @@ export function migrateLegacyProjectDrafts(
   if (matching.length === 0) return { targetIndex }
 
   let nextTarget = targetIndex
-  let nextLegacy = legacyIndex
-  let legacyChanged = false
+  let nextLegacy: DraftIndexV2 | undefined
 
   for (const [legacyKey, entry] of matching) {
-    const result = migrateSingleLegacyDraft(
+    const migrated = migrateAndPruneLegacyEntry(
       legacyScope,
       projectScope,
       legacyKey,
       entry,
       nextTarget
     )
-    nextTarget = result.targetIndex
-    if (!result.removeLegacy) continue
-    const freshLegacy = readIndex(legacyScope)
-    if (!freshLegacy) continue
-    const { index: prunedLegacy, removedKey } = removeEntry(
-      freshLegacy,
-      entry.path
-    )
-    if (removedKey && writeIndex(legacyScope, prunedLegacy)) {
-      nextLegacy = prunedLegacy
-      legacyChanged = true
-      deletePayload(legacyScope, removedKey)
-    }
+    nextTarget = migrated.targetIndex
+    if (migrated.legacyIndex) nextLegacy = migrated.legacyIndex
   }
 
-  return legacyChanged
+  return nextLegacy
     ? { targetIndex: nextTarget, legacyIndex: nextLegacy }
     : { targetIndex: nextTarget }
 }

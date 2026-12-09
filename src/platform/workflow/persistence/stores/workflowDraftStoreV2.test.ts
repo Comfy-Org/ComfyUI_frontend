@@ -1541,6 +1541,56 @@ describe('workflowDraftStoreV2', () => {
         '{"id":"other-tab-save"}'
       )
     })
+
+    it('preserves newer same-path edits written to the legacy scope mid-migration', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-race'
+      store.saveDraft(projectDraftKey, '{"id":"older-version"}', {
+        name: 'studio.json',
+        isTemporary: false
+      })
+
+      const legacyPayloadKey = StorageKeys.draftPayload(
+        projectDraftKey,
+        'personal'
+      )
+      const projectPayloadKey = StorageKeys.draftPayload(
+        projectDraftKey,
+        'personal~proj-studio'
+      )
+      const realSetItem = localStorage.setItem.bind(localStorage)
+      let injected = false
+      const setItemSpy = vi
+        .spyOn(localStorage, 'setItem')
+        .mockImplementation((key, value) => {
+          realSetItem(key, value)
+          if (!injected && key === projectPayloadKey) {
+            injected = true
+            realSetItem(
+              legacyPayloadKey,
+              JSON.stringify({
+                data: '{"id":"newer-from-older-tab"}',
+                updatedAt: Date.now() + 5_000
+              })
+            )
+          }
+        })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-from-older-tab"}'
+        )
+
+        store.reset()
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-from-older-tab"}'
+        )
+      } finally {
+        setItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+    })
   })
 
   describe('getMostRecentPath', () => {
