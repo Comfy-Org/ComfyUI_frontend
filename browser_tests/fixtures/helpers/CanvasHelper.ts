@@ -192,10 +192,8 @@ export class CanvasHelper {
     await nextFrame(this.page)
   }
 
-  async clickEmptySpace(
-    position: Position = DefaultGraphPositions.emptySpaceClick
-  ): Promise<void> {
-    await this.canvas.click({ position })
+  async clickEmptySpace(): Promise<void> {
+    await this.canvas.click({ position: DefaultGraphPositions.emptySpaceClick })
     await nextFrame(this.page)
   }
 
