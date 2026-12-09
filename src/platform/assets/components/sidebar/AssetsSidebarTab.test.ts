@@ -10,6 +10,7 @@ import {
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
@@ -108,7 +109,11 @@ const i18n = createI18n({
       g: { copyJobId: 'Copy Job ID' },
       projects: {
         assetsVisibilityNotice:
-          'Admins can see uploaded and generated files in this project.'
+          'Admins can see uploaded and generated files in this project.',
+        assetOpenError: "Couldn't open this item",
+        errors: {
+          unknown: 'Something went wrong. Try again.'
+        }
       },
       sideToolbar: {
         backToAssets: 'Back to all assets',
@@ -483,6 +488,7 @@ describe('AssetsSidebarTab project assets', () => {
 
   it('shows the item not found dialog when opening an asset returns 404 in a non-default project', async () => {
     await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
     const fetchSpy = vi
       .spyOn(api, 'fetchApi')
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
@@ -506,11 +512,13 @@ describe('AssetsSidebarTab project assets', () => {
         ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
       )
     ).toBe(true)
+    expect(toastError).not.toHaveBeenCalled()
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
   })
 
-  it('reports the error without opening preview or not-found dialog when lookup returns 500', async () => {
+  it('reports the error and shows an error toast without opening preview or not-found dialog when lookup returns 500', async () => {
     await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
     vi.spyOn(api, 'fetchApi').mockResolvedValueOnce(
       new Response(null, { status: 500 })
     )
@@ -533,6 +541,9 @@ describe('AssetsSidebarTab project assets', () => {
         context: { status: 500 }
       })
     )
+    expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
+      description: 'Something went wrong. Try again.'
+    })
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
     expect(
       useDialogStore().dialogStack.some(
@@ -541,8 +552,9 @@ describe('AssetsSidebarTab project assets', () => {
     ).toBe(false)
   })
 
-  it('reports the error without opening preview or not-found dialog on network failure', async () => {
+  it('reports the error and shows an error toast without opening preview or not-found dialog on network failure', async () => {
     await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
     const networkError = new TypeError('Failed to fetch')
     vi.spyOn(api, 'fetchApi').mockRejectedValueOnce(networkError)
     useAssetsStore().outputAssets.items = [
@@ -563,6 +575,9 @@ describe('AssetsSidebarTab project assets', () => {
         errorType: 'error_loading_project_asset'
       })
     )
+    expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
+      description: 'Something went wrong. Try again.'
+    })
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
     expect(
       useDialogStore().dialogStack.some(
@@ -571,8 +586,9 @@ describe('AssetsSidebarTab project assets', () => {
     ).toBe(false)
   })
 
-  it('does not open preview or report an error when the asset lookup is aborted', async () => {
+  it('does not open preview, report an error, or show a toast when the asset lookup is aborted', async () => {
     await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
     const fetchSpy = vi
       .spyOn(api, 'fetchApi')
       .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
@@ -593,6 +609,7 @@ describe('AssetsSidebarTab project assets', () => {
       expect(fetchSpy).toHaveBeenCalledWith('/assets/aborted-asset')
     )
     expect(reportError).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
     expect(
       useDialogStore().dialogStack.some(

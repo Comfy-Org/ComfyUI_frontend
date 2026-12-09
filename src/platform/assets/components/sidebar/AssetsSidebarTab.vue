@@ -680,6 +680,9 @@ async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
           context: { status: response.status }
         }
       )
+      toast.error(t('projects.assetOpenError'), {
+        description: t('projects.errors.unknown')
+      })
       return false
     }
     return true
@@ -688,6 +691,9 @@ async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
     reportError(error, {
       surface: 'assets',
       errorType: 'error_loading_project_asset'
+    })
+    toast.error(t('projects.assetOpenError'), {
+      description: t('projects.errors.unknown')
     })
     return false
   }
