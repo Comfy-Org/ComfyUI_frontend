@@ -356,6 +356,33 @@ describe('silent restore', () => {
     expect(log).toEqual(['GET', 'POST', 'GET'])
   })
 
+  it('signs out locally when POST /api/auth/session rejects the proof with 401 SESSION_REVOKED', async () => {
+    const log: string[] = []
+    const login = fakeRememberedLogin('user-1')
+    const { reports, identity } = bootIdentity({
+      state: { kind: 'dead', code: 'no_session' },
+      login,
+      fetchImpl: (endpointFetch) => async (input, init) => {
+        log.push(init?.method ?? 'GET')
+        if (init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              code: 'SESSION_REVOKED',
+              message: 'Session revoked'
+            }),
+            { status: 401 }
+          )
+        }
+        return endpointFetch(input, init)
+      }
+    })
+
+    expect(summarize(await nextRest(identity))).toBe('signed_out:revoked')
+    expect(log).toEqual(['GET', 'POST'])
+    expect(login.signOutLocally).toHaveBeenCalledTimes(1)
+    expect(reports).toEqual([{ outcome: 'revoked', origin: ORIGIN }])
+  })
+
   it('fails the restore when the created session belongs to another user', async () => {
     const login = fakeRememberedLogin('user-1')
     const { endpoint, reports, identity } = bootIdentity({
