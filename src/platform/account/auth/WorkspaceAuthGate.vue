@@ -27,6 +27,9 @@
       >
         <template #footer />
       </WorkspaceSwitcherFlyout>
+      <p v-if="selectionFailed" class="m-0 text-destructive" role="alert">
+        {{ $t('workspace.switchFailed') }}
+      </p>
       <Button variant="secondary" class="self-start" @click="handleSignOut">
         {{ $t('auth.signOut.signOut') }}
       </Button>
@@ -161,7 +164,8 @@ const initializationRetryable = ref(true)
 const errorPanel = useTemplateRef<HTMLElement>('errorPanel')
 const workspacePicker = useTemplateRef<HTMLElement>('workspacePicker')
 const { userEmail } = useCurrentUser()
-const { resolveWorkspaceOpen, chooseWorkspace } = useOpenCloudWorkspace()
+const { resolveWorkspaceOpen, chooseWorkspace, selectionFailed } =
+  useOpenCloudWorkspace()
 const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
 syncWorkspaceTelemetryContext()

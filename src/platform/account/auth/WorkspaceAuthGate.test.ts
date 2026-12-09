@@ -174,6 +174,58 @@ describe('WorkspaceAuthGate', () => {
     ).toBeUndefined()
   })
 
+  it('offers the picker after a reload that did not enter the requested workspace', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    const switchWorkspace = vi.mocked(useTeamWorkspaceStore().switchWorkspace)
+    switchWorkspace.mockResolvedValue(true)
+    const router = createTestRouter()
+    await router.push('/?workspace=other&workspace_open=1')
+    const firstLoad = mountComponent(router)
+    await vi.waitFor(() =>
+      expect(switchWorkspace).toHaveBeenCalledWith('other')
+    )
+    const reloadPath = router.currentRoute.value.fullPath
+    firstLoad.unmount()
+
+    const reloadedRouter = createTestRouter()
+    await reloadedRouter.push(reloadPath)
+    mountComponent(reloadedRouter)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Choose a workspace' })
+    ).toBeVisible()
+    expect(switchWorkspace).toHaveBeenCalledOnce()
+    expect(screen.queryByTestId('slot-content')).toBeNull()
+  })
+
+  it('explains a failed selection and lets the user retry from the picker', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    Object.assign(useTeamWorkspaceStore(), {
+      workspaces: [{ id: 'other', name: 'Other workspace' }]
+    })
+    vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(false)
+    const router = createTestRouter()
+    await router.push('/?workspace=unavailable&workspace_open=1')
+    mountComponent(router)
+
+    const otherWorkspace = await screen.findByRole('button', {
+      name: /Other workspace/
+    })
+    await userEvent.click(otherWorkspace)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to switch workspace. Please try again.'
+    )
+    expect(otherWorkspace).toBeEnabled()
+    expect(screen.queryByTestId('slot-content')).toBeNull()
+  })
+
   describe('non-cloud builds', () => {
     it('renders slot immediately when isCloud is false', async () => {
       mockIsCloud.value = false
