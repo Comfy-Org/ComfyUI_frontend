@@ -32,7 +32,9 @@ export class OptionFilter<T, O = string> {
     this.invokeSequence = options.invokeSequence
     this.getItemOptions = options.getItemOptions
 
-    this.optionSearch = new RankedSearch(this.getAllNodeOptions(data))
+    this.optionSearch = new RankedSearch(this.getAllNodeOptions(data), {
+      advancedScoring: true
+    })
   }
 
   public getAllNodeOptions(data: T[]): O[] {
