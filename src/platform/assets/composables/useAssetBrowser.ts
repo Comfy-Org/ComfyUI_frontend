@@ -1,9 +1,9 @@
+import { isString } from 'es-toolkit'
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
-import { useFuse } from '@vueuse/integrations/useFuse'
-import type { UseFuseOptions } from '@vueuse/integrations/useFuse'
 import { storeToRefs } from 'pinia'
 
+import { createTermSearch } from '@/base/common/termSearch'
 import { t } from '@/i18n'
 import type {
   AssetFilterState,
@@ -93,6 +93,21 @@ function transformAssetForDisplay(
  * Asset Browser composable
  * Manages search, filtering, asset transformation and selection logic
  */
+function assetSearchFields(asset: AssetItem): string[] {
+  return [
+    asset.name,
+    asset.tags,
+    asset.user_metadata?.name,
+    asset.user_metadata?.additional_tags,
+    asset.user_metadata?.trained_words,
+    asset.user_metadata?.user_description,
+    asset.metadata?.name,
+    asset.metadata?.trained_words
+  ]
+    .flat()
+    .filter(isString)
+}
+
 export function useAssetBrowser(
   assetsSource: Ref<ModelBrowserAsset[] | undefined> = ref<
     ModelBrowserAsset[] | undefined
@@ -216,34 +231,10 @@ export function useAssetBrowser(
     )
   )
 
-  const fuseOptions: UseFuseOptions<AssetItem> = {
-    fuseOptions: {
-      keys: [
-        { name: 'name', weight: 0.4 },
-        { name: 'tags', weight: 0.3 },
-        { name: 'user_metadata.name', weight: 0.4 },
-        { name: 'user_metadata.additional_tags', weight: 0.3 },
-        { name: 'user_metadata.trained_words', weight: 0.3 },
-        { name: 'user_metadata.user_description', weight: 0.3 },
-        { name: 'metadata.name', weight: 0.4 },
-        { name: 'metadata.trained_words', weight: 0.3 }
-      ],
-      threshold: 0.4, // Higher threshold for typo tolerance (0.0 = exact, 1.0 = match all)
-      ignoreLocation: true, // Search anywhere in the string, not just at the beginning
-      includeScore: true
-    },
-    matchAllWhenSearchEmpty: true
-  }
-
-  const { results: fuseResults } = useFuse(
-    searchQuery,
-    categoryFilteredAssets,
-    fuseOptions
+  const search = computed(() =>
+    createTermSearch(categoryFilteredAssets.value, assetSearchFields)
   )
-
-  const searchFiltered = computed(() =>
-    fuseResults.value.map((result) => result.item)
-  )
+  const searchFiltered = computed(() => search.value(searchQuery.value))
 
   const filteredAssets = computed(() => {
     const filtered = searchFiltered.value
