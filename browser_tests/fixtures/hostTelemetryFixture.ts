@@ -22,6 +22,23 @@ export interface CapturedHostErrorReport {
   properties: Record<string, unknown>
 }
 
+/**
+ * Build stamp the host sink adds to every event (`HostTelemetrySink`).
+ *
+ * It is the same on every event, so `hostTelemetry` strips it and specs keep
+ * asserting only the properties their feature emits. The unstripped events,
+ * stamp included, are in `hostTelemetryRaw`.
+ */
+const BUILD_STAMP_KEYS = ['frontend_version', 'frontend_commit'] as const
+
+function withoutBuildStamp(
+  properties: Record<string, unknown> | undefined
+): Record<string, unknown> {
+  const rest = { ...properties }
+  for (const key of BUILD_STAMP_KEYS) delete rest[key]
+  return rest
+}
+
 /** Properties of every captured `event`, in the order the host received them. */
 export function capturedProperties(
   captured: CapturedTelemetryEvent[],
@@ -34,19 +51,30 @@ export function capturedProperties(
 
 export const hostTelemetryFixture = base.extend<{
   hostTelemetry: CapturedTelemetryEvent[]
+  hostTelemetryRaw: CapturedTelemetryEvent[]
   hostErrorReports: CapturedHostErrorReport[]
 }>({
   hostTelemetry: async ({ browserName: _browserName }, use) => {
     await use([])
   },
+  hostTelemetryRaw: async ({ browserName: _browserName }, use) => {
+    await use([])
+  },
   hostErrorReports: async ({ browserName: _browserName }, use) => {
     await use([])
   },
-  page: async ({ page, hostTelemetry, hostErrorReports }, use) => {
+  page: async (
+    { page, hostTelemetry, hostTelemetryRaw, hostErrorReports },
+    use
+  ) => {
     await page.exposeFunction(
       '__captureHostTelemetry',
       (captured: CapturedTelemetryEvent) => {
-        hostTelemetry.push(captured)
+        hostTelemetryRaw.push(captured)
+        hostTelemetry.push({
+          event: captured.event,
+          properties: withoutBuildStamp(captured.properties)
+        })
       }
     )
     await page.exposeFunction(

@@ -81,5 +81,35 @@ test.describe(
         )
         .toEqual([{ step: 1, card: 'intro', total: 3, action: 'skip' }])
     })
+
+    test('stamps the frontend build on events sent to the Desktop host', async ({
+      page,
+      hostTelemetryRaw
+    }) => {
+      const agentPanel = new AgentPanel(page)
+      await agentPanel.open()
+      await agentPanel.expectTourCard(
+        enMessages.agent.coachTitle,
+        enMessages.agent.coachBody,
+        '1 of 3'
+      )
+
+      await page.keyboard.press('Escape')
+
+      await expect
+        .poll(() =>
+          capturedProperties(hostTelemetryRaw, 'app:agent_onboarding_step')
+        )
+        .toEqual([
+          {
+            step: 1,
+            card: 'intro',
+            total: 3,
+            action: 'skip',
+            frontend_version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+            frontend_commit: expect.stringMatching(/\S/)
+          }
+        ])
+    })
   }
 )
