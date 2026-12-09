@@ -82,8 +82,15 @@ async function renderHoverHost(nodeId: NodeId) {
       ),
     release: (pointerId = 1) =>
       window.dispatchEvent(
-        new PointerEvent('pointerup', { button: 0, pointerId })
-      )
+        new PointerEvent('pointerup', {
+          button: 0,
+          pointerId,
+          clientX: 160,
+          clientY: 250
+        })
+      ),
+    cancel: () =>
+      window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))
   }
 }
 
@@ -175,6 +182,50 @@ describe('useNodeMouseCallbacks', () => {
       pointer.release()
 
       expect(onMouseDown).toHaveBeenCalledTimes(calls)
+    }
+  )
+
+  it('calls onMouseUp once with a node-relative position when the pointer whose press onMouseDown took is released, as the canvas renderer does', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Slider')
+    node.pos = [100, 200]
+    graph.add(node)
+    createCanvas(graph)
+    node.onMouseDown = () => true
+    const ups: number[][] = []
+    node.onMouseUp = (_e, pos) => ups.push([...pos])
+    await nextTick()
+
+    const pointer = await renderHoverHost(node.id)
+    pointer.down()
+    pointer.release(2)
+    pointer.release()
+    pointer.release()
+
+    expect(ups).toEqual([[60, 50]])
+  })
+
+  it.for([
+    { press: 'declined by onMouseDown', takesPress: false, end: 'release' },
+    { press: 'cancelled', takesPress: true, end: 'cancel' }
+  ] as const)(
+    'does not call onMouseUp for a press $press',
+    async ({ takesPress, end }) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('Slider')
+      graph.add(node)
+      createCanvas(graph)
+      node.onMouseDown = () => takesPress
+      const onMouseUp = vi.fn()
+      node.onMouseUp = onMouseUp
+      await nextTick()
+
+      const pointer = await renderHoverHost(node.id)
+      pointer.down()
+      pointer[end]()
+      pointer.release()
+
+      expect(onMouseUp).not.toHaveBeenCalled()
     }
   )
 
