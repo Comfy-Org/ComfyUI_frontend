@@ -166,8 +166,8 @@ describe('progressive prompt editor', () => {
       )
     ).toBeVisible()
     expect(
-      dialog.getByText('MiniMax H3 takes up to 3 references')
-    ).toBeVisible()
+      dialog.getByText('MiniMax H3 takes up to 3 videos')
+    ).toBeInTheDocument()
   })
 
   it('keeps references inspectable in read-only documents', async () => {

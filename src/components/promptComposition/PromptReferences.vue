@@ -5,9 +5,10 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Tag from '@comfyorg/design-system/chip/Tag'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 
 import type { PromptVariableSample } from './promptComposition'
-import { promptTokenColors } from './promptEditorUi'
+import { promptTokenColors, promptTokenNote } from './promptEditorUi'
 import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
 const {
@@ -37,20 +38,6 @@ const kindOrder: PromptTokenKind[] = [
   'control'
 ]
 
-function describeIssue(token: PromptToken) {
-  if (!token.issue) return undefined
-  if (token.issue === 'missingVariable')
-    return t('promptComposition.missingVariable')
-  if (token.issue === 'unclosed') return t('promptComposition.unclosedTag')
-  return token.max === undefined
-    ? t('promptComposition.countsFromOne', { format: formatLabel })
-    : t(
-        'promptComposition.outOfRange',
-        { format: formatLabel, count: token.max },
-        token.max
-      )
-}
-
 function activate(reference: { activatable: boolean; variableId?: string }) {
   if (reference.activatable && reference.variableId)
     emit('activate', reference.variableId)
@@ -66,7 +53,7 @@ function toReference(token: PromptToken) {
     label:
       variables.find((variable) => variable.id === token.variableId)?.label ??
       token.text,
-    issue: describeIssue(token),
+    issue: token.issue && promptTokenNote(token, formatLabel),
     marker: token.issue
       ? 'icon-[lucide--circle-alert] size-3.5 text-destructive'
       : 'size-2 shrink-0 rounded-full',
@@ -92,23 +79,25 @@ const references = computed(() =>
     :aria-label="t('promptComposition.references')"
   >
     <template v-for="reference in references" :key="reference.text">
-      <Tag
-        :label="reference.label"
-        shape="rounded"
-        :interactive="reference.activatable"
-        @click="activate(reference)"
-      >
-        <template #icon>
-          <i
-            :class="reference.marker"
-            :style="reference.markerStyle"
-            aria-hidden="true"
-          />
-        </template>
-        <span v-if="reference.issue" class="truncate text-destructive">{{
-          reference.issue
-        }}</span>
-      </Tag>
+      <TextTooltip :text="reference.issue ?? ''">
+        <Tag
+          :label="reference.label"
+          shape="rounded"
+          :interactive="reference.activatable"
+          @click="activate(reference)"
+        >
+          <template #icon>
+            <i
+              :class="reference.marker"
+              :style="reference.markerStyle"
+              aria-hidden="true"
+            />
+          </template>
+          <span v-if="reference.issue" class="sr-only">{{
+            reference.issue
+          }}</span>
+        </Tag>
+      </TextTooltip>
       <Button
         v-if="reference.creatable"
         variant="textonly"

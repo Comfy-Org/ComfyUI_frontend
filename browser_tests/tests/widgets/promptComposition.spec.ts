@@ -278,10 +278,19 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       ).toBeVisible()
     })
 
-    await test.step('Flag a video beyond the model range', async () => {
+    await test.step('Hover a video beyond the model range to see why', async () => {
       await prompt.pressSequentially(' like <Video 4>')
+      const outOfRange = node.locator('[data-token-issue="outOfRange"]')
+      await expect(outOfRange).toHaveText('<Video 4>')
+      const box = await outOfRange.boundingBox()
+      await comfyPage.page.mouse.move(
+        box!.x + box!.width / 2,
+        box!.y + box!.height / 2
+      )
       await expect(
-        node.getByText('MiniMax H3 takes up to 3 references', { exact: true })
+        comfyPage.page.getByRole('tooltip', {
+          name: 'MiniMax H3 takes up to 3 videos'
+        })
       ).toBeVisible()
     })
 

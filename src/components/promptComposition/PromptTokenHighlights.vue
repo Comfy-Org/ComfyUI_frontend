@@ -35,18 +35,31 @@ function tokenStyle(token: PromptToken) {
     ? 'var(--destructive)'
     : promptTokenColors[token.kind]
   return {
-    backgroundColor: `color-mix(in srgb, ${color} 24%, transparent)`,
-    boxShadow: `inset 0 -2px 0 ${color}`,
+    color: `color-mix(in srgb, ${color} 70%, var(--foreground))`,
+    backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`,
     textDecoration: token.issue ? `underline wavy ${color}` : undefined
   }
 }
+
+function tokenAt(x: number, y: number) {
+  const elements = layer.value?.querySelectorAll('[data-token-kind]') ?? []
+  for (const [index, element] of [...elements].entries()) {
+    const rect = [...element.getClientRects()].find(
+      (box) =>
+        x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+    )
+    if (rect) return { token: tokens[index], rect }
+  }
+}
+
+defineExpose({ tokenAt })
 </script>
 
 <template>
   <div
     ref="layer"
     aria-hidden="true"
-    class="pointer-events-none overflow-hidden wrap-break-word whitespace-pre-wrap text-transparent"
+    class="pointer-events-none overflow-hidden wrap-break-word whitespace-pre-wrap"
   >
     <template v-for="segment in segments" :key="segment.key">
       <span

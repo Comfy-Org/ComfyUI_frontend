@@ -5,6 +5,9 @@ import { useI18n } from 'vue-i18n'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
@@ -17,7 +20,11 @@ import PromptSampleOutput from './PromptSampleOutput.vue'
 import PromptTokenHighlights from './PromptTokenHighlights.vue'
 import type { PromptCompositionDocument } from './promptComposition'
 import { localVariableIds, previewPromptSamples } from './promptComposition'
-import { promptHistoryAction, promptTextareaClass } from './promptEditorUi'
+import {
+  promptHistoryAction,
+  promptTextareaClass,
+  promptTokenNote
+} from './promptEditorUi'
 import {
   promptReferenceFormats,
   promptTokens,
@@ -37,6 +44,13 @@ const { t } = useI18n()
 const id = useId()
 const editor = useTemplateRef('editor')
 const variableEditor = useTemplateRef('variableEditor')
+const field = useTemplateRef('field')
+const highlights = useTemplateRef('highlights')
+const hoveredToken = ref<{
+  from: number
+  note: string
+  box: { left: string; top: string; width: string; height: string }
+}>()
 const scrollTop = ref(0)
 const syntaxCollapsed = ref(true)
 const previewCollapsed = ref(true)
@@ -202,6 +216,31 @@ function setReferenceFormat(value: string | number | undefined) {
     : rest
 }
 
+function hoverToken(event: MouseEvent) {
+  const hit = highlights.value?.tokenAt(event.clientX, event.clientY)
+  const note = hit && promptTokenNote(hit.token, format.value?.label)
+  const origin = field.value?.getBoundingClientRect()
+  hoveredToken.value =
+    hit && note && origin
+      ? {
+          from: hit.token.from,
+          note,
+          box: {
+            left: `${hit.rect.left - origin.left}px`,
+            top: `${hit.rect.top - origin.top}px`,
+            width: `${hit.rect.width}px`,
+            height: `${hit.rect.height}px`
+          }
+        }
+      : undefined
+}
+
+function scrollPrompt(event: Event) {
+  hoveredToken.value = undefined
+  if (event.target instanceof HTMLTextAreaElement)
+    scrollTop.value = event.target.scrollTop
+}
+
 function onHistoryKey(event: KeyboardEvent) {
   const action = promptHistoryAction(event, { readOnly })
   if (action === 'redo') emit('redo')
@@ -217,15 +256,17 @@ function onHistoryKey(event: KeyboardEvent) {
     <p :id="`${id}-help`" class="sr-only">
       {{ t('promptComposition.insertHelp') }}
     </p>
-    <div class="relative">
+    <div ref="field" class="relative">
       <PromptTokenHighlights
+        ref="highlights"
         :text="draft.text"
         :tokens
         :scroll-top="scrollTop"
         :class="
           cn(
             promptTextareaClass,
-            'absolute inset-0 resize-none scrollbar-gutter-stable border-transparent px-3 py-2'
+            'absolute inset-0 resize-none scrollbar-gutter-stable border-transparent px-3 py-2',
+            isComposing ? 'text-transparent' : 'text-foreground'
           )
         "
       />
@@ -236,15 +277,32 @@ function onHistoryKey(event: KeyboardEvent) {
         :readonly="readOnly"
         :aria-label="t('promptComposition.template')"
         :aria-describedby="`${id}-help`"
-        :class="cn(promptTextareaClass, 'relative min-h-40 bg-transparent')"
+        :class="
+          cn(
+            promptTextareaClass,
+            'relative min-h-40 bg-transparent',
+            !isComposing && 'text-transparent caret-foreground'
+          )
+        "
         @compositionstart="isComposing = true"
         @compositionend="isComposing = false"
         @update:model-value="updateText"
         @select="rememberSelection"
         @keyup="rememberSelection"
         @click="rememberSelection"
-        @scroll="scrollTop = ($event.target as HTMLTextAreaElement).scrollTop"
+        @scroll="scrollPrompt"
+        @mousemove="hoverToken"
+        @mouseleave="hoveredToken = undefined"
       />
+      <Tooltip v-if="hoveredToken" :key="hoveredToken.from" open>
+        <TooltipTrigger as-child>
+          <span
+            class="pointer-events-none absolute"
+            :style="hoveredToken.box"
+          />
+        </TooltipTrigger>
+        <TooltipContent>{{ hoveredToken.note }}</TooltipContent>
+      </Tooltip>
     </div>
     <TextareaAutocomplete
       :element="textareaElement"

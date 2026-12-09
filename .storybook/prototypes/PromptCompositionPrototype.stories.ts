@@ -37,9 +37,16 @@ export const WithReferences: Story = {
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Expand' }))
     const page = within(canvasElement.ownerDocument.body)
-    await expect(page.getByText('Video reference')).toBeVisible()
+    const dialog = within(page.getByRole('dialog'))
+    await userEvent.hover(
+      within(dialog.getByLabelText('References in this prompt')).getByText(
+        '<Video 4>'
+      )
+    )
     await expect(
-      page.getByText('MiniMax H3 takes up to 3 references')
-    ).toBeVisible()
+      await page.findByRole('tooltip', {
+        name: 'MiniMax H3 takes up to 3 videos'
+      })
+    ).toBeInTheDocument()
   }
 }

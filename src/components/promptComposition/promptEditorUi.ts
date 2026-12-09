@@ -1,6 +1,7 @@
 import { getSlotColor } from '@/constants/slotColors'
+import { t } from '@/i18n'
 
-import type { PromptTokenKind } from './promptReferenceFormats'
+import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
 export const promptTextareaClass =
   'resize-y rounded-md border-(length:--node-widget-border-width) border-solid border-node-border bg-input font-mono text-(length:--comfy-textarea-font-size) leading-normal focus-visible:ring'
@@ -29,4 +30,23 @@ export const promptTokenColors: Record<PromptTokenKind, string> = {
   subject: 'var(--color-magenta-300)',
   object: getSlotColor('MASK', 'var(--color-ocean-300)'),
   control: 'var(--muted-foreground)'
+}
+
+export function promptTokenNote(token: PromptToken, format?: string) {
+  if (token.issue === 'missingVariable')
+    return t('promptComposition.missingVariable')
+  if (token.issue === 'unclosed') return t('promptComposition.unclosedTag')
+  if (token.issue === 'outOfRange')
+    return token.max === undefined
+      ? t('promptComposition.countsFromOne', {
+          format,
+          noun: t(`promptComposition.referenceNoun.${token.kind}`, 2)
+        })
+      : t('promptComposition.outOfRange', {
+          format,
+          count: token.max,
+          noun: t(`promptComposition.referenceNoun.${token.kind}`, token.max)
+        })
+  if (token.kind === 'variable') return undefined
+  return t(`promptComposition.tokenKind.${token.kind}`)
 }
