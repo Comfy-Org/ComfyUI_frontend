@@ -2,6 +2,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
+import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 
 const workflow = 'primitive/legacy_primitive_nodes'
 const convertOne = 'Convert to Typed Core Primitive'
@@ -92,10 +93,10 @@ test.describe(
         await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
       })
 
-      await test.step('Four convert, keeping values and links', async () => {
+      await test.step('Five convert, keeping values and links', async () => {
         await expect(
           comfyPage.toast.withText(
-            'Converted 4 Primitive nodes to core primitives'
+            'Converted 5 Primitive nodes to core primitives'
           )
         ).toBeVisible()
         const converted = await comfyPage.workflow.getExportedWorkflow()
@@ -109,7 +110,10 @@ test.describe(
           10: { type: 'PrimitiveInt', widgets_values: [123456, 'randomize'] },
           11: { type: 'PrimitiveInt', widgets_values: [20, 'fixed'] },
           12: { type: 'PrimitiveFloat', widgets_values: [7.5] },
-          13: { type: 'PrimitiveNode' },
+          13: {
+            type: 'PrimitiveCombo',
+            widgets_values: ['euler', 'KSampler.sampler_name', 'fixed', '']
+          },
           14: {
             type: 'PrimitiveStringMultiline',
             widgets_values: ['a red fox in snow']
@@ -166,7 +170,7 @@ test.describe(
       })
     })
 
-    for (const title of ['Sampler', 'Denoise', 'Random prompt']) {
+    for (const title of ['Denoise', 'Random prompt']) {
       test(`Omits the Repair action for the ${title} Primitive node`, async ({
         comfyPage
       }) => {
@@ -183,5 +187,82 @@ test.describe(
         })
       })
     }
+  }
+)
+
+test.describe(
+  'Legacy Combo Primitive conversion',
+  { tag: ['@vue-nodes', '@node', '@oss'] },
+  () => {
+    test.beforeEach(async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('primitive/legacy_primitive_combo')
+    })
+
+    test('Converts the Sampler Primitive into a Combo primitive that drives both samplers', async ({
+      comfyPage
+    }) => {
+      const queuedSamplers = () =>
+        comfyPage.page.evaluate(async () => {
+          const { output } = await window.app!.graphToPrompt()
+          return [
+            output['2'].inputs.sampler_name,
+            output['3'].inputs.sampler_name
+          ]
+        })
+      const nodeTypes = async () => {
+        const { nodes } = await comfyPage.workflow.getExportedWorkflow()
+        return Object.fromEntries(nodes.map((node) => [node.id, node.type]))
+      }
+      const { links } = await comfyPage.workflow.getExportedWorkflow()
+      const combo = comfyPage.vueNodes.getNodeLocator('10')
+      const samplerName = new WidgetSelectDefaultFixture(combo, 'sampler_name')
+
+      await test.step('Right-click the canvas and choose Convert All Primitive Nodes', async () => {
+        await comfyPage.canvasOps.rightClick(1150, 300)
+        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+        await comfyPage.contextMenu.clickLitegraphMenuItem(convertAll)
+      })
+
+      await test.step('The Sampler converts; the filtered Scheduler stays legacy', async () => {
+        await expect(
+          comfyPage.toast.withText(
+            'Converted 1 Primitive node to a core primitive'
+          )
+        ).toContainText('filters its combo control')
+        await expect.poll(nodeTypes).toMatchObject({
+          10: 'PrimitiveCombo',
+          11: 'PrimitiveNode'
+        })
+        const converted = await comfyPage.workflow.getExportedWorkflow()
+        expect(converted.links).toEqual(links)
+        expect(converted.nodes.find((node) => node.id === 10)).toMatchObject({
+          widgets_values: ['heun', 'KSampler.sampler_name', 'randomize', '']
+        })
+      })
+
+      await test.step('One Undo restores the legacy Primitive, and Redo converts it again', async () => {
+        await comfyPage.keyboard.undo()
+        await expect.poll(nodeTypes).toMatchObject({
+          10: 'PrimitiveNode',
+          11: 'PrimitiveNode'
+        })
+        const restored = await comfyPage.workflow.getExportedWorkflow()
+        expect(restored.links).toEqual(links)
+        await comfyPage.keyboard.redo()
+        await expect.poll(nodeTypes).toMatchObject({ 10: 'PrimitiveCombo' })
+      })
+
+      await test.step('The Combo keeps heun under the sampler_name label', async () => {
+        await expect(samplerName.trigger).toHaveText('heun')
+        await expect(
+          new WidgetSelectDefaultFixture(combo, 'source').trigger
+        ).toBeHidden()
+      })
+
+      await test.step('Pick dpmpp_2m; both samplers queue it', async () => {
+        await samplerName.selectOption('dpmpp_2m')
+        await expect.poll(queuedSamplers).toEqual(['dpmpp_2m', 'dpmpp_2m'])
+      })
+    })
   }
 )
