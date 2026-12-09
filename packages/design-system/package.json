@@ -225,7 +225,6 @@
     "@iconify/tailwind4": "catalog:",
     "@iconify/tools": "catalog:",
     "@iconify/utils": "catalog:",
-    "@tanstack/vue-virtual": "catalog:",
     "chart.js": "^4.5.0",
     "clsx": "^2.1.1",
     "cva": "catalog:",
@@ -240,6 +239,7 @@
     "@comfyorg/tailwind-utils": "workspace:^",
     "@storybook/vue3-vite": "catalog:",
     "@tailwindcss/vite": "catalog:",
+    "@tanstack/vue-virtual": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@testing-library/vue": "catalog:",
@@ -259,6 +259,7 @@
     "vue-component-type-helpers": "catalog:"
   },
   "peerDependencies": {
+    "@tanstack/vue-virtual": "^3.13.12",
     "@vueuse/core": "^14.4.0",
     "@vueuse/integrations": "^14.4.0",
     "reka-ui": "^2.10.5",
@@ -267,6 +268,9 @@
     "vue-component-type-helpers": "^3.3.0"
   },
   "peerDependenciesMeta": {
+    "@tanstack/vue-virtual": {
+      "optional": true
+    },
     "@vueuse/core": {
       "optional": true
     },
