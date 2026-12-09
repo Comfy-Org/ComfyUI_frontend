@@ -1,3 +1,4 @@
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -5,6 +6,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
@@ -29,7 +31,12 @@ export function isPackSwap(replacement: NodeReplacement): boolean {
   return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
 }
 
-function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
+type NodeInterface = Pick<
+  ComfyNodeDefV1,
+  'input' | 'output' | 'output_is_list' | 'output_name'
+>
+
+function hasSameInterface(source: NodeInterface, target: NodeInterface) {
   return (
     isEqual(source.input, target.input) &&
     isEqual(source.output, target.output) &&
@@ -115,7 +122,11 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
 
   function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
     if (!node.graph || node.last_serialization) return null
-    return nodeDefStore.fromLGraphNode(node)
+    const installed = nodeDefStore.fromLGraphNode(node)
+    const built = nodeDefinition(node)
+    return installed && built && hasSameInterface(built, installed)
+      ? installed
+      : null
   }
 
   function isCoreTarget(type: string): boolean {
@@ -143,12 +154,14 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     if (!isEnabled.value) return null
     if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
       return null
+    const candidates = entriesFor(node.type).filter(
+      (candidate) => candidate.kind === kind
+    )
+    if (!candidates.length) return null
     const source = liveDefinition(node)
     const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
     if (!source || !pack) return null
-    const entry = entriesFor(node.type).find(
-      (candidate) => candidate.kind === kind && candidate.old_pack === pack
-    )
+    const entry = candidates.find((candidate) => candidate.old_pack === pack)
     const target = entry && nodeDefStore.getNodeDefByName(entry.new_node_id)
     return entry && target && hasSameInterface(source, target) ? entry : null
   }
