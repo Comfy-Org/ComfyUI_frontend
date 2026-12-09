@@ -131,11 +131,6 @@ async function expectPromotedWidgetsToResolveToInteriorNodes(
 
 test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
   for (const mode of renderModes) {
-    // Renderer selection rides on the `@vue-nodes` tag so the base fixture owns
-    // it: `setupSettings` writes `Comfy.VueNodes.Enabled` true for tagged tests
-    // and false for every other one. Setting it at runtime instead left the
-    // server-persisted value enabled for whatever ran next on the same worker
-    // user, and skipped the tag-gated Vue node waits in the workflow helpers.
     test.describe(
       `(${mode.name})`,
       { tag: mode.vueNodesEnabled ? ['@vue-nodes'] : [] },
@@ -153,11 +148,6 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
             userData.readText(`workflows/${savedWorkflow}.json`)
           const promotedText = () =>
             comfyPage.page.getByRole('textbox', { name: 'text', exact: true })
-          // This fixture ships the widget empty on the host AND on the interior
-          // CLIPTextEncode, so "empty after reload" is also satisfied by a reset
-          // to that default. Persisting a non-empty sentinel first is what tells
-          // the two apart: if the clear is dropped as falsy, this string comes
-          // back instead of an empty one.
           const baseline = 'value that must be cleared'
 
           await test.step('load the promoted-text subgraph', async () => {
@@ -174,13 +164,6 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
 
             await comfyPage.menu.topbar.saveWorkflow(savedWorkflow)
 
-            // Control, proven from the saved artifact rather than a second app
-            // boot: the sentinel really did reach the server, so a later empty
-            // read cannot be a value that was never persisted in the first place.
-            // This used to be a full reload. Two boots do not fit the chromium
-            // project's 15s budget on a loaded CI shard, and the control never
-            // needed a browser; reading the file is also stronger, because a
-            // reload can be satisfied by a restored local draft.
             await expect.poll(savedArtifact).toContain(baseline)
           })
 
@@ -188,15 +171,8 @@ test.describe('Subgraph Serialization', { tag: ['@subgraph'] }, () => {
             await promotedText().fill('')
             await expect(promotedText()).toHaveValue('')
 
-            // The workflow is already persisted, so this saves in place with no
-            // overwrite prompt — unlike a second topbar Save, which reopens the
-            // dialog. `executeCommand` resolves the command promise, which awaits
-            // `workflowService.saveWorkflow()`, so the write has landed here.
             await comfyPage.command.executeCommand('Comfy.SaveWorkflow')
 
-            // The clear reached the server too. If it were dropped as falsy, the
-            // sentinel would still be in the artifact and this fails before the
-            // reload, which localises the defect to the save rather than the load.
             await expect.poll(savedArtifact).not.toContain(baseline)
           })
 

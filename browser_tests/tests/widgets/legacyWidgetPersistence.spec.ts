@@ -25,9 +25,6 @@ test.describe(
         const [ksampler] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
         const scheduler = await ksampler.getWidgetByName('scheduler')
 
-        // Precondition, not decoration: if the fixture already shipped 'karras',
-        // a graph that fell back to the fixture default would satisfy the final
-        // assertion without anything having been persisted at all.
         await expect.poll(() => scheduler.getValue()).toBe('simple')
 
         await scheduler.click()
@@ -39,16 +36,6 @@ test.describe(
       })
 
       await test.step('drop every local draft and reload', async () => {
-        // Reloading in place cannot tell a durable save from draft restoration:
-        // `reloadAndWaitForApp()` keeps localStorage, and the unload flush
-        // rewrites the pending draft that the next boot reads back, so the
-        // assertion passes even when the save is removed. Closing the tab drops
-        // that pending draft and clearing the persisted keys removes the rest,
-        // which leaves the server copy written by the save as the only source
-        // the reopened workflow can come from.
-        // The save has to have cleared the dirty flag before the tab is closed:
-        // a still-modified workflow opens a "Save Changes?" prompt that would
-        // both stall the close and hide a save that never landed.
         await expect
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(false)
@@ -64,8 +51,6 @@ test.describe(
         await comfyPage.workflow.waitForActiveWorkflow()
         await comfyPage.workflow.waitForWorkflowIdle()
 
-        // The reopened graph has to be the saved file, not a restored draft or
-        // the blank workflow the app boots with once the tab is gone.
         await expect
           .poll(() => comfyPage.workflow.getActiveWorkflowPath())
           .toBe(`workflows/${SAVED_COMBO_WORKFLOW}.json`)

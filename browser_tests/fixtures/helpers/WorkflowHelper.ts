@@ -191,15 +191,7 @@ export class WorkflowHelper {
     }, updatedSince)
   }
 
-  /**
-   * Drops every persisted workflow draft and its index entry.
-   *
-   * `reloadAndWaitForApp()` deliberately preserves localStorage, so a value
-   * that survives it may have come from the pending local draft rather than
-   * from a durable save. A test that means to prove the save path must clear
-   * the drafts first (and close the owning tab, so the unload flush cannot
-   * rewrite the key it is about to read back).
-   */
+  /** Drops every persisted workflow draft and its index entry. */
   async clearPersistedDrafts() {
     await this.comfyPage.page.evaluate(() => {
       const draftKeys = Object.keys(localStorage).filter(
