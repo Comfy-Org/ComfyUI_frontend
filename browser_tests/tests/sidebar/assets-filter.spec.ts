@@ -303,6 +303,9 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
       true,
       'https://github.com/Comfy-Org/ComfyUI_frontend/issues/11635: the 3D preview card stays unmounted after its filter is cleared'
     )
+    // The 3D wait below runs to its full timeout while the bug exists, so give
+    // the case room to fail on that assertion rather than on the test budget.
+    test.slow()
 
     const tab = comfyPage.menu.assetsTab
     await tab.open()
