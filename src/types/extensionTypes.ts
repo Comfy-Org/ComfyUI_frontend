@@ -23,6 +23,7 @@ interface BaseSidebarTabExtension {
   iconBadge?: string | (() => string | null)
   tooltip?: string
   label?: string
+  fullPage?: boolean
   onToggle?: () => boolean | Promise<boolean>
 }
 

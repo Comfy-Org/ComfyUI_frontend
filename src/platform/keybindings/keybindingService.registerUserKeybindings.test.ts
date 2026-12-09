@@ -5,6 +5,8 @@ import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 
+vi.mock(import('firebase/auth'))
+
 describe('keybindingService - registerUserKeybindings', () => {
   beforeEach(() => {
     useSettingStore().settingValues['Comfy.Keybinding.NewBindings'] = []
