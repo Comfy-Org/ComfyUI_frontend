@@ -481,10 +481,11 @@ export class NodeReference {
         const node = window.app!.canvas.graph!.getNodeById(id)
         if (!node) throw new Error(`Node ${id} not found`)
 
-        const slots = type === 'input' ? node.inputs : node.outputs
+        const [slots, label] =
+          type === 'input' ? [node.inputs, 'Input'] : [node.outputs, 'Output']
         const slotIndex = slots.findIndex((slot) => slot.name === slotName)
         if (slotIndex < 0) {
-          throw new Error(`${type} "${slotName}" not found on node ${id}`)
+          throw new Error(`${label} "${slotName}" not found on node ${id}`)
         }
 
         return slotIndex
