@@ -580,15 +580,6 @@ export class AssetsSidebarTab extends SidebarTab {
     )
   }
 
-  /**
-   * The grid recycles its cards, so scrolling must drive the container rather
-   * than a rendered card: Playwright requires an element to be stable before
-   * acting on it, and virtualisation detaches cards first. `VirtualGrid`'s
-   * scroller carries no test id, so it is located as the nearest ancestor of a
-   * card that actually overflows, re-found on each call so no stale handle is
-   * held. Assigning `scrollTop` fires a real scroll event, so infinite-scroll
-   * paging still triggers as it does for a user.
-   */
   private async assetGridScroller(
     action: 'read' | 'pageDown' | 'top'
   ): Promise<number> {

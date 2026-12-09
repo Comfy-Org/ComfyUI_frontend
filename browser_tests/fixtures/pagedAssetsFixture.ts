@@ -5,16 +5,6 @@ import { generateOutputAssets } from '@e2e/fixtures/data/assetFixtures'
 
 const PAGE_SIZE = 8
 
-/**
- * Served newest-first, the order the backend returns for the default sort.
- * Serving oldest-first makes the default order head at the end of whatever
- * prefix has loaded, so every arriving page is inserted above and the top of
- * the list moves on each fetch.
- *
- * Long enough that filling the initial viewport cannot reach the end — at 60
- * assets the list was exhausted before a test could change the sort, leaving
- * nothing for a paging assertion to observe.
- */
 const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
@@ -54,26 +44,12 @@ function isGeneratedGridQuery(url: URL) {
 }
 
 export interface PagedAssets {
-  /**
-   * How deep into the list the backend has been asked to go, as the largest
-   * start offset served so far, or -1 before any response.
-   *
-   * Deliberately not a request count: filling the initial viewport takes
-   * several requests and the sidebar queries `/api/assets` for more than the
-   * generated list, so a count says nothing about how much has been paged in.
-   */
+  /** Largest start offset the Generated grid has requested, or -1. */
   furthestServed(): number
   /** Assets remain beyond the furthest page served. */
   canPageFurther(): boolean
 }
 
-/**
- * Serves `/api/assets` as real pages, and stubs input files as empty.
- *
- * Both routes are auto fixtures because Playwright runs those before the
- * `comfyPage` fixture's internal `setup()`, so the page first-loads with the
- * mocks already in place.
- */
 export const pagedAssetsFixture = comfyPageFixture.extend<{
   pagedAssets: PagedAssets
   stubInputFiles: void
