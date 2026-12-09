@@ -3010,9 +3010,6 @@ async function sendTurn(
       stagedTarget
     )
     if (selection === null) return 'withdrawn'
-    // After the gate and the selection check: a withdrawn or cancelled send
-    // must not place a node the user is still moving, and one started while
-    // the gate waited is placed.
     commitCanvasPlacementForSend()
     const { selectionWorkflow, sentNodes } = selection
     recordSendChatVersion(
@@ -4105,8 +4102,6 @@ const panelPlacementCommit = createPanelPlacementCommit(
   () => canvasStore.canvas
 )
 
-// A canvas listener that throws while the node is placed must not fail the
-// send: report it and keep going.
 function commitCanvasPlacementForSend(): void {
   try {
     commitCanvasPlacement()
