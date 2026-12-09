@@ -926,6 +926,12 @@ export const useExecutionStore = defineStore('execution', () => {
     for (const detail of updates) applyProgressState(detail)
   }, 'raf:progress_state')
 
+  /** The primary executing node, after applying any progress_state still waiting for its frame. */
+  function readExecutingNodeIdNow(): string | null {
+    progressStateCoalescer.flush()
+    return executingNodeId.value
+  }
+
   function handleProgressState(e: CustomEvent<ProgressStateWsMessage>) {
     const jobId = e.detail.prompt_id
     if (findRunningNode(e.detail.nodes)) {
@@ -1572,6 +1578,7 @@ export const useExecutionStore = defineStore('execution', () => {
     activeJobId,
     queuedJobs,
     executingNodeId,
+    readExecutingNodeIdNow,
     executingNodeIds,
     activeJob,
     executionProgress,

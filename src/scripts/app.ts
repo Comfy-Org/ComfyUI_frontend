@@ -540,7 +540,7 @@ export class ComfyApp implements IComfyApp {
    * Consider updating consumers to handle multiple nodes or use executingNodeIds array.
    */
   get runningNodeId(): SerializedNodeId | null {
-    return useExecutionStore().executingNodeId
+    return useExecutionStore().readExecutingNodeIdNow()
   }
 
   /**
