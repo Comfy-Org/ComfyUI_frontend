@@ -22,6 +22,9 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
@@ -209,12 +212,18 @@ vi.mock(import('@/composables/node/useNodeBadge'), () => ({
 vi.mock(import('@/composables/useGlobalLitegraph'), () => ({
   useGlobalLitegraph: vi.fn()
 }))
-vi.mock(import('@/composables/useContextMenuTranslation'), () => ({
-  useContextMenuTranslation: vi.fn()
-}))
-vi.mock(import('@/composables/graph/useGroupContextMenu'), () => ({
-  useGroupContextMenu: vi.fn()
-}))
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useContextMenuTranslation'),
+  () => ({
+    useContextMenuTranslation: vi.fn()
+  })
+)
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useGroupContextMenu'),
+  () => ({
+    useGroupContextMenu: vi.fn()
+  })
+)
 
 vi.mock(import('@/renderer/core/clipboard/useGraphClipboard'), () => ({
   useGraphClipboard: vi.fn()
@@ -1232,5 +1241,105 @@ describe('deployment model options at startup', () => {
     expect(app.setup).toHaveBeenCalledOnce()
     expect(mocks.initializeWorkflow).toHaveBeenCalledOnce()
     expect(getActivePinia()?.state.value.toast?.toasts ?? []).toEqual([])
+  })
+})
+
+describe('GraphCanvas project switcher placement', () => {
+  const overlayStubs = {
+    LiteGraphCanvasSplitterOverlay: {
+      template: '<div><slot name="workflow-tabs" /></div>'
+    },
+    ProjectSwitcher: {
+      props: ['showDivider'],
+      template:
+        '<div data-testid="project-switcher-stub" :data-show-divider="String(showDivider)" />'
+    },
+    WorkflowTabs: {
+      template: '<div data-testid="workflow-tabs-stub" />'
+    }
+  }
+
+  async function mountWithPlacement({
+    position,
+    available,
+    focusMode = false
+  }: {
+    position: 'Topbar' | 'Sidebar'
+    available: boolean
+    focusMode?: boolean
+  }) {
+    useSettingStore().settingValues['Comfy.Workflow.WorkflowTabsPosition'] =
+      position
+    useWorkspaceStore().focusMode = focusMode
+    if (available) {
+      vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+      await useProjectsStore().load()
+    }
+    await mountGraphCanvas(overlayStubs)
+  }
+
+  it('renders the switcher inside the top-bar tabs container when position is Topbar', async () => {
+    await mountWithPlacement({ position: 'Topbar', available: true })
+
+    const row = screen.getByTestId('topbar-workflow-tabs')
+    expect(row).toContainElement(screen.getByTestId('project-switcher-stub'))
+    expect(screen.getByTestId('project-switcher-stub')).toHaveAttribute(
+      'data-show-divider',
+      'true'
+    )
+    expect(row).toContainElement(screen.getByTestId('workflow-tabs-stub'))
+  })
+
+  it('renders the switcher in its own top row without tabs when position is Sidebar', async () => {
+    await mountWithPlacement({ position: 'Sidebar', available: true })
+
+    const row = screen.getByTestId('topbar-project-switcher')
+    expect(row).toContainElement(screen.getByTestId('project-switcher-stub'))
+    expect(screen.getByTestId('project-switcher-stub')).toHaveAttribute(
+      'data-show-divider',
+      'false'
+    )
+    expect(screen.queryByTestId('topbar-workflow-tabs')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('workflow-tabs-stub')).not.toBeInTheDocument()
+  })
+
+  it('renders no top row when projects are unavailable and position is Sidebar', async () => {
+    await mountWithPlacement({ position: 'Sidebar', available: false })
+
+    expect(
+      screen.queryByTestId('topbar-project-switcher')
+    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('topbar-workflow-tabs')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('project-switcher-stub')
+    ).not.toBeInTheDocument()
+  })
+
+  it('renders no switcher when projects are unavailable and position is Topbar', async () => {
+    await mountGraphCanvas({
+      LiteGraphCanvasSplitterOverlay:
+        overlayStubs.LiteGraphCanvasSplitterOverlay,
+      ProjectSwitcher: false,
+      WorkflowTabs: overlayStubs.WorkflowTabs
+    })
+
+    expect(screen.getByTestId('topbar-workflow-tabs')).toBeInTheDocument()
+    expect(screen.queryByTestId('project-switcher')).not.toBeInTheDocument()
+  })
+
+  it('renders nothing in focus mode', async () => {
+    await mountWithPlacement({
+      position: 'Topbar',
+      available: true,
+      focusMode: true
+    })
+
+    expect(screen.queryByTestId('topbar-workflow-tabs')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('topbar-project-switcher')
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('project-switcher-stub')
+    ).not.toBeInTheDocument()
   })
 })

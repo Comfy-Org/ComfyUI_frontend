@@ -2,7 +2,7 @@ import {
   copyToCanvasClipboard,
   pasteFromCanvasClipboard
 } from '@/core/graph/clipboard/canvasClipboard'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
@@ -49,7 +49,7 @@ import { renderWorkflowImage } from '@/renderer/core/canvas/workflowImage/render
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useDialogService } from '@/services/dialogService'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'

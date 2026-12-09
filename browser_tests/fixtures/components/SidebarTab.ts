@@ -126,10 +126,12 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
   public readonly nodePreview: Locator
   public readonly nodePreviewInputs: Locator
   public readonly nodePreviewBody: Locator
+  public readonly bookmarksSection: Locator
 
   constructor(public override readonly page: Page) {
     super(page, 'node-library')
     this.sidebarContent = page.locator('.sidebar-content-container')
+    this.bookmarksSection = this.getSection('Bookmarked')
     this.searchInput = this.sidebarContent.getByPlaceholder('Search Nodes...')
     this.allTab = this.getTab('All nodes')
     this.essentialsTab = this.getTab('Essentials')
@@ -147,6 +149,12 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
     return this.sidebarContent.getByRole('tab', { name, exact: true })
   }
 
+  getSection(heading: string) {
+    return this.sidebarContent
+      .getByRole('heading', { name: heading, exact: true })
+      .locator('xpath=following-sibling::*[1]')
+  }
+
   getFolder(folderName: string) {
     return this.sidebarContent
       .getByRole('treeitem', { name: folderName })
@@ -159,6 +167,20 @@ export class NodeLibrarySidebarTabV2 extends SidebarTab {
 
   getNodes(nodeName: string) {
     return this.sidebarContent.getByRole('treeitem', { name: nodeName })
+  }
+
+  getBookmarkedNode(nodeName: string) {
+    return this.bookmarksSection.getByRole('treeitem', { name: nodeName })
+  }
+
+  getBookmarkableNodes(scope: Locator = this.sidebarContent) {
+    return scope
+      .getByRole('treeitem')
+      .filter({ has: this.page.getByRole('button', { name: 'Bookmark' }) })
+  }
+
+  getBookmarkButton(entry: Locator) {
+    return entry.getByRole('button', { name: 'Bookmark' })
   }
 
   async expandFolder(folderName: string) {

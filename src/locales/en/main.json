@@ -357,6 +357,7 @@
     "agentModified": "Agent updated this workflow",
     "agentFinishedUnseen": "Agent replied",
     "agentNeedsApproval": "Agent is waiting for your answer",
+    "agentEditNotSent": "Your edit has not reached the Agent yet",
     "job": "Job",
     "asset": "{count} asset | {count} assets",
     "untitled": "Untitled",
@@ -792,7 +793,7 @@
     "Duplicate": "Duplicate",
     "Paste": "Paste",
     "Node Info": "Node Info",
-    "Adjust Size": "Adjust Size",
+    "Fit Height": "Fit Height",
     "Minimize Node": "Minimize Node",
     "Expand Node": "Expand Node",
     "Shape": "Shape",
@@ -1204,6 +1205,7 @@
       "status": {
         "waitingForAnswer": "Agent is waiting for your answer",
         "runFailed": "Run failed",
+        "editNotSent": "Edit not sent to Agent yet",
         "agentWorking": "Agent working",
         "workflowRunning": "Workflow running",
         "agentReplied": "Agent replied",
@@ -1301,6 +1303,12 @@
     "removeFromBookmarks": "Remove from Bookmarks"
   },
   "templateWorkflows": {
+    "catalogNotice": {
+      "bundled": "Can't reach the template catalog. Showing the templates that came with ComfyUI.",
+      "cache": "Can't reach the template catalog. Showing templates from {date}.",
+      "cacheUndated": "Can't reach the template catalog. Showing previously saved templates.",
+      "retry": "Retry"
+    },
     "preparingMedia": "Preparing example media...",
     "title": "Get Started with a Template",
     "loadingMore": "Loading more templates...",
@@ -1886,6 +1894,7 @@
     "DevMode": "Dev Mode",
     "LiteGraph": "Lite Graph",
     "Node Widget": "Node Widget",
+    "Combo Widget": "Combo Widget",
     "Node": "Node",
     "Extension": "Extension",
     "Canvas": "Canvas",
@@ -2447,7 +2456,8 @@
     "partnerNodesInWorkflow": "Partner nodes in this workflow",
     "whatArePartnerNodes": "What are partner nodes?",
     "tooltip": "Partner nodes run on third-party services. They use credits, the only paid part of Comfy.",
-    "signIn": "Sign In"
+    "signIn": "Sign In",
+    "sessionRefreshed": "Your sign-in was refreshed. Run the workflow again."
   },
   "desktopUpdate": {
     "title": "Updating ComfyUI Desktop",
@@ -3173,6 +3183,15 @@
     "declinedDetail": "The ComfyUI desktop app was not connected to your account. Start signing in again from the desktop app if you meant to approve it.",
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
+  "workspaceSignIn": {
+    "chooseAccount": "Choose a Cloud account",
+    "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
+    "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
+    "reload": "Reload Cloud",
+    "continueWithAccount": "Continue as {email}",
+    "continueWithApiKey": "Continue with your saved API key",
+    "signIn": "Sign in with your Workspace account"
+  },
   "validation": {
     "invalidEmail": "Invalid email address",
     "required": "Required",
@@ -3255,6 +3274,16 @@
       "planRequiredContactSales": "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
       "planRequiredResubscribe": "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
       "planRequiredSubscribe": "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
+      "planCallout": {
+        "titleNoPlan": "You need a Cloud plan to run workflows on Cloud",
+        "titleFreeRuns": "You need a Cloud plan to keep running workflows on Cloud",
+        "titleEnded": "You need an active Cloud plan to run workflows on Cloud",
+        "bodyNoPlan": "Buying credits doesn't start a plan.",
+        "bodyFreeRuns": "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan.",
+        "bodyEnded": "Buying credits doesn't restart your plan.",
+        "bodyContactSales": "Buying credits doesn't restart your plan. Contact sales to renew it.",
+        "choosePlan": "Choose a plan"
+      },
       "confirmSubtitle": "Credits are added to this workspace as soon as payment completes.",
       "confirmTitle": "Confirm",
       "howManyCredits": "How many credits would you like to add?",
@@ -3605,12 +3634,17 @@
         "userNoDate": "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
         "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
         "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
+        "unscopedNoDate": "A budget in this workspace has been used up for this month. Contact a workspace owner to raise it.",
         "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
         "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget.",
+        "batchQueued": "{queued} of {n} run queued. | {queued} of {n} runs queued.",
+        "batchNotRun": "{n} didn't run.",
         "owner": {
           "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. Raise the budget to run now, or wait until {resetDate}.",
           "user": "You've used your budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
           "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "heldApiKey": "This job's API key has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "heldJobTitle": "This job is still on hold",
           "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Raise the budget, then start the deployment again.",
           "creditsDontRaiseBudget": "Buying credits doesn't raise a budget.",
           "raiseBudget": "Raise budget",
@@ -3620,6 +3654,7 @@
             "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
             "user": "You've used your budget: {spent} of {limit} credits this month. You can run again on {resetDate}.",
             "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "heldApiKey": "This job's API key has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
             "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Start it again on {resetDate}."
           },
           "scope": {
@@ -3920,6 +3955,12 @@
       "cancelled": {
         "title": "Your plan is cancelled"
       }
+    },
+    "projectChange": {
+      "freezesIntro": "This project will become read-only: | These {count} projects will become read-only:",
+      "freezesOutro": "You’ll still be able to view them, but you won’t be able to edit or run anything. Nothing will be deleted.",
+      "limitIntro": "All your projects will stay active. Nothing will be frozen or deleted.",
+      "limitBlocked": "You won’t be able to create more projects while you’re at or over the new plan’s limit. Projects can’t be closed or deleted yet. Every project counts toward the limit."
     }
   },
   "userSettings": {
@@ -3996,7 +4037,8 @@
         "title": "Credits",
         "topUp": "Top-up",
         "topUpTooltip": "Used after plan credits run out.",
-        "unavailable": "Couldn't load your balance."
+        "unavailable": "Couldn't load your balance.",
+        "hiddenFromMembers": "Only workspace owners and workspace admins can see the credit balance."
       },
       "footer": {
         "messageSupport": "Message support",
@@ -4061,6 +4103,11 @@
         "unknown": {
           "title": "Your plan"
         }
+      },
+      "projectsOwnerNotice": {
+        "body": "When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.",
+        "dismiss": "Dismiss",
+        "title": "Members will stop seeing the credit balance"
       },
       "topupCheckout": {
         "creditsApplying": {
@@ -4215,6 +4262,8 @@
         "resendInvite": "Resend invite",
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
+        "makeWorkspaceAdmin": "Make Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4339,10 +4388,21 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
+    },
+    "workspaceAdminDialog": {
+      "grantTitle": "Make {name} a Workspace admin?",
+      "grantMessage": "Workspace admins can see the outputs in every project and create projects. They can't change billing or roles, or act on an owner or another Workspace admin.",
+      "grantConfirm": "Make Workspace admin",
+      "revokeTitle": "Remove {name} as workspace admin?",
+      "revokeMessage": "They'll become a member and keep access to the projects they're in.",
+      "revokeConfirm": "Remove workspace admin",
+      "grantSuccess": "Workspace admin added",
+      "revokeSuccess": "Workspace admin removed",
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4416,6 +4476,113 @@
       "failedToFetchWorkspaces": "Failed to load workspaces"
     }
   },
+  "projects": {
+    "newProject": "New project",
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
+    },
+    "create": {
+      "title": "Create project",
+      "submit": "Create project",
+      "created": "Project created"
+    },
+    "edit": {
+      "title": "Edit project",
+      "submit": "Save",
+      "saved": "Project updated"
+    },
+    "form": {
+      "workspace": "Workspace",
+      "name": "Name",
+      "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
+      "description": "Description",
+      "descriptionPlaceholder": "What is this project for?",
+      "members": "Members",
+      "runOn": "Run on",
+      "runOnShared": "Comfy cloud",
+      "runOnOwn": "Own machines only"
+    },
+    "members": {
+      "searchPlaceholder": "Invite by email",
+      "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
+      "owner": "Owner",
+      "noMatches": "No matching members",
+      "remove": "Remove {name}",
+      "roleFor": "Role for {name}",
+      "inviteRole": "Role for invited members",
+      "clearSearch": "Clear search",
+      "roles": {
+        "admin": "Project admin",
+        "editor": "Editor",
+        "viewer": "Viewer"
+      }
+    },
+    "limit": {
+      "title": "You've reached your project limit",
+      "message": "Your plan includes one project. Upgrade to create more. | Your plan includes {count} projects. Upgrade to create more.",
+      "messageNoCount": "Your plan's project limit has been reached. Upgrade to create more.",
+      "notNow": "Not now",
+      "upgrade": "Upgrade plan"
+    },
+    "frozen": {
+      "title": "This project is read-only",
+      "message": "You can view your work, but editing and running are unavailable while this project is frozen.",
+      "manage": "Manage plan",
+      "workspaceTitle": "Projects are read-only",
+      "workspaceMessage": "Your plan no longer includes projects, so you can't create more. Upgrade to create projects again."
+    },
+    "errors": {
+      "permissionDenied": "You don't have permission to do this in this workspace.",
+      "nameTaken": "A project with this name already exists. Choose another name.",
+      "invalidRequest": "Check the project details and try again.",
+      "notWorkspaceMember": "These people are no longer in the workspace and were removed from the list: {names}. Review the members and try again.",
+      "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
+      "plansUnavailable": "The plans could not be opened. Try again.",
+      "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "contentNotPublishable": "Content in a project cannot be published. Switch to the default project to publish.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "switcher": {
+      "label": "Switch project, current project: {name}",
+      "defaultName": "Project",
+      "defaultBadge": "Default",
+      "searchPlaceholder": "Search projects",
+      "noResults": "No projects match “{query}”.",
+      "escHint": "ESC",
+      "disabledReason": "Switching project…",
+      "manageProject": "Manage project"
+    },
+    "copy": {
+      "menuItem": "Copy to project…",
+      "title": "Copy to project",
+      "intro": "Copy “{name}” into a project. The original stays as it is.",
+      "project": "Project",
+      "selectProject": "Select a project",
+      "hint": "Only projects where you can add workflows are listed.",
+      "copiedHeading": "Copied",
+      "theWorkflow": "the workflow",
+      "notCopiedHeading": "Not copied",
+      "runs": "runs",
+      "outputs": "outputs",
+      "shareLinks": "share links",
+      "copied": "Copied to {project}",
+      "copiedDescription": "{name} is now in {project}. The original is unchanged.",
+      "search": "Search projects",
+      "noProjects": "No projects available",
+      "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
+      "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
+    },
+    "deleteWorkflow": {
+      "restoreNotice": "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      "confirm": "Delete workflow"
+    }
+  },
   "teamWorkspacesDialog": {
     "title": "Team Workspaces",
     "subtitle": "Switch to an existing one or create a new workspace",
@@ -4436,6 +4603,7 @@
     "personal": "Personal",
     "roleOwner": "Owner",
     "roleMember": "Member",
+    "roleWorkspaceAdmin": "Workspace admin",
     "createWorkspace": "Create a workspace",
     "maxWorkspacesReached": "You can only own {max} workspace. Delete it to create a new one. | You can only own {max} workspaces. Delete one to create a new one.",
     "managedByOrganization": "Your organization manages your workspaces, so you can't create one.",
@@ -4452,6 +4620,7 @@
     "switchWorkspace": "Switch workspace",
     "credits": "Credits",
     "balanceUnavailable": "Couldn't load your balance.",
+    "balanceHiddenFromMembers": "Only workspace owners and workspace admins can see the balance.",
     "billingSettings": "Billing settings",
     "planCredits": "Plan credits",
     "topUpCredits": "Top-up credits",
@@ -4474,12 +4643,15 @@
     "fullLabel": "{build} · {deployment}",
     "version": "v{version}",
     "labelWithDetail": "{label} · {detail}",
+    "updatingVersion": "v{version}, updating to v{next}",
+    "updatingTo": "Updating to v{next}",
     "minutesLeft": "~{count} min left",
     "openBuildOnPlatform": "Open {deployment} on Platform",
     "openShortcut": "Press O to open it on Platform.",
     "status": {
       "building": "Building",
       "deploying": "Deploying",
+      "updating": "Updating",
       "stopped": "Stopped",
       "stopping": "Stopping",
       "failed": "Failed",
@@ -4529,7 +4701,7 @@
       "missingModels": "{count} missing model | {count} missing models",
       "more": "+{count} more",
       "showLess": "Show less",
-      "createCustomBuild": "Create a Custom Build",
+      "createCustomBuild": "Create Custom Build",
       "switchBody": "Comfy Cloud is missing these. Switch to a deployment that has them and keep working from there.",
       "switch": "Switch"
     },
@@ -4567,8 +4739,8 @@
     "linkWorkspaceRefused": "Couldn't switch to that workspace. You're still in {workspaceName}.",
     "lookupUnavailable": "Could not check which deployment this editor runs on.",
     "lookupUnavailableDetail": "The models shown are Comfy Cloud's. Reload to try again.",
-    "compatibleEnvironments": "Compatible environments",
-    "incompatibleEnvironments": "Incompatible environments",
+    "compatibleEnvironments": "Compatible builds",
+    "incompatibleEnvironments": "Incompatible builds",
     "missingNodesNamed": "{deployment} cannot run this workflow. It is missing {nodes}.",
     "notCheckedNamed": "Could not check whether {deployment} can run this workflow.",
     "reason": {
@@ -4651,7 +4823,8 @@
     "deploySetupDialog": {
       "title": "Run your workflows on Comfy Cloud",
       "body": "Deploy your local setup to Comfy Cloud as a Build, then use it in ComfyUI or call it as an autoscaling API.",
-      "missingNodesBody": "Comfy Cloud doesn’t have some of the nodes this workflow uses. Deploy your local setup to Comfy Cloud as a Build, then use it in ComfyUI or call it as an autoscaling API.",
+      "missingTitle": "Deploy a Build to run this on Comfy Cloud",
+      "missingBody": "A Build brings your custom nodes and models, so this workflow just runs.",
       "pointNodes": "Bring your custom nodes and models",
       "pointGpu": "Run on powerful cloud GPUs",
       "pointPricing": "Pay only while your GPU workers are up, plus storage",
@@ -4780,6 +4953,7 @@
     "precisionLimit": "Increment/decrement disabled: value exceeds JavaScript precision limit (±2^53)",
     "selectFolder": "Folder: {name}",
     "backFromFolder": "Back: {name}",
+    "goToFolder": "Go to folder: {name}",
     "lockFolder": "Lock folder: {name}",
     "unlockFolder": "Unlock folder: {name}",
     "folderLocked": "Locked to folder: {name}",
@@ -5758,6 +5932,8 @@
     "setUpCustomDeployment": "Set up a Custom Build",
     "addToBuild": "Add these to {build}, then deploy a new version.",
     "addToDeploymentBuild": "Add these to {deployment}'s build on Platform, then deploy a new version.",
+    "addModelsToBuild": "Add these models to {build}.",
+    "addModelsToDeploymentBuild": "Add these models to {deployment}'s build.",
     "editBuildOnPlatform": "Edit build on Platform",
     "addMissingItems": "Add missing items to Build",
     "buildingVersion": "Building v{version}",
@@ -5792,7 +5968,7 @@
     "resetAllParameters": "Reset all parameters",
     "missingNodePacks": {
       "title": "Missing Node Packs",
-      "unsupportedTitle": "Unsupported Node Packs",
+      "unsupportedTitle": "Missing node packs",
       "ossManagerDisabledHint": "To install missing nodes, first run {pipCmd} in your Python environment to install Node Manager, then restart ComfyUI with the {flag} flag.",
       "installAll": "Install All",
       "unknownPack": "Unknown pack",
@@ -5861,6 +6037,7 @@
     "switchBuild": "Switch build",
     "switchBuildTo": "Switch to {build}",
     "createCustomBuild": "Create Custom Build",
+    "checkingBuilds": "Checking which builds can run this workflow",
     "missingNodesOnCloud": "Required custom nodes aren't supported on Cloud.",
     "missingNodes": "Some nodes are missing and need to be installed",
     "missingModels": "{count} required model is missing | {count} required models are missing",
@@ -6138,6 +6315,41 @@
         "itemLabel": "{nodeName}",
         "toastTitle": "Insufficient credits",
         "toastMessage": "This run billed your personal account, which is out of credits."
+      },
+      "budget_exceeded": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate"
+      },
+      "budget_exceeded_workspace": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate"
+      },
+      "budget_exceeded_user": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate"
+      },
+      "budget_exceeded_apiKey": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate"
+      },
+      "budget_exceeded_deployment": {
+        "title": "@:queue.heldBudgetUsedUp",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "itemLabel": "{nodeName}",
+        "toastTitle": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment"
       },
       "workspace_insufficient_credits": {
         "title": "Insufficient credits",
@@ -6645,6 +6857,15 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "agent": {
+    "compare": {
+      "before": "Before",
+      "after": "After",
+      "divider": "Before and after divider for {name}",
+      "inspect": "Inspect before and after",
+      "openResult": "Open result: {name}",
+      "lightboxTitle": "Before and after: {name}",
+      "lightboxDescription": "Scroll or pinch to zoom, drag to pan, and drag the divider to compare."
+    },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",
     "openVideo": "Open video: {name}",
@@ -6669,6 +6890,9 @@
     "agentCostNoticeLabel": "Agent cost notice",
     "agentCostNotice": "Comfy Agent uses your workspace credits. Costs vary by model and request.",
     "creditTransitionNotice": "You've used your free agent credits. Further agent activity uses your workspace credits, which may include paid credits.",
+    "lowAllowanceNotice": "Your free Agent allowance is almost used up. Your next request may stop partway unless you add credits.",
+    "lowAllowanceNoticeMember": "Your free Agent allowance is almost used up. Your next request may stop partway.",
+    "lowAllowanceNoticeLabel": "Free Agent allowance almost used up",
     "runNotice": "The agent can modify the graph. Use Run permissions in the composer toolbar to control whether it asks before executing.",
     "runNoticeExpanded": "The agent can modify your workflow. Use Run permissions in the composer toolbar to control whether it asks before executing.",
     "viewingDifferentWorkflow": "You’re viewing a different workflow from the target.",
@@ -6736,6 +6960,9 @@
     "dismiss": "Dismiss",
     "latest": "Latest",
     "scrollableTable": "Scrollable table",
+    "copyTable": "Copy table",
+    "expandTable": "Expand table",
+    "table": "Table",
     "copyUnavailable": "Only the current conversation can be copied in this version",
     "beta": "BETA",
     "takeTour": "Take the tour",
@@ -6821,7 +7048,8 @@
       "problemCount": "{count} problem | {count} problems",
       "allLabel": "All issues",
       "workflowChanged": "The workflow with these errors is no longer open, so nothing was attached.",
-      "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached."
+      "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached.",
+      "reportUnavailable": "The full error report could not be attached. The agent will get the error summary only."
     },
     "skills": "Skills",
     "yourSkills": "Your skills",
@@ -6973,6 +7201,12 @@
     "thinking": "Thinking...",
     "thinkingShortened": "Reasoning shortened: the rest was too long to save.",
     "working": "Working...",
+    "turnWaitStarting": "Waiting to start…",
+    "turnWaitBusy": "Agent is busy. Starting soon…",
+    "turnWaitLimitNotice": "{heading} This starts when it finishes. | {heading} This starts when one of them finishes.",
+    "turnWaitLimitHeading": "{count} agent is working. | {count} agents are working.",
+    "turnWaitLimitNoticeFallback": "{heading} This starts when one of them finishes.",
+    "turnWaitLimitHeadingFallback": "Your agents are all busy.",
     "helpful": "Helpful",
     "notHelpful": "Not helpful",
     "worked": "Worked",
@@ -7016,7 +7250,6 @@
     "coachWorkflowBody": "Each workflow tab has its own chats. Switching tabs switches to that tab's chat.",
     "coachHistoryTitle": "Pick up where you left off",
     "coachHistoryBody": "Previous chats are saved here. Open one to review it or continue working with the agent.",
-    "coachHoldNotice": "Your message will send when you finish or skip the tour.",
     "downloadAssets": "Download assets",
     "toolOpenedNewTab": "Opened a new tab",
     "toolOpeningNewTab": "Opening a new tab",
@@ -7024,6 +7257,8 @@
     "toolFailedSkill": "Failed to load {skill}",
     "toolLoadingSkill": "Loading {skill}",
     "toolDownloadingModel": "Downloading {file}",
+    "toolDownloadingModelPercent": "Downloading {file} ({percent}%)",
+    "toolDownloadingModelBytes": "Downloading {file} ({size})",
     "toolDownloadedModel": "Downloaded {file}",
     "toolFailedDownload": "Failed to download {file}",
     "toolSwitchedTabs": "Switched tabs",
@@ -7042,6 +7277,7 @@
     "removeWorkflowReference": "Remove {name} reference",
     "targetNavigationUnavailable": "This workflow target is no longer available.",
     "ambiguousWorkflowTarget": "This tab cannot be matched to a unique cloud workflow. Rename same-named workflows or tabs, then try again.",
+    "savedWorkflowNotReadyForSend": "ComfyUI couldn't identify this saved workflow. Try again in a moment.",
     "canvasNotReadyForSend": "This tab's canvas isn't ready yet, so your message wasn't sent. Try again in a moment.",
     "workflowSyncFailedTitle": "This workflow can't sync",
     "workflowSyncFailedDetail": "This workflow was created with an incompatible document version. Your canvas has been left unchanged.",
@@ -7071,6 +7307,7 @@
     },
     "consent": {
       "title": "Meet Comfy Agent",
+      "paidBadge": "Paid feature · uses credits",
       "body1": "Comfy Agent helps you plan, build, run, and iterate on workflows. Describe what you want to create, and Comfy Agent will work as your powerful teammate.",
       "body2": "To build your workflows, Comfy Agent processes some of your data. Please rest assured, your data is never used for AI model training. By clicking Start, you agree to its usage.",
       "readDocs": "Read the docs",
@@ -7168,6 +7405,7 @@
   },
   "addCreditsDialog": {
     "title": "Add credits",
+    "plansOpenFailed": "Couldn’t open plans. Try again.",
     "customAmountLabel": "Or enter an amount",
     "amountError": {
       "below_min": "Minimum is {amount}.",
@@ -7177,12 +7415,19 @@
     "negativeBalance": "Your balance is −{credits} credits.",
     "balanceAfter": "After this top-up: {credits} credits.",
     "stillNegativeAfter": "Still negative after this top-up: −{credits} credits.",
-    "planLine": {
-      "no_plan": "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
-      "ended": "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
-      "ended_sales_managed": "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
-      "free_runs": "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used."
+    "planTitle": {
+      "no_plan": "You need a Cloud plan to run workflows on Cloud",
+      "ended": "You need an active Cloud plan to run workflows on Cloud",
+      "ended_sales_managed": "You need an active Cloud plan to run workflows on Cloud",
+      "free_runs": "You need a Cloud plan to keep running workflows on Cloud"
     },
+    "planLine": {
+      "no_plan": "Buying credits doesn't start a plan.",
+      "ended": "Buying credits doesn't restart your plan.",
+      "ended_sales_managed": "Buying credits doesn't restart your plan. Contact sales to renew it.",
+      "free_runs": "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan."
+    },
+    "choosePlan": "Choose a plan",
     "credits": "{credits} credits",
     "creditsUnavailable": "— credits",
     "paidAtCheckout": "{amount}, paid at checkout",

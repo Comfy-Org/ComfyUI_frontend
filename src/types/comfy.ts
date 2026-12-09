@@ -26,6 +26,7 @@ import type {
 } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import type {
+  DroppedFileKind,
   WorkflowOpenSource,
   WorkflowQueueIntent
 } from '@comfyorg/telemetry/types'
@@ -102,6 +103,9 @@ export interface LoadGraphDataOptions {
   /** Graph to load, produced at the front of the queue; undefined skips the load. */
   resolveGraphData?: () => ComfyWorkflowJSON | undefined
   initiator?: 'user'
+  newWorkflow?: boolean
+  /** Telemetry detail for a workflow opened from a dropped file. */
+  fileDrop?: { fileKind: DroppedFileKind; altHeld: boolean }
 }
 
 /**
@@ -234,7 +238,10 @@ export interface ComfyApp {
   loadApiJson(
     apiData: ComfyApiWorkflow,
     fileName?: string,
-    options?: { deferWarnings?: boolean; initiator?: 'user' }
+    options?: Pick<
+      LoadGraphDataOptions,
+      'deferWarnings' | 'initiator' | 'newWorkflow'
+    >
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void
   collectCanvasMenuItems(canvas: LGraphCanvas): IContextMenuValue[]

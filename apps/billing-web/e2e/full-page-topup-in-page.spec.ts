@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test'
 
 import { E2E_USER } from './fixtures/env'
-import { processingOperation, succeededOperation } from './fixtures/scenario'
+import {
+  pendingOperation,
+  processingOperation,
+  succeededOperation
+} from './fixtures/scenario'
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
 
@@ -327,5 +331,92 @@ test('a new card’s bank check returns to its purchase, which the page recovers
   await expect(
     page.getByRole('button', { name: 'Pay', exact: true })
   ).toHaveCount(0)
+  expect(interactiveTopups(cloud)).toHaveLength(1)
+})
+
+test('a $25 top-up blocked by a 26-cent invoice carry offers Stripe Checkout at the original price', async ({
+  page,
+  cloud,
+  signIn
+}) => {
+  cloud.scenario.unifiedBillingSettings = true
+  let attempted = false
+  const checkoutUrl =
+    'https://checkout.stripe.com/c/pay/cs_test_carried_balance'
+  await page.route(checkoutUrl, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Pay $25.00</h1>' })
+  )
+  cloud.reply('GET', PURCHASE_PATH, () =>
+    purchase('open', attempted ? 'op_topup' : undefined)
+  )
+  cloud.reply('POST', '/billing/topup/interactive', () => {
+    attempted = true
+    cloud.scenario.operations.op_topup = {
+      ...pendingOperation('op_topup'),
+      status: 'failed',
+      error_message: 'topup_carried_invoice_balance',
+      retryable: false,
+      topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' },
+      topup_purchase_amount: { amount_cents: 2500, currency: 'usd' },
+      completed_at: new Date().toISOString()
+    }
+    return {
+      body: {
+        amount_cents: 2500,
+        billing_op_id: 'op_topup',
+        status: 'pending',
+        topup_id: 'op_topup'
+      }
+    }
+  })
+  const recoveryPath = '/billing/topup/checkout/recover'
+  let checkoutCreated = false
+  cloud.reply('POST', recoveryPath, () => {
+    if (!checkoutCreated) {
+      checkoutCreated = true
+      return {
+        status: 503,
+        body: { code: 'TOPUP_CHECKOUT_UNAVAILABLE', message: 'retry' }
+      }
+    }
+    return {
+      body: { checkout_url: checkoutUrl, session_id: 'cs_test_carried_balance' }
+    }
+  })
+  await signIn(
+    entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
+  )
+  await payWithMastercard(page)
+
+  const fallback = page.getByRole('button', {
+    name: 'Continue to Stripe Checkout'
+  })
+  await expect(fallback).toBeEnabled()
+  await expect(page.getByRole('status')).toContainText('did not charge you')
+  await expect(
+    page.getByRole('button', { name: 'Pay', exact: true })
+  ).toHaveCount(0)
+  expect(
+    cloud.requests.filter(({ path }) =>
+      path.startsWith('/billing/topup/checkout')
+    )
+  ).toHaveLength(0)
+
+  await fallback.click()
+  await expect.poll(() => checkoutCreated).toBe(true)
+  await expect(fallback).toBeEnabled()
+  await page.reload()
+  await expect(fallback).toBeEnabled()
+  await fallback.click()
+  await expect(page).toHaveURL(checkoutUrl)
+  await expect(page.getByRole('heading', { name: 'Pay $25.00' })).toBeVisible()
+  const hosted = cloud.requests.filter(({ path }) => path === recoveryPath)
+  expect(hosted).toHaveLength(2)
+  expect(hosted[0]?.body).toMatchObject({
+    amount_cents: 2500,
+    purchase_id: 'tpp_e2e',
+    expected_billing_op_id: 'op_topup'
+  })
+  expect(hosted[1]?.body).toEqual(hosted[0]?.body)
   expect(interactiveTopups(cloud)).toHaveLength(1)
 })
