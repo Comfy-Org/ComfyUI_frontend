@@ -42,9 +42,9 @@ whose submenu lists node categories, built by the generic `buildCategoryMenu` in
 `onMenuAdd` opens the same entries in the native menu. The link version
 connects the new node to the link origin. Litegraph records what each item
 lists and how it adds a node, and the app reads that record with
-`getAddNodeMenuContext` when it shows the menu. The app adds the node search
-there, and on the canvas version a leading Search Nodes entry that opens the
-node search box at the click point.
+`getAddNodeMenuContext` when it shows the menu. The app adds the node filter
+there, and on the canvas version an Advanced Node Search entry under Add Group
+that opens the node search box at the click point.
 
 An item that builds its submenu in a callback stays a command. Choosing it runs
 the callback, which opens a native submenu at the pointer without a parent

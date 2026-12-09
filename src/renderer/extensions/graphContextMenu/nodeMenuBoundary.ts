@@ -21,6 +21,7 @@ import type { MenuOption } from './menuOption'
 type LegacyItems = readonly (IContextMenuValue | string | null)[]
 interface Presentation {
   icon?: string
+  trailingIcon?: string
   shortcut?: string
   swatch?: string
   shape?: string
@@ -28,6 +29,14 @@ interface Presentation {
 
 const presentation = new WeakMap<IContextMenuValue, Presentation>()
 const filters = new WeakMap<IContextMenuValue, MenuItemFilter>()
+
+/** Gives a legacy item a trailing icon in the Vue menu; the native menu ignores it. */
+export function setLegacyMenuTrailingIcon(
+  item: IContextMenuValue,
+  trailingIcon: string
+) {
+  presentation.set(item, { trailingIcon })
+}
 
 /** Gives a legacy submenu a filter in the Vue menu; the native menu ignores it. */
 export function setLegacyMenuFilter(
