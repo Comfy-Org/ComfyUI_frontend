@@ -37,12 +37,12 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import {
   registerNodeOptionsInstance,
   useMoreOptionsMenu
-} from '@/composables/graph/useMoreOptionsMenu'
+} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import {
   projectNodeMenu,
   toLegacyNodeMenu
-} from '@/composables/graph/nodeMenuBoundary'
-import { useNodeCustomization } from '@/composables/graph/useNodeCustomization'
+} from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
+import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'

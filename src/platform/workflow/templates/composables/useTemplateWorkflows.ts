@@ -507,7 +507,14 @@ export function useTemplateWorkflows() {
       sourceModule === 'default'
         ? api.fileURL(`/templates/${id}.json`)
         : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
-    const response = await fetch(staticUrl, { signal })
+    const response = await fetch(staticUrl, {
+      signal: catalogUrl
+        ? combineAbortSignals([
+            signal,
+            createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
+          ])
+        : signal
+    })
     if (!response.ok) return { ok: false }
     const json: unknown = await response.json()
     return { ok: true, json }

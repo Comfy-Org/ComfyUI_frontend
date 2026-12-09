@@ -3,7 +3,7 @@ import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useGroupMenuOptions } from '@/composables/graph/useGroupMenuOptions'
+import { useGroupMenuOptions } from '@/renderer/extensions/graphContextMenu/useGroupMenuOptions'
 import { LGraphCanvas, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 

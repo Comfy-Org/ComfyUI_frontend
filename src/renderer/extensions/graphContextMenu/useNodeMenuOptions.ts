@@ -9,7 +9,7 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import type { MenuOption } from './menuOption'
 import { useNodeCustomization } from './useNodeCustomization'
 import { useSelectedNodeActions } from './useSelectedNodeActions'
-import type { NodeSelectionState } from './useSelectionState'
+import type { NodeSelectionState } from '@/composables/graph/useSelectionState'
 
 export function useNodeMenuOptions() {
   const { t } = useI18n()
@@ -36,8 +36,7 @@ export function useNodeMenuOptions() {
     return colorOptions.map((colorOption) => ({
       label: colorOption.localizedName,
       color: themeStore.toNodeColor(colorOption.value),
-      action: () =>
-        applyColor(colorOption.name === 'noColor' ? null : colorOption)
+      action: () => applyColor(colorOption)
     }))
   })
 
