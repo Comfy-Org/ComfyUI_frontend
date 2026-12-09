@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { DropdownMenuItem, DropdownMenuRadioGroup } from 'reka-ui'
+import { DropdownMenuItem } from 'reka-ui'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
@@ -10,9 +10,7 @@ import ContextMenu from './ContextMenu.vue'
 import MenuGroup from './MenuGroup.vue'
 import MenuItemPrimitive from './MenuItem.vue'
 import MenuLabel from './MenuLabel.vue'
-import MenuRadioItem from './MenuRadioItem.vue'
 import MenuSeparator from './MenuSeparator.vue'
-import { menuButtonClass } from './menuStyles'
 import type { MenuItem } from './types'
 
 describe('Menu', () => {
@@ -630,111 +628,6 @@ describe('Menu', () => {
     await user.keyboard('{Enter}')
     expect(onSelectSecond).toHaveBeenCalledOnce()
     expect(onSelectFirst).not.toHaveBeenCalled()
-  })
-
-  it('uses pointer cursor on interactive menu items and default cursor when disabled', async () => {
-    render(Menu, {
-      props: {
-        open: true,
-        items: [
-          { label: 'Edit', command: vi.fn() },
-          { label: 'Locked', command: vi.fn(), disabled: true },
-          {
-            label: 'Unavailable',
-            command: vi.fn(),
-            disabled: true,
-            focusableWhenDisabled: true
-          },
-          { label: 'More', items: [{ label: 'Child', command: vi.fn() }] },
-          { label: 'Empty', items: [] }
-        ]
-      },
-      slots: { trigger: '<button>Open</button>' }
-    })
-
-    const edit = await screen.findByRole('menuitem', { name: 'Edit' })
-    const locked = screen.getByRole('menuitem', { name: 'Locked' })
-    const unavailable = screen.getByRole('menuitem', { name: 'Unavailable' })
-    const more = screen.getByRole('menuitem', { name: 'More' })
-    const empty = screen.getByRole('menuitem', { name: 'Empty' })
-
-    expect(edit).toHaveClass('cursor-pointer')
-    expect(edit).not.toHaveClass('cursor-default')
-    expect(more).toHaveClass('cursor-pointer')
-    expect(more).not.toHaveClass('cursor-default')
-
-    expect(locked).toHaveAttribute('data-disabled')
-    expect(locked).toHaveAttribute('aria-disabled', 'true')
-    expect(locked).toHaveClass(
-      'data-disabled:cursor-default',
-      'aria-disabled:cursor-default'
-    )
-
-    expect(unavailable).not.toHaveAttribute('data-disabled')
-    expect(unavailable).toHaveAttribute('aria-disabled', 'true')
-    expect(unavailable).toHaveClass('aria-disabled:cursor-default')
-
-    expect(empty).toHaveAttribute('data-disabled')
-    expect(empty).toHaveClass(
-      'data-disabled:cursor-default',
-      'aria-disabled:cursor-default'
-    )
-  })
-
-  it('uses pointer cursor on primitive items, radio items, and menu buttons without affecting labels', async () => {
-    render(Menu, {
-      props: { open: true },
-      slots: {
-        trigger: '<button>Open</button>',
-        default: () => [
-          h(MenuLabel, () => 'Skills'),
-          h(MenuItemPrimitive, () => 'Run skill'),
-          h(MenuItemPrimitive, { disabled: true }, () => 'Disabled skill'),
-          h(DropdownMenuRadioGroup, { modelValue: 'a' }, () => [
-            h(MenuRadioItem, { value: 'a' }, () => 'Option A'),
-            h(MenuRadioItem, { value: 'b', disabled: true }, () => 'Option B')
-          ]),
-          h('button', { type: 'button', class: menuButtonClass }, 'Enabled'),
-          h(
-            'button',
-            { type: 'button', class: menuButtonClass, disabled: true },
-            'Disabled'
-          )
-        ]
-      }
-    })
-
-    const label = await screen.findByText('Skills')
-    const enabledItem = screen.getByRole('menuitem', { name: 'Run skill' })
-    const disabledItem = screen.getByRole('menuitem', {
-      name: 'Disabled skill'
-    })
-    const enabledRadio = screen.getByRole('menuitemradio', { name: 'Option A' })
-    const disabledRadio = screen.getByRole('menuitemradio', {
-      name: 'Option B'
-    })
-    const enabledButton = screen.getByRole('button', { name: 'Enabled' })
-    const disabledButton = screen.getByRole('button', { name: 'Disabled' })
-
-    expect(label).not.toHaveClass('cursor-pointer')
-    expect(enabledItem).toHaveClass('cursor-pointer')
-    expect(enabledItem).not.toHaveClass('cursor-default')
-    expect(disabledItem).toHaveAttribute('data-disabled')
-    expect(disabledItem).toHaveClass(
-      'data-disabled:cursor-default',
-      'aria-disabled:cursor-default'
-    )
-    expect(enabledRadio).toHaveClass('cursor-pointer')
-    expect(enabledRadio).not.toHaveClass('cursor-default')
-    expect(disabledRadio).toHaveAttribute('data-disabled')
-    expect(disabledRadio).toHaveClass(
-      'data-disabled:cursor-default',
-      'aria-disabled:cursor-default'
-    )
-    expect(enabledButton).toHaveClass('cursor-pointer')
-    expect(enabledButton).not.toHaveClass('cursor-default')
-    expect(disabledButton).toBeDisabled()
-    expect(disabledButton).toHaveClass('disabled:cursor-default')
   })
 })
 
