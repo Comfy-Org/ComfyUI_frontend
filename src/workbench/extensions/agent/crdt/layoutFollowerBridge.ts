@@ -358,12 +358,12 @@ export class LayoutFollowerBridge extends EventTarget {
     this.follower.applyRemoteUpdate(update.update)
     this.recordIntegratedSequence(update.seq, isCatchUp)
 
-    if (!this.isReadableUpdate(update)) return
-
     const classifiedUpdate: ClassifiedDocUpdate = {
       ...update,
       catchUp: isCatchUp
     }
+    if (!this.isReadableUpdate(classifiedUpdate)) return
+
     this.dispatchEvent(
       new CustomEvent('doc_update', {
         detail: classifiedUpdate
@@ -442,7 +442,7 @@ export class LayoutFollowerBridge extends EventTarget {
     this.resubscribe()
   }
 
-  private isReadableUpdate(update: DocUpdate): boolean {
+  private isReadableUpdate(update: ClassifiedDocUpdate): boolean {
     try {
       assertReadableSchema(this.follower.doc, 'agent subscribe')
       this.schemaError = null
@@ -452,7 +452,13 @@ export class LayoutFollowerBridge extends EventTarget {
       if (this.schemaError === null)
         reportError(error, {
           surface: 'agent',
-          errorType: 'failure_reading_agent_doc_schema'
+          errorType: 'failure_reading_agent_doc_schema',
+          context: {
+            found: readSchemaVersion(this.follower.doc) ?? 'missing',
+            seq: update.seq,
+            lineageSeq: this.lineageSeq,
+            catchUp: update.catchUp
+          }
         })
       this.schemaError = error
       this.dispatchEvent(

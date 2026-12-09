@@ -1439,7 +1439,16 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     expect(bridge.lastSchemaError).toBeInstanceOf(SchemaVersionError)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       bridge.lastSchemaError,
-      { surface: 'agent', errorType: 'failure_reading_agent_doc_schema' }
+      {
+        surface: 'agent',
+        errorType: 'failure_reading_agent_doc_schema',
+        context: {
+          found: SCHEMA_VERSION + 1,
+          seq: 1,
+          lineageSeq: 0,
+          catchUp: false
+        }
+      }
     )
   })
 
@@ -1530,19 +1539,40 @@ describe('FE-KA11-1 — the read-time schema gate fails closed', () => {
     const { transport, bridge, projected, schemaErrors } = wire()
     transport.open = true
     bridge.subscribe(WORKFLOW_ID)
+    onTestFinished(() => bridge.destroy())
+    transport.deliver('doc_subscribed', {
+      v: 1,
+      workflow_id: WORKFLOW_ID,
+      ok: true,
+      seq: 37,
+      lineage_seq: 5
+    })
 
-    // Not a document this reader understands: no meta at all.
     const stranger = new Y.Doc()
+    onTestFinished(() => stranger.destroy())
     stranger.getMap('nodes').set('1', { type: 'LoadImage' })
     transport.deliver(
       'doc_update',
-      docUpdateFrame(Y.encodeStateAsUpdate(stranger))
+      docUpdateFrame(Y.encodeStateAsUpdate(stranger), WORKFLOW_ID, 37, 5)
     )
 
     expect(projected).toHaveLength(0)
     expect(schemaErrors).toEqual([
       { workflowId: WORKFLOW_ID, found: undefined }
     ])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      bridge.lastSchemaError,
+      {
+        surface: 'agent',
+        errorType: 'failure_reading_agent_doc_schema',
+        context: {
+          found: 'missing',
+          seq: 37,
+          lineageSeq: 5,
+          catchUp: true
+        }
+      }
+    )
   })
 
   it('un-latches an undefined schema_version once a later frame merges a defined one', () => {
