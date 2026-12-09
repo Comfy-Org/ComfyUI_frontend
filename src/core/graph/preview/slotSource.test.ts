@@ -13,6 +13,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -444,6 +445,25 @@ describe('outputPreview', () => {
       kind: 'composite',
       base: sourceImage,
       overlay: { kind: 'image', urls: ['blob:stroke'] }
+    })
+  })
+
+  it('derives a crop from the Crop Image node’s crop region', () => {
+    const { graph, source, filter, consumer } = filterChain('ImageCropV2')
+    stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+    const region = { x: 10, y: 20, width: 30, height: 40 }
+    useWidgetValueStore().registerWidget(
+      widgetId(graph.id, filter.id, 'crop_region'),
+      { type: 'imagecrop', value: region, options: {} }
+    )
+
+    const output = sourceOf(imageInput(consumer))
+
+    expect(output && outputPreview(output)).toEqual({
+      kind: 'filter',
+      filter: 'crop',
+      params: region,
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
     })
   })
 

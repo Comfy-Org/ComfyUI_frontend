@@ -35,6 +35,10 @@ const filters: Readonly<
   quantize: ({ colors, dither }) =>
     positive(colors) && isDither(dither)
       ? (pixels) => quantize(pixels, Math.min(256, Math.round(colors)), dither)
+      : undefined,
+  crop: ({ x, y, width, height }) =>
+    nonNegative(x) && nonNegative(y) && positive(width) && positive(height)
+      ? (pixels) => crop(pixels, x, y, width, height)
       : undefined
 }
 
@@ -65,6 +69,33 @@ function isFiniteNumber(value: unknown): value is number {
 
 function positive(value: unknown): value is number {
   return isFiniteNumber(value) && value > 0
+}
+
+function nonNegative(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0
+}
+
+function crop(
+  pixels: Pixels,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): Pixels {
+  const left = Math.min(Math.round(x), pixels.width - 1)
+  const top = Math.min(Math.round(y), pixels.height - 1)
+  const right = Math.min(left + Math.round(width), pixels.width)
+  const bottom = Math.min(top + Math.round(height), pixels.height)
+  const cropped = { width: right - left, height: bottom - top }
+  const data = new Uint8ClampedArray(cropped.width * cropped.height * 4)
+  for (let row = 0; row < cropped.height; row++) {
+    const start = ((top + row) * pixels.width + left) * 4
+    data.set(
+      pixels.data.subarray(start, start + cropped.width * 4),
+      row * cropped.width * 4
+    )
+  }
+  return { ...cropped, data }
 }
 
 function isDither(value: unknown): value is Dither {

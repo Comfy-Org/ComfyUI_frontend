@@ -129,6 +129,7 @@ type PreviewFunction = (context: {
 const previewFunctions = new Map([
   ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
   ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }],
+  ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
   ['Painter', { IMAGE: paintedImage }]
 ])
 ```
@@ -163,11 +164,13 @@ A recipe is plain, serializable data. Equal graph state produces an equal
 recipe, so its serialized form keys a cache of rendered images.
 `previewImageUrls` renders a recipe once on a 2D canvas into an object URL and
 keeps the most recent renders, revoking the URL of each one it drops. Invert,
-blur, sharpen, and quantize render with the backend node's algorithm; blur and
-sharpen use its reflect-padded Gaussian kernel, and quantize approximates
-Pillow's median cut and dithering. Filters without a renderer, such as noise,
-pass their source through, which keeps its geometry. Until a render lands,
-crop, painter, and bounding boxes show the recipe's source image.
+blur, sharpen, quantize, and crop render with the backend node's algorithm;
+blur and sharpen use its reflect-padded Gaussian kernel, quantize approximates
+Pillow's median cut and dithering, and crop clamps its origin into the image
+and slices like the backend, so the rendered image takes the cropped size.
+Filters without a renderer, such as noise, pass their source through. Until a
+render lands, crop, painter, and bounding boxes show the recipe's source image,
+which is uncropped when the chain holds a crop.
 
 Image compare and Preview Image read `renderedImageUrls`, which returns a URL
 only once every step of the recipe has rendered exactly. They show nothing

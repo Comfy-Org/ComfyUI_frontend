@@ -60,6 +60,34 @@ describe('applyFilter matches the backend node', () => {
     }
   )
 
+  it.for([
+    ['inside the image', { x: 1, y: 2, width: 3, height: 2 }, 3, 2],
+    [
+      'past its right and bottom edges',
+      { x: 4, y: 3, width: 9, height: 9 },
+      2,
+      2
+    ],
+    ['starting beyond the image', { x: 99, y: 99, width: 9, height: 9 }, 1, 1]
+  ] as const)(
+    'crops a region %s as the backend slices it',
+    ([, region, w, h]) => {
+      const left = Math.min(region.x, width - 1)
+      const top = Math.min(region.y, height - 1)
+      const expected = Array.from({ length: h }, (_, row) =>
+        source.slice(
+          ((top + row) * width + left) * 3,
+          ((top + row) * width + left + w) * 3
+        )
+      ).flat()
+
+      const result = applyFilter(edge, 'crop', region)
+
+      expect([result?.width, result?.height]).toEqual([w, h])
+      expect(rgbOf(result)).toEqual(expected)
+    }
+  )
+
   it('keeps the alpha channel', () => {
     const translucent = pixels(width, height, source)
     translucent.data[3] = 7

@@ -120,6 +120,8 @@ function filterCanvas(
   const pixels = context && readPixels(context, canvas)
   const filtered = pixels && applyFilter(pixels, filter, params)
   if (!context || !filtered) return canvas
+  canvas.width = filtered.width
+  canvas.height = filtered.height
   context.putImageData(
     new ImageData(filtered.data, filtered.width, filtered.height),
     0,

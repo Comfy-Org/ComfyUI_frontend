@@ -51,8 +51,19 @@ const previewFunctions: ReadonlyMap<
   ],
   ['ImageQuantize', { IMAGE: imageFilter('quantize', ['colors', 'dither']) }],
   ['ImageAddNoise', { IMAGE: imageFilter('noise', ['seed', 'strength']) }],
-  ['Painter', { IMAGE: paintedImage }]
+  ['Painter', { IMAGE: paintedImage }],
+  ['ImageCrop', { IMAGE: imageFilter('crop', ['x', 'y', 'width', 'height']) }],
+  ['ImageCropV2', { IMAGE: croppedRegion }]
 ])
+
+function croppedRegion(context: PreviewContext): PreviewValue | undefined {
+  const region = context.widget('crop_region')
+  if (!region || typeof region !== 'object') return undefined
+  return imageFilter('crop', ['x', 'y', 'width', 'height'])({
+    ...context,
+    widget: (name): unknown => Reflect.get(region, name)
+  })
+}
 
 function paintedImage({
   input,
