@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
@@ -44,7 +44,7 @@ export const useCompatibilityOfferStore = defineStore(
     function offer(): void {
       const workflow = useWorkflowStore().activeWorkflow
       if (!workflow || !nodes.value.length || offered.has(workflow)) return
-      if (!useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) return
+      if (!isIssuesTabEnabled()) return
       awaitingReveal.add(workflow)
     }
 
