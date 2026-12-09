@@ -397,17 +397,14 @@ test.describe('FE-130 assets sidebar route mocks', () => {
       )
     })
 
-    // Known defect: on a phone-width screen the selection bar is narrower than
-    // its actions, so the Delete button overflows it and the sidebar panel
-    // clips about a quarter of it (viewport ratio 0.75 on both projects).
-    // test.fail keeps the full-strength assertion; when the layout is fixed
-    // this case turns red and the annotation must be removed.
-    // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/16317
     for (const tag of ['@mobile', '@mobile-ios'] as const) {
       test(`${tag} selection bar keeps the Delete action fully on screen`, async ({
         comfyPage
       }) => {
-        test.fail()
+        test.fail(
+          true,
+          'Known defect: at phone width the Delete button overflows the selection bar and the sidebar clips about a quarter of it'
+        )
         const tab = comfyPage.menu.assetsTab
         await tab.open()
 

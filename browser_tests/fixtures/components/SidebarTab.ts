@@ -576,12 +576,7 @@ export class AssetsSidebarTab extends SidebarTab {
     await expect(this.gridLargeOption).toBeHidden()
   }
 
-  /**
-   * Touch-driven pass over list view, search, output grouping, selection and
-   * delete confirmation, asserting every control the sequence touches stays
-   * fully inside the viewport on a phone-sized screen. The delete is
-   * cancelled, so the asset survives.
-   */
+  /** Touch pass that asserts each control it uses is fully on screen. */
   async expectTouchControlsUsable({
     assetName,
     groupedAssetName
@@ -598,9 +593,6 @@ export class AssetsSidebarTab extends SidebarTab {
 
     await expect(this.listRowByName(assetName)).toBeVisible()
 
-    // Tap the field first, as a user does. It also keeps Blink from pairing
-    // the List view tap with the stack-toggle tap below as a double tap: the
-    // closed popover option sits where the toggle is.
     await this.searchInput.tap()
     await this.searchInput.fill(assetName)
     await expect(this.listViewItems).toHaveCount(1)
