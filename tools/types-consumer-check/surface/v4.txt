@@ -37,11 +37,11 @@ Bounds.x: number
 Bounds.y: number
 Comfy.STABLE: false
 Comfy.abortPrompt: (reason: string) => PromptAbortSignal
-Comfy.defineCommand: (id: string, options: { readonly label: string; readonly keybinding?: string | undefined; readonly scope?: "canvas" | "global" | undefined; }) => CommandToken
+Comfy.defineCommand: (id: string, options: DefineCommandOptions) => CommandToken
 Comfy.defineComponent: <T = JsonValue, Target extends ComponentTarget = "node", Persist extends boolean = true>(key: string, options: DefineComponentOptions<T, Target, Persist>) => ComponentToken<T, Target, Persist>
-Comfy.defineNodeSpec: <const TType extends string, TWidgets extends Record<string, ExtSchema>>(type: TType, spec: { readonly widgets: TWidgets; readonly inputs?: readonly string[] | undefined; readonly outputs?: readonly string[] | undefined; }) => NodeSpec<TWidgets, TType>
-Comfy.defineSetting: <T extends string | number | boolean>(id: string, schema: ExtSchema<T> & { readonly defaultValue?: T | undefined; }, extra?: { readonly name?: string | undefined; readonly tooltip?: string | undefined; readonly category?: readonly string[] | undefined; } | undefined) => SettingToken<T>
-Comfy.defineStorage: <T>(path: string, schema: ExternalSchema<T>, options: { readonly default: T; }) => StorageToken<T>
+Comfy.defineNodeSpec: <const TType extends string, TWidgets extends Record<string, ExtSchema>>(type: TType, spec: DefineNodeSpecOptions<TWidgets>) => NodeSpec<TWidgets, TType>
+Comfy.defineSetting: <T extends string | number | boolean>(id: string, schema: ExtSchema<T> & { readonly defaultValue?: T | undefined; }, extra?: DefineSettingOptions | undefined) => SettingToken<T>
+Comfy.defineStorage: <T>(path: string, schema: ExternalSchema<T>, options: DefineStorageOptions<T>) => StorageToken<T>
 Comfy.documents: ComfyDocuments
 Comfy.getApiVersion: () => ApiVersion
 Comfy.groups: ComfyGroups
@@ -115,10 +115,20 @@ ComponentsService.register: <T, Target extends ComponentTarget, Persist extends 
 ConnectionCandidate.doc: DocumentReader
 ConnectionCandidate.source: { readonly nodeId: NodeId_2; readonly type: string; readonly slot: SlotRef; readonly slotType: string; }
 ConnectionCandidate.target: { readonly nodeId: NodeId_2; readonly type: string; readonly slot: SlotRef; readonly slotType: string; }
+DefineCommandOptions.keybinding?: string | undefined
+DefineCommandOptions.label: string
+DefineCommandOptions.scope?: "canvas" | "global" | undefined
 DefineComponentOptions.migrateLegacy?: ((legacy: Readonly<Record<string, unknown>>) => T | undefined) | undefined
 DefineComponentOptions.persist?: Persist | undefined
 DefineComponentOptions.schema: ExternalSchema<T>
 DefineComponentOptions.target: Target
+DefineNodeSpecOptions.inputs?: readonly string[] | undefined
+DefineNodeSpecOptions.outputs?: readonly string[] | undefined
+DefineNodeSpecOptions.widgets: TWidgets
+DefineSettingOptions.category?: readonly string[] | undefined
+DefineSettingOptions.name?: string | undefined
+DefineSettingOptions.tooltip?: string | undefined
+DefineStorageOptions.default: T
 DefinitionsService.all: () => readonly NodeDefInfo[]
 DefinitionsService.get: (type: string) => NodeDefInfo | undefined
 DefinitionsService.getTypeColor: (slotType: string) => string | undefined

@@ -1051,6 +1051,34 @@ export type ShapeOutput<Shape extends Record<string, ExtSchema>> = {
   >
 }
 
+/** How `comfy.defineCommand` labels a command, binds a key to it and scopes that key. */
+export interface DefineCommandOptions {
+  readonly label: string
+  readonly keybinding?: string
+  readonly scope?: 'global' | 'canvas'
+}
+
+/** How the settings panel shows a setting from `comfy.defineSetting`, over what its schema names. */
+export interface DefineSettingOptions {
+  readonly name?: string
+  readonly tooltip?: string
+  readonly category?: readonly string[]
+}
+
+/** The value `ctx.storage` reads for a `comfy.defineStorage` file that is missing or fails its schema. */
+export interface DefineStorageOptions<T> {
+  readonly default: T
+}
+
+/** A node type's typed widgets and its input and output names, for `comfy.defineNodeSpec`. */
+export interface DefineNodeSpecOptions<
+  TWidgets extends Record<string, ExtSchema>
+> {
+  readonly widgets: TWidgets
+  readonly inputs?: readonly string[]
+  readonly outputs?: readonly string[]
+}
+
 /** How `comfy.defineComponent` stores a component and checks its value. */
 export interface DefineComponentOptions<
   T,
@@ -1422,26 +1450,15 @@ export interface Comfy {
   defineSetting<T extends string | number | boolean>(
     id: string,
     schema: ExtSchema<T> & { readonly defaultValue?: T },
-    extra?: {
-      readonly name?: string
-      readonly tooltip?: string
-      readonly category?: readonly string[]
-    }
+    extra?: DefineSettingOptions
   ): SettingToken<T>
   /** A command token, for `ctx.commands.register` and `ctx.menus.addAction`. */
-  defineCommand(
-    id: string,
-    options: {
-      readonly label: string
-      readonly keybinding?: string
-      readonly scope?: 'global' | 'canvas'
-    }
-  ): CommandToken
+  defineCommand(id: string, options: DefineCommandOptions): CommandToken
   /** A token for one file under the pack's storage folder, read and written through `ctx.storage`. */
   defineStorage<T>(
     path: string,
     schema: ExternalSchema<T>,
-    options: { readonly default: T }
+    options: DefineStorageOptions<T>
   ): StorageToken<T>
   /** A node type's widgets, typed, for `ctx.present.forNode` and the other node rules. */
   defineNodeSpec<
@@ -1449,11 +1466,7 @@ export interface Comfy {
     TWidgets extends Record<string, ExtSchema>
   >(
     type: TType,
-    spec: {
-      readonly widgets: TWidgets
-      readonly inputs?: readonly string[]
-      readonly outputs?: readonly string[]
-    }
+    spec: DefineNodeSpecOptions<TWidgets>
   ): NodeSpec<TWidgets, TType>
   /** A component token: data a pack keeps on a node, group or document, checked by one schema. */
   defineComponent<
