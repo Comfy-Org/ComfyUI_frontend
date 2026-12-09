@@ -329,11 +329,10 @@ export class VueNodeHelpers {
     }
   }
 
-  getNumberWidgetInput(nodeTitle: string, widgetName: string): Locator {
-    return this.getWidgetRowByLabel(nodeTitle, widgetName).getByRole(
-      'spinbutton',
-      { name: widgetName }
-    )
+  getNumberWidgetInput(node: string | Locator, widgetName: string): Locator {
+    return this.getWidgetRowByLabel(node, widgetName).getByRole('spinbutton', {
+      name: widgetName
+    })
   }
 
   async editAndCommitNumber(
@@ -342,7 +341,10 @@ export class VueNodeHelpers {
     value: string
   ): Promise<void> {
     const nodeId = await this.getNodeIdByTitle(nodeTitle)
-    const input = this.getNumberWidgetInput(nodeTitle, widgetName)
+    const input = this.getNumberWidgetInput(
+      this.getNodeLocator(nodeId),
+      widgetName
+    )
     await input.fill(value)
     await input.press('Enter')
     await expect
