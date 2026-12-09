@@ -4,7 +4,7 @@
     data-testid="asset-file-tile"
     :data-kind="kind"
     :style="{ '--tile-hue': hue }"
-    class="flex items-center justify-center bg-[linear-gradient(160deg,color-mix(in_oklab,color-mix(in_oklab,var(--tile-hue)_30%,var(--color-foreground))_9%,transparent),color-mix(in_oklab,var(--color-foreground)_2%,transparent))] text-[color-mix(in_oklab,var(--tile-hue)_30%,var(--color-muted-foreground))]"
+    class="flex items-center justify-center bg-[linear-gradient(160deg,color-mix(in_oklab,var(--tile-hue)_26%,transparent),color-mix(in_oklab,var(--tile-hue)_10%,transparent))] text-[color-mix(in_oklab,var(--tile-hue)_80%,var(--color-foreground))]"
   >
     <i v-if="size === 'sm'" :class="cn(KINDS[kind].icon, 'size-4')" />
     <span v-else class="flex flex-col items-center gap-3">
@@ -109,11 +109,11 @@ type TileKind =
   | 'file'
 
 const KINDS: Record<TileKind, { hue: number; chroma: number; icon: string }> = {
-  doc: { hue: 255, chroma: 0.05, icon: 'icon-[lucide--file-text]' },
-  code: { hue: 300, chroma: 0.05, icon: 'icon-[lucide--braces]' },
-  table: { hue: 155, chroma: 0.05, icon: 'icon-[lucide--sheet]' },
-  audio: { hue: 45, chroma: 0.06, icon: 'icon-[lucide--audio-lines]' },
-  '3d': { hue: 205, chroma: 0.045, icon: 'icon-[lucide--box]' },
+  doc: { hue: 255, chroma: 0.09, icon: 'icon-[lucide--file-text]' },
+  code: { hue: 300, chroma: 0.09, icon: 'icon-[lucide--braces]' },
+  table: { hue: 155, chroma: 0.08, icon: 'icon-[lucide--sheet]' },
+  audio: { hue: 45, chroma: 0.1, icon: 'icon-[lucide--audio-lines]' },
+  '3d': { hue: 205, chroma: 0.08, icon: 'icon-[lucide--box]' },
   image: { hue: 0, chroma: 0, icon: 'icon-[lucide--image]' },
   video: { hue: 0, chroma: 0, icon: 'icon-[lucide--video]' },
   file: { hue: 0, chroma: 0, icon: 'icon-[lucide--binary]' }
