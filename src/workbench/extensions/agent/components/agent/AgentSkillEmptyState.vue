@@ -18,8 +18,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const builtinSkills = useBuiltinSkillsStore()
-const builtinsSectionId = useId()
-const expanded = ref(false)
+const builtinsHeadingId = useId()
 const activeSkillName = ref<string | null>(null)
 
 const availableBuiltins = computed(() =>
@@ -35,20 +34,12 @@ const activeSkill = computed(
     ) ?? null
 )
 
-function toggleExpanded(): void {
-  expanded.value = !expanded.value
-  if (!expanded.value) activeSkillName.value = null
-}
-
 void builtinSkills.ensureSkills()
 
 watch(
   () => availableBuiltins.value.length,
   (count) => {
-    if (count === 0) {
-      expanded.value = false
-      activeSkillName.value = null
-    }
+    if (count === 0) activeSkillName.value = null
   }
 )
 </script>
@@ -76,87 +67,69 @@ watch(
       </Button>
     </div>
 
-    <div
+    <section
       v-if="availableBuiltins.length > 0"
-      class="mt-6 flex flex-col border-t border-border/50 px-2 pt-3"
+      :aria-labelledby="builtinsHeadingId"
+      class="mt-6 flex flex-col gap-1 border-t border-border/50 px-2 pt-3 pb-4"
     >
-      <button
-        type="button"
-        :aria-expanded="expanded"
-        :aria-controls="builtinsSectionId"
-        class="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-sm border-none bg-transparent px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-        @click="toggleExpanded"
+      <h3
+        :id="builtinsHeadingId"
+        class="m-0 px-2 py-1 text-xs font-medium text-muted-foreground"
       >
-        <i
-          aria-hidden="true"
-          :class="
-            cn(
-              'icon-[lucide--chevron-right] size-3 transition-transform',
-              expanded && 'rotate-90'
-            )
-          "
-        />
-        {{ t('agent.builtinSkillsToggle') }}
-      </button>
+        {{ t('agent.builtinSkillsHeading') }}
+      </h3>
+
+      <i18n-t
+        keypath="agent.builtinSkillsNote"
+        tag="p"
+        scope="global"
+        class="m-0 px-2 pb-1 text-xs leading-relaxed text-muted-foreground"
+      >
+        <template #command>
+          <code class="font-mono text-foreground/80">/name</code>
+        </template>
+      </i18n-t>
 
       <div
-        v-if="expanded"
-        :id="builtinsSectionId"
-        class="mt-1 flex flex-col gap-1"
+        role="group"
+        :aria-labelledby="builtinsHeadingId"
+        class="flex flex-wrap gap-1.5 px-2 pt-0.5 pb-1"
       >
-        <i18n-t
-          keypath="agent.builtinSkillsNote"
-          tag="p"
-          scope="global"
-          class="m-0 px-2 py-1 text-xs leading-relaxed text-muted-foreground"
+        <Button
+          v-for="skill in availableBuiltins"
+          :key="skill.name"
+          type="button"
+          variant="secondary"
+          size="unset"
+          :class="
+            cn(
+              'cursor-default rounded-md border border-solid border-transparent px-2 py-1 font-mono text-xs font-medium text-foreground/85 hover:border-border/50 hover:text-foreground',
+              activeSkill?.name === skill.name &&
+                'border-border/50 bg-accent text-foreground'
+            )
+          "
+          @mouseenter="activeSkillName = skill.name"
+          @focus="activeSkillName = skill.name"
+          @click="activeSkillName = skill.name"
         >
-          <template #command>
-            <code class="font-mono text-foreground/80">/name</code>
-          </template>
-        </i18n-t>
-
-        <div
-          role="group"
-          :aria-label="t('agent.builtinSkillsToggle')"
-          class="flex flex-wrap gap-1.5 px-2 pt-0.5 pb-1"
-        >
-          <Button
-            v-for="skill in availableBuiltins"
-            :key="skill.name"
-            type="button"
-            variant="secondary"
-            size="unset"
-            :class="
-              cn(
-                'cursor-default rounded-md border border-solid border-transparent px-2 py-1 font-mono text-xs font-medium text-foreground/85 hover:border-border/50 hover:text-foreground',
-                activeSkill?.name === skill.name &&
-                  'border-border/50 bg-accent text-foreground'
-              )
-            "
-            @mouseenter="activeSkillName = skill.name"
-            @focus="activeSkillName = skill.name"
-            @click="activeSkillName = skill.name"
-          >
-            {{ `/${skill.name}` }}
-          </Button>
-        </div>
-
-        <div
-          aria-live="polite"
-          :title="activeSkill?.description || undefined"
-          class="mx-2 min-h-13 rounded-lg bg-secondary/50 px-2.5 py-2 text-xs leading-normal text-muted-foreground"
-        >
-          <p v-if="activeSkill" class="m-0 line-clamp-2">
-            <strong class="mr-1.5 font-mono font-semibold text-foreground">
-              {{ `/${activeSkill.name}` }}
-            </strong>
-            <span>{{ activeSkill.description }}</span>
-          </p>
-          <p v-else class="m-0">
-            {{ t('agent.builtinSkillsDetailPrompt') }}
-          </p>
-        </div>
+          {{ `/${skill.name}` }}
+        </Button>
       </div>
-    </div>
+
+      <div
+        aria-live="polite"
+        class="mx-2 min-h-10 rounded-lg bg-secondary/50 px-2.5 py-2 text-xs leading-normal text-muted-foreground"
+      >
+        <p v-if="activeSkill" class="m-0">
+          <strong class="mr-1.5 font-mono font-semibold text-foreground">
+            {{ `/${activeSkill.name}` }}
+          </strong>
+          <span>{{ activeSkill.description }}</span>
+        </p>
+        <p v-else class="m-0">
+          {{ t('agent.builtinSkillsDetailPrompt') }}
+        </p>
+      </div>
+    </section>
   </div>
 </template>

@@ -336,37 +336,39 @@ describe('AgentSkillList', () => {
     expect(emitted().createWithAgent).toHaveLength(1)
   })
 
-  it('expands What the agent comes with to show all built-in chips and updates the fixed detail line on hover and focus', async () => {
+  it('shows What the agent comes with expanded with all built-in chips and displays the full description on hover and focus', async () => {
+    const longDescription =
+      'Analyze a reference image or video and extract reusable generation prompts covering subject, lighting, lens, composition, color palette, camera movement, and stylistic cues for ComfyUI workflows.'
     const builtins: BuiltinSkill[] = [
       BUILTIN_AD,
       BUILTIN_BATCH,
       { name: 'character-design', description: 'Design an original character' },
-      { name: 'reverse-prompt', description: 'Extract reusable prompts' },
+      { name: 'reverse-prompt', description: longDescription },
       { name: 'sound-design', description: 'Add voice, music and SFX' }
     ]
     seedCatalog([])
     seedBuiltinSkills(builtins)
     const { emitted } = mount()
 
-    const disclosure = screen.getByRole('button', {
+    const region = screen.getByRole('region', {
       name: 'What the agent comes with'
     })
-    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText(/already available/i)).toBeNull()
-    expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
-
-    await userEvent.click(disclosure)
-
-    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
     expect(
-      screen.getByText(
+      within(region).getByRole('heading', { name: 'What the agent comes with' })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'What the agent comes with' })
+    ).toBeNull()
+    expect(screen.queryByText(/already available/i)).toBeNull()
+    expect(
+      within(region).getByText(
         (_content, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
             'Skills built into the agent. It picks one up when your request fits, and you can type /name in the composer to use one directly.'
       )
     ).toBeVisible()
-    const group = screen.getByRole('group', {
+    const group = within(region).getByRole('group', {
       name: 'What the agent comes with'
     })
     const chips = within(group).getAllByRole('button')
@@ -374,36 +376,37 @@ describe('AgentSkillList', () => {
       builtins.map((skill) => `/${skill.name}`)
     )
     expect(
-      screen.getByText('Hover or focus a skill to see what it does.')
+      within(region).getByText('Hover or focus a skill to see what it does.')
     ).toBeVisible()
 
-    await userEvent.hover(chips[0])
-    const detail = screen.getByTitle(BUILTIN_AD.description)
-    expect(detail).toHaveTextContent(`/product-ad${BUILTIN_AD.description}`)
-    expect(within(detail).getByText('/product-ad').tagName).toBe('STRONG')
-    expect(screen.queryByRole('tooltip')).toBeNull()
-
-    chips[1].focus()
-    const focusedDetail = await screen.findByTitle(BUILTIN_BATCH.description)
-    expect(focusedDetail).toHaveTextContent(
-      `/batch-generation${BUILTIN_BATCH.description}`
+    await userEvent.hover(chips[3])
+    const detailParagraph = within(region).getByText(
+      (_content, element) =>
+        element?.tagName === 'P' &&
+        element.textContent === `/reverse-prompt${longDescription}`
     )
-    expect(within(focusedDetail).getByText('/batch-generation').tagName).toBe(
+    expect(detailParagraph).toBeVisible()
+    expect(detailParagraph).not.toHaveClass('line-clamp-2')
+    expect(screen.queryByTitle(longDescription)).toBeNull()
+    expect(within(detailParagraph).getByText('/reverse-prompt').tagName).toBe(
       'STRONG'
     )
+    expect(within(region).queryByRole('tooltip')).toBeNull()
+    expect(screen.queryByRole('tooltip', { name: longDescription })).toBeNull()
+
+    chips[1].focus()
+    const focusedParagraph = await within(region).findByText(
+      (_content, element) =>
+        element?.tagName === 'P' &&
+        element.textContent === `/batch-generation${BUILTIN_BATCH.description}`
+    )
+    expect(
+      within(focusedParagraph).getByText('/batch-generation').tagName
+    ).toBe('STRONG')
 
     await userEvent.click(chips[0])
     expect(emitted().createWithAgent).toBeUndefined()
     expect(emitted().edit).toBeUndefined()
-
-    await userEvent.click(disclosure)
-    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
-
-    await userEvent.click(disclosure)
-    expect(
-      screen.getByText('Hover or focus a skill to see what it does.')
-    ).toBeVisible()
   })
 
   it.for([
@@ -418,7 +421,7 @@ describe('AgentSkillList', () => {
       mount()
 
       expect(
-        screen.queryByRole('button', { name: 'What the agent comes with' })
+        screen.queryByRole('region', { name: 'What the agent comes with' })
       ).toBeNull()
     }
   )
@@ -430,7 +433,7 @@ describe('AgentSkillList', () => {
 
     expect(screen.getByRole('heading', { name: 'Your skills' })).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'What the agent comes with' })
+      screen.queryByRole('region', { name: 'What the agent comes with' })
     ).toBeNull()
     expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
   })

@@ -93,7 +93,7 @@ describe('AgentPanel skills screen', () => {
     expect(await screen.findByText('portrait')).toBeVisible()
     expect(screen.queryByText('batch-generation')).toBeNull()
     expect(
-      screen.queryByRole('button', { name: 'What the agent comes with' })
+      screen.queryByRole('region', { name: 'What the agent comes with' })
     ).toBeNull()
   })
 

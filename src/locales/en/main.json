@@ -7051,7 +7051,7 @@
     "createWithAgent": "Create with the agent",
     "createSkillWithAgent": "Create a skill with the agent",
     "createSkillPrompt": "Create a skill that ",
-    "builtinSkillsToggle": "What the agent comes with",
+    "builtinSkillsHeading": "What the agent comes with",
     "builtinSkillsNote": "Skills built into the agent. It picks one up when your request fits, and you can type {command} in the composer to use one directly.",
     "builtinSkillsDetailPrompt": "Hover or focus a skill to see what it does.",
     "editWithAgent": "Edit with the agent",
