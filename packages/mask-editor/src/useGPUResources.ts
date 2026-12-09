@@ -490,27 +490,38 @@ export function useGPUResources() {
     )
     device.queue.submit([encoder.finish()])
 
-    await Promise.all([
-      readbackStagingMask!.mapAsync(GPUMapMode.READ),
-      readbackStagingRgb!.mapAsync(GPUMapMode.READ)
-    ])
+    // Wait for both mappings to settle before the queue advances, and unmap
+    // every buffer that did map, so a failed readback never leaves a staging
+    // buffer mapped for the next one.
+    const stagingBuffers = [readbackStagingMask!, readbackStagingRgb!]
+    const mappings = await Promise.allSettled(
+      stagingBuffers.map((buffer) => buffer.mapAsync(GPUMapMode.READ))
+    )
+    let maskDataArr: Uint8ClampedArray<ArrayBuffer>
+    let rgbDataArr: Uint8ClampedArray<ArrayBuffer>
+    try {
+      const failed = mappings.find((mapping) => mapping.status === 'rejected')
+      if (failed) throw failed.reason
 
-    const maskDataArr = new Uint8ClampedArray(
-      readbackStagingMask!.getMappedRange().slice(0)
-    )
-    if (hasPendingMaskColorSync) {
-      const { r, g, b } = store.maskColor
-      for (let i = 0; i < maskDataArr.length; i += 4) {
-        maskDataArr[i] = r
-        maskDataArr[i + 1] = g
-        maskDataArr[i + 2] = b
+      maskDataArr = new Uint8ClampedArray(
+        readbackStagingMask!.getMappedRange().slice(0)
+      )
+      if (hasPendingMaskColorSync) {
+        const { r, g, b } = store.maskColor
+        for (let i = 0; i < maskDataArr.length; i += 4) {
+          maskDataArr[i] = r
+          maskDataArr[i + 1] = g
+          maskDataArr[i + 2] = b
+        }
       }
+      rgbDataArr = new Uint8ClampedArray(
+        readbackStagingRgb!.getMappedRange().slice(0)
+      )
+    } finally {
+      mappings.forEach((mapping, index) => {
+        if (mapping.status === 'fulfilled') stagingBuffers[index].unmap()
+      })
     }
-    const rgbDataArr = new Uint8ClampedArray(
-      readbackStagingRgb!.getMappedRange().slice(0)
-    )
-    readbackStagingMask!.unmap()
-    readbackStagingRgb!.unmap()
 
     const maskImageData = new ImageData(maskDataArr, width, height)
     const rgbImageData = new ImageData(rgbDataArr, width, height)

@@ -313,12 +313,14 @@ type MaskTextureWrite = {
 }
 
 async function uploadInitialMask(alpha: number): Promise<{
+  breakNextMappedRange: () => void
   failReadback: () => void
   finishReadback: () => void
   mapCalls: () => number
   maskPixels: Uint8ClampedArray
   maskTexture: object
   resources: ReturnType<typeof setup>
+  settleReadback: (outcomes: ('fail' | 'ok')[]) => void
   writes: MaskTextureWrite[]
 }> {
   vi.stubGlobal('GPUBufferUsage', {
@@ -361,19 +363,50 @@ async function uploadInitialMask(alpha: number): Promise<{
   const finishReadback = () => settleMaps((map) => map.resolve())
   const failReadback = () =>
     settleMaps((map) => map.reject(new Error('mapAsync failed')))
-  const device = {
-    createBuffer: vi.fn(() => ({
+  const settleReadback = (outcomes: ('fail' | 'ok')[]) =>
+    pendingMaps.splice(0).forEach((map, index) => {
+      if (outcomes[index] === 'fail') map.reject(new Error('mapAsync failed'))
+      else map.resolve()
+    })
+  let mappedRangeBroken = false
+  const breakNextMappedRange = () => {
+    mappedRangeBroken = true
+  }
+  const createStagingBuffer = () => {
+    let isMapped = false
+    return {
       destroy: vi.fn(),
-      getMappedRange: vi.fn(() => filledMaskPixels(0, 0, 0, 255).buffer),
+      getMappedRange: vi.fn(() => {
+        if (mappedRangeBroken) {
+          mappedRangeBroken = false
+          throw new Error('getMappedRange failed')
+        }
+        return filledMaskPixels(0, 0, 0, 255).buffer
+      }),
       mapAsync: vi.fn(
         () =>
           new Promise<void>((resolve, reject) => {
             mapCallCount++
-            pendingMaps.push({ reject, resolve })
+            if (isMapped) {
+              reject(new Error('buffer is already mapped'))
+              return
+            }
+            pendingMaps.push({
+              reject,
+              resolve: () => {
+                isMapped = true
+                resolve()
+              }
+            })
           })
       ),
-      unmap: vi.fn()
-    })),
+      unmap: vi.fn(() => {
+        isMapped = false
+      })
+    }
+  }
+  const device = {
+    createBuffer: vi.fn(createStagingBuffer),
     createCommandEncoder: vi.fn(() => ({
       copyBufferToBuffer: vi.fn(),
       finish: vi.fn()
@@ -421,12 +454,14 @@ async function uploadInitialMask(alpha: number): Promise<{
   const resources = setup()
   await resources.initGPUResources()
   return {
+    breakNextMappedRange,
     failReadback,
     finishReadback,
     mapCalls: () => mapCallCount,
     maskPixels,
     maskTexture,
     resources,
+    settleReadback,
     writes
   }
 }
@@ -564,10 +599,49 @@ describe('mask blend GPU texture', () => {
     finishReadback()
     await second
 
+    const white = repeatedChannels(255, 255, 255, 255)
     const uploaded = maskUploads(writes, maskTexture)
     expect(uploaded).toHaveLength(uploadsBefore + 1)
-    expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(
-      Array.from(maskPixels)
+    expect(Array.from(maskPixels)).toEqual(white)
+    expect(Array.from(uploaded[uploaded.length - 1] ?? [])).toEqual(white)
+  })
+
+  it('unmaps the staging buffer that mapped when its sibling mapping fails', async () => {
+    const { finishReadback, resources, settleReadback } =
+      await uploadInitialMask(255)
+
+    const failed = resources.copyGpuToCanvas()
+    const outcome = failed.then(
+      () => 'resolved',
+      (error: Error) => error.message
     )
+    await nextTick()
+    settleReadback(['fail', 'ok'])
+    expect(await outcome).toBe('mapAsync failed')
+
+    const next = resources.copyGpuToCanvas()
+    await nextTick()
+    finishReadback()
+    await expect(next).resolves.toBeDefined()
+  })
+
+  it('unmaps both staging buffers when reading the mapped range throws', async () => {
+    const { breakNextMappedRange, finishReadback, resources } =
+      await uploadInitialMask(255)
+
+    const failed = resources.copyGpuToCanvas()
+    const outcome = failed.then(
+      () => 'resolved',
+      (error: Error) => error.message
+    )
+    await nextTick()
+    breakNextMappedRange()
+    finishReadback()
+    expect(await outcome).toBe('getMappedRange failed')
+
+    const next = resources.copyGpuToCanvas()
+    await nextTick()
+    finishReadback()
+    await expect(next).resolves.toBeDefined()
   })
 })
