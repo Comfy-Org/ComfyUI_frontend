@@ -920,9 +920,11 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('feature_flags', async () => {
-      await useNodeReplacementStore().load()
+      const replacements = useNodeReplacementStore()
+      const arriving = !replacements.isLoaded
+      await replacements.load()
       useDeprecatedNodesStore().rescan(this.rootGraphOrUndefined)
-      useCompatibilityOfferStore().offer()
+      if (arriving) useCompatibilityOfferStore().offer()
       refreshMissingNodeReplacements()
     })
 
