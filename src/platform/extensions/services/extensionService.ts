@@ -337,68 +337,50 @@ export const useExtensionService = () => {
     const logError = (ext: ComfyExtension, error: unknown) =>
       logHookError(ext, method, args, error)
 
-    const results: unknown[] = []
-    const calls: {
-      ext: ComfyExtension
-      index: number
-      result: Promise<unknown>
-    }[] = []
+    const calls: { ext: ComfyExtension; result: unknown }[] = []
     for (const ext of extensionStore.enabledExtensions) {
       try {
         const fn = ext[method]
         if (typeof fn !== 'function') continue
 
-        if (method === 'setup') {
-          calls.push({
-            ext,
-            index: results.push(undefined) - 1,
-            result: (async () => {
-              legacyMenuCompat.setCurrentExtension(ext.name)
-              try {
-                return await sidebarTabStore.attributeRegistrationsTo(
-                  ext.name,
-                  () =>
-                    captureLegacyGraphPatches(useApp(), ext, method, () =>
-                      fn.call(ext, ...args, createSetupHookApp(app, ext.name))
-                    )
-                )
-              } finally {
-                legacyMenuCompat.setCurrentExtension(null)
-              }
-            })().catch((error) => logError(ext, error))
-          })
-          continue
-        }
-
-        const result: unknown = captureLegacyGraphPatches(
-          useApp(),
-          ext,
-          method,
-          () => fn.call(ext, ...argsWithApp(method, args, app))
-        )
-        const index = results.push(result) - 1
-        if (result !== undefined)
-          calls.push({ ext, index, result: Promise.resolve(result) })
+        const result: unknown =
+          method === 'setup'
+            ? (async () => {
+                legacyMenuCompat.setCurrentExtension(ext.name)
+                try {
+                  return await sidebarTabStore.attributeRegistrationsTo(
+                    ext.name,
+                    () =>
+                      captureLegacyGraphPatches(useApp(), ext, method, () =>
+                        fn.call(ext, ...args, createSetupHookApp(app, ext.name))
+                      )
+                  )
+                } finally {
+                  legacyMenuCompat.setCurrentExtension(null)
+                }
+              })()
+            : captureLegacyGraphPatches(useApp(), ext, method, () =>
+                fn.call(ext, ...argsWithApp(method, args, app))
+              )
+        calls.push({ ext, result })
       } catch (error) {
         logError(ext, error)
       }
     }
     try {
-      const values = await Promise.all(calls.map(({ result }) => result)).catch(
-        () =>
-          Promise.all(
-            calls.map(({ ext, result }) =>
-              result.catch((error) => {
-                logError(ext, error)
-                return undefined
-              })
-            )
+      const awaited = calls.filter(({ result }) => result !== undefined)
+      const settling = awaited.map(({ result }) => Promise.resolve(result))
+      const values = await Promise.all(settling).catch(() =>
+        Promise.all(
+          settling.map((result, position) =>
+            result.catch((error) => logError(awaited[position].ext, error))
           )
+        )
       )
-      calls.forEach(({ index }, position) => {
-        results[index] = values[position]
+      awaited.forEach((call, position) => {
+        call.result = values[position]
       })
-      return results
+      return calls.map(({ result }) => result)
     } finally {
       graphLoadDispatch?.endDispatch()
     }

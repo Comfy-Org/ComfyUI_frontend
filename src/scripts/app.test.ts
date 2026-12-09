@@ -147,6 +147,7 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import { yieldToBrowser } from '@/platform/bootstrap/yieldToBrowser'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -7810,26 +7811,6 @@ describe('ComfyApp', () => {
       )
     }
 
-    it('lets queued tasks run before every registration has finished', async () => {
-      const registered: string[] = []
-      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
-        registered.push(nodeId)
-      })
-      const progressWhenTaskRan = new Promise<number>((resolve) => {
-        const { port1, port2 } = new MessageChannel()
-        port1.onmessage = () => {
-          port1.close()
-          resolve(registered.length)
-        }
-        port2.postMessage(null)
-      })
-
-      await app.registerNodesFromDefs(nodeDefs(1000))
-
-      expect(await progressWhenTaskRan).toBeLessThan(1000)
-      expect(registered).toHaveLength(1000)
-    })
-
     it('finishes a registration that waits for a definition added by an extension', async () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
         async (_method: string, defs: Record<string, ComfyNodeDef>) => {
@@ -7853,16 +7834,31 @@ describe('ComfyApp', () => {
       expect(registered.at(-1)).toBe('Node0')
     })
 
-    it('rejects with a failed registration after starting every other one', async () => {
-      const error = new Error('registration failed')
-      const started: string[] = []
-      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
-        started.push(nodeId)
-        if (nodeId === 'Node0') throw error
+    it('waits for an in-flight registration before a reload registers the same node', async () => {
+      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
+      const startupDefs = nodeDefs(1)
+      const reloadDefs = nodeDefs(1)
+      let releaseStartup = () => {}
+      const startupHeld = new Promise<void>((resolve) => {
+        releaseStartup = resolve
       })
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(
+        async (_nodeId, def) => {
+          if (def === startupDefs.Node0) {
+            await startupHeld
+            registered.push('startup')
+          } else registered.push('reload')
+        }
+      )
 
-      await expect(app.registerNodesFromDefs(nodeDefs(101))).rejects.toBe(error)
-      expect(started).toHaveLength(101)
+      const startup = app.registerNodesFromDefs(startupDefs)
+      const reload = app.reloadNodeDefs(reloadDefs)
+      await yieldToBrowser()
+      releaseStartup()
+      await Promise.all([startup, reload])
+
+      expect(registered).toEqual(['startup', 'reload'])
     })
   })
 

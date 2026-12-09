@@ -1,6 +1,7 @@
 import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
+import { Mutex } from 'es-toolkit'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -25,7 +26,7 @@ import {
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
 import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
-import { yieldToBrowser } from '@/platform/bootstrap/yieldToBrowser'
+import { launchYielding } from '@/platform/bootstrap/yieldToBrowser'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -385,10 +386,9 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   return _.mapValues(defs, (def) => translateNodeDef(def))
 }
 
-const REGISTRATIONS_PER_YIELD = 50
-
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
+  private readonly nodeRegistration = new Mutex()
 
   /**
    * Content Clipboard, kept as statics for custom-node compatibility.
@@ -1304,17 +1304,18 @@ export class ComfyApp implements IComfyApp {
   }
 
   async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
-    await useExtensionService().invokeExtensionsAsync('addCustomNodeDefs', defs)
-
-    const registrations: Promise<void>[] = []
-    for (const nodeId of Object.keys(defs)) {
-      const registration = this.registerNodeDef(nodeId, defs[nodeId])
-      registrations.push(registration)
-      void registration.catch(() => undefined)
-      if (registrations.length % REGISTRATIONS_PER_YIELD === 0)
-        await yieldToBrowser()
+    await this.nodeRegistration.acquire()
+    try {
+      await useExtensionService().invokeExtensionsAsync(
+        'addCustomNodeDefs',
+        defs
+      )
+      await launchYielding(Object.keys(defs), (nodeId) =>
+        this.registerNodeDef(nodeId, defs[nodeId])
+      )
+    } finally {
+      this.nodeRegistration.release()
     }
-    await Promise.all(registrations)
   }
 
   loadTemplateData(templateData: {
@@ -2623,13 +2624,18 @@ export class ComfyApp implements IComfyApp {
   ): Promise<boolean> {
     const defs = given ?? (await this.fetchReloadedNodeDefs())
     if (!defs) return false
-    if (useExtensionStore().takeOwedNodeDefHooks())
-      await useExtensionService().invokeExtensionsAsync(
-        'addCustomNodeDefs',
-        defs
-      )
-    for (const nodeId in defs) {
-      await this.registerNodeDef(nodeId, defs[nodeId])
+    await this.nodeRegistration.acquire()
+    try {
+      if (useExtensionStore().takeOwedNodeDefHooks())
+        await useExtensionService().invokeExtensionsAsync(
+          'addCustomNodeDefs',
+          defs
+        )
+      for (const nodeId in defs) {
+        await this.registerNodeDef(nodeId, defs[nodeId])
+      }
+    } finally {
+      this.nodeRegistration.release()
     }
     markOpenGraphsAwaitingNodeTypes({ except: this.rootGraphOrUndefined })
     const nodeOutputStore = useNodeOutputStore()
