@@ -25,6 +25,8 @@ import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agen
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { PromptSnapshot } from '@/workbench/extensions/agent/types/workflowReference'
 
+import { useCanvasSnippetStore } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+
 import AgentMessage from './message/AgentMessage.vue'
 import UserMessage from './message/UserMessage.vue'
 
@@ -60,6 +62,15 @@ const { t } = useI18n()
 const skills = useSkillPacksStore()
 const builtinSkills = useBuiltinSkillsStore()
 const conversation = useAgentConversationStore()
+const canvasSnippets = useCanvasSnippetStore()
+
+function highlightClass(turnId: TurnId): string {
+  return cn(
+    'rounded-lg transition-[box-shadow,background-color] duration-500',
+    canvasSnippets.highlightedTurnIds.includes(turnId) &&
+      'bg-primary/10 ring-2 ring-primary ring-offset-4 ring-offset-background'
+  )
+}
 
 function isRetryDisabled(entry: ConversationEntry): boolean {
   if (retryBlocked) return true
@@ -256,6 +267,8 @@ watch(
           <template v-for="entry in entries" :key="`${entry.role}-${entry.id}`">
             <UserMessage
               v-if="entry.role === 'user'"
+              :data-turn-id="entry.id"
+              :class="highlightClass(entry.id)"
               :text="entry.text"
               :attachments="entry.attachments"
               :tags="entry.tags"
@@ -279,6 +292,8 @@ watch(
             />
             <AgentMessage
               v-else
+              :data-turn-id="entry.id"
+              :class="highlightClass(entry.id)"
               :message="entry"
               :answering-ask-ids
               :paywall-presentation

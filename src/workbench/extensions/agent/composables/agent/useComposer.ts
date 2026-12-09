@@ -2,14 +2,23 @@ import type { ComposerAttachment } from '@/workbench/extensions/agent/types/comp
 import type { ComposerInsertionPoint } from '@/workbench/extensions/agent/types/composerPrompt'
 import type { WorkflowReferenceMetadata } from '@/workbench/extensions/agent/types/workflowReference'
 import { storeToRefs } from 'pinia'
-import { computed, getCurrentScope, onScopeDispose } from 'vue'
+import {
+  computed,
+  getCurrentScope,
+  hasInjectionContext,
+  inject,
+  onScopeDispose
+} from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import {
+  composerStoreKey,
+  useAgentComposerStore
+} from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
 export interface UseComposerOptions {
   onSend: (text: string, attachments: ComposerAttachment[]) => void
@@ -20,7 +29,10 @@ export interface UseComposerOptions {
 type ComposerSubmitIntent = 'keyboard' | 'explicit'
 
 export function useComposer(options: UseComposerOptions) {
-  const store = useAgentComposerStore()
+  const useStore =
+    (hasInjectionContext() && inject(composerStoreKey, null)) ||
+    useAgentComposerStore
+  const store = useStore()
   const {
     draft,
     attachments,

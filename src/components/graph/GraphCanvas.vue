@@ -51,6 +51,7 @@
     <template v-if="comfyAppReady">
       <TitleEditor />
       <SelectionToolbox v-if="selectionToolboxEnabled" />
+      <CanvasSnippetLayer v-if="DEV_CANVAS_SNIPPETS" />
       <NodeContextMenu />
       <DomWidgets v-if="!shouldRenderVueNodes" />
     </template>
@@ -157,6 +158,8 @@ import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import DomWidgets from '@/components/graph/DomWidgets.vue'
 import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
+import CanvasSnippetLayer from '@/components/graph/canvasSnippets/CanvasSnippetLayer.vue'
+import { DEV_CANVAS_SNIPPETS } from '@/workbench/extensions/agent/canvasSnippets/devCanvasSnippets'
 import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
 import NodeTooltip from '@/components/graph/NodeTooltip.vue'

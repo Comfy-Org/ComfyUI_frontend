@@ -219,6 +219,8 @@ import {
   isInitialNoGrant
 } from './stores/agent/creditTransitionNoticeState'
 import { useAgentPanelStore } from './stores/agent/agentPanelStore'
+import { useCanvasSnippetStore } from './canvasSnippets/canvasSnippetStore'
+import { DEV_CANVAS_SNIPPETS } from './canvasSnippets/devCanvasSnippets'
 import { useAgentPanelRenderStore } from './stores/agent/agentPanelRenderStore'
 import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
 import { startCrdtLog } from './crdt/crdtLog'
@@ -538,6 +540,7 @@ const showStandingPaywall = computed(() => {
 })
 
 const agentPanelStore = useAgentPanelStore()
+const canvasSnippets = useCanvasSnippetStore()
 const billingIdentity = useBillingIdentity()
 
 watch(billingIdentity, () => {
@@ -1937,6 +1940,10 @@ async function onAnswerAsk(
   askId: string,
   answer: AgentAnswerRequest
 ): Promise<void> {
+  if (DEV_CANVAS_SNIPPETS && canvasSnippets.ownsAsk(askId)) {
+    canvasSnippets.answer(askId, answer.selected)
+    return
+  }
   const shownAt = conversationStore.approvalShownAt(askId)
   const turnId = conversationStore.approvalTurnId(askId)
   const isRunApproval = conversationStore.askKind(askId) === 'runApproval'
@@ -3801,7 +3808,11 @@ watch(
     />
     <AgentPanel
       :greeting="proactive.greeting.value"
-      :entries
+      :entries="
+        DEV_CANVAS_SNIPPETS && canvasSnippets.entries.length
+          ? canvasSnippets.entries
+          : entries
+      "
       :editable-turn-id="editableTurnId"
       :answering-ask-ids="answeringAskIds"
       :user-name="userName"

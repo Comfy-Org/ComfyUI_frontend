@@ -2,7 +2,7 @@
   <div ref="toolboxRef" class="pointer-events-none fixed top-0 left-0 z-40">
     <Transition name="slide-up">
       <div
-        v-if="visible"
+        v-if="visible && !snippetCardCoversToolbox"
         data-selection-toolbox
         data-testid="selection-toolbox"
         class="selection-toolbox pointer-events-auto floating-panel"
@@ -134,7 +134,11 @@
                 :icon="command.icon"
                 @click="commandStore.execute(command.id)"
               />
-              <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
+              <AskAgentButton
+                v-if="canAskAgent"
+                :status="activeSnippet?.status"
+                @click="openAgentComposer"
+              />
               <ExecuteButton v-if="hasOutputNodesSelected" />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
@@ -168,6 +172,8 @@ import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import { st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
+import { useCanvasSnippetStore } from '@/workbench/extensions/agent/canvasSnippets/canvasSnippetStore'
+import { DEV_CANVAS_SNIPPETS } from '@/workbench/extensions/agent/canvasSnippets/devCanvasSnippets'
 import { areSelectedLinksHidden } from '@/lib/litegraph/src/canvas/linkSelection'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -244,9 +250,15 @@ const showBypass = computed(
 const hasAnyNodeSelected = computed(() =>
   selectedItems.value.some(isLGraphNode)
 )
-// Cloud only for now: the local agent ships it after its own release check.
+const snippetStore = useCanvasSnippetStore()
+const snippetCardCoversToolbox = computed(
+  () => DEV_CANVAS_SNIPPETS && snippetStore.hidesToolbox
+)
 const canAskAgent = computed(
-  () => isCloud && agentPanelStore.enabled && hasAnyNodeSelected.value
+  () =>
+    (isCloud || DEV_CANVAS_SNIPPETS) &&
+    agentPanelStore.enabled &&
+    hasAnyNodeSelected.value
 )
 
 watch(
@@ -263,7 +275,30 @@ watch(
   }
 )
 
+const activeSnippet = computed(() =>
+  DEV_CANVAS_SNIPPETS
+    ? snippetStore.activeFor(
+        selectedItems.value.flatMap((item) =>
+          isLGraphNode(item) ? [String(item.id)] : []
+        )
+      )
+    : undefined
+)
+
 function openAgentComposer(): void {
+  if (activeSnippet.value) {
+    const rect = toolboxRef.value
+      ?.querySelector('[data-testid="selection-toolbox-ask-agent"]')
+      ?.getBoundingClientRect()
+    snippetStore.open(
+      activeSnippet.value.id,
+      rect
+        ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+        : null,
+      { focus: true }
+    )
+    return
+  }
   agentComposerFromWidth.value =
     toolboxRef.value?.querySelector<HTMLElement>(
       '.selection-toolbox'
