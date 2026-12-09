@@ -7,6 +7,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getActivePinia } from 'pinia'
+import { createApp, defineComponent } from 'vue'
+
+import { i18n } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -17,6 +21,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
@@ -53,6 +58,27 @@ vi.mock(import('@vueuse/router'), async () => {
   const { ref } = await import('vue')
   return { useRouteHash: () => ref('') }
 })
+vi.mock(
+  import('@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'),
+  () => ({
+    useSharedWorkflowUrlLoader: () => ({
+      loadSharedWorkflowFromUrl: vi.fn().mockResolvedValue('not-present')
+    })
+  })
+)
+vi.mock<unknown>(
+  import('@/platform/auth/composables/useCurrentUser'),
+  async () => {
+    const { computed } = await import('vue')
+    return {
+      useCurrentUser: () => ({
+        isAuthInitialized: computed(() => true),
+        onUserResolved: vi.fn(),
+        onUserLogout: vi.fn()
+      })
+    }
+  }
+)
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -1414,6 +1440,334 @@ describe('project workflows panel integration', () => {
       expect(
         JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
       ).toEqual({ survivedReload: true })
+    } finally {
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('keeps the remembered temporary draft pending and protected from checkpointWorkflowRecovery when a saved workflow occupies its filename on retry', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-simon-checkpoint'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTempDraft: true }
+    }
+    const newTempEdit = {
+      ...structuredClone(defaultGraph),
+      extra: { overwrittenByCheckpoint: true }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-saved-occupant-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
+      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 })
+    )
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      const occupant = store.getWorkflowByPath(tempPath)
+      assert.exists(occupant)
+      expect(projectWorkflowDraftKey(occupant)).toBe(
+        'projects/proj-studio/wf-saved-occupant'
+      )
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+
+      await store.renameWorkflow(occupant, 'workflows/Moved Saved.json')
+      expect(store.getWorkflowByPath(tempPath)).toBeNull()
+
+      const reusedTemp = store.createNewTemporary(
+        'Unsaved Workflow (1).json',
+        defaultGraph
+      )
+      reusedTemp.lastModified = Date.now() + 60_000
+      const loadedReused = await store.openWorkflow(reusedTemp)
+      loadedReused.changeTracker.activeState = newTempEdit
+      loadedReused.isModified = true
+      currentSerializedGraph = newTempEdit
+
+      expect(checkpointWorkflowRecovery()).toBe(false)
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+      ).toEqual({ originalTempDraft: true })
+    } finally {
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('keeps the remembered temporary draft protected from autosave when a saved workflow occupies its filename on retry and is later renamed away', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-simon-autosave'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTempDraft: true }
+    }
+    const newTempEdit = {
+      ...structuredClone(defaultGraph),
+      extra: { overwrittenByAutosave: true }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    const graphChangedHandlers: Array<() => void> = []
+    const apiEvents: EventTarget = api
+    vi.spyOn(apiEvents, 'addEventListener').mockImplementation(
+      (type, listener) => {
+        if (type === 'graphChanged' && typeof listener === 'function') {
+          graphChangedHandlers.push(() => listener(new Event('graphChanged')))
+        }
+      }
+    )
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-saved-occupant-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
+      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 })
+    )
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    const PersistenceHost = defineComponent({
+      setup() {
+        useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      const occupant = store.getWorkflowByPath(tempPath)
+      assert.exists(occupant)
+      await store.renameWorkflow(occupant, 'workflows/Moved Saved.json')
+
+      const reusedTemp = store.createNewTemporary(
+        'Unsaved Workflow (1).json',
+        defaultGraph
+      )
+      reusedTemp.lastModified = Date.now() + 60_000
+      const loadedReused = await store.openWorkflow(reusedTemp)
+      loadedReused.changeTracker.activeState = newTempEdit
+      loadedReused.isModified = true
+      currentSerializedGraph = newTempEdit
+
+      for (const handler of graphChangedHandlers) handler()
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+      ).toEqual({ originalTempDraft: true })
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('clears the unrecovered mark and pending strip when a retry actually recovers the original temporary draft', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-simon-retry-success'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTempDraft: true }
+    }
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    let studioRows: WorkflowResponse[] = [
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    ]
+    vi.mocked(projectWorkflowsApi.list).mockImplementation(
+      async () => studioRows
+    )
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-saved-occupant-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    vi.mocked(projectWorkflowsApi.rename).mockImplementation(async () => {
+      const moved = row('wf-saved-occupant', 'Moved Saved', {
+        latest_version: 1
+      })
+      studioRows = [moved]
+      return moved
+    })
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+
+      const occupant = store.getWorkflowByPath(tempPath)
+      assert.exists(occupant)
+      await store.renameWorkflow(occupant, 'workflows/Moved Saved.json')
+
+      expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
+      expect(store.activeWorkflow?.path).toBe(tempPath)
+      expect(store.activeWorkflow?.activeState.extra).toEqual({
+        originalTempDraft: true
+      })
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
     }

@@ -39,7 +39,7 @@ function mergePendingStrip(pending: TabStrip, leaving: TabStrip): TabStrip {
   for (const path of leaving.paths) {
     if (!paths.includes(path)) {
       paths.push(path)
-      if (leaving.draftKeys?.[path]) {
+      if (leaving.draftKeys?.[path] && !draftKeys[path]) {
         draftKeys[path] = leaving.draftKeys[path]
       }
     }
@@ -180,6 +180,50 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     return resolvedPath
   }
 
+  function isEntryRecovered(
+    originalPath: string,
+    resolvedPath: string,
+    rememberedDraftKey: string | undefined,
+    restoredPaths: ReadonlyMap<string, string>,
+    failedPaths: ReadonlySet<string>,
+    holdingPath: string
+  ): boolean {
+    if (failedPaths.has(originalPath) || resolvedPath === holdingPath) {
+      return false
+    }
+    const occupant = workflowStore.getWorkflowByPath(resolvedPath)
+    if (!occupant) return false
+    if (restoredPaths.has(originalPath) || rememberedDraftKey === undefined) {
+      return true
+    }
+    return projectWorkflowDraftKey(occupant) === rememberedDraftKey
+  }
+
+  function isUnrecoveredEntry(
+    originalPath: string,
+    resolvedPath: string,
+    draftKey: string,
+    rememberedDraftKey: string | undefined,
+    restoredPaths: ReadonlyMap<string, string>,
+    failedPaths: ReadonlySet<string>,
+    holdingPath: string
+  ): boolean {
+    if (failedPaths.has(originalPath)) return true
+    if (
+      isEntryRecovered(
+        originalPath,
+        resolvedPath,
+        rememberedDraftKey,
+        restoredPaths,
+        failedPaths,
+        holdingPath
+      )
+    ) {
+      return false
+    }
+    return draftStore.getDraft(draftKey) !== null
+  }
+
   function buildRemappedStrip(
     { paths, activePath, draftKeys }: TabStrip,
     restoredPaths: ReadonlyMap<string, string>,
@@ -206,9 +250,20 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         failedPaths,
         holdingPath
       )
-      remappedDraftKeys[resolvedPath] = draftKey
+      const unrecovered = isUnrecoveredEntry(
+        originalPath,
+        resolvedPath,
+        draftKey,
+        draftKeys?.[originalPath],
+        restoredPaths,
+        failedPaths,
+        holdingPath
+      )
+      if (!remappedDraftKeys[resolvedPath] || unrecovered) {
+        remappedDraftKeys[resolvedPath] = draftKey
+      }
       deferredDraftKeys.add(draftKey)
-      if (failedPaths.has(originalPath)) failedDraftKeys.add(draftKey)
+      if (unrecovered) failedDraftKeys.add(draftKey)
     }
     const remappedStrip: TabStrip = {
       paths: remappedPaths,
