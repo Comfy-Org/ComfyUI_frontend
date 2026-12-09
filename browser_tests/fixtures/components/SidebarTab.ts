@@ -590,7 +590,7 @@ export class AssetsSidebarTab extends SidebarTab {
    * paging still triggers as it does for a user.
    */
   private async assetGridScroller(
-    action: 'read' | 'pageDown'
+    action: 'read' | 'pageDown' | 'top'
   ): Promise<number> {
     return this.page.evaluate((mode) => {
       const card = document.querySelector(
@@ -602,6 +602,7 @@ export class AssetsSidebarTab extends SidebarTab {
       }
       if (!node) throw new Error('assets grid scroller not found')
       if (mode === 'pageDown') node.scrollTop += node.clientHeight
+      if (mode === 'top') node.scrollTop = 0
       return node.scrollTop
     }, action)
   }
@@ -613,6 +614,11 @@ export class AssetsSidebarTab extends SidebarTab {
   /** Scrolls the asset grid down by one viewport. */
   async scrollAssetGridDown(): Promise<number> {
     return this.assetGridScroller('pageDown')
+  }
+
+  /** Scrolls the asset grid back to its first row. */
+  async scrollAssetGridToTop(): Promise<number> {
+    return this.assetGridScroller('top')
   }
 
   async openMediaTypeFilterMenu() {

@@ -77,5 +77,21 @@ test.describe('Assets sidebar - sort while paging', { tag: '@cloud' }, () => {
         )
         .toBeGreaterThan(servedBeforeSort)
     })
+
+    await test.step('Newly paged assets reach the grid in the selected order', async () => {
+      const pagedAfterSort = pagedAssets.furthestServed()
+      await tab.scrollAssetGridToTop()
+
+      await expect
+        .poll(async () => {
+          const positions = await renderedPositions()
+          return (
+            positions.length > 1 &&
+            positions[0] >= pagedAfterSort &&
+            isStrictlyAscending([...positions].reverse())
+          )
+        })
+        .toBe(true)
+    })
   })
 })
