@@ -213,6 +213,7 @@ describe('verified icon', () => {
     reported: ConflictDetectionResult[]
     lookup: () => Promise<NodeVersion | null>
     badge: string
+    device?: string
   }>([
     {
       name: 'an uninstalled Active version excludes the running OS',
@@ -237,6 +238,19 @@ describe('verified icon', () => {
         supported_comfyui_version: '>=99.0.0'
       }),
       badge: en.manager.status.active
+    },
+    {
+      name: 'an uninstalled Active version requires CPU and the backend runs on an Intel xpu device',
+      packStatus: 'NodeStatusActive',
+      installed: {},
+      reported: [],
+      lookup: async () => ({
+        version: '1.0.0',
+        status: 'NodeVersionStatusActive',
+        supported_accelerators: ['CPU']
+      }),
+      badge: en.manager.status.active,
+      device: 'xpu'
     },
     {
       name: 'the installed version needs a newer frontend and no conflict analysis ran since the install',
@@ -335,7 +349,15 @@ describe('verified icon', () => {
     }
   ])(
     'shows no verified icon when $name',
-    async ({ packStatus, installed, reported, lookup, badge }) => {
+    async ({ packStatus, installed, reported, lookup, badge, device }) => {
+      if (device) {
+        vi.spyOn(api, 'getSystemStats').mockResolvedValue(
+          fromPartial({
+            system: { comfyui_version: '0.3.10', os: 'linux', argv: [] },
+            devices: [{ type: device }]
+          })
+        )
+      }
       installPacks(installed)
       useConflictDetectionStore().setConflictedPackages(reported)
       getPackByVersion.mockImplementation(lookup)
