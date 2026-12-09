@@ -57,6 +57,11 @@
 
   --warning: var(--color-gold-600);
   --success: var(--color-jade-600);
+  --chart-1: oklch(0.64 0.09 255);
+  --chart-2: oklch(0.64 0.09 300);
+  --chart-3: oklch(0.64 0.08 155);
+  --chart-4: oklch(0.64 0.1 45);
+  --chart-5: oklch(0.64 0.08 205);
   --shadow-color: rgb(0 0 0 / 0.4);
 }
 
@@ -76,6 +81,11 @@
   --color-ring: var(--ring);
   --color-warning: var(--warning);
   --color-success: var(--success);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 }
 
 @layer base {

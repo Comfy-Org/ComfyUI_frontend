@@ -37,7 +37,6 @@ const i18n = createI18n({
         assetDetails: 'Asset details',
         controls: 'Controls',
         createdOn: 'Created {date}',
-        dateCreated: 'Date created',
         details: 'Details',
         duration: 'Duration',
         fileFacts: 'File facts',
@@ -550,14 +549,14 @@ describe('AssetDetailsModal', () => {
       return terms.map((term, i) => [term.textContent, values[i].textContent])
     }
 
-    function utcNoon(second?: '2-digit') {
+    function utcNoon() {
       return new Intl.DateTimeFormat('en', {
         year: 'numeric',
         month: 'numeric',
         day: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        second
+        second: '2-digit'
       }).format(Date.UTC(2026, 0, 1, 12))
     }
 
@@ -568,20 +567,16 @@ describe('AssetDetailsModal', () => {
       })
       await renderModal(open, [open])
 
-      expect(
-        info().getByText(`Image · Created ${utcNoon('2-digit')}`)
-      ).toBeVisible()
+      expect(info().getByText(`Image · Created ${utcNoon()}`)).toBeVisible()
       expect(facts()).toEqual(['PNG', '1024 × 768', '2 KB'])
-      expect(rows()).toEqual([['Date created', utcNoon()]])
+      expect(rows()).toEqual([])
     })
 
     it('shows the creation date unescaped with the app i18n settings', async () => {
       const open = asset('photo.png')
       await renderModal(open, [open], undefined, undefined, appI18n)
 
-      expect(
-        info().getByText(`Image · Created ${utcNoon('2-digit')}`)
-      ).toBeVisible()
+      expect(info().getByText(`Image · Created ${utcNoon()}`)).toBeVisible()
     })
 
     it('reads the size from the loaded image when the record has none', async () => {
@@ -604,7 +599,7 @@ describe('AssetDetailsModal', () => {
       })
       await renderModal(open, [open])
 
-      expect(rows().slice(1)).toEqual([
+      expect(rows()).toEqual([
         ['Duration', '1:03'],
         ['Frame rate', '23.98 fps'],
         ['Frames', '1,510']
@@ -615,7 +610,7 @@ describe('AssetDetailsModal', () => {
       const open = asset('film.mp4', { metadata: { duration: 4503.6 } })
       await renderModal(open, [open])
 
-      expect(rows().slice(1)).toEqual([['Duration', '1:15:04']])
+      expect(rows()).toEqual([['Duration', '1:15:04']])
     })
 
     it('reads the file type after the last folder of a nested name', async () => {
@@ -630,7 +625,7 @@ describe('AssetDetailsModal', () => {
       await renderModal(open, [open])
 
       expect(facts()).toEqual(['FLAC'])
-      expect(rows()).toHaveLength(1)
+      expect(rows()).toHaveLength(0)
     })
 
     it('starts the next asset at the top of the details', async () => {

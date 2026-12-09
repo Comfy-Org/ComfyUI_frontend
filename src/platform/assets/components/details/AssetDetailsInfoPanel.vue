@@ -71,8 +71,12 @@
           <span class="truncate" :title="savedIn.folder">
             {{ savedIn.folder }}
           </span>
-          <span class="shrink-0 text-white/70" aria-hidden="true">·</span>
-          <span class="shrink-0 text-white/70">{{ savedIn.source }}</span>
+          <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+            ·
+          </span>
+          <span class="shrink-0 text-muted-foreground">
+            {{ savedIn.source }}
+          </span>
         </p>
       </section>
 
@@ -227,7 +231,7 @@ const createdAt = computed(() => {
   return Number.isNaN(time) ? undefined : time
 })
 
-function formatCreated(withSeconds: boolean) {
+function formatCreated() {
   if (createdAt.value === undefined) return undefined
   return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
@@ -235,13 +239,13 @@ function formatCreated(withSeconds: boolean) {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: withSeconds ? '2-digit' : undefined
+    second: '2-digit'
   }).format(createdAt.value)
 }
 
 const subtitle = computed(() => {
   const label = t(KIND_LABEL_KEYS[kind.value])
-  const date = formatCreated(true)
+  const date = formatCreated()
   if (!date) return label
   const created = t(
     'assetDetails.createdOn',
@@ -276,9 +280,7 @@ const rows = computed(() => {
   const number = new Intl.NumberFormat(locale.value, {
     maximumFractionDigits: 2
   })
-  const created = formatCreated(false)
   return [
-    created && { label: t('assetDetails.dateCreated'), value: created },
     duration && {
       label: t('assetDetails.duration'),
       value: formatClock(duration)

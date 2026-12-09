@@ -85,6 +85,11 @@
       "node-foreground": "#606060",
       "warning": "#c77700",
       "success": "#00854a",
+      "chart-1": "oklch(0.64 0.09 255)",
+      "chart-2": "oklch(0.64 0.09 300)",
+      "chart-3": "oklch(0.64 0.08 155)",
+      "chart-4": "oklch(0.64 0.1 45)",
+      "chart-5": "oklch(0.64 0.08 205)",
       "shadow-color": "rgb(0 0 0 / 0.15)"
     }
   }

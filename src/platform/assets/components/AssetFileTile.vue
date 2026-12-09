@@ -3,7 +3,7 @@
     aria-hidden="true"
     data-testid="asset-file-tile"
     :data-kind="kind"
-    :style="{ '--tile-hue': hue }"
+    :style="{ '--tile-hue': KINDS[kind].tone }"
     class="flex items-center justify-center bg-[linear-gradient(160deg,color-mix(in_oklab,var(--tile-hue)_26%,transparent),color-mix(in_oklab,var(--tile-hue)_10%,transparent))] text-[color-mix(in_oklab,var(--tile-hue)_80%,var(--color-foreground))]"
   >
     <i v-if="size === 'sm'" :class="cn(KINDS[kind].icon, 'size-4')" />
@@ -47,15 +47,21 @@ type TileKind =
   | 'video'
   | 'file'
 
-const KINDS: Record<TileKind, { hue: number; chroma: number; icon: string }> = {
-  doc: { hue: 255, chroma: 0.09, icon: 'icon-[lucide--file-text]' },
-  code: { hue: 300, chroma: 0.09, icon: 'icon-[lucide--braces]' },
-  table: { hue: 155, chroma: 0.08, icon: 'icon-[lucide--sheet]' },
-  audio: { hue: 45, chroma: 0.1, icon: 'icon-[lucide--audio-lines]' },
-  '3d': { hue: 205, chroma: 0.08, icon: 'icon-[lucide--box]' },
-  image: { hue: 0, chroma: 0, icon: 'icon-[lucide--image]' },
-  video: { hue: 0, chroma: 0, icon: 'icon-[lucide--video]' },
-  file: { hue: 0, chroma: 0, icon: 'icon-[lucide--binary]' }
+const KINDS: Record<TileKind, { tone: string; icon: string }> = {
+  doc: { tone: 'var(--color-chart-1)', icon: 'icon-[lucide--file-text]' },
+  code: { tone: 'var(--color-chart-2)', icon: 'icon-[lucide--braces]' },
+  table: { tone: 'var(--color-chart-3)', icon: 'icon-[lucide--sheet]' },
+  audio: { tone: 'var(--color-chart-4)', icon: 'icon-[lucide--audio-lines]' },
+  '3d': { tone: 'var(--color-chart-5)', icon: 'icon-[lucide--box]' },
+  image: {
+    tone: 'var(--color-muted-foreground)',
+    icon: 'icon-[lucide--image]'
+  },
+  video: {
+    tone: 'var(--color-muted-foreground)',
+    icon: 'icon-[lucide--video]'
+  },
+  file: { tone: 'var(--color-muted-foreground)', icon: 'icon-[lucide--binary]' }
 }
 
 const KIND_BY_EXTENSION: Record<string, TileKind> = {
@@ -95,11 +101,6 @@ const kind = computed<TileKind>(
     KIND_BY_MEDIA_TYPE[getMediaTypeFromFilename(name)] ??
     'file'
 )
-
-const hue = computed(() => {
-  const { chroma, hue } = KINDS[kind.value]
-  return `oklch(0.64 ${chroma} ${hue})`
-})
 
 const nameHash = computed(() =>
   [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)

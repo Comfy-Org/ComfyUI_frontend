@@ -16,7 +16,7 @@
         size="unset"
         :aria-label="getAssetDisplayName(item)"
         :aria-current="item.id === currentId || undefined"
-        class="size-13 overflow-hidden rounded-lg p-0 opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-white"
+        class="size-13 overflow-hidden rounded-lg p-0 opacity-55 hover:opacity-90 aria-[current]:opacity-100 aria-[current]:outline-2 aria-[current]:outline-offset-2 aria-[current]:outline-ring"
         @click="emit('select', item)"
       >
         <img
@@ -128,10 +128,12 @@ const strip = useTemplateRef('strip')
 const currentId = computed(() => assets[index]?.id)
 
 const edges = ref({ start: false, end: false })
+// lint-allow design.color-semantic-only: a mask reads only alpha, so this is the opaque stop, not a visible color
+const OPAQUE = '#000'
 const edgeFade = computed(() => {
-  const start = edges.value.start ? 'transparent' : '#000'
-  const end = edges.value.end ? 'transparent' : '#000'
-  return `linear-gradient(to right, ${start}, #000 48px, #000 calc(100% - 48px), ${end})`
+  const start = edges.value.start ? 'transparent' : OPAQUE
+  const end = edges.value.end ? 'transparent' : OPAQUE
+  return `linear-gradient(to right, ${start}, ${OPAQUE} 48px, ${OPAQUE} calc(100% - 48px), ${end})`
 })
 
 function measureEdges() {
