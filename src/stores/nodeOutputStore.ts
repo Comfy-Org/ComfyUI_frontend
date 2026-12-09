@@ -111,6 +111,22 @@ function nextOutput(
     : outputs
 }
 
+interface ExecutedWrite {
+  readonly incoming: ExecutedWsMessage['output'] | ResultItem
+  readonly options: SetOutputOptions
+}
+
+function executedWrite(
+  node: LGraphNode | undefined,
+  outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
+  options: SetOutputOptions
+): ExecutedWrite | undefined {
+  if (outputs != null) return { incoming: outputs, options }
+  const textNode =
+    node?.comfyClass === 'PreviewAny' || node?.comfyClass === 'SaveText'
+  return textNode ? { incoming: {}, options: {} } : undefined
+}
+
 interface InstanceOutput {
   readonly output: ExecutedWsMessage['output']
   readonly generation: symbol
@@ -404,37 +420,45 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
     options: SetOutputOptions = {}
   ) {
-    const rootGraph = useApp().rootGraphOrUndefined
-    const nodeLocatorId = executionIdToNodeLocatorId(rootGraph, executionId)
-    const node =
-      rootGraph && nodeLocatorId
-        ? getNodeByLocatorId(rootGraph, nodeLocatorId)
-        : undefined
-    if (!nodeLocatorId || (rootGraph && !node)) {
+    const target = resolveExecutedNode(executionId)
+    if (!target) {
       reportUnresolvedExecutionId(executionId, outputs)
       return
     }
-    const emptyTextOutput =
-      outputs == null &&
-      (node?.comfyClass === 'PreviewAny' || node?.comfyClass === 'SaveText')
-    const incoming = emptyTextOutput ? {} : outputs
-    if (incoming == null) return
-    const writeOptions = emptyTextOutput ? {} : options
+    const write = executedWrite(target.node, outputs, options)
+    if (write) writeInstanceOutput(executionId, target.locatorId, write)
+  }
 
-    const shared = nodeOutputs.value[nodeLocatorId]
+  function resolveExecutedNode(
+    executionId: NodeExecutionId
+  ): { locatorId: NodeLocatorId; node?: LGraphNode } | undefined {
+    const rootGraph = useApp().rootGraphOrUndefined
+    const locatorId = executionIdToNodeLocatorId(rootGraph, executionId)
+    if (!locatorId) return undefined
+    if (!rootGraph) return { locatorId }
+    const node = getNodeByLocatorId(rootGraph, locatorId)
+    return node ? { locatorId, node } : undefined
+  }
+
+  function writeInstanceOutput(
+    executionId: NodeExecutionId,
+    locatorId: NodeLocatorId,
+    { incoming, options }: ExecutedWrite
+  ) {
+    const shared = nodeOutputs.value[locatorId]
     const generation =
-      (shared && generationOf.get(toRaw(shared))) ?? Symbol(nodeLocatorId)
-    const locatorOutput = nextOutput(shared, incoming, writeOptions)
+      (shared && generationOf.get(toRaw(shared))) ?? Symbol(locatorId)
+    const locatorOutput = nextOutput(shared, incoming, options)
     instanceOutputs.value[executionId] = {
       output: nextOutput(
-        instanceOutputOf(executionId, nodeLocatorId),
+        instanceOutputOf(executionId, locatorId),
         incoming,
-        writeOptions
+        options
       ),
       generation
     }
     generationOf.set(toRaw(locatorOutput), generation)
-    writeLocatorOutput(nodeLocatorId, locatorOutput)
+    writeLocatorOutput(locatorId, locatorOutput)
   }
 
   function reportUnresolvedExecutionId(
