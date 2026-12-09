@@ -217,6 +217,16 @@ test.describe(
       })
       await comfyMouse.down()
 
+      await test.step('Only the sampler_name socket shows before hovering a row', async () => {
+        await comfyMouse.move({ x: output!.x + 200, y: output!.y + 300 })
+        await expect(
+          comfyPage.vueNodes.getWidgetSocketReveal(sampler, 'sampler_name')
+        ).toHaveCSS('opacity', '1')
+        await expect(
+          comfyPage.vueNodes.getWidgetSocketReveal(sampler, 'scheduler')
+        ).toHaveCSS('opacity', '0')
+      })
+
       await test.step('The scheduler socket is dimmed', async () => {
         await scheduler.hover()
         await expect(schedulerSlot).toHaveCSS('opacity', '0.4')

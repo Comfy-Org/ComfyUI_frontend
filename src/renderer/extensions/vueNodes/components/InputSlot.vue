@@ -16,7 +16,7 @@
         effectiveDotOnly ? 'lg-slot--dot-only' : 'pr-2',
         {
           'lg-slot--connected': props.connected,
-          'lg-slot--compatible': props.compatible,
+          'lg-slot--compatible': isDropTarget,
           'opacity-40': shouldDim
         },
         props.socketless && 'pointer-events-none invisible'
@@ -88,7 +88,6 @@ import SlotConnectionDot from './SlotConnectionDot.vue'
 
 interface InputSlotProps {
   slotData: INodeSlot
-  compatible?: boolean
   connected?: boolean
   dotOnly?: boolean
   hasError?: boolean
@@ -156,6 +155,12 @@ const shouldDim = computed(() => {
   if (!slotKey.value) return false
   return !dragState.compatible.get(slotKey.value)
 })
+const isDropTarget = computed(
+  () =>
+    dragState.active &&
+    !!slotKey.value &&
+    !!dragState.compatible.get(slotKey.value)
+)
 
 const { onClick, onDoubleClick, onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,
