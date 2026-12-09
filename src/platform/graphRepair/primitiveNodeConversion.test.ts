@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets } from '@/scripts/widgets'
 
-import { planPrimitiveNodeConversion } from './primitiveNodeConversion'
+import {
+  convertPrimitiveNodes,
+  planPrimitiveNodeConversion
+} from './primitiveNodeConversion'
 
 vi.mock(import('@/scripts/app'))
 
@@ -13,31 +19,36 @@ function registerCoreNode(
   type: string,
   addWidgets: (node: LGraphNode) => void
 ) {
-  LiteGraph.registerNodeType(
-    type,
-    class extends LGraphNode {
-      constructor() {
-        super(type)
-        addWidgets(this)
-      }
+  const nodeClass = class extends LGraphNode {
+    constructor() {
+      super(type)
+      addWidgets(this)
     }
+  }
+  void customWidgetsExtension.beforeRegisterNodeDef?.(
+    nodeClass,
+    { name: type } as ComfyNodeDef,
+    useApp()
   )
+  LiteGraph.registerNodeType(type, nodeClass)
 }
 
 beforeEach(() => {
-  registerCoreNode('PrimitiveFloat', (node) =>
+  registerCoreNode('PrimitiveFloat', (node) => {
+    node.addOutput('FLOAT', 'FLOAT')
     ComfyWidgets.FLOAT(
       node,
       'value',
       ['FLOAT', { step: 0.1, round: 0.1 }],
       useApp()
     )
-  )
+  })
   for (const [type, name, min] of [
     ['PrimitiveInt', 'value', -Number.MAX_SAFE_INTEGER],
     ['SeedNode', 'seed', 0]
   ] as const)
-    registerCoreNode(type, (node) =>
+    registerCoreNode(type, (node) => {
+      node.addOutput('INT', 'INT')
       ComfyWidgets.INT(
         node,
         name,
@@ -47,13 +58,19 @@ beforeEach(() => {
         ],
         useApp()
       )
-    )
+    })
 })
 
 function legacyPrimitive(
   type: 'INT' | 'FLOAT',
   value: number,
-  options: { min: number; max: number; step2: number },
+  options: {
+    min: number
+    max: number
+    step2: number
+    round?: number
+    precision?: number
+  },
   mode: string
 ) {
   const graph = new LGraph()
@@ -84,22 +101,23 @@ function legacyPrimitive(
 }
 
 describe('planPrimitiveNodeConversion', () => {
-  it('leaves a value the core widget would round unchanged', () => {
-    const { graph, primitive, source } = legacyPrimitive(
-      'FLOAT',
-      7.25,
-      { min: 0, max: 100, step2: 0.01 },
+  it('copies the downstream range into the core primitive limits', () => {
+    const { graph, primitive } = legacyPrimitive(
+      'INT',
+      20,
+      { min: 0, max: 100, step2: 1 },
       'fixed'
     )
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
+    const [converted] = convertPrimitiveNodes(graph, plan.convertible)
 
-    expect(plan.convertible).toEqual([])
-    expect(plan.skipped.map(({ reason }) => reason)).toEqual(['valueChanged'])
-    expect(source.value).toBe(7.25)
+    expect(converted.type).toBe('PrimitiveInt')
+    expect(converted.properties).toMatchObject({ min: 0, max: 100, step: 1 })
+    expect(converted.widgets![0].options).toMatchObject({ min: 0, max: 100 })
   })
 
-  it('leaves a non-fixed control mode whose range no core node matches', () => {
+  it('converts a non-fixed INT control mode, which keeps its range on PrimitiveInt', () => {
     const { graph, primitive } = legacyPrimitive(
       'INT',
       20,
@@ -109,7 +127,47 @@ describe('planPrimitiveNodeConversion', () => {
 
     const plan = planPrimitiveNodeConversion(graph, [primitive])
 
+    expect(plan.skipped).toEqual([])
+    expect(plan.convertible[0]).toMatchObject({
+      replacement: { new_node_id: 'PrimitiveInt' },
+      properties: { min: 1, max: 10000, step: 1 }
+    })
+  })
+
+  it.for([
+    {
+      case: 'a non-fixed FLOAT control mode, which no core primitive drives',
+      value: 1,
+      options: { min: 0, max: 1, step2: 0.01, round: 0.01, precision: 2 },
+      mode: 'increment',
+      reason: 'controlMode'
+    },
+    {
+      case: 'an unrounded FLOAT the core primitive would round',
+      value: 7.25,
+      options: { min: 0, max: 100, step2: 0.01 },
+      mode: 'fixed',
+      reason: 'rounding'
+    },
+    {
+      case: 'a saved FLOAT outside its own range',
+      value: 150,
+      options: { min: 0, max: 100, step2: 0.01, round: 0.01, precision: 2 },
+      mode: 'fixed',
+      reason: 'valueChanged'
+    }
+  ])('leaves $case unchanged', ({ value, options, mode, reason }) => {
+    const { graph, primitive, source } = legacyPrimitive(
+      'FLOAT',
+      value,
+      options,
+      mode
+    )
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+
     expect(plan.convertible).toEqual([])
-    expect(plan.skipped.map(({ reason }) => reason)).toEqual(['controlMode'])
+    expect(plan.skipped.map((skipped) => skipped.reason)).toEqual([reason])
+    expect(source.value).toBe(value)
   })
 })
