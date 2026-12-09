@@ -192,6 +192,18 @@ export class WorkflowHelper {
     }, updatedSince)
   }
 
+  /** Drops every persisted workflow draft and its index entry. */
+  async clearPersistedDrafts() {
+    await this.comfyPage.page.evaluate(() => {
+      const draftKeys = Object.keys(localStorage).filter(
+        (key) =>
+          key.startsWith('Comfy.Workflow.Draft.v2:') ||
+          key.startsWith('Comfy.Workflow.DraftIndex.v2:')
+      )
+      for (const key of draftKeys) localStorage.removeItem(key)
+    })
+  }
+
   /**
    * Reloads the current page and waits for the app to initialize.
    * Unlike ComfyPage.setup(), this preserves localStorage (drafts) and
