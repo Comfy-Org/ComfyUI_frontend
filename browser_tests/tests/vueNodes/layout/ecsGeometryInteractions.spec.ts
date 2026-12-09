@@ -65,47 +65,30 @@ test.describe(
         zoom: 1,
         label: 'input',
         source: { nodeId: '1', type: 'input' },
-        target: { nodeId: 'latent', type: 'output' }
+        target: { nodeId: '4', type: 'output' }
       },
       {
         zoom: 4,
         label: 'output',
         source: { nodeId: '1', type: 'output' },
-        target: { nodeId: 'preview', type: 'input' }
+        target: { nodeId: '5', type: 'input' }
       },
       {
         zoom: 0.25,
         label: 'group member output',
         source: { nodeId: '2', type: 'output' },
-        target: { nodeId: 'groupPreview', type: 'input' }
+        target: { nodeId: '6', type: 'input' }
       }
     ] as const
     for (const { zoom, label, source, target } of slotGestureCases) {
       test(`${label} slot dot is painted and connects at ${zoom * 100}%`, async ({
         comfyPage
       }) => {
-        await comfyPage.workflow.loadWorkflow('selection/three-nodes-and-group')
-        const fixtureIds = await comfyPage.page.evaluate(() => {
-          const graph = window.app!.graph
-          const addNode = (type: string, pos: [number, number]) => {
-            const node = window.LiteGraph!.createNode(type)
-            if (!node) throw new Error(`${type} is unavailable`)
-            node.pos = pos
-            graph.add(node)
-            return String(node.id)
-          }
-          return {
-            '1': '1',
-            '2': '2',
-            latent: addNode('EmptyLatentImage', [-275, 240]),
-            preview: addNode('PreviewImage', [600, 240]),
-            groupPreview: addNode('PreviewImage', [1000, 240])
-          }
-        })
-        await comfyPage.nextFrame()
+        await comfyPage.workflow.loadWorkflow(
+          'selection/three-nodes-group-and-slot-targets'
+        )
         const endpoints = await Promise.all(
-          [source, target].map(async ({ nodeId, type }) => {
-            const id = fixtureIds[nodeId]
+          [source, target].map(async ({ nodeId: id, type }) => {
             const node = await comfyPage.nodeOps.getNodeRefById(id)
             return {
               id,
