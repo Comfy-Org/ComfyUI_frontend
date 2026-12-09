@@ -21,7 +21,9 @@ import {
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey
@@ -1177,8 +1179,20 @@ export const useWorkflowService = () => {
     currentProjectId() !== undefined &&
     Boolean(getProjectWorkflowMeta(workflow.instanceId))
 
+  const hasDifferentProjectWorkflowCreator = (
+    workflow: ComfyWorkflow
+  ): boolean => {
+    const creatorId = getProjectWorkflowMeta(workflow.instanceId)?.createdBy
+    const currentUserId = useCurrentUser().resolvedUserInfo.value?.id
+    return pendingServerFact(
+      'BE-28869',
+      Boolean(creatorId && currentUserId && creatorId !== currentUserId)
+    )
+  }
+
   const confirmProjectWorkflowDelete = (
-    workflowName: string
+    workflowName: string,
+    showRestoreNotice: boolean
   ): Promise<boolean> => {
     const dialogStore = useDialogStore()
     return new Promise((resolve) => {
@@ -1196,7 +1210,9 @@ export const useWorkflowService = () => {
         props: {
           promptText: t('sideToolbar.workflowTab.confirmDelete'),
           itemList: [workflowName],
-          secondaryText: t('projects.deleteWorkflow.restoreNotice')
+          ...(showRestoreNotice
+            ? { secondaryText: t('projects.deleteWorkflow.restoreNotice') }
+            : {})
         },
         footerProps: {
           cancelText: t('g.cancel'),
@@ -1220,7 +1236,10 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow
   ): Promise<boolean | null> =>
     isProjectWorkflowDelete(workflow)
-      ? confirmProjectWorkflowDelete(workflow.filename)
+      ? confirmProjectWorkflowDelete(
+          workflow.filename,
+          hasDifferentProjectWorkflowCreator(workflow)
+        )
       : dialogService.confirm({
           title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
           type: 'delete',

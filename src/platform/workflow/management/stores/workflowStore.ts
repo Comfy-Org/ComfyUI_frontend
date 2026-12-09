@@ -179,6 +179,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       )
       setProjectWorkflowMeta(workflow.instanceId, {
         ...meta,
+        createdBy: details.created_by || meta.createdBy,
         latestVersion: Math.max(details.latest_version, versionContent.version),
         loadedVersion: versionContent.version
       })
@@ -217,6 +218,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setProjectWorkflowMeta(workflow.instanceId, {
         id: created.id,
         projectId: created.project_id ?? projectId,
+        createdBy: created.created_by || undefined,
         latestVersion: created.latest_version,
         loadedVersion: created.latest_version
       })
@@ -237,6 +239,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const current = getProjectWorkflowMeta(workflow.instanceId) ?? meta
       setProjectWorkflowMeta(workflow.instanceId, {
         ...current,
+        createdBy: updated.created_by || current.createdBy,
         latestVersion: Math.max(current.latestVersion, updated.latest_version)
       })
       return {
@@ -626,6 +629,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setProjectWorkflowMeta(duplicate.instanceId, {
       id: forked.id,
       projectId: forked.project_id ?? meta.projectId,
+      createdBy: forked.created_by || undefined,
       latestVersion: forked.latest_version
     })
     workflowLookup.value[duplicate.path] = duplicate
@@ -676,6 +680,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setProjectWorkflowMeta(existing.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,
+      createdBy: row.created_by || previousMeta?.createdBy,
       latestVersion: row.latest_version,
       loadedVersion: previousMeta?.loadedVersion
     })
@@ -775,6 +780,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setProjectWorkflowMeta(workflow.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,
+      createdBy: row.created_by || undefined,
       latestVersion: row.latest_version
     })
     workflowLookup.value[path] = workflow
