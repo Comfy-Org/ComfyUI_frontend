@@ -174,11 +174,14 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       projectsStore.select(toId)
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
-      if (await openTabStrip(targetStrip, holding)) {
+      const restored = await openTabStrip(targetStrip, holding)
+      if (restored) {
         await closeTabs([holding])
         await workflowStore.syncWorkflows()
       }
-      persistTabStrip(currentTabStrip())
+      if (restored || targetStrip.paths.length === 0) {
+        persistTabStrip(currentTabStrip())
+      }
       return true
     } finally {
       setProjectSwitching(false)

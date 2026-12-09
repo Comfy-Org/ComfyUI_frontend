@@ -477,15 +477,20 @@ describe('useProjectSwitchStore', () => {
     expect(tabs.loadedFrom.get('workflows/b.json')).toBe('proj-default')
   })
 
-  it('keeps a blank tab when the tab of the project fails to open', async () => {
+  it('keeps a blank tab and preserves remembered tabs in storage when restoration fails', async () => {
     const projectSwitch = await loadedSwitch()
     await projectSwitch.switchTo('proj-studio')
-    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(false)
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
 
     await projectSwitch.switchTo('proj-default')
 
     expect(tabs.open).toHaveLength(1)
     expect(isBlank(tabs.active ?? '')).toBe(true)
+    expect(useWorkflowTabState().getOpenPaths()).toEqual({
+      paths: ['workflows/a.json', 'workflows/b.json'],
+      activeIndex: 1
+    })
+    expect(useWorkflowTabState().getActivePath()).toBe('workflows/b.json')
   })
 
   it('closes the tabs of the old project before the project changes', async () => {
