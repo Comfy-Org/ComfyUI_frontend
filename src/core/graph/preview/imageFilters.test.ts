@@ -88,6 +88,29 @@ describe('applyFilter matches the backend node', () => {
     }
   )
 
+  it('quantizes an image where every pixel has its own colour', () => {
+    const side = 512
+    const data = new Uint8ClampedArray(side * side * 4).map((_, i) =>
+      i % 4 === 3 ? 255 : ((i >> 2) >> ((i % 4) * 8)) & 255
+    )
+
+    const result = applyFilter(
+      { width: side, height: side, data },
+      'quantize',
+      {
+        colors: 4,
+        dither: 'none'
+      }
+    )
+
+    const colours = new Set(
+      Array.from({ length: side * side }, (_, i) =>
+        result?.data.slice(i * 4, i * 4 + 3).join()
+      )
+    )
+    expect(colours.size).toBe(4)
+  })
+
   it('keeps the alpha channel', () => {
     const translucent = pixels(width, height, source)
     translucent.data[3] = 7

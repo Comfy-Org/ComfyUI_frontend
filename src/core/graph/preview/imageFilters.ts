@@ -22,8 +22,7 @@ type PixelTransform = (pixels: Pixels) => Pixels
 const filters: Readonly<
   Record<string, (params: Params) => PixelTransform | undefined>
 > = {
-  invert: () => (pixels) =>
-    mapColorChannels(pixels, (channel) => channel.map((v) => 255 - v)),
+  invert: () => invertColors,
   blur: ({ blur_radius, sigma }) =>
     positive(blur_radius) && positive(sigma)
       ? (pixels) => gaussianBlur(pixels, Math.round(blur_radius), sigma)
@@ -106,6 +105,13 @@ function channelPlane({ width, height, data }: Pixels, c: number) {
   const plane = new Float64Array(width * height)
   for (let i = 0; i < plane.length; i++) plane[i] = data[i * 4 + c]
   return plane
+}
+
+function invertColors({ width, height, data }: Pixels): Pixels {
+  const inverted = new Uint8ClampedArray(data)
+  for (let i = 0; i < inverted.length; i++)
+    if (i % 4 !== 3) inverted[i] = 255 - inverted[i]
+  return { width, height, data: inverted }
 }
 
 function mapColorChannels(
@@ -218,8 +224,14 @@ function widestChannel({ colors }: ColorBox): {
 } {
   return [0, 1, 2]
     .map((channel) => {
-      const values = colors.map(([rgb]) => rgb[channel])
-      return { channel, range: Math.max(...values) - Math.min(...values) }
+      const [min, max] = colors.reduce(
+        ([low, high], [rgb]) => [
+          Math.min(low, rgb[channel]),
+          Math.max(high, rgb[channel])
+        ],
+        [Infinity, -Infinity]
+      )
+      return { channel, range: max - min }
     })
     .reduce((widest, next) => (next.range > widest.range ? next : widest))
 }
