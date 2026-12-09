@@ -26,6 +26,15 @@ function keyOf({ owner, name }: Member): string {
   return `${owner}.${name}`
 }
 
+function membersOf(lines: readonly string[]): Map<string, Member> {
+  return new Map(
+    lines.flatMap((line) => {
+      const member = parsed(line)
+      return member ? [[keyOf(member), member] as const] : []
+    })
+  )
+}
+
 /**
  * What changed from `baseline` to `current`, one message per member. A member may be added only if it is optional and
  * `features` names it, or if it belongs to an interface the baseline never names.
@@ -35,18 +44,8 @@ export function surfaceChanges(
   current: readonly string[],
   features: ReadonlySet<string>
 ): string[] {
-  const before = new Map(
-    baseline.flatMap((line) => {
-      const member = parsed(line)
-      return member ? [[keyOf(member), member] as const] : []
-    })
-  )
-  const after = new Map(
-    current.flatMap((line) => {
-      const member = parsed(line)
-      return member ? [[keyOf(member), member] as const] : []
-    })
-  )
+  const before = membersOf(baseline)
+  const after = membersOf(current)
   const named = baseline.join('\n')
   function known(owner: string) {
     return new RegExp(`\\b${owner}\\b`).test(named)
