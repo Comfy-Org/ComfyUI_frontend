@@ -2,6 +2,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { isModalOpen } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
@@ -17,11 +18,25 @@ function isExcludedFromDistribution(keybinding: { commandId: string }) {
   )
 }
 
+function isGraphEditingCommand(
+  commandId: string,
+  targetElementId?: string
+): boolean {
+  return (
+    targetElementId === 'graph-canvas-container' ||
+    commandId === 'Comfy.Undo' ||
+    commandId === 'Comfy.Redo' ||
+    commandId.startsWith('Comfy.Canvas.') ||
+    commandId.startsWith('Comfy.Graph.')
+  )
+}
+
 export function useKeybindingService() {
   const keybindingStore = useKeybindingStore()
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
+  const fullPageSidebarVisible = useFullPageSidebarVisible()
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
     const keybinding = keybindingStore.getKeybinding(keyCombo)
@@ -33,6 +48,7 @@ export function useKeybindingService() {
   function executeCanvasKeybinding(event: KeyboardEvent): boolean {
     if (event.type !== 'keydown' || event.repeat) return false
     if (isModalOpen(dialogStore.dialogStack.length)) return false
+    if (fullPageSidebarVisible.value) return false
 
     const keybinding = getExecutableKeybinding(KeyComboImpl.fromEvent(event))
     if (keybinding?.targetElementId !== 'graph-canvas-container') return false
@@ -75,6 +91,12 @@ export function useKeybindingService() {
         keybinding.targetElementId === 'graph-canvas'
           ? 'graph-canvas-container'
           : keybinding.targetElementId
+      if (
+        fullPageSidebarVisible.value &&
+        isGraphEditingCommand(keybinding.commandId, targetElementId)
+      ) {
+        return
+      }
       if (targetElementId) {
         const container = document.getElementById(targetElementId)
         if (!container?.contains(target)) {

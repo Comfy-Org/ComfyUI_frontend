@@ -63,6 +63,7 @@ describe('NodeContextMenu', () => {
     const french = createI18n({
       legacy: false,
       locale: 'fr',
+      fallbackLocale: 'en',
       messages: { en, fr }
     })
     render(NodeContextMenu, { global: { plugins: [french] } })
@@ -85,6 +86,7 @@ describe('NodeContextMenu', () => {
       'Contourner',
       'Convertir en sous-graphe',
       'Réduire le nœud',
+      'Fit Height',
       'Forme',
       'Couleur',
       'Supprimer'

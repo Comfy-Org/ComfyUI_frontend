@@ -793,7 +793,7 @@
     "Duplicate": "Duplicate",
     "Paste": "Paste",
     "Node Info": "Node Info",
-    "Adjust Size": "Adjust Size",
+    "Fit Height": "Fit Height",
     "Minimize Node": "Minimize Node",
     "Expand Node": "Expand Node",
     "Shape": "Shape",
@@ -1023,6 +1023,7 @@
     "nodes": "Nodes",
     "workflows": "Workflows",
     "templates": "Templates",
+    "projects": "Projects",
     "assets": "Assets",
     "mediaAssets": {
       "title": "Media Assets",
@@ -1063,6 +1064,7 @@
       "queue": "Queue",
       "nodes": "Nodes",
       "models": "Models",
+      "projects": "Projects",
       "assets": "Assets",
       "workflows": "Work­flows",
       "templates": "Tem­plates",
@@ -1303,6 +1305,12 @@
     "removeFromBookmarks": "Remove from Bookmarks"
   },
   "templateWorkflows": {
+    "catalogNotice": {
+      "bundled": "Can't reach the template catalog. Showing the templates that came with ComfyUI.",
+      "cache": "Can't reach the template catalog. Showing templates from {date}.",
+      "cacheUndated": "Can't reach the template catalog. Showing previously saved templates.",
+      "retry": "Retry"
+    },
     "preparingMedia": "Preparing example media...",
     "title": "Get Started with a Template",
     "loadingMore": "Loading more templates...",
@@ -4089,6 +4097,11 @@
           "title": "Your plan"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.",
+        "dismiss": "Dismiss",
+        "title": "Members will stop seeing the credit balance"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Your credits are being added. You won't be charged again.",
@@ -4457,7 +4470,15 @@
     }
   },
   "projects": {
-    "newProject": "Project",
+    "title": "Projects",
+    "newProject": "New project",
+    "defaultName": "Project",
+    "defaultBadge": "Default",
+    "list": {
+      "name": "Name",
+      "created": "Created",
+      "empty": "No projects yet"
+    },
     "create": {
       "title": "Create project",
       "submit": "Create project",
@@ -4519,7 +4540,17 @@
       "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
       "plansUnavailable": "The plans could not be opened. Try again.",
       "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "contentNotPublishable": "Content in a project cannot be published. Switch to the default project to publish.",
       "unknown": "Something went wrong. Try again."
+    },
+    "switcher": {
+      "label": "Switch project, current project: {name}",
+      "defaultName": "Project",
+      "defaultBadge": "Default",
+      "searchPlaceholder": "Search projects",
+      "noResults": "No projects match “{query}”.",
+      "escHint": "ESC",
+      "disabledReason": "Switching project…"
     },
     "copy": {
       "menuItem": "Copy to project…",
@@ -5927,7 +5958,7 @@
     "resetAllParameters": "Reset all parameters",
     "missingNodePacks": {
       "title": "Missing Node Packs",
-      "unsupportedTitle": "Unsupported Node Packs",
+      "unsupportedTitle": "Missing node packs",
       "ossManagerDisabledHint": "To install missing nodes, first run {pipCmd} in your Python environment to install Node Manager, then restart ComfyUI with the {flag} flag.",
       "installAll": "Install All",
       "unknownPack": "Unknown pack",

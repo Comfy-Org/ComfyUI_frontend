@@ -1,4 +1,5 @@
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
   afterEach,
@@ -1127,5 +1128,71 @@ describe('cloneDataTransfer', () => {
 
     expect(cloned.getData('text/plain')).toBe('test')
     expect(Array.from(cloned.files)).toContain(file)
+  })
+})
+
+describe('usePaste full-page sidebar isolation', () => {
+  it('skips canvas paste and does not preventDefault while a full-page sidebar tab is open', async () => {
+    const scope = effectScope()
+    const canvas = fromPartial<LGraphCanvas>({
+      selectedItems: new Set(),
+      pasteFromClipboard: vi.fn()
+    })
+    useCanvasStore().canvas = canvas
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+
+    scope.run(usePasteImpl)
+    onTestFinished(() => scope.stop())
+
+    const button = document.createElement('button')
+    document.body.append(button)
+    onTestFinished(() => button.remove())
+
+    const buttonEvent = new ClipboardEvent('paste', {
+      clipboardData: createDataTransfer(),
+      bubbles: true,
+      cancelable: true
+    })
+    button.dispatchEvent(buttonEvent)
+    await vi.waitFor(() => {
+      expect(buttonEvent.defaultPrevented).toBe(false)
+      expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
+    })
+
+    const input = document.createElement('input')
+    input.type = 'text'
+    document.body.append(input)
+    onTestFinished(() => input.remove())
+
+    const inputEvent = new ClipboardEvent('paste', {
+      clipboardData: createDataTransfer(),
+      bubbles: true,
+      cancelable: true
+    })
+    input.dispatchEvent(inputEvent)
+    expect(inputEvent.defaultPrevented).toBe(false)
+    expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
+
+    sidebarTabStore.activeSidebarTabId = null
+
+    const canvasEvent = new ClipboardEvent('paste', {
+      clipboardData: createDataTransfer(),
+      bubbles: true,
+      cancelable: true
+    })
+    document.dispatchEvent(canvasEvent)
+    await vi.waitFor(() => {
+      expect(pasteFromCanvasClipboard).toHaveBeenCalledWith(canvas)
+    })
   })
 })

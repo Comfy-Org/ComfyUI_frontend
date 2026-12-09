@@ -113,6 +113,7 @@ interface Scenario {
   canManageAutoTopUp?: boolean
   canViewAutoTopUp?: boolean
   canViewAutoTopUpMemberNotice?: boolean
+  canViewProjectsOwnerNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
   canViewWorkspaceUsage?: boolean
@@ -274,6 +275,12 @@ function arrange(scenario: Scenario = {}) {
         receiveServerFact(
           'can_view_auto_top_up_member_notice',
           scenario.canViewAutoTopUpMemberNotice ?? false
+        )
+      ),
+      canViewProjectsOwnerNotice: computed(() =>
+        receiveServerFact(
+          'can_view_projects_owner_notice',
+          scenario.canViewProjectsOwnerNotice ?? false
         )
       ),
       autoTopUpEnabled: computed(() =>
@@ -3022,4 +3029,72 @@ describe('BillingTab reopened on Cloud after the plan changed elsewhere', () => 
       expect(screen.queryByTestId('billing-load-error')).not.toBeInTheDocument()
     }
   )
+})
+
+describe('BillingTab projects owner notice', () => {
+  it('shows the notice above the Plan section when can_view_projects_owner_notice is true', () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    expect(notice).toBeVisible()
+    expect(notice).toHaveTextContent(
+      'Members will stop seeing the credit balance'
+    )
+    expect(notice).toHaveTextContent(
+      'When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.'
+    )
+    expect(notice).not.toHaveTextContent('alert if credits run out')
+    expect(
+      within(notice).getByRole('button', { name: 'Dismiss' })
+    ).toBeVisible()
+
+    const planSection = screen.getByTestId('billing-plan-section')
+    expect(
+      notice.compareDocumentPosition(planSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).not.toBe(0)
+  })
+
+  it.for([
+    { label: 'false', canViewProjectsOwnerNotice: false },
+    { label: 'absent', canViewProjectsOwnerNotice: undefined }
+  ])(
+    'hides the notice when can_view_projects_owner_notice is $label',
+    ({ canViewProjectsOwnerNotice }) => {
+      localStorage.clear()
+      onTestFinished(() => localStorage.clear())
+      arrange({ canViewProjectsOwnerNotice })
+
+      expect(
+        screen.queryByTestId('billing-projects-owner-notice')
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('hides on Dismiss and persists across remount for the same workspace, not another', async () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    const user = userEvent.setup()
+    const first = arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    await user.click(within(notice).getByRole('button', { name: 'Dismiss' }))
+
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    first.unmount()
+    const second = mountBillingTab()
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    second.unmount()
+    activateBillingScope('actor-a', 'workspace-b')
+    mountBillingTab()
+    expect(screen.getByTestId('billing-projects-owner-notice')).toBeVisible()
+  })
 })
