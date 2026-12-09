@@ -111,7 +111,7 @@ import {
   nodeDefinition
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
-import { overrideNodePayload } from '@/lib/litegraph/src/node/ownedNodePayload'
+import { overridePayload } from '@/lib/litegraph/src/ownedPayload'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode
@@ -699,7 +699,7 @@ export const useLitegraphService = () => {
         )
 
         super.configure(
-          overrideNodePayload(data, { inputs, outputs, widgets_values })
+          overridePayload(data, { inputs, outputs, widgets_values })
         )
       }
     }
@@ -793,7 +793,7 @@ export const useLitegraphService = () => {
         )
 
         super.configure(
-          overrideNodePayload(data, { inputs, outputs, widgets_values })
+          overridePayload(data, { inputs, outputs, widgets_values })
         )
       }
     }

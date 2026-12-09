@@ -991,9 +991,9 @@ describe('configuring a generated node from a saved payload', () => {
     }
   }
 
-  it('leaves the caller payload untouched when a graph loads it', () => {
-    const saved: ISerialisedGraph = {
-      id: '00000000-0000-4000-8000-0000000000c7',
+  function savedGraph(id: string): ISerialisedGraph {
+    return {
+      id,
       revision: 0,
       last_node_id: 7,
       last_link_id: 0,
@@ -1004,6 +1004,10 @@ describe('configuring a generated node from a saved payload', () => {
       extra: {},
       version: 0.4
     }
+  }
+
+  it('leaves the caller payload untouched when a graph loads it', () => {
+    const saved = savedGraph('00000000-0000-4000-8000-0000000000c7')
     const before = structuredClone(saved)
 
     const graph = createTestRootGraph()
@@ -1013,6 +1017,22 @@ describe('configuring a generated node from a saved payload', () => {
       steps: graph.nodes[0].widgets?.find((w) => w.name === 'steps')?.value,
       saved
     }).toEqual({ steps: 33, saved: before })
+  })
+
+  it('leaves a caller graph payload untouched when it loads during another graph load', () => {
+    const held = savedGraph('00000000-0000-4000-8000-0000000000c8')
+    const before = structuredClone(held)
+    const outer = createTestRootGraph()
+    const inner = createTestRootGraph()
+    outer.onConfigure = () => inner.configure(held)
+
+    outer.configure(savedGraph('00000000-0000-4000-8000-0000000000c9'))
+    inner.nodes[0].widgets_values?.splice(0, 1, 99)
+
+    expect({
+      steps: inner.nodes[0].widgets?.find((w) => w.name === 'steps')?.value,
+      held
+    }).toEqual({ steps: 33, held: before })
   })
 
   it('leaves the caller payload untouched when a node configures from it', () => {
