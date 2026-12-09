@@ -457,6 +457,18 @@ test.describe(
             await test.step('Delete the selection', async () => {
               await comfyPage.keyboard.delete()
               await comfyPage.expectNodeCount(initial.nodes.length - ids.length)
+              await expect
+                .poll(async () =>
+                  (await comfyPage.nodeOps.getNodeLinkSnapshot()).nodes
+                    .map((node) => node.id)
+                    .sort()
+                )
+                .toEqual(
+                  initial.nodes
+                    .map((node) => node.id)
+                    .filter((id) => !ids.includes(id))
+                    .sort()
+                )
               if (renderer === 'Vue') {
                 for (const id of ids) {
                   await expect(
