@@ -111,6 +111,7 @@ import {
   nodeDefinition
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
+import { overrideNodePayload } from '@/lib/litegraph/src/node/ownedNodePayload'
 
 type GeneratedSubgraphNode = typeof LGraphNode & {
   new (input: SubgraphConstructionInput): SubgraphNode
@@ -142,6 +143,10 @@ const subgraphNodeRegistrations = new WeakMap<
 const missingSubgraphTargetReports = new WeakMap<LGraph, Set<string>>()
 const MAX_MISSING_SUBGRAPH_TARGET_REPORTS_PER_GRAPH = 25
 const subgraphConstructionContexts: SubgraphConstructionContext[] = []
+
+function detachedSlotSnapshot(slot: INodeInputSlot): ISerialisableNodeInput {
+  return { ...JSON.parse(JSON.stringify(slot)), link: null }
+}
 
 function shouldReportMissingSubgraphTarget(
   rootGraph: LGraph,
@@ -667,14 +672,14 @@ export const useLitegraphService = () => {
                 ...inputData,
                 ...pick(input, RESERVED_KEYS.concat('widget'))
               }
-            : input
+            : detachedSlotSnapshot(input)
         })
         const extraInputs = data.inputs?.filter(
           (input) => !definedInputNames.has(input.name)
         )
-        data.inputs = [...definedInputs, ...(extraInputs ?? [])]
+        const inputs = [...definedInputs, ...(extraInputs ?? [])]
 
-        data.outputs = zip(this.outputs, data.outputs ?? []).map(
+        const outputs = zip(this.outputs, data.outputs ?? []).map(
           ([output, outputData], index) => {
             if (!output) return outputData as ISerialisableNodeOutput
 
@@ -687,13 +692,15 @@ export const useLitegraphService = () => {
           }
         )
 
-        data.widgets_values = migrateWidgetsValues(
+        const widgets_values = migrateWidgetsValues(
           subgraphNodeRegistration(this.subgraph).nodeDef.inputs,
           this.widgets,
           data.widgets_values ?? []
         )
 
-        super.configure(data)
+        super.configure(
+          overrideNodePayload(data, { inputs, outputs, widgets_values })
+        )
       }
     }
 
@@ -759,14 +766,14 @@ export const useLitegraphService = () => {
                 ...inputData,
                 ...pick(input, RESERVED_KEYS.concat('widget'))
               }
-            : input
+            : detachedSlotSnapshot(input)
         })
         const extraInputs = data.inputs?.filter(
           (input) => !definedInputNames.has(input.name)
         )
-        data.inputs = [...definedInputs, ...(extraInputs ?? [])]
+        const inputs = [...definedInputs, ...(extraInputs ?? [])]
 
-        data.outputs = zip(this.outputs, data.outputs ?? []).map(
+        const outputs = zip(this.outputs, data.outputs ?? []).map(
           ([output, outputData], index) => {
             if (!output) return outputData as ISerialisableNodeOutput
 
@@ -779,13 +786,15 @@ export const useLitegraphService = () => {
           }
         )
 
-        data.widgets_values = migrateWidgetsValues(
+        const widgets_values = migrateWidgetsValues(
           ComfyNode.nodeData.inputs,
           this.widgets ?? [],
           data.widgets_values ?? []
         )
 
-        super.configure(data)
+        super.configure(
+          overrideNodePayload(data, { inputs, outputs, widgets_values })
+        )
       }
     }
 

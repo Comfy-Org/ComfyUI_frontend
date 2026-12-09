@@ -93,6 +93,7 @@ import {
   withGraphIntentSource
 } from './graphIntents'
 import { inputHasLink, outputHasLinks, outputLinks } from './node/slotLinks'
+import { ownNodePayload } from './node/ownedNodePayload'
 import {
   captureWidgetRestorationSlots,
   normalizeWidgetsView
@@ -473,6 +474,16 @@ function nodeIdMintModeFor(graph: {
 
 type ConfiguredGraphData = ISerialisedGraph | SerialisableGraph
 
+let configureDepth = 0
+
+function cloneConfiguredGraphData<T extends ConfiguredGraphData>(data: T): T {
+  try {
+    return structuredClone(data)
+  } catch {
+    return JSON.parse(JSON.stringify(data))
+  }
+}
+
 interface RestoredLinks {
   addedLinkIds: LinkId[]
   reroutes: SerialisableReroute[] | undefined
@@ -610,6 +621,7 @@ function createConfiguredNodes(
 
   const requestedIdCounts = countRequestedNodeIds(nodesData)
   for (const nodeInfo of nodesData) {
+    ownNodePayload(nodeInfo)
     const createdNode = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
       targetGraph: graph
     })
@@ -3117,9 +3129,10 @@ export class LGraph
       return false
     }
 
-    const payload = data
+    const payload = configureDepth > 0 ? data : cloneConfiguredGraphData(data)
     return withGraphIntentSource('load', () => {
       beginNamedValuesShadowDiffLoad()
+      configureDepth++
       try {
         const data = normalizeConfiguredTopology(payload)
         if (options.clearGraph) this.clear(viewOptions)
@@ -3172,6 +3185,7 @@ export class LGraph
         finalizeConfiguredGraph(this, data, created.nodeDataMap)
         return created.missingNodeTypes || !endpointsFollowed
       } finally {
+        configureDepth--
         endNamedValuesShadowDiffLoad()
         this.events.dispatch('configured')
       }
