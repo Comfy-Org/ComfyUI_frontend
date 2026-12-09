@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -77,6 +78,7 @@ describe('TabNormalInputs', () => {
         stubs: {
           CollapseToggleButton: CollapseToggleButtonStub,
           SectionWidgets: {
+            inheritAttrs: false,
             props: ['label', 'widgets', 'host'],
             template:
               '<section data-testid="section-stub" :data-label="label" :data-host="!!host">{{ widgets.map((row) => row.widget.name).join(",") }}</section>'
@@ -101,6 +103,50 @@ describe('TabNormalInputs', () => {
           label !== 'Hidden on this node' && names.includes('seed')
       )
     ).toEqual([])
+  })
+
+  it('collapses Hidden on this node with Collapse all', async () => {
+    const subgraph = createTestSubgraph()
+    const host: SubgraphNode = createTestSubgraphNode(subgraph)
+    subgraph.rootGraph.add(host)
+    const source = new LGraphNode('Source')
+    subgraph.add(source)
+    const input = source.addInput('seed', 'INT')
+    const widget = source.addWidget('number', 'seed', 1, () => {})
+    input.widget = { name: widget.name }
+    promoteValueWidgetViaSubgraphInput(host, source, widget)
+    host.hideInput('seed')
+
+    render(TabNormalInputs, {
+      props: { nodes: [host] },
+      global: {
+        plugins: [i18n],
+        stubs: {
+          CollapseToggleButton: {
+            props: ['modelValue', 'show'],
+            emits: ['update:modelValue'],
+            template:
+              '<button v-if="show" data-testid="collapse-toggle" @click="$emit(\'update:modelValue\', !modelValue)" />'
+          },
+          SectionWidgets: {
+            inheritAttrs: false,
+            props: ['label', 'collapse'],
+            template:
+              '<section data-testid="section-stub" :data-label="label" :data-collapsed="String(!!collapse)" />'
+          }
+        }
+      }
+    })
+
+    const hiddenSection = () =>
+      screen
+        .getAllByTestId('section-stub')
+        .find((section) => section.dataset.label === 'Hidden on this node')
+    expect(hiddenSection()?.dataset.collapsed).toBe('false')
+
+    await userEvent.click(screen.getByTestId('collapse-toggle'))
+
+    expect(hiddenSection()?.dataset.collapsed).toBe('true')
   })
 
   it.for([
@@ -138,6 +184,7 @@ describe('TabNormalInputs', () => {
           stubs: {
             CollapseToggleButton: CollapseToggleButtonStub,
             SectionWidgets: {
+              inheritAttrs: false,
               props: ['label', 'widgets'],
               template:
                 '<section data-testid="section-stub" :data-label="label">{{ widgets.map((row) => row.widget.name).join(",") }}</section>'

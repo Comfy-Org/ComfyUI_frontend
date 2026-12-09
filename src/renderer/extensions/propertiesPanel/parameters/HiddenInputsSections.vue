@@ -1,45 +1,25 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import {
-  deriveWidgetVisibility,
-  isRestorableInPanel,
-  isUserHidden
-} from '@/types/widgetVisibility'
-
+import type { HiddenInputSection } from './hiddenInputSections'
 import SectionWidgets from './SectionWidgets.vue'
 
-const { nodes, showLocateButton = false } = defineProps<{
-  nodes: LGraphNode[]
+const { sections, showLocateButton = false } = defineProps<{
+  sections: HiddenInputSection[]
   showLocateButton?: boolean
 }>()
 
+const collapse = defineModel<boolean>('collapse', { default: false })
+
 const { t } = useI18n()
-
-function isSubgraphHost(node: LGraphNode): node is SubgraphNode {
-  return node.isSubgraphNode()
-}
-
-const sections = computed(() =>
-  nodes.filter(isSubgraphHost).flatMap((host) => {
-    const widgets = (host.widgets ?? [])
-      .filter((w) => {
-        const visibility = w.visibility ?? deriveWidgetVisibility(w)
-        return isUserHidden(visibility) && isRestorableInPanel(visibility)
-      })
-      .map((widget) => ({ node: host, widget }))
-    return widgets.length > 0 ? [{ host, widgets }] : []
-  })
-)
 </script>
 
 <template>
   <SectionWidgets
     v-for="{ widgets, host } in sections"
     :key="`hidden-${host.id}`"
+    v-model:collapse="collapse"
+    data-testid="subgraph-hidden-inputs-section"
     :node="host"
     :host
     :label="t('rightSidePanel.hiddenOnThisNode')"

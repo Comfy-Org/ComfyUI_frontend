@@ -17,12 +17,13 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import {
   deriveWidgetVisibility,
-  isRestorableInPanel,
   isWidgetVisibleOnSurface
 } from '@/types/widgetVisibility'
 
 import { searchWidgets } from './widgetSearch'
 import type { NodeWidgetsList } from './widgetSections'
+import { useHiddenInputSections } from './hiddenInputSections'
+import HiddenInputsSections from './HiddenInputsSections.vue'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
 
@@ -43,7 +44,7 @@ const firstSectionCollapsed = ref(false)
 const isAllCollapsed = computed({
   get() {
     const hasAdvanced = advancedInputsWidgets.value.length > 0
-    const hasHidden = hiddenInputsWidgets.value.length > 0
+    const hasHidden = hiddenSections.value.length > 0
     return (
       firstSectionCollapsed.value &&
       (!hasAdvanced || advancedInputsCollapsed.value) &&
@@ -102,17 +103,6 @@ function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
   )
 }
 
-function isRestorableHiddenWidget(widget: IBaseWidget): boolean {
-  const visibility = widget.widgetId
-    ? widgetValueStore.getWidgetVisibility(widget.widgetId)
-    : undefined
-  return !visibility || isRestorableInPanel(visibility)
-}
-
-function isHiddenPromotedWidget(widget: IBaseWidget): boolean {
-  return node.isInputHidden(widget.name)
-}
-
 const widgetsList = computed((): NodeWidgetsList => {
   void promotionVersion.value
   return promotedInputWidgets(node)
@@ -120,13 +110,7 @@ const widgetsList = computed((): NodeWidgetsList => {
     .map((widget) => ({ node, widget }))
 })
 
-const hiddenInputsWidgets = computed((): NodeWidgetsList => {
-  void promotionVersion.value
-  return promotedInputWidgets(node)
-    .filter(isHiddenPromotedWidget)
-    .filter(isRestorableHiddenWidget)
-    .map((widget) => ({ node, widget }))
-})
+const hiddenSections = useHiddenInputSections(() => [node])
 
 const advancedInputsWidgets = computed((): NodeWidgetsList => {
   void promotionVersion.value
@@ -180,7 +164,7 @@ function handleReorder({
 
 const label = computed(() => {
   return searchedWidgetsList.value.length !== 0 ||
-    hiddenInputsWidgets.value.length > 0
+    hiddenSections.value.length > 0
     ? t('rightSidePanel.inputs')
     : t('rightSidePanel.inputsNone')
 })
@@ -194,7 +178,7 @@ const label = computed(() => {
       :collapse-label="$t('g.collapseAll')"
       :show="
         !isSearching &&
-        (advancedInputsWidgets.length > 0 || hiddenInputsWidgets.length > 0)
+        (advancedInputsWidgets.length > 0 || hiddenSections.length > 0)
       "
     />
   </PanelSearchHeader>
@@ -207,7 +191,7 @@ const label = computed(() => {
     :is-draggable="!isSearching"
     :enable-empty-state="isSearching"
     :tooltip="
-      isSearching || searchedWidgetsList.length || hiddenInputsWidgets.length
+      isSearching || searchedWidgetsList.length || hiddenSections.length
         ? ''
         : t('rightSidePanel.inputsNoneTooltip')
     "
@@ -221,15 +205,10 @@ const label = computed(() => {
       </div>
     </template>
   </SectionWidgets>
-  <SectionWidgets
-    v-if="hiddenInputsWidgets.length > 0 && !isSearching"
+  <HiddenInputsSections
+    v-if="!isSearching"
     v-model:collapse="hiddenInputsCollapsed"
-    data-testid="subgraph-hidden-inputs-section"
-    :label="t('rightSidePanel.hiddenOnThisNode')"
-    :node
-    :host="node"
-    :widgets="hiddenInputsWidgets"
-    class="border-b"
+    :sections="hiddenSections"
   />
   <SectionWidgets
     v-if="advancedInputsWidgets.length > 0"

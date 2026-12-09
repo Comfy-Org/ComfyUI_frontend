@@ -11,6 +11,7 @@ import { computedSectionDataList } from './widgetSections'
 import type { NodeWidgetsListList } from './widgetSections'
 import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
+import { useHiddenInputSections } from './hiddenInputSections'
 import HiddenInputsSections from './HiddenInputsSections.vue'
 import SectionWidgets from './SectionWidgets.vue'
 
@@ -60,6 +61,8 @@ const isSearching = ref(false)
 
 const collapseMap = reactive<Record<string, boolean>>({})
 const advancedCollapsed = ref(true)
+const hiddenSections = useHiddenInputSections(() => nodes)
+const hiddenCollapsed = ref(false)
 
 function isSectionCollapsed(nodeId: NodeId): boolean {
   // When not explicitly set, sections are collapsed if multiple nodes are selected
@@ -76,15 +79,19 @@ const isAllCollapsed = computed({
       ({ node }) => isSectionCollapsed(node.id)
     )
     const hasAdvanced = advancedWidgetsSectionDataList.value.length > 0
-    return hasAdvanced
-      ? normalAllCollapsed && advancedCollapsed.value
-      : normalAllCollapsed
+    const hasHidden = hiddenSections.value.length > 0
+    return (
+      normalAllCollapsed &&
+      (!hasAdvanced || advancedCollapsed.value) &&
+      (!hasHidden || hiddenCollapsed.value)
+    )
   },
   set(collapse: boolean) {
     for (const { node } of widgetsSectionDataList.value) {
       setSectionCollapsed(node.id, collapse)
     }
     advancedCollapsed.value = collapse
+    hiddenCollapsed.value = collapse
   }
 })
 
@@ -123,7 +130,9 @@ const advancedLabel = computed(() => {
       :collapse-label="$t('g.collapseAll')"
       :show="
         !isSearching &&
-        widgetsSectionDataList.length + advancedWidgetsSectionDataList.length >
+        widgetsSectionDataList.length +
+          advancedWidgetsSectionDataList.length +
+          hiddenSections.length >
           1
       "
     />
@@ -170,7 +179,8 @@ const advancedLabel = computed(() => {
   </template>
   <HiddenInputsSections
     v-if="!isSearching"
-    :nodes
+    v-model:collapse="hiddenCollapsed"
+    :sections="hiddenSections"
     :show-locate-button="isMultipleNodesSelected"
   />
 </template>
