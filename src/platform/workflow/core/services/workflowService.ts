@@ -537,7 +537,10 @@ export const useWorkflowService = () => {
     const occupiedByOther =
       existingWorkflow !== null && toRaw(existingWorkflow) !== toRaw(workflow)
 
-    if (existingWorkflow?.isTemporary && occupiedByOther) {
+    if (
+      (existingWorkflow?.isTemporary && occupiedByOther) ||
+      !workflowStore.isPathClaimable(workflow, newPath)
+    ) {
       toast.error(t('g.error'), {
         description: t('workflowService.pathInUse', { path: newPath })
       })
@@ -604,7 +607,10 @@ export const useWorkflowService = () => {
     const isApp = workflow.initialMode === 'app'
     const expectedPath =
       workflow.directory + '/' + appendWorkflowJsonExt(workflow.filename, isApp)
-    if (workflow.path !== expectedPath) {
+    if (
+      workflow.path !== expectedPath &&
+      workflowStore.isPathClaimable(workflow, expectedPath)
+    ) {
       const existing = workflowStore.getWorkflowByPath(expectedPath)
       if (existing && !existing.isTemporary) {
         if ((await confirmOverwrite(expectedPath)) !== true) {

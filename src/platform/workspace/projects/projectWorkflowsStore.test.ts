@@ -11,6 +11,7 @@ import { getActivePinia } from 'pinia'
 import { createApp, defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -126,6 +127,20 @@ function draftExtra(
   path: string
 ): unknown {
   return JSON.parse(draftStore.getDraft(path)?.data ?? '{}').extra
+}
+
+function confirmEveryDialog() {
+  return vi
+    .spyOn(useDialogStore(), 'showDialog')
+    .mockImplementation(({ props }) => {
+      if (
+        props &&
+        'onConfirm' in props &&
+        typeof props.onConfirm === 'function'
+      )
+        props.onConfirm(true)
+      return fromPartial({})
+    })
 }
 
 function createPersistenceTestHarness(
@@ -2888,5 +2903,170 @@ describe('project workflows panel integration', () => {
     )
     expect(renamed).toBe(true)
     expect(created.path).toBe('workflows/Renamed Flag Off.json')
+  })
+
+  it('refuses Save As of a temporary workflow onto a protected path before deleting its saved occupant', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const service = useWorkflowService()
+    const studioScope = draftStore.getScope()
+    const protectedPath = 'workflows/Unsaved Workflow.json'
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-occupant', 'Unsaved Workflow', { latest_version: 1 })
+    ])
+    await store.syncWorkflows()
+    const occupant = store.getWorkflowByPath(protectedPath)
+    assert.exists(occupant)
+
+    draftStore.saveDraft(
+      protectedPath,
+      JSON.stringify({
+        ...structuredClone(defaultGraph),
+        extra: { marker: 'protected-temp' }
+      }),
+      { name: 'Unsaved Workflow.json', isTemporary: true }
+    )
+    markUnrecoveredDraftPaths(studioScope, [protectedPath])
+
+    const harness = createPersistenceTestHarness(store)
+    const toastErrorSpy = vi.spyOn(useToast(), 'error')
+    const deleteSpy = vi.spyOn(store, 'deleteWorkflow')
+    const dialogSpy = confirmEveryDialog()
+
+    try {
+      const otherTemp = store.createNewTemporary(
+        'other-temp.json',
+        defaultGraph
+      )
+      await store.openWorkflow(otherTemp)
+
+      const saved = await service.saveWorkflowAs(otherTemp, {
+        filename: 'Unsaved Workflow.json'
+      })
+
+      expect(saved).toBe(false)
+      expect(dialogSpy).not.toHaveBeenCalled()
+      expect(deleteSpy).not.toHaveBeenCalled()
+      expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
+      expect(store.getWorkflowByPath(protectedPath)?.instanceId).toBe(
+        occupant.instanceId
+      )
+      expect(toastErrorSpy).toHaveBeenCalledOnce()
+      expect(draftExtra(draftStore, protectedPath)).toEqual({
+        marker: 'protected-temp'
+      })
+    } finally {
+      harness.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('refuses Save As of a saved workflow onto a protected path before deleting its saved occupant', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const service = useWorkflowService()
+    const studioScope = draftStore.getScope()
+    const protectedPath = 'workflows/Unsaved Workflow.json'
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-occupant', 'Unsaved Workflow', { latest_version: 1 }),
+      row('wf-source', 'Source Saved', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-source', 'Source Saved', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-source-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    await store.syncWorkflows()
+    const occupant = store.getWorkflowByPath(protectedPath)
+    const source = store.getWorkflowByPath('workflows/Source Saved.json')
+    assert.exists(occupant)
+    assert.exists(source)
+
+    draftStore.saveDraft(
+      protectedPath,
+      JSON.stringify({
+        ...structuredClone(defaultGraph),
+        extra: { marker: 'protected-temp' }
+      }),
+      { name: 'Unsaved Workflow.json', isTemporary: true }
+    )
+    markUnrecoveredDraftPaths(studioScope, [protectedPath])
+
+    const harness = createPersistenceTestHarness(store)
+    const toastErrorSpy = vi.spyOn(useToast(), 'error')
+    const deleteSpy = vi.spyOn(store, 'deleteWorkflow')
+
+    try {
+      await store.openWorkflow(source)
+
+      const saved = await service.saveWorkflowAs(source, {
+        filename: 'Unsaved Workflow.json'
+      })
+
+      expect(saved).toBe(false)
+      expect(deleteSpy).not.toHaveBeenCalled()
+      expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
+      expect(store.getWorkflowByPath(protectedPath)?.instanceId).toBe(
+        occupant.instanceId
+      )
+      expect(toastErrorSpy).toHaveBeenCalledOnce()
+    } finally {
+      harness.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('overwrites an existing saved workflow on confirmed Save As when Projects is off', async () => {
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const store = useWorkflowStore()
+    const service = useWorkflowService()
+    const targetPath = 'workflows/existing.json'
+
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
+      { path: 'existing.json', modified: 1000, size: 42 }
+    ])
+    vi.mocked(api.getUserData).mockResolvedValue(
+      new Response(JSON.stringify(defaultGraph), { status: 200 })
+    )
+    vi.mocked(api.storeUserData).mockResolvedValue(
+      new Response(
+        JSON.stringify({ path: targetPath, modified: 2000, size: 64 }),
+        { status: 200 }
+      )
+    )
+    await store.syncWorkflows()
+
+    const harness = createPersistenceTestHarness(store)
+    const deleteSpy = vi.spyOn(store, 'deleteWorkflow')
+    confirmEveryDialog()
+
+    try {
+      const temp = store.createNewTemporary('replacement.json', defaultGraph)
+      await store.openWorkflow(temp)
+
+      expect(useProjectsStore().available).toBe(false)
+      const saved = await service.saveWorkflowAs(temp, {
+        filename: 'existing.json'
+      })
+
+      expect(saved).toBe(true)
+      expect(deleteSpy).toHaveBeenCalledOnce()
+      expect(store.getWorkflowByPath(targetPath)?.instanceId).toBe(
+        temp.instanceId
+      )
+    } finally {
+      harness.unmount()
+    }
   })
 })

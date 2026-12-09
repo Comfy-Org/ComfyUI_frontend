@@ -1054,17 +1054,19 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const pendingRenames = new Map<ComfyWorkflow, Promise<WorkflowRenameResult>>()
 
+  const isPathClaimable = (workflow: ComfyWorkflow, path: string): boolean => {
+    const scope = useWorkflowDraftStoreV2().getScope()
+    return !(
+      isUnrecoveredDraftPath(scope, path) &&
+      projectWorkflowDraftKey(workflow) !== path
+    )
+  }
+
   const renameWorkflow = async (
     workflow: ComfyWorkflow,
     newPath: string
   ): Promise<WorkflowRenameResult> => {
-    const scope = useWorkflowDraftStoreV2().getScope()
-    if (
-      isUnrecoveredDraftPath(scope, newPath) &&
-      projectWorkflowDraftKey(workflow) !== newPath
-    ) {
-      return false
-    }
+    if (!isPathClaimable(workflow, newPath)) return false
     for (;;) {
       const occupant = getWorkflowByPath(newPath)
       if (!occupant || toRaw(occupant) === toRaw(workflow)) break
@@ -1350,6 +1352,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     closeWorkflow,
     createTemporary,
     createNewTemporary,
+    isPathClaimable,
     renameWorkflow,
     onWorkflowRenamed: workflowRenamed.on,
     onUserActivation: (listener: (workflow: ComfyWorkflow) => unknown) =>
