@@ -228,7 +228,16 @@ mediaTest.describe(
         )
         const originalContentRequests: string[] = []
         await comfyPage.page.route(
-          '**/api/view?filename=studio-light.exr*',
+          (url) =>
+            (url.pathname === '/api/view' &&
+              [HDR_PICKER_INPUT.name, HDR_PICKER_INPUT.hash].includes(
+                url.searchParams.get('filename') ?? ''
+              )) ||
+            [HDR_PICKER_INPUT.id, HDR_PICKER_INPUT.hash].some(
+              (id) =>
+                id !== undefined &&
+                decodeURIComponent(url.pathname) === `/api/assets/${id}/content`
+            ),
           (route) => {
             originalContentRequests.push(route.request().url())
             return route.fulfill({ path: assetPath('test_upload_image.exr') })

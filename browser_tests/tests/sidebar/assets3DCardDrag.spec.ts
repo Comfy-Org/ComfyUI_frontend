@@ -5,33 +5,21 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { transparentPng } from '@e2e/fixtures/utils/viewFileMocks'
 
-// Regression test for the Sentry error CLOUD-FRONTEND-STAGING-4J4:
-// `NotSupportedError: Failed to execute 'add' on 'DataTransferItemList':
-// An item already exists for type 'text/uri-list'.`
-//
-// MediaAssetCard.vue's dragStart() calls
-// `dataTransfer.items.add(url, 'text/uri-list')` once per drag. That is safe
-// only when the card's own draggable div is the native drag source.
-// MediaImageTop.vue's <img> sets `:draggable="false"` so the browser never
-// treats the thumbnail itself as a drag source. Media3DTop.vue's <img> now
-// carries the same guard, so a real drag gesture starting on the thumbnail
-// image (not the card div) no longer triggers Chromium's built-in
-// "drag an image" behavior, which used to pre-fill the DataTransfer with its
-// own `text/uri-list` entry before the bubbled `dragstart` reached the
-// card's handler.
-const PREVIEW_FILENAME = 'preview_3d-thumbnail.png'
+declare global {
+  interface Window {
+    threeDDragSources: string[]
+  }
+}
+
+const PREVIEW_ID = '54e35f35-63ae-4983-b43e-defe504869c1'
 const THREE_D_ASSET: Asset = {
   id: '3d-asset-001',
   name: 'output_3d-001.glb',
   mime_type: 'model/gltf-binary',
   tags: ['output'],
-  preview_id: '54e35f35-63ae-4983-b43e-defe504869c1',
-  preview_url: `/api/view?filename=${PREVIEW_FILENAME}&type=output`,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString()
+  created_at: '2026-09-19T00:00:00Z',
+  updated_at: '2026-09-19T00:00:00Z'
 }
-// MediaAssetCard renders the filename *without* extension via
-// getFilenameDetails(...).filename, so card-text matching uses the basename.
 const THREE_D_CARD_NAME = 'output_3d-001'
 
 function makeAssetsResponse(assets: Asset[]): ListAssetsResponse {
@@ -57,13 +45,21 @@ const test = comfyPageFixture.extend<{
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse([THREE_D_ASSET]))
+          body: JSON.stringify(
+            makeAssetsResponse([
+              url.searchParams.has('name_contains')
+                ? {
+                    ...THREE_D_ASSET,
+                    preview_id: PREVIEW_ID,
+                    preview_url: `/api/assets/${THREE_D_ASSET.id}/preview`
+                  }
+                : THREE_D_ASSET
+            ])
+          )
         })
       })
-      await page.route(
-        `**/api/assets/${THREE_D_ASSET.preview_id}/content**`,
-        (route) =>
-          route.fulfill({ body: transparentPng, contentType: 'image/png' })
+      await page.route(`**/api/assets/${THREE_D_ASSET.id}/preview`, (route) =>
+        route.fulfill({ body: transparentPng, contentType: 'image/png' })
       )
       await use()
       await page.unroute(pattern)
@@ -88,7 +84,7 @@ const test = comfyPageFixture.extend<{
 })
 
 test.describe('3D asset card drag', { tag: '@cloud' }, () => {
-  test('dragging the 3D thumbnail image does not throw NotSupportedError', async ({
+  test('dragging a discovered 3D thumbnail starts the card drag without errors', async ({
     comfyPage
   }) => {
     const tab = comfyPage.menu.assetsTab
@@ -96,8 +92,25 @@ test.describe('3D asset card drag', { tag: '@cloud' }, () => {
     await tab.waitForAssets(1)
 
     const card = tab.getAssetCardByName(THREE_D_CARD_NAME)
-    const thumbnail = card.locator('img')
+    const thumbnail = card.getByTestId('media-3d-thumbnail')
     await expect(thumbnail).toBeVisible()
+    await expect
+      .poll(() =>
+        thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)
+      )
+      .toBeGreaterThan(0)
+    await thumbnail.evaluate((image) => {
+      window.threeDDragSources = []
+      document.addEventListener(
+        'dragstart',
+        (event) => {
+          window.threeDDragSources.push(
+            event.target === image ? 'thumbnail' : 'card'
+          )
+        },
+        { once: true }
+      )
+    })
     const box = await thumbnail.boundingBox()
     if (!box) throw new Error('3D asset thumbnail has no layout box')
 
@@ -114,6 +127,9 @@ test.describe('3D asset card drag', { tag: '@cloud' }, () => {
     await comfyPage.page.mouse.up()
     await comfyPage.nextFrame()
 
+    expect(
+      await comfyPage.page.evaluate(() => window.threeDDragSources)
+    ).toEqual(['card'])
     const notSupportedErrors = consoleErrors.errors.filter((error) =>
       error.includes('NotSupportedError')
     )

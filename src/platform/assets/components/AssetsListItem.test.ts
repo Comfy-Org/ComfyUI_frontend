@@ -31,33 +31,39 @@ async function exhaustVideoRetries(getVideo: () => HTMLVideoElement | null) {
 }
 
 describe('AssetsListItem', () => {
-  it('replaces a failed image with an image icon and recovers when its URL changes', async () => {
-    const { rerender } = render(AssetsListItem, {
-      props: {
-        previewUrl: '/broken.png',
-        previewAlt: 'photo.png',
-        iconName: 'icon-[lucide--check-check]'
-      },
-      attrs: { role: 'button', 'aria-label': 'Photo asset' },
-      global: globalConfig
-    })
+  it.for([
+    { iconName: undefined, expectedIcon: 'icon-[lucide--image]' },
+    { iconName: 'icon-[lucide--video]', expectedIcon: 'icon-[lucide--video]' }
+  ])(
+    'preserves the asset icon after a failed poster and recovers: $expectedIcon',
+    async ({ iconName, expectedIcon }) => {
+      const { rerender } = render(AssetsListItem, {
+        props: {
+          previewUrl: '/broken.png',
+          previewAlt: 'photo.png',
+          iconName
+        },
+        attrs: { role: 'button', 'aria-label': 'Photo asset' },
+        global: globalConfig
+      })
 
-    await fireEvent.error(screen.getByRole('img', { name: 'photo.png' }))
+      await fireEvent.error(screen.getByRole('img', { name: 'photo.png' }))
 
-    expect(
-      screen.queryByRole('img', { name: 'photo.png' })
-    ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Photo asset' }).innerHTML
-    ).toContain('icon-[lucide--image]')
+      expect(
+        screen.queryByRole('img', { name: 'photo.png' })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Photo asset' }).innerHTML
+      ).toContain(expectedIcon)
 
-    await rerender({ previewUrl: '/replacement.png' })
+      await rerender({ previewUrl: '/replacement.png' })
 
-    expect(screen.getByRole('img', { name: 'photo.png' })).toHaveAttribute(
-      'src',
-      '/replacement.png'
-    )
-  })
+      expect(screen.getByRole('img', { name: 'photo.png' })).toHaveAttribute(
+        'src',
+        '/replacement.png'
+      )
+    }
+  )
 
   it('renders video element with play overlay for video previews', () => {
     const { container } = render(AssetsListItem, {

@@ -465,6 +465,20 @@ describe('assetMetadataUtils', () => {
       const asset = { ...mockAsset }
       expect(resolveDisplayImageDimensions(asset, rendered)).toEqual(rendered)
     })
+    it.for([
+      { metadata: undefined, expected: undefined },
+      {
+        metadata: { width: 1920, height: 1080 },
+        expected: { width: 1920, height: 1080 }
+      }
+    ])(
+      'never labels preview dimensions as original dimensions: $metadata',
+      ({ metadata, expected }) => {
+        const asset = { ...mockAsset, preview_id: 'poster', metadata }
+
+        expect(resolveDisplayImageDimensions(asset, rendered)).toEqual(expected)
+      }
+    )
     it('falls back to the rendered natural size on OSS where thumbnail_url equals preview_url (full-res)', () => {
       const fullResUrl =
         'http://localhost:8188/view?filename=output.png&type=output'

@@ -1,5 +1,6 @@
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import { isCloud } from '@/platform/distribution/types'
 import type { JobOutputAsset } from '@comfyorg/api-client/jobs/jobTypes'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
@@ -87,6 +88,13 @@ function mapOutputsToAssetItems({
     }
     seenOutputKeys.add(outputKey)
 
+    const kind = output.mediaTypeIsResolved
+      ? output.mediaType === 'images'
+        ? 'image'
+        : output.mediaType
+      : getMediaTypeFromFilename(output.filename)
+    const previewUrl = resultItemPreviewUrl(output)
+    const originalUrl = resultItemUrl(output)
     const item: AssetItem = {
       id: output.assetId || `${jobId}-${outputKey}`,
       name: output.filename,
@@ -95,9 +103,10 @@ function mapOutputsToAssetItems({
       created_at: createdAtValue,
       updated_at: createdAtValue,
       tags: ['output'],
-      metadata: { kind: getMediaTypeFromFilename(output.filename) },
-      thumbnail_url: resultItemPreviewUrl(output),
-      preview_url: resultItemUrl(output),
+      metadata: { kind },
+      thumbnail_url:
+        kind === 'image' || previewUrl !== originalUrl ? previewUrl : undefined,
+      preview_url: originalUrl,
       user_metadata: {
         jobId,
         nodeId: output.nodeId,
@@ -112,27 +121,21 @@ function mapOutputsToAssetItems({
   }, [])
 }
 
-/**
- * Overlays a resolved job asset onto a synthesized output item, linking it to
- * the asset system: the placeholder `<jobId>-<outputKey>` id becomes the real
- * asset id, and size/mime/preview are filled from the endpoint.
- *
- * `user_metadata` is left untouched. Its `nodeId` and `subfolder` come from
- * the same output entry and are read back as a pair — `useOutputStacks` rebuilds
- * `getOutputKey({ nodeId, subfolder, filename })` to exclude the output already
- * on screen — so overwriting only `nodeId` with the endpoint's (hash-correlated,
- * possibly disagreeing) `node_id` would describe an output that does not exist.
- * The endpoint's `node_id` is used to disambiguate matches instead, not to
- * relabel an item whose own `nodeId` is already required to be present.
- */
 function overlayJobAsset(item: AssetItem, asset: JobOutputAsset): AssetItem {
-  return {
+  const enriched = {
     ...item,
     id: asset.id,
     size: asset.size ?? item.size,
     mime_type: asset.mime_type ?? item.mime_type,
-    preview_url: asset.preview_url ?? item.preview_url,
-    thumbnail_url: item.thumbnail_url ?? asset.preview_url ?? undefined
+    preview_url: asset.preview_url ?? item.preview_url
+  }
+  return {
+    ...enriched,
+    thumbnail_url:
+      getAssetMediaType(enriched) === 'image' ||
+      item.thumbnail_url !== item.preview_url
+        ? item.thumbnail_url
+        : undefined
   }
 }
 

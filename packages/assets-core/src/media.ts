@@ -13,7 +13,7 @@ export type MediaKind = MediaType
 export function getAssetMediaType(
   asset: Pick<AssetItem, 'mime_type' | 'metadata'>
 ): MediaKind {
-  const contentType = asset.mime_type ?? asset.metadata?.content_type
+  const contentType = asset.mime_type || asset.metadata?.content_type
   if (typeof contentType !== 'string' || !contentType) {
     const kind = asset.metadata?.kind
     return kind === 'mesh'

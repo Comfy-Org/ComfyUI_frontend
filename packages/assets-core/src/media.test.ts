@@ -29,6 +29,12 @@ describe('asset media classification', () => {
       expected: 'video'
     },
     {
+      mime_type: '',
+      metadata: { content_type: 'video/mp4' },
+      name: 'photo.png',
+      expected: 'video'
+    },
+    {
       mime_type: 'audio/wav',
       metadata: { content_type: 'image/png' },
       name: 'photo.png',

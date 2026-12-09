@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -10,6 +10,10 @@ import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
 
 const mocks = vi.hoisted(() => ({
   getJobDetail: vi.fn(),
@@ -169,6 +173,83 @@ describe('resolveOutputAssetItems', () => {
   beforeEach(() => {
     mocks.isCloud = false
   })
+
+  it.for([
+    { mime_type: 'image/png', filename: 'saved.mp4', expected: 'image' },
+    { mime_type: 'video/mp4', filename: 'saved.png', expected: 'video' },
+    { mime_type: undefined, filename: 'saved.png', expected: 'other' }
+  ])(
+    'preserves $mime_type classification when expanding $filename',
+    async ({ mime_type, filename, expected }) => {
+      const [grouped] = unflattenOutputAssets([
+        createAsset({
+          id: 'asset-1',
+          name: filename,
+          mime_type,
+          job_id: 'job-1',
+          user_metadata: { nodeId: '1' }
+        })
+      ])
+      const metadata = getOutputAssetMetadata(grouped.user_metadata)
+      assert.exists(metadata)
+      const expanded = await resolveOutputAssetItems(metadata)
+
+      expect(expanded.map(getAssetMediaType)).toEqual([expected])
+    }
+  )
+
+  it.for([
+    {
+      filename: 'clip.mp4',
+      previewUrl: 'https://example.com/clip.mp4',
+      expectedType: 'video',
+      expectedSrc: '/view/real.mp4'
+    },
+    {
+      filename: 'saved.png',
+      previewUrl: 'https://example.com/clip.mp4',
+      expectedType: 'video',
+      expectedSrc: '/view/real.mp4'
+    },
+    {
+      filename: 'clip.mp4',
+      previewUrl: 'https://example.com/poster.png',
+      expectedType: 'image',
+      expectedSrc: 'https://example.com/poster.png'
+    }
+  ])(
+    'keeps video sources separate from posters during enrichment: $filename $expectedType',
+    async ({ filename, previewUrl, expectedType, expectedSrc }) => {
+      mocks.isCloud = true
+      mocks.getJobAssets.mockResolvedValue([
+        {
+          id: 'asset-real',
+          name: filename,
+          mime_type: 'video/mp4',
+          preview_url: '/view/real.mp4'
+        }
+      ])
+      const expanded = await resolveOutputAssetItems({
+        jobId: 'job-cloud',
+        nodeId: '1',
+        subfolder: 'sub',
+        allOutputs: [
+          {
+            ...createOutput({
+              filename,
+              url: 'https://example.com/clip.mp4'
+            }),
+            mediaType: 'video',
+            previewUrl
+          }
+        ]
+      })
+
+      expect(expanded.map(assetPreview)).toEqual([
+        expect.objectContaining({ mediaType: expectedType, src: expectedSrc })
+      ])
+    }
+  )
 
   it('keeps the asset id an output already carries as the item id', async () => {
     const output = createOutput({
