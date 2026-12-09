@@ -4,6 +4,103 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
+  test.describe('Generate Text', () => {
+    test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test('hides trailing zeros on Generate Text once the setting is on', async ({
+      comfyPage
+    }) => {
+      const temperature = comfyPage.vueNodes.getInputNumberControls(
+        comfyPage.vueNodes.getWidgetRowByLabel('Generate Text', 'temperature')
+      ).input
+      const topP = comfyPage.vueNodes.getInputNumberControls(
+        comfyPage.vueNodes.getWidgetRowByLabel('Generate Text', 'top_p')
+      ).input
+
+      await test.step('Add a Generate Text node', async () => {
+        await comfyPage.nodeOps.clearGraph()
+        const { searchBoxV2 } = comfyPage
+        await searchBoxV2.openByDoubleClickCanvas({ x: 260, y: 120 })
+        await searchBoxV2.input.fill('Generate Text')
+        await searchBoxV2.results
+          .filter({ hasText: 'Generate Text' })
+          .first()
+          .click()
+        await expect(searchBoxV2.dialog).toBeHidden()
+        await comfyPage.page.mouse.click(260, 120)
+        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        await node.centerOnNode()
+        await expect(temperature).toHaveValue('0.700000')
+        await expect(topP).toHaveValue('0.95')
+      })
+
+      await test.step('Turn on Hide trailing zeros in float widgets', async () => {
+        await comfyPage.settingDialog.open()
+        await comfyPage.settingDialog.searchBox.fill('trailing zeros')
+        await comfyPage.settingDialog.toggleBooleanSetting(
+          'Comfy.TrimFloatTrailingZeros'
+        )
+        await expect
+          .poll(() =>
+            comfyPage.settings.getSetting('Comfy.TrimFloatTrailingZeros')
+          )
+          .toBe(true)
+        await comfyPage.settingDialog.close()
+      })
+
+      await test.step('Temperature shows 0.7 with no padding', async () => {
+        const [node] = await comfyPage.nodeOps.getNodeRefsByType('TextGenerate')
+        await node.centerOnNode()
+        await expect(temperature).toHaveValue('0.7')
+        await expect(topP).toHaveValue('0.95')
+      })
+    })
+  })
+
+  test.describe('Generate Text step sizes', () => {
+    test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test('pads each Generate Text input to the decimals of its step', async ({
+      comfyPage
+    }) => {
+      const controlsFor = (label: string) =>
+        comfyPage.vueNodes.getInputNumberControls(
+          comfyPage.vueNodes.getWidgetRowByLabel('Generate Text', label)
+        )
+      const temperature = controlsFor('temperature')
+      const topP = controlsFor('top_p')
+      const repetitionPenalty = controlsFor('repetition_penalty')
+
+      await test.step('Add a Generate Text node', async () => {
+        await comfyPage.nodeOps.clearGraph()
+        const node = await comfyPage.nodeOps.addNode(
+          'TextGenerate',
+          {},
+          { x: 0, y: 0 }
+        )
+        await node.centerOnNode()
+        await expect(temperature.input).toHaveValue('0.700000')
+        await expect(topP.input).toHaveValue('0.95')
+      })
+
+      await test.step('temperature by 0.000001 and top_p by 0.01', async () => {
+        await temperature.incrementButton.click()
+        await expect(temperature.input).toHaveValue('0.700001')
+        await topP.incrementButton.click()
+        await expect(topP.input).toHaveValue('0.96')
+      })
+
+      await test.step('Type 1.2 into temperature and repetition_penalty', async () => {
+        await temperature.input.fill('1.2')
+        await temperature.input.press('Enter')
+        await expect(temperature.input).toHaveValue('1.200000')
+        await repetitionPenalty.input.fill('1.2')
+        await repetitionPenalty.input.press('Enter')
+        await expect(repetitionPenalty.input).toHaveValue('1.20')
+      })
+    })
+  })
+
   for (const type of ['slider', 'gradientslider'] as const) {
     test(`${type} retains a usable drag range`, async ({
       comfyPage,
@@ -82,7 +179,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     await input.fill('2.1 + 1.23')
     await input.blur()
 
-    await expect(input).toHaveValue('3.3')
+    await expect(input).toHaveValue('3.33')
   })
 
   test('increment and decrement buttons update the value', async ({
@@ -121,7 +218,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
 
     await input.fill('7.5')
     await input.blur()
-    await expect(input).toHaveValue('7.5')
+    await expect(input).toHaveValue('7.50')
 
     const serialized = await comfyPage.workflow.getExportedWorkflow()
     await comfyPage.workflow.loadGraphData(serialized)
@@ -131,7 +228,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     const cfgWidgetAfterReload = await ksamplerNode.getWidgetByName('cfg')
     await expect.poll(() => cfgWidgetAfterReload.getValue()).toBe(7.5)
 
-    await expect(input).toHaveValue('7.5')
+    await expect(input).toHaveValue('7.50')
   })
 
   test('slider thumb shows the grabbing cursor only while dragged', async ({
