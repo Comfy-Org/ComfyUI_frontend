@@ -91,51 +91,72 @@ test.describe(
       })
     })
 
-    for (const { renderer, tag } of [
-      { renderer: 'LiteGraph', tag: [] },
-      { renderer: 'Vue', tag: ['@vue-nodes'] }
-    ]) {
-      test(
-        `changing a widget value can be undone and redone (${renderer})`,
-        { tag: ['@widget', ...tag] },
-        async ({ comfyPage }) => {
-          await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
-            nodes: { 3: { pos: [400, 300] } }
-          })
-          const node = await comfyPage.nodeOps.getNodeRefById('3')
-          const steps = await node.getWidget(2)
-          const initialValue = await steps.getValue()
+    test(
+      'changing a widget value can be undone and redone (LiteGraph)',
+      { tag: ['@widget'] },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
+          nodes: { 3: { pos: [400, 300] } }
+        })
+        const node = await comfyPage.nodeOps.getNodeRefById('3')
+        const steps = await node.getWidget(2)
+        const initialValue = await steps.getValue()
 
-          const changedValue =
-            await test.step('Change the widget value', async () => {
-              if (renderer === 'Vue') {
-                await comfyPage.vueNodes.editAndCommitNumber(
-                  'KSampler',
-                  'steps',
-                  '31'
-                )
-                await expect(
-                  comfyPage.vueNodes.getNumberWidgetInput('KSampler', 'steps')
-                ).toHaveValue('31')
-              } else {
-                await steps.dragHorizontal(80)
-              }
-              await expect.poll(() => steps.getValue()).not.toBe(initialValue)
-              return steps.getValue()
-            })
-
-          await test.step('Undo the widget change', async () => {
-            await comfyPage.keyboard.undo()
-            await expect.poll(() => steps.getValue()).toBe(initialValue)
+        const changedValue =
+          await test.step('Drag the widget value', async () => {
+            await steps.dragHorizontal(80)
+            await expect.poll(() => steps.getValue()).not.toBe(initialValue)
+            return steps.getValue()
           })
 
-          await test.step('Redo the widget change', async () => {
-            await comfyPage.keyboard.redo()
-            await expect.poll(() => steps.getValue()).toBe(changedValue)
-          })
-        }
-      )
-    }
+        await test.step('Undo the widget change', async () => {
+          await comfyPage.keyboard.undo()
+          await expect.poll(() => steps.getValue()).toBe(initialValue)
+        })
+
+        await test.step('Redo the widget change', async () => {
+          await comfyPage.keyboard.redo()
+          await expect.poll(() => steps.getValue()).toBe(changedValue)
+        })
+      }
+    )
+
+    test(
+      'changing a widget value can be undone and redone (Vue)',
+      { tag: ['@widget', '@vue-nodes'] },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
+          nodes: { 3: { pos: [400, 300] } }
+        })
+        const node = await comfyPage.nodeOps.getNodeRefById('3')
+        const steps = await node.getWidget(2)
+        const input = comfyPage.vueNodes.getNumberWidgetInput(
+          'KSampler',
+          'steps'
+        )
+        const initialValue = await steps.getValue()
+
+        await test.step('Type and commit a new widget value', async () => {
+          await comfyPage.vueNodes.editAndCommitNumber(
+            'KSampler',
+            'steps',
+            '31'
+          )
+          await expect.poll(() => steps.getValue()).toBe(31)
+          await expect(input).toHaveValue('31')
+        })
+
+        await test.step('Undo the widget change', async () => {
+          await comfyPage.keyboard.undo()
+          await expect.poll(() => steps.getValue()).toBe(initialValue)
+        })
+
+        await test.step('Redo the widget change', async () => {
+          await comfyPage.keyboard.redo()
+          await expect.poll(() => steps.getValue()).toBe(31)
+        })
+      }
+    )
 
     test(
       'three mixed Vue Nodes edits can be undone and redone in order',
@@ -397,9 +418,9 @@ test.describe(
         }
       })
 
-      for (const { renderer, tag } of [
-        { renderer: 'LiteGraph', tag: [] },
-        { renderer: 'Vue', tag: ['@vue-nodes'] }
+      for (const { renderer, tag, mountedNodesAfterUndo } of [
+        { renderer: 'LiteGraph', tag: [], mountedNodesAfterUndo: 0 },
+        { renderer: 'Vue', tag: ['@vue-nodes'], mountedNodesAfterUndo: 3 }
       ]) {
         test(
           `box-selected linked nodes undo their delete, then their move (${renderer})`,
@@ -409,6 +430,9 @@ test.describe(
           async ({ comfyPage }) => {
             await comfyPage.workflow.loadWorkflow('default')
             const ids = ['3', '8', '9']
+            const mountedSelectedNodes = comfyPage.page
+              .locator(ids.map((id) => `[data-node-id="${id}"]`).join(', '))
+              .filter({ visible: true })
             const initial = await comfyPage.nodeOps.getNodeLinkSnapshot()
             expect(initial.links).toEqual(
               expect.arrayContaining(['3:0->8:0', '8:0->9:0'])
@@ -469,13 +493,7 @@ test.describe(
                     .filter((id) => !ids.includes(id))
                     .sort()
                 )
-              if (renderer === 'Vue') {
-                for (const id of ids) {
-                  await expect(
-                    comfyPage.vueNodes.getNodeLocator(id)
-                  ).toHaveCount(0)
-                }
-              }
+              await expect(mountedSelectedNodes).toHaveCount(0)
             })
 
             await test.step('Undo restores the moved nodes and their links', async () => {
@@ -483,13 +501,9 @@ test.describe(
               await expect
                 .poll(() => comfyPage.nodeOps.getNodeLinkSnapshot())
                 .toEqual(moved)
-              if (renderer === 'Vue') {
-                for (const id of ids) {
-                  await expect(
-                    comfyPage.vueNodes.getNodeLocator(id)
-                  ).toBeVisible()
-                }
-              }
+              await expect(mountedSelectedNodes).toHaveCount(
+                mountedNodesAfterUndo
+              )
             })
 
             await test.step('Undo restores the original positions', async () => {
