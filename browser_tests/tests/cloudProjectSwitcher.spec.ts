@@ -9,9 +9,11 @@ import {
   cloudAppFixture as test,
   waitForCloudApp
 } from '@e2e/fixtures/cloudAppFixture'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { TEAM_WORKSPACE } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
+import { mockWorkspaceUserdata } from '@e2e/fixtures/helpers/CloudWorkspaceUserdataMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -205,120 +207,11 @@ const BLANK_WORKFLOW = {
   version: 0.4
 }
 
-interface SavedUserdataRequest {
-  path: string
-  projectId: string | null
-}
-
-function listUserdataFiles(
-  files: Map<string, string>,
-  url: URL
-): Array<{ path: string; size: number; modified: number }> {
-  const dir = url.searchParams.get('dir') ?? ''
-  const prefix = dir ? `${dir.replace(/\/+$/, '')}/` : ''
-  return [...files.entries()]
-    .filter(([filePath]) => filePath.startsWith(prefix))
-    .map(([filePath, content]) => ({
-      path: filePath.slice(prefix.length),
-      size: content.length,
-      modified: 1_700_000_000
-    }))
-}
-
-function userdataFilePath(url: URL): string {
-  const encodedFile = url.pathname.split('/api/userdata/')[1]
-  return encodedFile ? decodeURIComponent(encodedFile) : ''
-}
-
-function readUserdataFile(files: Map<string, string>, url: URL) {
-  const content = files.get(userdataFilePath(url))
-  if (!content) return { status: 404, body: 'Not found' }
-  return { status: 200, contentType: 'application/json', body: content }
-}
-
-function writeUserdataFile(
-  files: Map<string, string>,
-  savedRequests: SavedUserdataRequest[],
-  url: URL,
-  body: string,
-  projectId: string | null
-) {
-  const filePath = userdataFilePath(url)
-  files.set(filePath, body)
-  savedRequests.push({ path: filePath, projectId })
-  return jsonRoute({
-    path: filePath.replace(/^workflows\//, ''),
-    size: body.length,
-    modified: Math.floor(Date.now() / 1000)
-  })
-}
-
-async function mockWorkspaceUserdata(
+async function modifyActiveGraph(
   page: Parameters<typeof waitForCloudApp>[0],
-  defaultWorkflowJson = JSON.stringify(BLANK_WORKFLOW)
+  marker?: string
 ) {
-  const files = new Map<string, string>([
-    ['workflows/default-flow.json', defaultWorkflowJson],
-    ['workflows/studio-flow.json', JSON.stringify(BLANK_WORKFLOW)]
-  ])
-  const savedRequests: SavedUserdataRequest[] = []
-
-  await page.route('**/api/projects', (route) =>
-    route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO))
-  )
-  await page.route('**/api/userdata', (route) =>
-    route.fulfill(
-      jsonRoute(listUserdataFiles(files, new URL(route.request().url())))
-    )
-  )
-  await page.route('**/api/userdata?**', (route) =>
-    route.fulfill(
-      jsonRoute(listUserdataFiles(files, new URL(route.request().url())))
-    )
-  )
-  await page.route('**/api/userdata/*', (route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    if (request.method() === 'GET') {
-      return route.fulfill(readUserdataFile(files, url))
-    }
-    if (request.method() === 'POST') {
-      const projectId: string | null =
-        request.headers()['x-comfy-project-id'] || null
-      return route.fulfill(
-        writeUserdataFile(
-          files,
-          savedRequests,
-          url,
-          request.postData() ?? '{}',
-          projectId
-        )
-      )
-    }
-    return route.fulfill(jsonRoute({}))
-  })
-
-  return { savedRequests }
-}
-
-async function openSavedWorkflowFromSidebar(
-  page: Parameters<typeof waitForCloudApp>[0],
-  filename: string
-) {
-  const treeItem = page.getByRole('treeitem', { name: filename })
-  if (!(await page.getByRole('tree').first().isVisible())) {
-    await page.getByRole('button', { name: /Workflows/ }).click()
-  }
-  await expect(treeItem).toBeVisible()
-  await treeItem.click()
-  await expect(page.getByRole('tab', { name: filename })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
-}
-
-async function modifyActiveGraph(page: Parameters<typeof waitForCloudApp>[0]) {
-  await page.evaluate(() => {
+  await page.evaluate((editMarker) => {
     const win = window as unknown as {
       app: {
         graph: {
@@ -327,12 +220,23 @@ async function modifyActiveGraph(page: Parameters<typeof waitForCloudApp>[0]) {
         }
       }
     }
+    document.dispatchEvent(
+      new CustomEvent('litegraph:canvas', {
+        detail: { subType: 'before-change' }
+      })
+    )
     win.app.graph.extra = {
       ...win.app.graph.extra,
-      editedAt: Date.now()
+      editedAt: Date.now(),
+      ...(editMarker ? { editMarker } : {})
     }
     win.app.graph.change()
-  })
+    document.dispatchEvent(
+      new CustomEvent('litegraph:canvas', {
+        detail: { subType: 'after-change' }
+      })
+    )
+  }, marker)
 }
 
 test.describe(
@@ -349,11 +253,22 @@ test.describe(
     test('prompts on unsaved edits, stays on X, sends source X-Comfy-Project-ID header on save, and discards on Switch without saving', async ({
       page
     }) => {
-      const { savedRequests } = await mockWorkspaceUserdata(page)
+      const workflowsSidebar = new WorkflowsSidebarTab(page)
+      const { savedRequests } = await mockWorkspaceUserdata(
+        page,
+        PROJECTS_WITH_STUDIO,
+        {
+          'workflows/default-flow.json': JSON.stringify(BLANK_WORKFLOW),
+          'workflows/studio-flow.json': JSON.stringify(BLANK_WORKFLOW)
+        }
+      )
 
       await page.goto(APP_URL)
       await waitForCloudApp(page)
-      await openSavedWorkflowFromSidebar(page, 'default-flow')
+      await workflowsSidebar.openSavedWorkflow('default-flow')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
       await modifyActiveGraph(page)
 
       await page.getByTestId('project-switcher-trigger').click()
@@ -393,7 +308,10 @@ test.describe(
         { path: 'workflows/default-flow.json', projectId: null }
       ])
 
-      await openSavedWorkflowFromSidebar(page, 'studio-flow')
+      await workflowsSidebar.openSavedWorkflow('studio-flow')
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
       await modifyActiveGraph(page)
 
       await page.getByTestId('project-switcher-trigger').click()
@@ -430,28 +348,44 @@ test.describe(
     test('restores each project open tabs (saved and temporary drafts) after a page reload', async ({
       page
     }) => {
-      await mockWorkspaceUserdata(page)
+      const workflowsSidebar = new WorkflowsSidebarTab(page)
+      const studioTempMarker = 'studio-temp-draft-marker'
+      await mockWorkspaceUserdata(page, PROJECTS_WITH_STUDIO, {
+        'workflows/default-flow.json': JSON.stringify(BLANK_WORKFLOW),
+        'workflows/studio-flow.json': JSON.stringify(BLANK_WORKFLOW)
+      })
 
       await page.goto(APP_URL)
       await waitForCloudApp(page)
-      await openSavedWorkflowFromSidebar(page, 'default-flow')
+      await workflowsSidebar.openSavedWorkflow('default-flow')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
 
       await page.getByTestId('project-switcher-trigger').click()
       await page.getByRole('menuitemradio', { name: 'Studio' }).click()
       await expect(page.getByTestId('project-switcher-trigger')).toHaveText(
         'Studio'
       )
-      await openSavedWorkflowFromSidebar(page, 'studio-flow')
+      await workflowsSidebar.openSavedWorkflow('studio-flow')
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
       await page
         .getByRole('button', { name: 'Create a new blank workflow' })
         .click()
-      await modifyActiveGraph(page)
+      await modifyActiveGraph(page, studioTempMarker)
       await expect
         .poll(() =>
-          page.evaluate(() =>
-            Object.keys(localStorage).some((key) =>
-              key.includes('~proj-studio')
-            )
+          page.evaluate(
+            (marker) =>
+              Object.entries(localStorage).some(
+                ([key, value]) =>
+                  key.startsWith('Comfy.Workflow.Draft.v2:') &&
+                  key.includes('~proj-studio:') &&
+                  value.includes(marker)
+              ),
+            studioTempMarker
           )
         )
         .toBe(true)
@@ -468,19 +402,36 @@ test.describe(
       await expect(
         page.getByRole('tab', { name: /Unsaved Workflow/, selected: true })
       ).toBeVisible()
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const win = window as unknown as {
+              app: { graph: { extra?: { editMarker?: string } } }
+            }
+            return win.app.graph.extra?.editMarker
+          })
+        )
+        .toBe(studioTempMarker)
     })
 
     test('preserves edits in an unloaded background tab across reload and project switch A -> B -> A', async ({
       page
     }) => {
-      await mockWorkspaceUserdata(
-        page,
-        fs.readFileSync(SINGLE_GROUP_WORKFLOW_PATH, 'utf8')
-      )
+      const workflowsSidebar = new WorkflowsSidebarTab(page)
+      await mockWorkspaceUserdata(page, PROJECTS_WITH_STUDIO, {
+        'workflows/default-flow.json': fs.readFileSync(
+          SINGLE_GROUP_WORKFLOW_PATH,
+          'utf8'
+        ),
+        'workflows/studio-flow.json': JSON.stringify(BLANK_WORKFLOW)
+      })
 
       await page.goto(APP_URL)
       await waitForCloudApp(page)
-      await openSavedWorkflowFromSidebar(page, 'default-flow')
+      await workflowsSidebar.openSavedWorkflow('default-flow')
+      await expect(
+        page.getByRole('tab', { name: 'default-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
       await page.evaluate(() => {
         const win = window as unknown as {
           app: {
@@ -513,7 +464,10 @@ test.describe(
         )
         .toBe(true)
 
-      await openSavedWorkflowFromSidebar(page, 'studio-flow')
+      await workflowsSidebar.openSavedWorkflow('studio-flow')
+      await expect(
+        page.getByRole('tab', { name: 'studio-flow' })
+      ).toHaveAttribute('aria-selected', 'true')
       await page.reload()
       await waitForCloudApp(page)
       await expect(

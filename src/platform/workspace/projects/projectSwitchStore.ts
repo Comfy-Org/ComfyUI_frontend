@@ -113,19 +113,25 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   async function openTabStrip(
     { paths, activePath }: TabStrip,
     holding: ComfyWorkflow
-  ) {
+  ): Promise<{ opened: boolean; remappedStrip: TabStrip }> {
     const restoredPaths = restoreTemporaryWorkflowsFromDrafts(paths, {
       skipExistingPath: holding.path
     })
     const resolvePath = (path: string) => restoredPaths.get(path) ?? path
-    const restorable = paths
-      .map(resolvePath)
-      .filter((path) => workflowStore.getWorkflowByPath(path) !== null)
-    const resolvedActive = activePath ? resolvePath(activePath) : undefined
+    const remappedStrip: TabStrip = {
+      paths: paths.map(resolvePath),
+      activePath: activePath ? resolvePath(activePath) : undefined
+    }
+    const restorable = remappedStrip.paths.filter(
+      (path) => workflowStore.getWorkflowByPath(path) !== null
+    )
     const first =
-      (resolvedActive && workflowStore.getWorkflowByPath(resolvedActive)) ||
+      (remappedStrip.activePath &&
+        workflowStore.getWorkflowByPath(remappedStrip.activePath)) ||
       workflowStore.getWorkflowByPath(restorable.at(0) ?? '')
-    if (!first || !(await workflowService.openWorkflow(first))) return false
+    if (!first || !(await workflowService.openWorkflow(first))) {
+      return { opened: false, remappedStrip }
+    }
     const firstIndex = restorable.indexOf(first.path)
     if (firstIndex >= 0) {
       workflowStore.openWorkflowsInBackground({
@@ -135,7 +141,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     } else {
       workflowStore.openWorkflowsInBackground({ left: restorable })
     }
-    return true
+    return { opened: true, remappedStrip }
   }
 
   async function closeLeavingTabs(
@@ -174,12 +180,15 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       projectsStore.select(toId)
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
-      const restored = await openTabStrip(targetStrip, holding)
-      if (restored) {
+      const { opened, remappedStrip } = await openTabStrip(targetStrip, holding)
+      if (opened) {
         await closeTabs([holding])
         await workflowStore.syncWorkflows()
-      }
-      if (restored || targetStrip.paths.length === 0) {
+        persistTabStrip(currentTabStrip())
+      } else if (remappedStrip.paths.length > 0) {
+        tabStrips.set(toId, remappedStrip)
+        persistTabStrip(remappedStrip)
+      } else {
         persistTabStrip(currentTabStrip())
       }
       return true

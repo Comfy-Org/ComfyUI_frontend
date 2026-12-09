@@ -649,6 +649,23 @@ describe('useLitegraphService().addNodeOnGraph', () => {
     expect(createNode).not.toHaveBeenCalled()
     expect(announced).toEqual([])
   })
+
+  it('refuses to add a registered node while a project switch is in progress and allows it afterwards', () => {
+    const rootGraph = app.rootGraph
+    setProjectSwitching(true)
+    try {
+      expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+      expect(rootGraph.nodes).toEqual([])
+      expect(announced).toEqual([])
+    } finally {
+      setProjectSwitching(false)
+    }
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef)
+    expect(node).not.toBeNull()
+    expect(rootGraph.nodes).toContain(node)
+    expect(announced).toEqual([nodeDef.display_name])
+  })
 })
 
 describe('useLitegraphService().registerNodeDef slot text', () => {
@@ -1076,15 +1093,5 @@ describe('addInputs ordering with forceInput', () => {
       'clip',
       'vae'
     ])
-  })
-
-  it('refuses to add a node on the graph while a project switch is in progress', () => {
-    const nodeDef = createNodeDefV1({ name: 'BlockedDuringSwitch' })
-    setProjectSwitching(true)
-    try {
-      expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
-    } finally {
-      setProjectSwitching(false)
-    }
   })
 })
