@@ -63,12 +63,11 @@ import {
 } from '@/platform/workflow/core/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { AGENT_ATTACH_ACCEPT } from './utils/attachableFiles'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 // The composition root injects the renderer-owned layout port; follower core
@@ -84,7 +83,6 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { isLGraphNode } from '@/utils/litegraphUtil'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -92,7 +90,6 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
 import { trackHostProactiveGreetingMessage } from '@/platform/telemetry/providers/host/HostTelemetrySink'
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -125,10 +122,7 @@ import type {
   WorkflowReferenceMetadata,
   WorkflowReferenceOption
 } from './types/workflowReference'
-import {
-  selectedNodeKey,
-  useCanvasSelection
-} from './composables/agent/useCanvasSelection'
+import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
 import type {
   AgentActiveTabData,
   AgentWsEvent,
@@ -652,8 +646,7 @@ onBeforeUnmount(
   ).off
 )
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
-const { dismissedSelectionSignature, enabled: agentEnabled } =
-  storeToRefs(agentPanelStore)
+const { dismissedSelectionSignature } = storeToRefs(agentPanelStore)
 const workflowResolver = useAgentWorkflowResolver({
   workflows: workflowStore,
   bindings: bindingStore,
@@ -785,142 +778,20 @@ const sendGates = useAgentSendGates(
   }
 )
 
-function toSelectedNode(node: LGraphNode): SelectedNode {
-  return {
-    id: String(node.id),
-    locatorId: workflowStore.nodeToNodeLocatorId(node),
-    title: node.title || node.type
-  }
-}
-
-const canReferenceNodes = computed(
-  () =>
-    selectedTarget.value !== null &&
-    workflowStore.activeWorkflow?.path === selectedTarget.value.path
-)
-const nodeReferenceDisabledReason = computed(() => {
-  if (selectedTarget.value === null) return t('agent.selectWorkflowForNodes')
-  if (!canReferenceNodes.value)
-    return t('agent.switchWorkflowForNodes', {
-      workflowName: selectedTarget.value.filename
-    })
-  return undefined
+const nodeReferences = useAgentNodeReferences({
+  canvas: canvasStore,
+  originWorkflow
 })
-
-const selectedNodes = computed<SelectedNode[]>(() =>
-  canvasStore.selectedItems.filter(isLGraphNode).map(toSelectedNode)
-)
-composerStore.setNodeScope(selectedTarget.value?.instanceId ?? null)
 const {
-  staged: selectionTags,
+  tags: selectionTags,
   consume: consumeSelection,
-  remove: removeSelectionTag,
-  add: addSelectionTag,
-  replace: replaceSelectionTags
-} = useCanvasSelection({
-  staged: computed({
-    get: () => composerStore.nodes,
-    set: composerStore.setNodes
-  }),
-  onNodesAdded: agentPanelStore.retainWorkflowTarget,
-  retainWhenNotLive: true,
-  selection: selectedNodes,
-  enabled: () => agentEnabled.value && selectedTarget.value !== null,
-  isLive: () => agentPanelStore.isOpen,
-  isTracking: () => canReferenceNodes.value && canvasStore.isPickingNodes,
-  scope: () => selectedTarget.value?.instanceId ?? null,
-  dismissedSignature: dismissedSelectionSignature,
-  retainStagedNode: (node) => {
-    const locator = parseNodeLocatorId(selectedNodeKey(node))
-    if (!locator) return false
-    const viewedSubgraphUuid =
-      canvasStore.currentGraph?.isRootGraph === false
-        ? canvasStore.currentGraph.id
-        : null
-    return locator.subgraphUuid !== viewedSubgraphUuid
-  }
-})
-
-let suppressPickTelemetry = false
-let pendingPickCount = 0
-function reportPlusMenuPicks(count: number): void {
-  if (pendingPickCount === 0)
-    queueMicrotask(() => {
-      const nodeCount = pendingPickCount
-      pendingPickCount = 0
-      useTelemetry()?.trackAgentNodeTagged({
-        source: 'plus_menu',
-        node_count: nodeCount
-      })
-    })
-  pendingPickCount += count
-}
-function withoutPickTelemetry(stage: () => void): void {
-  suppressPickTelemetry = true
-  try {
-    stage()
-  } finally {
-    suppressPickTelemetry = false
-  }
-}
-watch(
-  selectionTags,
-  (tags, previousTags) => {
-    const stagedKeys = new Set(tags.map(selectedNodeKey))
-    const nextKeys = new Set(
-      [...composerStore.selectionModeNodeKeys].filter((key) =>
-        stagedKeys.has(key)
-      )
-    )
-    if (canvasStore.isPickingNodes) {
-      const previousKeys = new Set(previousTags.map(selectedNodeKey))
-      const selectedKeys = new Set(selectedNodes.value.map(selectedNodeKey))
-      let pickedCount = 0
-      for (const tag of tags) {
-        const key = selectedNodeKey(tag)
-        if (!previousKeys.has(key) && selectedKeys.has(key)) {
-          nextKeys.add(key)
-          pickedCount++
-        }
-      }
-      if (pickedCount && !suppressPickTelemetry)
-        reportPlusMenuPicks(pickedCount)
-    }
-    composerStore.setSelectionModeNodeKeys(nextKeys)
-  },
-  { deep: true, flush: 'sync' }
-)
-const hasNodeSelectionModeAddition = computed(() =>
-  selectionTags.value.some((tag) =>
-    composerStore.selectionModeNodeKeys.has(selectedNodeKey(tag))
-  )
-)
-
-let nodeReferenceWorkflow = selectionTags.value.length
-  ? selectedTarget.value
-  : null
-
-function viewedGraphNodes() {
-  return (
-    (
-      canvasStore.currentGraph ??
-      useApp().canvas?.graph ??
-      useApp().rootGraphOrUndefined
-    )?.nodes ?? []
-  )
-}
-
-function mentionableNodes(): SelectedNode[] {
-  return canReferenceNodes.value ? viewedGraphNodes().map(toSelectedNode) : []
-}
-
-watch(
-  selectionTags,
-  (tags) => {
-    nodeReferenceWorkflow = tags.length ? selectedTarget.value : null
-  },
-  { deep: true, flush: 'sync' }
-)
+  replace: replaceSelectionTags,
+  hasSelectionModeAddition: hasNodeSelectionModeAddition,
+  disabledReason: nodeReferenceDisabledReason,
+  mentionableNodes,
+  pickMention: onMentionPick,
+  removeTag: onRemoveSelectionTag
+} = nodeReferences
 
 const workflowDetached = computed(() => selectedTarget.value === null)
 
@@ -1332,16 +1203,7 @@ const {
     activeTab: enqueueActiveTab,
     draft: targetWorkflowDraft,
     turnTab: (origin, workflowId) => turnTabForOrigin(origin, workflowId),
-    canvasSelection: (origin) => {
-      if (!canReferenceNodes.value) return []
-      const active = workflowStore.activeWorkflow
-      const matchesActive =
-        origin === undefined ||
-        (origin !== null &&
-          active !== null &&
-          (originWorkflow(origin)?.path ?? origin.tabPath) === active.path)
-      return matchesActive ? selectedNodes.value.map((node) => node.id) : []
-    },
+    canvasSelection: nodeReferences.canvasSelectionFor,
     hasTab: (origin) => originWorkflow(origin) !== undefined
   }
 })
@@ -2826,29 +2688,6 @@ function recordSendTelemetry(
   })
 }
 
-function resolveSendSelection(
-  nodes: SelectedNode[] | ((target: ComfyWorkflow | null) => SelectedNode[]),
-  capturedWorkflow: ComfyWorkflow | undefined,
-  stagedTarget?: ComfyWorkflow
-): {
-  selectionWorkflow: ComfyWorkflow | null | undefined
-  sentNodes: SelectedNode[]
-} | null {
-  const selectionWorkflow =
-    typeof nodes !== 'function' && nodes.length > 0 && stagedTarget
-      ? stagedTarget
-      : capturedWorkflow
-  const sentNodes =
-    typeof nodes === 'function' ? nodes(selectionWorkflow ?? null) : nodes
-  if (
-    stagedTarget !== undefined &&
-    sentNodes.length > 0 &&
-    selectedTarget.value?.instanceId !== stagedTarget.instanceId
-  )
-    return null
-  return { selectionWorkflow, sentNodes }
-}
-
 async function sendTurn(
   text: string,
   attachments: ComposerAttachment[],
@@ -2876,7 +2715,7 @@ async function sendTurn(
             tabPath: targetTabPath,
             tabInstanceId: targetTabInstanceId ?? undefined
           }
-    const selection = resolveSendSelection(
+    const selection = nodeReferences.resolveSendSelection(
       nodes,
       originWorkflow(turnOrigin),
       stagedTarget
@@ -2943,9 +2782,9 @@ const {
   workspaceId: () => workspaceStore.activeWorkspaceId ?? null,
   selection: {
     staged: selectionTags,
-    workflow: () => nodeReferenceWorkflow,
+    workflow: nodeReferences.capturedWorkflow,
     consume: consumeSelection,
-    replace: (nodes) => withoutPickTelemetry(() => replaceSelectionTags(nodes)),
+    replace: nodeReferences.restore,
     exit: canvasStore.stopNodePicking
   },
   send: (
@@ -3674,15 +3513,7 @@ const fileInput = ref<HTMLInputElement>()
 const assetDragActive = ref(false)
 let assetDragDepth = 0
 
-watch(
-  selectedTarget,
-  (target) => {
-    canvasStore.stopNodePicking()
-    composerStore.setNodeScope(target?.instanceId ?? null)
-    nodeReferenceWorkflow = null
-  },
-  { flush: 'sync' }
-)
+watch(selectedTarget, nodeReferences.retarget, { flush: 'sync' })
 
 watch(
   () => workflowStore.activeWorkflow,
@@ -3725,25 +3556,8 @@ watch(() => canvasStore.currentGraph, canvasStore.stopNodePicking, {
 })
 
 function onSelectNodes(): void {
-  if (!canReferenceNodes.value || canvasStore.isPickingNodes) return
-  const canvas = useApp().canvas
+  const canvas = nodeReferences.startPicking()
   if (!canvas) return
-
-  const merged = new Map<string, LGraphNode>(
-    [...canvas.selectedItems]
-      .filter(isLGraphNode)
-      .map((node) => [workflowStore.nodeToNodeLocatorId(node), node] as const)
-  )
-  const rootGraph = useApp().rootGraphOrUndefined
-  for (const tag of selectionTags.value) {
-    const key = selectedNodeKey(tag)
-    const node = rootGraph && getNodeByLocatorId(rootGraph, key)
-    if (node) merged.set(key, node)
-  }
-  if (merged.size) {
-    canvas.selectItems([...merged.values()])
-  }
-  canvasStore.startNodePicking()
   void nextTick(() => {
     if (canvasStore.isPickingNodes) canvas.canvas.focus()
   })
@@ -3847,28 +3661,6 @@ function onOpenAssets(): void {
   sidebarTabStore.activeSidebarTabId = 'assets'
 }
 
-function onMentionPick(node: SelectedNode): void {
-  if (!canReferenceNodes.value) return
-  const stagedBefore = selectionTags.value.length
-  withoutPickTelemetry(() => addSelectionTag(node))
-  if (selectionTags.value.length > stagedBefore)
-    useTelemetry()?.trackAgentNodeTagged({
-      source: 'mention_picker',
-      node_count: 1
-    })
-}
-
-function onRemoveSelectionTag(id: string): void {
-  const node = canvasStore.selectedItems
-    .filter(isLGraphNode)
-    .find((item) => selectedNodeKey(toSelectedNode(item)) === id)
-  removeSelectionTag(id)
-  if (node) {
-    canvasStore.canvas?.deselect(node)
-    canvasStore.canvas?.setDirty(true)
-  }
-}
-
 function onClosePanel(): void {
   canvasStore.stopNodePicking()
   useTelemetry()?.trackAgentCloseButtonClicked()
@@ -3945,10 +3737,20 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
     event.preventDefault()
-    void attachments.attachDroppedAsset(event.dataTransfer).then((attached) => {
-      if (attached)
-        useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
-    })
+    void attachments.attachDroppedAsset(event.dataTransfer).then(
+      (attached) => {
+        if (attached)
+          useTelemetry()?.trackAgentAttachButtonClicked({
+            method: 'drag_drop'
+          })
+      },
+      (error: unknown) => {
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'error_attaching_dropped_agent_asset'
+        })
+      }
+    )
     return
   }
   const files = Array.from(event.dataTransfer?.files ?? [])
