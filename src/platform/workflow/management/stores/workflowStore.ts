@@ -614,98 +614,73 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return duplicate
   }
 
-  const syncProjectWorkflows = async (
-    projectId: string,
-    generation: number
+  const allocateUniquePath = (
+    row: WorkflowResponse,
+    usedPaths: Set<string>
+  ): string => {
+    const basePath = projectWorkflowPath(row)
+    if (!usedPaths.has(basePath)) {
+      usedPaths.add(basePath)
+      return basePath
+    }
+    const { directory, filename, suffix } = getPathDetails(basePath)
+    let counter = 2
+    let candidate = `${directory}/${filename} (${counter}).${suffix}`
+    while (usedPaths.has(candidate)) {
+      counter++
+      candidate = `${directory}/${filename} (${counter}).${suffix}`
+    }
+    usedPaths.add(candidate)
+    return candidate
+  }
+
+  const moveWorkflowPathInStore = (workflow: ComfyWorkflow, path: string) => {
+    const oldPath = workflow.path
+    if (oldPath === path) return
+    if (toRaw(workflowLookup.value[oldPath]) === toRaw(workflow)) {
+      delete workflowLookup.value[oldPath]
+    }
+    workflow.updatePath(path)
+    workflowLookup.value[path] = workflow
+    const openIndex = openWorkflowPaths.value.indexOf(oldPath)
+    if (openIndex !== -1) {
+      openWorkflowPaths.value.splice(openIndex, 1, path)
+    }
+  }
+
+  const updateSyncedProjectWorkflow = (
+    existing: ComfyWorkflow,
+    row: WorkflowResponse,
+    path: string,
+    projectId: string
   ) => {
-    const rows = await projectWorkflowsApi.list()
-    if (generation !== syncGeneration || activeProjectId() !== projectId) return
+    const previousMeta = getProjectWorkflowMeta(existing.instanceId)
+    const isActiveWorkflow = activeWorkflow.value?.path === existing.path
+    moveWorkflowPathInStore(existing, path)
 
-    const existingByRemoteId = new Map<string, ComfyWorkflow>()
-    for (const workflow of Object.values(workflowLookup.value)) {
-      const meta = getProjectWorkflowMeta(workflow.instanceId)
-      if (meta && meta.projectId === projectId) {
-        existingByRemoteId.set(meta.id, workflow)
-      }
+    const versionChanged = previousMeta?.latestVersion !== row.latest_version
+    setProjectWorkflowMeta(existing.instanceId, {
+      id: row.id,
+      projectId: row.project_id ?? projectId,
+      latestVersion: row.latest_version
+    })
+
+    if (!isActiveWorkflow && existing.isModified) return
+
+    const modified = parseWorkflowTimestamp(row.updated_at)
+    const nextLastModified = Math.max(existing.lastModified, modified)
+    const isMetadataUnchanged =
+      !versionChanged && nextLastModified === existing.lastModified
+
+    if (!isMetadataUnchanged) {
+      existing.lastModified = nextLastModified
     }
-
-    const usedPaths = new Set<string>()
-    const keptInstanceIds = new Set<string>()
-
-    const allocatePath = (row: WorkflowResponse): string => {
-      const basePath = projectWorkflowPath(row)
-      if (!usedPaths.has(basePath)) {
-        usedPaths.add(basePath)
-        return basePath
-      }
-      const { directory, filename, suffix } = getPathDetails(basePath)
-      let counter = 2
-      let candidate = `${directory}/${filename} (${counter}).${suffix}`
-      while (usedPaths.has(candidate)) {
-        counter++
-        candidate = `${directory}/${filename} (${counter}).${suffix}`
-      }
-      usedPaths.add(candidate)
-      return candidate
+    if (!isActiveWorkflow && !isMetadataUnchanged) {
+      existing.unload()
     }
+  }
 
-    for (const row of rows) {
-      const path = allocatePath(row)
-      const modified = parseWorkflowTimestamp(row.updated_at)
-      const existing = existingByRemoteId.get(row.id)
-      const resolvedProjectId = row.project_id ?? projectId
-
-      if (existing) {
-        keptInstanceIds.add(existing.instanceId)
-        const previousMeta = getProjectWorkflowMeta(existing.instanceId)
-        const isActiveWorkflow = activeWorkflow.value?.path === existing.path
-        const oldPath = existing.path
-
-        if (oldPath !== path) {
-          if (toRaw(workflowLookup.value[oldPath]) === toRaw(existing)) {
-            delete workflowLookup.value[oldPath]
-          }
-          existing.updatePath(path)
-          workflowLookup.value[path] = existing
-          const openIndex = openWorkflowPaths.value.indexOf(oldPath)
-          if (openIndex !== -1) {
-            openWorkflowPaths.value.splice(openIndex, 1, path)
-          }
-        }
-
-        const versionChanged =
-          previousMeta?.latestVersion !== row.latest_version
-        setProjectWorkflowMeta(existing.instanceId, {
-          id: row.id,
-          projectId: resolvedProjectId,
-          latestVersion: row.latest_version
-        })
-
-        if (!isActiveWorkflow && existing.isModified) continue
-
-        const nextLastModified = Math.max(existing.lastModified, modified)
-        const isMetadataUnchanged =
-          !versionChanged && nextLastModified === existing.lastModified
-
-        if (!isMetadataUnchanged) {
-          existing.lastModified = nextLastModified
-        }
-
-        if (!isActiveWorkflow && !isMetadataUnchanged) {
-          existing.unload()
-        }
-      } else {
-        const workflow = new ComfyWorkflow({ path, modified, size: 0 })
-        setProjectWorkflowMeta(workflow.instanceId, {
-          id: row.id,
-          projectId: resolvedProjectId,
-          latestVersion: row.latest_version
-        })
-        workflowLookup.value[path] = workflow
-        keptInstanceIds.add(workflow.instanceId)
-      }
-    }
-
+  const pruneRemovedProjectWorkflows = (keptInstanceIds: Set<string>) => {
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
       if (workflow.isTemporary) continue
       if (keptInstanceIds.has(workflow.instanceId)) continue
@@ -719,6 +694,116 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
+  const indexProjectWorkflows = (projectId: string) => {
+    const existingByRemoteId = new Map<string, ComfyWorkflow>()
+    for (const workflow of Object.values(workflowLookup.value)) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (meta?.projectId === projectId) {
+        existingByRemoteId.set(meta.id, workflow)
+      }
+    }
+    return existingByRemoteId
+  }
+
+  const syncProjectWorkflows = async (
+    projectId: string,
+    generation: number
+  ) => {
+    const rows = await projectWorkflowsApi.list()
+    if (generation !== syncGeneration || activeProjectId() !== projectId) return
+
+    const existingByRemoteId = indexProjectWorkflows(projectId)
+    const usedPaths = new Set<string>()
+    const keptInstanceIds = new Set<string>()
+
+    for (const row of rows) {
+      const path = allocateUniquePath(row, usedPaths)
+      const existing = existingByRemoteId.get(row.id)
+      if (existing) {
+        keptInstanceIds.add(existing.instanceId)
+        updateSyncedProjectWorkflow(existing, row, path, projectId)
+        continue
+      }
+      const workflow = new ComfyWorkflow({
+        path,
+        modified: parseWorkflowTimestamp(row.updated_at),
+        size: 0
+      })
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: row.id,
+        projectId: row.project_id ?? projectId,
+        latestVersion: row.latest_version
+      })
+      workflowLookup.value[path] = workflow
+      keptInstanceIds.add(workflow.instanceId)
+    }
+
+    pruneRemovedProjectWorkflows(keptInstanceIds)
+  }
+
+  const syncUserDataWorkflows = async (dir: string, generation: number) => {
+    await syncEntities(
+      dir ? 'workflows/' + dir : 'workflows',
+      workflowLookup.value,
+      (file) =>
+        new ComfyWorkflow({
+          path: file.path,
+          modified: file.modified,
+          size: file.size
+        }),
+      (existingWorkflow, file) => {
+        const isActiveWorkflow =
+          activeWorkflow.value?.path === existingWorkflow.path
+
+        if (!isActiveWorkflow && existingWorkflow.isModified) return
+
+        const nextLastModified = Math.max(
+          existingWorkflow.lastModified,
+          file.modified
+        )
+
+        const isMetadataUnchanged =
+          nextLastModified === existingWorkflow.lastModified &&
+          file.size === existingWorkflow.size
+
+        if (!isMetadataUnchanged) {
+          existingWorkflow.lastModified = nextLastModified
+          existingWorkflow.size = file.size
+        }
+
+        if (!isActiveWorkflow && !isMetadataUnchanged) {
+          existingWorkflow.unload()
+        }
+      },
+      (workflow) => workflow.isTemporary,
+      (workflow, path) => {
+        if (isActive(workflow)) return false
+        openWorkflowPaths.value = openWorkflowPaths.value.filter(
+          (openPath) => openPath !== path
+        )
+        workflow.unload()
+        deleteProjectWorkflowMeta(workflow.instanceId)
+        return true
+      },
+      () => generation !== syncGeneration || activeProjectId() !== undefined
+    )
+  }
+
+  const handleSyncWorkflowsError = (error: unknown) => {
+    if (error instanceof UnauthorizedError || isAbortError(error)) return
+    if (
+      error instanceof WorkspaceApiError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      useErrorHandling().toastErrorHandler(error)
+      return
+    }
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'error_listing_workflows'
+    })
+  }
+
   const isSyncReady = ref(false)
   const isSyncLoading = ref(false)
   let syncGeneration = 0
@@ -728,78 +813,16 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const projectId = activeProjectId()
     isSyncLoading.value = true
     try {
-      if (projectId !== undefined) {
-        await syncProjectWorkflows(projectId, generation)
-      } else {
-        await syncEntities(
-          dir ? 'workflows/' + dir : 'workflows',
-          workflowLookup.value,
-          (file) =>
-            new ComfyWorkflow({
-              path: file.path,
-              modified: file.modified,
-              size: file.size
-            }),
-          (existingWorkflow, file) => {
-            const isActiveWorkflow =
-              activeWorkflow.value?.path === existingWorkflow.path
-
-            if (!isActiveWorkflow && existingWorkflow.isModified) return
-
-            const nextLastModified = Math.max(
-              existingWorkflow.lastModified,
-              file.modified
-            )
-
-            const isMetadataUnchanged =
-              nextLastModified === existingWorkflow.lastModified &&
-              file.size === existingWorkflow.size
-
-            if (!isMetadataUnchanged) {
-              existingWorkflow.lastModified = nextLastModified
-              existingWorkflow.size = file.size
-            }
-
-            if (isActiveWorkflow) {
-              return
-            }
-
-            if (isMetadataUnchanged) {
-              return
-            }
-
-            existingWorkflow.unload()
-          },
-          (workflow) => workflow.isTemporary,
-          (workflow, path) => {
-            if (isActive(workflow)) return false
-            openWorkflowPaths.value = openWorkflowPaths.value.filter(
-              (openPath) => openPath !== path
-            )
-            workflow.unload()
-            deleteProjectWorkflowMeta(workflow.instanceId)
-            return true
-          },
-          () => generation !== syncGeneration || activeProjectId() !== undefined
-        )
-      }
+      await (projectId !== undefined
+        ? syncProjectWorkflows(projectId, generation)
+        : syncUserDataWorkflows(dir, generation))
       if (generation === syncGeneration) {
         isSyncReady.value = true
       }
     } catch (error) {
-      if (generation !== syncGeneration) return
-      if (error instanceof UnauthorizedError || isAbortError(error)) return
-      if (
-        error instanceof WorkspaceApiError &&
-        (error.status === 403 || error.status === 404)
-      ) {
-        useErrorHandling().toastErrorHandler(error)
-        return
+      if (generation === syncGeneration) {
+        handleSyncWorkflowsError(error)
       }
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'error_listing_workflows'
-      })
     } finally {
       if (generation === syncGeneration) {
         isSyncLoading.value = false

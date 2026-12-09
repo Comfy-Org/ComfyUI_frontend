@@ -389,6 +389,31 @@ function requireActiveStateForSave(
   throw new Error('Cannot save a workflow before it is loaded')
 }
 
+async function loadStoredWorkflowContent(
+  workflow: ComfyWorkflow,
+  runtime: WorkflowRuntime,
+  force: boolean,
+  loadUserData: () => Promise<unknown>
+): Promise<void> {
+  if (workflow.isTemporary || (!force && workflow.content !== null)) {
+    await loadUserData()
+    return
+  }
+  workflow.isLoading = true
+  try {
+    const remote = await runtime.loadRemote?.(workflow)
+    if (!remote) {
+      await loadUserData()
+      return
+    }
+    workflow.content = remote.content
+    workflow.originalContent = remote.content
+    workflow.lastModified = remote.lastModified
+  } finally {
+    workflow.isLoading = false
+  }
+}
+
 export class ComfyWorkflow extends UserFile {
   [ownedGraph]: Raw<LGraph> | null = null
 
@@ -487,23 +512,9 @@ export class ComfyWorkflow extends UserFile {
           ? readUsableDraft(runtime, this)
           : null
 
-      if (!this.isTemporary && (force || this.content === null)) {
-        this.isLoading = true
-        try {
-          const remote = await runtime.loadRemote?.(this)
-          if (remote) {
-            this.content = remote.content
-            this.originalContent = remote.content
-            this.lastModified = remote.lastModified
-          } else {
-            await super.load({ force })
-          }
-        } finally {
-          this.isLoading = false
-        }
-      } else {
-        await super.load({ force })
-      }
+      await loadStoredWorkflowContent(this, runtime, force, () =>
+        super.load({ force })
+      )
 
       const initialState = parseStoredWorkflow(this)
       const previousTracker = this.changeTracker
