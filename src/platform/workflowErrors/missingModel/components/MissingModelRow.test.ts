@@ -102,6 +102,7 @@ vi.mock<unknown>(
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
+    copied: ref(false),
     copyToClipboard: mockCopyToClipboard
   })
 }))

@@ -201,7 +201,7 @@ describe('ComposerModelRunControl', () => {
 
       await user.click(trigger)
       const menu = await screen.findByRole('menu')
-      expect(menu).toHaveClass('bg-secondary', 'w-80')
+      expect(menu).toHaveClass('bg-background', 'w-80')
       expect(menu).toHaveAccessibleDescription(
         'Choose when the agent needs your consent'
       )
