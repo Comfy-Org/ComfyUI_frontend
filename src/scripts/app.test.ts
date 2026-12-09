@@ -7406,6 +7406,28 @@ describe('ComfyApp', () => {
       expect(submitted).not.toHaveBeenCalled()
     })
 
+    it('tells a pack about a refusal because the deployment moved to another release', async () => {
+      const queue = queueOnTheApp()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: {
+              type: 'RELEASE_CHANGED',
+              message: 'The deployment moved to another release.',
+              release_id: 'r-3'
+            }
+          },
+          409
+        )
+      )
+      const rejected = vi.fn()
+      queue.onRejected(rejected)
+
+      await app.queuePrompt(0)
+
+      expect(rejected).toHaveBeenCalledOnce()
+    })
+
     it('tells a pack about a refusal the backend answers without a prompt id', async () => {
       const queue = queueOnTheApp()
       vi.spyOn(api, 'queuePrompt').mockResolvedValue({

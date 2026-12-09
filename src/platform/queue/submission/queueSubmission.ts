@@ -430,6 +430,7 @@ export class QueueSubmission {
             }
             if (handledReleaseChange(error)) {
               queueResultOverride = false
+              useNodeApiHost().queue.promptRejected(queueingGraph.id)
               break
             }
             const ownerRefusal = servedOwnerBudgetRefusal(error)
