@@ -333,6 +333,19 @@ export class WorkflowHelper {
     })
   }
 
+  /**
+   * Resolves once the change tracker's debounced post-capture squash has run.
+   * An edit that lands inside that window is folded into the previous history
+   * entry, so call this between gestures that must stay separate undo steps.
+   */
+  async waitForHistorySettled(): Promise<void> {
+    await this.comfyPage.page.evaluate(async () => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      await workflow?.changeTracker.squashState()
+    })
+  }
+
   async getChangeCount(): Promise<number | undefined> {
     return this.comfyPage.page.evaluate(() => {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow

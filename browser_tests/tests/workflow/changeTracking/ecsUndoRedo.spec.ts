@@ -153,6 +153,7 @@ test.describe(
             await expect
               .poll(() => comfyPage.workflow.getUndoQueueSize())
               .toBe(1)
+            await comfyPage.workflow.waitForHistorySettled()
             return node.getBounding()
           })
 
@@ -172,6 +173,7 @@ test.describe(
             .poll(async () => (await node.getWidget(2)).getValue())
             .toBe(31)
           await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(2)
+          await comfyPage.workflow.waitForHistorySettled()
         })
 
         const initialNodeCount = await comfyPage.nodeOps.getGraphNodesCount()
