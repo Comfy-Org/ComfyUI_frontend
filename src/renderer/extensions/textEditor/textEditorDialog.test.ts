@@ -270,6 +270,34 @@ describe('showTextEditor', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('offers no suggestions when the caret only moves', async () => {
+    const user = userEvent.setup()
+    const source = ref('a portrait, studio')
+    useExtensionStore().registerExtension(widgetAugmentations)
+    renderDialogHost()
+    openEditor({
+      readText: () => source.value,
+      onEdit: (value) => (source.value = value),
+      augmentationTarget: {
+        nodeType: 'DevToolsNodeWithAugmentedTextarea',
+        widgetName: 'prompt'
+      }
+    })
+    const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
+
+    await user.pointer({
+      target: editor,
+      offset: source.value.length,
+      keys: '[MouseLeft]'
+    })
+    await user.keyboard('{Home}{End}')
+
+    expect(editor.selectionStart).toBe('a portrait, studio'.length)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(editor).toHaveValue('a portrait, studio\n')
+  })
+
   it.for([
     {
       nodeType: 'DevToolsNodeWithAugmentedTextarea',
