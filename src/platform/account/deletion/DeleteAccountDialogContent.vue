@@ -82,6 +82,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -92,6 +93,7 @@ import {
 } from '@/platform/account/deletion/accountDeletionApi'
 import type { AccountDeletionBlocker } from '@/platform/account/deletion/accountDeletionApi'
 import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -105,7 +107,8 @@ type DialogState =
 
 const BLOCKER_KEYS: Readonly<Record<string, string>> = {
   billing_active: 'auth.deleteAccount.blockers.billing_active',
-  team_workspace_owner: 'auth.deleteAccount.blockers.team_workspace_owner'
+  team_workspace_owner: 'auth.deleteAccount.blockers.team_workspace_owner',
+  managed_by_organization: 'auth.deleteAccount.blockers.managed_by_organization'
 }
 
 const { t } = useI18n()
@@ -114,6 +117,7 @@ const toast = useToast()
 const dialogStore = useDialogStore()
 const authStore = useAuthStore()
 const { askForFreshSignIn } = useFreshSignIn()
+const { needsFirebaseSignIn } = useCurrentUser()
 
 const state = ref<DialogState>({ kind: 'loading' })
 const typedEmail = ref('')
@@ -148,6 +152,11 @@ function onCancel() {
 
 async function onDelete() {
   if (!canSubmit.value) return
+  // A tab signed in by web session alone has no Firebase ID token to send.
+  if (needsFirebaseSignIn.value) {
+    await askForFreshSignIn()
+    return
+  }
   submitting.value = true
   emailRejected.value = false
   const outcome = await requestAccountDeletion(typedEmail.value.trim())
@@ -156,7 +165,16 @@ async function onDelete() {
   switch (outcome.status) {
     case 'requested': {
       dialogStore.closeDialog({ key: DELETE_ACCOUNT_DIALOG_KEY })
-      await authStore.logout()
+      // Ingest has already locked the account out, so the confirmation page
+      // opens even when this tab fails to sign out.
+      try {
+        await authStore.logout()
+      } catch (err) {
+        reportError(err, {
+          surface: 'auth',
+          errorType: 'account_deletion_sign_out_failed'
+        })
+      }
       window.location.assign(
         router.resolve({ name: 'cloud-account-deleted' }).href
       )

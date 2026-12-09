@@ -2,9 +2,11 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
@@ -15,6 +17,7 @@ import type {
   DeletionRequestOutcome,
   EligibilityRead
 } from '@/platform/account/deletion/accountDeletionApi'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -33,6 +36,8 @@ vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
   })
 }))
 
+vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/account/deletion/accountDeletionApi'), () => ({
   readAccountDeletionEligibility: vi.fn(),
   requestAccountDeletion: vi.fn()
@@ -198,6 +203,45 @@ describe('DeleteAccountDialogContent', () => {
       await screen.findByText('Delete the team workspaces you own.')
     ).toBeInTheDocument()
     expect(useAuthStore().logout).not.toHaveBeenCalled()
+  })
+
+  it('asks a session-only tab to sign in before it sends anything', async () => {
+    Object.assign(useCurrentUser(), {
+      needsFirebaseSignIn: computed(() => true)
+    })
+    const user = await renderDialog(eligibility(true))
+
+    await typeEmailAndDelete(user, { status: 'requested' })
+
+    expect(askForFreshSignIn).toHaveBeenCalledOnce()
+    expect(requestAccountDeletion).not.toHaveBeenCalled()
+  })
+
+  it('opens the confirmation page and reports it when sign-out fails', async () => {
+    vi.spyOn(useAuthStore(), 'logout').mockRejectedValue(new Error('storage'))
+    const user = await renderDialog(eligibility(true))
+
+    await typeEmailAndDelete(user, { status: 'requested' })
+
+    await vi.waitFor(() =>
+      expect(location.assign).toHaveBeenCalledWith(
+        '/route/cloud-account-deleted'
+      )
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'account_deletion_sign_out_failed' })
+    )
+  })
+
+  it('tells a directory-managed user to ask their company admin', async () => {
+    await renderDialog(eligibility(false, ['managed_by_organization']))
+
+    expect(
+      await screen.findByText(
+        "Your company manages this account through single sign-on. Ask your company's admin to remove you from its directory."
+      )
+    ).toBeInTheDocument()
   })
 
   it('says so when ingest rejects the email', async () => {

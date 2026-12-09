@@ -1,28 +1,19 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { AxiosError } from 'axios'
+import type { AxiosResponse } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MockInstance } from 'vitest'
 
-const { mockAxiosInstance } = vi.hoisted(() => ({
-  mockAxiosInstance: {
-    get: vi.fn(),
-    post: vi.fn(),
-    interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } }
-  }
-}))
-
-vi.mock<unknown>(import('axios'), () => ({
-  default: {
-    create: vi.fn(() => mockAxiosInstance),
-    isAxiosError: (err: unknown) =>
-      err !== null &&
-      typeof err === 'object' &&
-      (err as Record<string, unknown>).isAxiosError === true
-  }
-}))
-
+vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
   ingestApiUrl: (path: string) => `/api${path}`
 }))
 
-import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
+import {
+  ingestApiClient,
+  setIngestApiAuth
+} from '@/platform/remote/ingest/ingestApi'
 import type { IngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 
 import {
@@ -40,14 +31,25 @@ const auth = {
 }
 
 function rejection(status: number, data: unknown) {
-  return {
-    isAxiosError: true,
-    message: `Request failed with status code ${status}`,
-    response: { status, headers: {}, data }
-  }
+  return new AxiosError(
+    `Request failed with status code ${status}`,
+    AxiosError.ERR_BAD_RESPONSE,
+    undefined,
+    undefined,
+    fromPartial<AxiosResponse>({ status, headers: {}, data })
+  )
 }
 
+function ok(data: unknown) {
+  return fromPartial<AxiosResponse>({ status: 200, data })
+}
+
+let get: MockInstance<typeof ingestApiClient.get>
+let post: MockInstance<typeof ingestApiClient.post>
+
 beforeEach(() => {
+  get = vi.spyOn(ingestApiClient, 'get')
+  post = vi.spyOn(ingestApiClient, 'post')
   setIngestApiAuth(auth)
   auth.getWorkspaceAuthHeader.mockResolvedValue(WORKSPACE_HEADER)
   auth.getFirebaseAuthHeader.mockResolvedValue(FIREBASE_HEADER)
@@ -55,20 +57,20 @@ beforeEach(() => {
 
 describe('readAccountDeletionEligibility', () => {
   it('passes the blockers through as ingest sent them', async () => {
-    mockAxiosInstance.get.mockResolvedValue({
-      data: {
+    get.mockResolvedValue(
+      ok({
         can_delete_account: false,
         blockers: ['billing_active', 'team_workspace_owner'],
         denied_reasons: { can_delete_account: 'billing_active' }
-      }
-    })
+      })
+    )
 
     expect(await readAccountDeletionEligibility()).toEqual({
       ok: true,
       canDelete: false,
       blockers: ['billing_active', 'team_workspace_owner']
     })
-    expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/user/deletion', {
+    expect(get).toHaveBeenCalledWith('/api/user/deletion', {
       headers: WORKSPACE_HEADER
     })
   })
@@ -76,28 +78,32 @@ describe('readAccountDeletionEligibility', () => {
   it.for([
     [
       'a failed request',
-      () => mockAxiosInstance.get.mockRejectedValue(rejection(500, {}))
+      'account_deletion_eligibility_failed',
+      () => get.mockRejectedValue(rejection(500, {}))
     ],
     [
       'a malformed body',
-      () => mockAxiosInstance.get.mockResolvedValue({ data: { blockers: 'x' } })
+      'account_deletion_eligibility_malformed',
+      () => get.mockResolvedValue(ok({ blockers: 'x' }))
     ]
-  ] as const)('reports %s as unavailable', async ([, arrange]) => {
+  ] as const)('reports %s as unavailable', async ([, errorType, arrange]) => {
     arrange()
     expect(await readAccountDeletionEligibility()).toEqual({ ok: false })
+    expect(reportError).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType })
+    )
   })
 })
 
 describe('requestAccountDeletion', () => {
   it('sends the Firebase ID token and the typed email', async () => {
-    mockAxiosInstance.post.mockResolvedValue({
-      data: { deletion_requested: true }
-    })
+    post.mockResolvedValue(ok({ deletion_requested: true }))
 
     expect(await requestAccountDeletion('me@example.com')).toEqual({
       status: 'requested'
     })
-    expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+    expect(post).toHaveBeenCalledWith(
       '/api/user/deletion',
       { confirm_email: 'me@example.com' },
       { headers: FIREBASE_HEADER, __skipUnifiedRemint: true }
@@ -137,8 +143,32 @@ describe('requestAccountDeletion', () => {
   ] as const)(
     'maps a %i %o to its outcome',
     async ([status, body, outcome]) => {
-      mockAxiosInstance.post.mockRejectedValue(rejection(status, body))
+      post.mockRejectedValue(rejection(status, body))
       expect(await requestAccountDeletion('me@example.com')).toEqual(outcome)
     }
   )
+
+  it('reports a failure it cannot explain to the user', async () => {
+    post.mockRejectedValue(rejection(500, { code: 'X', message: 'boom' }))
+
+    await requestAccountDeletion('me@example.com')
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(AxiosError),
+      expect.objectContaining({
+        errorType: 'account_deletion_request_failed',
+        context: { status: 500, code: 'X' }
+      })
+    )
+  })
+
+  it('leaves the refusals the dialog explains out of telemetry', async () => {
+    post.mockRejectedValue(
+      rejection(400, { code: 'EMAIL_MISMATCH', message: 'x' })
+    )
+
+    await requestAccountDeletion('me@example.com')
+
+    expect(reportError).not.toHaveBeenCalled()
+  })
 })

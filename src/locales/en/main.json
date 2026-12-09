@@ -3167,6 +3167,7 @@
       "blockers": {
         "billing_active": "Cancel your paid plan and wait for it to end. If a payment is pending or failed, settle it first.",
         "team_workspace_owner": "Delete the team workspaces you own.",
+        "managed_by_organization": "Your company manages this account through single sign-on. Ask your company's admin to remove you from its directory.",
         "unknown": "Contact support{'@'}comfy.org to finish deleting your account."
       },
       "loadFailed": "We couldn't check whether your account can be deleted. Try again later.",

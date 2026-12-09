@@ -1,5 +1,7 @@
 import axios from 'axios'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
 import {
   ingestApiClient,
@@ -56,7 +58,13 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
       ingestApiUrl('/user/deletion'),
       await requestAuth()
     )
-    if (!isFactsBody(response.data)) return { ok: false }
+    if (!isFactsBody(response.data)) {
+      reportError(new Error('Malformed account deletion eligibility'), {
+        surface: 'auth',
+        errorType: 'account_deletion_eligibility_malformed'
+      })
+      return { ok: false }
+    }
     return {
       ok: true,
       canDelete: receiveServerFact(
@@ -65,7 +73,11 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
       ),
       blockers: response.data.blockers
     }
-  } catch {
+  } catch (err) {
+    reportError(err, {
+      surface: 'auth',
+      errorType: 'account_deletion_eligibility_failed'
+    })
     return { ok: false }
   }
 }
@@ -88,6 +100,10 @@ export async function requestAccountDeletion(
     return { status: 'requested' }
   } catch (err) {
     if (!axios.isAxiosError(err)) {
+      reportError(err, {
+        surface: 'auth',
+        errorType: 'account_deletion_request_failed'
+      })
       return { status: 'failed', message: String(err) }
     }
     const data: unknown = err.response?.data
@@ -99,6 +115,11 @@ export async function requestAccountDeletion(
     if (code === ACCOUNT_DELETION_BLOCKED && isFactsBody(data)) {
       return { status: 'blocked', blockers: data.blockers }
     }
+    reportError(err, {
+      surface: 'auth',
+      errorType: 'account_deletion_request_failed',
+      context: { status: err.response?.status, code }
+    })
     return { status: 'failed', message }
   }
 }
