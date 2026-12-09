@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { assetPath } from '@e2e/fixtures/utils/paths'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { boxAspectRatio } from '@e2e/fixtures/utils/locatorBox'
 import {
@@ -774,6 +775,12 @@ test.describe(
     test('Keeps a two-image batch through an unrun filter', async ({
       comfyPage
     }) => {
+      await comfyPage.page.route(
+        (url) =>
+          url.pathname.endsWith('/view') &&
+          url.searchParams.get('filename') === 'image64x64.webp',
+        (route) => route.fulfill({ path: assetPath('image64x64.webp') })
+      )
       await comfyPage.workflow.loadWorkflow(
         'widgets/image_compare_through_filters'
       )
