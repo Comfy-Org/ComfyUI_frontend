@@ -584,6 +584,7 @@ export class ComfyWorkflow extends UserFile {
     const savedState: ComfyWorkflowJSON = JSON.parse(content)
     const runtime = workflowRuntime()
     const draftScope = runtime.getDraftScope()
+    const preSaveDraftKey = runtime.getDraftKey(this)
     this.content = content
     const remote = await runtime.saveRemote?.(this, savedState, content)
     const savedFile = remote
@@ -600,7 +601,11 @@ export class ComfyWorkflow extends UserFile {
     tracker.initialState = savedState
     this.isModified = !runtime.graphEqual(savedState, tracker.activeState)
     if (draftScope === runtime.getDraftScope()) {
-      if (!this.isModified) runtime.removeDraft(runtime.getDraftKey(this))
+      const postSaveDraftKey = runtime.getDraftKey(this)
+      if (preSaveDraftKey !== postSaveDraftKey) {
+        runtime.removeDraft(preSaveDraftKey)
+      }
+      if (!this.isModified) runtime.removeDraft(postSaveDraftKey)
       else if (runtime.isDraftPersistenceEnabled())
         runtime.saveDraft(this, tracker.activeState)
     }

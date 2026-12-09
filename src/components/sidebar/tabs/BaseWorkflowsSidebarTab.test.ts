@@ -8,6 +8,7 @@ import { createI18n } from 'vue-i18n'
 import BaseWorkflowsSidebarTab from '@/components/sidebar/tabs/BaseWorkflowsSidebarTab.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
@@ -341,7 +342,43 @@ describe('BaseWorkflowsSidebarTab', () => {
     })
 
     afterEach(() => {
+      clearProjectWorkflowMeta()
       distribution.isCloud = false
+    })
+
+    it('opens the copy dialog with sourceWorkflow id when copying a project workflow', async () => {
+      const workflow = fromPartial<ComfyWorkflow>({
+        path: 'workflows/source.json',
+        key: 'source.json',
+        filename: 'source',
+        instanceId: 'inst-proj',
+        isModified: false,
+        isPersisted: true,
+        isTemporary: false,
+        suffix: 'json',
+        directory: 'workflows'
+      })
+      setProjectWorkflowMeta('inst-proj', {
+        id: 'wf-studio-source',
+        projectId: 'proj-studio',
+        latestVersion: 5
+      })
+      const item = (await menuFor(workflow)).find(
+        ({ label }) => label === 'projects.copy.menuItem'
+      )
+      assert.exists(item)
+      await item.command?.({ originalEvent: new Event('click'), item })
+
+      expect(useDialogStore().showDialog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: 'copy-to-project',
+          props: {
+            workflowName: 'source',
+            mirrorName: 'source',
+            sourceWorkflow: { id: 'wf-studio-source', latestVersion: 5 }
+          }
+        })
+      )
     })
 
     it('opens the copy dialog for a saved workflow on Cloud', async () => {
@@ -380,6 +417,7 @@ describe('BaseWorkflowsSidebarTab', () => {
   describe('open workflow error handling', () => {
     afterEach(() => {
       clearProjectWorkflowMeta()
+      setSelectedProjectId(undefined)
     })
 
     it('lets openWorkflow errors propagate for non-project workflows', async () => {
@@ -460,6 +498,35 @@ describe('BaseWorkflowsSidebarTab', () => {
       assert.exists(leafNode)
       await leafNode.handleClick?.(new MouseEvent('click'))
       expect(useToast().toasts).toHaveLength(0)
+    })
+
+    it('passes a project-matching isCurrent guard when opening a project workflow', async () => {
+      setSelectedProjectId('proj-studio')
+      const workflow = createMockWorkflow('workflows/guarded.json', 'inst-g')
+      setProjectWorkflowMeta('inst-g', {
+        id: 'wf-g',
+        projectId: 'proj-studio',
+        latestVersion: 1
+      })
+      Object.assign(useWorkflowStore(), { workflows: [workflow] })
+      vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
+
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'guarded')
+      await nextTick()
+
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      await leafNode.handleClick?.(new MouseEvent('click'))
+
+      const openOptions = vi.mocked(useWorkflowService().openWorkflow).mock
+        .calls[0]?.[1]
+      assert.exists(openOptions?.isCurrent)
+      expect(openOptions.isCurrent()).toBe(true)
+      setSelectedProjectId('proj-brand')
+      expect(openOptions.isCurrent()).toBe(false)
     })
   })
 })

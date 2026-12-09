@@ -15,8 +15,10 @@ import {
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
@@ -29,6 +31,7 @@ import {
 } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
+import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
@@ -607,7 +610,219 @@ describe('project workflows panel integration', () => {
     expect(loadedBrand.isModified).toBe(false)
     expect(loadedBrand.activeState.extra).toEqual({ savedIn: 'brand' })
 
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
+      id: 'ver-brand-3',
+      version: 3,
+      latest_version: 3,
+      created_at: '2026-01-02T00:00:00Z',
+      created_by: 'u-alice'
+    })
+    await store.saveWorkflow(brandA)
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith(
+      'wf-brand-a',
+      expect.objectContaining({
+        base_version: 2,
+        workflow_json: expect.objectContaining({
+          extra: { savedIn: 'brand' }
+        })
+      })
+    )
+
     const localWorkflow = store.createNewTemporary('legacy.json', defaultGraph)
     expect(projectWorkflowDraftKey(localWorkflow)).toBe('workflows/legacy.json')
+  })
+
+  it('keeps an open project workflow separate from a same-named default userdata file on switch back', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-studio-foo', 'foo', { project_id: 'proj-studio' })
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const studioFoo = store.getWorkflowByPath('workflows/foo.json')
+    assert.exists(studioFoo)
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-studio-foo', 'foo', { project_id: 'proj-studio' })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    store.activeWorkflow = await studioFoo.load()
+
+    useProjectsStore().select(listProjectsByRole.owner.projects[0].id)
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
+      { path: 'foo.json', modified: 2000, size: 50 }
+    ])
+    await store.syncWorkflows()
+
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/foo.json'
+    ])
+    expect(store.getWorkflowByPath('workflows/foo.json')).not.toBe(studioFoo)
+    expect(store.activeWorkflow).toBe(studioFoo)
+  })
+
+  it('preserves modified background default-project tabs when switching to an empty project', async () => {
+    await enableProjectsAndSelect()
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
+      { path: 'edited.json', modified: 1000, size: 42 },
+      { path: 'other.json', modified: 1000, size: 42 }
+    ])
+    vi.mocked(api.getUserData)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(defaultGraph), { status: 200 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(defaultGraph), { status: 200 })
+      )
+
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const edited = store.getWorkflowByPath('workflows/edited.json')
+    const other = store.getWorkflowByPath('workflows/other.json')
+    assert.exists(edited)
+    assert.exists(other)
+
+    const loadedEdited = await edited.load()
+    loadedEdited.isModified = true
+    store.openWorkflowsInBackground({
+      right: [edited.path, other.path]
+    })
+    store.activeWorkflow = await other.load()
+
+    useProjectsStore().select('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([])
+    await store.syncWorkflows()
+
+    expect(store.getWorkflowByPath('workflows/edited.json')).toBe(edited)
+    expect(edited.isModified).toBe(true)
+    expect(edited.changeTracker).not.toBeNull()
+    expect(store.openWorkflows).toContain(edited)
+  })
+
+  it('duplicates a modified project workflow from activeState instead of forking', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'dirty-flow', { latest_version: 2 })
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/dirty-flow.json')
+    assert.exists(workflow)
+
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-1', 'dirty-flow', { latest_version: 2 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    const loaded = await workflow.load()
+    loaded.changeTracker.activeState = {
+      ...structuredClone(defaultGraph),
+      extra: { unsavedEdit: true }
+    }
+    loaded.isModified = true
+
+    const loadGraphData = vi
+      .spyOn(app, 'loadGraphData')
+      .mockResolvedValueOnce(true)
+    await useWorkflowService().duplicateWorkflow(workflow, {
+      initiator: 'user'
+    })
+
+    expect(projectWorkflowsApi.fork).not.toHaveBeenCalled()
+    expect(loadGraphData).toHaveBeenCalledWith(
+      expect.objectContaining({ extra: { unsavedEdit: true } }),
+      true,
+      true,
+      expect.objectContaining({ isTemporary: true }),
+      { initiator: 'user' }
+    )
+  })
+
+  it('keeps the save base_version pinned to the loaded version across refresh and surfaces 409 conflict', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'conflict-flow', { latest_version: 2 })
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/conflict-flow.json')
+    assert.exists(workflow)
+
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-1', 'conflict-flow', { latest_version: 2 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    store.activeWorkflow = await workflow.load()
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'conflict-flow', {
+        latest_version: 3,
+        updated_at: '2026-01-03T00:00:00Z'
+      })
+    ])
+    await store.syncWorkflows()
+
+    const conflict = formatProjectWorkflowError(
+      new WorkspaceApiError('Version conflict', 409, 'version_conflict')
+    )
+    vi.mocked(projectWorkflowsApi.saveVersion).mockRejectedValueOnce(conflict)
+
+    const { wrapWithErrorHandlingAsync } = useErrorHandling()
+    await wrapWithErrorHandlingAsync(() => store.saveWorkflow(workflow))()
+
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith('wf-1', {
+      base_version: 2,
+      workflow_json: expect.any(Object)
+    })
+    expect(useToast().toasts.at(-1)).toEqual(
+      expect.objectContaining({
+        description: 'Version conflict (version_conflict)'
+      })
+    )
+  })
+
+  it('removes the pre-save temporary draft key after first project save and skips recovery checkpoint for modified project workflows', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+
+    const temp = store.createNewTemporary('first-save.json', defaultGraph)
+    await temp.load()
+    draftStore.saveDraft(
+      temp.path,
+      JSON.stringify(defaultGraph),
+      { name: temp.key, isTemporary: true },
+      { minUpdatedAt: Date.now() + 10_000 }
+    )
+    expect(draftStore.getDraft('workflows/first-save.json')).not.toBeNull()
+
+    vi.mocked(projectWorkflowsApi.create).mockResolvedValueOnce(
+      row('wf-first', 'first-save', { latest_version: 1 })
+    )
+    await store.saveWorkflow(temp)
+
+    expect(draftStore.getDraft('workflows/first-save.json')).toBeNull()
+
+    const loaded = await temp.load()
+    loaded.isModified = true
+    store.activeWorkflow = loaded
+    expect(checkpointWorkflowRecovery()).toBe(false)
   })
 })

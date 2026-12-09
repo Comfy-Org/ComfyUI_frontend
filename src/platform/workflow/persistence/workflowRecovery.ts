@@ -6,7 +6,10 @@ import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
-import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import {
+  getProjectWorkflowMeta,
+  projectWorkflowDraftKey
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useApp } from '@/scripts/appInstance'
 
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
@@ -38,6 +41,14 @@ export function checkpointWorkflowRecovery(): boolean {
   const tabState = useWorkflowTabState()
 
   try {
+    if (
+      workflowStore.modifiedWorkflows.some((workflow) =>
+        Boolean(getProjectWorkflowMeta(workflow.instanceId))
+      )
+    ) {
+      return false
+    }
+
     const snapshots = workflowStore.modifiedWorkflows.map((workflow) => {
       const graph =
         workflow.path === active.path && !active.changeTracker.hasPreview

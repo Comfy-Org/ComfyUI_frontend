@@ -66,14 +66,16 @@ import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjec
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
+import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const SEARCH_FROM = 7
 
-const { workflowName, mirrorName } = defineProps<{
+const { workflowName, mirrorName, sourceWorkflow } = defineProps<{
   workflowName: string
   mirrorName: string
+  sourceWorkflow?: { id: string; latestVersion: number }
 }>()
 
 const { t } = useI18n()
@@ -114,12 +116,20 @@ async function copy() {
   if (!target || copying.value) return
   copying.value = true
   try {
-    const source = await workflowCopyApi.findMirror(mirrorName)
-    if (!source) {
-      toast.error(t('projects.copy.notSynced'))
-      return
+    if (sourceWorkflow) {
+      await projectWorkflowsApi.fork(
+        sourceWorkflow.id,
+        { source_version: sourceWorkflow.latestVersion },
+        target.id
+      )
+    } else {
+      const source = await workflowCopyApi.findMirror(mirrorName)
+      if (!source) {
+        toast.error(t('projects.copy.notSynced'))
+        return
+      }
+      await workflowCopyApi.fork(source, target.id)
     }
-    await workflowCopyApi.fork(source, target.id)
     toast.success(t('projects.copy.copied', { project: target.name }), {
       description: t('projects.copy.copiedDescription', {
         name: workflowName,

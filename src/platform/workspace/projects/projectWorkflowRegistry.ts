@@ -5,6 +5,7 @@ export interface ProjectWorkflowMeta {
   id: string
   projectId: string
   latestVersion: number
+  loadedVersion?: number
 }
 
 const WORKFLOWS_BASE_PATH = 'workflows/'

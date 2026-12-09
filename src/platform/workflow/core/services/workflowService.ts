@@ -1520,10 +1520,12 @@ export const useWorkflowService = () => {
     const dirPrefix = workflow.key.includes('/')
       ? workflow.key.slice(0, workflow.key.lastIndexOf('/') + 1)
       : ''
-    const forked = await workflowStore.forkProjectWorkflow(
-      workflow,
-      `${dirPrefix}${filename}`
-    )
+    const forked = !workflow.isModified
+      ? await workflowStore.forkProjectWorkflow(
+          workflow,
+          `${dirPrefix}${filename}`
+        )
+      : null
     if (forked) {
       await openWorkflow(forked, options)
       return

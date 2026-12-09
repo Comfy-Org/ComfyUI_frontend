@@ -5,6 +5,7 @@ import type {
   WorkflowResponse,
   WorkflowVersionContentResponse
 } from '@comfyorg/ingest-types'
+import type { Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import {
@@ -73,6 +74,33 @@ const STUDIO_WORKFLOW_CONTENT: WorkflowVersionContentResponse = {
   }
 }
 
+function handleStudioWorkflowRequest(
+  route: Route,
+  method: string,
+  pathname: string
+) {
+  if (method === 'GET' && pathname.endsWith('/api/workflows/wf-studio-1')) {
+    return route.fulfill(jsonRoute(STUDIO_WORKFLOW))
+  }
+  if (
+    method === 'GET' &&
+    pathname.endsWith('/api/workflows/wf-studio-1/content')
+  ) {
+    return route.fulfill(jsonRoute(STUDIO_WORKFLOW_CONTENT))
+  }
+  if (method === 'DELETE' && pathname.endsWith('/api/workflows/wf-studio-1')) {
+    return route.fulfill({
+      status: 403,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        code: 'permission_denied',
+        message: 'Viewer cannot delete workflows'
+      })
+    })
+  }
+  return route.fulfill({ status: 404, body: '' })
+}
+
 test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ page }) => {
     await new CloudWorkspaceMockHelper(page).setup()
@@ -131,35 +159,7 @@ test.describe('Cloud project workflows panel', { tag: '@cloud' }, () => {
         return route.fulfill(jsonRoute(body))
       }
 
-      if (
-        req.method() === 'GET' &&
-        url.pathname.endsWith('/api/workflows/wf-studio-1')
-      ) {
-        return route.fulfill(jsonRoute(STUDIO_WORKFLOW))
-      }
-
-      if (
-        req.method() === 'GET' &&
-        url.pathname.endsWith('/api/workflows/wf-studio-1/content')
-      ) {
-        return route.fulfill(jsonRoute(STUDIO_WORKFLOW_CONTENT))
-      }
-
-      if (
-        req.method() === 'DELETE' &&
-        url.pathname.endsWith('/api/workflows/wf-studio-1')
-      ) {
-        return route.fulfill({
-          status: 403,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            code: 'permission_denied',
-            message: 'Viewer cannot delete workflows'
-          })
-        })
-      }
-
-      return route.fulfill({ status: 404, body: '' })
+      return handleStudioWorkflowRequest(route, req.method(), url.pathname)
     })
 
     await page.goto(APP_URL)

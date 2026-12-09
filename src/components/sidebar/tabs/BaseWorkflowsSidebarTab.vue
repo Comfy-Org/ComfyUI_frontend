@@ -182,6 +182,7 @@ import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
@@ -335,13 +336,20 @@ function copyToProjectItem(workflow: ComfyWorkflow): MenuItem | undefined {
   if (!isCloud || !projectsStore.available) return undefined
   if (workflow.isTemporary || !workflow.isPersisted || workflow.isModified)
     return undefined
+  const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
   const mirrorName = mirrorNameOf(workflow.key)
-  if (!mirrorName) return undefined
+  if (!projectMeta && !mirrorName) return undefined
   const workflowName = workflow.filename
   return {
     label: t('projects.copy.menuItem'),
     icon: 'icon-[lucide--folder-input]',
-    command: () => showCopyToProjectDialog(workflowName, mirrorName)
+    command: () =>
+      projectMeta
+        ? showCopyToProjectDialog(workflowName, mirrorName ?? workflowName, {
+            id: projectMeta.id,
+            latestVersion: projectMeta.latestVersion
+          })
+        : showCopyToProjectDialog(workflowName, mirrorName!)
   }
 }
 
@@ -378,9 +386,13 @@ const renderTreeNode = (
     e: MouseEvent
   ) {
     if (this.leaf && workflow) {
-      if (getProjectWorkflowMeta(workflow.instanceId)) {
+      const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
+      if (projectMeta) {
         try {
-          await workflowService.openWorkflow(workflow, { initiator: 'user' })
+          await workflowService.openWorkflow(workflow, {
+            initiator: 'user',
+            isCurrent: () => currentProjectId() === projectMeta.projectId
+          })
         } catch (error) {
           if (!isAbortError(error)) {
             toastErrorHandler(formatProjectWorkflowError(error))

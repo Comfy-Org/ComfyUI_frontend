@@ -177,7 +177,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       )
       setProjectWorkflowMeta(workflow.instanceId, {
         ...meta,
-        latestVersion: Math.max(details.latest_version, versionContent.version)
+        latestVersion: Math.max(details.latest_version, versionContent.version),
+        loadedVersion: versionContent.version
       })
       return {
         content: JSON.stringify(versionContent.workflow_json),
@@ -188,12 +189,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (meta) {
         const saved = await projectWorkflowsApi.saveVersion(meta.id, {
-          base_version: meta.latestVersion,
+          base_version: meta.loadedVersion ?? meta.latestVersion,
           workflow_json: state
         })
         setProjectWorkflowMeta(workflow.instanceId, {
           ...meta,
-          latestVersion: saved.latest_version
+          latestVersion: saved.latest_version,
+          loadedVersion: saved.latest_version
         })
         return {
           lastModified: parseWorkflowTimestamp(saved.created_at),
@@ -213,7 +215,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setProjectWorkflowMeta(workflow.instanceId, {
         id: created.id,
         projectId: created.project_id ?? projectId,
-        latestVersion: created.latest_version
+        latestVersion: created.latest_version,
+        loadedVersion: created.latest_version
       })
       return {
         lastModified: parseWorkflowTimestamp(created.updated_at),
@@ -523,6 +526,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       delete workflowLookup.value[workflow.path]
       workflow.releaseGraph()
     } else {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (meta?.loadedVersion !== undefined) {
+        setProjectWorkflowMeta(workflow.instanceId, {
+          ...meta,
+          loadedVersion: undefined
+        })
+      }
       workflow.isModified = false
       workflow.unload()
     }
@@ -653,43 +663,64 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
+  const refreshSyncedProjectMetadata = (
+    existing: ComfyWorkflow,
+    row: WorkflowResponse,
+    projectId: string
+  ): boolean => {
+    const previousMeta = getProjectWorkflowMeta(existing.instanceId)
+    const versionChanged = previousMeta?.latestVersion !== row.latest_version
+    setProjectWorkflowMeta(existing.instanceId, {
+      id: row.id,
+      projectId: row.project_id ?? projectId,
+      latestVersion: row.latest_version,
+      loadedVersion: previousMeta?.loadedVersion
+    })
+    return versionChanged
+  }
+
   const updateSyncedProjectWorkflow = (
     existing: ComfyWorkflow,
     row: WorkflowResponse,
     path: string,
     projectId: string
   ) => {
-    const previousMeta = getProjectWorkflowMeta(existing.instanceId)
     const isActiveWorkflow = activeWorkflow.value?.path === existing.path
     moveWorkflowPathInStore(existing, path)
 
-    const versionChanged = previousMeta?.latestVersion !== row.latest_version
-    setProjectWorkflowMeta(existing.instanceId, {
-      id: row.id,
-      projectId: row.project_id ?? projectId,
-      latestVersion: row.latest_version
-    })
-
+    const versionChanged = refreshSyncedProjectMetadata(
+      existing,
+      row,
+      projectId
+    )
     if (!isActiveWorkflow && existing.isModified) return
 
-    const modified = parseWorkflowTimestamp(row.updated_at)
-    const nextLastModified = Math.max(existing.lastModified, modified)
+    const nextLastModified = Math.max(
+      existing.lastModified,
+      parseWorkflowTimestamp(row.updated_at)
+    )
     const isMetadataUnchanged =
       !versionChanged && nextLastModified === existing.lastModified
+    if (isMetadataUnchanged) return
 
-    if (!isMetadataUnchanged) {
-      existing.lastModified = nextLastModified
+    existing.lastModified = nextLastModified
+    if (isActiveWorkflow) return
+
+    const meta = getProjectWorkflowMeta(existing.instanceId)
+    if (meta) {
+      setProjectWorkflowMeta(existing.instanceId, {
+        ...meta,
+        loadedVersion: undefined
+      })
     }
-    if (!isActiveWorkflow && !isMetadataUnchanged) {
-      existing.unload()
-    }
+    existing.unload()
   }
 
   const pruneRemovedProjectWorkflows = (keptInstanceIds: Set<string>) => {
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
       if (workflow.isTemporary) continue
       if (keptInstanceIds.has(workflow.instanceId)) continue
-      if (isActive(workflow)) continue
+      if (isActive(workflow) || workflow.isModified) continue
       openWorkflowPaths.value = openWorkflowPaths.value.filter(
         (openPath) => openPath !== path
       )
@@ -722,7 +753,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (meta?.projectId === projectId) continue
-      if (workflow.isTemporary || isActive(workflow)) {
+      if (workflow.isTemporary || isActive(workflow) || workflow.isModified) {
         usedPaths.add(path)
       }
     }
@@ -753,58 +784,108 @@ export const useWorkflowStore = defineStore('workflow', () => {
     pruneRemovedProjectWorkflows(keptInstanceIds)
   }
 
+  const stashProjectWorkflowsForUserDataSync = (): ComfyWorkflow[] => {
+    const kept: ComfyWorkflow[] = []
+    for (const [path, workflow] of Object.entries(workflowLookup.value)) {
+      if (!getProjectWorkflowMeta(workflow.instanceId)) continue
+      delete workflowLookup.value[path]
+      if (isActive(workflow) || workflow.isModified) {
+        kept.push(workflow)
+        continue
+      }
+      openWorkflowPaths.value = openWorkflowPaths.value.filter(
+        (openPath) => openPath !== path
+      )
+      workflow.unload()
+      deleteProjectWorkflowMeta(workflow.instanceId)
+    }
+    return kept
+  }
+
+  const restoreStashedProjectWorkflows = (stashed: ComfyWorkflow[]) => {
+    for (const workflow of stashed) {
+      const targetPath = Object.hasOwn(workflowLookup.value, workflow.path)
+        ? getUnconflictedPath(workflow.path)
+        : workflow.path
+      if (targetPath !== workflow.path) {
+        const oldPath = workflow.path
+        workflow.updatePath(targetPath)
+        const openIndex = openWorkflowPaths.value.indexOf(oldPath)
+        if (openIndex !== -1) {
+          openWorkflowPaths.value.splice(openIndex, 1, targetPath)
+        }
+      }
+      workflowLookup.value[workflow.path] = workflow
+    }
+  }
+
   const syncUserDataWorkflows = async (
     dir: string,
     generation: number,
     projectsAvailable: boolean
   ) => {
-    await syncEntities(
-      dir ? 'workflows/' + dir : 'workflows',
-      workflowLookup.value,
-      (file) =>
-        new ComfyWorkflow({
-          path: file.path,
-          modified: file.modified,
-          size: file.size
-        }),
-      (existingWorkflow, file) => {
-        const isActiveWorkflow =
-          activeWorkflow.value?.path === existingWorkflow.path
+    const stashedProjectWorkflows = projectsAvailable
+      ? stashProjectWorkflowsForUserDataSync()
+      : []
+    try {
+      await syncEntities(
+        dir ? 'workflows/' + dir : 'workflows',
+        workflowLookup.value,
+        (file) =>
+          new ComfyWorkflow({
+            path: file.path,
+            modified: file.modified,
+            size: file.size
+          }),
+        (existingWorkflow, file) => {
+          const isActiveWorkflow =
+            activeWorkflow.value?.path === existingWorkflow.path
 
-        if (!isActiveWorkflow && existingWorkflow.isModified) return
+          if (!isActiveWorkflow && existingWorkflow.isModified) return
 
-        const nextLastModified = Math.max(
-          existingWorkflow.lastModified,
-          file.modified
-        )
+          const nextLastModified = Math.max(
+            existingWorkflow.lastModified,
+            file.modified
+          )
 
-        const isMetadataUnchanged =
-          nextLastModified === existingWorkflow.lastModified &&
-          file.size === existingWorkflow.size
+          const isMetadataUnchanged =
+            nextLastModified === existingWorkflow.lastModified &&
+            file.size === existingWorkflow.size
 
-        if (!isMetadataUnchanged) {
-          existingWorkflow.lastModified = nextLastModified
-          existingWorkflow.size = file.size
-        }
+          if (!isMetadataUnchanged) {
+            existingWorkflow.lastModified = nextLastModified
+            existingWorkflow.size = file.size
+          }
 
-        if (!isActiveWorkflow && !isMetadataUnchanged) {
-          existingWorkflow.unload()
-        }
-      },
-      (workflow) => workflow.isTemporary,
-      (workflow, path) => {
-        if (isActive(workflow)) return false
-        openWorkflowPaths.value = openWorkflowPaths.value.filter(
-          (openPath) => openPath !== path
-        )
-        workflow.unload()
-        deleteProjectWorkflowMeta(workflow.instanceId)
-        return true
-      },
-      projectsAvailable
-        ? () => generation !== syncGeneration || activeProjectId() !== undefined
-        : undefined
-    )
+          if (!isActiveWorkflow && !isMetadataUnchanged) {
+            existingWorkflow.unload()
+          }
+        },
+        (workflow) => workflow.isTemporary,
+        (workflow, path) => {
+          if (
+            isActive(workflow) ||
+            (projectsAvailable && workflow.isModified)
+          ) {
+            return false
+          }
+          openWorkflowPaths.value = openWorkflowPaths.value.filter(
+            (openPath) => openPath !== path
+          )
+          workflow.unload()
+          deleteProjectWorkflowMeta(workflow.instanceId)
+          return true
+        },
+        projectsAvailable
+          ? () =>
+              generation !== syncGeneration || activeProjectId() !== undefined
+          : undefined
+      )
+    } finally {
+      if (stashedProjectWorkflows.length > 0) {
+        restoreStashedProjectWorkflows(stashedProjectWorkflows)
+      }
+    }
   }
 
   const handleSyncWorkflowsError = (
