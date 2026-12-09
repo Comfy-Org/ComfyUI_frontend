@@ -22,7 +22,6 @@
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
-        :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -396,7 +395,7 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const viewportPreviewNode = useViewportPreview({
+useViewportPreview({
   canvasElement: () => canvasRef.value,
   enabled: () =>
     shouldRenderVueNodes.value &&
