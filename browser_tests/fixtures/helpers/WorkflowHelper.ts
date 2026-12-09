@@ -23,6 +23,7 @@ import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 
@@ -31,6 +32,7 @@ type ComfyPageHost = ComfyPageCore & {
   readonly menu: ComfyMenu
   readonly workflowUploadInput: Locator
   readonly url: string
+  readonly apiUrl: string
   readonly toast: ToastHelper
   readonly request: APIRequestContext
   readonly id: string
@@ -44,7 +46,7 @@ type FolderStructure = {
   [key: string]: FolderStructure | string
 }
 
-type WorkflowOverrides = {
+export type WorkflowOverrides = {
   nodes?: Record<string, Partial<ComfyNode>>
   workflow?: Record<string, unknown>
   fileName?: string
@@ -234,6 +236,67 @@ export class WorkflowHelper {
     await this.comfyPage.nextFrame()
     if (test.info().tags.includes('@vue-nodes')) {
       await this.comfyPage.vueNodes.waitForNodes()
+    }
+  }
+
+  async getPersistedWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    const workflowPath = `/api/userdata/${encodeURIComponent(`workflows/${workflowName}.json`)}`
+    const response = await this.comfyPage.request.get(
+      `${this.comfyPage.apiUrl}${workflowPath}`,
+      { headers: { 'Comfy-User': this.comfyPage.id } }
+    )
+    expect(response.ok()).toBe(true)
+    return zComfyWorkflow.parse(await response.json())
+  }
+
+  async saveWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    return this.captureWorkflowSave(workflowName, () =>
+      this.comfyPage.menu.topbar.saveWorkflow(workflowName)
+    )
+  }
+
+  async saveActiveWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    return this.captureWorkflowSave(workflowName, () =>
+      this.comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Save'])
+    )
+  }
+
+  private async captureWorkflowSave(
+    workflowName: string,
+    save: () => Promise<void>
+  ): Promise<ComfyWorkflowJSON> {
+    const workflowPath = `/api/userdata/${encodeURIComponent(`workflows/${workflowName}.json`)}`
+    const saveResponse = this.comfyPage.page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === workflowPath &&
+        response.request().method() === 'POST'
+    )
+    await save()
+    const response = await saveResponse
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['comfy-user']).toBe(this.comfyPage.id)
+    return zComfyWorkflow.parse(response.request().postDataJSON())
+  }
+
+  async reloadAndOpenPersistedWorkflow(workflowName: string): Promise<void> {
+    await this.reloadAndWaitForApp()
+    const { topbar, workflowsTab } = this.comfyPage.menu
+    if (await topbar.getWorkflowTab(workflowName).isVisible()) {
+      await topbar.closeWorkflowTab(workflowName)
+      await expect(topbar.getWorkflowTab(workflowName)).toHaveCount(0)
+    }
+    await workflowsTab.open()
+    await workflowsTab.getPersistedItem(workflowName).click()
+    await this.waitForWorkflowIdle()
+    await workflowsTab.close()
+  }
+
+  cleanupPersistedWorkflow(workflowName: string): AsyncDisposable {
+    const { request, id, apiUrl } = this.comfyPage
+    const userData = new UserDataHelper(request, id, apiUrl)
+    return {
+      [Symbol.asyncDispose]: () =>
+        userData.delete(`workflows/${workflowName}.json`)
     }
   }
 

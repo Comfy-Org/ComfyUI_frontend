@@ -9,6 +9,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { PagedList } from '@/utils/pagedList'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 function mapHistoryToAssets(historyItems: JobListItem[]): AssetItem[] {
   const assetItems: AssetItem[] = []
@@ -41,7 +42,7 @@ const BATCH_SIZE = 200
 const MAX_HISTORY_ITEMS = 1000
 
 function reportHistoryFailure(err: unknown) {
-  if (err instanceof JobsAuthSuppressedError) return
+  if (isAbortError(err) || err instanceof JobsAuthSuppressedError) return
   reportError(err, {
     errorType: 'failure_loading_job_history',
     surface: 'assets'

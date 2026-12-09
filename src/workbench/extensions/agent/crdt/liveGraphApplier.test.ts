@@ -4137,8 +4137,80 @@ describe('LiveGraphApplier', () => {
     addOnTopOfNode1(3, { ...CONTEXT, liveAgentTurn: true })
 
     expect(positionOf(2)).toEqual([50, 20])
-    expect(positionOf(3)).toEqual([330, 0])
+    expect(positionOf(3)).toEqual([50, 230])
   })
+
+  it.for<{
+    name: string
+    link: boolean
+    groups: { id: number; title: string; bounding: number[] }[]
+    expected: number[][]
+  }>([
+    {
+      name: 'node by node when a link ties it to the graph',
+      link: true,
+      groups: [],
+      expected: [
+        [-400, 200],
+        [350, 210],
+        [1000, 550]
+      ]
+    },
+    {
+      name: 'as one block when nothing links it to the graph',
+      link: false,
+      groups: [],
+      expected: [
+        [-400, 210],
+        [350, 220],
+        [1000, 560]
+      ]
+    },
+    {
+      name: 'as one block when it brings a group, even with a link',
+      link: true,
+      groups: [{ id: 1, title: 'New', bounding: [-420, 20, 300, 200] }],
+      expected: [
+        [-400, 210],
+        [350, 220],
+        [1000, 560]
+      ]
+    }
+  ])(
+    'clears a live-turn batch that lands on a node $name',
+    ({ link, groups, expected }) => {
+      const { graph, doc, collector, applier, applyCollected } = setup({
+        nodes: [sourceNode(1), sourceNode(9, { pos: [300, 0] })],
+        links: []
+      })
+      applyCollected()
+
+      doc.transact(() => {
+        nodesMap(doc).set(
+          '2',
+          new Y.Map<unknown>(Object.entries(sinkNode(2, [-400, 50])))
+        )
+        nodesMap(doc).set(
+          '3',
+          new Y.Map<unknown>(Object.entries(sinkNode(3, [350, 60])))
+        )
+        nodesMap(doc).set(
+          '4',
+          new Y.Map<unknown>(Object.entries(sinkNode(4, [1000, 400])))
+        )
+        if (link) linksMap(doc).set('5', [5, 1, 0, 3, 0, 'IMAGE'])
+        doc.getMap('meta').set('groups', groups)
+      })
+      applier.applyChanges(doc, collector.take(), {
+        ...CONTEXT,
+        liveAgentTurn: true
+      })
+
+      expect(
+        [2, 3, 4].map((id) => [...(graph.getNodeById(toNodeId(id))?.pos ?? [])])
+      ).toEqual(expected)
+    }
+  )
 
   it('scopes every write to the remote actor', () => {
     const actors: string[] = []

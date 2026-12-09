@@ -10,6 +10,7 @@ import { vCoachmark } from '@/platform/onboarding/vCoachmark'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(
   import('@/components/actionbar/ComfyRunButton/ComfyRunButton.vue'),
   async () => {

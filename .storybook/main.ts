@@ -22,7 +22,13 @@ const config: StorybookConfig = {
     '../packages/design-system/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../packages/account-ui/src/**/*.stories.@(js|jsx|mjs|ts|tsx)'
   ],
-  staticDirs: ['../public'],
+  staticDirs: [
+    '../public',
+    {
+      from: '../packages/design-system/src/components/media/__fixtures__/compare',
+      to: '/compare-fixtures'
+    }
+  ],
   addons: ['@storybook/addon-docs', '@storybook/addon-mcp'],
   framework: {
     name: '@storybook/vue3-vite',

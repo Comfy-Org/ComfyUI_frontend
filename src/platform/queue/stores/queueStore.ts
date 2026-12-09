@@ -10,12 +10,7 @@ import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownlo
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-
-function logJobsFailure(message: string, error: unknown) {
-  if (error instanceof JobsAuthSuppressedError) return
-  console.error(message, error)
-}
-
+import { isAbortError } from '@/utils/typeGuardUtil'
 export const useQueueStore = defineStore('queue', () => {
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
@@ -73,6 +68,11 @@ export const useQueueStore = defineStore('queue', () => {
       (task) => !listedElsewhere.has(task.jobId)
     )
   }
+  function logFetchFailure(label: string, error: unknown) {
+    if (!isAbortError(error) && !(error instanceof JobsAuthSuppressedError)) {
+      console.error(label, error)
+    }
+  }
   async function refreshHeldTasks() {
     if (heldRefresh.inFlight) {
       heldRefresh.dirty = true
@@ -85,7 +85,7 @@ export const useQueueStore = defineStore('queue', () => {
       heldSnapshot = held.map((job) => new TaskItemImpl(job))
       applyHeldSnapshot()
     } catch (error) {
-      logJobsFailure('Failed to fetch held jobs:', error)
+      logFetchFailure('Failed to fetch held jobs:', error)
     } finally {
       heldRefresh.inFlight = false
       if (hasSkippedHeldRefresh()) void refreshHeldTasks()
@@ -123,7 +123,7 @@ export const useQueueStore = defineStore('queue', () => {
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
       } else {
-        logJobsFailure('Failed to fetch queue:', queueResult.reason)
+        logFetchFailure('Failed to fetch queue:', queueResult.reason)
       }
       if (historyResult.status === 'fulfilled') {
         const history = historyResult.value
@@ -157,7 +157,7 @@ export const useQueueStore = defineStore('queue', () => {
         }
         hasFetchedHistorySnapshot.value = true
       } else {
-        logJobsFailure('Failed to fetch history:', historyResult.reason)
+        logFetchFailure('Failed to fetch history:', historyResult.reason)
       }
       if (includeHeld) {
         applyHeldSnapshot()
