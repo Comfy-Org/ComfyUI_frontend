@@ -19,7 +19,7 @@ import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
-import type { SubMenuOption } from '@/composables/graph/menuOption'
+import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { layoutGraphLinkBadges } from '@/lib/litegraph/src/canvas/linkBadgeRenderer'
 import { drawHiddenLinkBadges } from '@/lib/litegraph/src/canvas/linkBadges'
 import {

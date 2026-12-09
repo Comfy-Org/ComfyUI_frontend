@@ -1,3 +1,4 @@
+import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 
@@ -8,13 +9,18 @@ export type DeploymentStartRefusal =
   | 'unavailable'
   | 'failed'
 
+/** The budget that refused a Start: the member's sentence, or the amounts Cloud served an Owner. */
+export type DeploymentBudgetLine =
+  | { key: string; resetsAt?: string }
+  | { owner: OwnerBudgetRefusal }
+
 /** The server's refusal of a Start; a budget refusal carries the sentence for the budget it names. */
 export type DeploymentStartRefused =
   | { reason: DeploymentStartRefusal; message: string | null }
   | {
       reason: 'budget'
       message: string | null
-      budgetLine: { key: string; resetsAt?: string }
+      budgetLine: DeploymentBudgetLine
     }
 
 /**
