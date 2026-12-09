@@ -24,6 +24,7 @@ const workspaceDialogs = vi.mockObject<WorkspaceDialogs>(
     showEditWorkspaceDialog: async () => dialog,
     showRemoveMemberDialog: async () => dialog,
     showChangeMemberRoleDialog: async () => dialog,
+    showWorkspaceAdminDialog: async () => dialog,
     showSetMemberCreditLimitDialog: async () => dialog,
     showRevokeInviteDialog: async () => dialog,
     showInviteMemberDialog: async () => dialog,

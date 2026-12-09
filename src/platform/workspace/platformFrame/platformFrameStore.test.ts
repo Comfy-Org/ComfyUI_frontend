@@ -20,9 +20,9 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 
@@ -101,6 +101,14 @@ beforeEach(() => {
 afterEach(() => {
   usePlatformFrameStore().close()
 })
+
+function buildFailedEvents() {
+  return vi
+    .mocked(useTelemetry()!.trackCustomDeploymentEvent)
+    .mock.calls.flatMap(([event]) =>
+      event.name === 'platform:editor_build_failed' ? [event.properties] : []
+    )
+}
 
 describe('usePlatformFrameStore', () => {
   it.for([
@@ -1028,13 +1036,15 @@ describe('following a build after the dialog closes', () => {
   it.for([
     {
       failed: 'build-failed',
-      errorType: 'error_building_custom_deployment'
+      errorType: 'error_building_custom_deployment',
+      step: 'build'
     },
     {
       failed: 'deploy-failed',
-      errorType: 'error_deploying_custom_deployment'
+      errorType: 'error_deploying_custom_deployment',
+      step: 'deploy'
     }
-  ])('reports a $failed once to telemetry', ({ failed, errorType }) => {
+  ])('reports a $failed once to telemetry', ({ failed, errorType, step }) => {
     const { frame } = startBuild()
     const failure = {
       type: failed,
@@ -1050,6 +1060,81 @@ describe('following a build after the dialog closes', () => {
       new Error('pip install failed'),
       expect.objectContaining({ errorType, surface: 'workspace' })
     )
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ failed: step, release_id: 'r-2' })
+    ])
+  })
+
+  it('reports a failure again when the same release starts again and fails', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed'
+    }
+
+    receive(failure, frame)
+    receive({ ...started, buildId: 'b-2' }, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', failed: 'build' }),
+      expect.objectContaining({ build_id: 'b-2', failed: 'build' })
+    ])
+  })
+
+  it('reports a failure for each release of the same build', () => {
+    const { frame } = startBuild()
+
+    receive(
+      { type: 'build-failed', releaseId: 'r-2', reason: 'pip install failed' },
+      frame
+    )
+    receive({ ...started, releaseId: 'r-3' }, frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-3', reason: 'pip install failed' },
+      frame
+    )
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-2' }),
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-3' })
+    ])
+  })
+
+  it('reports a failure once when its start is replayed after another build started', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed'
+    }
+
+    receive(failure, frame)
+    receive({ ...started, buildId: 'b-3', releaseId: 'r-3' }, frame)
+    receive(started, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-2' })
+    ])
+  })
+
+  it('reports a failure once when the same build start is replayed after it', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed'
+    }
+
+    receive(failure, frame)
+    receive(started, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', failed: 'build' })
+    ])
   })
 
   it('offers Reload and Later when the editor runs on the updated deployment', () => {
@@ -1733,23 +1818,36 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toContain('portrait-upscale now runs v2.')
   })
 
-  it('tells a resumed build failed when the listing shows it, though its frame says nothing', async () => {
-    vi.useFakeTimers()
-    const { store, load } = startBuild()
-    reloadEditor(store)
-    store.resume()
-    const pickStore = useDeploymentPickStore()
-    load.mockImplementation(async () => {
-      pickStore.state = listing([
-        { ...RUNNING, release_id: 'r-2', status: 'failed' }
+  it.for([
+    { sent: [], step: 'unknown' },
+    {
+      sent: [{ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' }],
+      step: 'deploy'
+    }
+  ])(
+    'tells a resumed build failed when the listing shows it, though its frame says nothing, as a $step failure',
+    async ({ sent, step }) => {
+      vi.useFakeTimers()
+      const { store, frame, load } = startBuild()
+      for (const message of sent) receive(message, frame)
+      reloadEditor(store)
+      store.resume()
+      const pickStore = useDeploymentPickStore()
+      load.mockImplementation(async () => {
+        pickStore.state = listing([
+          { ...RUNNING, release_id: 'r-2', status: 'failed' }
+        ])
+      })
+
+      await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+      expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+      expect(toastTitles()).toHaveLength(1)
+      expect(buildFailedEvents()).toEqual([
+        expect.objectContaining({ failed: step, release_id: 'r-2' })
       ])
-    })
-
-    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
-
-    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
-    expect(toastTitles()).toHaveLength(1)
-  })
+    }
+  )
 
   it('tells a resumed build failed once it has run past the age limit, and stops following it', async () => {
     vi.useFakeTimers()
@@ -3155,6 +3253,7 @@ describe('following a build another editor started', () => {
     )
 
     expect(reportError).not.toHaveBeenCalled()
+    expect(buildFailedEvents()).toEqual([])
     expect(useToast().toasts).toEqual([
       expect.objectContaining({ kind: 'error' })
     ])

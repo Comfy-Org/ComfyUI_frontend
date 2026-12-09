@@ -106,6 +106,7 @@ function defaultProject(from: ProjectPermissions): Project {
     {
       ...from,
       project: 'read',
+      'project.workflow': 'write_own',
       ...(from['project.members'] === 'write'
         ? { 'project.members': 'read' }
         : {})
@@ -137,10 +138,20 @@ const projectAsWorkspaceAdmin = project(
 
 export const projectAsOwner = project('proj-studio', 'Studio', adminPermissions)
 
+const frozenAdminPermissions = {
+  project: 'read',
+  'project.assets': 'read_all',
+  'project.deployments': 'read',
+  'project.members': 'read',
+  'project.queue': 'read_all',
+  'project.usage': 'read_all',
+  'project.workflow': 'read'
+} as const satisfies ProjectPermissions
+
 export const frozenProject = project(
   'proj-frozen',
   'Archived campaign',
-  adminPermissions,
+  frozenAdminPermissions,
   { writable: false, my_role: projectRoles.admin }
 )
 
