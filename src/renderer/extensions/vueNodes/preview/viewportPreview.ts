@@ -9,7 +9,7 @@ import {
 
 const MIN_VIEWPORT_SHARE = 1 / 3
 
-interface PreviewNode {
+export interface PreviewNode {
   id: NodeId
   bounds: RectEdges
   collapsed?: boolean

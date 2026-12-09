@@ -207,7 +207,7 @@
                 v-else
                 :node-id
                 :media="region.media"
-                :full-resolution
+                :full-resolution="nodeData.flags.fullResolutionPreview"
                 :sole-image="hasSoleImage"
               />
               <GrowableRegionHandle
@@ -376,9 +376,8 @@ import {
   NODE_CONTENT_GAP
 } from './imagePreviewLayout'
 
-const { nodeData, autoFullResolution } = defineProps<{
+const { nodeData } = defineProps<{
   nodeData: NodeState
-  autoFullResolution?: true | string
 }>()
 
 const { t } = useI18n()
@@ -667,11 +666,6 @@ const hasSoleImage = computed(
       0
     ) === 1
 )
-
-const fullResolution = computed(() => {
-  if (nodeData.flags.fullResolutionPreview) return true
-  return hasSoleImage.value ? autoFullResolution : undefined
-})
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
   () => nodeData.id,

@@ -1,7 +1,15 @@
 import { defineStore } from 'pinia'
-import { onScopeDispose, reactive, shallowRef } from 'vue'
+import { isEqual } from 'es-toolkit'
+import { computed, onScopeDispose, reactive } from 'vue'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { PreviewNode } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
+import {
+  fitsImageBudget,
+  selectFullResolutionGrants
+} from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 
 import type {
   DownscaleRequest,
@@ -12,13 +20,12 @@ type DisplayImage = {
   readonly source: string
 } & Partial<NonNullable<DownscaleResponse['result']>>
 
+/** Longest edge, in pixels, of the downscaled copy shown in place of a large original. */
+export const DISPLAY_MAX_EDGE = 1024
 const MAX_CACHED_IMAGES = 128
 const MAX_REMEMBERED_SIZES = 512
 
-interface NodeImage {
-  readonly source: string
-  readonly pixels: number
-}
+type BudgetDecision = true | { readonly source: string; readonly full: boolean }
 
 interface ImageSize {
   readonly width: number
@@ -40,9 +47,10 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
   >()
   let workers: Worker[] | null | undefined
   let nextId = 0
-  const nodeImages = reactive(new Map<NodeId, NodeImage>())
+  const nodeImages = reactive(new Map<NodeId, string>())
   const imageSizes = reactive(new Map<string, ImageSize>())
-  const budgetEvaluated = shallowRef<ReadonlyMap<NodeId, string>>(new Map())
+  const decisions = reactive(new Map<NodeId, BudgetDecision>())
+  let grants: ReadonlyMap<NodeId, true | string> = new Map()
 
   function canDownscaleImages(): boolean {
     return (
@@ -132,16 +140,62 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     return cache.get(`${maxEdge}:${source}`)
   }
 
-  function reportNodeImage(nodeId: NodeId, image: NodeImage) {
-    nodeImages.set(nodeId, image)
+  function reportNodeImage(nodeId: NodeId, source: string) {
+    nodeImages.set(nodeId, source)
   }
 
   function releaseNodeImage(nodeId: NodeId, source: string) {
-    if (nodeImages.get(nodeId)?.source === source) nodeImages.delete(nodeId)
+    if (nodeImages.get(nodeId) === source) nodeImages.delete(nodeId)
   }
 
-  function imageSizeOf(url: string): ImageSize | undefined {
-    return url ? imageSizes.get(imageSizeKey(url)) : undefined
+  function downscalablePixels(url: string): number | undefined {
+    const size = url ? imageSizes.get(imageSizeKey(url)) : undefined
+    if (!size || Math.max(size.width, size.height) <= DISPLAY_MAX_EDGE)
+      return undefined
+    return size.width * size.height
+  }
+
+  const budgetImages = computed(
+    () =>
+      new Map(
+        [...nodeImages].flatMap(([id, source]) => {
+          const pixels = downscalablePixels(source)
+          return pixels === undefined ? [] : [[id, { source, pixels }] as const]
+        })
+      )
+  )
+
+  function evaluateBudget(
+    frontToBack: readonly PreviewNode[],
+    viewport: RectEdges
+  ) {
+    const images = budgetImages.value
+    grants = selectFullResolutionGrants(frontToBack, viewport, images, grants)
+    const next = new Map<NodeId, BudgetDecision>()
+    for (const [id, grant] of grants) if (grant === true) next.set(id, true)
+    for (const [id, { source }] of images)
+      if (!next.has(id))
+        next.set(id, { source, full: grants.get(id) === source })
+    for (const id of decisions.keys()) if (!next.has(id)) decisions.delete(id)
+    for (const [id, decision] of next)
+      if (!isEqual(decisions.get(id), decision)) decisions.set(id, decision)
+  }
+
+  function clearBudget() {
+    grants = new Map()
+    decisions.clear()
+  }
+
+  /** How a node's lone image should render: the original, the downscaled copy, or nothing until the budget has evaluated it. */
+  function previewFor(
+    nodeId: NodeId,
+    url: string
+  ): 'full' | 'copy' | 'pending' {
+    const decision = decisions.get(nodeId)
+    if (decision === true) return 'full'
+    if (decision?.source === url) return decision.full ? 'full' : 'copy'
+    const pixels = downscalablePixels(url)
+    return pixels !== undefined && fitsImageBudget(pixels) ? 'pending' : 'copy'
   }
 
   function rememberImageSize(url: string, size: ImageSize) {
@@ -154,10 +208,6 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
       if (imageSizes.size <= MAX_REMEMBERED_SIZES) break
       imageSizes.delete(oldest)
     }
-  }
-
-  function markBudgetEvaluated(images: ReadonlyMap<NodeId, string>) {
-    budgetEvaluated.value = images
   }
 
   function evictOldest() {
@@ -175,12 +225,12 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
   return {
     getDisplayImage,
     peekDisplayImage,
-    nodeImages,
     reportNodeImage,
     releaseNodeImage,
-    imageSizeOf,
     rememberImageSize,
-    budgetEvaluated,
-    markBudgetEvaluated
+    budgetImages,
+    evaluateBudget,
+    clearBudget,
+    previewFor
   }
 })

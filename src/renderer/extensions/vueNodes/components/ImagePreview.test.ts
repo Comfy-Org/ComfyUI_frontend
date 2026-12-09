@@ -92,6 +92,16 @@ function viewUrl(filename: string) {
   return `/api/view?filename=${filename}&type=output&subfolder=`
 }
 
+function settleBudget(...visibleNodeIds: number[]) {
+  useImagePreviewStore().evaluateBudget(
+    visibleNodeIds.map((id, index) => ({
+      id: toNodeId(id),
+      bounds: { left: index * 10, top: 0, right: index * 10 + 10, bottom: 10 }
+    })),
+    { left: 0, top: 0, right: 100, bottom: 100 }
+  )
+}
+
 describe('ImagePreview', () => {
   beforeEach(() => {
     vi.mocked(useImagePreviewStore().getDisplayImage).mockImplementation(
@@ -173,9 +183,9 @@ describe('ImagePreview', () => {
     )
     await fireEvent.load(image)
 
-    expect(store.nodeImages.get(toNodeId(7))?.pixels).toBe(8_388_608)
+    expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(8_388_608)
     unmount()
-    expect(store.nodeImages.has(toNodeId(7))).toBe(false)
+    expect(store.budgetImages.has(toNodeId(7))).toBe(false)
   })
 
   it('loads a promoted original directly when its in-budget size is remembered from an earlier load', async () => {
@@ -184,14 +194,15 @@ describe('ImagePreview', () => {
       width: 2048,
       height: 1024
     })
-    const items = [outputItem('known.png')]
-    const props = { items, nodeId: toNodeId(7), soleImage: true }
-    const { rerender } = renderImagePreview(props)
+    renderImagePreview({
+      items: [outputItem('known.png')],
+      nodeId: toNodeId(7),
+      soleImage: true
+    })
     await vi.advanceTimersByTimeAsync(300)
-    expect(store.nodeImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
+    expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
 
-    await rerender({ ...props, fullResolution: viewUrl('known.png') })
-    store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('known.png')]]))
+    settleBudget(7, 8)
 
     expect(await screen.findByTestId('main-image')).toHaveAttribute(
       'src',
@@ -203,7 +214,6 @@ describe('ImagePreview', () => {
   it('downscales an image of remembered in-budget size only after the budget evaluates that image and leaves it out', async () => {
     const store = useImagePreviewStore()
     store.rememberImageSize(viewUrl('known.png'), { width: 2048, height: 1024 })
-    store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('earlier.png')]]))
     renderImagePreview({
       items: [outputItem('known.png')],
       nodeId: toNodeId(7),
@@ -212,7 +222,7 @@ describe('ImagePreview', () => {
     await vi.advanceTimersByTimeAsync(300)
     expect(store.getDisplayImage).not.toHaveBeenCalled()
 
-    store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('known.png')]]))
+    settleBudget()
 
     await vi.waitFor(() =>
       expect(store.getDisplayImage).toHaveBeenCalledWith(
@@ -244,7 +254,7 @@ describe('ImagePreview', () => {
     await fireEvent.load(image)
     await vi.advanceTimersByTimeAsync(300)
 
-    expect(store.nodeImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
+    expect(store.budgetImages.get(toNodeId(7))?.pixels).toBe(2_097_152)
     expect(screen.getByTestId('main-image')).toHaveAttribute(
       'src',
       'blob:display-copy'
@@ -329,7 +339,7 @@ describe('ImagePreview', () => {
         1024
       )
     )
-    expect(store.nodeImages.has(toNodeId(7))).toBe(false)
+    expect(store.budgetImages.has(toNodeId(7))).toBe(false)
   })
 
   it('downscales a new image of a node granted full resolution for its previous image', async () => {
@@ -339,19 +349,18 @@ describe('ImagePreview', () => {
       source,
       blob: new Blob(['display pixels'])
     }))
+    store.rememberImageSize(viewUrl('first.png'), { width: 2048, height: 1024 })
     store.rememberImageSize(viewUrl('second.png'), {
       width: 2048,
       height: 1024
     })
-    const props = {
-      nodeId: toNodeId(7),
-      soleImage: true,
-      fullResolution: viewUrl('first.png')
-    }
+    const props = { nodeId: toNodeId(7), soleImage: true }
     const { rerender } = renderImagePreview({
       ...props,
       items: [outputItem('first.png')]
     })
+    await nextTick()
+    settleBudget(7, 8)
     expect(await screen.findByTestId('main-image')).toHaveAttribute(
       'src',
       viewUrl('first.png')
@@ -363,7 +372,7 @@ describe('ImagePreview', () => {
       viewUrl('second.png')
     )
 
-    store.markBudgetEvaluated(new Map([[toNodeId(7), viewUrl('second.png')]]))
+    settleBudget()
     await vi.waitFor(() =>
       expect(screen.getByTestId('main-image')).toHaveAttribute(
         'src',

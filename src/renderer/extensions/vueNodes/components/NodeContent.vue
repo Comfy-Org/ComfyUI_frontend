@@ -46,7 +46,7 @@ import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 const { nodeId, media, fullResolution, soleImage } = defineProps<{
   nodeId?: NodeId
   media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
-  fullResolution?: true | string
+  fullResolution?: boolean
   soleImage?: boolean
 }>()
 

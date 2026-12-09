@@ -1,8 +1,6 @@
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { watchDebounced } from '@vueuse/core'
-import { isEqual } from 'es-toolkit'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 
 import {
   useCanvasViewportObserver,
@@ -20,10 +18,6 @@ import { useTransformState } from '@/renderer/core/layout/transform/useTransform
 
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 
-import { selectFullResolutionGrants } from './viewportPreview'
-
-const NO_GRANTS: ReadonlyMap<NodeId, true | string> = new Map()
-
 export function useViewportPreview({
   canvasElement,
   enabled,
@@ -35,18 +29,12 @@ export function useViewportPreview({
 }) {
   const canvasStore = useCanvasStore()
   const imagePreviewStore = useImagePreviewStore()
-  const { nodeImages } = imagePreviewStore
   const { camera, screenToCanvas } = useTransformState()
   const viewportRevision = ref(0)
   const layoutRevision = layoutStore.getVersion()
   const nodeFlags = computed(() =>
     nodes().map(({ id, flags }) => [id, flags.collapsed, flags.ghost])
   )
-  const preview = shallowRef<{
-    graph: typeof canvasStore.currentGraph
-    grants: ReadonlyMap<NodeId, true | string>
-    evaluated: ReadonlyMap<NodeId, string>
-  }>()
 
   useCanvasViewportObserver(
     () => (enabled() ? canvasElement() : null),
@@ -65,12 +53,12 @@ export function useViewportPreview({
         camera.x,
         camera.y,
         camera.z,
-        [...nodeImages.values()]
+        imagePreviewStore.budgetImages
       ],
     () => {
       const { rootGraphId, currentGraph: graph, canvas } = canvasStore
       if (!enabled() || !rootGraphId || !graph || !canvas) {
-        preview.value = undefined
+        imagePreviewStore.clearBudget()
         return
       }
       const [left, top, width, height] = visibleCanvasViewport(canvas)
@@ -101,41 +89,20 @@ export function useViewportPreview({
           ]
         })
       ).reverse()
-      const images = new Map(nodeImages)
-      const previous =
-        preview.value?.graph === graph ? preview.value.grants : undefined
-      const grants = selectFullResolutionGrants(
-        frontToBack,
-        {
-          left: topLeft.x,
-          top: topLeft.y,
-          right: bottomRight.x,
-          bottom: bottomRight.y
-        },
-        images,
-        previous
-      )
-      preview.value = {
-        graph,
-        grants: previous && isEqual(previous, grants) ? previous : grants,
-        evaluated: new Map(
-          [...images].map(([id, { source }]) => [id, source] as const)
-        )
-      }
+      imagePreviewStore.evaluateBudget(frontToBack, {
+        left: topLeft.x,
+        top: topLeft.y,
+        right: bottomRight.x,
+        bottom: bottomRight.y
+      })
     },
     { debounce: 150, maxWait: 300, immediate: true }
   )
 
   watch(
-    preview,
-    (current) =>
-      imagePreviewStore.markBudgetEvaluated(current?.evaluated ?? new Map()),
-    { flush: 'post' }
+    () => canvasStore.currentGraph,
+    () => imagePreviewStore.clearBudget(),
+    { flush: 'sync' }
   )
-
-  return computed(() =>
-    enabled() && preview.value?.graph === canvasStore.currentGraph
-      ? preview.value.grants
-      : NO_GRANTS
-  )
+  onScopeDispose(() => imagePreviewStore.clearBudget())
 }

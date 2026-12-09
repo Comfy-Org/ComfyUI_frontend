@@ -297,20 +297,21 @@ import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { fitsImageBudget } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
-import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import {
+  DISPLAY_MAX_EDGE,
+  useImagePreviewStore
+} from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 import {
   IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
   imageGridColumns
 } from './imagePreviewLayout'
 
-const DISPLAY_MAX_EDGE = 1024
 const PRELOAD_MIN_SCALE = 1
 
 interface ImagePreviewProps {
   readonly items: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
-  readonly fullResolution?: true | string
+  readonly fullResolution?: boolean
   readonly soleImage?: boolean
 }
 
@@ -326,8 +327,8 @@ const {
   peekDisplayImage,
   reportNodeImage,
   releaseNodeImage,
-  imageSizeOf,
-  rememberImageSize
+  rememberImageSize,
+  previewFor
 } = imagePreviewStore
 const settingStore = useSettingStore()
 const { hasMultipleOutputs, showOutputsExportDialog } = useNodeOutputsExport()
@@ -385,10 +386,15 @@ const downscaleEnabled = computed(() =>
 const currentImageUrl = computed(
   () => displayUrls.value[currentIndex.value] ?? ''
 )
+const budgetPreview = computed(() =>
+  nodeId === undefined || !soleImage || hasMultipleImages.value
+    ? 'copy'
+    : previewFor(nodeId, currentImageUrl.value)
+)
 const showFullResolution = computed(() => {
   if (!downscaleEnabled.value) return true
   if (hasMultipleImages.value) return false
-  return fullResolution === true || fullResolution === currentImageUrl.value
+  return fullResolution || budgetPreview.value === 'full'
 })
 const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
 const loadedOriginal = ref<string>()
@@ -396,20 +402,9 @@ const awaitingOriginal = computed(
   () =>
     showFullResolution.value && loadedOriginal.value !== currentImageKey.value
 )
-const downscalablePixels = computed(() => {
-  const size = imageSizeOf(currentImageUrl.value)
-  if (!soleImage || hasMultipleImages.value || isHdr.value || !size)
-    return undefined
-  return Math.max(size.width, size.height) > DISPLAY_MAX_EDGE
-    ? size.width * size.height
-    : undefined
-})
-const awaitingBudget = computed(() => {
-  const pixels = downscalablePixels.value
-  if (nodeId === undefined || pixels === undefined || !fitsImageBudget(pixels))
-    return false
-  return imagePreviewStore.budgetEvaluated.get(nodeId) !== currentImageUrl.value
-})
+const awaitingBudget = computed(
+  () => !isHdr.value && budgetPreview.value === 'pending'
+)
 let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
   const source = currentImageUrl.value
@@ -472,10 +467,16 @@ watch(
 
 watchEffect((onCleanup) => {
   const id = nodeId
-  const pixels = downscalablePixels.value
   const source = currentImageUrl.value
-  if (id === undefined || pixels === undefined) return
-  reportNodeImage(id, { source, pixels })
+  if (
+    id === undefined ||
+    !source ||
+    !soleImage ||
+    hasMultipleImages.value ||
+    isHdr.value
+  )
+    return
+  reportNodeImage(id, source)
   onCleanup(() => releaseNodeImage(id, source))
 })
 
