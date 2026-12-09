@@ -46,6 +46,11 @@ import {
   useWorkflowService
 } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import {
+  enableCompatibleSliders,
+  registerCompatibleSlider
+} from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -413,6 +418,27 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledWith(['CustomNode1'])
       expect(useExecutionErrorStore().showErrorOverlay).not.toHaveBeenCalled()
     })
+
+    it.for([
+      { silent: true, revealPending: false },
+      { silent: false, revealPending: true }
+    ])(
+      'lists compatible replacements, owing a reveal only when not silent (silent: $silent)',
+      ({ silent, revealPending }) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+        enableCompatibleSliders()
+        const Slider = registerCompatibleSlider()
+        const slider = new Slider()
+        app.rootGraph.add(slider)
+        const workflow = createModeTestWorkflow()
+        useWorkflowStore().activeWorkflow = workflow
+
+        useWorkflowService().showPendingWarnings(workflow, { silent })
+
+        expect(useCompatibilityOfferStore().nodes).toEqual([slider])
+        expect(useCompatibilityOfferStore().revealPending).toBe(revealPending)
+      }
+    )
 
     it('should call showErrorOverlay when silent is false and missing nodes exist', () => {
       vi.spyOn(useSettingStore(), 'get').mockImplementation(
@@ -3623,6 +3649,38 @@ describe('useWorkflowService', () => {
         'reopened'
       )
     })
+
+    it.for([
+      { name: 'background-loaded tab', awaiting: false },
+      { name: 'tab whose graph awaits late node types', awaiting: true }
+    ])(
+      'owes no compatible replacements reveal when a later call reaches a $name activated without a visible load',
+      async ({ awaiting }) => {
+        vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+        enableCompatibleSliders()
+        const Slider = registerCompatibleSlider()
+        app.rootGraph.add(new Slider())
+        const workflow = createWorkflow(null, {
+          loadable: true,
+          path: 'workflows/bg.json'
+        })
+        if (awaiting) {
+          const graph = new LGraph()
+          Object.assign(workflow, { graph })
+          graphsAwaitingNodeTypes.add(graph)
+        }
+        const offer = useCompatibilityOfferStore()
+
+        await useWorkflowService().openWorkflow(workflow)
+        expect(workflowStore.isActive(workflow)).toBe(true)
+        expect(offer.nodes).toHaveLength(1)
+        expect(offer.revealPending).toBe(false)
+
+        useWorkflowService().showPendingWarnings()
+
+        expect(offer.revealPending).toBe(false)
+      }
+    )
 
     it('tells the missing nodes notice a workflow was brought in when the caller says so', async () => {
       const workflow = createWorkflow(

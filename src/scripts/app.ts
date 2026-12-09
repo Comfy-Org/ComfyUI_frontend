@@ -149,6 +149,7 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import { SYSTEM_NODE_DEFS, useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 
@@ -919,8 +920,11 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('feature_flags', async () => {
-      await useNodeReplacementStore().load()
+      const replacements = useNodeReplacementStore()
+      const arriving = !replacements.isLoaded
+      await replacements.load()
       useDeprecatedNodesStore().rescan(this.rootGraphOrUndefined)
+      if (arriving) useCompatibilityOfferStore().decideReveal()
       refreshMissingNodeReplacements()
     })
 

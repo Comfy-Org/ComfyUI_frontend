@@ -74,6 +74,12 @@ import {
   createTestDragAndScale,
   setCanvasVisible
 } from '@/utils/__tests__/canvasTestUtils'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import {
+  COMPATIBLE_SLIDER,
+  enableCompatibleSliders,
+  registerCompatibleSlider
+} from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
@@ -7656,6 +7662,24 @@ describe('ComfyApp', () => {
       )
     })
 
+    function installFeatureFlagsHandler() {
+      vi.spyOn(api, 'init').mockResolvedValue()
+      const addEventListener = vi.spyOn(api, 'addEventListener')
+      Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
+      const listeners = [...addEventListener.mock.calls]
+      onTestFinished(() => {
+        for (const [event, listener] of listeners)
+          api.removeEventListener(event, listener)
+      })
+      const featureFlags = listeners.find(
+        ([event]) => event === 'feature_flags'
+      )?.[1]
+      if (typeof featureFlags !== 'function')
+        throw new Error('No feature_flags listener was registered')
+      return () =>
+        Promise.resolve(featureFlags(new CustomEvent<never>('feature_flags')))
+    }
+
     it('offers replacements that arrive after the workflow loaded', async () => {
       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
       LiteGraph.registerNodeType(
@@ -7688,19 +7712,9 @@ describe('ComfyApp', () => {
           finishLoading = resolve
         })
       )
-      vi.spyOn(api, 'init').mockResolvedValue()
-      const addEventListener = vi.spyOn(api, 'addEventListener')
-      Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
-      const listeners = [...addEventListener.mock.calls]
-      onTestFinished(() => {
-        for (const [event, listener] of listeners)
-          api.removeEventListener(event, listener)
-      })
-      const featureFlagsHandler = listeners.find(
-        ([event]) => event === 'feature_flags'
-      )?.[1] as EventListener | undefined
+      const featureFlagsHandler = installFeatureFlagsHandler()
 
-      const handled = featureFlagsHandler?.(new CustomEvent('feature_flags'))
+      const handled = featureFlagsHandler()
       const resizeReplacement = {
         new_node_id: 'ImageScale',
         old_node_id: 'LegacyResize',
@@ -7744,6 +7758,91 @@ describe('ComfyApp', () => {
           replacement: resizeReplacement
         }
       ])
+    })
+
+    function sliderWorkflowAwaitingReplacements() {
+      const settings = useSettingStore().settingValues
+      settings['Comfy.NodeReplacement.Enabled'] = true
+      settings['Comfy.VueNodes.Enabled'] = true
+      settings['Comfy.RightSidePanel.ShowErrorsTab'] = true
+      const Slider = registerCompatibleSlider()
+      const graph = new LGraph()
+      graph.add(new Slider())
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const replacementStore = useNodeReplacementStore()
+      vi.spyOn(replacementStore, 'load').mockImplementation(async () => {
+        replacementStore.replacements = { mxSlider: [COMPATIBLE_SLIDER] }
+        replacementStore.isLoaded = true
+      })
+      return {
+        workflow: markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/sliders.json',
+            modified: 0,
+            size: 0
+          })
+        ),
+        featureFlagsHandler: installFeatureFlagsHandler()
+      }
+    }
+
+    it('owes one reveal for compatible replacements that arrive after the workflow loaded', async () => {
+      const { workflow, featureFlagsHandler } =
+        sliderWorkflowAwaitingReplacements()
+      useWorkflowStore().activeWorkflow = workflow
+      const offer = useCompatibilityOfferStore()
+      offer.decideReveal()
+
+      expect(offer.revealPending).toBe(false)
+      await featureFlagsHandler()
+      expect(offer.revealPending).toBe(true)
+      offer.markRevealed()
+      await featureFlagsHandler()
+      expect(offer.revealPending).toBe(false)
+      expect(offer.nodes).toHaveLength(1)
+    })
+
+    it('owes no reveal when replacement suggestions are turned on after the workflow loaded and a reconnect loads them', async () => {
+      const settings = useSettingStore().settingValues
+      settings['Comfy.NodeReplacement.Enabled'] = false
+      settings['Comfy.VueNodes.Enabled'] = true
+      settings['Comfy.RightSidePanel.ShowErrorsTab'] = true
+      const Slider = registerCompatibleSlider()
+      const graph = new LGraph()
+      graph.add(new Slider())
+      Reflect.set(app, 'rootGraphInternal', graph)
+      vi.spyOn(api, 'getServerFeature').mockReturnValue(true)
+      vi.spyOn(api, 'fetchApi').mockResolvedValue(
+        new Response(JSON.stringify({ mxSlider: [COMPATIBLE_SLIDER] }))
+      )
+      const featureFlagsHandler = installFeatureFlagsHandler()
+      useWorkflowStore().activeWorkflow = markLoaded(
+        new ComfyWorkflow({ path: 'workflows/s.json', modified: 0, size: 0 })
+      )
+      const offer = useCompatibilityOfferStore()
+      offer.decideReveal()
+      await featureFlagsHandler()
+      expect(useNodeReplacementStore().isLoaded).toBe(false)
+
+      settings['Comfy.NodeReplacement.Enabled'] = true
+      await featureFlagsHandler()
+
+      expect(useNodeReplacementStore().isLoaded).toBe(true)
+      expect(offer.nodes).toHaveLength(1)
+      expect(offer.revealPending).toBe(false)
+    })
+
+    it('owes no reveal when a reconnect resends feature flags to a workflow opened since the replacements arrived', async () => {
+      const { workflow, featureFlagsHandler } =
+        sliderWorkflowAwaitingReplacements()
+      await featureFlagsHandler()
+      useWorkflowStore().activeWorkflow = workflow
+      const offer = useCompatibilityOfferStore()
+
+      await featureFlagsHandler()
+
+      expect(offer.nodes).toHaveLength(1)
+      expect(offer.revealPending).toBe(false)
     })
   })
 
@@ -8711,6 +8810,39 @@ describe('ComfyApp', () => {
       } finally {
         releaseOpenWorkflow()
       }
+    })
+
+    it('owes no compatible replacements reveal when a plain image is dropped into an open workflow', async () => {
+      enableCompatibleSliders()
+      const Slider = registerCompatibleSlider()
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      await useRealWorkflowService()
+      useWorkflowStore().activeWorkflow = markLoaded(
+        new ComfyWorkflow({ path: 'workflows/open.json', modified: 0, size: 0 })
+      )
+      const offer = useCompatibilityOfferStore()
+      offer.decideReveal()
+      graph.add(new Slider())
+      expect(offer.nodes).toHaveLength(1)
+      expect(offer.revealPending).toBe(false)
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('photo.png', 'image/png')
+      ])
+      vi.spyOn(app, 'handleFile').mockResolvedValue()
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: false }))
+
+      await vi.waitFor(() =>
+        expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+      )
+      expect(offer.revealPending).toBe(false)
     })
 
     it('tells the warnings a dropped workflow was brought in', async () => {

@@ -1,6 +1,17 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
@@ -15,7 +26,13 @@ import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { mockDeploymentListing } from '@/platform/workspace/__fixtures__/deploymentListing'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { runWhenGlobalIdle } from '@/base/common/async'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { app } from '@/scripts/app'
 import { api as apiMock } from '@/scripts/api'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -640,4 +657,61 @@ describe('GraphView - shell layout telemetry', () => {
       )
     }
   )
+})
+
+describe('GraphView - compatibility offer', () => {
+  function showCompatibleSliderWorkflow(menu: 'Top' | 'Disabled') {
+    useSettingStore().$patch({
+      settingValues: {
+        'Comfy.UseNewMenu': menu,
+        'Comfy.RightSidePanel.IsOpen': false,
+        'Comfy.RightSidePanel.ShowErrorsTab': true
+      }
+    })
+    const graph = new LGraph()
+    addCompatibleSlider(graph)
+    Object.assign(app, { rootGraphOrUndefined: graph })
+    onTestFinished(() => {
+      Object.assign(app, { rootGraphOrUndefined: undefined })
+    })
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({})
+  }
+
+  it.for([
+    { menu: 'Top', isOpen: true, activeTab: 'errors', revealPending: false },
+    {
+      menu: 'Disabled',
+      isOpen: false,
+      activeTab: 'parameters',
+      revealPending: true
+    }
+  ] as const)(
+    'opens the Issues tab for a reveal owed before the view mounts, and settles it only if the panel opened (menu: $menu)',
+    ({ menu, isOpen, activeTab, revealPending }) => {
+      showCompatibleSliderWorkflow(menu)
+      const offer = useCompatibilityOfferStore()
+      offer.decideReveal()
+
+      render(GraphView, { global: { plugins: [i18n] } })
+
+      const panel = usePropertiesPanelStore()
+      expect(panel.isOpen).toBe(isOpen)
+      expect(panel.activeTab).toBe(activeTab)
+      expect(offer.revealPending).toBe(revealPending)
+    }
+  )
+
+  it('opens the Issues tab for a reveal owed after the view mounted', async () => {
+    showCompatibleSliderWorkflow('Top')
+    render(GraphView, { global: { plugins: [i18n] } })
+    const offer = useCompatibilityOfferStore()
+
+    offer.decideReveal()
+    await nextTick()
+
+    const panel = usePropertiesPanelStore()
+    expect(panel.isOpen).toBe(true)
+    expect(panel.activeTab).toBe('errors')
+    expect(offer.revealPending).toBe(false)
+  })
 })
