@@ -62,7 +62,10 @@ export default defineConfig({
     [process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR ? 'blob' : 'html'],
     [
       '@flakiness/playwright',
-      { flakinessProject: 'comfy-org/ComfyUI_frontend' }
+      {
+        flakinessProject: 'comfy-org/ComfyUI_frontend',
+        outputFolder: 'flakiness-report/playwright'
+      }
     ]
   ],
   ...maybeLocalOptions,

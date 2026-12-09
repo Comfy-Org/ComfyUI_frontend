@@ -989,7 +989,13 @@ export default defineConfig({
     reporters: [
       'default',
       ...(process.env.CI ? ['blob'] : []),
-      ['@flakiness/vitest', { flakinessProject: 'comfy-org/ComfyUI_frontend' }]
+      [
+        '@flakiness/vitest',
+        {
+          flakinessProject: 'comfy-org/ComfyUI_frontend',
+          outputFolder: 'flakiness-report/vitest'
+        }
+      ]
     ],
     projects: [
       {
