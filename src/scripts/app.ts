@@ -1166,7 +1166,7 @@ export class ComfyApp implements IComfyApp {
     )
     if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
       const { installExtApiDevGlobal } =
-        await import('@/platform/extApi/loader')
+        await import('@/platform/extApi/devGlobal')
       installExtApiDevGlobal()
     }
     warnAboutSlowHasSelectors()

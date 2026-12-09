@@ -6,7 +6,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type {
   ExtApiDevGlobal,
   ExtApiSimulacraDevGlobal
-} from '@/platform/extApi/loader'
+} from '@/platform/extApi/devGlobal'
 
 type WindowWithExtApiGlobals = Window & {
   __comfyExtApi?: ExtApiDevGlobal

@@ -4,7 +4,7 @@ import { t } from '@/platform/extApi/schema'
 import {
   createTestDocument,
   createTestExtApiHost
-} from '@/platform/extApi/testing'
+} from '@/platform/extApi/__tests__/testing'
 import {
   defineComponent,
   defineSetting,
