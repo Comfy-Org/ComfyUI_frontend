@@ -14,17 +14,9 @@ const zServedPacks = z.array(
 
 type ServedPacks = z.infer<typeof zServedPacks>
 
-function unverified(reason: unknown): undefined {
-  console.warn(
-    '[extensions] The backend lists no verified V4 packs; they load unverified.',
-    reason
-  )
-  return undefined
-}
-
 /**
- * The V4 packs the backend verified; `undefined` when it gives none, as an older backend does, an unusable reply, or none
- * within the request bound. The request stops, silently, when `startup` aborts.
+ * The V4 packs the backend verified; `undefined`, without a warning, when it gives none, as an older backend does, an
+ * unusable reply, or none within the request bound. The request stops when `startup` aborts.
  */
 export async function fetchExtensionPacks(
   startup?: AbortSignal
@@ -45,11 +37,11 @@ export async function fetchExtensionPacks(
         ? combineAbortSignals([deadline.signal, startup])
         : deadline.signal
     })
-    if (!response.ok) return unverified(`status ${response.status}`)
+    if (!response.ok) return undefined
     const parsed = zServedPacks.safeParse(await response.json())
-    return parsed.success ? parsed.data : unverified(parsed.error.message)
-  } catch (error) {
-    return startup?.aborted ? undefined : unverified(error)
+    return parsed.success ? parsed.data : undefined
+  } catch {
+    return undefined
   } finally {
     clearTimeout(timer)
   }

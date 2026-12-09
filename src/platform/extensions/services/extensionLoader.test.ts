@@ -242,7 +242,7 @@ describe('extension loading', () => {
         id: 'folder:My_Pack',
         version: undefined
       })
-      expect(console.warn).toHaveBeenCalledOnce()
+      expect(console.warn).not.toHaveBeenCalled()
     })
 
     it.for([
@@ -308,7 +308,7 @@ describe('extension loading', () => {
         packs: async () => Response.json([{ segment: 'My_Pack', id: 5 }])
       }
     ])(
-      'loads the packs unverified after $name, and says so once',
+      'loads the packs unverified after $name, without a warning',
       async ({ packs }) => {
         const comfy = await servedApi()
         const customExtensionLoaded = backendAnswers(packs)
@@ -321,7 +321,7 @@ describe('extension loading', () => {
           id: 'folder:My_Pack',
           version: undefined
         })
-        expect(console.warn).toHaveBeenCalledOnce()
+        expect(console.warn).not.toHaveBeenCalled()
         expect(reportError).not.toHaveBeenCalled()
       }
     )
