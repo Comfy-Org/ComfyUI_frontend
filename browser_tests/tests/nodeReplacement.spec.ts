@@ -14,7 +14,9 @@ import {
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import {
   getDeprecatedNodesGroup,
+  getNodeClassWidget,
   getSwapNodesGroup,
+  registerNodeClassWidget,
   setupNodeReplacement
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -300,6 +302,50 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       })
     })
   })
+
+  test.describe(
+    'Deprecated node replacement (vue nodes)',
+    { tag: '@vue-nodes' },
+    () => {
+      test.beforeEach(async ({ comfyPage }) => {
+        await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
+        await registerNodeClassWidget(
+          comfyPage,
+          ['ImageBatch', 'BatchImagesNode'],
+          'ImageBatch'
+        )
+        await comfyPage.workflow.loadWorkflow('nodes/deprecated_image_batch')
+      })
+
+      test("A replaced Vue node shows its replacement's DOM widget and output preview", async ({
+        comfyPage
+      }) => {
+        const nodeId = '2'
+        const vueNode = comfyPage.vueNodes.getNodeLocator(nodeId)
+        const nodeClassWidget = getNodeClassWidget(vueNode)
+        await expect(
+          nodeClassWidget,
+          'the deprecated node has the test DOM widget'
+        ).toHaveText('ImageBatch')
+
+        await openErrorsTab(comfyPage)
+        const deprecatedGroup = getDeprecatedNodesGroup(comfyPage.page)
+        await deprecatedGroup
+          .getByRole('button', { name: 'Replace All', exact: true })
+          .click()
+        await expect(deprecatedGroup).toBeHidden()
+
+        await expect.soft(nodeClassWidget).toHaveText('BatchImagesNode')
+
+        await comfyPage.page.evaluate((id) => {
+          window.app!.nodeOutputs[id] = {
+            images: [{ filename: 'example.png', subfolder: '', type: 'input' }]
+          }
+        }, nodeId)
+        await expect(vueNode.getByTestId(TestIds.node.mainImage)).toBeVisible()
+      })
+    }
+  )
 
   for (const mode of renderModes) {
     test.describe(
