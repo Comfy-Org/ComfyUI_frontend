@@ -147,15 +147,15 @@ function selectedNodeTarget():
 }
 
 const DEV_PACK_ID = 'simulacra/devtools'
-let devOverlays: NodeOverlayService | undefined
+let devOverlays: Promise<NodeOverlayService> | undefined
 onBeforeUnmount(() => getSharedExtensionRuntime().deactivatePack(DEV_PACK_ID))
 
-async function getDevOverlayService(): Promise<NodeOverlayService | undefined> {
-  if (!devOverlays) {
-    await getSharedExtensionRuntime().activatePack(DEV_PACK_ID, (ctx) => {
-      devOverlays = ctx.nodes
-    })
-  }
+function getDevOverlayService(): Promise<NodeOverlayService> {
+  devOverlays ??= new Promise((resolve) => {
+    void getSharedExtensionRuntime().activatePack(DEV_PACK_ID, (ctx) =>
+      resolve(ctx.nodes)
+    )
+  })
   return devOverlays
 }
 
@@ -182,11 +182,11 @@ async function pulseSelectedOverlay(): Promise<void> {
     return
   }
   const overlays = await getDevOverlayService()
-  overlays?.setStatus(target.docUid, target.nodeId, {
+  overlays.setStatus(target.docUid, target.nodeId, {
     level: 'warning',
     text: 'Simulacrum overlay (75%)'
   })
-  overlays?.setProgress(target.docUid, target.nodeId, 0.75)
+  overlays.setProgress(target.docUid, target.nodeId, 0.75)
   probeSummary.value = `Applied status + 75% progress to node ${target.nodeId}`
 }
 
@@ -251,8 +251,8 @@ async function clearSelectedOverlay(): Promise<void> {
   runtime.presentation.clearPackEphemeral('simulacra/timing' as PackId)
   runtime.presentation.clearPackEphemeral('simulacra/cache' as PackId)
   const overlays = await getDevOverlayService()
-  overlays?.setStatus(target.docUid, target.nodeId, null)
-  overlays?.setProgress(target.docUid, target.nodeId, null)
+  overlays.setStatus(target.docUid, target.nodeId, null)
+  overlays.setProgress(target.docUid, target.nodeId, null)
   probeSummary.value = `Cleared overlay & badge tray on node ${target.nodeId}`
 }
 
