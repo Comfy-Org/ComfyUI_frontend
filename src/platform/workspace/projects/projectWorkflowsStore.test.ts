@@ -947,7 +947,7 @@ describe('project workflows panel integration', () => {
     expect(checkpointWorkflowRecovery()).toBe(false)
   })
 
-  it('preserves a temporary workflow created and edited while default-project userdata sync is pending', async () => {
+  it('preserves temporary and newly saved-then-edited workflows created while default-project userdata sync is pending', async () => {
     await enableProjectsAndSelect()
     const store = useWorkflowStore()
 
@@ -965,8 +965,29 @@ describe('project workflows panel integration', () => {
     store.openWorkflowsInBackground({ right: [temp.path] })
     store.activeWorkflow = loadedTemp
 
+    const foo = store.createNewTemporary('foo.json', defaultGraph)
+    const loadedFoo = await foo.load()
+    store.openWorkflowsInBackground({ right: [foo.path] })
+    vi.mocked(api.storeUserData).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          path: 'workflows/foo.json',
+          modified: 1500,
+          size: 64
+        }),
+        { status: 200 }
+      )
+    )
+    await store.saveWorkflow(foo)
+    loadedFoo.changeTracker.activeState = {
+      ...structuredClone(defaultGraph),
+      extra: { editedAfterSave: true }
+    }
+    loadedFoo.isModified = true
+
     pendingUserData.resolve([
-      { path: 'saved-default.json', modified: 1000, size: 42 }
+      { path: 'saved-default.json', modified: 1000, size: 42 },
+      { path: 'foo.json', modified: 1500, size: 64 }
     ])
     await syncPromise
 
@@ -977,8 +998,22 @@ describe('project workflows panel integration', () => {
     expect(store.modifiedWorkflows.map((w) => w.instanceId)).toContain(
       temp.instanceId
     )
-    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/saved-default.json'
-    ])
+
+    const liveFoo = store.getWorkflowByPath('workflows/foo.json')
+    expect(liveFoo?.instanceId).toBe(foo.instanceId)
+    expect(store.openWorkflows.map((w) => w.instanceId)).toContain(
+      foo.instanceId
+    )
+    expect(store.modifiedWorkflows.map((w) => w.instanceId)).toContain(
+      foo.instanceId
+    )
+    expect(liveFoo?.activeState?.extra).toEqual({ editedAfterSave: true })
+
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual(
+      expect.arrayContaining([
+        'workflows/saved-default.json',
+        'workflows/foo.json'
+      ])
+    )
   })
 })

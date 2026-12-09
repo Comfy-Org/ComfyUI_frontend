@@ -808,6 +808,34 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
+  const updateSyncedUserDataWorkflow = (
+    existingWorkflow: ComfyWorkflow,
+    file: { modified: number; size: number }
+  ) => {
+    const isActiveWorkflow =
+      activeWorkflow.value?.path === existingWorkflow.path
+
+    if (!isActiveWorkflow && existingWorkflow.isModified) return
+
+    const nextLastModified = Math.max(
+      existingWorkflow.lastModified,
+      file.modified
+    )
+
+    const isMetadataUnchanged =
+      nextLastModified === existingWorkflow.lastModified &&
+      file.size === existingWorkflow.size
+
+    if (!isMetadataUnchanged) {
+      existingWorkflow.lastModified = nextLastModified
+      existingWorkflow.size = file.size
+    }
+
+    if (!isActiveWorkflow && !isMetadataUnchanged) {
+      existingWorkflow.unload()
+    }
+  }
+
   const commitReconciledUserDataLookup = (
     reconciled: Record<string, ComfyWorkflow>,
     snapshotPaths: Set<string>
@@ -816,12 +844,17 @@ export const useWorkflowStore = defineStore('workflow', () => {
     for (const [path, workflow] of Object.entries(reconciled)) {
       if (Object.hasOwn(workflowLookup.value, path)) {
         const occupant = workflowLookup.value[path]
-        if (occupant.isTemporary) continue
-        if (
-          toRaw(occupant) !== toRaw(workflow) &&
-          getProjectWorkflowMeta(occupant.instanceId)
-        ) {
+        if (occupant.isTemporary || toRaw(occupant) === toRaw(workflow)) {
+          continue
+        }
+        if (getProjectWorkflowMeta(occupant.instanceId)) {
           moveWorkflowPathInStore(occupant, getUnconflictedPath(occupant.path))
+        } else {
+          updateSyncedUserDataWorkflow(occupant, {
+            modified: workflow.lastModified,
+            size: workflow.size
+          })
+          continue
         }
       }
       workflowLookup.value[path] = workflow
@@ -851,30 +884,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           modified: file.modified,
           size: file.size
         }),
-      (existingWorkflow, file) => {
-        const isActiveWorkflow =
-          activeWorkflow.value?.path === existingWorkflow.path
-
-        if (!isActiveWorkflow && existingWorkflow.isModified) return
-
-        const nextLastModified = Math.max(
-          existingWorkflow.lastModified,
-          file.modified
-        )
-
-        const isMetadataUnchanged =
-          nextLastModified === existingWorkflow.lastModified &&
-          file.size === existingWorkflow.size
-
-        if (!isMetadataUnchanged) {
-          existingWorkflow.lastModified = nextLastModified
-          existingWorkflow.size = file.size
-        }
-
-        if (!isActiveWorkflow && !isMetadataUnchanged) {
-          existingWorkflow.unload()
-        }
-      },
+      updateSyncedUserDataWorkflow,
       (workflow) => workflow.isTemporary,
       (workflow, path) => {
         if (isActive(workflow) || (projectsAvailable && workflow.isModified)) {
