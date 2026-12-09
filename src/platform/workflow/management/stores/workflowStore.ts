@@ -14,6 +14,7 @@ import {
   deleteProjectWorkflowMeta,
   getProjectWorkflowMeta,
   parseWorkflowTimestamp,
+  projectWorkflowDraftKey,
   projectWorkflowNameFromPath,
   projectWorkflowPath,
   setProjectWorkflowMeta
@@ -124,11 +125,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
       new (providedChangeTracker())(workflow, initialState),
     graphEqual: (a, b) => providedChangeTracker().graphEqual(a, b),
     getDraftScope: () => useWorkflowDraftStoreV2().getScope(),
+    getDraftKey: (workflow) => projectWorkflowDraftKey(workflow),
     getDraft: (path) => useWorkflowDraftStoreV2().getDraft(path),
     saveDraft(workflow, state) {
       try {
         const saved = useWorkflowDraftStoreV2().saveDraft(
-          workflow.path,
+          projectWorkflowDraftKey(workflow),
           JSON.stringify(state),
           { name: workflow.key, isTemporary: workflow.isTemporary },
           { minUpdatedAt: workflow.lastModified }
@@ -199,7 +201,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         }
       }
       const projectId = activeProjectId()
-      if (!projectId) return null
+      if (!projectId || workflow.isPersisted) return null
       const created = await projectWorkflowsApi.create({
         name: projectWorkflowNameFromPath(workflow.path),
         workflow_json: state,
@@ -514,7 +516,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     openWorkflowPaths.value = openWorkflowPaths.value.filter(
       (path) => path !== workflow.path
     )
-    useWorkflowDraftStoreV2().removeDraft(workflow.path)
+    useWorkflowDraftStoreV2().removeDraft(projectWorkflowDraftKey(workflow))
     if (workflow.isTemporary) {
       forgetNodeHistories(workflow)
       clearThumbnail(workflow.key)
@@ -717,6 +719,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
     const existingByRemoteId = indexProjectWorkflows(projectId)
     const usedPaths = new Set<string>()
+    for (const [path, workflow] of Object.entries(workflowLookup.value)) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (meta?.projectId === projectId) continue
+      if (workflow.isTemporary || isActive(workflow)) {
+        usedPaths.add(path)
+      }
+    }
     const keptInstanceIds = new Set<string>()
 
     for (const row of rows) {
@@ -912,6 +921,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     try {
       const oldPath = workflow.path
       const oldKey = workflow.key
+      const oldDraftKey = projectWorkflowDraftKey(workflow)
       const draftStore = useWorkflowDraftStoreV2()
 
       await workflow.rename(newPath)
@@ -925,7 +935,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
         openWorkflowPaths.value.splice(openIndex, 1, workflow.path)
       }
 
-      draftStore.moveDraft(oldPath, newPath, workflow.key)
+      const newDraftKey = projectWorkflowDraftKey(workflow)
+      if (oldDraftKey !== newDraftKey) {
+        draftStore.moveDraft(oldDraftKey, newDraftKey, workflow.key)
+      }
 
       const newKey = workflow.key
       moveWorkflowThumbnail(oldKey, newKey)
@@ -944,8 +957,9 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const isProjectWorkflow = Boolean(
         getProjectWorkflowMeta(workflow.instanceId)
       )
+      const draftKey = projectWorkflowDraftKey(workflow)
       await workflow.delete()
-      useWorkflowDraftStoreV2().removeDraft(workflow.path)
+      useWorkflowDraftStoreV2().removeDraft(draftKey)
       const unbookmarked = isProjectWorkflow
         ? true
         : await bookmarkStore.setBookmarked(workflow.path, false)

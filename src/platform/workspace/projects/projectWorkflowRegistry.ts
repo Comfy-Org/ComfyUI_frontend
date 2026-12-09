@@ -32,6 +32,14 @@ export function clearProjectWorkflowMeta(): void {
   metaByInstanceId.clear()
 }
 
+export function projectWorkflowDraftKey(workflow: {
+  instanceId: string
+  path: string
+}): string {
+  const meta = metaByInstanceId.get(workflow.instanceId)
+  return meta ? `projects/${meta.projectId}/${meta.id}` : workflow.path
+}
+
 export function parseWorkflowTimestamp(iso: string): number {
   const ms = Date.parse(iso)
   return Number.isNaN(ms) ? Date.now() : ms

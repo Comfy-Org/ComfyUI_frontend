@@ -127,6 +127,7 @@ export interface WorkflowRuntime {
   /** `ChangeTracker.graphEqual`: the comparison that decides unsaved changes. */
   graphEqual(a: ComfyWorkflowJSON, b: ComfyWorkflowJSON): boolean
   getDraftScope(): string
+  getDraftKey(workflow: ComfyWorkflow): string
   getDraft(path: string): WorkflowDraft | null
   saveDraft(workflow: ComfyWorkflow, state: ComfyWorkflowJSON): void
   removeDraft(path: string): void
@@ -263,17 +264,18 @@ function readUsableDraft(
   runtime: WorkflowRuntime,
   workflow: ComfyWorkflow
 ): { state: ComfyWorkflowJSON; content: string } | null {
-  const draft = runtime.getDraft(workflow.path)
+  const draftKey = runtime.getDraftKey(workflow)
+  const draft = runtime.getDraft(draftKey)
   if (!draft) return null
   if (draft.updatedAt < workflow.lastModified) {
-    runtime.removeDraft(workflow.path)
+    runtime.removeDraft(draftKey)
     return null
   }
   try {
     return { state: JSON.parse(draft.data), content: draft.data }
   } catch (err) {
     console.warn('Failed to parse workflow draft, clearing it', err)
-    runtime.removeDraft(workflow.path)
+    runtime.removeDraft(draftKey)
     return null
   }
 }
@@ -532,7 +534,7 @@ export class ComfyWorkflow extends UserFile {
         this.content =
           state === draft.state ? draft.content : JSON.stringify(state)
         this._isModified = !draftMatchesSavedFile(runtime, initialState, state)
-        runtime.markDraftUsed(this.path)
+        runtime.markDraftUsed(runtime.getDraftKey(this))
       }
       return this as this & LoadedComfyWorkflow
     })()
@@ -598,7 +600,7 @@ export class ComfyWorkflow extends UserFile {
     tracker.initialState = savedState
     this.isModified = !runtime.graphEqual(savedState, tracker.activeState)
     if (draftScope === runtime.getDraftScope()) {
-      if (!this.isModified) runtime.removeDraft(this.path)
+      if (!this.isModified) runtime.removeDraft(runtime.getDraftKey(this))
       else if (runtime.isDraftPersistenceEnabled())
         runtime.saveDraft(this, tracker.activeState)
     }

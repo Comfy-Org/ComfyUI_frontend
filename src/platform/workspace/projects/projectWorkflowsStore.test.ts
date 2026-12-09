@@ -14,10 +14,15 @@ import {
   onProjectNotFound,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { clearProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import {
+  clearProjectWorkflowMeta,
+  projectWorkflowDraftKey
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import {
   formatProjectWorkflowError,
   projectWorkflowsApi
@@ -495,5 +500,114 @@ describe('project workflows panel integration', () => {
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
       'workflows/studio-only.json'
     ])
+  })
+
+  it('never POSTs an active persisted default-project workflow to /api/workflows and disambiguates a same-named project row', async () => {
+    await enableProjectsAndSelect()
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
+      { path: 'shared.json', modified: 1000, size: 42 }
+    ])
+    vi.mocked(api.getUserData).mockResolvedValueOnce(
+      new Response(JSON.stringify(defaultGraph), { status: 200 })
+    )
+
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const defaultWorkflow = store.getWorkflowByPath('workflows/shared.json')
+    assert.exists(defaultWorkflow)
+    const loadedDefault = await defaultWorkflow.load()
+    store.activeWorkflow = loadedDefault
+
+    useProjectsStore().select('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-studio-shared', 'shared', { project_id: 'proj-studio' })
+    ])
+    await store.syncWorkflows()
+
+    expect(store.getWorkflowByPath('workflows/shared.json')).toBe(
+      defaultWorkflow
+    )
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/shared (2).json'
+    ])
+
+    await store.saveWorkflow(defaultWorkflow)
+    expect(projectWorkflowsApi.create).not.toHaveBeenCalled()
+    expect(api.storeUserData).toHaveBeenCalledWith(
+      'workflows/shared.json',
+      expect.any(String),
+      expect.any(Object)
+    )
+  })
+
+  it('isolates drafts per project for same-named workflows and keeps flag-off draft keys unchanged', async () => {
+    const withTwoProjects = structuredClone(listProjectsByRole.owner)
+    withTwoProjects.projects.push({
+      ...withTwoProjects.projects[1],
+      id: 'proj-brand',
+      name: 'Brand'
+    })
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(withTwoProjects)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+
+    projectsStore.select('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-studio-a', 'a', { project_id: 'proj-studio' })
+    ])
+    await store.syncWorkflows()
+    const studioA = store.getWorkflowByPath('workflows/a.json')
+    assert.exists(studioA)
+    expect(projectWorkflowDraftKey(studioA)).toBe(
+      'projects/proj-studio/wf-studio-a'
+    )
+
+    const editedInStudio = {
+      ...structuredClone(defaultGraph),
+      extra: { editedIn: 'studio' }
+    }
+    draftStore.saveDraft(
+      projectWorkflowDraftKey(studioA),
+      JSON.stringify(editedInStudio),
+      { name: studioA.key, isTemporary: false },
+      { minUpdatedAt: Date.now() + 10_000 }
+    )
+
+    projectsStore.select('proj-brand')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-brand-a', 'a', { project_id: 'proj-brand' })
+    ])
+    await store.syncWorkflows()
+    const brandA = store.getWorkflowByPath('workflows/a.json')
+    assert.exists(brandA)
+    expect(projectWorkflowDraftKey(brandA)).toBe(
+      'projects/proj-brand/wf-brand-a'
+    )
+
+    const brandSaved = {
+      ...structuredClone(defaultGraph),
+      extra: { savedIn: 'brand' }
+    }
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-brand-a', 'a', { project_id: 'proj-brand' })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-brand-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: brandSaved
+    })
+
+    const loadedBrand = await brandA.load()
+    expect(loadedBrand.isModified).toBe(false)
+    expect(loadedBrand.activeState.extra).toEqual({ savedIn: 'brand' })
+
+    const localWorkflow = store.createNewTemporary('legacy.json', defaultGraph)
+    expect(projectWorkflowDraftKey(localWorkflow)).toBe('workflows/legacy.json')
   })
 })

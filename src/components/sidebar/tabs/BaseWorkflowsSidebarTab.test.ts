@@ -434,5 +434,32 @@ describe('BaseWorkflowsSidebarTab', () => {
         })
       ])
     })
+
+    it('swallows AbortError when opening a project workflow', async () => {
+      const workflow = createMockWorkflow(
+        'workflows/aborted.json',
+        'inst-aborted'
+      )
+      setProjectWorkflowMeta('inst-aborted', {
+        id: 'wf-2',
+        projectId: 'proj-studio',
+        latestVersion: 1
+      })
+      Object.assign(useWorkflowStore(), { workflows: [workflow] })
+      vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
+        new DOMException('The selected project changed', 'AbortError')
+      )
+
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'aborted')
+      await nextTick()
+
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      await leafNode.handleClick?.(new MouseEvent('click'))
+      expect(useToast().toasts).toHaveLength(0)
+    })
   })
 })

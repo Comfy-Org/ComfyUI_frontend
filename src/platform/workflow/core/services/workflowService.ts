@@ -20,6 +20,7 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
@@ -327,6 +328,7 @@ export const useWorkflowService = () => {
     const activeState = activeWorkflow.activeState
     if (!activeState) return
 
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const savedState = activeWorkflow.changeTracker?.initialState
     try {
       if (
@@ -335,12 +337,12 @@ export const useWorkflowService = () => {
         savedState &&
         ChangeTracker.graphEqual(savedState, activeState)
       ) {
-        workflowDraftStore.removeDraft(activeWorkflow.path)
+        workflowDraftStore.removeDraft(draftKey)
         return
       }
 
       const saved = workflowDraftStore.saveDraft(
-        activeWorkflow.path,
+        draftKey,
         JSON.stringify(activeState),
         {
           name: activeWorkflow.key,
@@ -1044,6 +1046,7 @@ export const useWorkflowService = () => {
 
     // Captured once: a mid-close rename mutates workflow.path in place.
     const closingPath = workflow.path
+    const closingDraftKey = projectWorkflowDraftKey(workflow)
     const closing = closingKey(workflow)
     closingWorkflowCounts.set(
       closing,
@@ -1111,7 +1114,7 @@ export const useWorkflowService = () => {
 
       await workflowStore.closeWorkflow(workflow)
       // Only after the close is real: a still-open tab keeps its draft.
-      workflowDraftStore.removeDraft(closingPath)
+      workflowDraftStore.removeDraft(closingDraftKey)
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
     } finally {

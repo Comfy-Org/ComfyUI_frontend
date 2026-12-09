@@ -195,6 +195,7 @@ import {
   getWorkflowSuffix
 } from '@/utils/formatUtil'
 import { buildTree, sortedTree } from '@/utils/treeUtil'
+import { isAbortError } from '@/utils/typeGuardUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { title, filter, searchSubject, dataTestid, hideLeafIcon } = defineProps<{
@@ -381,7 +382,9 @@ const renderTreeNode = (
         try {
           await workflowService.openWorkflow(workflow, { initiator: 'user' })
         } catch (error) {
-          toastErrorHandler(formatProjectWorkflowError(error))
+          if (!isAbortError(error)) {
+            toastErrorHandler(formatProjectWorkflowError(error))
+          }
         }
       } else {
         await workflowService.openWorkflow(workflow, { initiator: 'user' })
