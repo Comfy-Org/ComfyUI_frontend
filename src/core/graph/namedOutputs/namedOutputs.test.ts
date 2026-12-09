@@ -32,6 +32,7 @@ import {
   connectWithHiddenLink,
   convertOutputsToNamedLinks,
   getOutputLabels,
+  getterLabel,
   isUnboundGetter,
   removeOutputName,
   renameNamedLinks,
@@ -42,7 +43,8 @@ function createHost(events: string[] = []) {
   return {
     emitBeforeChange: vi.fn(() => events.push('before')),
     emitAfterChange: vi.fn(() => events.push('after')),
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
+    deselectAll: vi.fn()
   }
 }
 
@@ -62,7 +64,7 @@ function pickerLabels(
     createHost(),
     graph,
     { node, slot: 0, direction },
-    { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+    { goTo: vi.fn() }
   )
   const id = direction === 'input' ? 'connectNamedOutput' : 'connectToInput'
   return labels(options.find((option) => option.id === id)?.submenu)
@@ -312,7 +314,7 @@ describe('named outputs', () => {
         host,
         graph,
         { ...output, direction: 'output' },
-        { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+        { goTo: vi.fn() }
       ).find(({ id }) => id === 'removeOutputName')
     for (const name of ['alpha', 'beta'])
       setOutputName(host, graph, output, name)
@@ -328,7 +330,7 @@ describe('named outputs', () => {
     expect(getOutputLabels(graph, output)).toEqual([])
   })
 
-  it('groups outputs labelled alike under the label, one entry per output, and offers only type-compatible outputs', () => {
+  it('suffixes a name another output holds, whatever its type, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
     const latent = createTestNode(graph, [], ['LATENT'], 'Latent')
@@ -346,13 +348,9 @@ describe('named outputs', () => {
     setOutputName(host, graph, { node: clip, slot: 0 }, 'text')
 
     expect(pickerLabels(graph, target, 'input')).toEqual([
-      {
-        model: [
-          `Latent #${latent.id}`,
-          `Loader A #${first.id}`,
-          `Loader B #${second.id}`
-        ]
-      },
+      `model (Loader A #${first.id})`,
+      `model#1 (Latent #${latent.id})`,
+      `model#2 (Loader B #${second.id})`,
       `wild (Anything #${any.id})`
     ])
   })
@@ -393,7 +391,7 @@ describe('named outputs', () => {
     }
   )
 
-  it('copies output names with their node, keeping the label and suffixing the name apart from every same-type name', () => {
+  it('copies output names with their node, suffixing each copy apart from every name in the graph', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'])
     setOutputName(createHost(), graph, { node: source, slot: 0 }, 'backbone')
@@ -411,12 +409,12 @@ describe('named outputs', () => {
       )
     ).toEqual([
       { output_0: [{ name: 'backbone', label: 'backbone' }] },
-      { output_0: [{ name: 'backbone#1', label: 'backbone' }] },
-      { output_0: [{ name: 'backbone#2', label: 'backbone' }] }
+      { output_0: [{ name: 'backbone#1', label: 'backbone#1' }] },
+      { output_0: [{ name: 'backbone#2', label: 'backbone#2' }] }
     ])
   })
 
-  it('renames a pasted output that collides with a same-type name, leaving the original and its getter alone', () => {
+  it('renames a pasted output that collides with a name, relabelling its pasted getter and leaving the original and its getter alone', () => {
     const graph = createTestRootGraph()
     const source = createTestNode(graph, [], ['MODEL'])
     const target = createTestNode(graph, ['MODEL'])
@@ -443,9 +441,17 @@ describe('named outputs', () => {
         .map((node) => node.serialize().properties?.outputNames)
     ).toEqual([
       { output_0: [{ name: 'model', label: 'model' }] },
-      { output_0: [{ name: 'model#1', label: 'model' }] }
+      { output_0: [{ name: 'model#1', label: 'model#1' }] }
     ])
-    expect(inputLink(graph, target.id, 0)?.origin_id).toBe(source.id)
+    const [, pastedTarget] = graph.nodes.filter((node) => node.inputs.length)
+    const originalLink = inputLink(graph, target.id, 0)
+    const pastedLink = inputLink(graph, pastedTarget.id, 0)
+    assert.exists(originalLink)
+    assert.exists(pastedLink)
+    expect(originalLink.origin_id).toBe(source.id)
+    expect(
+      [originalLink, pastedLink].map((link) => getterLabel(graph, link))
+    ).toEqual(['model', 'model#1'])
   })
 
   it('gives the subgraph node the name of a setter converted into it, so the getters outside stay bound', () => {
@@ -662,11 +668,11 @@ describe('named outputs', () => {
       createHost(events),
       graph,
       { node: target, slot: 1, direction: 'output' },
-      { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+      { goTo: vi.fn() }
     ).find(({ id }) => id === 'makeSetter')
 
     expect(labels(makeSetterOption?.submenu)).toEqual([
-      `clip_one (Loader #${holder.id})`
+      `clip_one#1 (Loader #${holder.id})`
     ])
 
     makeSetterOption?.submenu?.[0].action?.()
@@ -681,7 +687,7 @@ describe('named outputs', () => {
     ).toEqual([
       { output_0: [{ name: 'clip_one', label: 'clip_one' }] },
       undefined,
-      { output_1: [{ name: 'clip_one#1', label: 'clip_one' }] }
+      { output_1: [{ name: 'clip_one#1', label: 'clip_one#1' }] }
     ])
     expect(events).toEqual(['before', 'after'])
   })
@@ -711,7 +717,7 @@ describe('named outputs', () => {
         createHost(),
         graph,
         { node, slot: 0, direction },
-        { promptName: () => Promise.resolve(null), goTo }
+        { goTo }
       )
     const section = (node: LGraphNode, direction: 'input' | 'output') =>
       options(node, direction).map(({ id, label, submenu }) =>
@@ -854,7 +860,7 @@ describe('named outputs', () => {
           host,
           graph,
           { node: blocked, slot: 0, direction: 'output' },
-          { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+          { goTo: vi.fn() }
         ).map(({ id }) => id)
       ).not.toContain('nameOutput')
     }

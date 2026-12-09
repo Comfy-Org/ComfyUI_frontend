@@ -18,7 +18,8 @@ function createHost(events: string[] = []) {
   return {
     emitBeforeChange: vi.fn(() => events.push('before')),
     emitAfterChange: vi.fn(() => events.push('after')),
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
+    deselectAll: vi.fn()
   }
 }
 
@@ -27,7 +28,7 @@ function openInputsOption(graph: LGraph, node: LGraphNode, events?: string[]) {
     createHost(events),
     graph,
     { node, slot: 0, direction: 'output' },
-    { promptName: () => Promise.resolve(null), goTo: vi.fn() }
+    { goTo: vi.fn() }
   ).find(({ id }) => id === 'connectToOpenInputs')
 }
 
