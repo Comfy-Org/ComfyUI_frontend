@@ -16,7 +16,10 @@ import {
   getExecutionIdByNode,
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
-import { getRegistryCnrId } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import {
+  getCnrIdFromNode,
+  getRegistryCnrId
+} from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
 
 function replacementFieldsFor(replacement: NodeReplacement | null) {
@@ -68,7 +71,11 @@ function withCurrentReplacement(
     savedWidgetsOf(placeholder?.last_serialization),
     nodeType.editorReplacementCandidate
   )
-  return { ...nodeType, ...replacementFieldsFor(replacement) }
+  return {
+    ...nodeType,
+    cnrId: store.getMissingNodePack(nodeType.type, nodeType.cnrId),
+    ...replacementFieldsFor(replacement)
+  }
 }
 
 /** Scan the live graph for unregistered node types and build a full MissingNodeType list. */
@@ -90,7 +97,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
 
     const cnrId = useNodeReplacementStore().getMissingNodePack(
       originalType,
-      node.properties
+      getCnrIdFromNode(node)
     )
     const executionId = getExecutionIdByNode(rootGraph, node)
 

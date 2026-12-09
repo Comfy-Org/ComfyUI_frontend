@@ -48,6 +48,16 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+const mxSliderCompatibility: NodeReplacement = {
+  old_node_id: 'mxSlider',
+  new_node_id: 'mxSlider (Compat)',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'comfyui-mxtoolkit',
+  kind: 'compatibility'
+}
+
 function mockNode(
   id: number,
   type: string,
@@ -251,17 +261,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
 
   it('reports a missing stand-in with its original pack and no swap', () => {
     useNodeReplacementStore().replacements = {
-      mxSlider: [
-        {
-          old_node_id: 'mxSlider',
-          new_node_id: 'mxSlider (Compat)',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfyui-mxtoolkit',
-          kind: 'compatibility'
-        }
-      ],
+      mxSlider: [mxSliderCompatibility],
       'mxSlider (Compat)': [
         {
           old_node_id: 'mxSlider (Compat)',
@@ -527,6 +527,35 @@ describe('refreshMissingNodeReplacements', () => {
 
     expect(getMissingNodesError(store).nodeTypes).toEqual([
       { type: 'StringConstant', nodeId: '1', isReplaceable: false }
+    ])
+  })
+
+  it("names a surfaced stand-in's original pack once replacements load", () => {
+    const graph = mockGraph()
+    vi.mocked(getNodeByExecutionId).mockImplementation((root, id) =>
+      root === graph && id === '1'
+        ? mockNode(1, 'mxSlider (Compat)', {
+            properties: { cnr_id: 'comfycompatibilitynodes' }
+          })
+        : null
+    )
+    const store = useMissingNodesErrorStore()
+    store.setMissingNodeTypes([
+      {
+        type: 'mxSlider (Compat)',
+        nodeId: '1',
+        cnrId: 'comfycompatibilitynodes',
+        isReplaceable: false
+      }
+    ])
+    useNodeReplacementStore().replacements = {
+      mxSlider: [mxSliderCompatibility]
+    }
+
+    refreshMissingNodeReplacements(graph)
+
+    expect(getMissingNodesError(store).nodeTypes).toEqual([
+      expect.objectContaining({ cnrId: 'comfyui-mxtoolkit' })
     ])
   })
 })

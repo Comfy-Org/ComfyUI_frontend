@@ -171,7 +171,10 @@ import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
-import { getRegistryCnrId } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import {
+  getCnrIdFromProperties,
+  getRegistryCnrId
+} from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import {
   missingNodeReplacementFields,
@@ -1594,7 +1597,7 @@ export class ComfyApp implements IComfyApp {
               if (!isMuted) {
                 const cnrId = nodeReplacementStore.getMissingNodePack(
                   n.type,
-                  n.properties
+                  getCnrIdFromProperties(n.properties)
                 )
                 const executionId = pathPrefix
                   ? `${pathPrefix}:${n.id}`
@@ -2450,7 +2453,7 @@ export class ComfyApp implements IComfyApp {
               type: data.class_type,
               cnrId: nodeReplacementStore.getMissingNodePack(
                 data.class_type,
-                node.properties
+                getCnrIdFromProperties(node.properties)
               ),
               isReplaceable: replacement !== null,
               replacement: replacement ?? undefined

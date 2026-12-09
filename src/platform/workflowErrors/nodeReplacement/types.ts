@@ -15,6 +15,7 @@ interface OutputMap {
   old_idx: number
 }
 
+/** Kinds that only swap two installed nodes: the fetch asks for them and the missing and deprecated lookups skip them. */
 export const PACK_SWAP_KINDS = ['compatibility', 'restore'] as const
 
 export type PackSwapKind = (typeof PACK_SWAP_KINDS)[number]

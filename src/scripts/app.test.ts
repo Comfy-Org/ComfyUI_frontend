@@ -6055,12 +6055,6 @@ describe('ComfyApp', () => {
         return workflow
       }
 
-      const reportedWithOriginalPack = expect.objectContaining({
-        type: 'mxSlider (Compat)',
-        cnrId: 'comfyui-mxtoolkit',
-        isReplaceable: false
-      })
-
       it('is counted under its original pack when a workflow opens', async () => {
         prepare()
         app.canvasElRef.value = document.createElement('canvas')
@@ -6121,7 +6115,11 @@ describe('ComfyApp', () => {
         )
 
         expect(workflow.pendingWarnings?.missingNodeTypes).toContainEqual(
-          reportedWithOriginalPack
+          expect.objectContaining({
+            type: 'mxSlider (Compat)',
+            cnrId: 'comfyui-mxtoolkit',
+            isReplaceable: false
+          })
         )
       })
     })

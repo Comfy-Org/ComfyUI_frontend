@@ -1498,12 +1498,12 @@ describe('onNodeRemoved clears missing asset errors by execution ID', () => {
   })
 })
 
-describe('realtime scan verifies pending cloud candidates', () => {
+describe('realtime scan of a missing stand-in', () => {
   beforeEach(() => {
     vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(false)
   })
 
-  it('un-bypass path reports a missing stand-in with its original pack', async () => {
+  it('un-bypass path reports a missing stand-in with its original pack', () => {
     const graph = new LGraph()
     const node = new LGraphNode('mxSlider (Compat)')
     node.type = 'mxSlider (Compat)'
@@ -1536,16 +1536,20 @@ describe('realtime scan verifies pending cloud candidates', () => {
       newValue: LGraphEventMode.ALWAYS
     })
 
-    await vi.waitFor(() => {
-      expect(
-        useMissingNodesErrorStore().missingNodesError?.nodeTypes
-      ).toContainEqual(
-        expect.objectContaining({
-          type: 'mxSlider (Compat)',
-          cnrId: 'comfyui-mxtoolkit'
-        })
-      )
-    })
+    expect(
+      useMissingNodesErrorStore().missingNodesError?.nodeTypes
+    ).toContainEqual(
+      expect.objectContaining({
+        type: 'mxSlider (Compat)',
+        cnrId: 'comfyui-mxtoolkit'
+      })
+    )
+  })
+})
+
+describe('realtime scan verifies pending cloud candidates', () => {
+  beforeEach(() => {
+    vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(false)
   })
 
   it('un-bypass path surfaces pending model candidates after verification', async () => {

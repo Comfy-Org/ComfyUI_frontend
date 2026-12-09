@@ -15,7 +15,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
-import { getCnrIdFromProperties, getRegistryCnrId } from './cnrIdUtil'
+import { getRegistryCnrId } from './cnrIdUtil'
 import {
   getCoreEquivalent,
   getInstalledCoreEquivalent
@@ -257,18 +257,30 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     return entry && target && hasSameInterface(source, target) ? entry : null
   }
 
+  const standInOriginalPacks = computed(
+    () =>
+      new Map(
+        Object.values(replacements.value)
+          .flat()
+          .flatMap((entry) =>
+            entry.kind === 'compatibility' && entry.old_pack
+              ? [[entry.new_node_id, entry.old_pack] as const]
+              : []
+          )
+      )
+  )
+
+  /** The pack of the node a compatibility stand-in runs, or undefined when no loaded compatibility entry names the type with a pack. */
+  function getStandInOriginalPack(nodeType: string): string | undefined {
+    return standInOriginalPacks.value.get(nodeType)
+  }
+
   /** The pack a missing node needs: a compatibility stand-in needs its original's pack, other nodes the pack they were saved from. */
   function getMissingNodePack(
     nodeType: string,
-    properties: Record<string, unknown> | undefined | null
+    savedPack: string | undefined
   ): string | undefined {
-    const standIn = Object.values(replacements.value)
-      .flat()
-      .find(
-        (entry) =>
-          entry.kind === 'compatibility' && entry.new_node_id === nodeType
-      )
-    return standIn?.old_pack ?? getCnrIdFromProperties(properties)
+    return getStandInOriginalPack(nodeType) ?? savedPack
   }
 
   return {
@@ -284,6 +296,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     getReplacementForInstalled,
     getReplacementForMissing,
     getMissingNodePack,
+    getStandInOriginalPack,
     hasReplacement
   }
 })
