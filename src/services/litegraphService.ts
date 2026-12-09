@@ -618,7 +618,7 @@ export const useLitegraphService = () => {
         addOutputs(this, registration.nodeDef.outputs)
         setInitialSize(this)
         this.serialize_widgets = true
-        void extensionService.invokeExtensionsAsync('nodeCreated', this)
+        extensionService.invokeNodeCreated(this)
       }
 
       protected override createPromotedHostWidget(
@@ -736,7 +736,7 @@ export const useLitegraphService = () => {
           this.bgcolor = LGraphCanvas.node_colors.yellow.bgcolor
         }
 
-        void extensionService.invokeExtensionsAsync('nodeCreated', this)
+        extensionService.invokeNodeCreated(this)
       }
 
       /**

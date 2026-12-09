@@ -19,6 +19,7 @@ import type {
   GraphConfigureContext
 } from '@/types/comfy'
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { provideExtensionService } from '@/platform/extensions/services/extensionServiceAccess'
 import { captureLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
@@ -334,12 +335,7 @@ export const useExtensionService = () => {
       : undefined
     const app = graphLoadDispatch?.hookApp ?? useApp()
     const logError = (ext: ComfyExtension, error: unknown) =>
-      console.error(
-        `Error calling extension '${ext.name}' method '${method}'`,
-        { error },
-        { extension: ext },
-        { args }
-      )
+      logHookError(ext, method, args, error)
 
     const results: unknown[] = []
     const calls: {
@@ -408,6 +404,31 @@ export const useExtensionService = () => {
     }
   }
 
+  /** Runs every `nodeCreated` hook for a node now, deferring rejection handling inside `withDeferredNodeCreatedSettlement`. */
+  const invokeNodeCreated = (node: LGraphNode) => {
+    const pending = deferredNodeCreatedResults
+    if (!pending) {
+      void invokeExtensionsAsync('nodeCreated', node)
+      return
+    }
+    const app = useApp()
+    for (const ext of extensionStore.enabledExtensions) {
+      const fn = ext.nodeCreated
+      if (typeof fn !== 'function') continue
+      try {
+        const result: unknown = captureLegacyGraphPatches(
+          app,
+          ext,
+          'nodeCreated',
+          () => fn.call(ext, node, app)
+        )
+        if (result !== undefined) pending.push({ ext, node, result })
+      } catch (error) {
+        logHookError(ext, 'nodeCreated', [node], error)
+      }
+    }
+  }
+
   /** Runs one startup step on the given extensions only, in order; returns the ones that threw. */
   const invokeStartupHook = async <T extends StartupHook>(
     extensions: ComfyExtension[],
@@ -450,7 +471,63 @@ export const useExtensionService = () => {
     registerExtensionNow,
     invokeExtensions,
     invokeExtensionsAsync,
-    invokeStartupHook
+    invokeStartupHook,
+    invokeNodeCreated,
+    withDeferredNodeCreatedSettlement
+  }
+}
+
+function logHookError(
+  ext: ComfyExtension,
+  method: string,
+  args: readonly unknown[],
+  error: unknown
+) {
+  console.error(
+    `Error calling extension '${ext.name}' method '${method}'`,
+    { error },
+    { extension: ext },
+    { args }
+  )
+}
+
+interface PendingNodeCreated {
+  ext: ComfyExtension
+  node: LGraphNode
+  result: unknown
+}
+
+const NODE_CREATED_SETTLE_CHUNK = 20_000
+
+let deferredNodeCreatedResults: PendingNodeCreated[] | undefined
+
+function withDeferredNodeCreatedSettlement<T>(configure: () => T): T {
+  if (deferredNodeCreatedResults) return configure()
+  const pending: PendingNodeCreated[] = []
+  deferredNodeCreatedResults = pending
+  try {
+    return configure()
+  } finally {
+    deferredNodeCreatedResults = undefined
+    void handleNodeCreatedRejections(pending)
+  }
+}
+
+async function handleNodeCreatedRejections(pending: PendingNodeCreated[]) {
+  for (
+    let start = 0;
+    start < pending.length;
+    start += NODE_CREATED_SETTLE_CHUNK
+  ) {
+    if (start > 0) await Promise.resolve()
+    for (const { ext, node, result } of pending.slice(
+      start,
+      start + NODE_CREATED_SETTLE_CHUNK
+    )) {
+      Promise.resolve(result).catch((error: unknown) =>
+        logHookError(ext, 'nodeCreated', [node], error)
+      )
+    }
   }
 }
 

@@ -1705,9 +1705,11 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          graph.configure(graphData as ISerialisedGraph, undefined, {
-            preserveMountedNodeSizes: options.restoreHistory
-          })
+          useExtensionService().withDeferredNodeCreatedSettlement(() =>
+            graph.configure(graphData as ISerialisedGraph, undefined, {
+              preserveMountedNodeSizes: options.restoreHistory
+            })
+          )
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
 

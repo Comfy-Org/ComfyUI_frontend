@@ -1183,3 +1183,41 @@ describe('a disabled extension', () => {
     expect(useExtensionStore().isExtensionInstalled('off')).toBe(false)
   })
 })
+
+describe('nodeCreated during graph configure', () => {
+  it('runs hooks before configure returns and logs a rejection from a later chunk', async () => {
+    const events: string[] = []
+    const failure = new Error('last node failed')
+    const nodeCount = 20_001
+    let calls = 0
+    useExtensionStore().registerExtension({
+      name: 'rejects-last',
+      async nodeCreated() {
+        calls++
+        if (calls === nodeCount) throw failure
+      }
+    })
+    useExtensionStore().registerExtension({
+      name: 'records',
+      nodeCreated: () => void events.push('nodeCreated')
+    })
+    const service = useExtensionService()
+    const node = new LGraphNode('test')
+
+    service.withDeferredNodeCreatedSettlement(() => {
+      Array.from({ length: nodeCount }, () => service.invokeNodeCreated(node))
+      events.push('configured')
+    })
+
+    expect(events.at(-1)).toBe('configured')
+    expect(events).toHaveLength(nodeCount + 1)
+    await vi.waitFor(() =>
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        "Error calling extension 'rejects-last' method 'nodeCreated'",
+        { error: failure },
+        expect.anything(),
+        expect.anything()
+      )
+    )
+  })
+})
