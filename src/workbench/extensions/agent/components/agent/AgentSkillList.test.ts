@@ -336,16 +336,24 @@ describe('AgentSkillList', () => {
     expect(emitted().createWithAgent).toHaveLength(1)
   })
 
-  it('collapses available Comfy skills into one expandable read-only disclosure in the empty state', async () => {
+  it('expands What the agent comes with to show all built-in chips and updates the fixed detail line on hover and focus', async () => {
+    const builtins: BuiltinSkill[] = [
+      BUILTIN_AD,
+      BUILTIN_BATCH,
+      { name: 'character-design', description: 'Design an original character' },
+      { name: 'reverse-prompt', description: 'Extract reusable prompts' },
+      { name: 'sound-design', description: 'Add voice, music and SFX' }
+    ]
     seedCatalog([])
-    seedBuiltinSkills([BUILTIN_AD, BUILTIN_BATCH])
+    seedBuiltinSkills(builtins)
     const { emitted } = mount()
 
     const disclosure = screen.getByRole('button', {
-      name: '2 Comfy skills are already available'
+      name: 'What the agent comes with'
     })
     expect(disclosure).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText('/product-ad')).toBeNull()
+    expect(screen.queryByText(/already available/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
 
     await userEvent.click(disclosure)
 
@@ -355,42 +363,48 @@ describe('AgentSkillList', () => {
         (_content, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            'The agent uses these automatically when your request fits. You can also type /name in the composer.'
+            'Skills built into the agent. It picks one up when your request fits, and you can type /name in the composer to use one directly.'
       )
     ).toBeVisible()
-    const list = screen.getByRole('list', { name: 'Comfy skills' })
-    const rows = within(list).getAllByRole('listitem')
-    expect(rows).toHaveLength(2)
-    expect(within(rows[0]).getByText('/product-ad')).toBeVisible()
+    const group = screen.getByRole('group', {
+      name: 'What the agent comes with'
+    })
+    const chips = within(group).getAllByRole('button')
+    expect(chips.map((chip) => chip.textContent.trim())).toEqual(
+      builtins.map((skill) => `/${skill.name}`)
+    )
     expect(
-      within(rows[0]).getByText(
-        'Turn a product photo into a short commercial ad'
-      )
+      screen.getByText('Hover or focus a skill to see what it does.')
     ).toBeVisible()
-    expect(within(rows[1]).getByText('/batch-generation')).toBeVisible()
-    expect(
-      within(rows[1]).getByText(
-        'Run batch generations across prompt variations'
-      )
-    ).toBeVisible()
-    expect(within(list).queryByRole('button')).toBeNull()
 
-    await userEvent.click(within(rows[0]).getByText('/product-ad'))
+    await userEvent.hover(chips[0])
+    const detail = screen.getByTitle(BUILTIN_AD.description)
+    expect(detail).toHaveTextContent(
+      `/product-ad${BUILTIN_AD.description}`
+    )
+    expect(within(detail).getByText('/product-ad').tagName).toBe('STRONG')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+
+    chips[1].focus()
+    const focusedDetail = await screen.findByTitle(BUILTIN_BATCH.description)
+    expect(focusedDetail).toHaveTextContent(
+      `/batch-generation${BUILTIN_BATCH.description}`
+    )
+    expect(within(focusedDetail).getByText('/batch-generation').tagName).toBe(
+      'STRONG'
+    )
+
+    await userEvent.click(chips[0])
     expect(emitted().createWithAgent).toBeUndefined()
     expect(emitted().edit).toBeUndefined()
 
     await userEvent.click(disclosure)
     expect(disclosure).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText('/product-ad')).toBeNull()
-  })
+    expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
 
-  it('uses the singular Comfy skill label when only one built-in skill is available', () => {
-    seedCatalog([])
-    seedBuiltinSkills([BUILTIN_AD])
-    mount()
-
+    await userEvent.click(disclosure)
     expect(
-      screen.getByRole('button', { name: '1 Comfy skill is already available' })
+      screen.getByText('Hover or focus a skill to see what it does.')
     ).toBeVisible()
   })
 
@@ -398,25 +412,29 @@ describe('AgentSkillList', () => {
     { state: 'empty', items: [] as BuiltinSkill[], loadFailed: false },
     { state: 'failed', items: [BUILTIN_AD], loadFailed: true }
   ])(
-    'hides the Comfy skills disclosure when built-in skills are $state',
+    'hides What the agent comes with when built-in skills are $state',
     ({ items, loadFailed }) => {
       seedCatalog([])
       const builtins = seedBuiltinSkills(items)
       builtins.loadFailed = loadFailed
       mount()
 
-      expect(screen.queryByRole('button', { name: /Comfy skills?/ })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: 'What the agent comes with' })
+      ).toBeNull()
     }
   )
 
-  it('does not show the Comfy skills section in the populated list', () => {
+  it('does not show What the agent comes with in the populated list', () => {
     seedCatalog([LANDSCAPE])
     seedBuiltinSkills([BUILTIN_AD, BUILTIN_BATCH])
     mount()
 
     expect(screen.getByRole('heading', { name: 'Your skills' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Comfy skills?/ })).toBeNull()
-    expect(screen.queryByText('/product-ad')).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'What the agent comes with' })
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
   })
 
   it('keeps Create with the agent disabled while the first listing is still loading', () => {

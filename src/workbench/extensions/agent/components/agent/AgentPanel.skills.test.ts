@@ -92,7 +92,9 @@ describe('AgentPanel skills screen', () => {
 
     expect(await screen.findByText('portrait')).toBeVisible()
     expect(screen.queryByText('batch-generation')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Comfy skills?/ })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'What the agent comes with' })
+    ).toBeNull()
   })
 
   it('returns to the chat with the draft intact and the prompt focused', async () => {
