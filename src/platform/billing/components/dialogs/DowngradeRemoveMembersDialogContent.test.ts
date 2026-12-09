@@ -179,4 +179,19 @@ describe('DowngradeRemoveMembersDialogContent', () => {
     expect(getPhraseInput()).toHaveValue('')
     expect(getChangePlanButton()).toBeDisabled()
   })
+
+  it('lists the frozen projects instead of the member removal text when only projects change', () => {
+    mountComponent({
+      projectChange: {
+        freezes_projects: [{ id: 'p1', name: 'Marketing' }],
+        over_project_limit: false
+      }
+    })
+    expect(screen.getByText('Marketing')).toBeTruthy()
+    expect(
+      screen.queryByText(
+        'All other members of this workspace will be immediately removed.'
+      )
+    ).toBeNull()
+  })
 })

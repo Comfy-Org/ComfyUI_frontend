@@ -68,6 +68,7 @@
   "ignorePatterns": [
     // Static assets, not analyzable source.
     "public/**",
+    "scripts/registry-census/detection-proof/corpus/**",
     // Devtools browser-extension artifacts, loaded dynamically (mirrors knip).
     "tools/devtools/**",
     // Storybook-only mocks, reached through Storybook's vite alias, not the prod graph.

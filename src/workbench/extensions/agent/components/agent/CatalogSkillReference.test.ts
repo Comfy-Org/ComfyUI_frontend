@@ -9,7 +9,7 @@ import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
 import CatalogSkillReference from './CatalogSkillReference.vue'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 function pack(id: string, name: string): SkillPack {
   return {
