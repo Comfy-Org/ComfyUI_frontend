@@ -23,6 +23,7 @@ import {
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey
@@ -1183,7 +1184,10 @@ export const useWorkflowService = () => {
   ): boolean => {
     const creatorId = getProjectWorkflowMeta(workflow.instanceId)?.createdBy
     const currentUserId = useCurrentUser().resolvedUserInfo.value?.id
-    return Boolean(creatorId && currentUserId && creatorId !== currentUserId)
+    return pendingServerFact(
+      'BE-28869',
+      Boolean(creatorId && currentUserId && creatorId !== currentUserId)
+    )
   }
 
   const confirmProjectWorkflowDelete = (
