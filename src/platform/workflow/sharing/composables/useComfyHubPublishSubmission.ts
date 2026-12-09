@@ -1,7 +1,9 @@
-import type { AssetInfo, ComfyHubProfile } from '@/schemas/apiSchema'
+import type { AssetInfo } from '@comfyorg/ingest-types'
+import type { ComfyHubProfile } from '@/platform/workflow/sharing/schemas/shareSchemas'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'
+import type { ComfyHubPublishOutcome } from '@/platform/workflow/sharing/services/comfyHubService'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import { normalizeTags } from '@/platform/workflow/sharing/utils/normalizeTags'
@@ -11,7 +13,7 @@ function getFileContentType(file: File): string {
 }
 
 function getUsername(profile: ComfyHubProfile | null): string {
-  const username = profile?.username?.trim()
+  const username = profile?.username.trim()
   if (!username) {
     throw new Error('ComfyHub profile is required before publishing')
   }
@@ -65,7 +67,7 @@ export function useComfyHubPublishSubmission() {
 
   async function submitToComfyHub(
     formData: ComfyHubPublishFormData
-  ): Promise<void> {
+  ): Promise<ComfyHubPublishOutcome> {
     const username = getUsername(profile.value)
     const workflowFilename = getWorkflowFilename(
       workflowStore.activeWorkflow?.path
@@ -100,7 +102,7 @@ export function useComfyHubPublishSubmission() {
           )
         : undefined
 
-    await comfyHubService.publishWorkflow({
+    return await comfyHubService.publishWorkflow({
       username,
       name: formData.name,
       workflowFilename,

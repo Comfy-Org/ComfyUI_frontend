@@ -127,13 +127,3 @@ export function getProviderBorderStyle(providerName: string): string {
 
   return colors
 }
-
-/**
- * Generates a unique category ID from a category group and title
- */
-export function generateCategoryId(
-  categoryGroup: string,
-  categoryTitle: string
-) {
-  return `${categoryGroup.toLowerCase().replace(/\s+/g, '-')}-${categoryTitle.toLowerCase().replace(/\s+/g, '-')}`
-}

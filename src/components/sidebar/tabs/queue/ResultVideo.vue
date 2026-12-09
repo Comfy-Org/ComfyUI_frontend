@@ -1,30 +1,63 @@
 <template>
-  <video controls class="max-h-[90vh] max-w-[90vw]">
-    <source :src="url" :type="htmlVideoType" />
+  <video
+    ref="video"
+    data-testid="result-video"
+    controls
+    :autoplay="autoplay"
+    class="max-h-[90vh] max-w-[90vw]"
+    @error="onSourceError"
+  >
+    <source
+      data-testid="result-video-source"
+      :src="url"
+      :type="htmlVideoType"
+      @error="onSourceError"
+    />
     {{ $t('g.videoFailedToLoad') }}
   </video>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
+
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useExtensionStore } from '@/stores/extensionStore'
-import type { ResultItemImpl } from '@/stores/queueStore'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import {
+  resultItemUrl,
+  resultItemVhsAdvancedPreviewUrl
+} from '@/utils/resultItemUrl'
+import { resultItemHtmlVideoType } from '@comfyorg/api-client/results/resultItem'
 
-/* MediaLightbox retains this component via KeepAlive include, which matches on
-   the registered component name. */
 defineOptions({ name: 'ResultVideo' })
 
 const props = defineProps<{
-  result: ResultItemImpl
+  result: AugmentedResultItem
+  autoplay?: boolean
 }>()
+
+const videoElement = useTemplateRef<HTMLVideoElement>('video')
+
+onActivated(() => {
+  if (props.autoplay) void videoElement.value?.play().catch(() => {})
+})
 
 const settingStore = useSettingStore()
 const { isExtensionInstalled, isExtensionEnabled } = useExtensionStore()
 
+const playsResolvedUrl = computed(
+  () => !!props.result.url && props.result.filenameIsDisplayName === true
+)
+
+const vhsPreviewFailed = ref(false)
+
 const vhsAdvancedPreviews = computed(() => {
   return (
+    !playsResolvedUrl.value &&
+    !vhsPreviewFailed.value &&
     isExtensionInstalled('VideoHelperSuite.Core') &&
     isExtensionEnabled('VideoHelperSuite.Core') &&
     settingStore.get('VHS.AdvancedPreviews') &&
@@ -34,10 +67,45 @@ const vhsAdvancedPreviews = computed(() => {
 
 const url = computed(() =>
   vhsAdvancedPreviews.value
-    ? props.result.vhsAdvancedPreviewUrl
-    : props.result.url
+    ? resultItemVhsAdvancedPreviewUrl(props.result)
+    : resultItemUrl(props.result)
 )
+
+/**
+ * The `<source>` and the `<video>` can both fire `error` for one failed load,
+ * so each URL is reported once.
+ */
+let reportedUrl: string | undefined
+
+function reportLoadFailure(): void {
+  const failedUrl = url.value
+  if (!failedUrl || failedUrl === reportedUrl) return
+  reportedUrl = failedUrl
+  const vhsPreview = Boolean(vhsAdvancedPreviews.value)
+  const mediaErrorCode = videoElement.value?.error?.code
+  void describeImageLoadFailure(failedUrl).then((metadata) => {
+    useTelemetry()?.trackImageLoadFailed({
+      ...metadata,
+      source: 'lightbox_video',
+      attempts: 1,
+      timed_out: false,
+      media_error_code: mediaErrorCode,
+      vhs_preview: vhsPreview
+    })
+  })
+}
+
+function onSourceError(): void {
+  reportLoadFailure()
+  if (vhsAdvancedPreviews.value && resultItemUrl(props.result))
+    vhsPreviewFailed.value = true
+}
+
+watch(url, () => videoElement.value?.load(), { flush: 'post' })
+
 const htmlVideoType = computed(() =>
-  vhsAdvancedPreviews.value ? 'video/webm' : props.result.htmlVideoType
+  vhsAdvancedPreviews.value
+    ? 'video/webm'
+    : resultItemHtmlVideoType(props.result)
 )
 </script>

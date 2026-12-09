@@ -5,6 +5,7 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import { heightOf } from '@e2e/fixtures/utils/locatorBox'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const wstest = mergeTests(test, webSocketFixture)
@@ -26,7 +27,7 @@ test.describe('Preview as Text node', () => {
     await comfyPage.page.evaluate(() => {
       const node = window.app!.graph.nodes.find((n) => n.type === 'PreviewAny')!
       for (const widget of node.widgets ?? []) {
-        if (widget.name?.startsWith('preview_')) {
+        if (widget.name.startsWith('preview_')) {
           widget.value = 'rendered preview content from previous execution'
         }
       }
@@ -47,6 +48,55 @@ test.describe('Preview as Text node', () => {
   })
 
   wstest(
+    'switches between Markdown and plain text in the classic renderer',
+    async ({ comfyPage, getWebSocket }) => {
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const source = '# Heading\n\nSome **bold** text'
+
+      await comfyPage.menu.topbar.newWorkflowButton.click()
+      const node = await comfyPage.nodeOps.addNode(
+        'PreviewAny',
+        {},
+        {
+          x: 300,
+          y: 200
+        }
+      )
+      const jobId = await execution.run()
+      execution.executed(jobId, String(node.id), { text: [source] })
+
+      const plaintext = comfyPage.page.getByRole('textbox', {
+        name: 'preview_text'
+      })
+      const heading = comfyPage.page.getByRole('heading', {
+        name: 'Heading',
+        level: 1
+      })
+      await expect(plaintext).toHaveValue(source)
+
+      const modeToggle = await node.getWidgetByName('preview_mode')
+      const toggleTop = await modeToggle.getPosition()
+      const widgetHeight = await comfyPage.page.evaluate(
+        () => window.LiteGraph!.NODE_WIDGET_HEIGHT
+      )
+      const clickModeToggle = () =>
+        comfyPage.page.mouse.click(toggleTop.x, toggleTop.y + widgetHeight / 2)
+
+      await test.step('Markdown mode renders the source', async () => {
+        await clickModeToggle()
+        await expect(heading).toBeVisible()
+        await expect(plaintext).toBeHidden()
+      })
+
+      await test.step('plain text mode shows the source', async () => {
+        await clickModeToggle()
+        await expect(plaintext).toHaveValue(source)
+        await expect(heading).toBeHidden()
+      })
+    }
+  )
+
+  wstest(
     'restoring workflow restores state',
     { tag: '@vue-nodes' },
     async ({ comfyPage, getWebSocket }) => {
@@ -62,7 +112,8 @@ test.describe('Preview as Text node', () => {
 
       await test.step('node previews execution result', async () => {
         const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
-        execution.executed('', id, { text: 'massive fennec ears' })
+        const jobId = await execution.run()
+        execution.executed(jobId, id, { text: 'massive fennec ears' })
         await expect(preview).toHaveValue('massive fennec ears')
       })
 
@@ -80,6 +131,185 @@ test.describe('Preview as Text node', () => {
   )
 
   wstest(
+    'Save Text previews its execution result',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage, getWebSocket }) => {
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+
+      await comfyPage.menu.topbar.newWorkflowButton.click()
+      await comfyPage.searchBoxV2.addNode('Save Text')
+      const preview = comfyPage.vueNodes.getWidgetByName(
+        'Save Text',
+        'preview_text'
+      )
+      const id = await comfyPage.vueNodes.getNodeIdByTitle('Save Text')
+      const jobId = await execution.run()
+
+      await test.step('shows the saved text', async () => {
+        execution.executed(jobId, id, { text: ['saved notes'] })
+        await expect(preview).toHaveValue('saved notes')
+      })
+
+      await test.step('replaces it with the next output', async () => {
+        execution.executed(jobId, id, { text: ['revised notes'] })
+        await expect(preview).toHaveValue('revised notes')
+      })
+
+      await test.step('clears it when the output is empty', async () => {
+        execution.executed(jobId, id, null)
+        await expect(preview).toHaveValue('')
+      })
+    }
+  )
+
+  wstest(
+    'keeps its size and scrolls when switching long output to Markdown',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage, getWebSocket }) => {
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const source = Array.from(
+        { length: 40 },
+        (_, index) => `- item ${index + 1}`
+      ).join('\n')
+
+      await comfyPage.menu.topbar.newWorkflowButton.click()
+      await comfyPage.searchBoxV2.addNode('Preview as Text')
+      const node = await comfyPage.vueNodes.getFixtureByTitle('Preview as Text')
+      const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
+      const preview = comfyPage.vueNodes.getWidgetByName(
+        'Preview as Text',
+        'preview_text'
+      )
+      const jobId = await execution.run()
+      execution.executed(jobId, id, { text: [source] })
+      await expect(preview).toHaveValue(source)
+      const plaintextHeight = await heightOf(node.root)
+
+      await test.step('Markdown mode keeps the node height', async () => {
+        await node.root.getByRole('button', { name: 'Markdown' }).click()
+        await expect(preview.getByRole('listitem')).toHaveCount(40)
+        await expect.poll(() => heightOf(node.root)).toBe(plaintextHeight)
+      })
+
+      await test.step('the focused Markdown preview scrolls', async () => {
+        await preview.click()
+        await comfyPage.page.mouse.wheel(0, 200)
+        await expect
+          .poll(() => preview.evaluate((el) => el.scrollTop))
+          .toBeGreaterThan(0)
+      })
+    }
+  )
+
+  wstest(
+    'double-clicking a resize corner fits the node to its plain text and Markdown output',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage, getWebSocket }) => {
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const source = Array.from(
+        { length: 8 },
+        (_, index) => `- item ${index + 1}`
+      ).join('\n')
+
+      await comfyPage.menu.topbar.newWorkflowButton.click()
+      await comfyPage.searchBoxV2.addNode('Preview as Text')
+      const node = await comfyPage.vueNodes.getFixtureByTitle('Preview as Text')
+      const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
+      const preview = comfyPage.vueNodes.getWidgetByName(
+        'Preview as Text',
+        'preview_text'
+      )
+      const jobId = await execution.run()
+      execution.executed(jobId, id, { text: [source] })
+      await expect(preview).toHaveValue(source)
+
+      await test.step('plain text fits all of its lines', async () => {
+        await node.resizeFromCorner('SE', 0, 200)
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeGreaterThan(20)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+      })
+
+      await test.step('a fitted textarea sheds the space a later resize added', async () => {
+        const fittedHeight = await heightOf(node.root)
+        await node.resizeFromCorner('SE', 0, 150)
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 150, 0)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight, 0)
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+      })
+
+      await test.step('Markdown fits its rendered content', async () => {
+        await node.root.getByRole('button', { name: 'Markdown' }).click()
+        const markdown = node.root.getByRole('region', { name: 'preview_text' })
+        await expect(markdown.getByRole('listitem')).toHaveCount(8)
+        const getEmptyLines = () =>
+          markdown.evaluate((element: HTMLElement) => {
+            const style = getComputedStyle(element)
+            const box = element.getBoundingClientRect()
+            const scale = box.height / element.offsetHeight
+            const contentBottom =
+              element.lastElementChild!.getBoundingClientRect().bottom
+            const emptySpace =
+              (box.bottom - contentBottom) / scale -
+              Number.parseFloat(style.paddingBottom) -
+              Number.parseFloat(style.borderBottomWidth)
+            return emptySpace / Number.parseFloat(style.lineHeight)
+          })
+        const isScrollable = () =>
+          markdown.evaluate(
+            (element) => element.scrollHeight > element.clientHeight
+          )
+        await expect.poll(isScrollable).toBe(true)
+
+        await node.getResizeHandle('NE').dblclick()
+
+        await expect.poll(isScrollable).toBe(false)
+        await expect.poll(getEmptyLines).toBeLessThan(1)
+      })
+
+      await test.step('a dragged textarea height survives a corner fit', async () => {
+        await node.root.getByRole('button', { name: 'Plain text' }).click()
+        await expect(preview).toHaveValue(source)
+        await node.getResizeHandle('SE').dblclick()
+        await expect
+          .poll(() => node.textareaLineFitError('preview_text', 8))
+          .toBeLessThanOrEqual(1)
+        const row = node.widgetRow('preview_text')
+        const fittedRow = await heightOf(row)
+        const fittedHeight = await heightOf(node.root)
+        await node.dragHandle(node.growableRegionHandle(row), 0, 60)
+        await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
+        await node.resizeFromCorner('SE', 0, 100)
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 160, 0)
+
+        await node.getResizeHandle('SE').dblclick()
+
+        await expect
+          .poll(() => heightOf(node.root))
+          .toBeCloseTo(fittedHeight + 60, 0)
+        await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
+      })
+    }
+  )
+
+  wstest(
     'renders the payloads users reported blank',
     { tag: '@vue-nodes' },
     async ({ comfyPage, getWebSocket }) => {
@@ -92,7 +322,7 @@ test.describe('Preview as Text node', () => {
         'preview_text'
       )
       const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
-      const jobId = ''
+      const jobId = await execution.run()
 
       const payloads = [
         ['compact JSON from an LLM node', '{"name":"Comfy","emoji":"🌟"}'],
