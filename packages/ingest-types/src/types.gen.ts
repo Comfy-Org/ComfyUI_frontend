@@ -2530,6 +2530,20 @@ export type BillingCapabilities = {
    */
   can_view_pending_invites: boolean
   /**
+   * - Answers: should the client show the owner notice that members will
+   * stop seeing the credit balance once Projects turns on?
+   * - True: the actor is a current workspace owner, the workspace has been
+   * selected for the notice, and Projects is not yet on for the
+   * workspace. Render it as received.
+   * - False: any of those does not hold, or the selection cannot be read.
+   * No denied_reasons key explains it.
+   * - Optional for rolling deployments; absent means false.
+   * - Not: a statement that Projects is on, or when it will turn on, and
+   * not permission for any write.
+   *
+   */
+  can_view_projects_owner_notice?: boolean
+  /**
    * Whether to offer whole-workspace usage analytics. True only for a current workspace owner with usage attribution enabled. Members use can_view_own_usage instead. False with no matching denied_reasons key means unknown or unavailable guidance. This does not authorize a read.
    */
   can_view_team_usage: boolean
@@ -4866,6 +4880,10 @@ export type CccMediaConstraint = {
    * True when a file that is still the file the template importer copied (its content hash equals the import receipt) is exempt from this constraint.
    */
   exempt_imported?: boolean
+  /**
+   * True when a pinned image, video or audio file that the record's current Live version already has in the same field (equal content hash) is exempt from this constraint's type and size rules. A file without file_version_uid and a Live file of another type are not.
+   */
+  exempt_live?: boolean
   max_bytes?: number
   max_height?: number
   max_width?: number
@@ -9832,7 +9850,7 @@ export type ProjectQuotaDenials = {
 }
 
 /**
- * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows and manages the project's deployments. A Project admin also manages the project and its members.
  */
 export type ProjectRole = 'viewer' | 'editor' | 'project_admin'
 
@@ -12336,6 +12354,119 @@ export type ListAssetsResponseWritable = {
 }
 
 /**
+ * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+ */
+export type CatalogTemplatesCategory = string
+
+/**
+ * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+ */
+export type CatalogTemplatesComfyUsageSource = string
+
+/**
+ * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+ */
+export type CatalogTemplatesComfyuiVersion = string
+
+/**
+ * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+ */
+export type CatalogTemplatesCursor = string
+
+/**
+ * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ */
+export type CatalogTemplatesDistribution = Array<
+  'local' | 'desktop' | 'mac' | 'windows'
+>
+
+/**
+ * An ETag from an earlier answer. A match returns 304.
+ */
+export type CatalogTemplatesIfNoneMatch = string
+
+/**
+ * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+ */
+export type CatalogTemplatesIsApp = boolean
+
+/**
+ * Query mode. Items on one page.
+ */
+export type CatalogTemplatesLimit = number
+
+/**
+ * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+ */
+export type CatalogTemplatesLocale =
+  | 'en'
+  | 'zh'
+  | 'zh-TW'
+  | 'ru'
+  | 'ja'
+  | 'ko'
+  | 'fr'
+  | 'es'
+  | 'ar'
+  | 'tr'
+  | 'pt-BR'
+  | 'fa'
+  | 'he'
+  | 'it'
+
+/**
+ * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+ */
+export type CatalogTemplatesMediaType = Array<string>
+
+/**
+ * Query mode. Model names. Values are OR. Parameters are AND.
+ */
+export type CatalogTemplatesModel = Array<string>
+
+/**
+ * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+ */
+export type CatalogTemplatesName = Array<string>
+
+/**
+ * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+ */
+export type CatalogTemplatesQ = string
+
+/**
+ * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+ */
+export type CatalogTemplatesRunsOn = Array<string>
+
+/**
+ * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+ */
+export type CatalogTemplatesSort =
+  | 'default'
+  | 'recommended'
+  | 'popular'
+  | 'newest'
+  | 'alphabetical'
+  | 'size'
+  | 'relevance'
+
+/**
+ * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+ */
+export type CatalogTemplatesSurface = 'cloud_templates' | 'local_templates'
+
+/**
+ * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+ */
+export type CatalogTemplatesTag = Array<string>
+
+/**
+ * The mode. `page` (the default) is query mode. `full` returns the whole list.
+ */
+export type CatalogTemplatesView = 'page' | 'full'
+
+/**
  * The blobId the model upload route answered
  */
 export type DeploymentModelUploadBlobId = string
@@ -12943,11 +13074,11 @@ export type AgentLlmAdmitErrors = {
    */
   404: ErrorResponse
   /**
-   * Agent service unavailable (the binary proceeds).
+   * LLM proxy unavailable (the binary proceeds).
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret).
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET).
    */
   503: ErrorResponse
 }
@@ -13012,19 +13143,19 @@ export type AgentLlmChatCompletionsErrors = {
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
-   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream LLM proxy does not mount this route (the proxy embedded in comfy-agent, or llm-proxy where Responses is switched off).
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream llm-proxy does not mount this route.
    */
   404: ErrorResponse
   /**
-   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached the agent, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): the agent's LLM proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached llm-proxy, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): llm-proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
    */
   429: RateLimitExceededError | AgentLlmOpenAiError
   /**
-   * Agent service unavailable
+   * LLM proxy unavailable
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
    */
   503: ErrorResponse
 }
@@ -13071,7 +13202,7 @@ export type AgentLlmFeaturesErrors = {
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), or the proxy could not read the selections (retryable).
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), or the proxy could not read the selections (retryable).
    */
   503: ErrorResponse
 }
@@ -13093,7 +13224,7 @@ export type AgentLlmFeaturesResponse =
 
 export type AgentLlmMessagesData = {
   /**
-   * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — the agent's LLM proxy owns the contract.
+   * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — llm-proxy owns the contract.
    */
   body: {
     [key: string]: unknown
@@ -13125,15 +13256,15 @@ export type AgentLlmMessagesErrors = {
    */
   404: ErrorResponse
   /**
-   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached the agent, so nothing ran, and no Retry-After is sent. AgentLLMError (`error` is an object): the agent's LLM proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or Anthropic throttled the call.
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached llm-proxy, so nothing ran, and no Retry-After is sent. AgentLLMError (`error` is an object): llm-proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or Anthropic throttled the call.
    */
   429: RateLimitExceededError | AgentLlmError
   /**
-   * Agent service unavailable
+   * LLM proxy unavailable
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
    */
   503: ErrorResponse
 }
@@ -13181,19 +13312,19 @@ export type AgentLlmResponsesErrors = {
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
-   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream LLM proxy does not mount this route (the proxy embedded in comfy-agent, or llm-proxy where Responses is switched off).
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream llm-proxy does not mount this route.
    */
   404: ErrorResponse
   /**
-   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached the agent, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): the agent's LLM proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached llm-proxy, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): llm-proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
    */
   429: RateLimitExceededError | AgentLlmOpenAiError
   /**
-   * Agent service unavailable
+   * LLM proxy unavailable
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
    */
   503: ErrorResponse
 }
@@ -13235,7 +13366,7 @@ export type AgentLlmTracesErrors = {
    */
   403: ForbiddenError
   /**
-   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off), or the relay is not enabled on the agent service (AGENT_LOCAL_TRACES off).
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off), or the relay is not enabled on the llm-proxy (Langfuse configuration is incomplete).
    */
   404: ErrorResponse
   /**
@@ -13251,11 +13382,11 @@ export type AgentLlmTracesErrors = {
    */
   429: ErrorResponse
   /**
-   * The agent service or Langfuse is unavailable (retryable).
+   * llm-proxy or Langfuse is unavailable (retryable).
    */
   502: ErrorResponse
   /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret).
+   * The llm-proxy hop is not configured to forward safely (missing LLM_PROXY_SERVICE_URL, or a non-local URL without LLM_PROXY_M2M_SECRET).
    */
   503: ErrorResponse
 }
@@ -14558,6 +14689,9 @@ export type ListAssetsData = {
     /**
      * Whether to include public/shared assets in results. Defaults to
      * false: leave it out and only the caller's own assets are listed.
+     * In a project other than the default (`X-Comfy-Project-ID`), public
+     * assets are listed there too, read-only, as are the caller's own
+     * models from the default project.
      *
      */
     include_public?: boolean
@@ -19846,6 +19980,36 @@ export type GetLegacyHistoryByIdErrors = {
 
 export type GetHistoryData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -21672,6 +21836,36 @@ export type SetProjectMemberResponse =
 
 export type GetPromptInfoData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/prompt'
@@ -21883,6 +22077,36 @@ export type ListPublicModelsResponse =
 
 export type GetQueueInfoData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/queue'
@@ -26250,6 +26474,127 @@ export type ListCatalogTemplatesResponses = {
 export type ListCatalogTemplatesResponse =
   ListCatalogTemplatesResponses[keyof ListCatalogTemplatesResponses]
 
+export type HeadCatalogTemplatesData = {
+  body?: never
+  headers?: {
+    /**
+     * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+     */
+    'Comfy-Usage-Source'?: string
+    /**
+     * An ETag from an earlier answer. A match returns 304.
+     */
+    'If-None-Match'?: string
+  }
+  path?: never
+  query: {
+    /**
+     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     */
+    surface: 'cloud_templates' | 'local_templates'
+    /**
+     * The mode. `page` (the default) is query mode. `full` returns the whole list.
+     */
+    view?: 'page' | 'full'
+    /**
+     * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+     */
+    locale?:
+      | 'en'
+      | 'zh'
+      | 'zh-TW'
+      | 'ru'
+      | 'ja'
+      | 'ko'
+      | 'fr'
+      | 'es'
+      | 'ar'
+      | 'tr'
+      | 'pt-BR'
+      | 'fa'
+      | 'he'
+      | 'it'
+    /**
+     * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+     */
+    comfyui_version?: string
+    /**
+     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     */
+    distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
+    /**
+     * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+     */
+    q?: string
+    /**
+     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+     */
+    category?: string
+    /**
+     * Query mode. Model names. Values are OR. Parameters are AND.
+     */
+    model?: Array<string>
+    /**
+     * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+     */
+    tag?: Array<string>
+    /**
+     * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+     */
+    runs_on?: Array<string>
+    /**
+     * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+     */
+    media_type?: Array<string>
+    /**
+     * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+     */
+    name?: Array<string>
+    /**
+     * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+     */
+    is_app?: boolean
+    /**
+     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+     */
+    sort?:
+      | 'default'
+      | 'recommended'
+      | 'popular'
+      | 'newest'
+      | 'alphabetical'
+      | 'size'
+      | 'relevance'
+    /**
+     * Query mode. Items on one page.
+     */
+    limit?: number
+    /**
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+     */
+    cursor?: string
+  }
+  url: '/api/v1/catalog/templates'
+}
+
+export type HeadCatalogTemplatesErrors = {
+  /**
+   * A query GET refuses, without a body
+   */
+  400: unknown
+  /**
+   * CATALOG_NOT_READY, with Retry-After: 5 and without a body
+   */
+  503: unknown
+}
+
+export type HeadCatalogTemplatesResponses = {
+  /**
+   * The GET headers, without a body
+   */
+  200: unknown
+}
+
 export type GetLegacyUserdataV2Data = {
   body?: never
   path?: never
@@ -27243,7 +27588,7 @@ export type CreateWorkflowVersionErrors = {
    */
   401: ErrorResponse
   /**
-   * Forbidden - not the workflow owner
+   * Forbidden. Among the causes are no write access in the workflow's project (`permission_denied`), a frozen project (`project_frozen`), and the session-write refusals shared by every cookie-accepting write route. A workflow the caller may not see, including another member's default-project workflow, answers 404, not 403.
    */
   403: ErrorResponse
   /**

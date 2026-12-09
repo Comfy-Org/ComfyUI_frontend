@@ -32,6 +32,7 @@ import { effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -9225,6 +9226,64 @@ describe('ComfyApp', () => {
 
       await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
       expect(activated).not.toHaveBeenCalled()
+    })
+
+    it('blocks file drop while a full-page sidebar tab is open, sets dragover dropEffect to none, and restores drop on close', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('plain.png', 'image/png')
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+      addScopedDropHandler()
+
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        {
+          id: 'projects',
+          title: 'Projects',
+          type: 'custom',
+          fullPage: true,
+          render: () => {}
+        }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'projects'
+
+      const dragoverData = new DataTransfer()
+      const dragoverEvent = new DragEvent('dragover', {
+        dataTransfer: dragoverData,
+        cancelable: true
+      })
+      document.dispatchEvent(dragoverEvent)
+      expect(dragoverEvent.defaultPrevented).toBe(true)
+      expect(dragoverData.dropEffect).toBe('none')
+
+      const acceptedData = new DataTransfer()
+      acceptedData.dropEffect = 'copy'
+      const acceptedDragover = new DragEvent('dragover', {
+        dataTransfer: acceptedData,
+        cancelable: true
+      })
+      acceptedDragover.preventDefault()
+      document.dispatchEvent(acceptedDragover)
+      expect(acceptedData.dropEffect).toBe('copy')
+
+      const blockedDrop = new DragEvent('drop', { cancelable: true })
+      document.dispatchEvent(blockedDrop)
+      expect(blockedDrop.defaultPrevented).toBe(true)
+      expect(extractFilesFromDragEvent).not.toHaveBeenCalled()
+      expect(pasteImageNode).not.toHaveBeenCalled()
+
+      sidebarTabStore.activeSidebarTabId = null
+
+      document.dispatchEvent(new DragEvent('drop', { cancelable: true }))
+      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
     })
   })
 

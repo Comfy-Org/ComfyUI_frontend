@@ -16,6 +16,8 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
+vi.mock(import('firebase/auth'))
+
 function createTestDialogInstance(
   key: string,
   overrides: Partial<DialogInstance> = {}
