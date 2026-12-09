@@ -266,12 +266,6 @@ const hasShownRows = computed(
     filteredActivePreviews.value.length > 0
 )
 
-const hasHiddenSectionRows = computed(
-  () =>
-    filteredCandidates.value.length > 0 ||
-    filteredHiddenPromoted.value.length > 0
-)
-
 function refreshActiveNodeRendering() {
   const node = activeNode.value
   if (!node) return
@@ -317,7 +311,6 @@ function canToggleHidden(row: PromotedRow): boolean {
 function togglePromotedRowHidden(row: PromotedRow) {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return
-  if (!canToggleHidden(row)) return
   if (row.hidden) showHostInput(subgraphNode, row.input.name)
   else hideHostInput(subgraphNode, row.input.name)
   refreshPromotedRows()
@@ -361,19 +354,21 @@ function promoteCandidate([node, widget]: WidgetItem) {
   refreshPromotedRows()
 }
 
-function showAll() {
+function showAllHiddenOnNode() {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return
   recordUndoStep(() => {
-    const hiddenRows = filteredHiddenPromoted.value
-    for (const row of hiddenRows) showHostInput(subgraphNode, row.input.name)
-    if (hiddenRows.length > 0) refreshPromotedRows()
-    for (const item of filteredCandidates.value) {
-      promoteCandidate(item)
-    }
+    for (const row of filteredHiddenPromoted.value)
+      showHostInput(subgraphNode, row.input.name)
   })
+  refreshPromotedRows()
 }
-function hideAll() {
+function exposeAll() {
+  for (const item of filteredCandidates.value) {
+    promoteCandidate(item)
+  }
+}
+function removeAll() {
   for (const row of filteredActive.value) {
     if (String(row.node.id) === '-1') continue
     demoteRow(row)
@@ -414,7 +409,7 @@ onMounted(() => {
       </div>
 
       <div
-        v-if="hasShownRows"
+        v-if="filteredActive.length > 0"
         data-testid="subgraph-editor-shown-section"
         class="flex flex-col border-b"
       >
@@ -426,12 +421,16 @@ onMounted(() => {
           </div>
           <a
             class="cursor-pointer text-right text-xs font-normal whitespace-nowrap text-muted-foreground hover:text-primary"
-            @click.stop="hideAll"
+            @click.stop="removeAll"
           >
-            {{ $t('subgraphStore.hideAll') }}</a
+            {{ $t('subgraphStore.removeAll') }}</a
           >
         </div>
-        <DraggableList v-slot="{ dragClass }" v-model="activePromotedRows">
+        <DraggableList
+          v-if="hasShownRows"
+          v-slot="{ dragClass }"
+          v-model="activePromotedRows"
+        >
           <SubgraphNodeWidget
             v-for="row in filteredActivePromoted"
             :key="rowKey(row)"
@@ -463,19 +462,19 @@ onMounted(() => {
       </div>
 
       <div
-        v-if="hasHiddenSectionRows"
-        data-testid="subgraph-editor-hidden-section"
+        v-if="filteredHiddenPromoted.length > 0"
+        data-testid="subgraph-editor-node-hidden-section"
         class="flex flex-col border-b"
       >
         <div
           class="sticky top-0 z-10 flex min-h-12 items-center justify-between px-4 backdrop-blur-xl"
         >
           <div class="line-clamp-1 text-sm font-semibold uppercase">
-            {{ $t('subgraphStore.hidden') }}
+            {{ $t('rightSidePanel.hiddenOnThisNode') }}
           </div>
           <a
             class="cursor-pointer text-right text-xs font-normal whitespace-nowrap text-muted-foreground hover:text-primary"
-            @click.stop="showAll"
+            @click.stop="showAllHiddenOnNode"
           >
             {{ $t('subgraphStore.showAll') }}</a
           >
@@ -490,6 +489,28 @@ onMounted(() => {
             :widget-name="rowDisplayName(row)"
             @toggle-visibility="togglePromotedRowHidden(row)"
           />
+        </div>
+      </div>
+
+      <div
+        v-if="filteredCandidates.length > 0"
+        data-testid="subgraph-editor-hidden-section"
+        class="flex flex-col border-b"
+      >
+        <div
+          class="sticky top-0 z-10 flex min-h-12 items-center justify-between px-4 backdrop-blur-xl"
+        >
+          <div class="line-clamp-1 text-sm font-semibold uppercase">
+            {{ $t('subgraphStore.notExposed') }}
+          </div>
+          <a
+            class="cursor-pointer text-right text-xs font-normal whitespace-nowrap text-muted-foreground hover:text-primary"
+            @click.stop="exposeAll"
+          >
+            {{ $t('subgraphStore.exposeAll') }}</a
+          >
+        </div>
+        <div class="mt-0.5 space-y-0.5 px-2 pb-2">
           <SubgraphNodeWidget
             v-for="[node, widget] in filteredCandidates"
             :key="`${node.id}:${widget.name}`"

@@ -37,13 +37,15 @@ const i18n = createI18n({
     en: {
       subgraphStore: {
         shown: 'Shown',
-        hidden: 'Hidden',
-        hideAll: 'Hide all',
+        notExposed: 'Not exposed',
+        exposeAll: 'Expose all',
+        removeAll: 'Remove all',
         showAll: 'Show all',
         addRecommended: 'Add recommended'
       },
       rightSidePanel: {
-        noneSearchDesc: 'No results'
+        noneSearchDesc: 'No results',
+        hiddenOnThisNode: 'Hidden on this node'
       },
       g: {
         search: 'Search',
@@ -237,7 +239,7 @@ describe('SubgraphEditor', () => {
     ).toEqual(['$$preview'])
   })
 
-  it('demotes linked promoted widgets when "Hide all" is clicked', async () => {
+  it('demotes linked promoted widgets when "Remove all" is clicked', async () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
     const firstNode = new LGraphNode('FirstNode')
@@ -260,13 +262,13 @@ describe('SubgraphEditor', () => {
     expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(2)
 
     const shown = screen.getByTestId('subgraph-editor-shown-section')
-    const hideAllLink = within(shown).getByText('Hide all')
+    const hideAllLink = within(shown).getByText('Remove all')
     await userEvent.click(hideAllLink)
 
     expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(0)
   })
 
-  it('"Hide all" demotes hidden inputs too, and their Hide goes with them', async () => {
+  it('"Remove all" demotes hidden inputs too, and their Hide goes with them', async () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
     const firstNode = new LGraphNode('FirstNode')
@@ -287,7 +289,7 @@ describe('SubgraphEditor', () => {
     renderEditor()
 
     const shown = screen.getByTestId('subgraph-editor-shown-section')
-    await userEvent.click(within(shown).getByText('Hide all'))
+    await userEvent.click(within(shown).getByText('Remove all'))
 
     const remaining = host.inputs.filter((input) => input.widgetId)
     expect(remaining).toEqual([])
@@ -311,7 +313,7 @@ describe('SubgraphEditor', () => {
     setCanvasSelection([host])
     renderEditor()
 
-    const hidden = screen.getByTestId('subgraph-editor-hidden-section')
+    const hidden = screen.getByTestId('subgraph-editor-node-hidden-section')
     await userEvent.click(within(hidden).getByText('Show all'))
 
     const shown = screen.getByTestId('subgraph-editor-shown-section')
@@ -353,13 +355,13 @@ describe('SubgraphEditor', () => {
     setCanvasSelection([host])
     renderEditor()
 
-    const hidden = screen.getByTestId('subgraph-editor-hidden-section')
+    const hidden = screen.getByTestId('subgraph-editor-node-hidden-section')
     await userEvent.click(within(hidden).getByText('Show all'))
 
     expect(undoSteps).toEqual([[false, false]])
   })
 
-  it('hides a promoted input by visibility only and shows it again from the hidden section', async () => {
+  it('hides a promoted input by visibility only and shows it again from the Hidden on this node section', async () => {
     i18n.global.mergeLocaleMessage('en', {
       rightSidePanel: { hideInput: 'Hide input', showInput: 'Show input' }
     })
@@ -382,7 +384,7 @@ describe('SubgraphEditor', () => {
     )
     await nextTick()
 
-    const hidden = screen.getByTestId('subgraph-editor-hidden-section')
+    const hidden = screen.getByTestId('subgraph-editor-node-hidden-section')
     expect(
       within(hidden).getByRole('button', { name: 'Show input' })
     ).toBeEnabled()
@@ -407,8 +409,119 @@ describe('SubgraphEditor', () => {
         .map((el) => el.textContent.trim())
     ).toEqual(['first'])
     expect(
-      screen.queryByTestId('subgraph-editor-hidden-section')
+      screen.queryByTestId('subgraph-editor-node-hidden-section')
     ).not.toBeInTheDocument()
+  })
+
+  function hostWithHiddenAndCandidate() {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    subgraph.rootGraph.add(host)
+    const promotedNode = new LGraphNode('PromotedNode')
+    const candidateNode = new LGraphNode('CandidateNode')
+    subgraph.add(promotedNode)
+    subgraph.add(candidateNode)
+    const promotedInput = promotedNode.addInput('first', 'STRING')
+    const promotedWidget = promotedNode.addWidget('text', 'first', '', () => {})
+    promotedInput.widget = { name: promotedWidget.name }
+    const candidateInput = candidateNode.addInput('second', 'STRING')
+    const candidateWidget = candidateNode.addWidget(
+      'text',
+      'second',
+      '',
+      () => {}
+    )
+    candidateInput.widget = { name: candidateWidget.name }
+    promoteValueWidgetViaSubgraphInput(host, promotedNode, promotedWidget)
+    host.hideInput('first')
+    setCanvasSelection([host])
+    return host
+  }
+
+  function sectionLabels(testId: string) {
+    return within(screen.getByTestId(testId))
+      .getAllByTestId('subgraph-widget-label')
+      .map((el) => el.textContent.trim())
+  }
+
+  it('lists inputs hidden on this node apart from inputs not exposed', () => {
+    hostWithHiddenAndCandidate()
+    renderEditor()
+
+    expect(sectionLabels('subgraph-editor-node-hidden-section')).toEqual([
+      'first'
+    ])
+    expect(sectionLabels('subgraph-editor-hidden-section')).toEqual(['second'])
+  })
+
+  it('"Show all" under Hidden on this node only shows hidden inputs', async () => {
+    const host = hostWithHiddenAndCandidate()
+    renderEditor()
+
+    await userEvent.click(
+      within(
+        screen.getByTestId('subgraph-editor-node-hidden-section')
+      ).getByText('Show all')
+    )
+
+    expect(host.isInputHidden('first')).toBe(false)
+    expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(1)
+  })
+
+  it('"Expose all" promotes inputs not exposed and leaves a Hide alone', async () => {
+    const host = hostWithHiddenAndCandidate()
+    renderEditor()
+
+    await userEvent.click(
+      within(screen.getByTestId('subgraph-editor-hidden-section')).getByText(
+        'Expose all'
+      )
+    )
+
+    expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(2)
+    expect(host.isInputHidden('first')).toBe(true)
+  })
+
+  it('keeps "Remove all" when every promoted input on this node is hidden', async () => {
+    const host = hostWithHiddenAndCandidate()
+    renderEditor()
+
+    const shown = screen.getByTestId('subgraph-editor-shown-section')
+    expect(
+      within(shown).queryAllByTestId('subgraph-widget-label')
+    ).toHaveLength(0)
+    await userEvent.click(within(shown).getByText('Remove all'))
+
+    expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(0)
+  })
+
+  it('disables Hide input on a promoted row with an upstream cable', () => {
+    i18n.global.mergeLocaleMessage('en', {
+      rightSidePanel: { hideInput: 'Hide input', showInput: 'Show input' }
+    })
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    subgraph.rootGraph.add(host)
+    const sourceNode = new LGraphNode('SourceNode')
+    subgraph.add(sourceNode)
+    const sourceInput = sourceNode.addInput('first', 'STRING')
+    const sourceWidget = sourceNode.addWidget('text', 'first', '', () => {})
+    sourceInput.widget = { name: sourceWidget.name }
+    promoteValueWidgetViaSubgraphInput(host, sourceNode, sourceWidget)
+    const upstream = new LGraphNode('Upstream')
+    upstream.addOutput('text', 'STRING')
+    host.rootGraph.add(upstream)
+    upstream.connect(0, host, 0)
+    setCanvasSelection([host])
+
+    renderEditor()
+
+    expect(
+      within(screen.getByTestId('subgraph-editor-shown-section')).getByRole(
+        'button',
+        { name: 'Hide input' }
+      )
+    ).toBeDisabled()
   })
 
   it('does not shrink a user-resized subgraph node merely by mounting the panel (FE-853)', () => {

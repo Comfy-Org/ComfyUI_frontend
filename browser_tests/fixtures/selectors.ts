@@ -167,6 +167,7 @@ export const TestIds = {
     hiddenSection: 'subgraph-editor-hidden-section',
     iconEye: 'icon-eye',
     iconLink: 'icon-link',
+    nodeHiddenSection: 'subgraph-editor-node-hidden-section',
     nodeName: 'subgraph-widget-node-name',
     shownSection: 'subgraph-editor-shown-section',
     toggle: 'subgraph-editor-toggle',

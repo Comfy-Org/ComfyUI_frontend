@@ -55,7 +55,7 @@ test.describe(
           'Sub 0'
         )
         const hiddenSection = comfyPage.page.getByTestId(
-          TestIds.subgraphEditor.hiddenSection
+          TestIds.subgraphEditor.nodeHiddenSection
         )
         const rowIn = (section: Locator, label: RegExp) =>
           section.getByTestId(TestIds.subgraphEditor.widgetItem).filter({
@@ -85,7 +85,7 @@ test.describe(
         const hiddenRow = rowIn(hiddenSection, /^\s*value\s*$/)
         await expect(
           hiddenRow,
-          'hidden input is listed in the hidden section'
+          'hidden input is listed under Hidden on this node'
         ).toBeVisible()
 
         await test.step('Show the hidden input again', async () => {
