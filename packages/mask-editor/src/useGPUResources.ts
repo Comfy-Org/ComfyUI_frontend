@@ -430,10 +430,6 @@ export function useGPUResources() {
 
   type ReadbackResult = { maskData: ImageData; rgbData: ImageData }
 
-  // Readbacks share one set of staging buffers, so they run one at a time.
-  // A recolour requested while any readback is pending is applied once, after
-  // the last one settles (also when it fails), so the upload sees every stroke
-  // that was committed in the meantime.
   function copyGpuToCanvas(): Promise<ReadbackResult> {
     const rect = dirtyRect.value
     pendingReadbacks++
@@ -490,9 +486,6 @@ export function useGPUResources() {
     )
     device.queue.submit([encoder.finish()])
 
-    // Wait for both mappings to settle before the queue advances, and unmap
-    // every buffer that did map, so a failed readback never leaves a staging
-    // buffer mapped for the next one.
     const stagingBuffers = [readbackStagingMask!, readbackStagingRgb!]
     const mappings = await Promise.allSettled(
       stagingBuffers.map((buffer) => buffer.mapAsync(GPUMapMode.READ))
