@@ -18,6 +18,7 @@ interface DeliveredEvents {
   onMouseEnter: PointerEvent
   onMouseLeave: PointerEvent
   onMouseMove: PointerEvent
+  onMouseUp: PointerEvent
 }
 
 type MouseCallback = keyof DeliveredEvents
@@ -39,6 +40,7 @@ const invokers: {
   onMouseLeave: (node, event) => node.onMouseLeave?.(event),
   onMouseDown: (node, event, pos, canvas) =>
     node.onMouseDown?.(event, pos, canvas),
+  onMouseUp: (node, event, pos, canvas) => node.onMouseUp?.(event, pos, canvas),
   onDblClick: (node, event, pos, canvas) =>
     node.onDblClick?.(event, pos, canvas)
 }
@@ -55,20 +57,29 @@ function toCanvasEvent<E extends MouseEvent>(
   return event
 }
 
+function whenPointerEnds(
+  pointerId: number,
+  onEnd: (event: PointerEvent) => void
+) {
+  const end = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return
+    window.removeEventListener('pointerup', end, true)
+    window.removeEventListener('pointercancel', end, true)
+    onEnd(event)
+  }
+  window.addEventListener('pointerup', end, true)
+  window.addEventListener('pointercancel', end, true)
+}
+
 function holdCanvasPointerUntilRelease(
   canvas: LGraphCanvas,
   pointerId: number
 ) {
   if (canvas.pointer.isDown) return
   canvas.pointer.isDown = true
-  const release = (event: PointerEvent) => {
-    if (event.pointerId !== pointerId) return
+  whenPointerEnds(pointerId, () => {
     canvas.pointer.isDown = false
-    window.removeEventListener('pointerup', release, true)
-    window.removeEventListener('pointercancel', release, true)
-  }
-  window.addEventListener('pointerup', release, true)
-  window.addEventListener('pointercancel', release, true)
+  })
 }
 
 function reportMouseCallbackFailure(
@@ -86,7 +97,7 @@ function reportMouseCallbackFailure(
   })
 }
 
-/** Calls a node's classic `onMouseEnter`, `onMouseMove`, `onMouseLeave`, `onMouseDown` and `onDblClick` callbacks for pointer input on its Vue node element, as the canvas renderer does. */
+/** Calls a node's classic `onMouseEnter`, `onMouseMove`, `onMouseLeave`, `onMouseDown`, `onMouseUp` and `onDblClick` callbacks for pointer input on its Vue node element, as the canvas renderer does. `onMouseUp` follows only a press that `onMouseDown` took. */
 export function useNodeMouseCallbacks(
   nodeId: MaybeRefOrGetter<NodeId>,
   target: MaybeRefOrGetter<HTMLElement | null>
@@ -145,7 +156,11 @@ export function useNodeMouseCallbacks(
     const node = interactiveNode(canvas)
     if (!node?.onMouseDown) return
     holdCanvasPointerUntilRelease(canvas, event.pointerId)
-    if (deliver(node, 'onMouseDown', event)) cancelNodePress(event.pointerId)
+    if (!deliver(node, 'onMouseDown', event)) return
+    cancelNodePress(event.pointerId)
+    whenPointerEnds(event.pointerId, (end) => {
+      if (end.type === 'pointerup') deliver(node, 'onMouseUp', end)
+    })
   })
 
   useEventListener(target, 'dblclick', (event: MouseEvent) => {
