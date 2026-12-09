@@ -72,9 +72,21 @@ export function useWidgetAugmentations(
     registrations.value.filter((item) => !failed.value.has(item.augmentation))
   )
 
+  function disable(contribution: Contribution, error: unknown) {
+    failed.value = new Set([...failed.value, contribution.augmentation])
+    reportError(error, {
+      errorType: 'error_evaluating_widget_augmentation',
+      surface: 'platform',
+      context: {
+        extension: contribution.extension,
+        augmentation: contribution.augmentation.id
+      }
+    })
+  }
+
   function evaluate<T>(
     contribution: Contribution,
-    read: () => T
+    read: () => { ok: true; value: T } | { ok: false; cause: Error }
   ): T | undefined {
     if (
       !contributions.value.some(
@@ -85,17 +97,11 @@ export function useWidgetAugmentations(
     )
       return undefined
     try {
-      return read()
+      const result = read()
+      if (result.ok) return result.value
+      disable(contribution, result.cause)
     } catch (error) {
-      failed.value = new Set([...failed.value, contribution.augmentation])
-      reportError(error, {
-        errorType: 'error_evaluating_widget_augmentation',
-        surface: 'platform',
-        context: {
-          extension: contribution.extension,
-          augmentation: contribution.augmentation.id
-        }
-      })
+      disable(contribution, error)
     }
   }
 
