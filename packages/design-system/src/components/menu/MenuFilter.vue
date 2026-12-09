@@ -16,17 +16,27 @@ const shown = computed(() =>
 </script>
 
 <template>
-  <DropdownMenuFilter
-    v-model="query"
-    auto-focus
-    :placeholder="filter.placeholder"
-    :aria-label="filter.placeholder"
-    :size="1"
-    data-part="menu-filter"
-    class="mb-1 h-8 w-full rounded-md border bg-secondary px-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
-    @keydown.left.stop
-    @keydown.right.stop
-  />
+  <div
+    data-part="menu-filter-field"
+    class="-mx-1 -mt-1 mb-1 flex h-9 items-center gap-2 border-b px-3"
+  >
+    <i
+      data-part="menu-filter-icon"
+      class="icon-[lucide--search] opacity-50"
+      aria-hidden="true"
+    />
+    <DropdownMenuFilter
+      v-model="query"
+      auto-focus
+      :placeholder="filter.placeholder"
+      :aria-label="filter.placeholder"
+      :size="1"
+      data-part="menu-filter"
+      class="h-9 w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+      @keydown.left.stop
+      @keydown.right.stop
+    />
+  </div>
   <slot :items="shown" />
   <div
     v-if="!shown.length"
