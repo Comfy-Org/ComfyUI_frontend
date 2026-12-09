@@ -159,8 +159,17 @@ async function onDelete() {
   }
   submitting.value = true
   emailRejected.value = false
+  const requester = authStore.userId
   const outcome = await requestAccountDeletion(typedEmail.value.trim())
   submitting.value = false
+
+  // The tab switched accounts while ingest answered, so the outcome belongs
+  // to an account this tab no longer shows; signing out now would end the
+  // other account's session.
+  if (authStore.userId !== requester) {
+    dialogStore.closeDialog({ key: DELETE_ACCOUNT_DIALOG_KEY })
+    return
+  }
 
   switch (outcome.status) {
     case 'requested': {

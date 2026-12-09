@@ -52,6 +52,14 @@ function isFactsBody(data: unknown): data is AccountDeletionFactsBody {
   return body.blockers.every((b) => typeof b === 'string')
 }
 
+/**
+ * An AxiosError carries the request config, which holds the Authorization
+ * header and the typed email, so telemetry gets a plain Error in its place.
+ */
+function withoutRequest(err: unknown, message: string): unknown {
+  return axios.isAxiosError(err) ? new Error(message) : err
+}
+
 export async function readAccountDeletionEligibility(): Promise<EligibilityRead> {
   try {
     const response = await ingestApiClient.get<unknown>(
@@ -74,9 +82,10 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
       blockers: response.data.blockers
     }
   } catch (err) {
-    reportError(err, {
+    reportError(withoutRequest(err, 'Account deletion eligibility failed'), {
       surface: 'auth',
-      errorType: 'account_deletion_eligibility_failed'
+      errorType: 'account_deletion_eligibility_failed',
+      context: axios.isAxiosError(err) ? { status: err.response?.status } : {}
     })
     return { ok: false }
   }
@@ -115,7 +124,7 @@ export async function requestAccountDeletion(
     if (code === ACCOUNT_DELETION_BLOCKED && isFactsBody(data)) {
       return { status: 'blocked', blockers: data.blockers }
     }
-    reportError(err, {
+    reportError(new Error('Account deletion request failed'), {
       surface: 'auth',
       errorType: 'account_deletion_request_failed',
       context: { status: err.response?.status, code }

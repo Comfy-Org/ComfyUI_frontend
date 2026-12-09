@@ -217,6 +217,30 @@ describe('DeleteAccountDialogContent', () => {
     expect(requestAccountDeletion).not.toHaveBeenCalled()
   })
 
+  it('leaves the session alone when the tab switches accounts mid-request', async () => {
+    const authStore = useAuthStore()
+    const logout = vi.spyOn(authStore, 'logout')
+    let answer!: (outcome: DeletionRequestOutcome) => void
+    vi.mocked(requestAccountDeletion).mockReturnValue(
+      new Promise((resolve) => (answer = resolve))
+    )
+    const user = await renderDialog(eligibility(true))
+
+    await user.type(
+      await screen.findByLabelText(`Type ${EMAIL} to confirm`),
+      EMAIL
+    )
+    await user.click(deleteButton())
+    vi.spyOn(authStore, 'userId', 'get').mockReturnValue('someone-else')
+    answer({ status: 'requested' })
+
+    await vi.waitFor(() =>
+      expect(useDialogStore().closeDialog).toHaveBeenCalled()
+    )
+    expect(logout).not.toHaveBeenCalled()
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
   it('opens the confirmation page and reports it when sign-out fails', async () => {
     vi.spyOn(useAuthStore(), 'logout').mockRejectedValue(new Error('storage'))
     const user = await renderDialog(eligibility(true))

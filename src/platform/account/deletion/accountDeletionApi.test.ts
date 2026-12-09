@@ -148,17 +148,34 @@ describe('requestAccountDeletion', () => {
     }
   )
 
-  it('reports a failure it cannot explain to the user', async () => {
+  it('reports a failure it cannot explain, without the request credentials', async () => {
     post.mockRejectedValue(rejection(500, { code: 'X', message: 'boom' }))
 
     await requestAccountDeletion('me@example.com')
 
     expect(reportError).toHaveBeenCalledWith(
-      expect.any(AxiosError),
+      expect.not.objectContaining({ config: expect.anything() }),
       expect.objectContaining({
         errorType: 'account_deletion_request_failed',
         context: { status: 500, code: 'X' }
       })
+    )
+    expect(vi.mocked(reportError).mock.calls[0][0]).not.toBeInstanceOf(
+      AxiosError
+    )
+  })
+
+  it('reports a failed eligibility read without the request credentials', async () => {
+    get.mockRejectedValue(rejection(503, {}))
+
+    await readAccountDeletionEligibility()
+
+    expect(vi.mocked(reportError).mock.calls[0][0]).not.toBeInstanceOf(
+      AxiosError
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ context: { status: 503 } })
     )
   })
 
