@@ -47,4 +47,30 @@ describe('ctx.nodes on the host adapter', () => {
     expect(statusRows(node)).toEqual([])
     expect(nodeStatusProgress(node)).toBeUndefined()
   })
+
+  it('clears a status a prompt transform set when the pack goes', async () => {
+    const node = new LGraphNode('Demo')
+    app.rootGraph.add(node)
+    const docUid = documentUidForGraphId(app.rootGraph.id)
+    const nodeId = getExtensionNodeId(app.rootGraph, node)
+    const runtime = createExtensionRuntime(createComfyExtApiHost())
+    onTestFinished(() => runtime.dispose())
+    const activation = await runtime.activatePack('transform-pack', () => {})
+
+    runtime
+      .createPromptTransformContext(
+        activation.packId,
+        docUid,
+        new AbortController().signal
+      )
+      .present.setStatus(nodeId, { level: 'info', text: 'From a transform' })
+
+    expect(statusRows(node)).toEqual([
+      { level: 'info', text: 'From a transform' }
+    ])
+
+    if (activation.ok) activation.dispose()
+
+    expect(statusRows(node)).toEqual([])
+  })
 })

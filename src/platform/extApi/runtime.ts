@@ -251,7 +251,9 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     docUid: DocumentUid,
     signal: AbortSignal
   ): PromptTransformContext {
-    const packOverlays = createNodeOverlayService(host, packId, signal)
+    const packOverlays =
+      packOverlaysMap.get(packId) ??
+      createNodeOverlayService(host, packId, AbortSignal.abort())
     const present = makeEphemeralWriter(packId, docUid, packOverlays)
     return {
       assets: host.assets ?? {
