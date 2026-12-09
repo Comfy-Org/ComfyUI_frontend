@@ -46,6 +46,18 @@ async function mockDeletionRoute(
 
 const deletable = { can_delete_account: true, blockers: [] }
 
+async function serveAppShellForAccountDeleted(page: Page) {
+  const appShell = await page.request
+    .get(APP_URL)
+    .then((response) => response.text())
+    .then((html) => html.replace('<head>', '<head><base href="/">'))
+  await page.route('**/cloud/account-deleted*', (route) =>
+    route.request().resourceType() === 'document'
+      ? route.fulfill({ contentType: 'text/html', body: appShell })
+      : route.fallback()
+  )
+}
+
 async function openDeleteDialog(page: Page, request: ComfyPage['request']) {
   await page.goto(APP_URL)
   await waitForCloudApp(page)
@@ -96,6 +108,7 @@ test.describe('Cloud account deletion', { tag: '@cloud' }, () => {
     request
   }) => {
     const posts = await mockDeletionRoute(page, deletable)
+    await serveAppShellForAccountDeleted(page)
     const dialog = await openDeleteDialog(page, request)
     const confirm = dialog.getByRole('button', { name: 'Delete account' })
 
