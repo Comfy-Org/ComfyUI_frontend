@@ -151,6 +151,40 @@ describe('sourceOf', () => {
     ).toBe(source)
   })
 
+  it.for([
+    { target: 'root graph', reachable: true },
+    { target: 'unrelated subgraph', reachable: false }
+  ])(
+    'follows a virtual node forwarding out of its subgraph to the $target: $reachable',
+    ({ target, reachable }) => {
+      const rootGraph = createTestRootGraph()
+      const subgraph = createTestSubgraph({
+        rootGraph,
+        outputs: [{ name: 'image', type: 'IMAGE' }]
+      })
+      const elsewhere = createTestSubgraph({ rootGraph })
+      const forwardedTo = addImageSource(
+        target === 'root graph' ? rootGraph : elsewhere
+      )
+      const getNode = new LGraphNode('Get')
+      getNode.isVirtualNode = true
+      getNode.addOutput('IMAGE', 'IMAGE')
+      getNode.resolveVirtualOutput = () => ({ node: forwardedTo, slot: 0 })
+      subgraph.add(getNode)
+      subgraph.outputNode.slots[0].connect(getNode.outputs[0], getNode)
+      const host = createTestSubgraphNode(subgraph)
+      rootGraph.add(host)
+      const consumer = addImageConsumer(rootGraph)
+      host.connect(0, consumer, 0)
+
+      const source = sourceOf({ instance: rootInstance(consumer), slot: 0 })
+
+      expect(source?.instance).toEqual(
+        reachable ? { node: forwardedTo, hosts: [] } : undefined
+      )
+    }
+  )
+
   it('returns nothing for a cycle of virtual nodes', () => {
     const graph = createTestRootGraph()
     const [first, second] = ['A', 'B'].map((title) => {

@@ -88,19 +88,32 @@ function stepIntoSubgraph(
     : undefined
 }
 
+function hostsEnclosing(
+  graph: LGraphNode['graph'],
+  { node, hosts }: NodeInstance
+): readonly SubgraphNode[] | undefined {
+  const graphs = [
+    hosts[0]?.graph ?? node.graph,
+    ...hosts.map((host) => host.subgraph)
+  ]
+  const depth = graphs.indexOf(graph)
+  return depth === -1 ? undefined : hosts.slice(0, depth)
+}
+
 function stepThroughVirtualNode({ instance, slot }: PortRef): OutputResolution {
-  const { node } = instance
-  const forwarded = node.resolveVirtualOutput?.(slot)
-  if (forwarded)
-    return forwarded.node.graph === node.graph
+  const forwarded = instance.node.resolveVirtualOutput?.(slot)
+  if (forwarded) {
+    const hosts = hostsEnclosing(forwarded.node.graph, instance)
+    return hosts
       ? {
           kind: 'output',
           port: {
-            instance: { node: forwarded.node, hosts: instance.hosts },
+            instance: { node: forwarded.node, hosts },
             slot: forwarded.slot
           }
         }
       : undefined
+  }
 
   return linkInto({ instance, slot })
     ? { kind: 'input', port: { instance, slot } }
