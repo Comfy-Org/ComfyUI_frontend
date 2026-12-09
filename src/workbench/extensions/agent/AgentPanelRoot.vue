@@ -2984,13 +2984,15 @@ async function sendTurn(
   isCurrent: () => boolean = () => true,
   stagedTarget?: ComfyWorkflow
 ): Promise<DraftSendOutcome> {
-  commitCanvasPlacement()
   const submissionId = composerStore.gateHold?.id
   try {
     if (
       !(await ensureSendAllowed(submissionId, meta.clientMessageId, isCurrent))
     )
       return 'withdrawn'
+    // After the gate: a withdrawn or cancelled send must not place a node the
+    // user is still moving, and one started while the gate waited is placed.
+    commitCanvasPlacementForSend()
     const originThreadId = threadId.value
     const targetWorkflow = stagedTarget ?? selectedTarget.value ?? null
     const targetTabPath = targetWorkflow?.path ?? null
@@ -4091,8 +4093,22 @@ function clearAssetDrag(): void {
   assetDragActive.value = false
 }
 
-function commitCanvasPlacement(): void {
-  commitPendingCanvasPlacement(canvasStore.canvas)
+function commitCanvasPlacement(event?: Event): void {
+  commitPendingCanvasPlacement(canvasStore.canvas, event)
+}
+
+// A canvas listener that throws while the node is placed must not fail the
+// send: report it and keep going.
+function commitCanvasPlacementForSend(): void {
+  try {
+    commitCanvasPlacement()
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_committing_canvas_placement_on_send',
+      level: 'warning'
+    })
+  }
 }
 
 function onPanelDragEnter(event: DragEvent): void {

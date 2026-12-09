@@ -30,6 +30,29 @@ describe('commitPendingCanvasPlacement', () => {
     expect(canvas.finalizeGhostPlacement).not.toHaveBeenCalled()
   })
 
+  it('places the node on a primary-button press', () => {
+    const canvas = canvasWith(7)
+    const event = new MouseEvent('pointerdown', { button: 0 })
+    expect(commitPendingCanvasPlacement(canvas, event)).toBe(true)
+    expect(canvas.finalizeGhostPlacement).toHaveBeenCalledWith(false)
+  })
+
+  it('leaves the placement alone on a right-click or middle-click', () => {
+    const canvas = canvasWith(7)
+    for (const button of [1, 2]) {
+      const event = new MouseEvent('pointerdown', { button })
+      expect(commitPendingCanvasPlacement(canvas, event)).toBe(false)
+    }
+    expect(canvas.finalizeGhostPlacement).not.toHaveBeenCalled()
+  })
+
+  it('places the node when focus moves into the panel', () => {
+    const canvas = canvasWith(7)
+    expect(
+      commitPendingCanvasPlacement(canvas, new FocusEvent('focusin'))
+    ).toBe(true)
+  })
+
   it('ignores a partial canvas without placement state', () => {
     expect(commitPendingCanvasPlacement({})).toBe(false)
   })
