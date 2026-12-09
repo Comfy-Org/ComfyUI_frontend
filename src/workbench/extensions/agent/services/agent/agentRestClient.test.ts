@@ -679,6 +679,33 @@ describe('agentRestClient route + method', () => {
       expect(Math.max(...offsets)).toBe(148)
     })
 
+    // PR #25193 review: a page longer than the planned stride skips offsets.
+    it('aborts planned pages a long page skipped past', async () => {
+      const pages = holdPages()
+      const listing = makeClient().listCloudWorkflows()
+
+      await pages.answer(0, pageAt(0, 13))
+      await pages.answer(
+        2,
+        offsetPage(
+          2,
+          [2, 3, 4, 5, 6].map((i) => `wf-${i}`),
+          true,
+          13
+        )
+      )
+
+      await vi.waitFor(() => expect(pages.signalFor(4).aborted).toBe(true))
+      expect(pages.signalFor(6).aborted).toBe(false)
+      await vi.waitFor(() =>
+        expect(pages.requested()).toContain('/workflows?limit=100&offset=10')
+      )
+      for (const offset of [6, 8, 10])
+        await pages.answer(offset, pageAt(offset, 13))
+
+      await expect(listing).resolves.toMatchObject({ complete: true })
+    })
+
     it('aborts the pages read ahead when the walk stops early', async () => {
       const pages = holdPages()
       const listing = makeClient().listCloudWorkflows()

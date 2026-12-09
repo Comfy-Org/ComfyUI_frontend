@@ -846,7 +846,8 @@ function createOffsetReadAhead<Result>(
       return page
     },
     /**
-     * Keeps the current plan while it holds `nextQuery`. Otherwise (first page, or a page whose length moved
+     * Keeps the current plan while it holds `nextQuery`, aborting pages the
+     * walk skipped past. Otherwise (first page, or a page whose length moved
      * the offsets) plans again from there, keeping requests the new plan still
      * needs. Never plans past the walk's {@link MAX_LIST_PAGES} limit.
      */
@@ -856,9 +857,13 @@ function createOffsetReadAhead<Result>(
       total: number,
       pagesRead: number
     ): void {
-      const stride = pageLength - 1
-      if (requested.has(nextQuery) || stride < 1) return
       const next = offsetOf(nextQuery)
+      if (requested.has(nextQuery)) {
+        abortUnless((query) => offsetOf(query) >= next)
+        return
+      }
+      const stride = pageLength - 1
+      if (stride < 1) return discard()
       const count = Math.min(
         Math.ceil((total - 1 - next) / stride),
         MAX_LIST_PAGES - pagesRead
