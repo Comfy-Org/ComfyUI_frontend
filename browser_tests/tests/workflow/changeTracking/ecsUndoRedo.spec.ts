@@ -432,6 +432,92 @@ test.describe(
       )
     })
 
+    test.describe('box selection history', () => {
+      test.use({
+        initialSettings: {
+          'Comfy.UseNewMenu': 'Top',
+          'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
+          'Comfy.Canvas.LeftMouseClickBehavior': 'select'
+        }
+      })
+
+      for (const { renderer, tag } of [
+        { renderer: 'LiteGraph', tag: [] },
+        { renderer: 'Vue', tag: ['@vue-nodes'] }
+      ]) {
+        test(
+          `box-selected linked nodes undo their delete, then their move (${renderer})`,
+          {
+            tag
+          },
+          async ({ comfyPage }) => {
+            await comfyPage.workflow.loadWorkflow('default')
+            const ids = ['3', '8', '9']
+            const initial = await comfyPage.nodeOps.getNodeLinkSnapshot()
+            expect(initial.links).toEqual(
+              expect.arrayContaining(['3:0->8:0', '8:0->9:0'])
+            )
+
+            const moved =
+              await test.step('Box-select and drag three linked nodes', async () => {
+                await comfyPage.nodeOps.boxSelectNodes(ids)
+                await expect
+                  .poll(async () =>
+                    (await comfyPage.nodeOps.getSelectedNodeIds())
+                      .map(String)
+                      .sort()
+                  )
+                  .toEqual(ids)
+                await (
+                  await comfyPage.nodeOps.getNodeRefById('3')
+                ).dragBy({
+                  x: 91,
+                  y: 67
+                })
+                await expect
+                  .poll(() => comfyPage.workflow.getUndoQueueSize())
+                  .toBe(1)
+                const snapshot = await comfyPage.nodeOps.getNodeLinkSnapshot()
+                const delta = (id: string) => {
+                  const before = initial.nodes.find((node) => node.id === id)!
+                  const after = snapshot.nodes.find((node) => node.id === id)!
+                  return after.position.map(
+                    (value, axis) => value - before.position[axis]
+                  )
+                }
+                const [dx, dy] = delta('3')
+                expect(dx).not.toBe(0)
+                expect(dy).not.toBe(0)
+                expect(ids.map(delta)).toEqual(ids.map(() => [dx, dy]))
+                expect(snapshot.links).toEqual(initial.links)
+                return snapshot
+              })
+
+            await test.step('Delete the selection', async () => {
+              await comfyPage.keyboard.delete()
+              await expect
+                .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+                .toBe(initial.nodes.length - ids.length)
+            })
+
+            await test.step('Undo restores the moved nodes and their links', async () => {
+              await comfyPage.keyboard.undo()
+              await expect
+                .poll(() => comfyPage.nodeOps.getNodeLinkSnapshot())
+                .toEqual(moved)
+            })
+
+            await test.step('Undo restores the original positions', async () => {
+              await comfyPage.keyboard.undo()
+              await expect
+                .poll(() => comfyPage.nodeOps.getNodeLinkSnapshot())
+                .toEqual(initial)
+            })
+          }
+        )
+      }
+    })
+
     test.describe('workflow tab history', () => {
       test.use({
         initialSettings: {
