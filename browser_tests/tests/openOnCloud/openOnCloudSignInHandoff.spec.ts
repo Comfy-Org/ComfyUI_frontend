@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib'
+
 import type { Page } from '@playwright/test'
 
 import type { operations } from '@/types/comfyRegistryTypes'
@@ -51,15 +53,13 @@ async function openLocalOpener(page: Page): Promise<void> {
   )
 }
 
-async function openSignedOutCloudTab(opener: Page): Promise<Page> {
-  const [cloudTab] = await Promise.all([
-    opener.waitForEvent('popup'),
-    opener.evaluate(() => {
-      window.open('about:blank', 'comfy-cloud')
-    })
-  ])
+async function mockSignedOutCloud(
+  cloudTab: Page,
+  objectInfo?: 'server'
+): Promise<void> {
   await mockCloudBoot(cloudTab, {
-    features: { open_on_cloud_enabled: true }
+    features: { open_on_cloud_enabled: true },
+    objectInfo
   })
   await preselectCloudUser(cloudTab)
   await cloudTab.route('**/customers', (route) => {
@@ -70,6 +70,41 @@ async function openSignedOutCloudTab(opener: Page): Promise<Page> {
     })
   })
   await new CloudAuthHelper(cloudTab).mockLiveEmailSignIn()
+}
+
+async function signIn(cloudTab: Page): Promise<void> {
+  await expect(
+    cloudTab.getByRole('heading', { name: 'Log in to your account' })
+  ).toBeVisible()
+  await cloudTab.getByRole('button', { name: 'Use email instead' }).click()
+  await cloudTab.locator('#cloud-sign-in-email').fill(CLOUD_SELF_EMAIL)
+  await cloudTab
+    .locator('#cloud-sign-in-password')
+    .fill('correct-horse-battery-staple')
+  await cloudTab.locator('#cloud-sign-in-password').blur()
+  await cloudTab.getByRole('button', { name: 'Sign in' }).click()
+}
+
+function webAppHandoffUrl(prompt: Record<string, unknown>): string {
+  const handoff = {
+    filename: 'Remove Background - 2026-12-08 18.13',
+    workflow: prompt,
+    expiresAt: Date.now() + 10 * 60_000
+  }
+  const url = new URL(APP_URL)
+  url.searchParams.set('from_local', NONCE)
+  url.hash = `desktop_workflow=${gzipSync(JSON.stringify(handoff)).toString('base64')}`
+  return url.href
+}
+
+async function openSignedOutCloudTab(opener: Page): Promise<Page> {
+  const [cloudTab] = await Promise.all([
+    opener.waitForEvent('popup'),
+    opener.evaluate(() => {
+      window.open('about:blank', 'comfy-cloud')
+    })
+  ])
+  await mockSignedOutCloud(cloudTab)
   await opener.evaluate((nonce) => {
     window.open(`/?from_local=${nonce}`, 'comfy-cloud')
   }, NONCE)
@@ -86,16 +121,7 @@ test.describe(
       await openLocalOpener(page)
       const cloudTab = await openSignedOutCloudTab(page)
 
-      await expect(
-        cloudTab.getByRole('heading', { name: 'Log in to your account' })
-      ).toBeVisible()
-      await cloudTab.getByRole('button', { name: 'Use email instead' }).click()
-      await cloudTab.locator('#cloud-sign-in-email').fill(CLOUD_SELF_EMAIL)
-      await cloudTab
-        .locator('#cloud-sign-in-password')
-        .fill('correct-horse-battery-staple')
-      await cloudTab.locator('#cloud-sign-in-password').blur()
-      await cloudTab.getByRole('button', { name: 'Sign in' }).click()
+      await signIn(cloudTab)
 
       await expect(
         cloudTab.getByTestId('toast').filter({
@@ -113,6 +139,47 @@ test.describe(
       await expect(cloudTab.getByRole('dialog')).toHaveCount(0)
       await expect
         .poll(() => new URL(cloudTab.url()).searchParams.has('from_local'))
+        .toBe(false)
+    })
+
+    test("opens a comfy.org app's API-format run from its hand-off link after sign-in", async ({
+      page
+    }) => {
+      await mockSignedOutCloud(page, 'server')
+      await page.goto(
+        webAppHandoffUrl({
+          '1': {
+            class_type: 'EmptyLatentImage',
+            inputs: { width: 512, height: 512, batch_size: 1 }
+          },
+          '2': {
+            class_type: 'LatentUpscaleBy',
+            inputs: {
+              samples: ['1', 0],
+              upscale_method: 'nearest-exact',
+              scale_by: 1.5
+            }
+          }
+        })
+      )
+
+      await signIn(page)
+
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            window.app?.graph.nodes.map((node) => node.type).toSorted()
+          )
+        )
+        .toEqual(['EmptyLatentImage', 'LatentUpscaleBy'])
+      await expect(
+        page.getByTestId('toast').filter({
+          visible: true,
+          hasText: "Couldn't open the workflow"
+        })
+      ).toHaveCount(0)
+      await expect
+        .poll(() => new URL(page.url()).searchParams.has('from_local'))
         .toBe(false)
     })
   }
