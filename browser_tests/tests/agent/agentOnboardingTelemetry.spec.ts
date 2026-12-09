@@ -63,9 +63,10 @@ test.describe(
         ])
     })
 
-    test('reports Escape on the first card as skip', async ({
+    test('reports Escape on the first card as skip, stamped with the frontend build', async ({
       page,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
+      hostTelemetryRaw
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -86,22 +87,6 @@ test.describe(
           )
         )
         .toEqual([{ step: 1, card: 'intro', total: 3, action: 'skip' }])
-    })
-
-    test('stamps the frontend build on events sent to the Desktop host', async ({
-      page,
-      hostTelemetryRaw
-    }) => {
-      const agentPanel = new AgentPanel(page)
-      await agentPanel.open()
-      await agentPanel.expectTourCard(
-        enMessages.agent.coachTitle,
-        enMessages.agent.coachBody,
-        '1 of 3'
-      )
-
-      await page.keyboard.press('Escape')
-
       await expect
         .poll(() =>
           capturedProperties(hostTelemetryRaw, 'app:agent_onboarding_step')
