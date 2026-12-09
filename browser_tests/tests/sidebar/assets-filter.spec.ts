@@ -267,12 +267,41 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
     await expect(tab.removeFilterButton('Past 7 days')).toHaveCount(0)
   })
 
-  test('Unchecking the active filter restores every hidden preview', async ({
+  test('Unchecking the active filter restores previously hidden cards', async ({
+    comfyPage
+  }) => {
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    await tab.waitForAssets()
+
+    await tab.openFilterMenu()
+    await tab.toggleMediaTypeFilter('image')
+    await expect(tab.assetCards).toHaveCount(1)
+
+    await tab.toggleMediaTypeFilter('image')
+
+    // TODO(#11635): the 3D preview card does not remount after a filter
+    // toggle restores it (only image/video/audio reappear). Image, video,
+    // and audio cover the restoration path; once #11635 is fixed, add the
+    // 3D card back to this assertion list.
+    await expect(tab.getAssetCardByName(imageCardName)).toBeVisible({
+      timeout: 10_000
+    })
+    await expect(tab.getAssetCardByName(videoCardName)).toBeVisible()
+    await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
+  })
+
+  // Known bug: the 3D card stays unmounted after the filter that hid it is
+  // cleared. Kept separate from the case above so that case still guards the
+  // image, video, and audio restoration; this case asserts only the 3D card.
+  // Remove `test.fail` once #11635 is fixed, and move the 3D assertions into
+  // the case above.
+  test('Unchecking the active filter restores the 3D preview card', async ({
     comfyPage
   }) => {
     test.fail(
       true,
-      'The 3D preview card currently remains unmounted after its filter is cleared'
+      'https://github.com/Comfy-Org/ComfyUI_frontend/issues/11635: the 3D preview card stays unmounted after its filter is cleared'
     )
 
     const tab = comfyPage.menu.assetsTab
@@ -285,13 +314,8 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
 
     await tab.toggleMediaTypeFilter('image')
 
-    await expect(tab.getAssetCardByName(imageCardName)).toBeVisible({
-      timeout: 10_000
-    })
-    await expect(tab.getAssetCardByName(videoCardName)).toBeVisible()
-    await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
     const threeDCard = tab.getAssetCardByName(threeDCardName)
-    await expect(threeDCard).toBeVisible()
+    await expect(threeDCard).toBeVisible({ timeout: 10_000 })
     await expect(threeDCard.getByText('3D Model')).toHaveCount(1)
   })
 })
