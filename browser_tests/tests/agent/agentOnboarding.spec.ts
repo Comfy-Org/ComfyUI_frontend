@@ -80,6 +80,46 @@ test.describe('Agent onboarding tour', { tag: ['@cloud', '@ui'] }, () => {
       .not.toBe('true')
   })
 
+  // FRONT-4413: Take-the-tour stays clickable while App Mode defers the coach,
+  // so the replay must wait for App Mode to end instead of being dropped.
+  test('replays a tour requested in App Mode after App Mode ends', async ({
+    page,
+    agentFlagEnabled
+  }) => {
+    await bootAgentApp(page, agentFlagEnabled, {
+      onboardingCompleted: true
+    })
+    await new AgentPanel(page).open()
+    const toggleAppMode = () =>
+      page.evaluate(() =>
+        window.app!.extensionManager.command.execute('Comfy.ToggleLinear')
+      )
+    const firstCard = page.getByRole('dialog', {
+      name: enMessages.agent.coachTitle
+    })
+    const takeTour = page.getByRole('button', {
+      name: enMessages.agent.takeTour,
+      exact: true
+    })
+
+    await toggleAppMode()
+    await takeTour.click()
+
+    await expect(firstCard).toBeHidden()
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), SCOPE_KEY))
+      .not.toBe('true')
+
+    await toggleAppMode()
+
+    await expect(firstCard).toBeVisible()
+    await expect(
+      firstCard.getByRole('button', {
+        name: enMessages.onboardingCoachmarks.back
+      })
+    ).toHaveCount(0)
+  })
+
   test(
     'walks every accessible card and persists completion',
     {
