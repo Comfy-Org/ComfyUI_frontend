@@ -198,7 +198,7 @@ const _useWorkflowPacks = () => {
   watch(
     () => nodeReplacementStore.replacements,
     () => {
-      if (fetchGeneration) refetchWorkflowPacks()
+      if (fetchGeneration > 0) refetchWorkflowPacks()
     }
   )
 

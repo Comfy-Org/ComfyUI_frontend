@@ -41,6 +41,16 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
+const mxSliderCompatibility: NodeReplacement = {
+  old_node_id: 'mxSlider',
+  new_node_id: 'mxSlider (Compat)',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'comfyui-mxtoolkit',
+  kind: 'compatibility'
+}
+
 function mockNode(
   id: number,
   type: string,
@@ -205,17 +215,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
 
   it('reports a missing stand-in with its original pack and no swap', () => {
     useNodeReplacementStore().replacements = {
-      mxSlider: [
-        {
-          old_node_id: 'mxSlider',
-          new_node_id: 'mxSlider (Compat)',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfyui-mxtoolkit',
-          kind: 'compatibility'
-        }
-      ],
+      mxSlider: [mxSliderCompatibility],
       'mxSlider (Compat)': [
         {
           old_node_id: 'mxSlider (Compat)',
@@ -503,17 +503,7 @@ describe('refreshMissingNodeReplacements', () => {
       }
     ])
     useNodeReplacementStore().replacements = {
-      mxSlider: [
-        {
-          old_node_id: 'mxSlider',
-          new_node_id: 'mxSlider (Compat)',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfyui-mxtoolkit',
-          kind: 'compatibility'
-        }
-      ]
+      mxSlider: [mxSliderCompatibility]
     }
 
     refreshMissingNodeReplacements(graph)

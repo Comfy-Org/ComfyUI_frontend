@@ -29,6 +29,36 @@ function createStore(settingEnabled = true, serverFeatureEnabled = true) {
   return useNodeReplacementStore()
 }
 
+const packSwaps = {
+  compatibility: {
+    entry: {
+      new_node_id: 'mxSlider (Compat)',
+      old_node_id: 'mxSlider',
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null,
+      old_pack: 'comfyui-mxtoolkit',
+      kind: 'compatibility'
+    },
+    pythonModule: 'custom_nodes.ComfyUI-mxToolkit'
+  },
+  restore: {
+    entry: {
+      new_node_id: 'mxSlider',
+      old_node_id: 'mxSlider (Compat)',
+      old_widget_ids: null,
+      input_mapping: null,
+      output_mapping: null,
+      old_pack: 'comfycompatibilitynodes',
+      kind: 'restore'
+    },
+    pythonModule: 'custom_nodes.ComfyCompatibilityNodes'
+  }
+} satisfies Record<
+  'compatibility' | 'restore',
+  { entry: NodeReplacement; pythonModule: string }
+>
+
 describe('useNodeReplacementStore', () => {
   let store: ReturnType<typeof useNodeReplacementStore>
 
@@ -362,36 +392,6 @@ describe('useNodeReplacementStore', () => {
   })
 
   describe('pack swaps', () => {
-    const packSwaps = {
-      compatibility: {
-        entry: {
-          new_node_id: 'mxSlider (Compat)',
-          old_node_id: 'mxSlider',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfyui-mxtoolkit',
-          kind: 'compatibility'
-        },
-        pythonModule: 'custom_nodes.ComfyUI-mxToolkit'
-      },
-      restore: {
-        entry: {
-          new_node_id: 'mxSlider',
-          old_node_id: 'mxSlider (Compat)',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-          old_pack: 'comfycompatibilitynodes',
-          kind: 'restore'
-        },
-        pythonModule: 'custom_nodes.ComfyCompatibilityNodes'
-      }
-    } satisfies Record<
-      'compatibility' | 'restore',
-      { entry: NodeReplacement; pythonModule: string }
-    >
-
     it.for(['compatibility', 'restore'] as const)(
       'offers an equivalent entry instead of a %s entry for a missing or installed node',
       (kind) => {
@@ -433,28 +433,8 @@ describe('useNodeReplacementStore', () => {
   describe('getMissingNodePack', () => {
     beforeEach(() => {
       store.replacements = {
-        mxSlider: [
-          {
-            new_node_id: 'mxSlider (Compat)',
-            old_node_id: 'mxSlider',
-            old_widget_ids: null,
-            input_mapping: null,
-            output_mapping: null,
-            old_pack: 'comfyui-mxtoolkit',
-            kind: 'compatibility'
-          }
-        ],
-        'mxSlider (Compat)': [
-          {
-            new_node_id: 'mxSlider',
-            old_node_id: 'mxSlider (Compat)',
-            old_widget_ids: null,
-            input_mapping: null,
-            output_mapping: null,
-            old_pack: 'comfycompatibilitynodes',
-            kind: 'restore'
-          }
-        ]
+        mxSlider: [packSwaps.compatibility.entry],
+        'mxSlider (Compat)': [packSwaps.restore.entry]
       }
     })
 
