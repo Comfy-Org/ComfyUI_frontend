@@ -100,5 +100,11 @@ describe('ProjectMembersField', () => {
     )
 
     expect(emitted()['update:modelValue']).toHaveLength(2)
+    expect(emitted()['update:modelValue']?.[0]).toEqual([
+      [
+        { user_id: 'u-ben', role: projectRoles.viewer },
+        { user_id: 'u-cara', role: projectRoles.editor }
+      ]
+    ])
   })
 })

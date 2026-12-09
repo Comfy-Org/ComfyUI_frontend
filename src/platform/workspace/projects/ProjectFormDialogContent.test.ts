@@ -262,7 +262,7 @@ describe('ProjectFormDialogContent create', () => {
         name: 'Product shots',
         description: '',
         shared_cloud_allowed: false,
-        members: [{ user_id: 'u-ben', role: projectRoles.viewer }]
+        members: [{ user_id: 'u-ben', role: projectRoles.editor }]
       })
     )
     expect(onSaved).toHaveBeenCalledWith(
