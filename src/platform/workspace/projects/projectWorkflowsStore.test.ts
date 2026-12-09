@@ -2434,4 +2434,311 @@ describe('project workflows panel integration', () => {
       clearUnrecoveredDraftPaths(studioScope)
     }
   })
+
+  it('reopens a pending orphan temporary draft as a background tab on startup reload after the saved occupant is renamed away', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-orphan-startup-reopen'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const tabState = useWorkflowTabState()
+    const studioScope = draftStore.getScope()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const movedPath = 'workflows/Moved Saved.json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'orphan-original-payload' }
+    }
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        return true
+      }
+    )
+
+    let studioRows: WorkflowResponse[] = [
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    ]
+    vi.mocked(projectWorkflowsApi.list).mockImplementation(
+      async () => studioRows
+    )
+    vi.mocked(projectWorkflowsApi.get).mockImplementation(
+      async () => studioRows[0]
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-saved-occupant-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    vi.mocked(projectWorkflowsApi.rename).mockImplementation(async () => {
+      const moved = row('wf-saved-occupant', 'Moved Saved', {
+        latest_version: 1
+      })
+      studioRows = [moved]
+      return moved
+    })
+
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+
+    let persistence1!: ReturnType<typeof useWorkflowPersistenceV2>
+    const Host1 = defineComponent({
+      setup() {
+        persistence1 = useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp1 = createApp(Host1)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp1.use(activePinia)
+    hostApp1.use(i18n)
+    hostApp1.mount(document.createElement('div'))
+
+    let hostApp2: ReturnType<typeof createApp> | null = null
+    try {
+      await persistence1.restoreWorkflowTabsState()
+      await nextTick()
+
+      const occupant = store.getWorkflowByPath(tempPath)
+      assert.exists(occupant)
+      await store.renameWorkflow(occupant, movedPath)
+      await nextTick()
+
+      expect(tabState.getOpenPaths()).toEqual({
+        paths: [movedPath],
+        activeIndex: 0
+      })
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+
+      hostApp1.unmount()
+      store.activeWorkflow = null
+      for (const open of store.openWorkflows.slice()) {
+        await store.closeWorkflow(open, { keepDraft: true })
+      }
+      clearUnrecoveredDraftPaths(studioScope)
+
+      let persistence2!: ReturnType<typeof useWorkflowPersistenceV2>
+      const Host2 = defineComponent({
+        setup() {
+          persistence2 = useWorkflowPersistenceV2()
+          return () => null
+        }
+      })
+      hostApp2 = createApp(Host2)
+      if (activePinia) hostApp2.use(activePinia)
+      hostApp2.use(i18n)
+      hostApp2.mount(document.createElement('div'))
+
+      await persistence2.restoreWorkflowTabsState()
+      await nextTick()
+
+      expect(useWorkflowStore().activeWorkflow?.path).toBe(movedPath)
+      expect(store.openWorkflows.map((w) => w.path)).toEqual([
+        movedPath,
+        tempPath
+      ])
+      const restoredTemp = store.getWorkflowByPath(tempPath)
+      assert.exists(restoredTemp)
+      const loadedTemp = await restoredTemp.load()
+      expect(loadedTemp.activeState.extra).toEqual({
+        marker: 'orphan-original-payload'
+      })
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
+      expect(tabState.getOpenPaths()).toEqual({
+        paths: [movedPath, tempPath],
+        activeIndex: 0
+      })
+      expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
+    } finally {
+      hostApp1.unmount()
+      hostApp2?.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('reopens a pending orphan temporary draft as a background tab on project switch back when its filename is now free', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-orphan-switch-reopen'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const movedPath = 'workflows/Moved Saved.json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'orphan-switch-payload' }
+    }
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-moved', 'Moved Saved', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-moved', 'Moved Saved', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-moved-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([movedPath], 0, { [tempPath]: tempPath })
+    markUnrecoveredDraftPaths(studioScope, [tempPath])
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      expect(store.activeWorkflow?.path).toBe(movedPath)
+      expect(store.openWorkflows.map((w) => w.path)).toEqual([
+        movedPath,
+        tempPath
+      ])
+      const restoredTemp = store.getWorkflowByPath(tempPath)
+      assert.exists(restoredTemp)
+      const loadedTemp = await restoredTemp.load()
+      expect(loadedTemp.activeState.extra).toEqual({
+        marker: 'orphan-switch-payload'
+      })
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
+    } finally {
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('keeps an orphan temporary draft protected and unopened on startup reload when its filename is still occupied', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-orphan-still-occupied'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const tabState = useWorkflowTabState()
+    const studioScope = draftStore.getScope()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const otherPath = 'workflows/Active Saved.json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'orphan-still-occupied-payload' }
+    }
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-active', 'Active Saved', { latest_version: 1 }),
+      row('wf-still-occupies', 'Unsaved Workflow (1)', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-active', 'Active Saved', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-active-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([otherPath], 0, { [tempPath]: tempPath })
+
+    let persistence!: ReturnType<typeof useWorkflowPersistenceV2>
+    const PersistenceHost = defineComponent({
+      setup() {
+        persistence = useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    try {
+      await persistence.restoreWorkflowTabsState()
+      await nextTick()
+
+      expect(store.activeWorkflow?.path).toBe(otherPath)
+      expect(store.openWorkflows.map((w) => w.path)).toEqual([otherPath])
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+      expect(
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+      ).toEqual({ marker: 'orphan-still-occupied-payload' })
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
 })

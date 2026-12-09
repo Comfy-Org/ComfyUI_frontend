@@ -10,6 +10,7 @@ import { useWorkflowTabState } from '@/platform/workflow/persistence/composables
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import type { RememberedTabStrip } from '@/platform/workflow/persistence/workflowRecovery'
 import {
+  pendingOrphanPaths,
   reconcileRememberedDraftKeys,
   restoreTemporaryWorkflowsFromDrafts
 } from '@/platform/workflow/persistence/workflowRecovery'
@@ -172,17 +173,25 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     deferredDraftKeys: Set<string>
     recoveredDraftKeys: Set<string>
   }> {
-    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
+    const orphanPaths = pendingOrphanPaths(
       targetStrip.paths,
+      targetStrip.draftKeys
+    )
+    const candidateStrip: TabStrip =
+      orphanPaths.length > 0
+        ? { ...targetStrip, paths: [...targetStrip.paths, ...orphanPaths] }
+        : targetStrip
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
+      candidateStrip.paths,
       { skipExistingPath: holding.path }
     )
     const {
-      remappedStrip,
+      remappedStrip: rawRemappedStrip,
       failedDraftKeys,
       deferredDraftKeys,
       recoveredDraftKeys
     } = reconcileRememberedDraftKeys(
-      targetStrip,
+      candidateStrip,
       restoredPaths,
       failedPaths,
       holding.path
@@ -191,12 +200,27 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       path !== holding.path &&
       !failedPaths.has(path) &&
       workflowStore.getWorkflowByPath(path) !== null
-    const restorable = remappedStrip.paths.filter(isRestorableCandidate)
+    const storedRemapped = rawRemappedStrip.paths.slice(
+      0,
+      targetStrip.paths.length
+    )
+    const orphanRemapped = rawRemappedStrip.paths.slice(
+      targetStrip.paths.length
+    )
+    const restorableStored = storedRemapped.filter(isRestorableCandidate)
+    const restorableOrphans = orphanRemapped.filter(
+      (path, index) =>
+        restoredPaths.has(orphanPaths[index]) && isRestorableCandidate(path)
+    )
+    const remappedStrip: TabStrip = {
+      ...rawRemappedStrip,
+      paths: [...storedRemapped, ...restorableOrphans]
+    }
     const firstPath =
       remappedStrip.activePath &&
-      isRestorableCandidate(remappedStrip.activePath)
+      restorableStored.includes(remappedStrip.activePath)
         ? remappedStrip.activePath
-        : restorable.at(0)
+        : restorableStored.at(0)
     const first = firstPath ? workflowStore.getWorkflowByPath(firstPath) : null
     if (!first || !(await workflowService.openWorkflow(first))) {
       await unregisterClosedTemporaryWorkflows(restoredPaths)
@@ -208,14 +232,17 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         recoveredDraftKeys
       }
     }
-    const firstIndex = restorable.indexOf(first.path)
+    const firstIndex = restorableStored.indexOf(first.path)
     workflowStore.openWorkflowsInBackground(
       firstIndex >= 0
         ? {
-            left: restorable.slice(0, firstIndex),
-            right: restorable.slice(firstIndex + 1)
+            left: restorableStored.slice(0, firstIndex),
+            right: [
+              ...restorableStored.slice(firstIndex + 1),
+              ...restorableOrphans
+            ]
           }
-        : { left: restorable }
+        : { left: restorableStored, right: restorableOrphans }
     )
     return {
       opened: true,

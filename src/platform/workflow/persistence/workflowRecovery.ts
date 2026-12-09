@@ -300,6 +300,22 @@ function isUnrecoveredEntry(
   return useWorkflowDraftStoreV2().getDraft(draftKey) !== null
 }
 
+/** Returns remembered draftKeys paths that are not in paths and still have a stored draft. */
+export function pendingOrphanPaths(
+  paths: readonly string[],
+  draftKeys: Record<string, string> | undefined
+): string[] {
+  if (!draftKeys) return []
+  const draftStore = useWorkflowDraftStoreV2()
+  const orphans: string[] = []
+  for (const [originalPath, draftKey] of Object.entries(draftKeys)) {
+    if (paths.includes(originalPath)) continue
+    if (draftStore.getDraft(draftKey) === null) continue
+    orphans.push(originalPath)
+  }
+  return orphans
+}
+
 function collectOrphanRememberedDraftKeys(
   paths: readonly string[],
   draftKeys: Record<string, string> | undefined,

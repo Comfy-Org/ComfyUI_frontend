@@ -51,6 +51,7 @@ import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWo
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
+  pendingOrphanPaths,
   preservePendingDraftKeys,
   reconcileRememberedDraftKeys,
   restoreTemporaryWorkflowsFromDrafts
@@ -582,19 +583,30 @@ export function useWorkflowPersistenceV2() {
     const { paths: storedWorkflows, activeIndex: storedActiveIndex } =
       restorableTabState
     const storedDraftKeys = tabState.getOpenPathDraftKeys()
+    const orphanPaths = pendingOrphanPaths(storedWorkflows, storedDraftKeys)
+    const candidatePaths =
+      orphanPaths.length > 0
+        ? [...storedWorkflows, ...orphanPaths]
+        : storedWorkflows
     const { restoredPaths, failedPaths } =
-      restoreTemporaryWorkflowsFromDrafts(storedWorkflows)
+      restoreTemporaryWorkflowsFromDrafts(candidatePaths)
     reconcileStartupDraftKeys(
-      storedWorkflows,
+      candidatePaths,
       storedWorkflows[storedActiveIndex],
       storedDraftKeys,
       restoredPaths,
       failedPaths
     )
+    const recoveredOrphanPaths = orphanPaths
+      .filter((path) => restoredPaths.has(path))
+      .map((path) => restoredPaths.get(path) ?? path)
 
     workflowStore.openWorkflowsInBackground({
       left: storedWorkflows.slice(0, storedActiveIndex),
-      right: storedWorkflows.slice(storedActiveIndex)
+      right: [
+        ...storedWorkflows.slice(storedActiveIndex),
+        ...recoveredOrphanPaths
+      ]
     })
 
     tabStateRestored = true
