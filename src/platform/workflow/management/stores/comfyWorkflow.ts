@@ -134,6 +134,19 @@ export interface WorkflowRuntime {
   isDraftPersistenceEnabled(): boolean
   promptSave(workflow: ComfyWorkflow): Promise<string | null>
   forgetNodeHistories(rootGraphId: string): void
+  loadRemote?(
+    workflow: ComfyWorkflow
+  ): Promise<{ content: string; lastModified: number } | null>
+  saveRemote?(
+    workflow: ComfyWorkflow,
+    state: ComfyWorkflowJSON,
+    content: string
+  ): Promise<{ lastModified: number; size: number } | null>
+  renameRemote?(
+    workflow: ComfyWorkflow,
+    newPath: string
+  ): Promise<{ lastModified: number } | null>
+  deleteRemote?(workflow: ComfyWorkflow): Promise<boolean>
 }
 
 let registeredRuntime: WorkflowRuntime | null = null
@@ -474,7 +487,23 @@ export class ComfyWorkflow extends UserFile {
           ? readUsableDraft(runtime, this)
           : null
 
-      await super.load({ force })
+      if (!this.isTemporary && (force || this.content === null)) {
+        this.isLoading = true
+        try {
+          const remote = await runtime.loadRemote?.(this)
+          if (remote) {
+            this.content = remote.content
+            this.originalContent = remote.content
+            this.lastModified = remote.lastModified
+          } else {
+            await super.load({ force })
+          }
+        } finally {
+          this.isLoading = false
+        }
+      } else {
+        await super.load({ force })
+      }
 
       const initialState = parseStoredWorkflow(this)
       const previousTracker = this.changeTracker
@@ -534,7 +563,7 @@ export class ComfyWorkflow extends UserFile {
 
   override async save({
     overwrite
-  }: Pick<UserFileSaveOptions, 'overwrite'> = {}) {
+  }: Pick<UserFileSaveOptions, 'overwrite'> = {}): Promise<UserFile> {
     const tracker = this.changeTracker
     const content = JSON.stringify(
       requireActiveStateForSave(this, 'ComfyWorkflow.save')
@@ -543,8 +572,16 @@ export class ComfyWorkflow extends UserFile {
     const runtime = workflowRuntime()
     const draftScope = runtime.getDraftScope()
     this.content = content
-    const savedFile = await super.save({ force: true, overwrite })
-    if (!tracker || this.changeTracker !== tracker) return savedFile
+    const remote = await runtime.saveRemote?.(this, savedState, content)
+    const savedFile = remote
+      ? undefined
+      : await super.save({ force: true, overwrite })
+    if (remote) {
+      this.lastModified = remote.lastModified
+      this.size = remote.size
+      this.originalContent = content
+    }
+    if (!tracker || this.changeTracker !== tracker) return savedFile ?? this
 
     if (isCanvasOwner(tracker)) tracker.captureCanvasState()
     tracker.initialState = savedState
@@ -554,7 +591,7 @@ export class ComfyWorkflow extends UserFile {
       else if (runtime.isDraftPersistenceEnabled())
         runtime.saveDraft(this, tracker.activeState)
     }
-    return savedFile
+    return savedFile ?? this
   }
 
   /**
@@ -569,6 +606,25 @@ export class ComfyWorkflow extends UserFile {
     const result = await super.saveAs(path)
     workflowRuntime().removeDraft(path)
     return result
+  }
+
+  override async rename(newPath: string): Promise<UserFile> {
+    if (this.isTemporary) {
+      return super.rename(newPath)
+    }
+    const remote = await workflowRuntime().renameRemote?.(this, newPath)
+    if (remote) {
+      this.updatePath(newPath)
+      this.lastModified = remote.lastModified
+      return this
+    }
+    return super.rename(newPath)
+  }
+
+  override async delete(): Promise<void> {
+    if (this.isTemporary) return
+    if (await workflowRuntime().deleteRemote?.(this)) return
+    return super.delete()
   }
 
   async promptSave(): Promise<string | null> {

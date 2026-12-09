@@ -170,6 +170,7 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
 import WorkflowTreeLeaf from '@/components/sidebar/tabs/workflows/WorkflowTreeLeaf.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useTreeExpansion } from '@/composables/useTreeExpansion'
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
@@ -240,6 +241,7 @@ const handleSearch = async (query: string) => {
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const workspaceStore = useWorkspaceStore()
+const { toastErrorHandler } = useErrorHandling()
 const expandedKeys = ref<Record<string, boolean>>({})
 const { expandNode, toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
 const dummyExpandedKeys = ref<Record<string, boolean>>({})
@@ -373,7 +375,11 @@ const renderTreeNode = (
     e: MouseEvent
   ) {
     if (this.leaf && workflow) {
-      await workflowService.openWorkflow(workflow, { initiator: 'user' })
+      try {
+        await workflowService.openWorkflow(workflow, { initiator: 'user' })
+      } catch (error) {
+        toastErrorHandler(error)
+      }
     } else {
       toggleNodeOnEvent(e, this)
     }

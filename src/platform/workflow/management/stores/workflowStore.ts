@@ -1,11 +1,25 @@
+import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { union } from 'es-toolkit/compat'
-import { createEventHook, until, useAsyncState } from '@vueuse/core'
+import { createEventHook, until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
 import type { Raw } from 'vue'
 
 import { assert } from '@/base/assert'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  deleteProjectWorkflowMeta,
+  getProjectWorkflowMeta,
+  parseWorkflowTimestamp,
+  projectWorkflowNameFromPath,
+  projectWorkflowPath,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import type {
   LGraph,
@@ -72,6 +86,36 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return changeTrackerClass
   }
 
+  const activeProjectId = (): string | undefined => {
+    const projectsStore = useProjectsStore()
+    return projectsStore.available ? currentProjectId() : undefined
+  }
+
+  const belongsToActiveProject = (workflow: ComfyWorkflow): boolean => {
+    const projectId = activeProjectId()
+    const meta = getProjectWorkflowMeta(workflow.instanceId)
+    return projectId === undefined
+      ? meta === undefined
+      : meta?.projectId === projectId
+  }
+
+  const detachMissingWorkflow = (workflow: ComfyWorkflow) => {
+    if (isActive(workflow)) return
+    deleteProjectWorkflowMeta(workflow.instanceId)
+    detachWorkflow(workflow)
+  }
+
+  const detachOnNotFound = <T>(
+    request: Promise<T>,
+    onNotFound: () => void
+  ): Promise<T> =>
+    request.catch((error: unknown) => {
+      if (error instanceof WorkspaceApiError && error.status === 404) {
+        onNotFound()
+      }
+      return Promise.reject(error)
+    })
+
   registerWorkflowRuntime({
     createChangeTracker: (workflow, initialState) =>
       new (providedChangeTracker())(workflow, initialState),
@@ -115,6 +159,88 @@ export const useWorkflowStore = defineStore('workflow', () => {
         })
         return null
       }
+    },
+    async loadRemote(workflow) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (!meta) return null
+      const [details, versionContent] = await detachOnNotFound(
+        Promise.all([
+          projectWorkflowsApi.get(meta.id),
+          projectWorkflowsApi.getContent(meta.id)
+        ]),
+        () => detachMissingWorkflow(workflow)
+      )
+      setProjectWorkflowMeta(workflow.instanceId, {
+        ...meta,
+        latestVersion: Math.max(details.latest_version, versionContent.version)
+      })
+      return {
+        content: JSON.stringify(versionContent.workflow_json),
+        lastModified: parseWorkflowTimestamp(details.updated_at)
+      }
+    },
+    async saveRemote(workflow, state, content) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (meta) {
+        const saved = await projectWorkflowsApi.saveVersion(meta.id, {
+          base_version: meta.latestVersion,
+          workflow_json: state
+        })
+        setProjectWorkflowMeta(workflow.instanceId, {
+          ...meta,
+          latestVersion: saved.latest_version
+        })
+        return {
+          lastModified: parseWorkflowTimestamp(saved.created_at),
+          size: content.length
+        }
+      }
+      const projectId = activeProjectId()
+      if (!projectId) return null
+      const created = await projectWorkflowsApi.create({
+        name: projectWorkflowNameFromPath(workflow.path),
+        workflow_json: state,
+        default_view:
+          workflow.initialMode === 'app' || workflow.suffix === 'app.json'
+            ? 'app'
+            : 'workflow'
+      })
+      setProjectWorkflowMeta(workflow.instanceId, {
+        id: created.id,
+        projectId: created.project_id ?? projectId,
+        latestVersion: created.latest_version
+      })
+      return {
+        lastModified: parseWorkflowTimestamp(created.updated_at),
+        size: content.length
+      }
+    },
+    async renameRemote(workflow, newPath) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (!meta) return null
+      const updated = await detachOnNotFound(
+        projectWorkflowsApi.rename(meta.id, {
+          name: projectWorkflowNameFromPath(newPath)
+        }),
+        () => detachMissingWorkflow(workflow)
+      )
+      setProjectWorkflowMeta(workflow.instanceId, {
+        ...meta,
+        latestVersion: updated.latest_version
+      })
+      return {
+        lastModified: parseWorkflowTimestamp(updated.updated_at)
+      }
+    },
+    async deleteRemote(workflow) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (!meta) return false
+      await detachOnNotFound(projectWorkflowsApi.remove(meta.id), () => {
+        deleteProjectWorkflowMeta(workflow.instanceId)
+        detachWorkflow(workflow)
+      })
+      deleteProjectWorkflowMeta(workflow.instanceId)
+      return true
     }
   })
 
@@ -452,81 +578,233 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const persistedWorkflows = computed(() =>
     Array.from(workflows.value).filter(
       (workflow) =>
-        workflow.isPersisted && !workflow.path.startsWith('subgraphs/')
+        workflow.isPersisted &&
+        !workflow.path.startsWith('subgraphs/') &&
+        belongsToActiveProject(workflow)
     )
   )
 
-  const {
-    isReady: isSyncReady,
-    isLoading: isSyncLoading,
-    execute: executeSyncWorkflows
-  } = useAsyncState(
-    async (dir: string = '') => {
-      await syncEntities(
-        dir ? 'workflows/' + dir : 'workflows',
-        workflowLookup.value,
-        (file) =>
-          new ComfyWorkflow({
-            path: file.path,
-            modified: file.modified,
-            size: file.size
-          }),
-        (existingWorkflow, file) => {
-          const isActiveWorkflow =
-            activeWorkflow.value?.path === existingWorkflow.path
+  const forkProjectWorkflow = async (
+    workflow: ComfyWorkflow,
+    name: string
+  ): Promise<ComfyWorkflow | null> => {
+    if (workflow.isTemporary) return null
+    const meta = getProjectWorkflowMeta(workflow.instanceId)
+    if (!meta) return null
+    const forked = await detachOnNotFound(
+      projectWorkflowsApi.fork(
+        meta.id,
+        { source_version: meta.latestVersion, name },
+        meta.projectId
+      ),
+      () => detachMissingWorkflow(workflow)
+    )
+    const path = getUnconflictedPath(projectWorkflowPath(forked))
+    const duplicate = new ComfyWorkflow({
+      path,
+      modified: parseWorkflowTimestamp(forked.updated_at),
+      size: 0
+    })
+    setProjectWorkflowMeta(duplicate.instanceId, {
+      id: forked.id,
+      projectId: forked.project_id ?? meta.projectId,
+      latestVersion: forked.latest_version
+    })
+    workflowLookup.value[duplicate.path] = duplicate
+    return duplicate
+  }
 
-          if (!isActiveWorkflow && existingWorkflow.isModified) return
+  const syncProjectWorkflows = async (
+    projectId: string,
+    generation: number
+  ) => {
+    const rows = await projectWorkflowsApi.list()
+    if (generation !== syncGeneration || activeProjectId() !== projectId) return
 
-          const nextLastModified = Math.max(
-            existingWorkflow.lastModified,
-            file.modified
-          )
-
-          const isMetadataUnchanged =
-            nextLastModified === existingWorkflow.lastModified &&
-            file.size === existingWorkflow.size
-
-          if (!isMetadataUnchanged) {
-            existingWorkflow.lastModified = nextLastModified
-            existingWorkflow.size = file.size
-          }
-
-          if (isActiveWorkflow) {
-            return
-          }
-
-          if (isMetadataUnchanged) {
-            return
-          }
-
-          existingWorkflow.unload()
-        },
-        /* exclude */ (workflow) => workflow.isTemporary,
-        /* beforeDelete */ (workflow, path) => {
-          if (isActive(workflow)) return false
-          openWorkflowPaths.value = openWorkflowPaths.value.filter(
-            (openPath) => openPath !== path
-          )
-          workflow.unload()
-          return true
-        }
-      )
-    },
-    undefined,
-    {
-      immediate: false,
-      onError: (error) => {
-        if (error instanceof UnauthorizedError || isAbortError(error)) return
-        reportError(error, {
-          surface: 'graph',
-          errorType: 'error_listing_workflows'
-        })
+    const existingByRemoteId = new Map<string, ComfyWorkflow>()
+    for (const workflow of Object.values(workflowLookup.value)) {
+      const meta = getProjectWorkflowMeta(workflow.instanceId)
+      if (meta && meta.projectId === projectId) {
+        existingByRemoteId.set(meta.id, workflow)
       }
     }
-  )
+
+    const usedPaths = new Set<string>()
+    const keptInstanceIds = new Set<string>()
+
+    const allocatePath = (row: WorkflowResponse): string => {
+      const basePath = projectWorkflowPath(row)
+      if (!usedPaths.has(basePath)) {
+        usedPaths.add(basePath)
+        return basePath
+      }
+      const { directory, filename, suffix } = getPathDetails(basePath)
+      let counter = 2
+      let candidate = `${directory}/${filename} (${counter}).${suffix}`
+      while (usedPaths.has(candidate)) {
+        counter++
+        candidate = `${directory}/${filename} (${counter}).${suffix}`
+      }
+      usedPaths.add(candidate)
+      return candidate
+    }
+
+    for (const row of rows) {
+      const path = allocatePath(row)
+      const modified = parseWorkflowTimestamp(row.updated_at)
+      const existing = existingByRemoteId.get(row.id)
+      const resolvedProjectId = row.project_id ?? projectId
+
+      if (existing) {
+        keptInstanceIds.add(existing.instanceId)
+        const previousMeta = getProjectWorkflowMeta(existing.instanceId)
+        const isActiveWorkflow = activeWorkflow.value?.path === existing.path
+        const oldPath = existing.path
+
+        if (oldPath !== path) {
+          if (toRaw(workflowLookup.value[oldPath]) === toRaw(existing)) {
+            delete workflowLookup.value[oldPath]
+          }
+          existing.updatePath(path)
+          workflowLookup.value[path] = existing
+          const openIndex = openWorkflowPaths.value.indexOf(oldPath)
+          if (openIndex !== -1) {
+            openWorkflowPaths.value.splice(openIndex, 1, path)
+          }
+        }
+
+        const versionChanged =
+          previousMeta?.latestVersion !== row.latest_version
+        setProjectWorkflowMeta(existing.instanceId, {
+          id: row.id,
+          projectId: resolvedProjectId,
+          latestVersion: row.latest_version
+        })
+
+        if (!isActiveWorkflow && existing.isModified) continue
+
+        const nextLastModified = Math.max(existing.lastModified, modified)
+        const isMetadataUnchanged =
+          !versionChanged && nextLastModified === existing.lastModified
+
+        if (!isMetadataUnchanged) {
+          existing.lastModified = nextLastModified
+        }
+
+        if (!isActiveWorkflow && !isMetadataUnchanged) {
+          existing.unload()
+        }
+      } else {
+        const workflow = new ComfyWorkflow({ path, modified, size: 0 })
+        setProjectWorkflowMeta(workflow.instanceId, {
+          id: row.id,
+          projectId: resolvedProjectId,
+          latestVersion: row.latest_version
+        })
+        workflowLookup.value[path] = workflow
+        keptInstanceIds.add(workflow.instanceId)
+      }
+    }
+
+    for (const [path, workflow] of Object.entries(workflowLookup.value)) {
+      if (workflow.isTemporary) continue
+      if (keptInstanceIds.has(workflow.instanceId)) continue
+      if (isActive(workflow)) continue
+      openWorkflowPaths.value = openWorkflowPaths.value.filter(
+        (openPath) => openPath !== path
+      )
+      workflow.unload()
+      deleteProjectWorkflowMeta(workflow.instanceId)
+      delete workflowLookup.value[path]
+    }
+  }
+
+  const isSyncReady = ref(false)
+  const isSyncLoading = ref(false)
+  let syncGeneration = 0
 
   async function syncWorkflows(dir: string = '') {
-    return executeSyncWorkflows(0, dir)
+    const generation = ++syncGeneration
+    const projectId = activeProjectId()
+    isSyncLoading.value = true
+    try {
+      if (projectId !== undefined) {
+        await syncProjectWorkflows(projectId, generation)
+      } else {
+        await syncEntities(
+          dir ? 'workflows/' + dir : 'workflows',
+          workflowLookup.value,
+          (file) =>
+            new ComfyWorkflow({
+              path: file.path,
+              modified: file.modified,
+              size: file.size
+            }),
+          (existingWorkflow, file) => {
+            const isActiveWorkflow =
+              activeWorkflow.value?.path === existingWorkflow.path
+
+            if (!isActiveWorkflow && existingWorkflow.isModified) return
+
+            const nextLastModified = Math.max(
+              existingWorkflow.lastModified,
+              file.modified
+            )
+
+            const isMetadataUnchanged =
+              nextLastModified === existingWorkflow.lastModified &&
+              file.size === existingWorkflow.size
+
+            if (!isMetadataUnchanged) {
+              existingWorkflow.lastModified = nextLastModified
+              existingWorkflow.size = file.size
+            }
+
+            if (isActiveWorkflow) {
+              return
+            }
+
+            if (isMetadataUnchanged) {
+              return
+            }
+
+            existingWorkflow.unload()
+          },
+          (workflow) => workflow.isTemporary,
+          (workflow, path) => {
+            if (isActive(workflow)) return false
+            openWorkflowPaths.value = openWorkflowPaths.value.filter(
+              (openPath) => openPath !== path
+            )
+            workflow.unload()
+            deleteProjectWorkflowMeta(workflow.instanceId)
+            return true
+          },
+          () => generation !== syncGeneration || activeProjectId() !== undefined
+        )
+      }
+      if (generation === syncGeneration) {
+        isSyncReady.value = true
+      }
+    } catch (error) {
+      if (generation !== syncGeneration) return
+      if (error instanceof UnauthorizedError || isAbortError(error)) return
+      if (
+        error instanceof WorkspaceApiError &&
+        (error.status === 403 || error.status === 404)
+      ) {
+        useErrorHandling().toastErrorHandler(error)
+        return
+      }
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'error_listing_workflows'
+      })
+    } finally {
+      if (generation === syncGeneration) {
+        isSyncLoading.value = false
+      }
+    }
   }
 
   async function loadWorkflows(): Promise<void> {
@@ -542,9 +820,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   const bookmarkStore = useWorkflowBookmarkStore()
   const bookmarkedWorkflows = computed(() =>
-    workflows.value.filter((workflow) =>
-      bookmarkStore.isBookmarked(workflow.path)
-    )
+    activeProjectId() !== undefined
+      ? []
+      : workflows.value.filter((workflow) =>
+          bookmarkStore.isBookmarked(workflow.path)
+        )
   )
   const modifiedWorkflows = computed(() =>
     workflows.value.filter((workflow) => workflow.isModified)
@@ -612,6 +892,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
       const newKey = workflow.key
       moveWorkflowThumbnail(oldKey, newKey)
+      if (getProjectWorkflowMeta(workflow.instanceId)) return true
       return (await bookmarkStore.moveBookmark(oldPath, newPath))
         ? true
         : 'bookmarks-not-updated'
@@ -623,12 +904,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const deleteWorkflow = async (workflow: ComfyWorkflow) => {
     isBusy.value = true
     try {
+      const isProjectWorkflow = Boolean(
+        getProjectWorkflowMeta(workflow.instanceId)
+      )
       await workflow.delete()
       useWorkflowDraftStoreV2().removeDraft(workflow.path)
-      const unbookmarked = await bookmarkStore.setBookmarked(
-        workflow.path,
-        false
-      )
+      const unbookmarked = isProjectWorkflow
+        ? true
+        : await bookmarkStore.setBookmarked(workflow.path, false)
       clearThumbnail(workflow.key)
       detachWorkflow(workflow)
       return unbookmarked
@@ -831,6 +1114,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     provideChangeTracker,
     activeWorkflow,
     attachWorkflow,
+    forkProjectWorkflow,
     isActive,
     openWorkflows,
     openedWorkflowIndexShift,

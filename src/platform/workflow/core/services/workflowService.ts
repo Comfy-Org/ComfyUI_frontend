@@ -1512,13 +1512,22 @@ export const useWorkflowService = () => {
     workflow: ComfyWorkflow,
     options: { initiator?: 'user' } = {}
   ) => {
+    const suffix = workflow.isPersisted ? ' (Copy)' : ''
+    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
+    const dirPrefix = workflow.key.includes('/')
+      ? workflow.key.slice(0, workflow.key.lastIndexOf('/') + 1)
+      : ''
+    const forked = await workflowStore.forkProjectWorkflow(
+      workflow,
+      `${dirPrefix}${filename}`
+    )
+    if (forked) {
+      await openWorkflow(forked, options)
+      return
+    }
     if (!workflow.isLoaded) await workflow.load()
     const state = JSON.parse(JSON.stringify(workflow.activeState))
-    // Ensure duplicates are always treated as distinct workflows.
     if (state) state.id = generateUUID()
-    const suffix = workflow.isPersisted ? ' (Copy)' : ''
-    // Remove the suffix `(2)` or similar
-    const filename = workflow.filename.replace(/\s*\(\d+\)$/, '') + suffix
     const duplicate = workflowStore.createNewTemporary(
       appendJsonExt(filename),
       state

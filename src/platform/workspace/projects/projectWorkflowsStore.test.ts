@@ -1,0 +1,438 @@
+import type {
+  WorkflowResponse,
+  WorkflowVersionContentResponse,
+  WorkflowVersionResponse
+} from '@comfyorg/ingest-types'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import {
+  onProjectNotFound,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { clearProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { api } from '@/scripts/api'
+import { ChangeTracker } from '@/scripts/changeTracker'
+import { defaultGraph } from '@/scripts/defaultGraph'
+
+vi.mock(import('@/scripts/api'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'))
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+function row(
+  id: string,
+  name: string,
+  overrides: Partial<WorkflowResponse> = {}
+): WorkflowResponse {
+  return {
+    id,
+    name,
+    latest_version: 2,
+    project_id: 'proj-studio',
+    created_at: '2026-01-01T00:00:00Z',
+    created_by: 'u-alice',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...overrides
+  }
+}
+
+async function enableProjectsAndSelect(projectId?: string) {
+  vi.mocked(projectsApi.list).mockResolvedValueOnce(
+    structuredClone(listProjectsByRole.owner)
+  )
+  const projectsStore = useProjectsStore()
+  await projectsStore.load()
+  if (projectId) projectsStore.select(projectId)
+}
+
+beforeEach(() => {
+  clearProjectWorkflowMeta()
+  setSelectedProjectId(undefined)
+  useWorkflowStore().provideChangeTracker(ChangeTracker)
+  vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+  vi.mocked(api.getUserData).mockResolvedValue(
+    new Response(null, { status: 404 })
+  )
+  vi.mocked(api.storeUserData).mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        path: 'workflows/default.json',
+        modified: 100,
+        size: 20
+      }),
+      { status: 200 }
+    )
+  )
+  vi.mocked(api.moveUserData).mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        path: 'workflows/renamed.json',
+        modified: 200,
+        size: 20
+      }),
+      { status: 200 }
+    )
+  )
+  vi.mocked(api.deleteUserData).mockResolvedValue(
+    new Response(null, { status: 204 })
+  )
+  vi.mocked(projectWorkflowsApi.list).mockResolvedValue([])
+})
+
+afterEach(() => {
+  clearProjectWorkflowMeta()
+  setSelectedProjectId(undefined)
+})
+
+describe('project workflows panel integration', () => {
+  it('uses /api/userdata when Projects is off even if a project id is set', async () => {
+    setSelectedProjectId('proj-studio')
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
+      { path: 'legacy.json', modified: 1000, size: 42 }
+    ])
+
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+
+    expect(useProjectsStore().available).toBe(false)
+    expect(api.listUserDataFullInfo).toHaveBeenCalledWith('workflows')
+    expect(projectWorkflowsApi.list).not.toHaveBeenCalled()
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/legacy.json'
+    ])
+  })
+
+  it('keeps using /api/userdata in the default project when Projects is available', async () => {
+    await enableProjectsAndSelect()
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
+      { path: 'default-flow.json', modified: 1000, size: 42 }
+    ])
+
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+
+    expect(useProjectsStore().available).toBe(true)
+    expect(api.listUserDataFullInfo).toHaveBeenCalledWith('workflows')
+    expect(projectWorkflowsApi.list).not.toHaveBeenCalled()
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/default-flow.json'
+    ])
+  })
+
+  it('lists workflows through /api/workflows in a non-default project', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'campaign/hero'),
+      row('wf-2', 'portrait-app', { default_view: 'app' })
+    ])
+
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+
+    expect(projectWorkflowsApi.list).toHaveBeenCalledOnce()
+    expect(api.listUserDataFullInfo).not.toHaveBeenCalled()
+    const paths = store.persistedWorkflows.map((w) => w.path)
+    expect(paths).toHaveLength(2)
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        'workflows/campaign/hero.json',
+        'workflows/portrait-app.app.json'
+      ])
+    )
+  })
+
+  it('opens, saves, renames, copies, and deletes a non-default project workflow through /api/workflows', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'relight', { latest_version: 2 })
+    ])
+
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+
+    const workflow = store.getWorkflowByPath('workflows/relight.json')
+    assert.exists(workflow)
+
+    const contentResp: WorkflowVersionContentResponse = {
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    }
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-1', 'relight', { latest_version: 2 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(contentResp)
+
+    await workflow.load()
+    expect(projectWorkflowsApi.get).toHaveBeenCalledWith('wf-1')
+    expect(projectWorkflowsApi.getContent).toHaveBeenCalledWith('wf-1')
+    expect(api.getUserData).not.toHaveBeenCalled()
+
+    const savedVersion: WorkflowVersionResponse = {
+      id: 'ver-3',
+      version: 3,
+      latest_version: 3,
+      created_at: '2026-01-02T00:00:00Z',
+      created_by: 'u-alice'
+    }
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce(
+      savedVersion
+    )
+    await store.saveWorkflow(workflow)
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith('wf-1', {
+      base_version: 2,
+      workflow_json: expect.any(Object)
+    })
+    expect(api.storeUserData).not.toHaveBeenCalled()
+
+    vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
+      row('wf-1', 'relight-final', { latest_version: 3 })
+    )
+    const renamed = await store.renameWorkflow(
+      workflow,
+      'workflows/relight-final.json'
+    )
+    expect(renamed).toBe(true)
+    expect(projectWorkflowsApi.rename).toHaveBeenCalledWith('wf-1', {
+      name: 'relight-final'
+    })
+    expect(api.moveUserData).not.toHaveBeenCalled()
+
+    vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce(
+      row('wf-copy', 'relight-final (Copy)', { latest_version: 1 })
+    )
+
+    const forked = await store.forkProjectWorkflow(
+      workflow,
+      'relight-final (Copy)'
+    )
+    expect(forked?.path).toBe('workflows/relight-final (Copy).json')
+    expect(projectWorkflowsApi.fork).toHaveBeenCalledWith(
+      'wf-1',
+      { source_version: 3, name: 'relight-final (Copy)' },
+      'proj-studio'
+    )
+    expect(
+      store.getWorkflowByPath('workflows/relight-final (Copy).json')
+    ).not.toBeNull()
+
+    vi.mocked(projectWorkflowsApi.remove).mockResolvedValueOnce(undefined)
+    await store.deleteWorkflow(workflow)
+    expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-1')
+    expect(api.deleteUserData).not.toHaveBeenCalled()
+    expect(store.getWorkflowByPath('workflows/relight-final.json')).toBeNull()
+  })
+
+  it('creates a new workflow via POST /api/workflows when saving a temporary workflow in a non-default project', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+    const temp = store.createNewTemporary('brand-new.json', defaultGraph)
+    await temp.load()
+
+    vi.mocked(projectWorkflowsApi.create).mockResolvedValueOnce(
+      row('wf-created', 'brand-new', { latest_version: 1 })
+    )
+
+    await store.saveWorkflow(temp)
+
+    expect(projectWorkflowsApi.create).toHaveBeenCalledWith({
+      name: 'brand-new',
+      workflow_json: expect.any(Object),
+      default_view: 'workflow'
+    })
+    expect(api.storeUserData).not.toHaveBeenCalled()
+    expect(temp.isPersisted).toBe(true)
+
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      latest_version: 2,
+      created_at: '2026-01-02T00:00:00Z',
+      created_by: 'u-alice'
+    })
+    await store.saveWorkflow(temp)
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith('wf-created', {
+      base_version: 1,
+      workflow_json: expect.any(Object)
+    })
+  })
+
+  it.for([
+    { code: 'permission_denied', message: 'Viewer cannot modify workflows' },
+    { code: 'project_frozen', message: 'Project is frozen' }
+  ])(
+    'surfaces 403 $code through the error toast path on list and writes',
+    async ({ code, message }) => {
+      await enableProjectsAndSelect('proj-studio')
+      const refusal = new WorkspaceApiError(message, 403, code)
+      vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(refusal)
+
+      const store = useWorkflowStore()
+      await store.syncWorkflows()
+
+      const listToast = useToast().toasts.at(-1)
+      assert.exists(listToast)
+      expect(listToast.description).toBe(`${message} (${code})`)
+      useToast().dismiss(listToast.id)
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        row('wf-1', 'locked')
+      ])
+      await store.syncWorkflows()
+      const workflow = store.getWorkflowByPath('workflows/locked.json')
+      assert.exists(workflow)
+
+      vi.mocked(projectWorkflowsApi.rename).mockRejectedValueOnce(refusal)
+      const { wrapWithErrorHandlingAsync } = useErrorHandling()
+      await wrapWithErrorHandlingAsync(() =>
+        store.renameWorkflow(workflow, 'workflows/new-name.json')
+      )()
+
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          description: `${message} (${code})`
+        })
+      ])
+    }
+  )
+
+  it('handles 404 on open, rename, delete, and copy without triggering project-not-found', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const projectNotFound = vi.fn()
+    const unsubscribe = onProjectNotFound(projectNotFound)
+    try {
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        row('wf-1', 'gone-open'),
+        row('wf-2', 'gone-rename'),
+        row('wf-3', 'gone-delete'),
+        row('wf-4', 'gone-copy')
+      ])
+
+      const store = useWorkflowStore()
+      await store.syncWorkflows()
+
+      const notFound = new WorkspaceApiError(
+        'Workflow not found',
+        404,
+        'not_found'
+      )
+
+      const wfOpen = store.getWorkflowByPath('workflows/gone-open.json')
+      assert.exists(wfOpen)
+      vi.mocked(projectWorkflowsApi.get).mockRejectedValueOnce(notFound)
+      vi.mocked(projectWorkflowsApi.getContent).mockRejectedValueOnce(notFound)
+      await expect(wfOpen.load()).rejects.toThrow('Workflow not found')
+      expect(store.getWorkflowByPath('workflows/gone-open.json')).toBeNull()
+
+      const wfRename = store.getWorkflowByPath('workflows/gone-rename.json')
+      assert.exists(wfRename)
+      vi.mocked(projectWorkflowsApi.rename).mockRejectedValueOnce(notFound)
+      await expect(
+        store.renameWorkflow(wfRename, 'workflows/still-gone.json')
+      ).rejects.toThrow('Workflow not found')
+      expect(store.getWorkflowByPath('workflows/gone-rename.json')).toBeNull()
+
+      const wfDelete = store.getWorkflowByPath('workflows/gone-delete.json')
+      assert.exists(wfDelete)
+      vi.mocked(projectWorkflowsApi.remove).mockRejectedValueOnce(notFound)
+      await expect(store.deleteWorkflow(wfDelete)).rejects.toThrow(
+        'Workflow not found'
+      )
+      expect(store.getWorkflowByPath('workflows/gone-delete.json')).toBeNull()
+
+      const wfCopy = store.getWorkflowByPath('workflows/gone-copy.json')
+      assert.exists(wfCopy)
+      vi.mocked(projectWorkflowsApi.fork).mockRejectedValueOnce(notFound)
+      await expect(
+        store.forkProjectWorkflow(wfCopy, 'gone-copy (Copy)')
+      ).rejects.toThrow('Workflow not found')
+      expect(store.getWorkflowByPath('workflows/gone-copy.json')).toBeNull()
+
+      expect(projectNotFound).not.toHaveBeenCalled()
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('drops stale results when switching projects while a previous list is in flight', async () => {
+    const withTwoProjects = structuredClone(listProjectsByRole.owner)
+    withTwoProjects.projects.push({
+      ...withTwoProjects.projects[1],
+      id: 'proj-brand',
+      name: 'Brand'
+    })
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(withTwoProjects)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const store = useWorkflowStore()
+
+    const studioPending = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list).mockReturnValueOnce(
+      studioPending.promise
+    )
+    const firstSync = store.syncWorkflows()
+
+    projectsStore.select('proj-brand')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-brand', 'brand-flow', { project_id: 'proj-brand' })
+    ])
+    await store.syncWorkflows()
+
+    studioPending.resolve([
+      row('wf-studio', 'stale-studio-flow', { project_id: 'proj-studio' })
+    ])
+    await firstSync
+
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/brand-flow.json'
+    ])
+  })
+
+  it('drops stale userdata results when switching from default to a non-default project', async () => {
+    await enableProjectsAndSelect()
+    const store = useWorkflowStore()
+    const projectsStore = useProjectsStore()
+
+    const defaultPending =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
+      fromPartial(defaultPending.promise)
+    )
+    const defaultSync = store.syncWorkflows()
+
+    projectsStore.select('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-studio', 'studio-only')
+    ])
+    await store.syncWorkflows()
+
+    defaultPending.resolve([
+      { path: 'stale-default.json', modified: 500, size: 10 }
+    ])
+    await defaultSync
+
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/studio-only.json'
+    ])
+  })
+})
