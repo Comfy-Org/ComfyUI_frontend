@@ -17,7 +17,6 @@ const zDraftContent = z.object({
   )
 })
 
-/** Where the search box is opened, so where the pending node starts. */
 const GHOST_AT = { x: 300, y: 300 }
 
 /**
