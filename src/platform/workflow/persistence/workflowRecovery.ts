@@ -90,3 +90,37 @@ export function checkpointWorkflowRecovery(): boolean {
     return false
   }
 }
+
+/** Recovers temporary workflows from their stored drafts and returns any remapped paths. */
+export function restoreTemporaryWorkflowsFromDrafts(
+  paths: readonly string[],
+  options: { skipExistingPath?: string } = {}
+): Map<string, string> {
+  const workflowStore = useWorkflowStore()
+  const draftStore = useWorkflowDraftStoreV2()
+  const restoredPaths = new Map<string, string>()
+
+  for (const path of paths) {
+    const existing = workflowStore.getWorkflowByPath(path)
+    if (existing && existing.path !== options.skipExistingPath) continue
+    const draft = draftStore.getDraft(path)
+    if (!draft?.isTemporary) continue
+    try {
+      const workflowData = JSON.parse(draft.data)
+      const restored = workflowStore.createTemporary(draft.name, workflowData)
+      if (restored.path === path) {
+        restored.lastModified = draft.updatedAt
+      } else {
+        draftStore.moveDraft(path, restored.path, restored.key)
+      }
+      restoredPaths.set(path, restored.path)
+    } catch (err) {
+      console.warn('Failed to parse workflow draft, creating with default', err)
+      draftStore.removeDraft(path)
+      const restored = workflowStore.createTemporary(draft.name)
+      restoredPaths.set(path, restored.path)
+    }
+  }
+
+  return restoredPaths
+}

@@ -200,72 +200,95 @@ const BLANK_WORKFLOW = {
   version: 0.4
 }
 
-async function mockProjectWorkflows(
+interface SavedUserdataRequest {
+  path: string
+  projectId: string | null
+}
+
+function listUserdataFiles(
+  files: Map<string, string>,
+  url: URL
+): Array<{ path: string; size: number; modified: number }> {
+  const dir = url.searchParams.get('dir') ?? ''
+  const prefix = dir ? `${dir.replace(/\/+$/, '')}/` : ''
+  return [...files.entries()]
+    .filter(([filePath]) => filePath.startsWith(prefix))
+    .map(([filePath, content]) => ({
+      path: filePath.slice(prefix.length),
+      size: content.length,
+      modified: 1_700_000_000_000
+    }))
+}
+
+function userdataFilePath(url: URL): string {
+  const encodedFile = url.pathname.split('/api/userdata/')[1]
+  return encodedFile ? decodeURIComponent(encodedFile) : ''
+}
+
+function readUserdataFile(files: Map<string, string>, url: URL) {
+  const content = files.get(userdataFilePath(url))
+  if (!content) return { status: 404, body: 'Not found' }
+  return { status: 200, contentType: 'application/json', body: content }
+}
+
+function writeUserdataFile(
+  files: Map<string, string>,
+  savedRequests: SavedUserdataRequest[],
+  url: URL,
+  body: string,
+  projectId: string | null
+) {
+  const filePath = userdataFilePath(url)
+  files.set(filePath, body)
+  savedRequests.push({ path: filePath, projectId })
+  return jsonRoute({
+    path: filePath.replace(/^workflows\//, ''),
+    size: body.length,
+    modified: Date.now()
+  })
+}
+
+async function mockWorkspaceUserdata(
   page: Parameters<typeof waitForCloudApp>[0]
 ) {
-  const filesByProject = new Map<string, Map<string, string>>([
-    [
-      'default',
-      new Map([['workflows/default-flow.json', JSON.stringify(BLANK_WORKFLOW)]])
-    ],
-    [
-      'proj-studio',
-      new Map([['workflows/studio-flow.json', JSON.stringify(BLANK_WORKFLOW)]])
-    ]
+  const files = new Map<string, string>([
+    ['workflows/default-flow.json', JSON.stringify(BLANK_WORKFLOW)],
+    ['workflows/studio-flow.json', JSON.stringify(BLANK_WORKFLOW)]
   ])
-  const savedRequests: Array<{ path: string; projectId: string | null }> = []
+  const savedRequests: SavedUserdataRequest[] = []
 
   await page.route('**/api/projects', (route) =>
     route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO))
   )
-  await page.route('**/api/userdata**', (route) => {
+  await page.route('**/api/userdata', (route) =>
+    route.fulfill(
+      jsonRoute(listUserdataFiles(files, new URL(route.request().url())))
+    )
+  )
+  await page.route('**/api/userdata?**', (route) =>
+    route.fulfill(
+      jsonRoute(listUserdataFiles(files, new URL(route.request().url())))
+    )
+  )
+  await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
-    const projectId: string | null =
-      request.headers()['x-comfy-project-id'] || null
-    const bucketKey = projectId ?? 'default'
-    const bucket = filesByProject.get(bucketKey) ?? new Map<string, string>()
-    filesByProject.set(bucketKey, bucket)
     const url = new URL(request.url())
-
-    if (request.method() === 'GET' && url.pathname.endsWith('/api/userdata')) {
-      const dir = url.searchParams.get('dir') ?? ''
-      const prefix = dir ? `${dir.replace(/\/+$/, '')}/` : ''
-      const entries = [...bucket.entries()]
-        .filter(([filePath]) => filePath.startsWith(prefix))
-        .map(([filePath, content]) => ({
-          path: filePath.slice(prefix.length),
-          size: content.length,
-          modified: 1_700_000_000_000
-        }))
-      return route.fulfill(jsonRoute(entries))
-    }
-
-    const encodedFile = url.pathname.split('/api/userdata/')[1]
-    const filePath = encodedFile ? decodeURIComponent(encodedFile) : ''
-
     if (request.method() === 'GET') {
-      const content = bucket.get(filePath)
-      if (!content) return route.fulfill({ status: 404, body: 'Not found' })
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: content
-      })
+      return route.fulfill(readUserdataFile(files, url))
     }
-
     if (request.method() === 'POST') {
-      const body = request.postData() ?? '{}'
-      bucket.set(filePath, body)
-      savedRequests.push({ path: filePath, projectId })
+      const projectId: string | null =
+        request.headers()['x-comfy-project-id'] || null
       return route.fulfill(
-        jsonRoute({
-          path: filePath.replace(/^workflows\//, ''),
-          size: body.length,
-          modified: Date.now()
-        })
+        writeUserdataFile(
+          files,
+          savedRequests,
+          url,
+          request.postData() ?? '{}',
+          projectId
+        )
       )
     }
-
     return route.fulfill(jsonRoute({}))
   })
 
@@ -317,10 +340,10 @@ test.describe(
       })
     })
 
-    test('prompts on unsaved edits, stays on X, saves to source project, and discards on Switch without saving', async ({
+    test('prompts on unsaved edits, stays on X, sends source X-Comfy-Project-ID header on save, and discards on Switch without saving', async ({
       page
     }) => {
-      const { savedRequests } = await mockProjectWorkflows(page)
+      const { savedRequests } = await mockWorkspaceUserdata(page)
 
       await page.goto(APP_URL)
       await waitForCloudApp(page)
@@ -398,10 +421,10 @@ test.describe(
       expect(savedRequests).toHaveLength(2)
     })
 
-    test('restores each project open tabs after a page reload', async ({
+    test('restores each project open tabs (saved and temporary drafts) after a page reload', async ({
       page
     }) => {
-      await mockProjectWorkflows(page)
+      await mockWorkspaceUserdata(page)
 
       await page.goto(APP_URL)
       await waitForCloudApp(page)
@@ -413,12 +436,19 @@ test.describe(
         'Studio'
       )
       await openSavedWorkflowFromSidebar(page, 'studio-flow')
-
-      await page.getByTestId('project-switcher-trigger').click()
-      await page.getByRole('menuitemradio', { name: /^Project/ }).click()
-      await expect(
-        page.getByRole('tab', { name: 'default-flow' })
-      ).toHaveAttribute('aria-selected', 'true')
+      await page
+        .getByRole('button', { name: 'Create a new blank workflow' })
+        .click()
+      await modifyActiveGraph(page)
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            Object.keys(localStorage).some((key) =>
+              key.includes('~proj-studio')
+            )
+          )
+        )
+        .toBe(true)
 
       await page.reload()
       await waitForCloudApp(page)
@@ -428,9 +458,10 @@ test.describe(
 
       await page.getByTestId('project-switcher-trigger').click()
       await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await expect(page.getByRole('tab', { name: 'studio-flow' })).toBeVisible()
       await expect(
-        page.getByRole('tab', { name: 'studio-flow' })
-      ).toHaveAttribute('aria-selected', 'true')
+        page.getByRole('tab', { name: /Unsaved Workflow/, selected: true })
+      ).toBeVisible()
     })
   }
 )

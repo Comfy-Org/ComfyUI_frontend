@@ -45,6 +45,7 @@ import {
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
+import { restoreTemporaryWorkflowsFromDrafts } from '@/platform/workflow/persistence/workflowRecovery'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
@@ -494,14 +495,6 @@ export function useWorkflowPersistenceV2() {
     }
   }
 
-  const stampWithDraftTime = (
-    restored: ComfyWorkflow,
-    draftPath: string,
-    draftUpdatedAt: number
-  ) => {
-    if (restored.path === draftPath) restored.lastModified = draftUpdatedAt
-  }
-
   const restoreSavedTabs = async () => {
     if (!workflowPersistenceEnabled.value) {
       tabStateRestored = true
@@ -529,23 +522,7 @@ export function useWorkflowPersistenceV2() {
     const { paths: storedWorkflows, activeIndex: storedActiveIndex } =
       restorableTabState
 
-    storedWorkflows.forEach((path: string) => {
-      if (workflowStore.getWorkflowByPath(path)) return
-      const draft = draftStore.getDraft(path)
-      if (!draft?.isTemporary) return
-      try {
-        const workflowData = JSON.parse(draft.data)
-        const restored = workflowStore.createTemporary(draft.name, workflowData)
-        stampWithDraftTime(restored, path, draft.updatedAt)
-      } catch (err) {
-        console.warn(
-          'Failed to parse workflow draft, creating with default',
-          err
-        )
-        draftStore.removeDraft(path)
-        workflowStore.createTemporary(draft.name)
-      }
-    })
+    restoreTemporaryWorkflowsFromDrafts(storedWorkflows)
 
     workflowStore.openWorkflowsInBackground({
       left: storedWorkflows.slice(0, storedActiveIndex),

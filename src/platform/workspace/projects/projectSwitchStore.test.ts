@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { union } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -11,6 +12,8 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
@@ -18,6 +21,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true
@@ -32,6 +36,7 @@ const tabs = {
   modified: new Set<string>(),
   files: new Map<string, Set<string>>(),
   blankFiles: new Set<string>(),
+  temporaryData: new Map<string, unknown>(),
   loadedFrom: new Map<string, string>(),
   closedIn: new Map<string, string>(),
   savedIn: new Map<string, string | undefined>(),
@@ -59,9 +64,13 @@ function isBlank(path: string) {
 function workflowAt(path: string) {
   return fromPartial<LoadedComfyWorkflow>({
     path,
+    key: path.replace(/^workflows\//, ''),
     isTemporary: isBlank(path),
     isLoaded: true,
-    isModified: tabs.modified.has(path)
+    isModified: tabs.modified.has(path),
+    activeState: tabs.temporaryData.get(
+      path
+    ) as LoadedComfyWorkflow['activeState']
   })
 }
 
@@ -112,6 +121,17 @@ function fakeWorkflowTabs() {
     ({ left = [], right = [] }) => {
       tabs.open = union(union(left, tabs.open), right)
       showTabs()
+    }
+  )
+  vi.mocked(workflowStore.createTemporary).mockImplementation(
+    (name = `Unsaved Workflow (${++tabs.blanks}).json`, workflowData) => {
+      const basePath = `workflows/${name}`
+      const path = tabs.blankFiles.has(basePath)
+        ? `workflows/Unsaved Workflow (${++tabs.blanks}).json`
+        : basePath
+      tabs.blankFiles.add(path)
+      if (workflowData !== undefined) tabs.temporaryData.set(path, workflowData)
+      return workflowAt(path)
     }
   )
   const workflowService = useWorkflowService()
@@ -166,6 +186,7 @@ beforeEach(() => {
   vi.mocked(showUnsavedWorkDialog).mockReset()
   tabs.files.clear()
   tabs.blankFiles.clear()
+  tabs.temporaryData.clear()
   tabs.modified.clear()
   tabs.loadedFrom.clear()
   tabs.closedIn.clear()
@@ -274,6 +295,95 @@ describe('useProjectSwitchStore', () => {
     expect(tabs.open).toEqual(['workflows/a.json', 'workflows/b.json'])
     expect(tabs.active).toBe('workflows/b.json')
   })
+
+  it('recovers temporary workflows with drafts alongside saved tabs after reload', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+    const draftPayload = {
+      id: 'temp-draft-id',
+      nodes: [{ id: 1, type: 'KSampler' }],
+      links: [],
+      groups: [],
+      config: {},
+      extra: { marker: 'keep-me' },
+      version: 0.4
+    }
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    tabs.blankFiles.add(tempPath)
+    projectFiles('proj-studio').add('workflows/studio.json')
+    useWorkflowDraftStoreV2().saveDraft(
+      tempPath,
+      JSON.stringify(draftPayload),
+      {
+        name: 'Unsaved Workflow (1).json',
+        isTemporary: true
+      }
+    )
+    useWorkflowTabState().setOpenPaths(['workflows/studio.json', tempPath], 1)
+    useWorkflowTabState().setActivePath(tempPath)
+
+    sessionStorage.clear()
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'ws-1' })
+    )
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    await useProjectsStore().load()
+    tabs.open = []
+    tabs.active = undefined
+    tabs.blankFiles.clear()
+    tabs.temporaryData.clear()
+    tabs.blanks = 0
+    openTabs(['workflows/a.json'], 'workflows/a.json')
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    expect(tabs.open).toHaveLength(2)
+    expect(tabs.open[0]).toBe('workflows/studio.json')
+    const restoredTempPath = tabs.open[1]
+    expect(isBlank(restoredTempPath)).toBe(true)
+    expect(tabs.active).toBe(restoredTempPath)
+    expect(tabs.temporaryData.get(restoredTempPath)).toEqual(draftPayload)
+    expect(useWorkflowTabState().getOpenPaths()?.paths).toEqual([
+      'workflows/studio.json',
+      restoredTempPath
+    ])
+  })
+
+  it.for([{ initialReadOnly: false }, { initialReadOnly: true }])(
+    'locks canvas editing during a delayed switch and restores read_only=$initialReadOnly',
+    async ({ initialReadOnly }) => {
+      const canvas = fromPartial<LGraphCanvas>({ read_only: initialReadOnly })
+      const app = useApp()
+      const previousCanvas = app.canvas
+      app.canvas = canvas
+      try {
+        const projectSwitch = await loadedSwitch()
+
+        let finishSync!: () => void
+        vi.mocked(useWorkflowStore().syncWorkflows).mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              finishSync = resolve
+            })
+        )
+
+        const switching = projectSwitch.switchTo('proj-studio')
+        await vi.waitFor(() => expect(finishSync).toBeTypeOf('function'))
+
+        expect(projectSwitch.isSwitching).toBe(true)
+        expect(canvas.read_only).toBe(true)
+
+        finishSync()
+        expect(await switching).toBe(true)
+        expect(projectSwitch.isSwitching).toBe(false)
+        expect(canvas.read_only).toBe(initialReadOnly)
+      } finally {
+        app.canvas = previousCanvas
+      }
+    }
+  )
 
   it('does nothing and writes no per-project keys when Projects is unavailable', async () => {
     vi.mocked(projectsApi.list).mockRejectedValueOnce(

@@ -1,20 +1,28 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { restoreTemporaryWorkflowsFromDrafts } from '@/platform/workflow/persistence/workflowRecovery'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useApp } from '@/scripts/appInstance'
 
 interface TabStrip {
   paths: string[]
   activePath?: string
+}
+
+function currentCanvas(): LGraphCanvas | undefined {
+  return useApp().canvas
 }
 
 export const useProjectSwitchStore = defineStore('projectSwitch', () => {
@@ -23,6 +31,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   const workflowStore = useWorkflowStore()
   const workflowService = useWorkflowService()
   const settingStore = useSettingStore()
+  const draftStore = useWorkflowDraftStoreV2()
   const tabState = useWorkflowTabState()
   const tabStrips = new Map<string, TabStrip>()
   const isSwitching = ref(false)
@@ -35,12 +44,17 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     { flush: 'sync' }
   )
 
+  function isPersistableTab(workflow: ComfyWorkflow): boolean {
+    return !workflow.isTemporary || draftStore.getDraft(workflow.path) !== null
+  }
+
   function currentTabStrip(): TabStrip {
     const paths = workflowStore.openWorkflows
-      .filter(({ isTemporary }) => !isTemporary)
+      .filter(isPersistableTab)
       .map(({ path }) => path)
     const active = workflowStore.activeWorkflow
-    const activePath = active && !active.isTemporary ? active.path : undefined
+    const activePath =
+      active && isPersistableTab(active) ? active.path : undefined
     return { paths, activePath }
   }
 
@@ -83,12 +97,20 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     await workflowService.closeWorkflows(open, { warnIfUnsaved: false })
   }
 
-  async function openTabStrip({ paths, activePath }: TabStrip) {
-    const restorable = paths.filter(
-      (path) => workflowStore.getWorkflowByPath(path) !== null
-    )
+  async function openTabStrip(
+    { paths, activePath }: TabStrip,
+    holding: ComfyWorkflow
+  ) {
+    const restoredPaths = restoreTemporaryWorkflowsFromDrafts(paths, {
+      skipExistingPath: holding.path
+    })
+    const resolvePath = (path: string) => restoredPaths.get(path) ?? path
+    const restorable = paths
+      .map(resolvePath)
+      .filter((path) => workflowStore.getWorkflowByPath(path) !== null)
+    const resolvedActive = activePath ? resolvePath(activePath) : undefined
     const first =
-      (activePath && workflowStore.getWorkflowByPath(activePath)) ||
+      (resolvedActive && workflowStore.getWorkflowByPath(resolvedActive)) ||
       workflowStore.getWorkflowByPath(restorable.at(0) ?? '')
     if (!first || !(await workflowService.openWorkflow(first))) return false
     const firstIndex = restorable.indexOf(first.path)
@@ -109,6 +131,9 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     leaving: ComfyWorkflow[],
     leavingStrip: TabStrip
   ): Promise<boolean> {
+    const canvas = currentCanvas()
+    const previousReadOnly = canvas?.read_only
+    if (canvas) canvas.read_only = true
     setProjectSwitching(true)
     try {
       const holding = await holdBlankTab()
@@ -119,7 +144,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       projectsStore.select(toId)
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
-      if (await openTabStrip(targetStrip)) {
+      if (await openTabStrip(targetStrip, holding)) {
         await closeTabs([holding])
         await workflowStore.syncWorkflows()
       }
@@ -127,6 +152,9 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       return true
     } finally {
       setProjectSwitching(false)
+      if (canvas && previousReadOnly !== undefined) {
+        canvas.read_only = previousReadOnly
+      }
     }
   }
 
