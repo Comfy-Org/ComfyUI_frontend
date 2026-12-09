@@ -4,7 +4,7 @@ import { defineStore, storeToRefs } from 'pinia'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { isCloud } from '@/platform/distribution/types'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

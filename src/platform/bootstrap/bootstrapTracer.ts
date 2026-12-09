@@ -53,7 +53,7 @@
  * work begins.
  *
  * Usage:
- *   import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+ *   import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
  *
  *   await bootstrapTracer.settle('bootstrap/object-info', () => this.getNodeDefs())
  */
