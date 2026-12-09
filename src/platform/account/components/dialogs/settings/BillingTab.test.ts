@@ -2363,6 +2363,26 @@ describe('BillingTab', () => {
       expect(screen.queryByTestId('billing-handoff')).not.toBeInTheDocument()
     })
 
+    it('still shows the member auto top-up block when the notice fact is granted alongside a hidden balance', () => {
+      arrange({
+        canViewWorkspaceUsage: false,
+        canManageBilling: false,
+        canManageSubscription: false,
+        canOpenPlans: false,
+        canViewAutoTopUp: false,
+        canViewAutoTopUpMemberNotice: true,
+        autoTopUpEnabled: true
+      })
+
+      const credits = screen.getByTestId('billing-credits-section')
+      expect(
+        within(credits).getByTestId('billing-credits-hidden')
+      ).toBeVisible()
+      expect(
+        within(credits).getByTestId('billing-auto-top-up-member-card')
+      ).toBeVisible()
+    })
+
     it('keeps the member balance card, auto top-up block, and usage handoff when the balance is visible', () => {
       arrange({
         canViewWorkspaceUsage: true,
