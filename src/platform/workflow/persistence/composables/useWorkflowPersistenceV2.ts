@@ -23,7 +23,10 @@ import { isCloud } from '@/platform/distribution/types'
 import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
-import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  isProjectSwitching,
+  isUnrecoveredDraftPath
+} from '@/platform/workspace/projects/projectSwitchState'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import {
@@ -124,7 +127,11 @@ export function useWorkflowPersistenceV2() {
     return `${draftStore.getScope()}:${workflowPath}`
   }
 
-  function shouldBackOffPersistence(cacheKey: string): boolean {
+  function shouldBackOffPersistence(
+    workflowPath: string,
+    cacheKey: string
+  ): boolean {
+    if (isUnrecoveredDraftPath(draftStore.getScope(), workflowPath)) return true
     const retryAfter = persistenceRetryAfterByPath.get(cacheKey)
     return retryAfter !== undefined && Date.now() < retryAfter
   }
@@ -153,7 +160,7 @@ export function useWorkflowPersistenceV2() {
 
     const workflowPath = activeWorkflow.path
     const cacheKey = persistenceCacheKey(workflowPath)
-    if (shouldBackOffPersistence(cacheKey)) return
+    if (shouldBackOffPersistence(workflowPath, cacheKey)) return
 
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState

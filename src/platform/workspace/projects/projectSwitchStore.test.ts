@@ -17,6 +17,7 @@ import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -647,6 +648,71 @@ describe('useProjectSwitchStore', () => {
         'workflows/Unsaved Workflow (1) (2).json'
       )
     ).toEqual(draftPayload)
+  })
+
+  it('does not treat the holding blank as restored and protects the stored draft when tryMoveDraft fails', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+
+    const originalTempPath = 'workflows/Unsaved Workflow (1).json'
+    const draftPayload = { id: 'quota-protected-draft', nodes: [{ id: 1 }] }
+    const draftStore = useWorkflowDraftStoreV2()
+    draftStore.saveDraft(originalTempPath, JSON.stringify(draftPayload), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    useWorkflowTabState().setOpenPaths([originalTempPath], 0)
+    useWorkflowTabState().setActivePath(originalTempPath)
+
+    const simulateReload = async () => {
+      sessionStorage.clear()
+      sessionStorage.setItem(
+        'Comfy.Workspace.Current',
+        JSON.stringify({ type: 'team', id: 'ws-1' })
+      )
+      Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+      Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+      await useProjectsStore().load()
+      scenario.state.open = []
+      scenario.state.active = undefined
+      scenario.state.blankFiles.clear()
+      scenario.state.temporaryData.clear()
+      scenario.state.blanks = 0
+      scenario.openTabs(['workflows/a.json'], 'workflows/a.json')
+    }
+
+    await simulateReload()
+
+    const moveSpy = vi
+      .spyOn(draftStore, 'tryMoveDraft')
+      .mockReturnValueOnce(false)
+    vi.mocked(useWorkflowService().openWorkflow).mockClear()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    const studioScope = draftStore.getScope()
+    expect(moveSpy).toHaveBeenCalledTimes(1)
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
+    expect(isUnrecoveredDraftPath(studioScope, originalTempPath)).toBe(true)
+    expect(useWorkflowTabState().getOpenPaths()?.paths).toEqual([
+      originalTempPath
+    ])
+    expect(draftStore.getDraft(originalTempPath)?.data).toBe(
+      JSON.stringify(draftPayload)
+    )
+
+    scenario.state.modified.add(originalTempPath)
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(false)
+
+    expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    expect(isUnrecoveredDraftPath(studioScope, originalTempPath)).toBe(false)
+    expect(scenario.state.open).toEqual([originalTempPath])
+    expect(scenario.state.temporaryData.get(originalTempPath)).toEqual(
+      draftPayload
+    )
   })
 
   it.for([{ initialReadOnly: false }, { initialReadOnly: true }])(

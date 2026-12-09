@@ -11,7 +11,13 @@ import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/
 import { restoreTemporaryWorkflowsFromDrafts } from '@/platform/workflow/persistence/workflowRecovery'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
-import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  clearAllUnrecoveredDraftPaths,
+  clearUnrecoveredDraftPaths,
+  isUnrecoveredDraftPath,
+  markUnrecoveredDraftPaths,
+  setProjectSwitching
+} from '@/platform/workspace/projects/projectSwitchState'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
@@ -53,6 +59,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     () => {
       tabStrips.clear()
       pendingRestores.clear()
+      clearAllUnrecoveredDraftPaths()
     },
     { flush: 'sync' }
   )
@@ -137,25 +144,34 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   async function openTabStrip(
     { paths, activePath }: TabStrip,
     holding: ComfyWorkflow
-  ): Promise<{ opened: boolean; remappedStrip: TabStrip }> {
-    const restoredPaths = restoreTemporaryWorkflowsFromDrafts(paths, {
-      skipExistingPath: holding.path
-    })
+  ): Promise<{
+    opened: boolean
+    remappedStrip: TabStrip
+    failedPaths: Set<string>
+  }> {
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
+      paths,
+      { skipExistingPath: holding.path }
+    )
     const resolvePath = (path: string) => restoredPaths.get(path) ?? path
     const remappedStrip: TabStrip = {
       paths: paths.map(resolvePath),
       activePath: activePath ? resolvePath(activePath) : undefined
     }
-    const restorable = remappedStrip.paths.filter(
-      (path) => workflowStore.getWorkflowByPath(path) !== null
-    )
-    const first =
-      (remappedStrip.activePath &&
-        workflowStore.getWorkflowByPath(remappedStrip.activePath)) ||
-      workflowStore.getWorkflowByPath(restorable.at(0) ?? '')
+    const isRestorableCandidate = (path: string) =>
+      path !== holding.path &&
+      !failedPaths.has(path) &&
+      workflowStore.getWorkflowByPath(path) !== null
+    const restorable = remappedStrip.paths.filter(isRestorableCandidate)
+    const firstPath =
+      remappedStrip.activePath &&
+      isRestorableCandidate(remappedStrip.activePath)
+        ? remappedStrip.activePath
+        : restorable.at(0)
+    const first = firstPath ? workflowStore.getWorkflowByPath(firstPath) : null
     if (!first || !(await workflowService.openWorkflow(first))) {
       await unregisterClosedTemporaryWorkflows(restoredPaths)
-      return { opened: false, remappedStrip }
+      return { opened: false, remappedStrip, failedPaths }
     }
     const firstIndex = restorable.indexOf(first.path)
     if (firstIndex >= 0) {
@@ -166,7 +182,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     } else {
       workflowStore.openWorkflowsInBackground({ left: restorable })
     }
-    return { opened: true, remappedStrip }
+    return { opened: true, remappedStrip, failedPaths }
   }
 
   async function closeLeavingTabs(
@@ -203,12 +219,23 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     toId: string,
     opened: boolean,
     remappedStrip: TabStrip,
+    failedPaths: ReadonlySet<string>,
     holding: ComfyWorkflow
   ): Promise<void> {
+    const scope = draftStore.getScope()
     if (opened) {
-      pendingRestores.delete(toId)
       await closeTabs([holding], { keepDraft: true })
       await workflowStore.syncWorkflows()
+      if (failedPaths.size > 0) {
+        const merged = mergePendingStrip(remappedStrip, currentTabStrip())
+        pendingRestores.set(toId, merged)
+        tabStrips.set(toId, merged)
+        persistTabStrip(merged)
+        markUnrecoveredDraftPaths(scope, failedPaths)
+        return
+      }
+      pendingRestores.delete(toId)
+      clearUnrecoveredDraftPaths(scope)
       persistTabStrip(currentTabStrip())
       return
     }
@@ -216,10 +243,21 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       pendingRestores.set(toId, remappedStrip)
       tabStrips.set(toId, remappedStrip)
       persistTabStrip(remappedStrip)
+      markUnrecoveredDraftPaths(scope, remappedStrip.paths)
       return
     }
     pendingRestores.delete(toId)
+    clearUnrecoveredDraftPaths(scope)
     persistTabStrip(currentTabStrip())
+  }
+
+  function removeDiscardedDrafts(discardedPaths: ReadonlySet<string>): void {
+    const scope = draftStore.getScope()
+    for (const path of discardedPaths) {
+      if (!isUnrecoveredDraftPath(scope, path)) {
+        draftStore.removeDraft(path)
+      }
+    }
   }
 
   async function swapProjectTabs(
@@ -236,13 +274,22 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     try {
       const holding = await holdBlankTab()
       if (!holding || !(await closeLeavingTabs(leaving, holding))) return false
-      for (const path of discardedPaths) draftStore.removeDraft(path)
+      removeDiscardedDrafts(discardedPaths)
       recordLeavingStrip(fromId, leaving, leavingActive)
       projectsStore.select(toId)
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
-      const { opened, remappedStrip } = await openTabStrip(targetStrip, holding)
-      await finalizeTargetRestore(toId, opened, remappedStrip, holding)
+      const { opened, remappedStrip, failedPaths } = await openTabStrip(
+        targetStrip,
+        holding
+      )
+      await finalizeTargetRestore(
+        toId,
+        opened,
+        remappedStrip,
+        failedPaths,
+        holding
+      )
       return true
     } finally {
       setProjectSwitching(false)

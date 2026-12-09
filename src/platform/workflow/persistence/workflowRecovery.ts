@@ -137,39 +137,57 @@ function restoreRemappedTemporaryDraft(
   return null
 }
 
+type RestoreDraftOutcome =
+  | { status: 'skipped' }
+  | { status: 'restored'; path: string }
+  | { status: 'failed' }
+
 function restoreSingleTemporaryDraft(
   path: string,
   skipExistingPath?: string
-): string | null {
+): RestoreDraftOutcome {
   const workflowStore = useWorkflowStore()
   const draftStore = useWorkflowDraftStoreV2()
   const existing = workflowStore.getWorkflowByPath(path)
-  if (existing && existing.path !== skipExistingPath) return null
+  if (existing && existing.path !== skipExistingPath) {
+    return { status: 'skipped' }
+  }
   const draft = draftStore.getDraft(path)
-  if (!draft?.isTemporary) return null
+  if (!draft?.isTemporary) return { status: 'skipped' }
   try {
     const workflowData = JSON.parse(draft.data)
     if (skipExistingPath) {
-      return restoreRemappedTemporaryDraft(path, draft, workflowData)
+      const restoredPath = restoreRemappedTemporaryDraft(
+        path,
+        draft,
+        workflowData
+      )
+      return restoredPath
+        ? { status: 'restored', path: restoredPath }
+        : { status: 'failed' }
     }
     const restored = workflowStore.createTemporary(draft.name, workflowData)
     if (restored.path === path) {
       restored.lastModified = draft.updatedAt
     }
-    return restored.path
+    return { status: 'restored', path: restored.path }
   } catch (err) {
     console.warn('Failed to parse workflow draft, creating with default', err)
     draftStore.removeDraft(path)
-    return workflowStore.createTemporary(draft.name).path
+    return {
+      status: 'restored',
+      path: workflowStore.createTemporary(draft.name).path
+    }
   }
 }
 
-/** Recovers temporary workflows from their stored drafts and returns any remapped paths. */
+/** Recovers temporary workflows from their stored drafts and returns remapped and failed paths. */
 export function restoreTemporaryWorkflowsFromDrafts(
   paths: readonly string[],
   options: { skipExistingPath?: string } = {}
-): Map<string, string> {
+): { restoredPaths: Map<string, string>; failedPaths: Set<string> } {
   const restoredPaths = new Map<string, string>()
+  const failedPaths = new Set<string>()
   const orderedPaths = options.skipExistingPath
     ? [
         ...paths.filter((path) => path !== options.skipExistingPath),
@@ -178,12 +196,13 @@ export function restoreTemporaryWorkflowsFromDrafts(
     : paths
 
   for (const path of orderedPaths) {
-    const restoredPath = restoreSingleTemporaryDraft(
-      path,
-      options.skipExistingPath
-    )
-    if (restoredPath) restoredPaths.set(path, restoredPath)
+    const outcome = restoreSingleTemporaryDraft(path, options.skipExistingPath)
+    if (outcome.status === 'restored') {
+      restoredPaths.set(path, outcome.path)
+    } else if (outcome.status === 'failed') {
+      failedPaths.add(path)
+    }
   }
 
-  return restoredPaths
+  return { restoredPaths, failedPaths }
 }

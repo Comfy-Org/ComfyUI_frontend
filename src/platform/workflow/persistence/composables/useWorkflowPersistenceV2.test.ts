@@ -22,6 +22,10 @@ import { blankGraph } from '@/scripts/defaultGraph'
 import { isValidUuid } from '@/utils/formatUtil'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  clearUnrecoveredDraftPaths,
+  markUnrecoveredDraftPaths
+} from '@/platform/workspace/projects/projectSwitchState'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -1830,5 +1834,45 @@ describe('useWorkflowPersistenceV2', () => {
     expect(
       JSON.parse(JSON.parse(localStorage.getItem(projectPayloadKey)!).data)
     ).toEqual(sharedGraph)
+  })
+
+  it('does not overwrite an unrecovered draft on autosave until recovery clears it', async () => {
+    const draftStore = useWorkflowDraftStoreV2()
+    onTestFinished(() => {
+      clearUnrecoveredDraftPaths(draftStore.getScope())
+      setSelectedProjectId(undefined)
+    })
+    setSelectedProjectId('proj-studio')
+    const workflowStore = useWorkflowStore()
+    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
+    const holdingBlankGraph = { ...blankGraph, extra: { marker: 'blank-edit' } }
+    const workflow = await workflowStore
+      .createTemporary('Unsaved Workflow.json')
+      .load()
+    draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
+      name: workflow.key,
+      isTemporary: true
+    })
+    markUnrecoveredDraftPaths(draftStore.getScope(), [workflow.path])
+
+    workflowStore.activeWorkflow = workflow
+    mocks.state.currentGraph = holdingBlankGraph
+    mountWorkflowPersistence()
+    await nextTick()
+
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
+      originalGraph
+    )
+
+    clearUnrecoveredDraftPaths(draftStore.getScope())
+    apiEvents.dispatchEvent(new Event('graphChanged'))
+    await vi.runAllTimersAsync()
+
+    expect(JSON.parse(draftStore.getDraft(workflow.path)!.data)).toEqual(
+      holdingBlankGraph
+    )
   })
 })

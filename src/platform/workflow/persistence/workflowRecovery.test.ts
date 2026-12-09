@@ -33,9 +33,12 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     const moveSpy = vi.spyOn(draftStore, 'moveDraft')
     const tryMoveSpy = vi.spyOn(draftStore, 'tryMoveDraft')
 
-    const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH])
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts([
+      STORED_PATH
+    ])
 
-    expect(result.get(STORED_PATH)).toBe(REMAPPED_PATH)
+    expect(restoredPaths.get(STORED_PATH)).toBe(REMAPPED_PATH)
+    expect(failedPaths.size).toBe(0)
     expect(moveSpy).not.toHaveBeenCalled()
     expect(tryMoveSpy).not.toHaveBeenCalled()
     expect(draftStore.getDraft(STORED_PATH)?.data).toBe(DRAFT_DATA)
@@ -56,11 +59,15 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     const draftStore = useWorkflowDraftStoreV2()
     const originalUpdatedAt = draftStore.getDraft(STORED_PATH)?.updatedAt
 
-    const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH], {
-      skipExistingPath: STORED_PATH
-    })
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
+      [STORED_PATH],
+      {
+        skipExistingPath: STORED_PATH
+      }
+    )
 
-    expect(result.get(STORED_PATH)).toBe(REMAPPED_PATH)
+    expect(restoredPaths.get(STORED_PATH)).toBe(REMAPPED_PATH)
+    expect(failedPaths.size).toBe(0)
     expect(restored.lastModified).toBe(originalUpdatedAt)
     expect(draftStore.getDraft(STORED_PATH)).toBeNull()
     expect(draftStore.getDraft(REMAPPED_PATH)?.data).toBe(DRAFT_DATA)
@@ -96,14 +103,15 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
       return wf
     })
 
-    const result = restoreTemporaryWorkflowsFromDrafts(
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
       [STORED_PATH, REMAPPED_PATH],
       { skipExistingPath: STORED_PATH }
     )
 
-    expect(result.get(REMAPPED_PATH)).toBe(REMAPPED_PATH)
-    const allocatedFirst = result.get(STORED_PATH)
+    expect(restoredPaths.get(REMAPPED_PATH)).toBe(REMAPPED_PATH)
+    const allocatedFirst = restoredPaths.get(STORED_PATH)
     expect(allocatedFirst).toBe('workflows/Unsaved Workflow (3).json')
+    expect(failedPaths.size).toBe(0)
     expect(draftStore.getDraft(REMAPPED_PATH)?.data).toBe(secondDraft)
     expect(draftStore.getDraft(allocatedFirst!)?.data).toBe(DRAFT_DATA)
   })
@@ -139,12 +147,16 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
       return wf
     })
 
-    const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH], {
-      skipExistingPath: STORED_PATH
-    })
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
+      [STORED_PATH],
+      {
+        skipExistingPath: STORED_PATH
+      }
+    )
 
-    const allocated = result.get(STORED_PATH)
+    const allocated = restoredPaths.get(STORED_PATH)
     expect(allocated).toBe('workflows/Unsaved Workflow (3).json')
+    expect(failedPaths.size).toBe(0)
     expect(draftStore.getDraft(REMAPPED_PATH)?.data).toBe(otherTabDraft)
     expect(draftStore.getDraft(allocated!)?.data).toBe(DRAFT_DATA)
     expect(draftStore.getDraft(STORED_PATH)).toBeNull()
@@ -165,11 +177,15 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     vi.mocked(workflowStore.isOpen).mockReturnValue(false)
     vi.spyOn(draftStore, 'tryMoveDraft').mockReturnValue(false)
 
-    const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH], {
-      skipExistingPath: STORED_PATH
-    })
+    const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
+      [STORED_PATH],
+      {
+        skipExistingPath: STORED_PATH
+      }
+    )
 
-    expect(result.has(STORED_PATH)).toBe(false)
+    expect(restoredPaths.has(STORED_PATH)).toBe(false)
+    expect(failedPaths.has(STORED_PATH)).toBe(true)
     expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(created, {
       keepDraft: true
     })
