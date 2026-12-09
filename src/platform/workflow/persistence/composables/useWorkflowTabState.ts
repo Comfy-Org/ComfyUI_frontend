@@ -80,10 +80,17 @@ export function useWorkflowTabState() {
     return { paths: pointer.paths, activeIndex: pointer.activeIndex }
   }
 
-  /**
-   * Sets the open workflow paths for the current tab.
-   */
-  function setOpenPaths(paths: string[], activeIndex: number): void {
+  function getOpenPathDraftKeys(): Record<string, string> | undefined {
+    const clientId = getClientId()
+    const workspaceId = getWorkflowPersistenceScope()
+    return readOpenPaths(clientId, workspaceId, api.initialClientId)?.draftKeys
+  }
+
+  function setOpenPaths(
+    paths: string[],
+    activeIndex: number,
+    draftKeys?: Record<string, string>
+  ): void {
     const clientId = getClientId()
     const workspaceId = getWorkflowPersistenceScope()
     if (!clientId) return
@@ -91,7 +98,8 @@ export function useWorkflowTabState() {
     const pointer: OpenPathsPointer = {
       workspaceId,
       paths,
-      activeIndex
+      activeIndex,
+      ...(draftKeys && Object.keys(draftKeys).length > 0 ? { draftKeys } : {})
     }
     writeOpenPaths(clientId, pointer)
   }
@@ -101,6 +109,7 @@ export function useWorkflowTabState() {
     setActivePath,
     clearActivePathPointer,
     getOpenPaths,
+    getOpenPathDraftKeys,
     setOpenPaths
   }
 }

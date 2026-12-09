@@ -161,7 +161,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       if (isUnrecoveredDraftPath(draftStore.getScope(), path)) return
       draftStore.removeDraft(path)
     },
-    markDraftUsed: (path) => useWorkflowDraftStoreV2().markDraftUsed(path),
+    markDraftUsed(path) {
+      const draftStore = useWorkflowDraftStoreV2()
+      draftStore.markDraftUsed(path)
+      if (!isProjectSwitching()) {
+        clearUnrecoveredDraftPath(draftStore.getScope(), path)
+      }
+    },
     isDraftPersistenceEnabled: () =>
       useSettingStore().get('Comfy.Workflow.Persist'),
     forgetNodeHistories: (rootGraphId) =>
@@ -407,7 +413,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       throw new DOMException('Workflow load was replaced', 'AbortError')
     }
     activeWorkflow.value = loadedWorkflow
-    if (!isProjectSwitching()) {
+    if (!isProjectSwitching() && !loadedWorkflow.isTemporary) {
       const scope = useWorkflowDraftStoreV2().getScope()
       clearUnrecoveredDraftPath(scope, projectWorkflowDraftKey(loadedWorkflow))
     }

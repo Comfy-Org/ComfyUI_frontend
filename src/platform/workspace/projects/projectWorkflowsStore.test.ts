@@ -17,6 +17,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
@@ -26,6 +27,7 @@ import {
   isUnrecoveredDraftPath,
   markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
   projectWorkflowDraftKey
@@ -46,6 +48,10 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
   spy: true
+})
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
 })
 
 function deferred<T>() {
@@ -1215,6 +1221,201 @@ describe('project workflows panel integration', () => {
       ).toEqual(originalTargetDraft)
     } finally {
       clearUnrecoveredDraftPaths(scope)
+    }
+  })
+
+  it('keeps the original temporary draft key marked after partial recovery when a same-named saved workflow appears on sync and is later renamed away', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-real-partial-recovery'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const workflowService = useWorkflowService()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const tempPath = 'workflows/Unsaved Workflow.json'
+    const otherPath = 'workflows/other.json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTempDraft: true }
+    }
+    const newBlankEdit = {
+      ...structuredClone(defaultGraph),
+      extra: { overwrittenByNewBlank: true }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-other', 'other', { latest_version: 1 }),
+      row('wf-remote-unsaved', 'Unsaved Workflow', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-other', 'other', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-other-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
+      row('wf-remote-unsaved', 'Renamed Away', { latest_version: 1 })
+    )
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow.json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath, otherPath], 0)
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    const tryMoveSpy = vi
+      .spyOn(draftStore, 'tryMoveDraft')
+      .mockReturnValueOnce(false)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+      expect(tryMoveSpy).toHaveBeenCalledOnce()
+
+      const remoteOccupant = store.getWorkflowByPath(tempPath)
+      assert.exists(remoteOccupant)
+      const remoteDraftKey = projectWorkflowDraftKey(remoteOccupant)
+      expect(remoteDraftKey).toBe('projects/proj-studio/wf-remote-unsaved')
+
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(isUnrecoveredDraftPath(studioScope, remoteDraftKey)).toBe(false)
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+
+      await store.renameWorkflow(remoteOccupant, 'workflows/Renamed Away.json')
+      expect(store.getWorkflowByPath(tempPath)).toBeNull()
+
+      const reusedTemp = store.createNewTemporary(
+        'Unsaved Workflow.json',
+        defaultGraph
+      )
+      reusedTemp.lastModified = Date.now() + 60_000
+      const loadedReused = await store.openWorkflow(reusedTemp)
+      loadedReused.changeTracker.activeState = newBlankEdit
+      loadedReused.isModified = true
+      currentSerializedGraph = newBlankEdit
+
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(checkpointWorkflowRecovery()).toBe(false)
+
+      const otherWorkflow = store.getWorkflowByPath(otherPath)
+      assert.exists(otherWorkflow)
+      await workflowService.openWorkflow(otherWorkflow)
+
+      expect(
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+      ).toEqual({ originalTempDraft: true })
+    } finally {
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('retains original draft keys in persisted pending strips across a reload when a saved workflow later occupies the same filename', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-reload-pending-keys'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const tempPath = 'workflows/Unsaved Workflow.json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { survivedReload: true }
+    }
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          return false
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-remote-unsaved', 'Unsaved Workflow', { latest_version: 1 })
+    ])
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow.json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    vi.spyOn(draftStore, 'tryMoveDraft').mockReturnValueOnce(false)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(
+        isUnrecoveredDraftPath(
+          studioScope,
+          'projects/proj-studio/wf-remote-unsaved'
+        )
+      ).toBe(false)
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+      expect(
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+      ).toEqual({ survivedReload: true })
+    } finally {
+      clearUnrecoveredDraftPaths(studioScope)
     }
   })
 })
