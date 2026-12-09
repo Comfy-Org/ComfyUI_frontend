@@ -192,7 +192,7 @@ for (const { renderer, tag } of [
 test(
   'converts only the selected Set/Get node names from the node Repair menu',
   { tag: ['@canvas', '@vue-nodes'] },
-  async ({ comfyPage, linkVisibility }) => {
+  async ({ comfyPage, namedOutputs }) => {
     await comfyPage.workflow.loadWorkflow('links/kjnodes_set_get')
     await comfyPage.canvasOps.setOffset([0, -500])
     const getVae = comfyPage.vueNodes.getNodeLocator(String(easyGetter))
@@ -208,14 +208,14 @@ test(
       comfyPage.toast.withText('Converted 2 Set/Get nodes to named links')
     ).toBeVisible()
     await expect
-      .poll(() => linkVisibility.getLinkInto(vaeDecode, 'vae'))
+      .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'))
       .toEqual({
         originId: String(loader),
         originSlot: vaeSlot,
         presentation: { hidden: true, label: 'VAE' }
       })
     await expect
-      .poll(() => linkVisibility.getLinkInto(positive, 'clip'), {
+      .poll(() => namedOutputs.getLinkInto(positive, 'clip'), {
         message: 'the unselected CLIP pair stays'
       })
       .toMatchObject({ originId: String(getter) })
