@@ -327,10 +327,7 @@ test.describe(
         { button: 'right' }
       )
       await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
-      const renameInput = comfyPage.page.locator('.graphdialog input')
-      await expect(renameInput).toBeVisible()
-      await renameInput.fill(renamedLabel)
-      await comfyPage.page.keyboard.press('Enter')
+      await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
 
       await sourceNode.dragBy({ x: -100, y: 80 })
       await sourceSlot.expectLinkCount(0)

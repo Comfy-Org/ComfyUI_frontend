@@ -300,6 +300,7 @@ export class NodeOperationsHelper {
     await dialogInput.click()
     await dialogInput.fill(value)
     await dialogInput.press('Enter')
+    await dialogInput.waitFor({ state: 'hidden' })
     await this.comfyPage.nextFrame()
   }
 
