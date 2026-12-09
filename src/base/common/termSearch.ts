@@ -10,7 +10,15 @@ interface SearchTerm extends SearchText {
   maxEdits: number
 }
 
-type FieldMatch = 'literal' | 'fuzzy' | 'none'
+type TermMatch = 'literal' | 'typo' | 'approximate'
+type FieldMatch = TermMatch | 'none'
+
+const matchOrder: readonly FieldMatch[] = [
+  'literal',
+  'typo',
+  'approximate',
+  'none'
+]
 
 function toSearchText(value: string): SearchText {
   const text = deburr(value).toLocaleLowerCase()
@@ -31,7 +39,10 @@ function toSearchTerms(query: string): SearchTerm[] {
     .filter(Boolean)
     .map((value) => {
       const term = toSearchText(value)
-      return { ...term, maxEdits: typoAllowance(term.compact) }
+      return {
+        ...term,
+        maxEdits: typoAllowance(term.compact)
+      }
     })
 }
 
@@ -66,9 +77,69 @@ function editDistanceToPrefix(
   return Math.min(...previous)
 }
 
-function matchTerm(
+const approximateThreshold = 0.3
+const approximateDistance = 100
+
+function sharedCharacterCount(term: string, text: string): number {
+  const available = new Map<string, number>()
+  for (const char of text) available.set(char, (available.get(char) ?? 0) + 1)
+  let shared = 0
+  for (const char of term) {
+    const count = available.get(char) ?? 0
+    if (count === 0) continue
+    available.set(char, count - 1)
+    shared++
+  }
+  return shared
+}
+
+function approximateScore(term: string, field: string): number {
+  const maxEdits = Math.floor(term.length * approximateThreshold)
+  const latestStart = approximateThreshold * approximateDistance + 1
+  const text = field.slice(0, latestStart + term.length + maxEdits)
+  if (sharedCharacterCount(term, text) < term.length - maxEdits) return Infinity
+  let previous = new Uint16Array(text.length + 1)
+  let current = new Uint16Array(text.length + 1)
+  for (let i = 1; i <= term.length; i++) {
+    current[0] = i
+    let rowMin = i
+    for (let j = 1; j <= text.length; j++) {
+      const substitution =
+        term[term.length - i] === text[text.length - j] ? 0 : 1
+      current[j] = Math.min(
+        previous[j] + 1,
+        current[j - 1] + 1,
+        previous[j - 1] + substitution
+      )
+      rowMin = Math.min(rowMin, current[j])
+    }
+    if (rowMin > maxEdits) return Infinity
+    ;[previous, current] = [current, previous]
+  }
+  let best = Infinity
+  for (let end = 0; end <= text.length; end++) {
+    const start = Math.max(0, text.length - end - 1)
+    best = Math.min(
+      best,
+      previous[end] / term.length + start / approximateDistance
+    )
+  }
+  return best
+}
+
+function matchesApproximately(
   term: SearchTerm,
   fields: readonly SearchText[]
+): boolean {
+  return fields.some(
+    (field) => approximateScore(term.text, field.text) <= approximateThreshold
+  )
+}
+
+function matchTerm(
+  term: SearchTerm,
+  fields: readonly SearchText[],
+  approximate: boolean
 ): FieldMatch {
   const literal = fields.some(
     (field) =>
@@ -76,26 +147,32 @@ function matchTerm(
       (term.compact !== '' && field.compact.includes(term.compact))
   )
   if (literal) return 'literal'
-  if (term.maxEdits === 0) return 'none'
-  const fuzzy = fields.some((field) =>
-    field.words.some(
-      (word) =>
-        word[0] === term.compact[0] &&
-        editDistanceToPrefix(term.compact, word, term.maxEdits) <= term.maxEdits
+  const typo =
+    term.maxEdits > 0 &&
+    fields.some((field) =>
+      field.words.some(
+        (word) =>
+          word[0] === term.compact[0] &&
+          editDistanceToPrefix(term.compact, word, term.maxEdits) <=
+            term.maxEdits
+      )
     )
-  )
-  return fuzzy ? 'fuzzy' : 'none'
+  if (typo) return 'typo'
+  return approximate && matchesApproximately(term, fields)
+    ? 'approximate'
+    : 'none'
 }
 
 function matchTerms(
   terms: readonly SearchTerm[],
-  fields: readonly SearchText[]
+  fields: readonly SearchText[],
+  approximate = false
 ): FieldMatch {
   let result: FieldMatch = 'literal'
   for (const term of terms) {
-    const match = matchTerm(term, fields)
+    const match = matchTerm(term, fields, approximate)
     if (match === 'none') return 'none'
-    if (match === 'fuzzy') result = 'fuzzy'
+    if (matchOrder.indexOf(match) > matchOrder.indexOf(result)) result = match
   }
   return result
 }
@@ -111,13 +188,18 @@ export function createTermMatcher(
 
 interface TermSearchMatch<T> {
   item: T
-  typo: boolean
+  match: TermMatch
 }
 
-/** Like `createTermSearch`, but flags each result that matched only through typo tolerance. */
+/**
+ * Like `createTermSearch`, but reports how each result matched. With
+ * `approximate`, a term may also match anywhere in a field within
+ * 30% of its length in edits; those results come last.
+ */
 export function createTermMatchSearch<T>(
   items: readonly T[],
-  fieldsOf: (item: T) => readonly string[]
+  fieldsOf: (item: T) => readonly string[],
+  { approximate = false }: { approximate?: boolean } = {}
 ): (query: string) => TermSearchMatch<T>[] {
   const index = items.map((item) => ({
     item,
@@ -125,15 +207,18 @@ export function createTermMatchSearch<T>(
   }))
   return (query) => {
     const terms = toSearchTerms(query)
-    if (!terms.length) return items.map((item) => ({ item, typo: false }))
-    const literal: TermSearchMatch<T>[] = []
-    const fuzzy: TermSearchMatch<T>[] = []
-    for (const { item, fields } of index) {
-      const match = matchTerms(terms, fields)
-      if (match === 'literal') literal.push({ item, typo: false })
-      else if (match === 'fuzzy') fuzzy.push({ item, typo: true })
+    if (!terms.length)
+      return items.map((item) => ({ item, match: 'literal' as const }))
+    const tiers: Record<TermMatch, TermSearchMatch<T>[]> = {
+      literal: [],
+      typo: [],
+      approximate: []
     }
-    return [...literal, ...fuzzy]
+    for (const { item, fields } of index) {
+      const match = matchTerms(terms, fields, approximate)
+      if (match !== 'none') tiers[match].push({ item, match })
+    }
+    return [...tiers.literal, ...tiers.typo, ...tiers.approximate]
   }
 }
 

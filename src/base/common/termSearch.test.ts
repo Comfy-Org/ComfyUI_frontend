@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { createTermMatcher, createTermSearch } from './termSearch'
+import {
+  createTermMatchSearch,
+  createTermMatcher,
+  createTermSearch
+} from './termSearch'
 
 const nodes = ['Load VAE', 'Load CLIP Vision', 'CLIP Loader', 'VAE Decode']
 
@@ -23,6 +27,40 @@ describe('createTermSearch', () => {
     )
 
     expect(search('decode')).toEqual(['VAE Decode', 'Decade Counter'])
+  })
+})
+
+describe('createTermMatchSearch with approximate matching', () => {
+  const search = (query: string, items: string[], approximate = true) =>
+    createTermMatchSearch(items, (item) => [item], { approximate })(query)
+
+  it.for([
+    { query: 'ksampler', item: 'SamplerLMS', matches: true },
+    { query: 'lora', item: 'LoadImage', matches: true },
+    { query: 'wan22', item: 'Wan21Model', matches: true },
+    { query: 'lora', item: 'ImageOutputBatchLoad', matches: false },
+    { query: 'lora', item: 'ImageInvert', matches: false }
+  ])(
+    'matches "$query" against $item within 30% edits near the start: $matches',
+    ({ query, item, matches }) => {
+      expect(search(query, [item]).map(({ match }) => match)).toEqual(
+        matches ? ['approximate'] : []
+      )
+    }
+  )
+
+  it('lists approximate matches after exact and typo matches', () => {
+    expect(
+      search('decode', ['SamplerDecider', 'Decade Counter', 'VAE Decode'])
+    ).toEqual([
+      { item: 'VAE Decode', match: 'literal' },
+      { item: 'Decade Counter', match: 'typo' },
+      { item: 'SamplerDecider', match: 'approximate' }
+    ])
+  })
+
+  it('matches nothing approximately unless asked', () => {
+    expect(search('ksampler', ['SamplerLMS'], false)).toEqual([])
   })
 })
 

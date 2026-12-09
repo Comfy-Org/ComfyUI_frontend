@@ -12,7 +12,8 @@ export class NodeSearchService {
   constructor(data: ComfyNodeDefImpl[]) {
     this.nodeSearch = new RankedSearch(data, {
       keys: ['name', 'display_name', 'search_aliases'],
-      advancedScoring: true
+      advancedScoring: true,
+      approximate: true
     })
 
     this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
