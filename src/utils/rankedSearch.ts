@@ -81,6 +81,10 @@ function isRankedSearchable(item: unknown): item is RankedSearchable {
   )
 }
 
+function compactText(text: string): string {
+  return text.replace(/[^\p{L}\p{N}]/gu, '')
+}
+
 function searchFields<T>(entry: T, keys: readonly (keyof T)[]): string[] {
   if (typeof entry === 'string') return [entry]
   return keys
@@ -115,11 +119,10 @@ export class RankedSearch<T> {
       return matches
         .map(({ item, typo }) => ({
           item,
-          scores: this.calcAuxScores(
-            query.toLocaleLowerCase(),
-            item,
-            Number(typo)
-          )
+          scores: [
+            Number(typo),
+            ...this.calcAuxScores(query.toLocaleLowerCase(), item, 0)
+          ]
         }))
         .sort((a, b) => this.compareAux(a.scores, b.scores))
         .map(({ item }) => item)
@@ -163,7 +166,7 @@ export class RankedSearch<T> {
     let aux1 = 0
     let aux2 = 0
 
-    if (item == query) {
+    if (item == query || compactText(item) === compactText(query)) {
       main = 0
     } else if (item.startsWith(query)) {
       main = 1
