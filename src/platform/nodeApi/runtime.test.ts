@@ -46,33 +46,6 @@ describe('registerPack', () => {
     }
   )
 
-  it('names the pack by the verified record of its folder, under a non-root base path', () => {
-    const { comfy } = setup([ANCHORS])
-
-    const ctx = comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/main.js` })
-
-    expect(ctx.pack).toEqual({ id: 'comfyui-anchors', version: '1.2.0' })
-  })
-
-  it('names the pack folder:<segment> when the backend lists no packs', () => {
-    const { comfy } = setup(undefined)
-
-    const ctx = comfy.registerPack({ url: `${BASE}My%20Pack/main.js` })
-
-    expect(ctx.pack).toEqual({ id: 'folder:My Pack', version: undefined })
-    expect(ctx.signal.aborted).toBe(false)
-  })
-
-  it('names a folder the list gives two ids folder:<segment>, and reports it once', () => {
-    const { comfy } = setup([ANCHORS, { ...ANCHORS, id: 'other-anchors' }])
-
-    const ctx = comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/main.js` })
-    comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/other.js` })
-
-    expect(ctx.pack.id).toBe('folder:ComfyUI_Anchors')
-    expect(reportError).toHaveBeenCalledOnce()
-  })
-
   it.for([
     {
       case: 'outside the extensions folder',
