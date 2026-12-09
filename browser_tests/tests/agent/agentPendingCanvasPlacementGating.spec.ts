@@ -10,7 +10,12 @@ import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const zDraftContent = z.object({
-  nodes: z.array(z.object({ type: z.string() }))
+  nodes: z.array(
+    z.object({
+      type: z.string(),
+      flags: z.object({ ghost: z.boolean().optional() }).optional()
+    })
+  )
 })
 
 const GHOST_AT = { x: 300, y: 300 }
@@ -138,7 +143,9 @@ test.describe(
         JSON.parse(postedMessages[0])
       )
       const draft = zDraftContent.parse(posted.draft?.content)
-      expect(draft.nodes.map(({ type }) => type)).toContain('KSampler')
+      const sent = draft.nodes.filter(({ type }) => type === 'KSampler')
+      expect(sent).toHaveLength(1)
+      expect(sent[0].flags?.ghost).toBeUndefined()
       await expectPlaced(comfyPage, node)
     })
   }
