@@ -1,12 +1,18 @@
 import { useI18n } from 'vue-i18n'
 
 import {
+  nodeColorChoiceName,
+  nodeColorChoices
+} from '@comfyorg/graph-model/nodeColorChoices'
+
+import {
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
   RenderShape,
   isColorable
 } from '@/lib/litegraph/src/litegraph'
+import type { ColorOption as CanvasColorOption } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useCanvasRefresh } from './useCanvasRefresh'
@@ -15,6 +21,7 @@ interface ColorOption {
   name: string
   localizedName: string
   value: string
+  option: CanvasColorOption | null
 }
 
 interface ShapeOption {
@@ -23,31 +30,20 @@ interface ShapeOption {
   value: RenderShape
 }
 
-/**
- * Composable for handling node color and shape customization
- */
 export function useNodeCustomization() {
   const { t } = useI18n()
   const canvasStore = useCanvasStore()
   const canvasRefresh = useCanvasRefresh()
 
-  // Color options
-  const NO_COLOR_OPTION: ColorOption = {
-    name: 'noColor',
-    localizedName: t('color.noColor'),
-    value: LiteGraph.NODE_DEFAULT_BGCOLOR
-  }
+  const colorOptions: ColorOption[] = nodeColorChoices(
+    LGraphCanvas.node_colors
+  ).map(({ name, option }) => ({
+    name,
+    localizedName: t(`color.${name}`),
+    value: option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR,
+    option
+  }))
 
-  const colorOptions: ColorOption[] = [
-    NO_COLOR_OPTION,
-    ...Object.entries(LGraphCanvas.node_colors).map(([name, color]) => ({
-      name,
-      localizedName: t(`color.${name}`),
-      value: color.bgcolor
-    }))
-  ]
-
-  // Shape options
   const shapeOptions: ShapeOption[] = [
     {
       name: 'default',
@@ -67,16 +63,8 @@ export function useNodeCustomization() {
   ]
 
   const applyColor = (colorOption: ColorOption | null) => {
-    const colorName = colorOption?.name ?? NO_COLOR_OPTION.name
-    const canvasColorOption =
-      colorName === NO_COLOR_OPTION.name
-        ? null
-        : LGraphCanvas.node_colors[colorName]
-
     for (const item of canvasStore.selectedItems) {
-      if (isColorable(item)) {
-        item.setColorOption(canvasColorOption)
-      }
+      if (isColorable(item)) item.setColorOption(colorOption?.option ?? null)
     }
 
     canvasRefresh.refreshCanvas()
@@ -102,19 +90,14 @@ export function useNodeCustomization() {
     const selectedItems = Array.from(canvasStore.selectedItems)
     if (selectedItems.length === 0) return null
 
-    // Get color from first colorable item
     const firstColorableItem = selectedItems.find((item) => isColorable(item))
     if (!firstColorableItem || !isColorable(firstColorableItem)) return null
 
-    // Get the current color option from the colorable item
-    const currentColorOption = firstColorableItem.getColorOption()
-    const currentBgColor = currentColorOption?.bgcolor ?? null
-
-    // Find matching color option
-    return (
-      colorOptions.find((option) => option.value === currentBgColor) ??
-      NO_COLOR_OPTION
+    const name = nodeColorChoiceName(
+      LGraphCanvas.node_colors,
+      firstColorableItem.getColorOption()
     )
+    return colorOptions.find((option) => option.name === name) ?? null
   }
 
   const getCurrentShape = (): ShapeOption | null => {

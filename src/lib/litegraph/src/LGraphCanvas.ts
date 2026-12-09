@@ -23,6 +23,8 @@ import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
 import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { graphMenuHooks, withNodeMenuHookItems } from './canvas/graphMenuHooks'
+import { nodeColorChoices } from '@comfyorg/graph-model/nodeColorChoices'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -2054,9 +2056,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return false
   }
 
-  /** @param value Parameter is never used */
   static onMenuNodeColors(
-    value: IContextMenuValue<string | null>,
+    _value: IContextMenuValue<string | null>,
     _options: IContextMenuOptions,
     e: MouseEvent,
     menu: ContextMenu<string | null>,
@@ -2066,23 +2067,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       string | null,
       unknown,
       { value: string | null }
-    >[] = []
-    values.push({
-      value: null,
-      content:
-        "<span style='display: block; padding-left: 4px;'>No color</span>"
-    })
-
-    for (const i in LGraphCanvas.node_colors) {
-      const color = LGraphCanvas.node_colors[i]
-      value = {
-        value: i,
-        content:
-          `<span style='display: block; color: #999; padding-left: 4px;` +
-          ` border-left: 8px solid ${color.color}; background-color:${color.bgcolor}'>${i}</span>`
-      }
-      values.push(value)
-    }
+    >[] = nodeColorChoices(LGraphCanvas.node_colors).map(({ name, option }) =>
+      option
+        ? {
+            value: name,
+            content:
+              `<span style='display: block; color: #999; padding-left: 4px;` +
+              ` border-left: 8px solid ${option.color}; background-color:${option.bgcolor}'>${name}</span>`
+          }
+        : {
+            value: null,
+            content:
+              "<span style='display: block; padding-left: 4px;'>No color</span>"
+          }
+    )
     new LiteGraph.ContextMenu<string | null>(values, {
       event: e,
       callback: inner_clicked,
@@ -8373,7 +8371,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     const extra = this.getExtraMenuOptions?.(this, options)
-    return Array.isArray(extra) ? options.concat(extra) : options
+    return [
+      ...options,
+      ...(Array.isArray(extra) ? extra : []),
+      ...(graphMenuHooks.canvasMenuItems?.(this) ?? [])
+    ]
   }
 
   getNodeMenuOptions(node: LGraphNode) {
@@ -8470,7 +8472,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options = extra.concat(options)
     }
 
-    if (source) return options
+    if (source) return withNodeMenuHookItems(node, options)
 
     if (node.clonable !== false) {
       options.push({
@@ -8502,7 +8504,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       callback: LGraphCanvas.onMenuNodeRemove
     })
 
-    return options
+    return withNodeMenuHookItems(node, options)
   }
 
   /** @deprecated */
@@ -8517,7 +8519,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     node: LGraphNode | undefined,
     event: CanvasPointerEvent
   ): void {
-    // TODO: Remove type kludge
+    if (graphMenuHooks.openContextMenu?.(this, node, event)) return
+
     let menu_info: (IContextMenuValue | string | null)[]
     const options: IContextMenuOptions = {
       event,
