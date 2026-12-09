@@ -47,6 +47,12 @@ vi.mock(
 vi.mock(import('@/platform/localMcp/registerLocalMcpSurface'), () => ({
   registerLocalMcpSurface: vi.fn()
 }))
+vi.mock(
+  import('@/platform/workspace/projects/registerProjectsSidebarTab'),
+  () => ({
+    registerProjectsSidebarTab: vi.fn()
+  })
+)
 
 const coreTabIds = [
   'assets',

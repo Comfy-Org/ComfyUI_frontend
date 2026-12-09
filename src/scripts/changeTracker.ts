@@ -32,6 +32,7 @@ import {
   resetCanvasTrackerForTest
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isGraphEditingBlockedByFullPage } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
@@ -807,7 +808,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const keyOwnedElsewhere = () =>
       !!clipspace.maskEditorIsOpened?.() ||
       isModalOpen(dialogStore.dialogStack.length) ||
-      useDialogStore().isDialogOpen(LAYER_EDITOR_DIALOG_KEY)
+      useDialogStore().isDialogOpen(LAYER_EDITOR_DIALOG_KEY) ||
+      isGraphEditingBlockedByFullPage()
 
     function onHistoryShortcut(e: KeyboardEvent, shortcut: 'undo' | 'redo') {
       if (isEditingText(document.activeElement)) {

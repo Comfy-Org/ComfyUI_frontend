@@ -40,18 +40,33 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
     }
   }
 
+  const insertSidebarTab = (
+    tabs: SidebarTabExtension[],
+    tab: SidebarTabExtension,
+    options?: { prepend?: boolean; before?: string }
+  ): SidebarTabExtension[] => {
+    if (options?.prepend) return [tab, ...tabs]
+    if (options?.before) {
+      const beforeIndex = tabs.findIndex(
+        (existing) => existing.id === options.before
+      )
+      if (beforeIndex !== -1) {
+        return [...tabs.slice(0, beforeIndex), tab, ...tabs.slice(beforeIndex)]
+      }
+    }
+    return [...tabs, tab]
+  }
+
   const registerSidebarTab = (
     tab: SidebarTabExtension,
-    options?: { prepend?: boolean },
+    options?: { prepend?: boolean; before?: string },
     sourceExtensionName?: string
   ) => {
     const source = sourceExtensionName ?? registeringExtensionName
     if (source) {
       sourceExtensionNames.value[tab.id] = source
     }
-    sidebarTabs.value = options?.prepend
-      ? [tab, ...sidebarTabs.value]
-      : [...sidebarTabs.value, tab]
+    sidebarTabs.value = insertSidebarTab(sidebarTabs.value, tab, options)
 
     // Generate label in format "Toggle X Sidebar"
     const labelFunction = () => {
@@ -66,6 +81,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
 
     const menubarLabelFunction = () => {
       const menubarLabelKeys: Record<string, string> = {
+        projects: 'sideToolbar.projects',
         'node-library': 'sideToolbar.nodeLibrary',
         'model-library': 'sideToolbar.modelLibrary',
         workflows: 'sideToolbar.workflows',

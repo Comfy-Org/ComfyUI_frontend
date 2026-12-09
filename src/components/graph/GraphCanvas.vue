@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="isFullPageSidebarOpen">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -22,7 +22,6 @@
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
-        :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -86,6 +85,9 @@
       >
         <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
       </div>
+    </template>
+    <template v-if="betaMenuEnabled" #side-bar-full-page>
+      <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
     </template>
     <template v-if="showUI && !isBuilderMode" #topmenu>
       <TopMenuSection />
@@ -235,6 +237,7 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useAppMode } from '@/composables/useAppMode'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
@@ -314,6 +317,7 @@ const selectionToolboxEnabled = computed(
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
+const isFullPageSidebarOpen = useFullPageSidebarVisible()
 const showUI = computed(
   () => !workspaceStore.focusMode && betaMenuEnabled.value
 )
@@ -391,7 +395,7 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const viewportPreviewNode = useViewportPreview({
+useViewportPreview({
   canvasElement: () => canvasRef.value,
   enabled: () =>
     shouldRenderVueNodes.value &&
