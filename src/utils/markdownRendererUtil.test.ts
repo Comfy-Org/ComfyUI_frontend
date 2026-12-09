@@ -38,6 +38,15 @@ describe('markdownRendererUtil', () => {
       expect(html).toContain('<video src="/api/out.mp4"></video>')
     })
 
+    it('leaves a query-bearing unquoted raw-media src as escaped text', () => {
+      const html = renderMarkdownToHtml(
+        '<video src=view?filename=out.mp4></video>',
+        '/api'
+      )
+      expect(html).not.toContain('<video')
+      expect(html).toContain('&lt;video src=view?filename=out.mp4&gt;')
+    })
+
     it('does not treat src text inside another attribute as a media source', () => {
       const html = renderMarkdownToHtml(
         '<video title="x src=foo y" src=/keep></video>',
