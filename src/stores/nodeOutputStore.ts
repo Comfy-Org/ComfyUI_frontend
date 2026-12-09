@@ -718,7 +718,10 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     const outputs = nodeOutputs.value[locatorId]
     if (!outputs) return
 
-    nodeOutputs.value[locatorId] = { ...outputs }
+    const refreshed = { ...outputs }
+    const generation = generationOf.get(toRaw(outputs))
+    if (generation) generationOf.set(refreshed, generation)
+    nodeOutputs.value[locatorId] = refreshed
   }
 
   function resetAllOutputsAndPreviews() {

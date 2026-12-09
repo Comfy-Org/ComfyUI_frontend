@@ -540,6 +540,29 @@ describe('nodeOutputStore outputs of two hosts of one definition', () => {
     ])
   })
 
+  it('keeps each host’s output when node definitions refresh', () => {
+    const subgraph = createTestSubgraph()
+    const node = new LGraphNode('Inner')
+    subgraph.add(node)
+    const nodeLocator = createNodeLocatorId(subgraph.id, node.id)
+    const [firstHost, secondHost] = [1, 2].map((hostId) =>
+      createNodeExecutionId([toNodeId(hostId), node.id])
+    )
+    vi.mocked(graphTraversalUtil.executionIdToNodeLocatorId).mockImplementation(
+      (_rootGraph, id) =>
+        id === firstHost || id === secondHost ? nodeLocator : undefined
+    )
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(firstHost, image('first.png'))
+    store.setNodeOutputsByExecutionId(secondHost, image('second.png'))
+
+    store.refreshNodeOutputs(node)
+
+    expect(store.getNodeImageUrls(node, firstHost)).toEqual([
+      expect.stringContaining('filename=first.png')
+    ])
+  })
+
   it('does not revive a host’s output from before a write without a host', () => {
     const store = useNodeOutputStore()
     store.setNodeOutputsByExecutionId(first, image('stale.png'))
