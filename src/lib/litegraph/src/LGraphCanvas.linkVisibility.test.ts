@@ -4,7 +4,8 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n, loadLocale } from '@/i18n'
 import type {
   CanvasPointerEvent,
-  IContextMenuValue,LGraphCanvas
+  IContextMenuValue,
+  LGraphCanvas
 } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
