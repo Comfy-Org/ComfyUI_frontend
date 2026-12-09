@@ -3,6 +3,7 @@ import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { mutateLink } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
@@ -11,6 +12,18 @@ import { parseSlotTypes } from '@/lib/litegraph/src/strings'
 
 import { connectGetter, getOutputLabels } from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
+
+function connectsDespiteNodeErrors(connect: () => unknown): boolean {
+  try {
+    return Boolean(connect())
+  } catch (cause) {
+    reportError(cause, {
+      surface: 'graph',
+      errorType: 'failure_connecting_open_input'
+    })
+    return false
+  }
+}
 
 function isWildcard(type: ISlotType): boolean {
   return !type || parseSlotTypes(type).includes('*')
@@ -71,14 +84,16 @@ export function connectToOpenInputs(
     host,
     () =>
       targets.filter((input) =>
-        label
-          ? connectGetter(graph, output, input, label)
-          : output.node.connectSlots(
-              outputSlot,
-              input.node,
-              input.node.inputs[input.slot],
-              undefined
-            )
+        connectsDespiteNodeErrors(() =>
+          label
+            ? connectGetter(graph, output, input, label)
+            : output.node.connectSlots(
+                outputSlot,
+                input.node,
+                input.node.inputs[input.slot],
+                undefined
+              )
+        )
       ).length
   )
   return { offered: targets.length, connected }
