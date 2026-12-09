@@ -13,6 +13,8 @@
         <li>{{ $t('auth.deleteAccount.removesCredits') }}</li>
       </ul>
       <p class="m-0">{{ $t('auth.deleteAccount.publishedNote') }}</p>
+      <p class="m-0">{{ $t('auth.deleteAccount.workflowsNote') }}</p>
+      <p class="m-0">{{ $t('auth.deleteAccount.teamNote') }}</p>
       <p class="m-0">{{ $t('auth.deleteAccount.keptNote') }}</p>
       <p class="m-0 font-medium text-foreground">
         {{ $t('auth.deleteAccount.irreversible') }}
@@ -60,7 +62,7 @@
     </div>
 
     <template #footer>
-      <Button variant="muted-textonly" @click="onCancel">
+      <Button variant="muted-textonly" :disabled="submitting" @click="onCancel">
         {{ $t('g.cancel') }}
       </Button>
       <Button
@@ -147,25 +149,33 @@ onMounted(async () => {
 })
 
 function onCancel() {
+  if (submitting.value) return
   dialogStore.closeDialog({ key: DELETE_ACCOUNT_DIALOG_KEY })
+}
+
+function lockDismissal(locked: boolean) {
+  submitting.value = locked
+  dialogStore.updateDialog({
+    key: DELETE_ACCOUNT_DIALOG_KEY,
+    dialogComponentProps: {
+      closable: !locked,
+      dismissOnPointerDownOutside: !locked
+    }
+  })
 }
 
 async function onDelete() {
   if (!canSubmit.value) return
-  // A tab signed in by web session alone has no Firebase ID token to send.
   if (needsFirebaseSignIn.value) {
     await askForFreshSignIn()
     return
   }
-  submitting.value = true
+  lockDismissal(true)
   emailRejected.value = false
   const requester = authStore.userId
   const outcome = await requestAccountDeletion(typedEmail.value.trim())
-  submitting.value = false
+  lockDismissal(false)
 
-  // The tab switched accounts while ingest answered, so the outcome belongs
-  // to an account this tab no longer shows; signing out now would end the
-  // other account's session.
   if (authStore.userId !== requester) {
     dialogStore.closeDialog({ key: DELETE_ACCOUNT_DIALOG_KEY })
     return
@@ -174,8 +184,6 @@ async function onDelete() {
   switch (outcome.status) {
     case 'requested': {
       dialogStore.closeDialog({ key: DELETE_ACCOUNT_DIALOG_KEY })
-      // Ingest has already locked the account out, so the confirmation page
-      // opens even when this tab fails to sign out.
       try {
         await authStore.logout()
       } catch (err) {

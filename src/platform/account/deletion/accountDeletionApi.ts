@@ -12,11 +12,6 @@ import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { ServerFact } from '@/platform/serverFacts/serverFact'
 
-/**
- * Wire shapes of ingest's /api/user/deletion (cloud services/ingest/openapi.yaml,
- * AccountDeletionEligibility and AccountDeletionBlockedError). Replace them with
- * the @comfyorg/ingest-types exports once the ingest-types sync carries them.
- */
 interface AccountDeletionFactsBody {
   can_delete_account: boolean
   blockers: string[]
@@ -52,10 +47,6 @@ function isFactsBody(data: unknown): data is AccountDeletionFactsBody {
   return body.blockers.every((b) => typeof b === 'string')
 }
 
-/**
- * An AxiosError carries the request config, which holds the Authorization
- * header and the typed email, so telemetry gets a plain Error in its place.
- */
 function withoutRequest(err: unknown, message: string): unknown {
   return axios.isAxiosError(err) ? new Error(message) : err
 }
@@ -91,11 +82,7 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
   }
 }
 
-/**
- * Asks ingest to delete the signed-in account. Ingest accepts only a Firebase
- * ID token from a recent sign-in, so this sends that token, never the
- * workspace token.
- */
+/** Asks ingest to delete the signed-in account with a recent Firebase ID token. */
 export async function requestAccountDeletion(
   confirmEmail: string
 ): Promise<DeletionRequestOutcome> {

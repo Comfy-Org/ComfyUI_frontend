@@ -22,6 +22,7 @@ import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
+import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
 import DeleteAccountDialogContent from './DeleteAccountDialogContent.vue'
 
 const { askForFreshSignIn } = vi.hoisted(() => ({
@@ -108,7 +109,14 @@ describe('DeleteAccountDialogContent', () => {
     await renderDialog(eligibility(true))
 
     expect(
-      screen.getByText('Deleting your account removes:')
+      screen.getByText(
+        'Deleting your Comfy account removes it from Comfy Cloud and the Comfy Registry. It removes:'
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Workflows and files you made in team workspaces stay with the team, without your name.'
+      )
     ).toBeInTheDocument()
     expect(screen.getByText('Any unused credits')).toBeInTheDocument()
     expect(screen.getByText("You can't undo this.")).toBeInTheDocument()
@@ -241,6 +249,45 @@ describe('DeleteAccountDialogContent', () => {
     expect(location.assign).not.toHaveBeenCalled()
   })
 
+  it('locks every way out of the dialog while ingest answers', async () => {
+    let answer!: (outcome: DeletionRequestOutcome) => void
+    vi.mocked(requestAccountDeletion).mockReturnValue(
+      new Promise((resolve) => (answer = resolve))
+    )
+    const dialogStore = useDialogStore()
+    const update = vi.spyOn(dialogStore, 'updateDialog')
+    const user = await renderDialog(eligibility(true))
+
+    await user.type(
+      await screen.findByLabelText(`Type ${EMAIL} to confirm`),
+      EMAIL
+    )
+    await user.click(deleteButton())
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(update).toHaveBeenLastCalledWith({
+      key: DELETE_ACCOUNT_DIALOG_KEY,
+      dialogComponentProps: {
+        closable: false,
+        dismissOnPointerDownOutside: false
+      }
+    })
+    expect(dialogStore.closeDialog).not.toHaveBeenCalled()
+
+    answer({ status: 'email_mismatch' })
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    )
+    expect(update).toHaveBeenLastCalledWith({
+      key: DELETE_ACCOUNT_DIALOG_KEY,
+      dialogComponentProps: {
+        closable: true,
+        dismissOnPointerDownOutside: true
+      }
+    })
+  })
+
   it('opens the confirmation page and reports it when sign-out fails', async () => {
     vi.spyOn(useAuthStore(), 'logout').mockRejectedValue(new Error('storage'))
     const user = await renderDialog(eligibility(true))
@@ -258,12 +305,12 @@ describe('DeleteAccountDialogContent', () => {
     )
   })
 
-  it('tells a directory-managed user to ask their company admin', async () => {
+  it('tells a directory-managed user to contact support', async () => {
     await renderDialog(eligibility(false, ['managed_by_organization']))
 
     expect(
       await screen.findByText(
-        "Your company manages this account through single sign-on. Ask your company's admin to remove you from its directory."
+        'Your company manages this account through single sign-on. Contact support@comfy.org to delete it.'
       )
     ).toBeInTheDocument()
   })
