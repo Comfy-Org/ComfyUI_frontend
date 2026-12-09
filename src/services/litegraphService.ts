@@ -162,7 +162,9 @@ function withDefinedSlots(
       ? {
           ...inputData,
           ...pick(input, RESERVED_SLOT_KEYS),
-          ...(input.widget && { widget: { name: input.widget.name } })
+          ...('widget' in input && {
+            widget: input.widget && { name: input.widget.name }
+          })
         }
       : { ...inputAsSerialisable(input, node, index), link: null }
   })
