@@ -61,6 +61,7 @@ import { isCloud, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { api } from '@/scripts/api'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -85,7 +86,10 @@ const showCurrentUser = computed(
   () => isSignedIn.value && isProfileInTopbar.value
 )
 const showLoginButton = computed(
-  () => !isSignedIn.value && isProfileInTopbar.value
+  () =>
+    !isSignedIn.value &&
+    isProfileInTopbar.value &&
+    api.serverFeatureFlagsSettled.value
 )
 const comfyAgentNotReady = computed(() =>
   agentPanelStore.enabled || agentPanelStore.comfyAgent?.state === 'ready'
