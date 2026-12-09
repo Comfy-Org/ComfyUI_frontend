@@ -18,6 +18,7 @@
           class="no-drag h-8 shrink-0 gap-1.5 self-center rounded-lg px-2 data-[state=open]:bg-accent/60"
           :tooltip="projectLabel(current)"
           tooltip-side="bottom"
+          :disabled="!canSwitch"
           :aria-label="
             $t('projects.switcher.label', { name: projectLabel(current) })
           "
@@ -26,6 +27,13 @@
           <i class="icon-[lucide--folder]" aria-hidden="true" />
           <span class="max-w-40 truncate">{{ projectLabel(current) }}</span>
           <i
+            v-if="projectSwitch.isSwitching"
+            class="icon-[lucide--loader-circle] size-3 animate-spin text-muted-foreground"
+            aria-hidden="true"
+            data-testid="project-switcher-switching"
+          />
+          <i
+            v-else
             class="icon-[lucide--chevron-down] size-3 text-muted-foreground"
             aria-hidden="true"
           />
@@ -36,6 +44,7 @@
         :projects="projectsStore.projects"
         :active-project-id="current.id"
         :can-create="projectsStore.createEntry !== 'hidden'"
+        :disabled="projectSwitch.isSwitching"
         @select="choose"
         @create="create"
       />
@@ -52,13 +61,17 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 const { showDivider = true } = defineProps<{
   showDivider?: boolean
 }>()
 
 const projectsStore = useProjectsStore()
+const projectSwitch = useProjectSwitchStore()
+const workflowStore = useWorkflowStore()
 const { showCreateProjectDialog } = useProjectDialogs()
 
 const isOpen = ref(false)
@@ -66,14 +79,17 @@ const menu = useTemplateRef('menu')
 const current = computed(() =>
   projectsStore.available ? projectsStore.selectedProject : undefined
 )
+const canSwitch = computed(
+  () => workflowStore.tabsRestored && !projectSwitch.isSwitching
+)
 
 function focusSearch(event: Event) {
   event.preventDefault()
   menu.value?.focusSearch()
 }
 
-function choose(projectId: string) {
-  projectsStore.select(projectId)
+async function choose(projectId: string) {
+  await projectSwitch.switchTo(projectId)
 }
 
 function create() {

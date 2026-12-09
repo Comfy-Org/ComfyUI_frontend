@@ -29,7 +29,7 @@ import {
   touchOrder,
   upsertEntry
 } from '@/platform/workflow/persistence/base/draftCacheV2'
-import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import { getWorkflowPersistenceScope } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   deleteOrphanPayloads,
   deletePayload,
@@ -73,7 +73,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
    * This ensures operations use the correct workspace after switches.
    */
   function currentWorkspaceId(): string {
-    const workspaceId = getWorkspaceId()
+    const workspaceId = getWorkflowPersistenceScope()
     const subject = authSubject.value
     if (subject === undefined) return workspaceId
     return `${encodeURIComponent(subject ?? 'unauthenticated')}:${workspaceId}`

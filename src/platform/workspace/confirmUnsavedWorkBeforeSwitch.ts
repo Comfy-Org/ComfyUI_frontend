@@ -26,11 +26,31 @@ const PROMPT_KEYS = {
     message: 'deploymentSwitcher.unsaved.reloadMessage',
     deny: 'deploymentSwitcher.unsaved.reloadWithoutSaving',
     confirm: 'deploymentSwitcher.unsaved.saveAndReload'
+  },
+  project: {
+    title: 'deploymentSwitcher.unsaved.title',
+    message: 'projects.switcher.unsaved.message',
+    secondaryMessage: 'projects.switcher.unsaved.tabsStayWithProject',
+    deny: 'deploymentSwitcher.unsaved.switchWithoutSaving',
+    confirm: 'deploymentSwitcher.unsaved.saveAndSwitch'
   }
 }
 
 export interface UnsavedWorkPrompt {
   reload?: boolean
+  project?: boolean
+}
+
+function promptKind({ reload, project }: UnsavedWorkPrompt) {
+  if (reload) return 'reload'
+  return project ? 'project' : 'switch'
+}
+
+function tabsReturnHint(kind: keyof typeof PROMPT_KEYS): string | undefined {
+  if (kind === 'project') return undefined
+  return useSettingStore().get('Comfy.Workflow.Persist')
+    ? t('deploymentSwitcher.unsaved.tabsReturn')
+    : undefined
 }
 
 let askInFlight: Promise<boolean> | null = null
@@ -60,19 +80,24 @@ async function withToastsHeld<T>(ask: () => Promise<T>): Promise<T> {
 }
 
 async function askThenSave(
-  deployment: string,
-  { reload = false }: UnsavedWorkPrompt
+  target: string,
+  prompt: UnsavedWorkPrompt
 ): Promise<boolean> {
   const workflows = unsavedWorkflows()
   if (workflows.length === 0) return true
-  const keys = PROMPT_KEYS[reload ? 'reload' : 'switch']
+  const kind = promptKind(prompt)
+  const keys = PROMPT_KEYS[kind]
   const confirmed = await showUnsavedWorkDialog({
     title: t(keys.title),
-    message: t(keys.message, { deployment }, { escapeParameter: false }),
+    message: t(
+      keys.message,
+      { deployment: target },
+      { escapeParameter: false }
+    ),
+    secondaryMessage:
+      'secondaryMessage' in keys ? t(keys.secondaryMessage) : undefined,
     itemList: workflows.map((workflow) => workflow.path),
-    hint: useSettingStore().get('Comfy.Workflow.Persist')
-      ? t('deploymentSwitcher.unsaved.tabsReturn')
-      : undefined,
+    hint: tabsReturnHint(kind),
     denyLabel: t(keys.deny),
     confirmLabel: t(keys.confirm)
   })
