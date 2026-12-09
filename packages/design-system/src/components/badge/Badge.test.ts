@@ -50,7 +50,7 @@ describe('Badge', () => {
 
   it.for([
     { severity: 'success', tint: 'bg-success/15', solid: 'bg-success' },
-    { severity: 'danger', tint: 'bg-destructive/15', solid: 'bg-destructive' },
+    { severity: 'danger', tint: 'bg-destructive/25', solid: 'bg-destructive' },
     { severity: 'warning', tint: 'bg-warning/15', solid: 'bg-warning' },
     { severity: 'info', tint: 'bg-primary/20', solid: 'bg-primary' }
   ] as const)(

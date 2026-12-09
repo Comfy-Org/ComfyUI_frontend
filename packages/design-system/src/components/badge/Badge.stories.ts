@@ -86,6 +86,14 @@ export const Severities: Story = {
   })
 }
 export const Status: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Use `status` for state labels (running, failed, warning) where every severity should carry the same weight. `compact` keeps solid danger and warning fills for alerts.'
+      }
+    }
+  },
   render: () => ({
     components: { Badge },
     template: `
