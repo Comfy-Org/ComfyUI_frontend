@@ -127,7 +127,7 @@ describe('isWidgetVisibleOnSurface', () => {
   it('suppression hides on every surface regardless of tier', () => {
     const suppressed = {
       surfaces: { ...shown.surfaces },
-      suppression: { byExtension: false, byConnection: true }
+      suppression: { byExtension: false, byConnection: true, byUser: false }
     }
     expect(
       isWidgetVisibleOnSurface(suppressed, 'canvas', { showAdvanced: true })

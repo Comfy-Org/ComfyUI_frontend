@@ -370,7 +370,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private _visibility: WidgetVisibilityComponent = {
     surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-    suppression: { byExtension: false, byConnection: false }
+    suppression: { byExtension: false, byConnection: false, byUser: false }
   }
 
   get visibility(): WidgetVisibilityComponent {

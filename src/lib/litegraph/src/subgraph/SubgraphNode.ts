@@ -137,8 +137,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   invalidatePromotedViews(): void {}
 
-  private readonly _pendingHiddenInputNames = new Set<string>()
-  private _hasPendingHiddenInputs = false
+  private _pendingHiddenInputNames: ReadonlySet<string> | undefined
 
   private _hostWidgetVisibility(
     name: string
@@ -150,7 +149,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   /** Whether the user hid this promoted input on this instance. */
   isInputHidden(name: string): boolean {
-    return this._hostWidgetVisibility(name)?.suppression.byUser === true
+    return this._hostWidgetVisibility(name)?.suppression.byUser ?? false
   }
 
   hideInput(name: string): void {
@@ -165,7 +164,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const input = this.inputs.find((candidate) => candidate.name === name)
     const visibility = this._hostWidgetVisibility(name)
     if (!input || !visibility) return
-    if ((visibility.suppression.byUser === true) === hidden) return
+    if (visibility.suppression.byUser === hidden) return
     visibility.suppression.byUser = hidden
     this._syncHostWidgetHide(input)
     this.setDirtyCanvas(true, true)
@@ -179,13 +178,12 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     this._syncHostWidgetHide(input)
   }
 
-  /** The multiline DOM host keeps its own visibility; mirror the Hide onto it. */
   private _syncHostWidgetHide(input: INodeInputSlot): void {
     const hostVisibility = input._widget?.visibility
     if (!hostVisibility || !input.widgetId) return
     const visibility = useWidgetValueStore().getWidgetVisibility(input.widgetId)
     if (!visibility || hostVisibility === visibility) return
-    hostVisibility.suppression.byUser = visibility.suppression.byUser === true
+    hostVisibility.suppression.byUser = visibility.suppression.byUser
   }
 
   private _hostWidgetVisibilityFrom(
@@ -196,10 +194,8 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
     )
     visibility.suppression.byConnection = false
-    const keptHide =
-      useWidgetValueStore().getWidgetVisibility(id)?.suppression.byUser === true
-    if (keptHide) visibility.suppression.byUser = true
-    else delete visibility.suppression.byUser
+    visibility.suppression.byUser =
+      useWidgetValueStore().getWidgetVisibility(id)?.suppression.byUser ?? false
     return visibility
   }
 
@@ -211,16 +207,13 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   private _applyPendingHiddenInputs(): void {
-    if (!this._hasPendingHiddenInputs || this.id === UNASSIGNED_NODE_ID) return
+    const pending = this._pendingHiddenInputNames
+    if (!pending || this.id === UNASSIGNED_NODE_ID) return
     for (const input of this.inputs) {
       if (!input.widgetId) continue
-      this._setInputHidden(
-        input.name,
-        this._pendingHiddenInputNames.has(input.name)
-      )
+      this._setInputHidden(input.name, pending.has(input.name))
     }
-    this._pendingHiddenInputNames.clear()
-    this._hasPendingHiddenInputs = false
+    this._pendingHiddenInputNames = undefined
   }
 
   override setProperty(name: string, value: TWidgetValue): void {
@@ -645,12 +638,9 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       )
     )
 
-    this._pendingHiddenInputNames.clear()
-    for (const name of this._parseHiddenInputNames(
+    this._pendingHiddenInputNames = this._parseHiddenInputNames(
       info.properties?.hiddenInputs
-    ))
-      this._pendingHiddenInputNames.add(name)
-    this._hasPendingHiddenInputs = true
+    )
     super.configure(info)
     delete this.properties.hiddenInputs
     this._applyPendingHiddenInputs()

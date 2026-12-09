@@ -860,10 +860,7 @@ describe('computeProcessedWidgets', () => {
 
   it('serializes folder locks per input without changing widget values or sibling metadata', () => {
     const id = widgetId(GRAPH_ID, toNodeId(1), 'model')
-    registerWidgetState(id, {
-      type: 'combo',
-      value: 'Other/model.safetensors'
-    })
+    registerWidgetState(id, { type: 'combo', value: 'Other/model.safetensors' })
     const { node } = createGraphWithNode([
       createMockWidget({
         widgetId: id,
@@ -901,9 +898,7 @@ describe('computeProcessedWidgets', () => {
   it('restores a detached copy under its new node identity without sharing the lock', () => {
     const { graph, node } = createGraphWithNode([])
     const originalId = widgetId(GRAPH_ID, node.id, 'model')
-    useWidgetFolderLockStore().set(originalId, {
-      directory: ['MOSS', 'image']
-    })
+    useWidgetFolderLockStore().set(originalId, { directory: ['MOSS', 'image'] })
     const saved = node.serialize()
     const copy = createNode([])
 
@@ -1180,11 +1175,7 @@ describe('createWidgetUpdateHandler (via computeProcessedWidgets)', () => {
     const ids = widgets
       .map((widget) => widget.widgetId)
       .filter((id): id is WidgetId => id !== undefined)
-    return processWidgets({
-      widgetIds: ids,
-      nodeId: NODE_ID,
-      rootGraph: graph
-    })
+    return processWidgets({ widgetIds: ids, nodeId: NODE_ID, rootGraph: graph })
   }
 
   it('calls widget.callback with the new value when a live widget exists', () => {

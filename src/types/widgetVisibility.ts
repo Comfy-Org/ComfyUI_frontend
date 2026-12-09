@@ -109,7 +109,7 @@ export function deriveWidgetVisibility(
     isLegacyHiddenWidgetType(source.type)
   return {
     surfaces: deriveWidgetSurfaces(source),
-    suppression: { byExtension: hidden, byConnection: false }
+    suppression: { byExtension: hidden, byConnection: false, byUser: false }
   }
 }
 
@@ -144,7 +144,7 @@ export function isWidgetVisibleOnSurface(
 
 /** Whether the user hid this widget on its node (subgraph Hide input). */
 export function isUserHidden(visibility: WidgetVisibilityComponent): boolean {
-  return visibility.suppression.byUser === true
+  return visibility.suppression.byUser
 }
 
 /**

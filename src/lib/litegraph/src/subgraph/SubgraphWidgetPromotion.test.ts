@@ -345,6 +345,7 @@ describe('Hide input', () => {
     host.setProperty('hiddenInputs', ['value'])
 
     expect(host.isWidgetVisible(widget)).toBe(false)
+    expect(host.properties).not.toHaveProperty('hiddenInputs')
     host.setProperty('hiddenInputs', [])
     expect(host.isWidgetVisible(widget)).toBe(true)
   })
@@ -505,6 +506,19 @@ describe('Hide input', () => {
     expect(a.host.isInputHidden('value')).toBe(true)
   })
 
+  it('keeps a Hide when the host widget is re-registered with another type', () => {
+    const { subgraph, targets } = createTextSubgraph(2)
+    const a = addHost(subgraph, 'edited-73')
+    a.host.hideInput('value')
+    expect(promotedWidgetStateByName(a.host, 'value').type).toBe('text')
+    targets[1].widget.type = 'customtext'
+
+    targets[0].node.disconnectInput(0, true)
+
+    expect(promotedWidgetStateByName(a.host, 'value').type).toBe('customtext')
+    expect(a.host.isInputHidden('value')).toBe(true)
+  })
+
   it('keeps a Hide when one of two fanout links is removed', () => {
     const { subgraph, targets } = createTextSubgraph(2)
     const a = addHost(subgraph, 'edited-73')
@@ -635,7 +649,11 @@ describe('SubgraphWidgetPromotion', () => {
       expect(useWidgetValueStore().getWidgetVisibility(input.widgetId)).toEqual(
         {
           surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-          suppression: { byExtension: false, byConnection: false }
+          suppression: {
+            byExtension: false,
+            byConnection: false,
+            byUser: false
+          }
         }
       )
     })
@@ -656,7 +674,11 @@ describe('SubgraphWidgetPromotion', () => {
       expect(useWidgetValueStore().getWidgetVisibility(input.widgetId)).toEqual(
         {
           surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-          suppression: { byExtension: false, byConnection: false }
+          suppression: {
+            byExtension: false,
+            byConnection: false,
+            byUser: false
+          }
         }
       )
       expect(promotedWidget.options.hidden).toBe(false)

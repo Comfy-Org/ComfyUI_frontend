@@ -24,7 +24,7 @@ import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
 import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
@@ -189,19 +189,18 @@ describe('useSubgraphStore', () => {
   })
 
   it("publishes without the instance's Hide", async () => {
-    selectSubgraphNodeToPublish()
-    const original = SubgraphNode.prototype.serializeFromStoreState
-    vi.spyOn(
-      SubgraphNode.prototype,
-      'serializeFromStoreState'
-    ).mockImplementation(function (this: SubgraphNode, state) {
-      const serialized = original.call(this, state)
-      serialized.properties = {
-        ...serialized.properties,
-        hiddenInputs: ['seed']
-      }
-      return serialized
-    })
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const source = new LGraphNode('Source')
+    subgraph.add(source)
+    const input = source.addInput('seed', 'INT')
+    const widget = source.addWidget('number', 'seed', 1, () => {})
+    input.widget = { name: widget.name }
+    subgraph.addInput('seed', 'INT')
+    subgraph.inputNode.slots[0].connect(input, source)
+    subgraphNode.hideInput('seed')
+    expect(subgraphNode.serialize().properties).toHaveProperty('hiddenInputs', [
+      'seed'
+    ])
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
     vi.mocked(api.getUserData).mockImplementation(async () =>
       Response.json(mockGraph)

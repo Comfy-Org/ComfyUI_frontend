@@ -10,7 +10,7 @@ export interface WidgetSuppression {
   byExtension: boolean
   byConnection: boolean
   /** User hid this input on this node instance. */
-  byUser?: boolean
+  byUser: boolean
 }
 
 export interface WidgetVisibilityComponent {
