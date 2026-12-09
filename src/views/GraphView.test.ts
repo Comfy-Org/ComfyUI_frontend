@@ -11,6 +11,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
@@ -659,28 +660,58 @@ describe('GraphView - shell layout telemetry', () => {
 })
 
 describe('GraphView - compatibility offer', () => {
-  it.for([{ opened: true }, { opened: false }])(
-    'opens the Issues tab for an owed reveal and settles it only if the panel opened ($opened)',
-    ({ opened }) => {
-      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
-        true
-      const graph = new LGraph()
-      addCompatibleSlider(graph)
-      Reflect.set(app, 'rootGraphOrUndefined', graph)
-      onTestFinished(() => {
-        Reflect.deleteProperty(app, 'rootGraphOrUndefined')
-      })
-      useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({})
+  function showCompatibleSliderWorkflow(menu: 'Top' | 'Disabled') {
+    useSettingStore().$patch({
+      settingValues: {
+        'Comfy.UseNewMenu': menu,
+        'Comfy.RightSidePanel.IsOpen': false,
+        'Comfy.RightSidePanel.ShowErrorsTab': true
+      }
+    })
+    const graph = new LGraph()
+    addCompatibleSlider(graph)
+    Object.assign(app, { rootGraphOrUndefined: graph })
+    onTestFinished(() => {
+      Object.assign(app, { rootGraphOrUndefined: undefined })
+    })
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({})
+  }
+
+  it.for([
+    { menu: 'Top', isOpen: true, activeTab: 'errors', revealPending: false },
+    {
+      menu: 'Disabled',
+      isOpen: false,
+      activeTab: 'parameters',
+      revealPending: true
+    }
+  ] as const)(
+    'opens the Issues tab for a reveal owed before the view mounts, and settles it only if the panel opened (menu: $menu)',
+    ({ menu, isOpen, activeTab, revealPending }) => {
+      showCompatibleSliderWorkflow(menu)
       const offer = useCompatibilityOfferStore()
       offer.offer()
-      const openPanel = vi
-        .spyOn(usePropertiesPanelStore(), 'openPanel')
-        .mockReturnValue(opened)
 
       render(GraphView, { global: { plugins: [i18n] } })
 
-      expect(openPanel).toHaveBeenCalledExactlyOnceWith('errors')
-      expect(offer.revealPending).toBe(!opened)
+      const panel = usePropertiesPanelStore()
+      expect(panel.isOpen).toBe(isOpen)
+      expect(panel.activeTab).toBe(activeTab)
+      expect(offer.revealPending).toBe(revealPending)
     }
   )
+
+  it('opens the Issues tab for a reveal owed after the view mounted', async () => {
+    showCompatibleSliderWorkflow('Top')
+    render(GraphView, { global: { plugins: [i18n] } })
+    const offer = useCompatibilityOfferStore()
+
+    offer.offer()
+    await nextTick()
+
+    const panel = usePropertiesPanelStore()
+    expect(panel.isOpen).toBe(true)
+    expect(panel.activeTab).toBe('errors')
+    expect(offer.revealPending).toBe(false)
+  })
 })

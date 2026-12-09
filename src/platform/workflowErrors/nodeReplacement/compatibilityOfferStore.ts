@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeTypesMayStillArrive } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -9,26 +10,30 @@ import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplaceme
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import { useApp } from '@/scripts/appInstance'
 
+type OfferState = 'revealOwed' | 'settled' | 'declined'
+
 /**
  * The root graph's nodes that have a compatible replacement, unless the active
- * workflow skipped the offer, and whether the view owes an Issues panel reveal.
+ * workflow skipped the offer, and whether its load still owes an Issues reveal.
  */
 export const useCompatibilityOfferStore = defineStore(
   'compatibilityOffer',
   () => {
-    const offered = new WeakSet<ComfyWorkflow>()
-    const awaitingReveal = shallowReactive(new WeakSet<ComfyWorkflow>())
-    const declined = shallowReactive(new WeakSet<ComfyWorkflow>())
+    const states = shallowReactive(new WeakMap<ComfyWorkflow, OfferState>())
     const replacements = useNodeReplacementStore()
 
     function compatibleSwap(node: LGraphNode) {
       return replacements.getInstalledPackSwap(node, 'compatibility')
     }
 
-    const nodes = computed(() => {
+    function activeState() {
       const workflow = useWorkflowStore().activeWorkflow
+      return workflow && states.get(workflow)
+    }
+
+    const nodes = computed(() => {
       const types = replacements.compatibilityTypes
-      if (!types.size || (workflow && declined.has(workflow))) return []
+      if (!types.size || activeState() === 'declined') return []
       return (
         useApp().rootGraphOrUndefined?.nodes.filter(
           (node) => types.has(node.type) && compatibleSwap(node)
@@ -36,23 +41,23 @@ export const useCompatibilityOfferStore = defineStore(
       )
     })
 
-    const revealPending = computed(() => {
-      const workflow = useWorkflowStore().activeWorkflow
-      return !!workflow && awaitingReveal.has(workflow) && !!nodes.value.length
-    })
+    const revealPending = computed(
+      () => activeState() === 'revealOwed' && !!nodes.value.length
+    )
 
     function offer(): void {
       const workflow = useWorkflowStore().activeWorkflow
-      if (!workflow || !nodes.value.length || offered.has(workflow)) return
-      if (!isIssuesTabEnabled()) return
-      awaitingReveal.add(workflow)
+      if (!workflow || states.has(workflow)) return
+      if (!replacements.isLoaded || nodeTypesMayStillArrive()) return
+      states.set(
+        workflow,
+        nodes.value.length && isIssuesTabEnabled() ? 'revealOwed' : 'settled'
+      )
     }
 
     function markRevealed(): void {
       const workflow = useWorkflowStore().activeWorkflow
-      if (!workflow) return
-      awaitingReveal.delete(workflow)
-      offered.add(workflow)
+      if (workflow) states.set(workflow, 'settled')
     }
 
     function accept(): void {
@@ -65,7 +70,7 @@ export const useCompatibilityOfferStore = defineStore(
 
     function decline(): void {
       const workflow = useWorkflowStore().activeWorkflow
-      if (workflow) declined.add(workflow)
+      if (workflow) states.set(workflow, 'declined')
     }
 
     return { nodes, revealPending, offer, markRevealed, accept, decline }

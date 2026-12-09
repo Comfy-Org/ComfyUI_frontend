@@ -973,3 +973,22 @@ it('counts the listed nodes in the compatible replacements offer, accepts them a
     screen.queryByTestId('compatibility-offer-group')
   ).not.toBeInTheDocument()
 })
+
+it('keeps the compatible replacements section collapsed after the Issues search hides it and shows it again', async () => {
+  const pinia = getActivePinia()!
+  showCompatibleSliderInRootGraph()
+  const { user } = renderList(pinia)
+  await user.click(
+    within(screen.getByTestId('compatibility-offer-group')).getByRole(
+      'button',
+      { name: 'Collapse' }
+    )
+  )
+
+  await user.type(screen.getByRole('textbox'), 'KSampler')
+  await user.clear(screen.getByRole('textbox'))
+
+  expect(
+    isSectionExpanded(screen.getByTestId('compatibility-offer-group'))
+  ).toBe(false)
+})

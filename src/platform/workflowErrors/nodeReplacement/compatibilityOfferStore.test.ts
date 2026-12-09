@@ -6,6 +6,7 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -61,6 +62,7 @@ describe('useCompatibilityOfferStore', () => {
     settings['Comfy.VueNodes.Enabled'] = true
     settings['Comfy.RightSidePanel.ShowErrorsTab'] = true
     useNodeReplacementStore().replacements = { mxSlider: [COMPATIBLE_SLIDER] }
+    useNodeReplacementStore().isLoaded = true
     vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)
     vi.mocked(transferReplacementOwnership).mockReturnValue(true)
     beforeChange.mockClear()
@@ -122,15 +124,17 @@ describe('useCompatibilityOfferStore', () => {
   })
 
   it.for(['Comfy.VueNodes.Enabled', 'Comfy.NodeReplacement.Enabled'] as const)(
-    'withdraws the offer when %s is turned off',
+    'withdraws the offer and its owed reveal when %s is turned off',
     (setting) => {
       const offer = useCompatibilityOfferStore()
       loadedGraph()
       offer.offer()
+      expect(offer.revealPending).toBe(true)
 
       useSettingStore().settingValues[setting] = false
 
       expect(offer.nodes).toEqual([])
+      expect(offer.revealPending).toBe(false)
     }
   )
 
@@ -155,6 +159,48 @@ describe('useCompatibilityOfferStore', () => {
 
     expect(offer.nodes).toEqual(sliders)
     expect(offer.revealPending).toBe(false)
+  })
+
+  it('decides the reveal at the first offer after the load, so a later offer owes none', () => {
+    const settings = useSettingStore().settingValues
+    settings['Comfy.VueNodes.Enabled'] = false
+    const offer = useCompatibilityOfferStore()
+    const { sliders } = loadedGraph()
+    offer.offer()
+    settings['Comfy.VueNodes.Enabled'] = true
+
+    offer.offer()
+
+    expect(offer.nodes).toEqual(sliders)
+    expect(offer.revealPending).toBe(false)
+  })
+
+  it.for([
+    {
+      case: 'the replacements are still loading',
+      hold: () => {
+        useNodeReplacementStore().isLoaded = false
+      },
+      release: () => {
+        useNodeReplacementStore().isLoaded = true
+      }
+    },
+    {
+      case: 'node types may still arrive',
+      hold: () => useExtensionStore().holdNewCustomNodes(),
+      release: () => useExtensionStore().finishLateCustomNodes()
+    }
+  ])('waits to decide the reveal while $case', ({ hold, release }) => {
+    const offer = useCompatibilityOfferStore()
+    loadedGraph()
+    hold()
+    offer.offer()
+    expect(offer.revealPending).toBe(false)
+    release()
+
+    offer.offer()
+
+    expect(offer.revealPending).toBe(true)
   })
 
   it('stops counting a removed node', () => {

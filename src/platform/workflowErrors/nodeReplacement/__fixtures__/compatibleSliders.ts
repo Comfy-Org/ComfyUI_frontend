@@ -64,6 +64,7 @@ export function addCompatibleSlider(graph: LGraph) {
   settings['Comfy.NodeReplacement.Enabled'] = true
   settings['Comfy.VueNodes.Enabled'] = true
   useNodeReplacementStore().replacements = { mxSlider: [COMPATIBLE_SLIDER] }
+  useNodeReplacementStore().isLoaded = true
   const Slider = registerCompatibleSlider()
   graph.add(new Slider())
   return Slider

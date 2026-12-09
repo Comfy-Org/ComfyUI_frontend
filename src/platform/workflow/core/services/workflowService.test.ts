@@ -430,6 +430,7 @@ describe('useWorkflowService', () => {
         useNodeReplacementStore().replacements = {
           mxSlider: [COMPATIBLE_SLIDER]
         }
+        useNodeReplacementStore().isLoaded = true
         const Slider = registerCompatibleSlider()
         const slider = new Slider()
         app.rootGraph.add(slider)
