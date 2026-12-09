@@ -213,7 +213,7 @@
               <Button
                 v-if="
                   group.type === 'missing_node' &&
-                  missingNodePacks.length > 0 &&
+                  unreservedMissingNodePacks.length > 0 &&
                   shouldShowInstallButton
                 "
                 variant="secondary"
@@ -574,8 +574,13 @@ const { shouldShowManagerButtons, shouldShowInstallButton } =
   manager.useManagerState()
 const { openManager } = manager
 const { missingNodePacks } = manager.useMissingNodes()
+const unreservedMissingNodePacks = computed(() =>
+  missingNodePacks.value.filter(
+    (pack) => !pack.id || !manager.getReservedActionLabel(pack.id)
+  )
+)
 const { isInstalling: isInstallingAll, installAllPacks: installAll } =
-  manager.usePackInstall(() => missingNodePacks.value)
+  manager.usePackInstall(() => unreservedMissingNodePacks.value)
 const { replaceGroup, replaceAllGroups } = useNodeReplacement()
 const DEPRECATED_NODES_KEY = 'deprecated_nodes'
 const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()

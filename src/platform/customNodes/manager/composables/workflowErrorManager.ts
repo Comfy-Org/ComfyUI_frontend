@@ -17,6 +17,9 @@ export function createWorkflowErrorManager(): WorkflowErrorManager {
     useApplyChanges,
     useManagerState,
     isPackInstalled: managerStore.isPackInstalled,
+    getReservedActionLabel: managerStore.getReservedActionLabel,
+    cancelReservation: managerStore.cancelReservation,
+    hasReservedActions: () => managerStore.hasReservedActions,
     openManager: ({ initialTab, initialPackId }) =>
       openManager({
         initialTab:

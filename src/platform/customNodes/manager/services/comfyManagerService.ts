@@ -6,6 +6,7 @@ import { ref } from 'vue'
 import { api } from '@/scripts/api'
 import { isAbortError } from '@/utils/typeGuardUtil'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
+import type { NodePackId } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 
 type ManagerQueueStatus = components['schemas']['QueueStatus']
@@ -15,6 +16,41 @@ type UpdateAllPacksParams = components['schemas']['UpdateAllPacksParams']
 type UpdateComfyUIParams = components['schemas']['UpdateComfyUIParams']
 type ManagerTaskHistory = components['schemas']['HistoryResponse']
 type QueueTaskItem = components['schemas']['QueueTaskItem']
+
+type ReservedActionKind =
+  | 'install'
+  | 'reinstall'
+  | 'uninstall'
+  | 'update'
+  | 'fix'
+  | 'enable'
+  | 'disable'
+  | 'update-comfyui'
+  | 'switch-comfyui'
+
+/** The action a node pack has reserved for the next restart of ComfyUI. */
+export interface ReservedAction {
+  kind: ReservedActionKind
+  version: string | null
+}
+
+export type ReservedActions = Record<NodePackId, ReservedAction>
+
+interface ReservedActionResult {
+  kind: ReservedActionKind
+  status: 'success' | 'skip' | 'error'
+  msg: string
+}
+
+export interface ReservedActionsResponse {
+  reserved: ReservedActions
+  last_result: Record<NodePackId, ReservedActionResult>
+  last_applied_at: string | null
+}
+
+interface CancelReservationResponse {
+  reserved: ReservedActions
+}
 
 const GENERIC_SECURITY_ERR_MSG =
   'Forbidden: A security error has occurred. Please check the terminal logs'
@@ -35,7 +71,9 @@ enum ManagerRoute {
   REBOOT = 'manager/reboot',
   IS_LEGACY_MANAGER_UI = 'manager/is_legacy_manager_ui',
   TASK_HISTORY = 'manager/queue/history',
-  QUEUE_TASK = 'manager/queue/task'
+  QUEUE_TASK = 'manager/queue/task',
+  RESERVED = 'manager/reserved',
+  CANCEL_RESERVATION = 'manager/reserved/cancel'
 }
 
 const managerApiClient = axios.create({
@@ -344,6 +382,32 @@ export const useComfyManagerService = () => {
     )
   }
 
+  const getReservedActions = async (signal?: AbortSignal) => {
+    const errorContext = 'Fetching reserved actions'
+
+    return executeRequest<ReservedActionsResponse>(
+      () => managerApiClient.get(ManagerRoute.RESERVED, { signal }),
+      { errorContext }
+    )
+  }
+
+  const cancelReservation = async (id: string, signal?: AbortSignal) => {
+    const errorContext = `Cancelling the reserved action of ${id}`
+    const routeSpecificErrors = {
+      403: GENERIC_SECURITY_ERR_MSG
+    }
+
+    return executeRequest<CancelReservationResponse>(
+      () =>
+        managerApiClient.post(
+          ManagerRoute.CANCEL_RESERVATION,
+          { id },
+          { signal }
+        ),
+      { errorContext, routeSpecificErrors }
+    )
+  }
+
   return {
     // State
     isLoading,
@@ -364,6 +428,8 @@ export const useComfyManagerService = () => {
     disablePack,
     updatePack,
     updateAllPacks,
+    getReservedActions,
+    cancelReservation,
 
     // System operations
     updateComfyUI,

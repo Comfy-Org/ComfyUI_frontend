@@ -98,7 +98,30 @@
           </span>
         </span>
       </span>
-      <div v-if="showInstallAction" class="ml-auto shrink-0">
+      <div
+        v-if="showInstallAction && reservedActionLabel"
+        class="ml-auto flex shrink-0 flex-col items-end gap-1 text-xs"
+      >
+        <span class="whitespace-nowrap text-muted-foreground">
+          {{ reservedActionLabel }}
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          class="shrink-0 focus-visible:ring-inset"
+          :disabled="isCancelling"
+          :aria-label="
+            t('manager.reserved.cancelFor', {
+              name: packDisplayName,
+              action: reservedActionLabel
+            })
+          "
+          @click="handleCancelReservation"
+        >
+          {{ t('g.cancel') }}
+        </Button>
+      </div>
+      <div v-else-if="showInstallAction" class="ml-auto shrink-0">
         <Button
           variant="secondary"
           size="sm"
@@ -319,6 +342,23 @@ const packDisplayName = computed(() => {
 const isPackInstalled = computed(
   () => group.packId !== null && manager.isPackInstalled(group.packId)
 )
+
+const reservedActionLabel = computed(() =>
+  group.packId === null
+    ? undefined
+    : manager.getReservedActionLabel(group.packId)
+)
+const isCancelling = ref(false)
+
+async function handleCancelReservation() {
+  if (!group.packId) return
+  isCancelling.value = true
+  try {
+    await manager.cancelReservation(group.packId)
+  } finally {
+    isCancelling.value = false
+  }
+}
 
 const showInstallAction = computed(
   () =>

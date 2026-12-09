@@ -15,6 +15,7 @@
             :class="{ 'more-item': menuItem.key === 'more' }"
             :data-testid="`help-menu-item-${menuItem.key}`"
             role="menuitem"
+            :aria-label="menuItem.cancelLabel"
             @click="menuItem.action"
             @mouseenter="onMenuItemHover(menuItem.key, $event)"
             @mouseleave="onMenuItemLeave(menuItem.key)"
@@ -31,6 +32,7 @@
               <div v-if="menuItem.showRedDot" class="menu-red-dot" />
             </div>
             <span class="menu-label">{{ menuItem.label }}</span>
+            <span class="text-muted-foreground">{{ menuItem.hint }}</span>
             <i
               v-if="trailingIcon(menuItem)"
               :class="cn('ml-auto', trailingIcon(menuItem))"
@@ -158,6 +160,7 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { until } from '@vueuse/core'
 import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { injectConfigProviderContext } from 'reka-ui'
@@ -172,6 +175,7 @@ import {
 } from 'vue'
 import type { CSSProperties, Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { v4 as uuidv4 } from 'uuid'
 
 import PuzzleIcon from '@comfyorg/design-system/icon/PuzzleIcon'
 import { useExternalLink } from '@/composables/useExternalLink'
@@ -187,9 +191,14 @@ import { electronAPI } from '@/utils/envUtil'
 import { formatVersionAnchor } from '@/utils/formatUtil'
 import { useConflictAcknowledgment } from '@/platform/customNodes/manager/composables/useConflictAcknowledgment'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
+import { useApplyChanges } from '@/platform/customNodes/manager/composables/useApplyChanges'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
-import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import {
+  COMFYUI_RESERVED_KEY,
+  ManagerTab
+} from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -205,6 +214,8 @@ interface MenuItem {
   items?: MenuItem[]
   showRedDot?: boolean
   showExternalIcon?: boolean
+  hint?: string
+  cancelLabel?: string
 }
 
 // Constants
@@ -266,6 +277,8 @@ const isDevMode = computed(() => settingStore.get('Comfy.DevMode'))
 const { shouldShowRedDot: shouldShowManagerRedDot } =
   useConflictAcknowledgment()
 const { isNewManagerUI } = useManagerState()
+const comfyManagerStore = useComfyManagerStore()
+const { applyChanges } = useApplyChanges()
 
 const moreItems = computed<MenuItem[]>(() => {
   const allMoreItems: MenuItem[] = [
@@ -430,7 +443,6 @@ const menuItems = computed<MenuItem[]>(() => {
     }
   ]
 
-  // System status page - only in cloud distributions
   if (isCloud) {
     items.push({
       key: 'status',
@@ -446,7 +458,6 @@ const menuItems = computed<MenuItem[]>(() => {
     })
   }
 
-  // Extension manager - only in non-cloud distributions
   if (!isCloud) {
     items.push({
       key: 'manager',
@@ -464,15 +475,25 @@ const menuItems = computed<MenuItem[]>(() => {
       }
     })
   }
-  // Update ComfyUI - only for non-desktop, non-cloud with new manager UI
   if (!isDesktop && !isCloud && isNewManagerUI.value) {
+    const reservedLabel =
+      comfyManagerStore.getReservedActionLabel(COMFYUI_RESERVED_KEY)
     items.push({
       key: 'update-comfyui',
       type: 'item',
       icon: 'icon-[lucide--download]',
-      label: t('helpCenter.updateComfyUI'),
+      label: reservedLabel ?? t('helpCenter.updateComfyUI'),
+      hint: reservedLabel && t('g.cancel'),
+      cancelLabel:
+        reservedLabel &&
+        t('manager.reserved.cancelFor', {
+          name: 'ComfyUI',
+          action: reservedLabel
+        }),
       action: () => {
-        onUpdateComfyUI()
+        if (reservedLabel)
+          void comfyManagerStore.cancelReservation(COMFYUI_RESERVED_KEY)
+        else onUpdateComfyUI()
         emit('close')
       }
     })
@@ -484,7 +505,7 @@ const menuItems = computed<MenuItem[]>(() => {
     icon: '',
     label: t('helpCenter.more'),
     visible: hasVisibleMoreItems.value,
-    action: () => {}, // No action for more item
+    action: () => {},
     items: moreItems.value
   })
 
@@ -660,13 +681,27 @@ const onUpdateComfyUI = async (): Promise<void> => {
   })
 
   try {
-    const result = await updateComfyUI({ is_stable: true })
+    const taskId = uuidv4()
+    const result = await updateComfyUI({ is_stable: true }, taskId)
     if (result !== null) await startQueue()
 
     if (result === null || error.value) {
       toast.error(t('g.error'), {
         description: error.value || t('helpCenter.updateComfyUIFailed')
       })
+      return
+    }
+
+    if (comfyManagerStore.supportsReservedActions) {
+      const task = await until(
+        () => comfyManagerStore.taskHistory[taskId]
+      ).toBeTruthy()
+      if (task.status?.status_str !== 'success') return
+      toast.success(t('helpCenter.updateComfyUIReserved'), {
+        description: t('helpCenter.updateComfyUIReservedDetail'),
+        duration: 3000
+      })
+      await applyChanges()
       return
     }
 

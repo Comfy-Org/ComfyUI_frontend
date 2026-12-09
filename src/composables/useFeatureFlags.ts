@@ -141,6 +141,12 @@ export function useFeatureFlags() {
     get supportsManagerV4() {
       return api.getServerFeature(ServerFeatureFlag.MANAGER_SUPPORTS_V4)
     },
+    get supportsManagerReservedActions() {
+      return api.getServerFeature(
+        ServerFeatureFlag.MANAGER_SUPPORTS_RESERVED_ACTIONS,
+        false
+      )
+    },
     get modelUploadButtonEnabled() {
       return resolveFlag(
         ServerFeatureFlag.MODEL_UPLOAD_BUTTON_ENABLED,

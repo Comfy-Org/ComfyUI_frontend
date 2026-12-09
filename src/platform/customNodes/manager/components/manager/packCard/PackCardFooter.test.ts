@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -148,4 +149,39 @@ describe('PackCardFooter', () => {
       expect(enableToggle.hasAttribute('has-conflict')).toBe(false)
     })
   })
+
+  it.for([
+    { name: 'an install', installed: false, label: 'Install reserved' },
+    { name: 'a disable', installed: true, label: 'Disable reserved' }
+  ])(
+    'shows a reserved $name with Cancel in place of the action',
+    async ({ installed, label }) => {
+      const manager = useComfyManagerStore()
+      vi.mocked(manager.isPackInstalled).mockReturnValue(installed)
+      vi.mocked(manager.getReservedAction).mockReturnValue({
+        kind: installed ? 'disable' : 'install',
+        version: null
+      })
+      vi.mocked(manager.getReservedActionLabel).mockReturnValue(label)
+      vi.mocked(manager.cancelReservation).mockResolvedValue()
+      mockCheckNodeCompatibility.mockReturnValue({
+        hasConflict: false,
+        conflicts: []
+      })
+      renderComponent()
+
+      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(screen.queryByText('1,000')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('pack-install-button')
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('pack-enable-toggle')).not.toBeInTheDocument()
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: `Cancel reservation for Test Pack: ${label}`
+        })
+      )
+      expect(manager.cancelReservation).toHaveBeenCalledWith('test-pack')
+    }
+  )
 })

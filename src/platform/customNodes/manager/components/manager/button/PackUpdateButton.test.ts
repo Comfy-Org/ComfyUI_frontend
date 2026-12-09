@@ -158,3 +158,13 @@ it('skips switching when the selected version is already installed', async () =>
   })
   expect(manager.installPack.call).not.toHaveBeenCalled()
 })
+
+it('leaves a reserved pack out of Update', () => {
+  vi.mocked(useComfyManagerStore().getReservedAction).mockReturnValue({
+    kind: 'uninstall',
+    version: null
+  })
+  renderButton()
+
+  expect(screen.getByRole('button', { name: 'Update' })).toBeDisabled()
+})

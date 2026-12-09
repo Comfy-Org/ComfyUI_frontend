@@ -14,6 +14,7 @@ import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import { useApplyChanges } from '@/platform/customNodes/manager/composables/useApplyChanges'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import type { TaskLog } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 const { t } = useI18n()
 const comfyManagerStore = useComfyManagerStore()
@@ -37,14 +38,27 @@ const tabs = computed(() => [
   }
 ])
 
-const visible = computed(() => comfyManagerStore.taskLogs.length > 0)
+const isReservationsToastDismissed = ref(false)
+const visible = computed(
+  () =>
+    comfyManagerStore.taskLogs.length > 0 ||
+    (comfyManagerStore.hasReservedActions &&
+      !isReservationsToastDismissed.value)
+)
 
 const isInProgress = computed(
   () => comfyManagerStore.isProcessingTasks || isRestarting.value
 )
-const hasSuccessfulTasks = computed(
-  () => comfyManagerStore.succeededTasksIds.length > 0
+const hasChangesToApply = computed(() =>
+  comfyManagerStore.supportsReservedActions
+    ? comfyManagerStore.hasReservedActions
+    : comfyManagerStore.succeededTasksIds.length > 0
 )
+function completedTaskLabel(log: TaskLog) {
+  return comfyManagerStore.getReservedAction(log.packId)
+    ? t('manager.reserved.forRestart')
+    : t('g.completedWithCheckmark')
+}
 
 const completedTasksCount = computed(() => {
   return (
@@ -68,7 +82,9 @@ const currentTaskName = computed(() => {
     return t('manager.restartingBackend')
   }
   if (isRestartCompleted.value) {
-    return t('manager.extensionsSuccessfullyInstalled')
+    return comfyManagerStore.supportsReservedActions
+      ? t('manager.reserved.restarted')
+      : t('manager.extensionsSuccessfullyInstalled')
   }
   if (!comfyManagerStore.taskLogs.length)
     return t('manager.installingDependencies')
@@ -82,7 +98,7 @@ const announcement = computed(() => {
   if (isRestarting.value || isRestartCompleted.value)
     return currentTaskName.value
   if (isInProgress.value) return t('manager.installingDependencies')
-  if (hasSuccessfulTasks.value) return t('manager.restartToApplyChanges')
+  if (hasChangesToApply.value) return t('manager.restartToApplyChanges')
   if (comfyManagerStore.failedTasksIds.length) return t('g.failed')
   return t('g.completed')
 })
@@ -151,6 +167,7 @@ whenever(
 whenever(() => !isExpanded.value, resetUserScrolling)
 
 function closeToast() {
+  isReservationsToastDismissed.value = true
   comfyManagerStore.resetTaskState()
   isRestartCompleted.value = false
   isExpanded.value = false
@@ -228,7 +245,7 @@ onBeforeUnmount(() => {
                         ? t('g.failed')
                         : comfyManagerStore.isTaskInProgress(log.taskId)
                           ? t('g.inProgress')
-                          : t('g.completedWithCheckmark')
+                          : completedTaskLabel(log)
                     }}
                   </span>
                 </span>
@@ -288,7 +305,7 @@ onBeforeUnmount(() => {
               <span class="mr-2">🎉</span>
               <span>{{ currentTaskName }}</span>
             </template>
-            <template v-else-if="hasSuccessfulTasks">
+            <template v-else-if="hasChangesToApply">
               <span class="mr-2">✅</span>
               <span>{{ t('manager.restartToApplyChanges') }}</span>
             </template>
@@ -317,7 +334,7 @@ onBeforeUnmount(() => {
               {{ t('manager.retryQueueStart') }}
             </Button>
             <Button
-              v-if="!isInProgress && !isRestartCompleted && hasSuccessfulTasks"
+              v-if="!isInProgress && !isRestartCompleted && hasChangesToApply"
               variant="secondary"
               class="mr-4 rounded-full border-2 border-foreground px-3"
               @click="handleRestart"

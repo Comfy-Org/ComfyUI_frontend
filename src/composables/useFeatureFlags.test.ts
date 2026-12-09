@@ -125,6 +125,25 @@ describe('useFeatureFlags', () => {
       )
     })
 
+    it.for([
+      { served: true, expected: true },
+      { served: undefined, expected: false }
+    ])(
+      'reads supportsManagerReservedActions as $expected when the server sends $served',
+      ({ served, expected }) => {
+        vi.mocked(api.getServerFeature).mockImplementation(
+          (path, defaultValue) =>
+            path === ServerFeatureFlag.MANAGER_SUPPORTS_RESERVED_ACTIONS &&
+            served !== undefined
+              ? served
+              : defaultValue
+        )
+
+        const { flags } = useFeatureFlags()
+        expect(flags.supportsManagerReservedActions).toBe(expected)
+      }
+    )
+
     it('should return undefined when features are not available and no default provided', () => {
       vi.mocked(api.getServerFeature).mockImplementation(
         (_path, defaultValue) => defaultValue

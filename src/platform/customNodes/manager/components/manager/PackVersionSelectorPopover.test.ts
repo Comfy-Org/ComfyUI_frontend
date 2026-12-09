@@ -332,6 +332,42 @@ describe('PackVersionSelectorPopover', () => {
     }
   )
 
+  it('offers Cancel of the reserved version switch instead of Install', async () => {
+    mockGetPackVersions.mockResolvedValueOnce(defaultMockVersions)
+    const store = useComfyManagerStore()
+    vi.mocked(store.getReservedAction).mockReturnValue({
+      kind: 'install',
+      version: '0.9.0'
+    })
+    vi.mocked(store.getReservedActionLabel).mockReturnValue(
+      'Switch to 0.9.0 reserved'
+    )
+    vi.mocked(store.cancelReservation).mockResolvedValue()
+    const onCancel = vi.fn()
+    const { user } = renderComponent({ onCancel })
+    await waitForPromises()
+
+    expect(screen.getByText('Switch to 0.9.0 reserved')).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'Install' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Cancel' })
+    ).not.toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Cancel reservation for Test Pack: Switch to 0.9.0 reserved'
+      })
+    )
+    expect(store.cancelReservation).toHaveBeenCalledWith(mockNodePack.id)
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(mockInstallPack).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(store.cancelReservation).toHaveBeenCalledOnce()
+  })
+
   it('prevents another version install while the pack has a pending task', async () => {
     mockGetPackVersions.mockResolvedValueOnce(defaultMockVersions)
     vi.mocked(useComfyManagerStore().isPackInstalling).mockReturnValue(true)
