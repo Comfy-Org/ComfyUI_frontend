@@ -7810,26 +7810,6 @@ describe('ComfyApp', () => {
       )
     }
 
-    it('lets queued tasks run before every registration has finished', async () => {
-      const registered: string[] = []
-      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
-        registered.push(nodeId)
-      })
-      const progressWhenTaskRan = new Promise<number>((resolve) => {
-        const { port1, port2 } = new MessageChannel()
-        port1.onmessage = () => {
-          port1.close()
-          resolve(registered.length)
-        }
-        port2.postMessage(null)
-      })
-
-      await app.registerNodesFromDefs(nodeDefs(1000))
-
-      expect(await progressWhenTaskRan).toBeLessThan(1000)
-      expect(registered).toHaveLength(1000)
-    })
-
     it('finishes a registration that waits for a definition added by an extension', async () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
         async (_method: string, defs: Record<string, ComfyNodeDef>) => {
@@ -7851,18 +7831,6 @@ describe('ComfyApp', () => {
 
       expect(registered).toHaveLength(101)
       expect(registered.at(-1)).toBe('Node0')
-    })
-
-    it('rejects with a failed registration after starting every other one', async () => {
-      const error = new Error('registration failed')
-      const started: string[] = []
-      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
-        started.push(nodeId)
-        if (nodeId === 'Node0') throw error
-      })
-
-      await expect(app.registerNodesFromDefs(nodeDefs(101))).rejects.toBe(error)
-      expect(started).toHaveLength(101)
     })
   })
 

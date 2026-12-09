@@ -25,7 +25,7 @@ import {
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
 import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
-import { yieldToBrowser } from '@/utils/yieldToBrowser'
+import { launchYielding } from '@/utils/yieldToBrowser'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -384,8 +384,6 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
   setBackendNodeText(Object.values(defs))
   return _.mapValues(defs, (def) => translateNodeDef(def))
 }
-
-const REGISTRATIONS_PER_YIELD = 50
 
 export class ComfyApp implements IComfyApp {
   private readonly queueSubmission = new QueueSubmission(this)
@@ -1305,16 +1303,9 @@ export class ComfyApp implements IComfyApp {
 
   async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
     await useExtensionService().invokeExtensionsAsync('addCustomNodeDefs', defs)
-
-    const registrations: Promise<void>[] = []
-    for (const nodeId of Object.keys(defs)) {
-      const registration = this.registerNodeDef(nodeId, defs[nodeId])
-      registrations.push(registration)
-      void registration.catch(() => undefined)
-      if (registrations.length % REGISTRATIONS_PER_YIELD === 0)
-        await yieldToBrowser()
-    }
-    await Promise.all(registrations)
+    await launchYielding(Object.keys(defs), (nodeId) =>
+      this.registerNodeDef(nodeId, defs[nodeId])
+    )
   }
 
   loadTemplateData(templateData: {
