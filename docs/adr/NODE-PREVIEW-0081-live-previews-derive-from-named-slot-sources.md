@@ -1,0 +1,234 @@
+# ADR-NODE-PREVIEW-0081: Live previews derive from named slot sources
+
+Date: 2026-12-09
+
+## Status
+
+Proposed
+
+## Context
+
+Several nodes show a preview that depends on another node's data: image crop,
+painter, bounding boxes, image compare, video, GLSL shader, camera angle, and
+the curve and range widgets. Each one finds that data by walking links
+upstream on its own:
+
+- `resolveInputSourceNode` follows subgraph boundaries for a given host but
+  ignores bypassed and virtual nodes.
+- `useVideoSourceResolver` repeats the same loop.
+- The GLSL preview crosses a boundary through the first root-level SubgraphNode
+  whose definition matches. Nested or multiply instanced subgraphs resolve to
+  the wrong host.
+- `useGLSLUniforms` indexes the upstream node's widgets by the link's output
+  slot, which conflates output slots with widgets.
+- `useCameraAngle` follows one link without boundary handling and deep-watches
+  the whole output store.
+- `useUpstreamValue` follows one link and guesses the value from the only
+  widget of a matching type.
+
+Only `ExecutableNodeDTO.resolveInput` and `resolveOutput` implement the full
+rules: bypass by type match, virtual node forwarding, and subgraph flattening.
+They are built at queue time, mutate a `visited` set, and throw on cycles, so
+reactive previews cannot use them.
+
+Every walker also stops at the first node that has an executed output. A
+chain such as Load Image → Image Crop → Hue Adjust → Bounding Boxes shows a
+stale or empty background until the user runs the graph, because nothing can
+say what an intermediate node would produce.
+
+Which output feeds an input depends on the host: ADR-SUBGRAPH-IO-0057 already
+treats pseudo-node values as a query by host, and two hosts of one definition
+can be wired to different sources.
+
+## Decision
+
+Live previews come from two memoized queries over the existing stores. Node
+types declare how their outputs' previews derive from their inputs and
+widgets. Consumers read the queries and never walk links themselves.
+
+### Slots are named and qualified by their hosts
+
+```ts
+interface InstanceSlot {
+  readonly node: LGraphNode
+  readonly hosts: readonly SubgraphNode[]
+  readonly name: string
+}
+```
+
+A slot is addressed by name, the way ADR-CRDT-INPUTS-0030 resolves document
+inputs onto live nodes: dynamic inputs reorder and insert slots, so an index
+names a different slot after growth while a name does not. The index is looked
+up from the name at the moment a link is read.
+
+`hosts` lists the SubgraphNodes the node was entered through, outermost
+first: the path execution encodes as a `NodeExecutionId`. A chain that stops
+short of the root means the outer hosts are unknown, and resolution stops at
+that boundary instead of guessing a host.
+
+The slot holds live node references while nodes are still classes. Once
+subgraph structure and virtual-node behavior live in stores, it becomes plain
+data keyed by `NodeExecutionId` and slot name.
+
+### `sourceOf` resolves an input slot to the output slot that feeds it
+
+```ts
+function sourceOf(input: InstanceSlot): InstanceSlot | undefined
+```
+
+`sourceOf` reads the input's link from the `linkStore` target index and
+applies one rule:
+
+| The link's origin is              | The result is                                                         |
+| --------------------------------- | --------------------------------------------------------------------- |
+| An ordinary node's output         | That output slot                                                      |
+| The subgraph input pseudo-node    | `sourceOf` the host's matching input                                  |
+| A SubgraphNode's output           | The origin of the link into the definition's output pseudo-node       |
+| A bypassed node                   | `sourceOf` that node's first input whose type matches                 |
+| A virtual node, such as a Reroute | Its `resolveVirtualOutput` target, else `sourceOf` its matching input |
+
+These are the execution rules from `ExecutableNodeDTO`; the bypass slot choice
+is one function both call. A muted node, a missing link, an unresolved host,
+and a virtual node with nothing connected resolve to `undefined`. A
+`resolveVirtualOutput` target resolves only when it lies in a graph on the
+host chain, under that prefix of the chain. Descending into a subgraph whose
+definition is already on the host chain resolves to `undefined`, so a
+definition that contains an instance of itself terminates.
+
+### Each input slot is resolved once and cached
+
+`sourceOf` keeps one `computed` per input slot, keyed by the slot's node,
+its host path, and its name. Each rule either answers directly or defers to
+`sourceOf` of another input slot, so a chain is a series of cached `computed`s
+and resolving a downstream input reuses every upstream answer. Repeated reads
+are O(1). Vue tracks the link store entries, slot arrays, and node modes each
+step read, so rewiring a link or bypassing a node recomputes only the slots
+whose chain passed through it.
+
+An input slot reached again while it is being resolved is a cycle and resolves
+to `undefined`. That result also depends on the link store's revision, so the
+next link change resolves it again.
+
+### Node types register preview functions by output name
+
+```ts
+type PreviewFunction = (context: {
+  input(name: string): PreviewValue | undefined
+  widget(name: string): unknown
+}) => PreviewValue | undefined
+
+const previewFunctions = new Map([
+  ['ImageInvert', { IMAGE: imageFilter('invert', []) }],
+  ['ImageBlur', { IMAGE: imageFilter('blur', ['blur_radius', 'sigma']) }]
+])
+```
+
+The registry maps a node type to preview functions keyed by output name. A
+preview function is pure: it reads its inputs' previews by input name and its
+widget values by widget name. It cannot read the graph, a store, or another
+node. Core registers core node types; an extension registration API follows
+once the vocabulary settles.
+
+### Preview values are recipes, not pixels
+
+```ts
+type PreviewValue =
+  | { kind: 'image'; urls: readonly string[] }
+  | {
+      kind: 'filter'
+      filter: string
+      source: PreviewValue
+      params: Readonly<Record<string, unknown>>
+    }
+```
+
+A recipe is plain, serializable data. Equal graph state produces an equal
+recipe, so a recipe hash can key cached renders. Until a renderer applies
+filter recipes, each consumer decides what an unapplied recipe shows: crop,
+painter, and bounding boxes show the unfiltered source, because the
+registered filters keep its geometry; image compare shows only executed
+images, because the unfiltered source would misrepresent the comparison.
+
+### `outputPreview` ties them together
+
+```ts
+outputPreview(output) =
+  executedImages(output)
+  ?? previewFunction(output)?.(inputsVia(sourceOf), widgetValues(output))
+```
+
+`outputPreview` is cached per output slot the same way. A consumer reads
+`outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, and
+image compare read through this path, and `resolveInputSourceNode` is
+deleted. Video, GLSL, camera angle, and the curve and range widgets still
+walk links themselves; each moves over with the recipe kind it needs.
+
+## Alternatives considered
+
+- **A shared procedural walker.** One function replacing the current walkers
+  removes the duplication but still cannot derive values through intermediate
+  nodes, and every read walks the whole chain again.
+- **A precomputed input-to-source index in a store.** O(1) reads with eager
+  maintenance, but it must be invalidated by subgraph structure,
+  `isVirtualNode`, and extension `resolveVirtualOutput` code that no store
+  holds. Per-slot `computed`s get the same reads and invalidate from what each
+  step actually read.
+- **Reuse `ExecutableNodeDTO` for previews.** It has the right resolution
+  rules, but it is a snapshot built per queue rather than a reactive read of
+  the stores, and it throws on cycles.
+- **Address slots by index.** Matches the link store's keys, but an index
+  names a different slot after dynamic inputs grow.
+- **Preview values as rendered images.** Direct to display, but expensive to
+  recompute, impossible to compare cheaply, and not deterministic across
+  devices.
+- **Declare preview behavior on `LGraphNode` subclasses.** Violates the
+  no-god-object rule in ADR-ECS-0008 and ties the behavior to class
+  inheritance that extensions replace.
+
+## Consequences
+
+### Positive
+
+- One cached implementation of upstream resolution, with the execution rules
+  and per-host subgraph routing.
+- Live previews through chains of nodes before the graph runs.
+- Recomputation follows the state each step read, without deep watchers on
+  the output store.
+- Preview functions are pure and testable with plain data.
+
+### Negative
+
+- Routing is per host, but values are not: executed outputs are keyed by
+  definition and node, and widget values by root graph and node. Two hosts of
+  one definition show whichever image last ran inside it.
+- A widget driven through a link, such as a promoted subgraph input, keeps its
+  value on the linked source; preview functions read the inner widget, so
+  their params can be stale.
+- `isVirtualNode`, `resolveVirtualOutput`, subgraph structure, and node lookup
+  by id are class state. A change to them alone does not recompute a cached
+  slot.
+- Output names are not guaranteed unique; a preview function on a node with
+  two outputs of one name sees the first.
+- Client-side previews of image operations can differ from backend results.
+  The backend result replaces them after execution.
+- Node types without a preview function still break live derivation at that
+  node.
+
+## Compatibility
+
+Extensions that resolve upstream nodes themselves keep working; this decision
+adds an API and removes no extension-facing one.
+
+## Open questions
+
+- Executed outputs win over derived previews, so an edit upstream of an
+  executed node does not show until the node runs again. Recording each node's
+  input recipe hash when a prompt is queued would make staleness exact.
+- Keying `nodeOutputStore` by `NodeExecutionId` would make executed previews
+  per host.
+- Widget panels resolve at most one host from navigation state, so a view
+  nested two subgraphs deep stops at the outer boundary.
+- Which renderer applies filter recipes: CSS filters, a 2D canvas, or the GLSL
+  renderer.
+- Whether bypass and passthrough rules should come from backend node
+  definitions so the frontend and backend cannot drift.
