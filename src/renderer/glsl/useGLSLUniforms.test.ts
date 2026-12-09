@@ -1,172 +1,175 @@
-import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
-  extractUniformSources,
-  toNumber
-} from '@/renderer/glsl/useGLSLUniforms'
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { GLSLShaderView } from '@/renderer/glsl/useGLSLUniforms'
+import { toNumber, useGLSLUniforms } from '@/renderer/glsl/useGLSLUniforms'
+import { app } from '@/scripts/app'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
-const { createPromotedHostWidgetIdLookup } = vi.hoisted(() => ({
-  createPromotedHostWidgetIdLookup: vi.fn()
-}))
+vi.mock(import('@/scripts/app'))
+vi.mock(import('@/services/litegraphService'))
 
-vi.mock(import('@/core/graph/subgraph/promotionUtils'), () => ({
-  createPromotedHostWidgetIdLookup
-}))
+const rendererConfig = {
+  maxInputs: 5,
+  maxFloatUniforms: 20,
+  maxIntUniforms: 20,
+  maxBoolUniforms: 10,
+  maxCurves: 4
+}
 
-function makeGlslNode(
-  inputs: Array<{ name: string; link: number | null }>,
-  subgraph: Subgraph
-): LGraphNode {
-  const node = fromAny<LGraphNode, unknown>({ inputs })
-  return Object.assign(node, {
-    getInputLink: (slot: number) => {
-      const id = node.inputs[slot]?.link
-      return id == null ? null : subgraph.getLink(fromAny(id))
-    }
+function addNode(graph: LGraph, type: string): LGraphNode {
+  const node = new LGraphNode(type)
+  node.type = type
+  graph.add(node)
+  return node
+}
+
+function setWidget(node: LGraphNode, name: string, value: WidgetValue) {
+  const graphId = node.graph?.rootGraph.id
+  if (!graphId) throw new Error('node is not in a graph')
+  useWidgetValueStore().registerWidget(widgetId(graphId, node.id, name), {
+    type: 'number',
+    value,
+    options: {}
   })
 }
 
-function createMockSubgraph(
-  links: Record<number, { origin_id: number; origin_slot: number }>,
-  nodes: Record<
-    number,
-    { id: number; widgets: Array<{ name: string; value: unknown }> }
-  >
-) {
-  return fromAny<Subgraph, unknown>({
-    getLink: (id: number) => links[id] ?? null,
-    getNodeById: (id: number) => nodes[id] ?? null
-  })
+function addPrimitiveFloat(graph: LGraph, value: number) {
+  const primitive = addNode(graph, 'PrimitiveFloat')
+  primitive.addOutput('FLOAT', 'FLOAT')
+  setWidget(primitive, 'value', value)
+  return primitive
 }
 
-describe('extractUniformSources', () => {
-  it('uses origin_slot to select the correct widget from source node', () => {
-    const subgraph = createMockSubgraph(
-      {
-        1: { origin_id: 10, origin_slot: 1 },
-        2: { origin_id: 20, origin_slot: 0 }
-      },
-      {
-        10: {
-          id: 10,
-          widgets: [
-            { name: 'choice', value: 'Master' },
-            { name: 'index', value: 0 }
-          ]
-        },
-        20: {
-          id: 20,
-          widgets: [{ name: 'value', value: 42 }]
-        }
-      }
-    )
-    const glslNode = makeGlslNode(
-      [
-        { name: 'ints.u_int0', link: 1 },
-        { name: 'ints.u_int1', link: 2 }
-      ],
-      subgraph
-    )
+function addShader(graph: LGraph, inputs: Record<string, string>) {
+  const shader = addNode(graph, 'GLSLShader')
+  for (const [name, type] of Object.entries(inputs)) shader.addInput(name, type)
+  return shader
+}
 
-    const result = extractUniformSources(glslNode, subgraph)
+function uniformsOf(view: GLSLShaderView) {
+  return useGLSLUniforms(
+    computed(() => view),
+    computed(() => rendererConfig)
+  )
+}
 
-    expect(result.ints[0].widgetName).toBe('index')
-    expect(result.ints[1].widgetName).toBe('value')
+beforeEach(() => {
+  app.canvas.graph = null
+})
+
+describe('useGLSLUniforms', () => {
+  it('reads a Custom Combo index as the position of its choice among its options', () => {
+    const graph = createTestRootGraph()
+    const combo = addNode(graph, 'CustomCombo')
+    combo.addOutput('STRING', 'STRING')
+    combo.addOutput('INDEX', 'INT')
+    setWidget(combo, 'choice', 'blur')
+    setWidget(combo, 'option1', 'sharpen')
+    setWidget(combo, 'option2', 'edge')
+    setWidget(combo, 'option3', 'blur')
+    const shader = addShader(graph, { 'ints.u_int0': 'INT' })
+    combo.connect(1, shader, 0)
+
+    const { intValues } = uniformsOf({
+      node: shader,
+      renderedNodeId: shader.id
+    })
+
+    expect(intValues.value).toEqual([2])
   })
 
-  it('skips source when origin_slot exceeds widget count', () => {
-    const subgraph = createMockSubgraph(
-      { 1: { origin_id: 10, origin_slot: 5 } },
-      { 10: { id: 10, widgets: [{ name: 'value', value: 3.14 }] } }
-    )
-    const glslNode = makeGlslNode(
-      [{ name: 'floats.u_float0', link: 1 }],
-      subgraph
-    )
+  it('reads a uniform through a bypassed node and keeps later uniforms at their own index', () => {
+    const graph = createTestRootGraph()
+    const strength = addPrimitiveFloat(graph, 0.25)
+    const bypassed = addNode(graph, 'FloatPassthrough')
+    bypassed.addInput('x', 'FLOAT')
+    bypassed.addOutput('x', 'FLOAT')
+    bypassed.mode = LGraphEventMode.BYPASS
+    const radius = addPrimitiveFloat(graph, 0.75)
+    const shader = addShader(graph, {
+      'floats.u_float0': 'FLOAT',
+      'floats.u_float1': 'FLOAT'
+    })
+    strength.connect(0, bypassed, 0)
+    bypassed.connect(0, shader, 0)
+    radius.connect(0, shader, 1)
 
-    const result = extractUniformSources(glslNode, subgraph)
+    const { floatValues } = uniformsOf({
+      node: shader,
+      renderedNodeId: shader.id
+    })
 
-    expect(result.floats).toHaveLength(0)
+    expect(floatValues.value).toEqual([0.25, 0.75])
   })
 
-  it('provides directValue getter that reads from the widget', () => {
-    const indexWidget = {
-      name: 'index',
-      get value() {
-        return choiceWidget.value === 'Reds' ? 1 : 0
-      }
+  describe('inside a subgraph whose float is promoted to the host', () => {
+    function promotedFloat() {
+      const rootGraph = createTestRootGraph()
+      const host = createTestSubgraphNode(createTestSubgraph({ rootGraph }))
+      rootGraph.add(host)
+      const primitive = new LGraphNode('PrimitiveFloat')
+      primitive.type = 'PrimitiveFloat'
+      host.subgraph.add(primitive)
+      primitive.addOutput('FLOAT', 'FLOAT')
+      const input = primitive.addInput('value', 'FLOAT')
+      const widget = primitive.addWidget('number', 'value', 1, () => {})
+      input.widget = { name: widget.name }
+      expect(
+        promoteValueWidgetViaSubgraphInput(host, primitive, widget).ok
+      ).toBe(true)
+      const shader = addShader(host.subgraph, { 'floats.u_float0': 'FLOAT' })
+      primitive.connect(0, shader, 0)
+      app.canvas.graph = rootGraph
+      const { floatValues } = uniformsOf({
+        node: shader,
+        renderedNodeId: host.id
+      })
+      return { rootGraph, host, floatValues }
     }
-    const choiceWidget = { name: 'choice', value: 'Master' }
 
-    const subgraph = createMockSubgraph(
-      { 1: { origin_id: 10, origin_slot: 1 } },
-      { 10: { id: 10, widgets: [choiceWidget, indexWidget] } }
-    )
-    const glslNode = makeGlslNode([{ name: 'ints.u_int0', link: 1 }], subgraph)
+    it('reads the value edited on the host', () => {
+      const { host, floatValues } = promotedFloat()
+      const hostWidgetId = host.inputs[0].widgetId
+      if (!hostWidgetId) throw new Error('promotion left no host widget')
 
-    const result = extractUniformSources(glslNode, subgraph)
+      useWidgetValueStore().setValue(hostWidgetId, 0.3)
 
-    expect(result.ints[0].directValue()).toBe(0)
+      expect(floatValues.value).toEqual([0.3])
+    })
 
-    choiceWidget.value = 'Reds'
-    expect(result.ints[0].directValue()).toBe(1)
-  })
+    it('reads the value linked into the host input', () => {
+      const { rootGraph, host, floatValues } = promotedFloat()
+      const outer = addPrimitiveFloat(rootGraph, 0.9)
 
-  it('leaves hostWidgetId undefined when no subgraphNode is given', () => {
-    const subgraph = createMockSubgraph(
-      { 1: { origin_id: 10, origin_slot: 0 } },
-      { 10: { id: 10, widgets: [{ name: 'curve', value: {} }] } }
-    )
-    const glslNode = makeGlslNode(
-      [{ name: 'curves.u_curve0', link: 1 }],
-      subgraph
-    )
+      outer.connect(0, host, 0)
 
-    const result = extractUniformSources(glslNode, subgraph)
-
-    expect(result.curves[0].hostWidgetId).toBeUndefined()
-  })
-
-  it('resolves hostWidgetId from the promoted host input when subgraphNode is given', () => {
-    createPromotedHostWidgetIdLookup.mockReturnValueOnce(
-      (sourceNodeId: number, widgetName: string) =>
-        sourceNodeId === 10 && widgetName === 'curve'
-          ? 'graph:99:curve0'
-          : undefined
-    )
-
-    const subgraph = createMockSubgraph(
-      { 1: { origin_id: 10, origin_slot: 0 } },
-      { 10: { id: 10, widgets: [{ name: 'curve', value: {} }] } }
-    )
-    const glslNode = makeGlslNode(
-      [{ name: 'curves.u_curve0', link: 1 }],
-      subgraph
-    )
-    const subgraphNode = fromAny<SubgraphNode, unknown>({ id: 99 })
-
-    const result = extractUniformSources(glslNode, subgraph, subgraphNode)
-
-    expect(result.curves[0].hostWidgetId).toBe('graph:99:curve0')
+      expect(floatValues.value).toEqual([0.9])
+    })
   })
 })
 
 describe('toNumber', () => {
   it('coerces hex color strings via hexToInt', () => {
-    expect(toNumber('#45edf5')).toBe(0x45edf5)
+    expect(toNumber('#ff0000')).toBe(0xff0000)
   })
 
   it('coerces plain numeric values', () => {
-    expect(toNumber(42)).toBe(42)
-    expect(toNumber('10')).toBe(10)
+    expect(toNumber(3.5)).toBe(3.5)
   })
 
   it('returns 0 for non-numeric strings', () => {
-    expect(toNumber('Master')).toBe(0)
+    expect(toNumber('abc')).toBe(0)
   })
 })

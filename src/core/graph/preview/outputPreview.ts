@@ -1,10 +1,7 @@
-import {
-  memoizeBySlot,
-  sourceOf,
-  widgetInputLinked
-} from '@/core/graph/preview/slotSource'
+import { memoizeBySlot, sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
+import { createPromotedHostWidgetIdLookup } from '@/core/graph/subgraph/promotionUtils'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
@@ -18,10 +15,19 @@ function widgetIdOf({ node }: InstanceSlot, name: string) {
   return graphId ? widgetId(graphId, node.id, name) : undefined
 }
 
+function promotedWidgetId({ node, hosts }: InstanceSlot, name: string) {
+  const host = hosts.at(-1)
+  return host && createPromotedHostWidgetIdLookup(host)(node.id, name)
+}
+
 function widgetValue(output: InstanceSlot, name: string): unknown {
-  if (widgetInputLinked(output.node, name)) return undefined
+  const store = useWidgetValueStore()
+  const promoted = promotedWidgetId(output, name)
   const id = widgetIdOf(output, name)
-  return id && useWidgetValueStore().getWidget(id)?.value
+  return (
+    (promoted && store.getWidget(promoted)) ||
+    (id && store.getWidget(id))
+  )?.value
 }
 
 function widgetPreview(
@@ -59,7 +65,7 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
       const source = sourceOf({ node, hosts, name })
       return source && outputPreview(source)
     },
-    widget: (name) => widgetValue(output, name),
+    widget: (name) => inputValue({ node, hosts, name }),
     widgetPreview: (name) => widgetPreview(output, name)
   })
   return derived ?? executedPreview(output)
@@ -67,3 +73,11 @@ function derive(output: InstanceSlot): PreviewValue | undefined {
 
 /** An output slot's preview: what its preview function derives from its inputs, else its executed result. */
 export const outputPreview = memoizeBySlot(derive)
+
+/** The value an input receives: its source output's value preview, else the input's own widget. */
+export function inputValue(input: InstanceSlot): unknown {
+  const source = sourceOf(input)
+  if (!source) return widgetValue(input, input.name)
+  const preview = outputPreview(source)
+  return preview?.kind === 'value' ? preview.value : undefined
+}
