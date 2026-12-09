@@ -16,6 +16,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const USER_SKILL = 'portrait-lighting'
 const BUILTIN_SKILL = 'batch-generation'
+const DRAFT_SKILL = 'unsaved-draft-skill'
 
 const USER_SKILLS: AgentSkillListResponse = {
   skills: [
@@ -35,14 +36,23 @@ const BUILTIN_SKILLS: AgentBuiltinSkillListResponse = {
   skills: [{ name: BUILTIN_SKILL, description: 'Run a batch of prompts.' }]
 }
 
-async function openAgentPanel(page: Page): Promise<AgentPanel> {
+type CatalogHealth = { user: boolean; builtin: boolean }
+
+async function openAgentPanel(
+  page: Page,
+  health: CatalogHealth = { user: true, builtin: true }
+): Promise<AgentPanel> {
   await bootAgentApp(page, true, {
     beforeNavigate: async (bootPage) => {
       await bootPage.route('**/api/agent/skills', (route) =>
-        route.fulfill(jsonRoute(USER_SKILLS))
+        health.user
+          ? route.fulfill(jsonRoute(USER_SKILLS))
+          : route.fulfill({ status: 503, json: { error: 'Skills failed' } })
       )
       await bootPage.route('**/api/agent/skills/builtin', (route) =>
-        route.fulfill(jsonRoute(BUILTIN_SKILLS))
+        health.builtin
+          ? route.fulfill(jsonRoute(BUILTIN_SKILLS))
+          : route.fulfill({ status: 503, json: { error: 'Skills failed' } })
       )
     }
   })
@@ -67,6 +77,35 @@ async function openSkillsSubmenu(
   })
   await expect(submenu).toBeVisible()
   return submenu
+}
+
+async function openSkillsPanel(
+  page: Page,
+  agentPanel: AgentPanel
+): Promise<void> {
+  const submenu = await openSkillsSubmenu(page, agentPanel)
+  await submenu
+    .getByRole('menuitem', {
+      name: enMessages.agent.manageSkills,
+      exact: true
+    })
+    .click()
+}
+
+async function openRowMenu(
+  page: Page,
+  agentPanel: AgentPanel,
+  skillName: string
+): Promise<Locator> {
+  await agentPanel.root
+    .getByRole('button', {
+      name: enMessages.agent.skillOptions.replace('{name}', skillName),
+      exact: true
+    })
+    .click()
+  const rowMenu = page.getByRole('menu')
+  await expect(rowMenu).toBeVisible()
+  return rowMenu
 }
 
 async function hoveredCursor(item: Locator): Promise<string> {
@@ -99,26 +138,68 @@ test.describe(
       expect(await hoveredCursor(builtinSkill)).toBe('pointer')
     })
 
-    test('shows the pointer cursor on Skills panel row actions', async ({
+    test('shows the pointer cursor on the composer Back and Manage skills items', async ({
       page
     }) => {
       const agentPanel = await openAgentPanel(page)
       const submenu = await openSkillsSubmenu(page, agentPanel)
-      await submenu
-        .getByRole('menuitem', {
-          name: enMessages.agent.manageSkills,
-          exact: true
-        })
-        .click()
 
-      await agentPanel.root
-        .getByRole('button', {
-          name: enMessages.agent.skillOptions.replace('{name}', USER_SKILL),
-          exact: true
-        })
-        .click()
+      const back = submenu.getByRole('menuitem', {
+        name: enMessages.g.back,
+        exact: true
+      })
+      const manage = submenu.getByRole('menuitem', {
+        name: enMessages.agent.manageSkills,
+        exact: true
+      })
+      await expect(back).toBeVisible()
+      await expect(manage).toBeVisible()
 
-      const rowMenu = page.getByRole('menu')
+      expect(await hoveredCursor(back)).toBe('pointer')
+      expect(await hoveredCursor(manage)).toBe('pointer')
+    })
+
+    test('shows the pointer cursor on Retry for failed user skills', async ({
+      page
+    }) => {
+      const agentPanel = await openAgentPanel(page, {
+        user: false,
+        builtin: true
+      })
+      const submenu = await openSkillsSubmenu(page, agentPanel)
+
+      const retry = submenu.getByRole('menuitem', {
+        name: enMessages.g.retry,
+        exact: true
+      })
+      await expect(retry).toBeVisible()
+      expect(await hoveredCursor(retry)).toBe('pointer')
+    })
+
+    test('shows the pointer cursor on Retry for failed Comfy skills', async ({
+      page
+    }) => {
+      const agentPanel = await openAgentPanel(page, {
+        user: true,
+        builtin: false
+      })
+      const submenu = await openSkillsSubmenu(page, agentPanel)
+
+      const retry = submenu.getByRole('menuitem', {
+        name: enMessages.g.retry,
+        exact: true
+      })
+      await expect(retry).toBeVisible()
+      expect(await hoveredCursor(retry)).toBe('pointer')
+    })
+
+    test('shows the pointer cursor on Skills panel row actions', async ({
+      page
+    }) => {
+      const agentPanel = await openAgentPanel(page)
+      await openSkillsPanel(page, agentPanel)
+
+      const rowMenu = await openRowMenu(page, agentPanel, USER_SKILL)
       const edit = rowMenu.getByRole('menuitem', {
         name: enMessages.g.edit,
         exact: true
@@ -131,6 +212,50 @@ test.describe(
 
       expect(await hoveredCursor(edit)).toBe('pointer')
       expect(await hoveredCursor(remove)).toBe('pointer')
+    })
+
+    test('shows the pointer cursor on the Discard draft items', async ({
+      page
+    }) => {
+      const agentPanel = await openAgentPanel(page)
+      await openSkillsPanel(page, agentPanel)
+      const back = agentPanel.root.getByRole('button', {
+        name: enMessages.agent.backToSkills,
+        exact: true
+      })
+
+      await agentPanel.root
+        .getByRole('button', { name: USER_SKILL, exact: true })
+        .click()
+      await agentPanel.root
+        .getByLabel(enMessages.agent.skillWhenToUse)
+        .fill('Light portraits with a softbox.')
+      await back.click()
+
+      const editRowMenu = await openRowMenu(page, agentPanel, USER_SKILL)
+      const discardChanges = editRowMenu.getByRole('menuitem', {
+        name: enMessages.agent.discardDraftChanges,
+        exact: true
+      })
+      await expect(discardChanges).toBeVisible()
+      expect(await hoveredCursor(discardChanges)).toBe('pointer')
+      await page.keyboard.press('Escape')
+
+      await agentPanel.root
+        .getByRole('button', { name: enMessages.agent.addSkill, exact: true })
+        .click()
+      await agentPanel.root
+        .getByLabel(enMessages.agent.skillName, { exact: true })
+        .fill(DRAFT_SKILL)
+      await back.click()
+
+      const draftRowMenu = await openRowMenu(page, agentPanel, DRAFT_SKILL)
+      const discard = draftRowMenu.getByRole('menuitem', {
+        name: enMessages.agent.discardDraft,
+        exact: true
+      })
+      await expect(discard).toBeVisible()
+      expect(await hoveredCursor(discard)).toBe('pointer')
     })
   }
 )

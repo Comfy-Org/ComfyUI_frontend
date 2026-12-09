@@ -56,7 +56,11 @@ const labelId = useId()
     >
       {{ statusMessage ?? t(BUILTIN_SKILL_CATALOG_STATUS_LABELS[status]) }}
     </div>
-    <MenuItem v-if="status === 'failed'" @select.prevent="emit('retry')">
+    <MenuItem
+      v-if="status === 'failed'"
+      class="cursor-pointer"
+      @select.prevent="emit('retry')"
+    >
       <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
       <span>{{ t('g.retry') }}</span>
     </MenuItem>
