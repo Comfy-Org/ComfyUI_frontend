@@ -44,7 +44,6 @@
       </ul>
     </div>
 
-    <!-- Model Type Selection -->
     <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-1">
         <div class="flex items-center gap-2">
@@ -56,6 +55,9 @@
             {{ $t('assetBrowser.notSureLeaveAsIs') }}
           </span>
         </div>
+        <p v-if="showAllProjectsHint" class="m-0 text-xs">
+          {{ $t('assetBrowser.modelAvailableInAllProjects') }}
+        </p>
       </div>
       <AppSingleSelect
         v-model="modelValue"
@@ -88,6 +90,7 @@ import { computed } from 'vue'
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type { UploadModelDialogContext } from '@/platform/assets/types/modelImport'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { AssetMetadata } from '@comfyorg/assets-core/schema'
 
 const { uploadContext } = defineProps<{
@@ -99,6 +102,14 @@ const { uploadContext } = defineProps<{
 const modelValue = defineModel<string | undefined>()
 
 const { modelTypes, isLoading } = useModelTypes()
+const projectsStore = useProjectsStore()
+
+const showAllProjectsHint = computed(
+  () =>
+    projectsStore.available &&
+    projectsStore.selectedProject !== undefined &&
+    !projectsStore.selectedProject.is_default
+)
 
 const isMissingModelResolution = computed(
   () => uploadContext?.kind === 'missing-model-resolution'

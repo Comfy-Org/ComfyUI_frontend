@@ -31,11 +31,13 @@
 
       <UploadModelDestination v-if="showDestination" v-model="destination" />
 
-      <div
-        v-if="state.status === 'chosen' || state.status === 'failed'"
-        class="flex flex-col gap-2"
-      >
-        <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
+      <div v-if="showTypePicker" class="flex flex-col gap-2">
+        <div class="flex flex-col gap-1">
+          <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
+          <p v-if="showAllProjectsHint" class="m-0 text-xs">
+            {{ $t('assetBrowser.modelAvailableInAllProjects') }}
+          </p>
+        </div>
         <AppSingleSelect
           v-model="modelType"
           :label="typeSelectorLabel"
@@ -65,7 +67,7 @@
       </div>
 
       <p v-if="transferEstimate" class="m-0">{{ transferEstimate }}</p>
-      <p role="status" :class="cn('m-0', !statusLine && 'sr-only')">
+      <p role="status" :class="cn('m-0', { 'sr-only': !statusLine })">
         {{ statusLine }}
       </p>
     </div>
@@ -161,6 +163,7 @@ import type {
   ModelFileUpload,
   UploadDestination
 } from '@/platform/assets/composables/useUploadModelFile'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 const {
@@ -188,6 +191,14 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 const { modelTypes, isLoading, fetchModelTypes } = useModelTypes()
+const projectsStore = useProjectsStore()
+
+const showAllProjectsHint = computed(
+  () =>
+    projectsStore.available &&
+    projectsStore.selectedProject !== undefined &&
+    !projectsStore.selectedProject.is_default
+)
 
 const typesUnavailable = computed(
   () => !isLoading.value && folders.length === 0
@@ -249,10 +260,12 @@ const statusLine = computed(() => {
   return undefined
 })
 
+const showTypePicker = computed(
+  () => state.status === 'chosen' || state.status === 'failed'
+)
+
 const showDestination = computed(
-  () =>
-    canChooseDestination &&
-    (state.status === 'chosen' || state.status === 'failed')
+  () => canChooseDestination && showTypePicker.value
 )
 
 const isWaitingOnServer = computed(
