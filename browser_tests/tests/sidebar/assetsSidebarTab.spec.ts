@@ -389,7 +389,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
       )
     })
 
-    test('@mobile-ios list, filter, group, select, and delete controls remain usable', async ({
+    test('@mobile-ios @cloud list, filter, group, select, and delete controls remain usable', async ({
       comfyPage
     }) => {
       await comfyPage.menu.assetsTab.expectTouchControlsUsable(
@@ -397,7 +397,7 @@ test.describe('FE-130 assets sidebar route mocks', () => {
       )
     })
 
-    for (const tag of ['@mobile', '@mobile-ios'] as const) {
+    for (const tag of ['@mobile', '@mobile-ios @cloud'] as const) {
       test(`${tag} selection bar keeps the Delete action fully on screen`, async ({
         comfyPage
       }) => {
