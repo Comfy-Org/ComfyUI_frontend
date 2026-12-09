@@ -32,6 +32,7 @@ import {
   resetCanvasTrackerForTest
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { useDialogStore } from '@/stores/dialogStore'
+import { isGraphEditingBlockedByFullPage } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
@@ -816,7 +817,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const keyOwnedElsewhere = () =>
       !!clipspace.maskEditorIsOpened?.() ||
       isModalOpen(dialogStore.dialogStack.length) ||
-      useDialogStore().isDialogOpen(LAYER_EDITOR_DIALOG_KEY)
+      useDialogStore().isDialogOpen(LAYER_EDITOR_DIALOG_KEY) ||
+      isGraphEditingBlockedByFullPage()
 
     function onHistoryShortcut(e: KeyboardEvent, shortcut: 'undo' | 'redo') {
       if (isEditingText(document.activeElement)) {
@@ -994,6 +996,20 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return false
     }
     if (a === b) return true
+    // A state without a nodes array (truncated or hand-edited JSON) cannot
+    // equal another state.
+    if (!Array.isArray(a.nodes) || !Array.isArray(b.nodes)) {
+      reportWorkflowStateAnomaly(
+        'ChangeTracker.graphEqual() called with a state missing its nodes',
+        'ChangeTracker.graphEqual:nodes',
+        undefined,
+        {
+          firstHasNodes: Array.isArray(a.nodes),
+          secondHasNodes: Array.isArray(b.nodes)
+        }
+      )
+      return false
+    }
 
     // Compare nodes ignoring array position and execution order
     if (

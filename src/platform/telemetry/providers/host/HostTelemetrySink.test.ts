@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ComfyDesktop2TelemetryBridge } from '@comfyorg/comfyui-desktop-bridge-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
+  AgentMessageSentMetadata,
   LocalMcpTelemetryEvent,
   RunOnCloudTelemetryEvent
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
-import { HostTelemetrySink } from './HostTelemetrySink'
+import {
+  HostTelemetrySink,
+  enrollHostProactiveGreeting,
+  trackHostProactiveGreetingMessage
+} from './HostTelemetrySink'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const state = vi.hoisted(() => ({
   capture: vi.fn()
@@ -150,6 +159,33 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards lightbox video load failures to the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'lightbox_video',
+      vhs_preview: true,
+      probe_outcome: 'probed',
+      status: 404
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.IMAGE_LOAD_FAILED,
+      {
+        source: 'lightbox_video',
+        vhs_preview: true,
+        probe_outcome: 'probed',
+        status: 404
+      }
+    )
+  })
+
+  it('keeps node preview load failures off the host bridge', () => {
+    new HostTelemetrySink().trackImageLoadFailed({
+      source: 'node_video_preview'
+    })
+
+    expect(state.capture).not.toHaveBeenCalled()
+  })
+
   it('forwards add-credit clicks with their source', () => {
     new HostTelemetrySink().trackAddApiCreditButtonClicked({
       source: 'avatar_menu'
@@ -285,6 +321,20 @@ describe('HostTelemetrySink', () => {
       properties: { stage: 'root_resolved_not_mounted' }
     },
     {
+      name: TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentReplyMediaLoadFailed({
+          media_kind: 'image',
+          url_type: 'external',
+          environment: 'desktop'
+        }),
+      properties: {
+        media_kind: 'image',
+        url_type: 'external',
+        environment: 'desktop'
+      }
+    },
+    {
       name: TelemetryEvents.AGENT_ENTRY_BUTTON_CLICKED,
       track: (sink: HostTelemetrySink) =>
         sink.trackAgentEntryButtonClicked({ resulting_state: 'opened' }),
@@ -307,7 +357,11 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-1',
           input_method: 'suggestion',
           starter_prompt_id: 'slot_2',
-          starter_prompt_click_id: 'click-1'
+          starter_prompt_click_id: 'click-1',
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }),
       properties: {
         attachment_count: 2,
@@ -318,7 +372,11 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-1',
         input_method: 'suggestion',
         starter_prompt_id: 'slot_2',
-        starter_prompt_click_id: 'click-1'
+        starter_prompt_click_id: 'click-1',
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       }
     },
     {
@@ -333,7 +391,11 @@ describe('HostTelemetrySink', () => {
           client_message_id: 'client-message-2',
           input_method: 'typed',
           starter_prompt_id: null,
-          starter_prompt_click_id: null
+          starter_prompt_click_id: null,
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
         }),
       properties: {
         attachment_count: 0,
@@ -344,7 +406,11 @@ describe('HostTelemetrySink', () => {
         client_message_id: 'client-message-2',
         input_method: 'typed',
         starter_prompt_id: null,
-        starter_prompt_click_id: null
+        starter_prompt_click_id: null,
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
       }
     },
     {
@@ -562,6 +628,34 @@ describe('HostTelemetrySink', () => {
         ask_id: 'ask-1',
         turn_id: 'turn-1',
         workflow_id: 'workflow-1'
+      }
+    },
+    {
+      name: TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN,
+      track: (sink: HostTelemetrySink) =>
+        sink.trackAgentRunCostEstimateShown({
+          ask_id: 'a1',
+          workflow_id: 'w1',
+          min_credits: 19,
+          max_credits: 19,
+          priced_count: 2,
+          per_unit_count: 0,
+          unpriced_count: 1,
+          coverage: 'partial',
+          is_lower_bound: true,
+          approximate: false
+        }),
+      properties: {
+        ask_id: 'a1',
+        workflow_id: 'w1',
+        min_credits: 19,
+        max_credits: 19,
+        priced_count: 2,
+        per_unit_count: 0,
+        unpriced_count: 1,
+        coverage: 'partial',
+        is_lower_bound: true,
+        approximate: false
       }
     },
     {
@@ -842,5 +936,270 @@ describe('HostTelemetrySink', () => {
       new HostTelemetrySink().trackNodeSearch({ query: 'k sampler' })
     ).not.toThrow()
     expect(state.capture).not.toHaveBeenCalled()
+  })
+})
+
+describe('proactive greeting host delivery', () => {
+  afterEach(() => {
+    delete window.__comfyDesktop2
+  })
+
+  it('uses acknowledged enrollment and sends flat pair attribution to Desktop', async () => {
+    const capture = vi.fn()
+    const enrollProactiveGreeting = vi.fn().mockResolvedValue(true)
+    window.__comfyDesktop2 = {
+      isRemote: () => false,
+      Telemetry: Object.assign(
+        { capture },
+        {
+          proactiveGreetingExperimentVersion: 2,
+          getProactiveGreetingAdmission: async () => 'allowed',
+          enrollProactiveGreeting,
+          onProactiveGreetingAdmissionChanged: () => () => undefined
+        }
+      )
+    }
+    const context = {
+      user_id: 'user-a',
+      workspace_id: 'workspace-a',
+      group_key: '["user-a","workspace-a"]',
+      variant: 'control' as const
+    }
+    const enrollment = {
+      ...context,
+      canvas_state: 'empty' as const,
+      copy_locale: 'zh'
+    }
+    expect(await enrollHostProactiveGreeting(enrollment)).toBe(true)
+    expect(enrollProactiveGreeting).toHaveBeenCalledExactlyOnceWith({
+      proactive_greeting_user_id: 'user-a',
+      proactive_greeting_workspace_id: 'workspace-a',
+      proactive_greeting_group_key: '["user-a","workspace-a"]',
+      proactive_greeting_variant: 'control',
+      canvas_state: 'empty',
+      copy_locale: 'zh'
+    })
+    const sent = trackHostProactiveGreetingMessage({
+      attachment_count: 0,
+      node_tag_count: 0,
+      thread_id: null,
+      workflow_id: null,
+      client_message_id: 'message-a',
+      input_method: 'typed',
+      starter_prompt_id: null,
+      starter_prompt_click_id: null,
+      skill_count: 0,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
+      proactive_greeting: context
+    })
+    expect(sent).toBe(true)
+    expect(capture.mock.calls).toEqual([
+      [
+        'app:agent_message_sent',
+        {
+          attachment_count: 0,
+          node_tag_count: 0,
+          thread_id: null,
+          workflow_id: null,
+          client_message_id: 'message-a',
+          input_method: 'typed',
+          starter_prompt_id: null,
+          starter_prompt_click_id: null,
+          skill_count: 0,
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false,
+          proactive_greeting_user_id: 'user-a',
+          proactive_greeting_workspace_id: 'workspace-a',
+          proactive_greeting_group_key: '["user-a","workspace-a"]',
+          proactive_greeting_variant: 'control'
+        }
+      ]
+    ])
+  })
+
+  it('keeps ordinary sends but strips retained experiment context on a v1 host', async () => {
+    const capture = vi.fn()
+    window.__comfyDesktop2 = {
+      isRemote: () => false,
+      Telemetry: Object.assign(
+        { capture },
+        {
+          proactiveGreetingExperimentVersion: 1,
+          canEnrollProactiveGreeting: async () => true
+        }
+      )
+    }
+    const provider = new HostTelemetrySink()
+    const context = {
+      user_id: 'user-a',
+      workspace_id: 'workspace-a',
+      group_key: '["user-a","workspace-a"]',
+      variant: 'generic' as const
+    }
+    const pendingSend: AgentMessageSentMetadata = {
+      attachment_count: 0,
+      node_tag_count: 0,
+      thread_id: null,
+      workflow_id: null,
+      client_message_id: 'message-a',
+      input_method: 'typed',
+      starter_prompt_id: null,
+      starter_prompt_click_id: null,
+      skill_count: 0,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
+      proactive_greeting: context
+    }
+    provider.trackAgentMessageSent(pendingSend)
+    expect(
+      await provider.trackProactiveGreetingEnrolled({
+        ...context,
+        canvas_state: 'empty'
+      })
+    ).toBe(false)
+    expect(capture).toHaveBeenCalledExactlyOnceWith('app:agent_message_sent', {
+      attachment_count: 0,
+      node_tag_count: 0,
+      thread_id: null,
+      workflow_id: null,
+      client_message_id: 'message-a',
+      input_method: 'typed',
+      starter_prompt_id: null,
+      starter_prompt_click_id: null,
+      skill_count: 0,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
+    })
+  })
+
+  const context = {
+    user_id: 'user-a',
+    workspace_id: 'workspace-a',
+    group_key: '["user-a","workspace-a"]',
+    variant: 'generic' as const
+  }
+
+  function installProactiveGreetingBridge(
+    capture: ComfyDesktop2TelemetryBridge['capture'],
+    enrollProactiveGreeting: () => Promise<unknown>
+  ): void {
+    window.__comfyDesktop2 = {
+      Telemetry: Object.assign(
+        { capture },
+        {
+          proactiveGreetingExperimentVersion: 2,
+          getProactiveGreetingAdmission: async () => 'allowed',
+          enrollProactiveGreeting,
+          onProactiveGreetingAdmissionChanged: () => () => undefined
+        }
+      )
+    }
+  }
+
+  it('does not warn when an aborted enrollment request later rejects', async () => {
+    let rejectEnrollment!: (error: Error) => void
+    const enroll = vi.fn(
+      () =>
+        new Promise<boolean>((_resolve, reject) => {
+          rejectEnrollment = reject
+        })
+    )
+    installProactiveGreetingBridge(vi.fn(), enroll)
+    const controller = new AbortController()
+    const enrollment = enrollHostProactiveGreeting(
+      { ...context, canvas_state: 'empty' },
+      controller.signal
+    )
+
+    controller.abort()
+    rejectEnrollment(new Error('closed panel'))
+
+    await expect(enrollment).resolves.toBe(false)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      behavior: 'denial',
+      enroll: async () => false,
+      warnings: []
+    },
+    {
+      behavior: 'malformed acknowledgment',
+      enroll: async () => 'true',
+      warnings: []
+    },
+    {
+      behavior: 'rejected IPC call',
+      enroll: async () => {
+        throw new Error('IPC unavailable for user-a, workspace-a')
+      },
+      warnings: [
+        [
+          new Error('Desktop proactive greeting bridge call failed'),
+          {
+            errorType: 'failure_in_desktop_proactive_greeting_bridge',
+            surface: 'agent',
+            level: 'warning',
+            tags: { operation: 'enroll' }
+          }
+        ]
+      ]
+    }
+  ])('rejects enrollment after $behavior', async ({ enroll, warnings }) => {
+    const capture = vi.fn()
+    installProactiveGreetingBridge(capture, enroll)
+    const enrollment = { ...context, canvas_state: 'workflow' as const }
+    const sink = new HostTelemetrySink()
+
+    expect(await sink.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
+    expect(await sink.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
+    expect(capture).not.toHaveBeenCalled()
+    expect(vi.mocked(reportError).mock.calls).toEqual(warnings)
+  })
+
+  it('warns once and keeps the attributed send on its host route when capture throws', () => {
+    const capture = vi.fn(() => {
+      throw new Error('IPC unavailable for user-a, workspace-a')
+    })
+    installProactiveGreetingBridge(capture, async () => true)
+    const message: AgentMessageSentMetadata = {
+      attachment_count: 0,
+      node_tag_count: 0,
+      thread_id: null,
+      workflow_id: null,
+      client_message_id: 'message-a',
+      input_method: 'typed',
+      starter_prompt_id: null,
+      starter_prompt_click_id: null,
+      skill_count: 0,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false,
+      proactive_greeting: context
+    }
+
+    expect(trackHostProactiveGreetingMessage(message)).toBe(true)
+    new HostTelemetrySink().trackAgentMessageSent(message)
+    expect(capture).toHaveBeenCalledTimes(2)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      new Error('Desktop proactive greeting bridge call failed'),
+      {
+        errorType: 'failure_in_desktop_proactive_greeting_bridge',
+        surface: 'agent',
+        level: 'warning',
+        tags: { operation: 'capture' }
+      }
+    )
   })
 })

@@ -28,7 +28,8 @@ describe('initBillingWebRum', () => {
           service: 'comfy-billing-web',
           env,
           version: 'commit-sha',
-          beforeSend: billingWebRumBeforeSend
+          beforeSend: billingWebRumBeforeSend,
+          sessionPersistence: ['cookie', 'local-storage', 'memory']
         })
       )
     }
