@@ -233,7 +233,7 @@ test.describe('Node search box V2 extended', { tag: '@node' }, () => {
       const { searchBoxV2 } = comfyPage
 
       await searchBoxV2.open()
-      await searchBoxV2.input.fill('Sampler')
+      await searchBoxV2.input.fill('Load')
       await expect(searchBoxV2.results.first()).toBeVisible()
       const unfilteredCount = await searchBoxV2.getOptionCount()
 
