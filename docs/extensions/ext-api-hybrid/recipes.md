@@ -14,7 +14,7 @@ Every recipe below solves a recurring frontend task from real ComfyUI custom-nod
 |  4  | [Build a Custom Interactive DOM / SVG Widget](#recipe-4-build-a-custom-interactive-dom--svg-widget)                                           | Devon        | `ctx.widgets.defineType`, `doc.edit(..., { coalesceKey })`                                                         |
 |  5  | [Add Context Menu Actions & Atomic Multi-Node Spawns](#recipe-5-add-context-menu-actions--atomic-multi-node-spawns)                           | Devon        | `defineCommand`, `ctx.menus.addAction`, `tx.addNode`, `doc.measureNodesBounds`                                     |
 |  6  | [Persist Pack-Owned Metadata & Migrate Legacy V1 Fields](#recipe-6-persist-pack-owned-metadata--migrate-legacy-v1-fields)                     | Devon        | `defineComponent`, `t.*`, `migrateLegacy`                                                                          |
-|  7  | [Show Live Execution Badges & Progress Without Dirtying](#recipe-7-show-live-execution-badges--progress-without-dirtying)                     | Taro         | `ctx.queue.onNodeExecuting` / `onNodeExecuted`, `present.setBadge`                                                 |
+|  7  | [Show Live Execution Status & Progress Without Dirtying](#recipe-7-show-live-execution-status--progress-without-dirtying)                     | Taro         | `ctx.queue.onNodeExecuting` / `onNodeExecuted`, `present.setStatus`                                                |
 |  8  | [Add Prompt Autocomplete, Asset Cards & Safe Keybindings](#recipe-8-add-prompt-autocomplete-asset-cards--safe-keybindings)                    | Taro         | `ctx.editors.registerCompletionProvider`, `ctx.assets`, `registerTextCommand`                                      |
 |  9  | [Attach a Non-Serialized Companion Preview Widget](#recipe-9-attach-a-non-serialized-companion-preview-widget)                                | Priya        | `ctx.widgets.attachToNodeTypes`, `persist: false` component                                                        |
 | 10  | [Transform Prompts Across `prepare` → `expand` → `template`](#recipe-10-transform-prompts-across-prepare--expand--template)                   | Priya        | `ctx.queue.registerPromptTransform`, `abortPrompt`, `assets.upload`                                                |
@@ -29,8 +29,8 @@ Every recipe below solves a recurring frontend task from real ComfyUI custom-nod
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { t } from '@/platform/extApi/schema'
-import { defineNodeSpec, defineSetting } from '@/platform/extApi/tokens'
+
+const { t, defineNodeSpec, defineSetting } = comfy
 
 // Optional: generate this from Python V3 io.Schema for compile-time typo checks.
 // In plain JS, you can skip defineNodeSpec and pass 'VideoExport' directly.
@@ -150,9 +150,9 @@ ctx.documents.onLocalCommit(({ doc }) => {
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import type { JsonValue, Point } from '@/platform/extApi/types'
+import type { v4 } from '@comfyorg/comfyui-frontend-types'
 
-const DEFAULT_POINTS: readonly Point[] = [
+const DEFAULT_POINTS: readonly v4.Point[] = [
   { x: 16, y: 80 },
   { x: 184, y: 72 }
 ]
@@ -171,7 +171,7 @@ ctx.widgets.defineType('SPLINE_COORDS', {
     box.style.background = binding.theme.surface
     box.style.cursor = 'crosshair'
 
-    const redraw = (val: JsonValue | undefined) => {
+    const redraw = (val: v4.JsonValue | undefined) => {
       const count = Array.isArray(val) ? val.length : 0
       box.textContent = `${count} spline point(s)`
     }
@@ -232,12 +232,11 @@ ctx.widgets.defineType('SPLINE_COORDS', {
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { defineCommand } from '@/platform/extApi/tokens'
 
-const BypassGroupCmd = defineCommand('devon:bypassGroup', {
+const BypassGroupCmd = comfy.defineCommand('devon:bypassGroup', {
   label: 'Bypass All Nodes in Group'
 })
-const SpawnPairCmd = defineCommand('devon:spawnLoaderSampler', {
+const SpawnPairCmd = comfy.defineCommand('devon:spawnLoaderSampler', {
   label: 'Quick-Spawn LoRA + KSampler'
 })
 
@@ -301,8 +300,8 @@ ctx.menus.addAction({
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { t } from '@/platform/extApi/schema'
-import { defineCommand, defineComponent } from '@/platform/extApi/tokens'
+
+const { t, defineCommand, defineComponent } = comfy
 
 const PresetMeta = defineComponent('devon:presetMeta', {
   target: 'node',
@@ -350,25 +349,20 @@ ctx.menus.addAction({
 
 ---
 
-## Recipe 7: Show Live Execution Badges & Progress Without Dirtying
+## Recipe 7: Show Live Execution Status & Progress Without Dirtying
 
 **Persona:** Taro · **When to use this:** Displaying per-node execution duration (`"142ms"`), cache hits, or frame progress while a prompt runs.
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import type { NodeId } from '@/platform/extApi/types'
+import type { v4 } from '@comfyorg/comfyui-frontend-types'
 
 const ctx = comfy.registerPack(import.meta)
-const startedAt = new Map<NodeId, number>()
+const startedAt = new Map<v4.NodeId, number>()
 
 ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {
   startedAt.set(nodeId, at)
-  // Writes to (ctx.pack.id, 'timing') in the host multi-badge tray
-  present.setBadge(nodeId, 'timing', {
-    text: '…',
-    tone: 'active',
-    slot: 'header'
-  })
+  present.setStatus(nodeId, { level: 'info', text: '…' })
 })
 
 ctx.queue.onNodeExecuted(({ nodeId, at, output }, present) => {
@@ -381,18 +375,14 @@ ctx.queue.onNodeExecuted(({ nodeId, at, output }, present) => {
         ? Math.round(at - start)
         : 0
 
-  present.setBadge(nodeId, 'timing', {
-    text: `${ms}ms`,
-    tone: 'ok',
-    slot: 'header'
-  })
+  present.setStatus(nodeId, { level: 'info', text: `${ms}ms` })
 })
 ```
 
 **Why it's shaped this way:**
 
 - Execution callbacks receive an ephemeral-only `present` writer—you cannot accidentally dirty a user's workflow when a run completes.
-- Badges live in a **pack-keyed multi-badge tray** (`(packId, badgeKey)`), so Taro's timing badge and another pack's cache badge render side by side without clobbering.
+- The status belongs to Taro's pack: it is cleared when the pack unloads, and the next status he writes for the node replaces it.
 
 ---
 
@@ -402,8 +392,8 @@ ctx.queue.onNodeExecuted(({ nodeId, at, output }, present) => {
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { t } from '@/platform/extApi/schema'
-import { defineSetting } from '@/platform/extApi/tokens'
+
+const { t, defineSetting } = comfy
 
 const AttentionDelta = defineSetting(
   'taro:attentionDelta',
@@ -486,8 +476,8 @@ ctx.editors.registerTextCommand({
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { t } from '@/platform/extApi/schema'
-import { defineComponent } from '@/platform/extApi/tokens'
+
+const { t, defineComponent } = comfy
 
 const PreviewText = defineComponent('comfy:previewText', {
   target: 'node',
@@ -546,8 +536,8 @@ ctx.widgets.attachToNodeTypes(['PreviewAny', 'SaveText'], {
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { abortPrompt } from '@/platform/extApi/promptPipeline'
 
+const { abortPrompt } = comfy
 const ctx = comfy.registerPack(import.meta)
 // Stage 1 ('prepare'): async pre-queue capture & upload; abortPrompt cancels queue cleanly
 ctx.queue.registerPromptTransform({
@@ -621,8 +611,8 @@ async function captureWebcamFrame(
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { t } from '@/platform/extApi/schema'
-import { defineNodeSpec } from '@/platform/extApi/tokens'
+
+const { t, defineNodeSpec } = comfy
 
 const ImageCompositorSpec = defineNodeSpec('ImageCompositor', {
   widgets: { compositor_state: t.string({ default: '' }) }
@@ -661,8 +651,8 @@ ctx.queue.onNodeExecuted(({ docUid, nodeId, nodeType, output }, present) => {
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
-import { t } from '@/platform/extApi/schema'
-import { defineCommand, defineStorage } from '@/platform/extApi/tokens'
+
+const { t, defineCommand, defineStorage } = comfy
 
 const SavedPresets = defineStorage(
   'presets.json',

@@ -137,6 +137,20 @@ export const workflow: ComfyWorkflowJSON = {
 }
 `
 
+const guideDirectory = resolve('docs/extensions/ext-api-hybrid')
+const guideExamples = readdirSync(guideDirectory)
+  .filter((file) => file.endsWith('.md'))
+  .flatMap((file) =>
+    [
+      ...readFileSync(join(guideDirectory, file), 'utf8').matchAll(
+        /^```ts\n([\s\S]*?)^```$/gm
+      )
+    ].map((example, index) => ({
+      name: `${file.replace(/\.md$/, '')}-${index}.ts`,
+      source: example[1]
+    }))
+  )
+
 const apiDirectory = resolve('dist/api')
 const surfaceDirectory = resolve('tools/types-consumer-check/surface')
 const updateSurface = process.argv.includes('--update-surface')
@@ -172,8 +186,13 @@ try {
   writeFileSync(consumerFile, consumer)
   writeFileSync(graphConsumerFile, graphConsumer)
   writeFileSync(nodeApiConsumerFile, nodeApiConsumer)
+  const exampleFiles = guideExamples.map(({ name, source }) => {
+    const exampleFile = join(root, name)
+    writeFileSync(exampleFile, source)
+    return exampleFile
+  })
   const program = ts.createProgram(
-    [consumerFile, graphConsumerFile, nodeApiConsumerFile],
+    [consumerFile, graphConsumerFile, nodeApiConsumerFile, ...exampleFiles],
     {
       strict: true,
       noEmit: true,

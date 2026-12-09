@@ -15,7 +15,7 @@ flowchart TD
 
   Q1 -- "No (Derived UI / Live Status)" --> Q2{"Driven by graph state\nor live queue events?"}
   Q2 -- "Graph state (hide/disable/size/slots)" --> PRES["ctx.present.forNode(Spec, ...)\n(Monotone lattice, read-only)"]
-  Q2 -- "Live run (badges/progress/previews)" --> EXEC["ctx.queue.onNodeExecuting / Executed\n-> present.setBadge / setProgress"]
+  Q2 -- "Live run (status/progress/previews)" --> EXEC["ctx.queue.onNodeExecuting / Executed\n-> present.setStatus / setProgress"]
   Q2 -- "Non-serialized preview widget" --> ATT["ctx.widgets.attachToNodeTypes\n+ persist: false component"]
 
   Q1 -- "At Queue / Prompt Time" --> Q3{"Upload media, expand text,\nor rewrite legacy virtual nodes?"}
@@ -37,7 +37,7 @@ flowchart TD
 | `for (const n of nodes) n.mode = 4`                 | Created N separate undo steps; half-applied on error                   | Single atomic `doc.edit(tx => { for (const id of ids) tx.node(id).mode('bypass') })`                  |
 | Writing arbitrary keys onto `node.properties`       | Namespace collisions between packs; non-JSON values lost silently      | `defineComponent(key, { schema: t.* , migrateLegacy })` (strict savable JSON)                         |
 | `document.execCommand('insertText')` on textareas   | Broke across browsers and conflicted when 2 packs bound the same key   | `ctx.editors.registerTextCommand(...)` (single-winner host keymap + conflict log)                     |
-| Overwriting `node.badges = [...]`                   | Clobbered badges added by every other installed pack                   | `present.setBadge(nodeId, key, ...)` (pack-keyed multi-badge tray)                                    |
+| Overwriting `node.badges = [...]`                   | Clobbered badges added by every other installed pack                   | `present.setStatus(nodeId, { level, text })` (one status per pack and node)                           |
 | Mutating `LGraph` during `graphToPrompt`            | Half-thrown exceptions corrupted the user's live workflow              | `ctx.queue.registerPromptTransform({ stage: 'prepare' \| 'expand' \| 'template' })` + `abortPrompt()` |
 | `window.addEventListener(...)` without teardown     | Memory leaks & duplicate handlers on hot-reload                        | Pass `ctx.signal` (all `ctx.*` registrations auto-dispose on abort)                                   |
 | `LiteGraph.registered_slot_in_types['IMAGE'] = ...` | Packs hijacked core wire colors and fought each other                  | `ctx.defs.setTypeColor('MY_CUSTOM_TYPE', '#...')` (single-owner, core types protected)                |

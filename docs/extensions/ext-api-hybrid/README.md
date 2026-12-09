@@ -134,7 +134,12 @@ When Devon writes a "Bypass Downstream" menu action or spawns a Loader + KSample
 In the hybrid API, mutations flow through `doc.edit((tx) => { ... })`:
 
 ```ts
-const result = doc.edit((tx) => {
+import { comfy } from '/comfy/api/v4.js'
+
+const ctx = comfy.registerPack(import.meta)
+const doc = ctx.documents.active()
+
+const result = doc?.edit((tx) => {
   const loader = tx.addNode('LoraLoader', { position: { x: 100, y: 100 } })
   const sampler = tx.addNode('KSampler', { position: { x: 380, y: 100 } })
 
@@ -186,6 +191,18 @@ If Maya mutates `widget.hidden = true` or removes widgets at runtime:
 Instead, Maya declares a **pure, read-only presentation rule** via `ctx.present.forNode`:
 
 ```ts
+import { comfy } from '/comfy/api/v4.js'
+
+const { t, defineNodeSpec } = comfy
+const VideoExportSpec = defineNodeSpec('VideoExport', {
+  widgets: {
+    format: t.enum(['mp4', 'gif', 'webp'], { default: 'mp4' }),
+    crf: t.number({ min: 0, max: 51, default: 19 }),
+    loop_count: t.number({ min: 0, max: 100, default: 0 })
+  }
+})
+
+const ctx = comfy.registerPack(import.meta)
 ctx.present.forNode(VideoExportSpec, (node) => {
   const { format } = node.widgets // inferred 'mp4' | 'gif' | 'webp'
   return {
@@ -205,7 +222,7 @@ ctx.present.forNode(VideoExportSpec, (node) => {
 
 - **Compile-time read-only:** There is no `doc.edit` handle inside `ctx.present.forNode`. Derived UI cannot dirty a workflow or create an undo step.
 - **Auto-runs on mount and change:** No forgetting to run the same logic in both `onNodeCreated` and `onConfigure`.
-- **Same discipline during execution:** When Taro listens to `ctx.queue.onNodeExecuting` and `ctx.queue.onNodeExecuted`, the second argument is an `EphemeralPresentWriter` (`present`). Taro can call `present.setBadge(...)`, `present.setProgress(...)`, `present.setPreview(...)`, or write a `persist: false` ephemeral component—all guaranteed never to dirty the workflow.
+- **Same discipline during execution:** When Taro listens to `ctx.queue.onNodeExecuting` and `ctx.queue.onNodeExecuted`, the second argument is an `EphemeralPresentWriter` (`present`). Taro can call `present.setStatus(...)`, `present.setProgress(...)`, `present.setPreview(...)`, or write a `persist: false` ephemeral component—all guaranteed never to dirty the workflow.
 - **Audited escape hatch for the rare exception:** Priya's `ImageCompositor` occasionally receives `output.compositor_state_stale === true` from Python and genuinely _must_ reset a persisted widget. Rather than opening a backdoor, `present.requestEdit(docUid, 'compositor:reset-stale-state', (tx) => ...)` logs the pack ID and reason to the host audit trail and schedules the edit asynchronously outside the execution callback.
 
 ---
@@ -237,9 +254,9 @@ flowchart TB
   subgraph R1["1. Monotone Visibility Lattice"]
     V["visible"] --> D["disabled"] --> H["hidden"]
   end
-  subgraph R2["2. Pack-Keyed Multi-Badge Tray"]
-    B1["(pack-a, 'timing') -> 142ms"]
-    B2["(pack-b, 'cache') -> HIT"]
+  subgraph R2["2. Pack-Owned Node Status"]
+    B1["(pack-a, node 41) -> 142ms"]
+    B2["(pack-b, node 41) -> cache hit"]
   end
   subgraph R3["3. Staged Prompt Pipeline"]
     P1["1. prepare (async upload)"] --> P2["2. expand (wildcards)"] --> P3["3. template (%Node.w%)"]
@@ -254,7 +271,7 @@ flowchart TB
 
 1. **Monotone Visibility Lattice (`hidden > disabled > visible`):** If Maya's `VideoExport` marks `loop_count` as `disabled` and a preset manager pack returns `visible`, `disabled` wins regardless of load order. If another pack hides `crf`, `hidden` wins. Reasons concatenate cleanly.
    - **Deterministic Rule Order (Q9):** When merging presentation rules for a node, the host always runs **owning pack's type rule → other packs' type-targeted rules → wildcard `forAllNodes` rules**.
-2. **Pack-Keyed Multi-Badge Tray:** `present.setBadge(nodeId, 'timing', ...)` writes to `(packId, 'timing')`. Taro's timing badge and another pack's cache-hit badge sit side by side in the tray without overwriting each other.
+2. **Pack-Owned Node Status:** `present.setStatus(nodeId, { level, text })` writes the status of Taro's pack for that node. Another pack's status for the same node is its own, so neither overwrites the other, and each is cleared when its pack unloads.
 3. **Staged Prompt Pipeline (`prepare` → `expand` → `template`):** Even if `saveImageTemplates` registers before `dynamicPrompts`, `expand` always runs before `template`, and async `prepare` runs before both.
 4. **Local-Only Bounded Mutators:** `onLocalCommit` ignores `undo`, `redo`, `remote`, and `load`, and caps re-entrant chains at 4 passes.
 5. **Single-Winner Host Keymap:** When Taro's pack and a competing pack both claim `Ctrl+ArrowUp` via `editors.registerTextCommand()`, the host keeps one deterministic winner and records a `KeymapConflict` diagnostic instead of running both handlers on top of each other.
@@ -276,7 +293,7 @@ When Priya runs a workflow on ComfyUI Cloud—or an API client submits a saved w
 
 ## Versioning & Host Seam (Why v2 Won't Break v1)
 
-Under the hood, host call sites talk to one version-neutral dispatcher (`useNodeApiHost()` in `src/platform/nodeApi/nodeApiHost.ts`) that fans out lifecycle and canvas notifications across published API versions oldest-first. When ComfyUI ships `v2` in the future, `v1` extensions keep running untouched without editing `v1` code or scattering version checks through the editor.
+Under the hood, host call sites talk to one version-neutral dispatcher (`useNodeApiHost()` in `src/platform/nodeApi/nodeApiHost.ts`). It records what the host tells it, joins the one runtime when a pack first imports a served module such as `/comfy/api/v4.js`, and forwards each call to that runtime from then on. Every served version is a small object built over that one runtime, so when a later version ships, packs written for `v4` keep running without editing `v4` code or scattering version checks through the editor.
 
 ---
 
