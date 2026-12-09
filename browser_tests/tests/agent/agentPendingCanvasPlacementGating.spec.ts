@@ -194,8 +194,8 @@ test.describe(
         .click()
       await expect(dialog).toHaveCount(0)
       await expect(agentPanel.userMessageBubbles).toHaveCount(0)
-      expect(postedMessages).toHaveLength(0)
       await expectPlaced(comfyPage, node)
+      expect(postedMessages).toHaveLength(0)
     })
   }
 )
