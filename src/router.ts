@@ -448,11 +448,11 @@ function installCloudAuthGuards(router: Router): void {
           )
 
           if (!surveyCompleted) {
-            return { name: 'cloud-survey' }
+            return { name: 'cloud-survey', query }
           }
         } catch (error) {
           console.error('Failed to check user status:', error)
-          return { name: 'cloud-user-check' }
+          return { name: 'cloud-user-check', query }
         }
       }
 
