@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { eagerRuntimeChunks } from './check-lazy-node-api'
+import { lazyNodeApi } from './check-lazy-node-api'
 
 const HOST = `const l=Symbol.for('comfyui.nodeApi');`
 
-describe('eagerRuntimeChunks', () => {
+describe('lazyNodeApi', () => {
   it('passes a runtime the host reaches only through a dynamic import', () => {
     const chunks = new Map([
       ['host.js', `${HOST}import{a}from"./shared.js";import("./runtime.js")`],
@@ -12,7 +12,7 @@ describe('eagerRuntimeChunks', () => {
       ['runtime.js', `defineStore("comfyApiV4")`]
     ])
 
-    expect(eagerRuntimeChunks(chunks)).toEqual([])
+    expect(lazyNodeApi(chunks)).toEqual({ ok: true })
   })
 
   it.for([
@@ -33,7 +33,11 @@ describe('eagerRuntimeChunks', () => {
         ['runtime.js', `reason:"pack_refused"`]
       ])
 
-      expect(eagerRuntimeChunks(chunks)).toEqual(['runtime.js'])
+      expect(lazyNodeApi(chunks)).toEqual({
+        ok: false,
+        reason: 'eager',
+        chunks: ['runtime.js']
+      })
     }
   )
 
@@ -44,12 +48,17 @@ describe('eagerRuntimeChunks', () => {
       ['runtime.js', `defineStore("comfyApiV4")`]
     ])
 
-    expect(eagerRuntimeChunks(chunks)).toEqual(['runtime.js'])
+    expect(lazyNodeApi(chunks)).toEqual({
+      ok: false,
+      reason: 'eager',
+      chunks: ['runtime.js']
+    })
   })
 
   it('fails a build where no chunk installs the loader', () => {
-    expect(eagerRuntimeChunks(new Map([['app.js', '']]))).toEqual([
-      'no chunk installs the node API loader'
-    ])
+    expect(lazyNodeApi(new Map([['app.js', '']]))).toEqual({
+      ok: false,
+      reason: 'no_loader'
+    })
   })
 })

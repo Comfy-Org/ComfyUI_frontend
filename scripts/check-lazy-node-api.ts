@@ -26,17 +26,27 @@ function staticallyReached(
   return reached
 }
 
-/** The chunks the node API host loads eagerly that hold part of the runtime it should load on a pack's first import. */
-export function eagerRuntimeChunks(
-  chunks: ReadonlyMap<string, string>
-): string[] {
+type LazyLoad =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'no_loader' }
+  | {
+      readonly ok: false
+      readonly reason: 'eager'
+      readonly chunks: readonly string[]
+    }
+
+/** Whether a chunk installs the node API loader, and loads none of the runtime it should load on a pack's first import. */
+export function lazyNodeApi(chunks: ReadonlyMap<string, string>): LazyLoad {
   const hosts = [...chunks].filter(([, code]) => code.includes(NODE_API_HOST))
-  if (hosts.length === 0) return ['no chunk installs the node API loader']
-  return hosts.flatMap(([host]) =>
+  if (hosts.length === 0) return { ok: false, reason: 'no_loader' }
+  const eager = hosts.flatMap(([host]) =>
     [...staticallyReached(chunks, host)].filter((chunk) =>
       RUNTIME_MARKERS.some((marker) => chunks.get(chunk)?.includes(marker))
     )
   )
+  return eager.length
+    ? { ok: false, reason: 'eager', chunks: eager }
+    : { ok: true }
 }
 
 function builtChunks(assets: string): Map<string, string> {
@@ -47,17 +57,21 @@ function builtChunks(assets: string): Map<string, string> {
   )
 }
 
+function failureText(result: Exclude<LazyLoad, { ok: true }>): string {
+  return result.reason === 'no_loader'
+    ? 'no chunk installs the node API loader'
+    : `the node API runtime loads eagerly: ${result.chunks.join(', ')}`
+}
+
 if (import.meta.main) {
   const assets = join(process.argv[2] ?? 'dist', 'assets')
-  const eager = eagerRuntimeChunks(builtChunks(assets))
-  if (eager.length) {
-    process.stderr.write(
-      `The node API runtime loads eagerly from ${assets}: ${eager.join(', ')}\n`
-    )
-    process.exitCode = 1
-  } else {
+  const result = lazyNodeApi(builtChunks(assets))
+  if (result.ok) {
     process.stdout.write(
       `The node API runtime loads only on a pack's first import: ${assets}\n`
     )
+  } else {
+    process.stderr.write(`In ${assets}, ${failureText(result)}\n`)
+    process.exitCode = 1
   }
 }
