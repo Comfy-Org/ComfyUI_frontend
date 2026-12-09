@@ -8248,9 +8248,6 @@ describe('useAgentSession (v1 composition root)', () => {
     session.start()
     await session.sendMessage('explain', undefined, tags)
     const body = vi.mocked(rest.postMessage).mock.calls[0][1]
-    // node_ids must carry the locator-qualified id, not the bare (subgraph-local)
-    // id: two nodes in different subgraphs can share the same bare `id`, so
-    // sending `tag.id` would make the outbound selection ambiguous. PM-680.
     expect(body.selection).toEqual({
       node_ids: ['5', '00000000-0000-0000-0000-000000000001:6']
     })
