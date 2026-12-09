@@ -436,18 +436,24 @@ export const useWorkflowStore = defineStore('workflow', () => {
     options: { allowProtectedPath?: string } = {}
   ): string => {
     const { directory, filename, suffix } = getPathDetails(basePath)
-    const scope = useWorkflowDraftStoreV2().getScope()
+    const draftStore = useWorkflowDraftStoreV2()
+    const scope = draftStore.getScope()
     let counter = 2
     let newPath = basePath
-    while (
-      Object.hasOwn(workflowLookup.value, newPath) ||
-      (newPath !== options.allowProtectedPath &&
-        isUnrecoveredDraftPath(scope, newPath))
-    ) {
+    let skippedProtected = false
+    for (;;) {
+      const isProtected =
+        newPath !== options.allowProtectedPath &&
+        isUnrecoveredDraftPath(scope, newPath)
+      if (isProtected) skippedProtected = true
+      const isTaken =
+        Object.hasOwn(workflowLookup.value, newPath) ||
+        isProtected ||
+        (skippedProtected && draftStore.hasDraft(newPath))
+      if (!isTaken) return newPath
       newPath = `${directory}/${filename} (${counter}).${suffix}`
       counter++
     }
-    return newPath
   }
   const saveAs = (
     existingWorkflow: ComfyWorkflow,
@@ -1052,6 +1058,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
     workflow: ComfyWorkflow,
     newPath: string
   ): Promise<WorkflowRenameResult> => {
+    const scope = useWorkflowDraftStoreV2().getScope()
+    if (
+      isUnrecoveredDraftPath(scope, newPath) &&
+      projectWorkflowDraftKey(workflow) !== newPath
+    ) {
+      return false
+    }
     for (;;) {
       const occupant = getWorkflowByPath(newPath)
       if (!occupant || toRaw(occupant) === toRaw(workflow)) break
