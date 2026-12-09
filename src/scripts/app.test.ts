@@ -163,7 +163,11 @@ const {
 } = vi.hoisted(() => ({
   mockExtensionService: {
     invokeExtensions: vi.fn(),
-    invokeExtensionsAsync: vi.fn()
+    invokeExtensionsAsync: vi.fn(),
+    invokeNodeCreated: vi.fn(),
+    withDeferredNodeCreatedSettlement: vi.fn(<T>(configure: () => T) =>
+      configure()
+    )
   },
   mockRefreshMissingModelPipeline: vi.fn(),
   mockImportA1111: vi.fn<typeof importA1111>(),
