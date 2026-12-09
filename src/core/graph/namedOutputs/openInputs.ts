@@ -10,20 +10,12 @@ import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility
 import { inputHasLink, inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { parseSlotTypes } from '@/lib/litegraph/src/strings'
 
-import { connectGetter, getOutputLabels } from './namedOutputs'
+import {
+  canHoldOutputName,
+  getOutputLabels,
+  presentAsGetter
+} from './namedOutputs'
 import type { SlotRef } from './namedOutputs'
-
-function connectsDespiteNodeErrors(connect: () => unknown): boolean {
-  try {
-    return Boolean(connect())
-  } catch (cause) {
-    reportError(cause, {
-      surface: 'graph',
-      errorType: 'failure_connecting_open_input'
-    })
-    return false
-  }
-}
 
 function isWildcard(type: ISlotType): boolean {
   return !type || parseSlotTypes(type).includes('*')
@@ -70,7 +62,44 @@ export function getOpenInputs(graph: LGraph, output: SlotRef): SlotRef[] {
   )
 }
 
-/** Connects `output` to every open input as one undo step: getters of `label` from a named output, plain links otherwise. Counts the inputs offered and the ones the nodes accepted. */
+type ConnectAttempt = { connected: boolean; failure?: { cause: unknown } }
+
+function connectCatching(connect: () => void): ConnectAttempt['failure'] {
+  try {
+    connect()
+    return undefined
+  } catch (cause) {
+    return { cause }
+  }
+}
+
+function attemptConnect(
+  graph: LGraph,
+  output: SlotRef,
+  input: SlotRef,
+  label: string | undefined
+): ConnectAttempt {
+  if (
+    label &&
+    !(canHoldOutputName(output.node) && canHoldOutputName(input.node))
+  )
+    return { connected: false }
+  const failure = connectCatching(() =>
+    output.node.connectSlots(
+      output.node.outputs[output.slot],
+      input.node,
+      input.node.inputs[input.slot],
+      undefined
+    )
+  )
+  const link = inputLink(graph, input.node.id, input.slot)
+  if (link?.origin_id !== output.node.id || link.origin_slot !== output.slot)
+    return { connected: false, failure }
+  if (label) presentAsGetter(graph, output, link.id, label)
+  return { connected: true, failure }
+}
+
+/** Connects `output` to every open input as one undo step: getters of `label` from a named output, plain links otherwise. Counts the inputs offered and the ones that ended up linked. */
 export function connectToOpenInputs(
   host: LinkMutationHost,
   graph: LGraph,
@@ -79,22 +108,18 @@ export function connectToOpenInputs(
 ): { offered: number; connected: number } {
   const targets = getOpenInputs(graph, output)
   if (!targets.length) return { offered: 0, connected: 0 }
-  const outputSlot = output.node.outputs[output.slot]
-  const connected = mutateLink(
-    host,
-    () =>
-      targets.filter((input) =>
-        connectsDespiteNodeErrors(() =>
-          label
-            ? connectGetter(graph, output, input, label)
-            : output.node.connectSlots(
-                outputSlot,
-                input.node,
-                input.node.inputs[input.slot],
-                undefined
-              )
-        )
-      ).length
+  const attempts = mutateLink(host, () =>
+    targets.map((input) => attemptConnect(graph, output, input, label))
   )
-  return { offered: targets.length, connected }
+  const failures = attempts.flatMap(({ failure }) => (failure ? [failure] : []))
+  if (failures.length)
+    reportError(failures[0].cause, {
+      surface: 'graph',
+      errorType: 'failure_connecting_open_input',
+      context: { failures: failures.length, offered: targets.length }
+    })
+  return {
+    offered: targets.length,
+    connected: attempts.filter(({ connected }) => connected).length
+  }
 }
