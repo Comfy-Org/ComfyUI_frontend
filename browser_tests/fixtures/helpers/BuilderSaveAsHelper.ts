@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 
 export class BuilderSaveAsHelper {
-  /** The save-as dialog (scoped by aria-labelledby). */
+  /** The save-as dialog (scoped by its stable dialog key). */
   public readonly dialog: Locator
   /** The post-save success dialog (scoped by aria-labelledby). */
   public readonly successDialog: Locator
@@ -20,8 +20,8 @@ export class BuilderSaveAsHelper {
   public readonly overwriteDialog: Locator
   public readonly overwriteButton: Locator
 
-  constructor(private readonly comfyPage: ComfyPage) {
-    this.dialog = this.page.locator('[aria-labelledby="builder-save"]')
+  constructor(private readonly comfyPage: ComfyPageCore) {
+    this.dialog = this.page.locator('[data-dialog-key="builder-save"]')
     this.successDialog = this.page.locator(
       '[aria-labelledby="builder-save-success"]'
     )

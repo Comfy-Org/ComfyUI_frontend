@@ -23,6 +23,7 @@
     :counted-step-idx="tour.countedStepIdx"
     :counted-steps-total="tour.countedStepsTotal"
     :waiting-for-target="tour.waitingForTarget"
+    :step-settled="tour.stepSettled"
     @advance="tour.next"
     @back="tour.back"
     @skip="tour.skip"
@@ -30,9 +31,27 @@
 </template>
 
 <script setup lang="ts">
+import { onScopeDispose } from 'vue'
+
+import {
+  defaultTourSlotDeps,
+  holdPushedSlotDuringTours
+} from '@/platform/messaging/onboardingTourSlot'
+
 import CoachmarkLanding from './CoachmarkLanding.vue'
 import TourSpotlight from './TourSpotlight.vue'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
 const tour = useOnboardingTourStore()
+
+onScopeDispose(
+  holdPushedSlotDuringTours(
+    {
+      activeTour: () => tour.activeTour,
+      stepSettled: () => tour.stepSettled,
+      lastEnding: () => tour.lastEnding
+    },
+    defaultTourSlotDeps()
+  )
+)
 </script>
