@@ -1,41 +1,29 @@
+import { useAppMode } from '@/composables/useAppMode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAppModeStore } from '@/stores/appModeStore'
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import type { Ref } from 'vue'
 
-import type { AppMode } from '@/utils/appMode'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  OnboardingTourStepStage,
+  OnboardingTourStepMetadata
+} from '@comfyorg/telemetry/types'
 
 import { clearCoachmarks } from './coachmarkRegistry'
 import { TOUR_SEEN_SETTING, registerTour } from './onboardingTours'
 import type { SpotlightStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
-const telemetry = vi.hoisted(() => ({ track: vi.fn() }))
-vi.mock<unknown>(import('@/platform/telemetry'), () => ({
-  useTelemetry: () => ({ trackOnboardingTour: telemetry.track })
-}))
+vi.mock(import('@comfyorg/telemetry'))
 
-const appModeMock = vi.hoisted(() => ({ mode: null as Ref<AppMode> | null }))
-vi.mock<unknown>(import('@/composables/useAppMode'), async () => {
-  const { ref, computed } = await import('vue')
-  appModeMock.mode = ref<AppMode>('graph')
-  return {
-    useAppMode: () => ({
-      mode: appModeMock.mode,
-      isAppMode: computed(() => appModeMock.mode?.value === 'app'),
-      isBuilderMode: computed(() =>
-        appModeMock.mode?.value.startsWith('builder:')
-      ),
-      isSelectMode: computed(
-        () =>
-          appModeMock.mode?.value === 'builder:inputs' ||
-          appModeMock.mode?.value === 'builder:outputs'
-      ),
-      setMode: vi.fn()
-    })
-  }
-})
+const dispatcher = useTelemetry()
+assert.exists(dispatcher)
+const trackOnboardingTour = vi.mocked<
+  (stage: OnboardingTourStepStage, metadata: OnboardingTourStepMetadata) => void
+>(dispatcher.trackOnboardingTour)
 
 function step(
   name: string,
@@ -45,7 +33,7 @@ function step(
 }
 
 function stages(): string[] {
-  return telemetry.track.mock.calls.map(([stage]) => stage)
+  return trackOnboardingTour.mock.calls.map(([stage]) => stage)
 }
 
 function mountStore() {
@@ -57,7 +45,7 @@ beforeEach(() => {
   vi.mocked(useSettingStore().set).mockImplementation(
     (key: string, value: unknown) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
-      return Promise.resolve()
+      return Promise.resolve({ status: 'saved' })
     }
   )
   Object.assign(useAppModeStore(), { hasOutputs: false })
@@ -66,7 +54,6 @@ beforeEach(() => {
 describe('onboardingTourStore — runtime-resolved tours', () => {
   afterEach(() => {
     clearCoachmarks()
-    telemetry.track.mockClear()
   })
 
   it('reports no start for an entry no one registered', async () => {
@@ -101,7 +88,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
     await expect(store.startTour('firstRun')).resolves.toBe(false)
     expect(
-      telemetry.track,
+      trackOnboardingTour,
       'counted as a plain no-start, a repeat user reads as a tour that failed to open'
     ).toHaveBeenCalledWith(
       'not_started',
@@ -118,7 +105,6 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
   })
 
   it('stays startable after a resolver rejects', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     registerTour('firstRun', () =>
       Promise.reject(new Error('unreadable graph'))
     )
@@ -134,7 +120,6 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
   })
 
   it('tells a resolver that crashed apart from one with nothing to show', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
     registerTour('firstRun', () =>
       Promise.reject(new Error('unreadable graph'))
     )
@@ -143,7 +128,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     await expect(store.startTour('firstRun')).resolves.toBe(false)
 
     expect(
-      telemetry.track,
+      trackOnboardingTour,
       'sharing a reason with an empty pin set reports the tour crash rate as zero'
     ).toHaveBeenCalledWith(
       'not_started',
@@ -160,7 +145,9 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     await store.startTour('firstRun')
 
     expect(
-      telemetry.track.mock.calls.filter(([stage]) => stage === 'not_started'),
+      trackOnboardingTour.mock.calls.filter(
+        ([stage]) => stage === 'not_started'
+      ),
       'the trigger re-fires on every mode change, so the funnel would count edges not users'
     ).toHaveLength(1)
   })
@@ -190,7 +177,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
       store.activeTour,
       'a tour whose targets are no longer laid out points at nothing'
     ).toBeNull()
-    expect(telemetry.track).toHaveBeenCalledWith(
+    expect(trackOnboardingTour).toHaveBeenCalledWith(
       'skipped',
       expect.objectContaining({ skip_reason: 'trigger_lost' })
     )
@@ -311,7 +298,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     store.postpone()
 
     expect(
-      telemetry.track,
+      trackOnboardingTour,
       'a postponement counted as a plain skip reads as a user who refused the tour'
     ).toHaveBeenCalledWith(
       'skipped',
@@ -343,5 +330,25 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     store.skip()
 
     expect(signal?.aborted).toBe(true)
+  })
+
+  it('starts an automatic tour it had blocked once its own context is lost', async () => {
+    const holds = ref(true)
+    registerTour('firstRun', () => Promise.resolve([step('run')]), holds)
+    const store = mountStore()
+    await store.startTour('firstRun')
+    useWorkflowStore().provideChangeTracker(ChangeTracker)
+    useWorkflowStore().activeWorkflow = await useWorkflowStore()
+      .createTemporary('test.json')
+      .load()
+    useAppMode().setMode('app')
+    Object.assign(useAppModeStore(), { hasOutputs: true })
+    await nextTick()
+    expect(store.activeTour).toBe('firstRun')
+
+    holds.value = false
+    await nextTick()
+
+    expect(store.activeTour).toBe('appMode')
   })
 })

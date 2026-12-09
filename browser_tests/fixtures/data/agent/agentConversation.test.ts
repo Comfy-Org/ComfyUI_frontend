@@ -142,6 +142,24 @@ describe('zRecordedWsEvent', () => {
     expect(() =>
       zRecordedWsEvent.parse({ type: 'agent_done', data: {} })
     ).toThrow()
+
+    const wait = {
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 1,
+        wait_seconds: 0,
+        limit: 3
+      }
+    }
+    expect(zRecordedWsEvent.parse(wait)).toEqual(wait)
+    expect(() =>
+      zRecordedWsEvent.parse({
+        ...wait,
+        data: { ...wait.data, phase: 'hold' }
+      })
+    ).toThrow()
   })
 })
 
@@ -151,25 +169,28 @@ describe('committed recordings', () => {
     process.cwd(),
     'browser_tests/fixtures/data/agent/conversations'
   )
-  const files = readdirSync(dir).filter((file) => file.endsWith('.json'))
+  const files = readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith('.json'))
   const load = (file: string): unknown =>
     JSON.parse(readFileSync(join(dir, file), 'utf8'))
 
-  it('every recording parses against the production event union', () => {
+  it('has committed recordings', () => {
     expect(files.length).toBeGreaterThan(0)
-    for (const file of files) {
-      const raw = load(file)
-      const conversation = zAgentConversation.parse(raw)
-      expect(() => assertOpsApply(conversation), file).not.toThrow()
-      expect({ file, workflow: conversation.workflow }).toEqual({
-        file,
-        workflow: (raw as { workflow: unknown }).workflow
-      })
-      const frames = conversation.turns
-        .flatMap((turn) => turn.response)
-        .filter((entry) => entry.kind === 'event')
-      expect({ file, frames: frames.length }).not.toEqual({ file, frames: 0 })
-    }
+  })
+
+  it.for(files)('%s parses against the production event union', (file) => {
+    const raw = load(file)
+    const conversation = zAgentConversation.parse(raw)
+    expect(() => assertOpsApply(conversation)).not.toThrow()
+    expect({ file, workflow: conversation.workflow }).toEqual({
+      file,
+      workflow: (raw as { workflow: unknown }).workflow
+    })
+    const frames = conversation.turns
+      .flatMap((turn) => turn.response)
+      .filter((entry) => entry.kind === 'event')
+    expect({ file, frames: frames.length }).not.toEqual({ file, frames: 0 })
   })
 
   it('every recording has explicit visible expectations for each turn', () => {

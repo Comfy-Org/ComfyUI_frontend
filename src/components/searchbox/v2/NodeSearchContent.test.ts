@@ -1,26 +1,36 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import NodeSearchContent from '@/components/searchbox/v2/NodeSearchContent.vue'
 import {
   createMockNodeDef,
-  setViewport,
-  testI18n
+  setViewport
 } from '@/components/searchbox/v2/__test__/testUtils'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
-import { useNodeDefStore, useNodeFrequencyStore } from '@/stores/nodeDefStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+
+import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
+
+vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
+  spy: true
+})
 
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 }
 const MOBILE_VIEWPORT = { width: 360, height: 800 }
 
 describe('NodeSearchContent', () => {
   beforeEach(() => {
+    vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.useRealTimers()
     setViewport(DESKTOP_VIEWPORT)
     const settings = useSettingStore()
@@ -28,8 +38,9 @@ describe('NodeSearchContent', () => {
     settings.settingValues['Comfy.NodeLibrary.BookmarksCustomization'] = {}
   })
 
-  function renderComponent(props = {}) {
+  function renderComponent(props = {}, canAskAgent = false) {
     const user = userEvent.setup()
+    const onAskAgent = vi.fn()
     const onAddNode = vi.fn()
     const onHoverNode = vi.fn()
     const onRemoveFilter =
@@ -42,10 +53,17 @@ describe('NodeSearchContent', () => {
         onHoverNode,
         onRemoveFilter,
         onAddFilter,
+        onAskAgent,
         ...props
       },
       global: {
         plugins: [testI18n],
+        provide: {
+          [AskAgentPortKey]: {
+            canAskAgent: ref(canAskAgent),
+            askAgentAboutIssues: vi.fn()
+          }
+        },
         stubs: {
           NodeSearchListItem: {
             template:
@@ -61,7 +79,14 @@ describe('NodeSearchContent', () => {
         }
       }
     })
-    return { user, onAddNode, onHoverNode, onRemoveFilter, onAddFilter }
+    return {
+      user,
+      onAddNode,
+      onHoverNode,
+      onRemoveFilter,
+      onAddFilter,
+      onAskAgent
+    }
   }
 
   function mockBookmarks(
@@ -108,7 +133,7 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({ name: 'RareNode', display_name: 'Rare Node' })
       ])
 
-      vi.spyOn(useNodeFrequencyStore(), 'topNodeDefs', 'get').mockReturnValue([
+      vi.spyOn(useNodeDefStore(), 'topNodeDefs', 'get').mockReturnValue([
         useNodeDefStore().nodeDefsByName['FrequentNode']
       ])
 
@@ -263,7 +288,7 @@ describe('NodeSearchContent', () => {
         })
       ])
 
-      vi.spyOn(useNodeFrequencyStore(), 'topNodeDefs', 'get').mockReturnValue([
+      vi.spyOn(useNodeDefStore(), 'topNodeDefs', 'get').mockReturnValue([
         useNodeDefStore().nodeDefsByName['CoreNode'],
         useNodeDefStore().nodeDefsByName['CustomNode']
       ])
@@ -545,6 +570,101 @@ describe('NodeSearchContent', () => {
         const calls = onHoverNode.mock.calls
         expect(calls[calls.length - 1][0]).toBeNull()
       })
+    })
+  })
+
+  describe('asking the agent', () => {
+    const agentOption = () =>
+      screen.getByRole('option', { name: /Ask agent to find and install it/ })
+
+    it('offers the agent, selected, when nothing matches', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' })
+      ])
+      const { user, onAskAgent } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+
+      await waitFor(() =>
+        expect(screen.getByText('No nodes match “ipadapter”')).toBeVisible()
+      )
+      expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      await user.keyboard('{Enter}')
+      expect(onAskAgent).toHaveBeenCalledWith('ipadapter')
+    })
+
+    it('offers the agent last, not selected, after the results', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' })
+      ])
+      const { user, onAskAgent, onAddNode } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'VAE')
+
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(1)
+      )
+      const options = screen.getAllByRole('option')
+      expect(options.at(-1)).toBe(agentOption())
+      expect(agentOption()).toHaveAttribute('aria-selected', 'false')
+
+      await user.keyboard('{ArrowDown}')
+      await waitFor(() =>
+        expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      )
+      await user.keyboard('{Enter}')
+      expect(onAskAgent).toHaveBeenCalledWith('VAE')
+      expect(onAddNode).not.toHaveBeenCalled()
+    })
+
+    it('moves the selection back to the first result when the query changes', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' }),
+        createMockNodeDef({ name: 'VAEDecode', display_name: 'VAE Decode' })
+      ])
+      const { user, onAskAgent, onAddNode } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'VAE')
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(2)
+      )
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      await waitFor(() =>
+        expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      )
+
+      await user.type(screen.getByRole('combobox'), ' Enc')
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(1)
+      )
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await user.keyboard('{Enter}')
+
+      expect(onAskAgent).not.toHaveBeenCalled()
+      expect(onAddNode).toHaveBeenCalledOnce()
+    })
+
+    it('asks the agent on click', async () => {
+      const { user, onAskAgent } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+      await user.click(agentOption())
+
+      expect(onAskAgent).toHaveBeenCalledWith('ipadapter')
+    })
+
+    it('keeps the plain empty state when the agent is off', async () => {
+      const { user } = renderComponent({}, false)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+
+      await waitFor(() =>
+        expect(screen.getByTestId('no-results')).toBeVisible()
+      )
+      expect(screen.queryByRole('option', { name: /Ask agent/ })).toBeNull()
     })
   })
 
