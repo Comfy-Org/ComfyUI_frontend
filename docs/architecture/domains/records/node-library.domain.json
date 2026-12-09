@@ -133,7 +133,7 @@
       "path": "src/utils/categoryUtil.ts"
     },
     {
-      "path": "src/utils/fuseUtil.ts"
+      "path": "src/utils/rankedSearch.ts"
     },
     {
       "path": "src/utils/nodeTitleUtil.ts"
@@ -217,7 +217,10 @@
     },
     {
       "name": "Node search ranks and filters node definitions",
-      "checks": ["src/utils/fuseUtil.test.ts", "src/utils/categoryUtil.test.ts"]
+      "checks": [
+        "src/utils/rankedSearch.test.ts",
+        "src/utils/categoryUtil.test.ts"
+      ]
     },
     {
       "name": "Library items preview and drag onto the canvas as nodes, including model drags",

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import type { FuseSearchable } from '@/utils/fuseUtil'
-import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
+import type { RankedSearchable } from '@/utils/rankedSearch'
+import { OptionFilter, RankedSearch } from '@/utils/rankedSearch'
 
-interface SearchItem extends Partial<FuseSearchable> {
+interface SearchItem extends Partial<RankedSearchable> {
   name: string
 }
 
@@ -12,11 +12,11 @@ interface FilterItem {
 }
 
 const makeSearch = <T extends { name: string }>(data: T[] = []) =>
-  new FuseSearch<T>(data, { keys: ['name'], advancedScoring: true })
+  new RankedSearch<T>(data, { keys: ['name'], advancedScoring: true })
 
-describe('FuseSearch', () => {
+describe('RankedSearch', () => {
   it('assigns stable ranking tiers for exact, prefix, word, substring, and multi-part matches', () => {
-    const search = new FuseSearch<string>([], {})
+    const search = new RankedSearch<string>([], {})
 
     const cases = [
       { query: 'load image', item: 'load image', tier: 0 },
@@ -54,7 +54,7 @@ describe('FuseSearch', () => {
     expect(search.calcAuxScores('image', entry, 0)[0]).toBe(3)
   })
 
-  it('sorts advanced search results by auxiliary ranking instead of Fuse order', () => {
+  it('sorts advanced search results by auxiliary ranking instead of match order', () => {
     const exact = { name: 'Image' }
     const prefix = { name: 'Image Loader' }
     const camelCaseWord = { name: 'LoadImage' }
@@ -84,7 +84,7 @@ describe('FuseSearch', () => {
   })
 
   it('compares auxiliary scores by the first differing value and then length', () => {
-    const search = new FuseSearch<string>([], {})
+    const search = new RankedSearch<string>([], {})
 
     expect(
       [
@@ -110,11 +110,11 @@ describe('FuseSearch', () => {
   })
 })
 
-describe('FuseFilter', () => {
+describe('OptionFilter', () => {
   it('matches single values, comma-separated values, and wildcard fallbacks', () => {
     const imageItem = { options: ['IMAGE', 'LATENT'] }
     const modelItem = { options: ['MODEL'] }
-    const filter = new FuseFilter<FilterItem>([imageItem, modelItem], {
+    const filter = new OptionFilter<FilterItem>([imageItem, modelItem], {
       id: 'type',
       name: 'Type',
       invokeSequence: 't',

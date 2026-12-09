@@ -16,7 +16,7 @@ function createMockChip(
     filter: {
       id: 'input',
       matches: vi.fn(),
-      fuseSearch: {
+      optionSearch: {
         search: vi.fn((query: string) =>
           data.filter((d) => d.toLowerCase().includes(query.toLowerCase()))
         ),
