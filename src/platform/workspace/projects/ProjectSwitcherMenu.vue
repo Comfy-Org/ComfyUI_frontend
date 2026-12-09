@@ -56,7 +56,7 @@
                 type="button"
                 variant="secondary"
                 size="icon-sm"
-                class="pointer-events-none absolute inset-0 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100 touch:pointer-events-auto touch:static touch:opacity-100"
+                class="pointer-events-none absolute inset-0 opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100 touch:pointer-events-auto touch:relative touch:opacity-100 touch:before:absolute touch:before:-inset-x-3 touch:before:-inset-y-1.5 touch:before:content-['']"
                 :aria-label="$t('projects.switcher.manageProject')"
                 data-testid="project-switcher-manage"
                 @pointerdown.stop

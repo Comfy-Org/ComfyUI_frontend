@@ -328,7 +328,12 @@ test.describe(
         manageBox!.x + 1
       )
 
-      await studioManage.tap()
+      const studioManageBox = await studioManage.boundingBox()
+      expect(studioManageBox).not.toBeNull()
+      await page.touchscreen.tap(
+        studioManageBox!.x - 6,
+        studioManageBox!.y + studioManageBox!.height / 2
+      )
 
       const openedTabs = await page.evaluate(
         () =>
