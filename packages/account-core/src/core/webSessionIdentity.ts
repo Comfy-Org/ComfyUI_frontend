@@ -22,7 +22,7 @@ import {
 export interface RememberedLogin {
   /** The Comfy user id of the login this browser remembers, or null. */
   currentUserId: () => Promise<string | null>
-  /** Null when the provider has no usable login; a throw is transient. */
+  /** Null when the provider has no usable login; a throw is transient unless its code is terminal. */
   getProof: () => Promise<string | null>
   signOutLocally: () => Promise<void>
 }
@@ -74,7 +74,13 @@ export type WebSessionIdentityEvent =
       readonly result: WebSessionResult
       readonly rememberedUserId: string | null
     }
-  | { readonly type: 'proof_missing' | 'proof_errored' | 'login_errored' }
+  | {
+      readonly type:
+        | 'proof_missing'
+        | 'proof_revoked'
+        | 'proof_errored'
+        | 'login_errored'
+    }
   | { readonly type: 'retry_due' }
   /** A heartbeat answer, this tab's or one a sibling tab published. */
   | {
@@ -270,6 +276,8 @@ function transitionSignedIn(
       return replaceSession(state.session, event.session)
     case 'proof_missing':
       return leaveAccount('restore_failed')
+    case 'proof_revoked':
+      return leaveAccount('revoked', [signOutLocally])
     case 'sign_out_requested':
       return leaveAccount('signed_out', [signOutLocally])
     default:
@@ -295,6 +303,8 @@ function transitionRestoring(
       )
     case 'proof_missing':
       return settleSignedOut('restore_failed')
+    case 'proof_revoked':
+      return settleSignedOut('revoked')
     case 'proof_errored':
     case 'login_errored':
       return waitToRetry(state.failures + 1)
@@ -441,6 +451,28 @@ export interface WebSessionIdentity {
 const HEARTBEAT_KEY = '@comfyorg/account-core web-session heartbeat'
 const HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000
 const PROOF_TIMEOUT_MS = 15_000
+
+const TERMINAL_PROOF_ERROR_CODES: ReadonlySet<string> = new Set([
+  'auth/user-token-expired',
+  'auth/user-disabled',
+  'auth/invalid-user-token',
+  'auth/invalid-refresh-token'
+])
+
+function isTerminalProofError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    TERMINAL_PROOF_ERROR_CODES.has(error.code)
+  )
+}
+
+type ProofOutcome =
+  | { readonly kind: 'ok'; readonly value: string | null }
+  | { readonly kind: 'revoked' }
+  | { readonly kind: 'errored' }
 
 const zSharedResult = z.discriminatedUnion('status', [
   z.object({
@@ -662,17 +694,24 @@ function createAccountIdentity(
     ]
   }
 
-  function proofWithinTimeout(): Promise<{ value: string | null } | undefined> {
+  function proofWithinTimeout(): Promise<ProofOutcome> {
     return new Promise((resolve) => {
-      const cancel = schedule(() => resolve(undefined), PROOF_TIMEOUT_MS)
+      const cancel = schedule(
+        () => resolve({ kind: 'errored' }),
+        PROOF_TIMEOUT_MS
+      )
       login.getProof().then(
         (value) => {
           cancel()
-          resolve({ value })
+          resolve({ kind: 'ok', value })
         },
-        () => {
+        (error: unknown) => {
           cancel()
-          resolve(undefined)
+          resolve(
+            isTerminalProofError(error)
+              ? { kind: 'revoked' }
+              : { kind: 'errored' }
+          )
         }
       )
     })
@@ -685,7 +724,10 @@ function createAccountIdentity(
   ): Promise<void> {
     const proof = await proofWithinTimeout()
     if (started !== epoch) return
-    if (proof === undefined) {
+    if (proof.kind === 'revoked') {
+      return dispatch({ type: 'proof_revoked' })
+    }
+    if (proof.kind === 'errored') {
       if (!retried && state.phase === 'signed_in') {
         cancelProofRetry?.()
         cancelProofRetry = schedule(() => {

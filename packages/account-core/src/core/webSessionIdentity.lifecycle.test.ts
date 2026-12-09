@@ -761,6 +761,27 @@ describe('refresh', () => {
     expect(methods(endpoint)).not.toContain('POST')
   })
 
+  it('signs out locally without retrying when a signed-in restore hits a terminal proof error', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    tab.login.getProof.mockRejectedValueOnce(
+      Object.assign(new Error('token expired'), {
+        code: 'auth/user-token-expired'
+      })
+    )
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+
+    const state = await tab.identity.refresh()
+
+    expect(summarize(state)).toBe('signed_out:revoked')
+    expect(tab.login.signOutLocally).toHaveBeenCalledTimes(1)
+    expect(tab.scheduler.delays()).toEqual([])
+    expect(tab.changes).toEqual([
+      { reason: 'signed_out', outcome: 'revoked', epoch: 1 }
+    ])
+  })
+
   it('tries the restore once more after a stalled proof while signed in', async () => {
     const endpoint = createFakeWebSessionEndpoint({
       state: { kind: 'live', user: USER_1 },
@@ -895,6 +916,41 @@ describe('refresh', () => {
     const refreshed = await tab.identity.refresh('user-2')
 
     expect(summarize(refreshed)).toBe('signed_in:user-2')
+  })
+
+  it('ignores a terminal proof rejection that lands after the account changes', async () => {
+    const endpoint = liveEndpoint()
+    const tab = openTab({ endpoint })
+    await booted(tab.identity)
+    let rejectStaleProof: (error: unknown) => void = () => {}
+    const staleProof = new Promise<string>((_resolve, reject) => {
+      rejectStaleProof = reject
+    })
+    tab.login.getProof.mockReturnValueOnce(staleProof)
+    endpoint.state = { kind: 'dead', code: 'no_session' }
+    tab.scheduler.fire(HEARTBEAT_MS)
+    await vi.waitFor(() => expect(tab.login.getProof).toHaveBeenCalledOnce())
+    await tab.identity.signedIn(async () => 'interactive-proof')
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-2')
+
+    rejectStaleProof(
+      Object.assign(new Error('invalid refresh token'), {
+        code: 'auth/invalid-refresh-token'
+      })
+    )
+    await settle()
+
+    expect(summarize(tab.identity.getState())).toBe('signed_in:user-2')
+    expect(tab.login.signOutLocally).not.toHaveBeenCalled()
+    expect(tab.changes).toEqual([
+      {
+        reason: 'user_changed',
+        session: expect.objectContaining({
+          user: expect.objectContaining({ id: 'user-2' })
+        }),
+        epoch: 1
+      }
+    ])
   })
 
   it.for<{ name: string; initial: FakeWebSessionState; expected?: string }>([
@@ -1035,7 +1091,8 @@ describe('a heartbeat answer while signed in', () => {
 
   it.for([
     { event: 'proof_errored', phase: 'signed_in' },
-    { event: 'proof_missing', phase: 'signed_out' }
+    { event: 'proof_missing', phase: 'signed_out' },
+    { event: 'proof_revoked', phase: 'signed_out' }
   ] as const)(
     'a heartbeat restore whose proof is $event leaves the tab $phase',
     ({ event, phase }) => {

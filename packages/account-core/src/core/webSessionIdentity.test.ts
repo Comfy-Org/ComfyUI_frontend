@@ -387,6 +387,71 @@ describe('silent restore', () => {
     expect(login.signOutLocally).not.toHaveBeenCalled()
   })
 
+  it.for([
+    'auth/user-token-expired',
+    'auth/user-disabled',
+    'auth/invalid-user-token',
+    'auth/invalid-refresh-token'
+  ])(
+    'settles signed out without retrying when getProof rejects with terminal %s',
+    async (code) => {
+      const login = fakeRememberedLogin('user-1')
+      login.getProof.mockRejectedValueOnce(
+        Object.assign(new Error(code), { code })
+      )
+      const { endpoint, scheduler, reports, identity } = bootIdentity({
+        state: { kind: 'dead', code: 'no_session' },
+        login
+      })
+
+      expect(summarize(await nextRest(identity))).toBe('signed_out:revoked')
+      expect(scheduler.delays()).toEqual([])
+      expect(requestLog(endpoint)).toEqual(['GET'])
+      expect(login.signOutLocally).toHaveBeenCalledTimes(1)
+      expect(reports).toEqual([{ outcome: 'revoked', origin: ORIGIN }])
+    }
+  )
+
+  it.for([
+    {
+      name: 'a Firebase network error',
+      rejection: Object.assign(new Error('network error'), {
+        code: 'auth/network-request-failed'
+      })
+    },
+    {
+      name: 'an unknown Firebase error code',
+      rejection: Object.assign(new Error('internal error'), {
+        code: 'auth/internal-error'
+      })
+    },
+    {
+      name: 'a non-Error string rejection',
+      rejection: 'provider unavailable'
+    },
+    {
+      name: 'a null rejection',
+      rejection: null
+    }
+  ])('retries when getProof rejects with $name', async ({ rejection }) => {
+    const login = fakeRememberedLogin('user-1')
+    login.getProof.mockRejectedValueOnce(rejection)
+    const { endpoint, scheduler, identity } = bootIdentity({
+      state: { kind: 'dead', code: 'no_session' },
+      login
+    })
+    expect(summarize(await nextRest(identity))).toBe('retry_wait')
+    expect(scheduler.delays()).toEqual([1000])
+    expect(requestLog(endpoint)).toEqual(['GET'])
+    expect(login.signOutLocally).not.toHaveBeenCalled()
+
+    scheduler.fireNext()
+
+    expect(summarize(await nextRest(identity))).toBe('signed_in:user-1')
+    expect(requestLog(endpoint)).toEqual(['GET', 'GET', 'POST', 'GET'])
+    expect(login.signOutLocally).not.toHaveBeenCalled()
+  })
+
   it('treats a proof that throws as transient and restores on retry', async () => {
     const login = fakeRememberedLogin('user-1')
     login.getProof.mockRejectedValueOnce(new Error('provider offline'))
