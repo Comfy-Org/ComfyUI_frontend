@@ -793,7 +793,7 @@
     "Duplicate": "Duplicate",
     "Paste": "Paste",
     "Node Info": "Node Info",
-    "Adjust Size": "Adjust Size",
+    "Fit Height": "Fit Height",
     "Minimize Node": "Minimize Node",
     "Expand Node": "Expand Node",
     "Shape": "Shape",
@@ -4469,6 +4469,12 @@
   },
   "projects": {
     "newProject": "New project",
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
+    },
     "create": {
       "title": "Create project",
       "submit": "Create project",

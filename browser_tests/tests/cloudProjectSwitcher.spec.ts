@@ -1,7 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type { ListProjectsResponse, Project } from '@comfyorg/ingest-types'
+import type {
+  Asset,
+  ListAssetsResponse,
+  ListProjectsResponse,
+  Project
+} from '@comfyorg/ingest-types'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { expect } from '@playwright/test'
 
@@ -75,6 +80,28 @@ function modelAsset(id: string, filename: string) {
     user_metadata: { filename }
   }
 }
+
+function outputAsset(id: string, name: string, projectId: string): Asset {
+  return {
+    id,
+    name,
+    size: 1024,
+    mime_type: 'image/png',
+    tags: ['output'],
+    project_id: projectId,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    user_metadata: { assetId: id }
+  }
+}
+
+const ASSETS_VISIBILITY_NOTICE =
+  'Admins can see uploaded and generated files in this project.'
+
+const TRANSPARENT_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+)
 
 function loadCheckpointWorkflow(ckptValue: string) {
   const workflow = JSON.parse(
@@ -356,6 +383,128 @@ test.describe(
 
       await expect(page.getByRole('menu')).toBeVisible()
       await expect(trigger).toContainText('Project')
+    })
+  }
+)
+
+test.describe(
+  'Cloud project assets disclosure and not-found',
+  { tag: '@cloud' },
+  () => {
+    test.beforeEach(async ({ page }) => {
+      await new CloudWorkspaceMockHelper(page).setup()
+      await page.route('**/api/projects', (route) =>
+        route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO))
+      )
+      await page.route('**/api/view**', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: TRANSPARENT_PNG
+        })
+      )
+    })
+
+    test('shows the assets visibility notice only when a non-default project is selected', async ({
+      page
+    }) => {
+      await page.route('**/api/assets**', (route) =>
+        route.fulfill(
+          jsonRoute({
+            assets: [],
+            total: 0,
+            has_more: false
+          } satisfies ListAssetsResponse)
+        )
+      )
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+
+      await page.getByTestId('assets-tab-button').click()
+      await expect(page.getByRole('note')).toHaveCount(0)
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+
+      const notice = page.getByRole('note')
+      await expect(notice).toBeVisible()
+      await expect(notice).toHaveText(ASSETS_VISIBILITY_NOTICE)
+      await expect(notice.getByRole('button')).toHaveCount(0)
+
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: /Default/ }).click()
+
+      await expect(page.getByRole('note')).toHaveCount(0)
+    })
+
+    test('shows the Item not found dialog without opening the viewer when opening an asset returns 404', async ({
+      page
+    }) => {
+      const missingAsset = outputAsset(
+        'asset-missing',
+        'missing-render.png',
+        STUDIO_PROJECT.id
+      )
+      await page.route('**/api/assets/asset-missing', (route) =>
+        route.fulfill({ status: 404, body: '' })
+      )
+      await page.route('**/api/assets?*', (route) => {
+        const projectId =
+          route.request().headers()['x-comfy-project-id'] ?? null
+        const assets = projectId === STUDIO_PROJECT.id ? [missingAsset] : []
+        return route.fulfill(
+          jsonRoute({
+            assets,
+            total: assets.length,
+            has_more: false
+          } satisfies ListAssetsResponse)
+        )
+      })
+
+      await page.goto(APP_URL)
+      await waitForCloudApp(page)
+
+      await page.getByTestId('assets-tab-button').click()
+
+      const studioAssetsLoaded = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/assets?') &&
+          res.request().headers()['x-comfy-project-id'] === STUDIO_PROJECT.id
+      )
+      await page.getByTestId('project-switcher-trigger').click()
+      await page.getByRole('menuitemradio', { name: 'Studio' }).click()
+      await studioAssetsLoaded
+
+      const assetCard = page.getByRole('tabpanel').getByText('missing-render')
+      await expect(assetCard).toBeVisible()
+
+      const notFoundResponse = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/assets/asset-missing') &&
+          res.status() === 404
+      )
+      await assetCard.click({ button: 'right' })
+      await page.getByRole('menuitem', { name: 'Inspect' }).click()
+      await notFoundResponse
+
+      const notFoundDialog = page.getByRole('dialog', {
+        name: 'Item not found'
+      })
+      await expect(notFoundDialog).toBeVisible()
+      await expect(
+        notFoundDialog.getByText(
+          "This item may have been deleted or isn't available to you."
+        )
+      ).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Gallery' })).toHaveCount(0)
+
+      await notFoundDialog
+        .getByRole('button', { name: 'Close', exact: true })
+        .last()
+        .click()
+      await expect(notFoundDialog).toHaveCount(0)
+      await expect(page.getByRole('dialog', { name: 'Gallery' })).toHaveCount(0)
     })
   }
 )
