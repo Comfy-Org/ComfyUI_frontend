@@ -31,6 +31,19 @@ export const SYSTEM_NODE_DEFS: Record<string, ComfyNodeDefV1> = {
     python_module: 'nodes',
     description: 'Primitive values like numbers, strings, and booleans.'
   },
+  PrimitiveCombo: {
+    name: 'PrimitiveCombo',
+    display_name: 'Combo',
+    category: 'utilities/primitive',
+    input: { required: {}, optional: {} },
+    output: ['COMBO'],
+    output_name: ['COMBO'],
+    output_is_list: [false],
+    output_node: false,
+    python_module: 'nodes',
+    description:
+      'A value chosen from the options of one node input, applied to every combo it is linked to.'
+  },
   Reroute: {
     name: 'Reroute',
     display_name: 'Reroute',

@@ -8,8 +8,8 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import {
+  PrimitiveComboNode,
   bindableComboInputs,
-  onPrimitiveComboCreated,
   parseComboSource
 } from './primitiveCombo'
 
@@ -56,11 +56,8 @@ function comboTarget(
 }
 
 function primitiveCombo(graph: LGraph, source = '') {
-  const node = new LGraphNode('Combo', 'PrimitiveCombo')
-  node.addWidget('combo', 'value', '', () => {}, { values: [] })
-  node.addWidget('text', 'source', source, () => {})
-  node.addOutput('COMBO', 'COMBO')
-  onPrimitiveComboCreated.call(node)
+  const node = new PrimitiveComboNode('Combo')
+  node.widgets!.find((w) => w.name === 'source')!.value = source
   graph.add(node)
   return node
 }
@@ -95,6 +92,25 @@ describe(parseComboSource, () => {
 })
 
 describe('PrimitiveCombo', () => {
+  it('writes its value into every linked combo widget at queue time', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph, 'KSampler.scheduler')
+    const first = comboTarget(graph, 'scheduler', SCHEDULERS)
+    const second = comboTarget(graph, 'scheduler', SCHEDULERS)
+    node.connect(0, first, 0)
+    node.connect(0, second, 0)
+    node.widgets!.find((w) => w.name === 'value')!.value = 'normal'
+
+    node.applyToGraph()
+
+    expect(node.isVirtualNode).toBe(true)
+    expect([first, second].map((target) => target.widgets![0].value)).toEqual([
+      'normal',
+      'normal'
+    ])
+  })
+
   it('lists the bound input options from its node definition, linked or not', () => {
     seedKSampler()
     const graph = new LGraph()

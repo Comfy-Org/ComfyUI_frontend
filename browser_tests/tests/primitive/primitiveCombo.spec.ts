@@ -1,6 +1,8 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import {
+  comfyExpect as expect,
+  comfyPageFixture as test
+} from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
-import { primitiveComboFixture as test } from '@e2e/fixtures/primitiveComboFixture'
 
 test.describe(
   'Combo primitive',
@@ -68,7 +70,7 @@ test.describe(
         .toEqual(['nearest-exact', 'ImageScale.upscale_method', 'fixed', ''])
     })
 
-    test('Binds to the combo input it is first linked to', async ({
+    test('Binds to the combo input it is first linked to and drives it at queue time', async ({
       comfyPage
     }) => {
       const combo = await comfyPage.nodeOps.addNode(
@@ -97,20 +99,22 @@ test.describe(
         ).toBeHidden()
       })
 
-      await expect
-        .poll(() =>
-          comfyPage.page.evaluate(async (comboId) => {
-            const { output } = await window.app!.graphToPrompt()
-            return {
-              scheduler: output['3'].inputs.scheduler,
-              combo: output[String(comboId)].inputs
-            }
-          }, combo.id)
+      await test.step('The prompt sends the Combo value to KSampler, not the Combo', async () => {
+        await new WidgetSelectDefaultFixture(node, 'scheduler').selectOption(
+          'exponential'
         )
-        .toEqual({
-          scheduler: [String(combo.id), 0],
-          combo: { value: 'karras', source: 'KSampler.scheduler' }
-        })
+        await expect
+          .poll(() =>
+            comfyPage.page.evaluate(async (comboId) => {
+              const { output } = await window.app!.graphToPrompt()
+              return {
+                scheduler: output['3'].inputs.scheduler,
+                comboQueued: String(comboId) in output
+              }
+            }, combo.id)
+          )
+          .toEqual({ scheduler: 'exponential', comboQueued: false })
+      })
     })
 
     test('Clears its source so the next link binds it again', async ({
@@ -126,11 +130,14 @@ test.describe(
       const source = new WidgetSelectDefaultFixture(node, 'source').trigger
       const clear = node.getByRole('button', { name: 'Clear source' })
       const comboLinks = () =>
-        comfyPage.page.evaluate(async () => {
-          const { output } = await window.app!.graphToPrompt()
-          const { sampler_name, scheduler } = output['3'].inputs
-          return { sampler_name, scheduler }
-        })
+        comfyPage.page.evaluate((comboId) => {
+          const sampler = window.app!.graph.nodes.find(
+            (node) => String(node.id) === '3'
+          )!
+          return sampler.inputs.flatMap((input, index) =>
+            sampler.getInputNode(index)?.id === comboId ? [input.name] : []
+          )
+        }, combo.id)
 
       await test.step('A new Combo has nothing to clear', async () => {
         await expect(clear).toBeHidden()
@@ -149,9 +156,7 @@ test.describe(
         await clear.click()
         await expect(source).toHaveText('Choose options source')
         await expect(clear).toBeHidden()
-        await expect
-          .poll(comboLinks)
-          .toEqual({ sampler_name: 'euler', scheduler: 'normal' })
+        await expect.poll(comboLinks).toEqual([])
       })
 
       await test.step('Undo restores the source and its link in one step', async () => {
@@ -159,9 +164,7 @@ test.describe(
         await expect(
           node.getByRole('combobox', { name: 'scheduler' })
         ).toBeVisible()
-        await expect
-          .poll(comboLinks)
-          .toEqual({ sampler_name: 'euler', scheduler: [String(combo.id), 0] })
+        await expect.poll(comboLinks).toEqual(['scheduler'])
         await clear.click()
       })
 
@@ -172,9 +175,7 @@ test.describe(
         await expect(
           node.getByRole('combobox', { name: 'sampler_name' })
         ).toHaveText('euler')
-        await expect
-          .poll(comboLinks)
-          .toEqual({ sampler_name: [String(combo.id), 0], scheduler: 'normal' })
+        await expect.poll(comboLinks).toEqual(['sampler_name'])
       })
     })
 
@@ -245,13 +246,16 @@ test.describe(
         await comfyMouse.drop()
         await expect
           .poll(() =>
-            comfyPage.page.evaluate(async () => {
-              const { output } = await window.app!.graphToPrompt()
-              const { sampler_name, scheduler } = output['3'].inputs
-              return { sampler_name, scheduler }
-            })
+            comfyPage.page.evaluate((comboId) => {
+              const sampler = window.app!.graph.nodes.find(
+                (node) => String(node.id) === '3'
+              )!
+              return sampler.inputs.flatMap((input, index) =>
+                sampler.getInputNode(index)?.id === comboId ? [input.name] : []
+              )
+            }, combo.id)
           )
-          .toEqual({ sampler_name: [String(combo.id), 0], scheduler: 'normal' })
+          .toEqual(['sampler_name'])
       })
     })
 

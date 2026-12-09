@@ -20,13 +20,25 @@ import { t } from '@/i18n'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
 
-import { LGraphNode, isComboWidget } from '@/lib/litegraph/src/litegraph'
-import type { INodeInputSlot, ISlotType } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphNode,
+  LiteGraph,
+  isComboWidget
+} from '@/lib/litegraph/src/litegraph'
+import type {
+  INodeInputSlot,
+  ISlotType,
+  LLink
+} from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import type { ComfyExtension } from '@/types/comfy'
 import { resolveComboValues } from '@/utils/litegraphUtil'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
+
+import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 
 const SOURCE = 'source'
 const VALUE = 'value'
@@ -257,8 +269,7 @@ function syncPresentationOnWrite(node: LGraphNode, widget: IBaseWidget) {
   })
 }
 
-/** Binds a core Combo primitive's options to one node input, recorded in its `source` widget. */
-export function onPrimitiveComboCreated(this: LGraphNode) {
+function onPrimitiveComboCreated(this: LGraphNode) {
   const valueWidget = findWidget(this, VALUE)
   const sourceWidget = findWidget(this, SOURCE)
   if (!valueWidget || !sourceWidget) return
@@ -313,4 +324,33 @@ export function onPrimitiveComboCreated(this: LGraphNode) {
     return acceptsTarget(this, target, input)
   }
   syncPresentation(this)
+}
+
+/** A frontend-only Combo whose options come from one node input, recorded in its `source` widget; it writes its value into linked widgets at queue time. */
+export class PrimitiveComboNode extends LGraphNode {
+  static override category: string
+  constructor(title: string) {
+    super(title)
+    this.addOutput('COMBO', 'COMBO')
+    this.addWidget('combo', VALUE, '', () => {}, { values: [] })
+    this.addWidget('text', SOURCE, '', () => {})
+    this.serialize_widgets = true
+    this.isVirtualNode = true
+    onPrimitiveComboCreated.call(this)
+  }
+
+  override applyToGraph(extraLinks: LLink[] = []) {
+    applyFirstWidgetValueToGraph(this, extraLinks)
+  }
+}
+
+export const primitiveComboExtension: ComfyExtension = {
+  name: 'Comfy.PrimitiveCombo',
+  registerCustomNodes() {
+    LiteGraph.registerNodeType(
+      FrontendOnlyNodeType.PrimitiveCombo,
+      Object.assign(PrimitiveComboNode, { title: 'Combo' })
+    )
+    PrimitiveComboNode.category = 'utilities/primitive'
+  }
 }
