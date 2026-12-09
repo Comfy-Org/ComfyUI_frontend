@@ -3,6 +3,7 @@ import { getActivePinia } from 'pinia'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import {
+  afterEach,
   assert,
   beforeEach,
   describe,
@@ -42,6 +43,8 @@ import { LayoutSource } from '@/renderer/core/layout/types'
 import { api } from '@/scripts/api'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
+import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
 import { NODE_TYPE_HOOKS_NAME } from '@/platform/nodeApi/v4/defs/nodeTypeHooksName'
 import { app } from '@/scripts/app'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
@@ -50,7 +53,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 import GraphCanvas from './GraphCanvas.vue'
-import { withoutPublishedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'localhost' as const,
@@ -269,6 +271,10 @@ async function mountGraphCanvas(
     }
   } as RenderOptions<typeof GraphCanvas>)
 
+  await flushStartup()
+}
+
+async function flushStartup() {
   for (let i = 0; i < 50; i++) {
     await nextTick()
     await Promise.resolve()
@@ -307,43 +313,69 @@ it('does not expose a disposed canvas after custom themes finish loading', async
 })
 
 describe('GraphCanvas node API', () => {
-  beforeEach(withoutPublishedApi)
+  const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
 
-  it('publishes the node API before extension modules load', async () => {
-    const seenWhileLoading = vi.fn()
+  async function mountWhileAPackLoads(duringLoad: () => Promise<void>) {
+    let loaded: Promise<void> = Promise.resolve()
     vi.mocked(loadExtensions).mockImplementationOnce(async () => {
-      seenWhileLoading(window.comfy_v4?.getApiVersion())
+      loaded = duringLoad()
+      await loaded
     })
-
     await mountGraphCanvas()
+    await loaded
+    await flushStartup()
+  }
 
-    expect(seenWhileLoading).toHaveBeenCalledExactlyOnceWith([4, 0, 0])
+  async function handlesOnceAPackLoadsTheApi() {
+    await useNodeApiHost().load('v4')
+    return useComfyApiStore().comfy
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, NODE_API_LOADER)
   })
 
-  it('hears the node types the host registers before extension modules load', async () => {
+  it('serves comfy through the loader it installs before extension modules load', async () => {
+    let served: unknown
+    await mountWhileAPackLoads(async () => {
+      const load: unknown = Reflect.get(globalThis, NODE_API_LOADER)
+      assert(typeof load === 'function')
+      served = await Reflect.apply(load, undefined, ['v4'])
+    })
+
+    expect(served).toBe(await useNodeApiHost().load('v4'))
+  })
+
+  it('installs the node-type hooks once a pack loads the node API, before extension modules finish loading', async () => {
     const installedWhileLoading = vi.fn()
-    vi.mocked(loadExtensions).mockImplementationOnce(async () => {
+    await mountWhileAPackLoads(async () => {
+      await handlesOnceAPackLoadsTheApi()
       installedWhileLoading(
         useExtensionStore().isExtensionInstalled(NODE_TYPE_HOOKS_NAME)
       )
     })
 
+    expect(installedWhileLoading).toHaveBeenCalledExactlyOnceWith(true)
+  })
+
+  it('installs no node-type hooks when no pack loads the node API', async () => {
     await mountGraphCanvas()
 
-    expect(installedWhileLoading).toHaveBeenCalledExactlyOnceWith(true)
+    expect(useExtensionStore().isExtensionInstalled(NODE_TYPE_HOOKS_NAME)).toBe(
+      false
+    )
   })
 
   it('tells a pack the app is ready only once setup has run', async () => {
     const setupCallsWhenReady: number[] = []
     const setupCallsWhileLoading: number[] = []
-    vi.mocked(loadExtensions).mockImplementationOnce(async () => {
+    await mountWhileAPackLoads(async () => {
       setupCallsWhileLoading.push(vi.mocked(app.setup).mock.calls.length)
-      window.comfy_v4?.onReady(() =>
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onReady(() =>
         setupCallsWhenReady.push(vi.mocked(app.setup).mock.calls.length)
       )
     })
-
-    await mountGraphCanvas()
 
     expect(setupCallsWhileLoading).toEqual([0])
     expect(setupCallsWhenReady).toEqual([1])
@@ -354,11 +386,10 @@ describe('GraphCanvas node API', () => {
     mocks.initializeWorkflow.mockImplementationOnce(async () => {
       order.push('first workflow loads')
     })
-    vi.mocked(loadExtensions).mockImplementationOnce(async () => {
-      window.comfy_v4?.onReady(() => order.push('ready'))
+    await mountWhileAPackLoads(async () => {
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onReady(() => order.push('ready'))
     })
-
-    await mountGraphCanvas()
 
     expect(order).toEqual(['ready', 'first workflow loads'])
   })
@@ -371,10 +402,10 @@ describe('GraphCanvas node API', () => {
         finishLoading = resolve
       })
     )
-    vi.mocked(loadExtensions).mockImplementationOnce(async () => {
-      window.comfy_v4?.onReady(ready)
+    await mountWhileAPackLoads(async () => {
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onReady(ready)
     })
-    await mountGraphCanvas()
 
     cleanup()
     finishLoading()
@@ -386,10 +417,10 @@ describe('GraphCanvas node API', () => {
 
   it('gives the node API the canvas, so a pack hears a node move', async () => {
     const moved = vi.fn()
-    vi.mocked(loadExtensions).mockImplementationOnce(async () => {
-      window.comfy_v4?.onNodeMoved(moved)
+    await mountWhileAPackLoads(async () => {
+      const comfy = await handlesOnceAPackLoadsTheApi()
+      comfy.onNodeMoved(moved)
     })
-    await mountGraphCanvas()
     const graph = new LGraph()
     const node = new LGraphNode('Moved')
     graph.add(node)

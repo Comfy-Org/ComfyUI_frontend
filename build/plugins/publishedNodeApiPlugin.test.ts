@@ -72,33 +72,45 @@ function importSource(code: string | undefined) {
   return import(pathToFileURL(file).href)
 }
 
+const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
+
+function installLoader(load: (name: string) => Promise<object>) {
+  Object.defineProperty(globalThis, NODE_API_LOADER, {
+    value: load,
+    configurable: true
+  })
+  onTestFinished(() => {
+    Reflect.deleteProperty(globalThis, NODE_API_LOADER)
+  })
+}
+
 describe.for([
   { name: 'built', publishedModule: builtModule },
   { name: 'served in development', publishedModule: servedModule }
 ])('the $name /comfy/api/v4.js', ({ publishedModule }) => {
-  it('exports the API the host installed, not a copy of it', async () => {
+  it('exports what the host loads for v4, not a copy of it', async () => {
     const installed = Object.freeze({})
-    vi.stubGlobal('window', { comfy_v4: installed })
+    const load = vi.fn(async () => installed)
+    installLoader(load)
 
     const { comfy } = await importSource(await publishedModule())
 
     expect(comfy).toBe(installed)
+    expect(load).toHaveBeenCalledExactlyOnceWith('v4')
   })
 
-  it('refuses to load before the host has installed the API', async () => {
-    vi.stubGlobal('window', {})
-
+  it('fails to evaluate on a page whose host installed no loader', async () => {
     await expect(importSource(await publishedModule())).rejects.toThrow(
-      /has no API to export/
+      TypeError
     )
   })
 })
 
 describe.for([
-  { base: '', mapped: './comfy/api/v4.js' },
-  { base: '/ComfyUI/', mapped: '/ComfyUI/comfy/api/v4.js' }
+  { base: '', mapped: './comfy/api/' },
+  { base: '/ComfyUI/', mapped: '/ComfyUI/comfy/api/' }
 ])('the index.html built with base "$base"', ({ base, mapped }) => {
-  it('maps /comfy/api/v4.js to the module the build emits beside it', async () => {
+  it('maps /comfy/api/ to the modules the build emits beside it', async () => {
     const files = await builtFiles({
       root: REPOSITORY_ROOT,
       base,
@@ -120,11 +132,13 @@ describe.for([
     const document = new URL(`https://example.test${base || '/ComfyUI/'}`)
 
     expect(JSON.parse(importMap ?? '{}')).toEqual({
-      imports: { '/comfy/api/v4.js': mapped }
+      imports: { '/comfy/api/': mapped }
     })
-    expect(new URL(mapped, document).href).toBe(
+    expect(new URL('v4.js', new URL(mapped, document)).href).toBe(
       new URL('comfy/api/v4.js', document).href
     )
-    expect(assetSource(files, 'comfy/api/v4.js')).toContain('comfy_v4')
+    expect(assetSource(files, 'comfy/api/v4.js')).toContain(
+      "Symbol.for('comfyui.nodeApi')"
+    )
   })
 })

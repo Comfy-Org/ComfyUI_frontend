@@ -1,15 +1,20 @@
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
-import { transformWithOxc } from 'vite'
 import type { Plugin } from 'vite'
 
-const PUBLISHED_FILE = 'comfy/api/v4.js'
-const sourcePath = () =>
-  fileURLToPath(
-    new URL('../../src/platform/nodeApi/v4/publishedModule.ts', import.meta.url)
-  )
+import { VERSION_NAMES } from '../../src/platform/nodeApi/versionNames'
 
-/** Serves the V4 node API module at `/comfy/api/v4.js` in development, and emits it there, outside the app bundle, in a build. */
+const SERVED_PATH = /^\/comfy\/api\/([^/]+)\.js$/
+const MODULE_ID = '\0comfy-node-api:'
+const NAMES: readonly string[] = Object.keys(VERSION_NAMES)
+
+function servedSource(name: string): string {
+  return [
+    "const load = globalThis[Symbol.for('comfyui.nodeApi')]",
+    `export const comfy = await load(${JSON.stringify(name)})`,
+    ''
+  ].join('\n')
+}
+
+/** Serves `/comfy/api/<name>.js` for each node API version in development, and emits each there, outside the app bundle, in a build. */
 export function publishedNodeApiPlugin(): Plugin[] {
   return [
     {
@@ -17,19 +22,26 @@ export function publishedNodeApiPlugin(): Plugin[] {
       apply: 'serve',
       enforce: 'pre',
       resolveId(id) {
-        return id === `/${PUBLISHED_FILE}` ? sourcePath() : null
+        const name = SERVED_PATH.exec(id)?.[1]
+        return name && NAMES.includes(name) ? `${MODULE_ID}${name}` : null
+      },
+      load(id) {
+        return id.startsWith(MODULE_ID)
+          ? servedSource(id.slice(MODULE_ID.length))
+          : null
       }
     },
     {
       name: 'comfy-published-node-api:build',
       apply: 'build',
-      async generateBundle() {
-        const source = sourcePath()
-        const { code } = await transformWithOxc(
-          await readFile(source, 'utf8'),
-          source
-        )
-        this.emitFile({ type: 'asset', fileName: PUBLISHED_FILE, source: code })
+      generateBundle() {
+        for (const name of NAMES) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `comfy/api/${name}.js`,
+            source: servedSource(name)
+          })
+        }
       }
     }
   ]

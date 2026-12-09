@@ -6,8 +6,7 @@ import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { publishedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
-import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
+import { servedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 import { moduleUrl } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
 import { api } from '@/scripts/api'
@@ -201,12 +200,12 @@ describe('extension loading', () => {
     }
 
     it('gives the records to the V4 API before the custom scripts load', async () => {
-      const comfy = publishedApi()
+      const comfy = await servedApi()
       const customExtensionLoaded = backendAnswers(async () =>
         Response.json([{ segment: 'My_Pack', id: 'my-pack', version: '1.0.0' }])
       )
-      customExtensionLoaded.mockImplementation(() =>
-        comfy.registerPack({ url: moduleUrl('My_Pack') })
+      customExtensionLoaded.mockImplementation(
+        () => comfy.registerPack({ url: moduleUrl('My_Pack') }).pack
       )
 
       await loadExtensions()
@@ -215,15 +214,14 @@ describe('extension loading', () => {
         id: 'my-pack',
         version: '1.0.0'
       })
-      expectRefusal(
-        () => comfy.registerPack({ url: moduleUrl('Other') }),
-        'registerPack'
-      )
+      expect(
+        comfy.registerPack({ url: moduleUrl('Other') }).signal.aborted
+      ).toBe(true)
       expect(console.warn).not.toHaveBeenCalled()
     })
 
     it('loads the packs unverified when the answer stops before its end, after the request bound', async () => {
-      const comfy = publishedApi()
+      const comfy = await servedApi()
       const customExtensionLoaded = backendAnswers(async (signal) => {
         const body = new ReadableStream({
           start(controller) {
@@ -240,7 +238,7 @@ describe('extension loading', () => {
 
       await expect(loaded).resolves.toBeUndefined()
       expect(customExtensionLoaded).toHaveBeenCalledOnce()
-      expect(comfy.registerPack({ url: moduleUrl('My_Pack') })).toEqual({
+      expect(comfy.registerPack({ url: moduleUrl('My_Pack') }).pack).toEqual({
         id: 'folder:My_Pack',
         version: undefined
       })
@@ -262,7 +260,7 @@ describe('extension loading', () => {
     ])(
       'keeps the records of the startup that replaced a disposed one when the disposed one’s lookup answers $name late',
       async ({ late }) => {
-        const comfy = publishedApi()
+        const comfy = await servedApi()
         let answerLate: (response: Response) => void = () => {}
         let request: AbortSignal | undefined
         const customExtensionLoaded = backendAnswers((signal) => {
@@ -279,7 +277,7 @@ describe('extension loading', () => {
         answerLate(late())
         await loading
 
-        expect(comfy.registerPack({ url: moduleUrl('My_Pack') })).toEqual({
+        expect(comfy.registerPack({ url: moduleUrl('My_Pack') }).pack).toEqual({
           id: 'my-pack',
           version: '2.0.0'
         })
@@ -312,14 +310,14 @@ describe('extension loading', () => {
     ])(
       'loads the packs unverified after $name, and says so once',
       async ({ packs }) => {
-        const comfy = publishedApi()
+        const comfy = await servedApi()
         const customExtensionLoaded = backendAnswers(packs)
 
         await expect(loadExtensions()).resolves.toBeUndefined()
 
         expect(useExtensionStore().isCoreExtension('core.test')).toBe(true)
         expect(customExtensionLoaded).toHaveBeenCalledOnce()
-        expect(comfy.registerPack({ url: moduleUrl('My_Pack') })).toEqual({
+        expect(comfy.registerPack({ url: moduleUrl('My_Pack') }).pack).toEqual({
           id: 'folder:My_Pack',
           version: undefined
         })

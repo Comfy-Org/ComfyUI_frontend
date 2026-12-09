@@ -200,7 +200,7 @@ describe('viewport panels', () => {
     store.provideCanvas(source)
     store.publish()
 
-    window.comfy_v4?.ui.mountViewportPanel(panel())
+    store.comfy.ui.mountViewportPanel(panel())
 
     expect(mountedPanel(view, 'MyPack.progress').textContent).toBe('pack panel')
   })

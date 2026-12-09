@@ -100,6 +100,7 @@ import {
 } from '@/renderer/core/clipboard/mediaClipboard'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+import { joinedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
 import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
@@ -3208,11 +3209,7 @@ describe('ComfyApp', () => {
   describe('node API handles across loads', () => {
     const DOCUMENT_ID = '11111111-1111-4111-8111-111111111111'
 
-    function installedNodeApi() {
-      const { comfy_v4 } = window
-      if (!comfy_v4) throw new Error('The node API is not installed.')
-      return comfy_v4
-    }
+    beforeEach(joinedApi)
 
     function workflowWithFixedIdAndOneNode(): ComfyWorkflowJSON {
       return {
@@ -3237,13 +3234,10 @@ describe('ComfyApp', () => {
     function nodeApiWithNodeTypeThatTakesItsHandleWhenAdded() {
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
-      onTestFinished(() => {
-        delete window.comfy_v4
-      })
       Reflect.set(app, 'rootGraphInternal', graph)
       mockCanvas.graph = graph
       useComfyApiStore().publish()
-      const comfy = installedNodeApi()
+      const { comfy } = useComfyApiStore()
       const packId = registerPublishedTestPack(comfy)
 
       const takenWhileLoading: NodeHandle[] = []
@@ -5195,19 +5189,6 @@ describe('ComfyApp', () => {
       }
     )
 
-    it('retires handles on a load after a pack removes the published API', async () => {
-      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
-      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
-      const kept = comfy.graph.node('1')
-      assert(kept)
-
-      delete window.comfy_v4
-      await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
-
-      expect(kept.isDeleted).toBe(true)
-      expect(comfy.graph.node('1')).not.toBe(kept)
-    })
-
     it('keeps a handle when a load is refused before it starts', async () => {
       const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
       await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
@@ -5422,14 +5403,10 @@ describe('ComfyApp', () => {
 
   describe('node API in the prompt', () => {
     it('builds the prompt with the resolvers packs defined', async () => {
-      onTestFinished(() => {
-        delete window.comfy_v4
-      })
-      useComfyApiStore().publish()
-      assert(window.comfy_v4)
-      const packId = registerPublishedTestPack(window.comfy_v4)
+      const comfy = await joinedApi()
+      const packId = registerPublishedTestPack(comfy)
       onTestFinished(
-        window.comfy_v4.defs.define(packId, {
+        comfy.defs.define(packId, {
           type: 'Pack/Constant',
           outputs: [{ name: 'out', type: 'STRING' }],
           resolve: () => ({ 0: { literal: 'answered' } })
@@ -7267,6 +7244,8 @@ describe('ComfyApp', () => {
   })
 
   describe('the node API queue', () => {
+    beforeEach(joinedApi)
+
     function queueOnTheApp() {
       const workflow = new ComfyWorkflow({
         path: 'workflows/queued.json',
@@ -7283,12 +7262,7 @@ describe('ComfyApp', () => {
         workflow: createWorkflowGraphData()
       })
       useComfyApiStore().publish()
-      onTestFinished(() => {
-        delete window.comfy_v4
-      })
-      const { comfy_v4 } = window
-      assert(comfy_v4)
-      return comfy_v4.queue
+      return useComfyApiStore().comfy.queue
     }
 
     const NODE_ERRORS: Record<string, NodeError> = {
@@ -7538,9 +7512,7 @@ describe('ComfyApp', () => {
       const submit = vi
         .spyOn(api, 'queuePrompt')
         .mockResolvedValue({ prompt_id: 'job-1' })
-      const comfy = window.comfy_v4
-      assert(comfy)
-      const handle = comfy.graph.node(String(outer.id))
+      const handle = useComfyApiStore().comfy.graph.node(String(outer.id))
       assert(handle)
 
       await expect(queue.run({ nodes: [handle] })).resolves.toBe(true)
@@ -9262,7 +9234,7 @@ describe('ComfyApp', () => {
       })
     })
 
-    it("gives a preview of the open workflow's run to the onPreview hooks of a node in a subgraph, and not another workflow's", () => {
+    it("gives a preview of the open workflow's run to the onPreview hooks of a node in a subgraph, and not another workflow's", async () => {
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
       const workflowA = markLoaded(
@@ -9270,13 +9242,9 @@ describe('ComfyApp', () => {
       )
       workflowA.changeTracker.activeState = workflowGraphData(workflowAId)
       useWorkflowStore().activeWorkflow = workflowA
-      onTestFinished(() => {
-        delete window.comfy_v4
-      })
-      useComfyApiStore().publish()
-      assert(window.comfy_v4)
-      const { defs } = window.comfy_v4
-      const packId = registerPublishedTestPack(window.comfy_v4)
+      const comfy = await joinedApi()
+      const { defs } = comfy
+      const packId = registerPublishedTestPack(comfy)
       onTestFinished(defs.define(packId, { type: 'Pack/Preview' }))
       const previews: [string | undefined, Blob][] = []
       onTestFinished(

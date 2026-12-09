@@ -1,13 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import {
-  assert,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi
-} from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
@@ -20,7 +12,7 @@ import { uploadImageExtension } from '@/extensions/core/uploadImage'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 
-import { publishedApi, withoutPublishedApi } from './__tests__/publishedApi'
+import { publishedApi } from './__tests__/publishedApi'
 import { registerPublishedTestPack } from './__tests__/testPack'
 import { useComfyApiStore } from './comfyApiStore'
 
@@ -35,42 +27,18 @@ function showOnCanvas(graph: LGraph) {
 }
 
 describe("the app's node API", () => {
-  beforeEach(withoutPublishedApi)
-
   it('publishes the same API however often it is published', () => {
     const first = publishedApi()
 
     expect(publishedApi()).toBe(first)
   })
 
-  it('adds nothing to the window but comfy_v4', () => {
-    const before = new Set(Reflect.ownKeys(window))
+  it('adds nothing to the window', () => {
+    const before = Reflect.ownKeys(window)
 
     publishedApi()
 
-    expect(Reflect.ownKeys(window).filter((key) => !before.has(key))).toEqual([
-      'comfy_v4'
-    ])
-  })
-
-  it('publishes the API as a visible, read-only property of the window', () => {
-    const comfy = publishedApi()
-
-    expect(Object.getOwnPropertyDescriptor(window, 'comfy_v4')).toEqual({
-      value: comfy,
-      writable: false,
-      enumerable: true,
-      configurable: true
-    })
-  })
-
-  it('refuses a pack that assigns over the published API', () => {
-    const comfy = publishedApi()
-
-    expect(() => {
-      window.comfy_v4 = Object.freeze({ ...comfy })
-    }).toThrow(TypeError)
-    expect(window.comfy_v4).toBe(comfy)
+    expect(Reflect.ownKeys(window)).toEqual(before)
   })
 
   it('has no graph to show before the app has a canvas', () => {

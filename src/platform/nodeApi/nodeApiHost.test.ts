@@ -1,17 +1,17 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { createTestExtApiHost } from '@/platform/extApi/__tests__/testing'
 import { app } from '@/scripts/app'
 
 import { createNodeApiHost, useNodeApiHost } from './nodeApiHost'
+import { createPackIdentities } from './packIdentity'
+import { createNodeApiRuntime } from './runtime'
 import type { VersionHost } from './shared/versionHost'
-import { publishedApi, withoutPublishedApi } from './v4/__tests__/publishedApi'
+import { joinedApi, servedApi } from './v4/__tests__/publishedApi'
 import { moduleUrl, TEST_PACK } from './v4/__tests__/testPack'
-import { createComfyApi } from './v4/comfyApi'
-import { useComfyApiStore } from './v4/comfyApiStore'
-import type { Comfy, WorkflowImporter } from './v4/types'
 
 function showOnCanvas(graph: LGraph) {
   const previousCanvas = app.canvasOrUndefined
@@ -21,143 +21,124 @@ function showOnCanvas(graph: LGraph) {
   app.canvas = fromPartial<LGraphCanvas>({ graph })
 }
 
-function laterVersion(graph: LGraph): { comfy: Comfy; version: VersionHost } {
-  const { comfy, host } = createComfyApi({ getGraph: () => graph })
-  const version: VersionHost = {
-    provideCanvas: vi.fn(),
-    publish: vi.fn(),
-    markReady: host.markReady,
-    providePacks: host.providePacks,
-    endDocument: host.endDocument,
-    loadEnded: host.loadEnded,
-    beginDocument: host.beginDocument,
-    startHistoryRestore: host.startHistoryRestore,
-    beforeHistoryRestore: host.beforeHistoryRestore,
-    afterHistoryRestore: host.afterHistoryRestore,
-    workflowLoaded: host.workflowLoaded,
-    deliverPreview: host.deliverPreview,
-    queue: host.queue,
-    importWorkflowFile: host.importWorkflowFile,
-    frontendExecution: host.frontendExecution
-  }
-  return { comfy, version }
+function graphWithOneNode(): LGraph {
+  const graph = new LGraph()
+  graph.add(new LGraphNode('Kept'))
+  showOnCanvas(graph)
+  return graph
 }
 
-function importer(id: string, version: number): WorkflowImporter {
-  return { id, maxBytes: 1024, parse: () => ({ workflow: { version } }) }
+function recordingVersion() {
+  const heard: [string, unknown[]][] = []
+  const version = fromAny<VersionHost, object>(
+    new Proxy(
+      {},
+      {
+        get:
+          (_target, call) =>
+          (...given: unknown[]) =>
+            heard.push([String(call), given])
+      }
+    )
+  )
+  return { heard, version }
+}
+
+function hostOver(version: VersionHost) {
+  const join = vi.fn(async () => ({
+    version,
+    runtime: createNodeApiRuntime(
+      createPackIdentities(() => 'https://comfy.test/extensions/').identify,
+      createTestExtApiHost().runtime
+    )
+  }))
+  return { join, host: createNodeApiHost(join) }
 }
 
 describe('the node API host', () => {
-  let graph: LGraph
-  let current: Comfy
-  let later: ReturnType<typeof laterVersion>
-  let host: ReturnType<typeof createNodeApiHost>
+  it('joins no runtime while no pack loads the node API', async () => {
+    const { version, heard } = recordingVersion()
+    const { join, host } = hostOver(version)
 
-  beforeEach(() => {
-    withoutPublishedApi()
-    graph = new LGraph()
-    graph.add(new LGraphNode('Kept'))
-    showOnCanvas(graph)
-    current = publishedApi()
-    later = laterVersion(graph)
-    host = createNodeApiHost([useComfyApiStore(), later.version])
-  })
-
-  it('is what the app drives, over the published version', () => {
-    const node = current.graph.nodes()[0]
-
-    useNodeApiHost().beginDocument()
-
-    expect(node.isDeleted).toBe(true)
-  })
-
-  it("retires every version's handles when a document begins, and when the host freezes it to load another", () => {
-    const begun = [current, later.comfy].map((comfy) => comfy.graph.nodes()[0])
+    host.provideCanvas(fromAny('canvas'))
+    host.providePacks([TEST_PACK])
+    host.publish()
+    host.markReady()
     host.beginDocument()
-    const ended = [current, later.comfy].map((comfy) => comfy.graph.nodes()[0])
+    host.queue.promptsAccepted('graph', 1, [{ promptId: 'p', nodeCount: 1 }])
 
-    host.endDocument(graph)
+    expect(join).not.toHaveBeenCalled()
+    expect(heard).toEqual([])
+    expect(host.workflowLoaded()).toBe(false)
+    expect(host.frontendExecution.omittedInputs(fromAny({}))).toEqual([])
+    await expect(
+      host.importWorkflowFile(new File(['bytes'], 'a.bin'))
+    ).resolves.toBeUndefined()
+  })
 
-    expect([...begun, ...ended].map(({ isDeleted }) => isDeleted)).toEqual([
-      true,
-      true,
-      true,
-      true
+  it('replays the canvas, the packs, the startup and readiness to the runtime when a pack first loads the node API', async () => {
+    const { version, heard } = recordingVersion()
+    const { host } = hostOver(version)
+    host.provideCanvas(fromAny('canvas'))
+    host.providePacks([TEST_PACK])
+    host.publish()
+    host.markReady()
+
+    await host.load('v4')
+
+    expect(heard).toEqual([
+      ['provideCanvas', ['canvas']],
+      ['providePacks', [[TEST_PACK]]],
+      ['publish', []],
+      ['markReady', []]
     ])
   })
 
-  it('gives the canvas to every version and publishes each', () => {
-    const source = {
-      visibleGraph: () => graph,
-      canvas: () => null,
-      followMoves: () => () => {},
-      followDragEnds: () => () => {}
-    }
-
-    host.provideCanvas(source)
+  it('replays no readiness from an earlier startup', async () => {
+    const { version, heard } = recordingVersion()
+    const { host } = hostOver(version)
+    host.publish()
+    host.markReady()
     host.publish()
 
-    expect(later.version.provideCanvas).toHaveBeenCalledExactlyOnceWith(source)
-    expect(later.version.publish).toHaveBeenCalledOnce()
-    expect(window.comfy_v4).toBe(current)
+    await host.load('v4')
+
+    expect(heard).toEqual([['publish', []]])
   })
 
-  it("sets aside every version's handles to a node a restore lacks, and retires them when another node takes its id", () => {
-    const versions = [current, later.comfy]
-    const nodes = versions.map((comfy) => comfy.graph.nodes()[0])
-    const [outgoing] = graph.nodes
+  it('joins the runtime once, and gives every import of a version the same comfy', async () => {
+    const { version } = recordingVersion()
+    const { join, host } = hostOver(version)
 
-    host.beforeHistoryRestore(graph, { id: graph.id, nodes: [] })
-    graph.remove(outgoing)
-    const newcomer = new LGraphNode('Newcomer')
-    newcomer.id = outgoing.id
-    graph.add(newcomer)
-    const during = nodes.map((node) => node.getTitle())
-    host.afterHistoryRestore()
+    const [first, second] = await Promise.all([
+      host.load('v4'),
+      host.load('v4')
+    ])
 
-    expect(during).toEqual([undefined, undefined])
-    expect(nodes.map(({ isDeleted }) => isDeleted)).toEqual([true, true])
-    expect(versions.map((comfy) => comfy.graph.nodes()[0]?.getTitle())).toEqual(
-      ['Newcomer', 'Newcomer']
-    )
+    expect(second).toBe(first)
+    expect(await host.load('v4')).toBe(first)
+    expect(join).toHaveBeenCalledOnce()
   })
 
-  it('gives every version the packs the backend verified', () => {
-    const meta = { url: moduleUrl(TEST_PACK.segment) }
+  it('refuses a version it does not serve, and joins no runtime for it', async () => {
+    const { version } = recordingVersion()
+    const { join, host } = hostOver(version)
 
-    host.providePacks([{ ...TEST_PACK, version: '2.0.0' }])
-
-    expect(
-      [current, later.comfy].map((comfy) => comfy.registerPack(meta).version)
-    ).toEqual(['2.0.0', '2.0.0'])
+    await expect(host.load('v5')).rejects.toThrow(TypeError)
+    expect(join).not.toHaveBeenCalled()
   })
 
-  it('tells every version a workflow loaded', () => {
-    const heard: string[] = []
-    current.onWorkflowLoaded(() => heard.push('current'))
-    later.comfy.onWorkflowLoaded(() => heard.push('later'))
-
-    host.workflowLoaded()
-
-    expect(heard).toEqual(['current', 'later'])
-  })
-
-  it('keeps the workflow the first version that reads a file finds', async () => {
-    const file = new File(['bytes'], 'a.bin')
-    const unregister = current.workflow.registerImporter(
-      importer('Current.reader', 1)
-    )
-    later.comfy.workflow.registerImporter(importer('Later.reader', 2))
-
-    expect(await host.importWorkflowFile(file)).toEqual({
-      workflow: { version: 1 }
+  it('installs its loader under the shared symbol when it publishes', () => {
+    const { version } = recordingVersion()
+    const { host } = hostOver(version)
+    const loader = Symbol.for('comfyui.nodeApi')
+    onTestFinished(() => {
+      Reflect.deleteProperty(globalThis, loader)
     })
 
-    unregister()
+    host.publish()
 
-    expect(await host.importWorkflowFile(file)).toEqual({
-      workflow: { version: 2 }
-    })
+    expect(Reflect.get(globalThis, loader)).toBe(host.load)
   })
 
   it.for([
@@ -174,69 +155,109 @@ describe('the node API host', () => {
     { call: 'workflowLoaded', args: [] },
     { call: 'deliverPreview', args: ['root', '3', 'blob'] }
   ] as const)(
-    'hands $call to every version, oldest first, with its arguments',
-    ({ call, args }) => {
-      const heard: [string, unknown[]][] = []
-      const spy = (name: string) =>
-        fromAny<VersionHost, object>(
-          new Proxy(
-            {},
-            {
-              get:
-                () =>
-                (...given: unknown[]) =>
-                  heard.push([name, given])
-            }
-          )
-        )
-      const fanned = createNodeApiHost([spy('older'), spy('newer')])
+    'hands $call to the joined runtime with its arguments',
+    async ({ call, args }) => {
+      const { version, heard } = recordingVersion()
+      const { host } = hostOver(version)
+      await host.load('v4')
 
-      Reflect.apply(fanned[call], fanned, args)
+      Reflect.apply(host[call], host, args)
 
-      expect(heard).toEqual([
-        ['older', args],
-        ['newer', args]
-      ])
+      expect(heard).toEqual([[call, args]])
     }
   )
 
-  it('hands the queue’s calls and the prompt’s nodes to every version, and leaves out the inputs any of them omits', () => {
+  it('hands the queue’s calls, the prompt’s nodes and the omitted inputs to the joined runtime', async () => {
     const heard: string[] = []
-    const version = (name: string, omitted: string[]) =>
+    const { host } = hostOver(
       fromPartial<VersionHost>({
         queue: {
-          promptSubmitted: (...args) => heard.push(`${name} ${args.join(' ')}`),
-          promptRejected: () => heard.push(`${name} rejected`),
-          queueSettled: () => heard.push(`${name} settled`)
+          promptSubmitted: (...args) => heard.push(args.join(' ')),
+          promptRejected: () => heard.push('rejected'),
+          queueSettled: () => heard.push('settled')
         },
         frontendExecution: {
-          adoptNodes: () => heard.push(`${name} adopted`),
-          omittedInputs: () => omitted
+          adoptNodes: () => heard.push('adopted'),
+          omittedInputs: () => ['a']
         }
       })
-    const fanned = createNodeApiHost([
-      version('older', ['a']),
-      version('newer', ['b'])
-    ])
+    )
+    await host.load('v4')
 
-    fanned.queue.promptsAccepted('graph', 1, [{ promptId: 'p', nodeCount: 2 }])
-    fanned.queue.promptRejected('graph')
-    fanned.queue.queueSettled()
-    fanned.frontendExecution.adoptNodes(fromAny(new Map()))
+    host.queue.promptsAccepted('graph', 1, [{ promptId: 'p', nodeCount: 2 }])
+    host.queue.promptRejected('graph')
+    host.queue.queueSettled()
+    host.frontendExecution.adoptNodes(fromAny(new Map()))
 
-    expect(heard).toEqual([
-      'older 1 p 2',
-      'newer 1 p 2',
-      'older rejected',
-      'newer rejected',
-      'older settled',
-      'newer settled',
-      'older adopted',
-      'newer adopted'
-    ])
-    expect(fanned.frontendExecution.omittedInputs(fromAny({}))).toEqual([
-      'a',
-      'b'
-    ])
+    expect(heard).toEqual(['1 p 2', 'rejected', 'settled', 'adopted'])
+    expect(host.frontendExecution.omittedInputs(fromAny({}))).toEqual(['a'])
+  })
+})
+
+describe("the app's node API host", () => {
+  it("retires V4's handles when a document begins, and when the host freezes it to load another", async () => {
+    const graph = graphWithOneNode()
+    const comfy = await joinedApi()
+    const begun = comfy.graph.nodes()[0]
+    useNodeApiHost().beginDocument()
+    const ended = comfy.graph.nodes()[0]
+
+    useNodeApiHost().endDocument(graph)
+
+    expect([begun.isDeleted, ended.isDeleted]).toEqual([true, true])
+  })
+
+  it('sets aside handles to a node a restore lacks, and retires them when another node takes its id', async () => {
+    const graph = graphWithOneNode()
+    const comfy = await joinedApi()
+    const node = comfy.graph.nodes()[0]
+    const [outgoing] = graph.nodes
+    const host = useNodeApiHost()
+
+    host.beforeHistoryRestore(graph, { id: graph.id, nodes: [] })
+    graph.remove(outgoing)
+    const newcomer = new LGraphNode('Newcomer')
+    newcomer.id = outgoing.id
+    graph.add(newcomer)
+    const during = node.getTitle()
+    host.afterHistoryRestore()
+
+    expect(during).toBeUndefined()
+    expect(node.isDeleted).toBe(true)
+    expect(comfy.graph.nodes()[0]?.getTitle()).toBe('Newcomer')
+  })
+
+  it('gives the served comfy the packs the backend verified before any pack loaded it', async () => {
+    useNodeApiHost().providePacks([{ ...TEST_PACK, version: '2.0.0' }])
+
+    const comfy = await servedApi()
+
+    expect(
+      comfy.registerPack({ url: moduleUrl(TEST_PACK.segment) }).pack
+    ).toEqual({ id: TEST_PACK.id, version: '2.0.0' })
+  })
+
+  it('tells V4 a workflow loaded', async () => {
+    const comfy = await joinedApi()
+    const heard = vi.fn()
+    comfy.onWorkflowLoaded(heard)
+
+    expect(useNodeApiHost().workflowLoaded()).toBe(true)
+    expect(heard).toHaveBeenCalledOnce()
+  })
+
+  it("reads a file with V4's importers", async () => {
+    const comfy = await joinedApi()
+    onTestFinished(
+      comfy.workflow.registerImporter({
+        id: 'Current.reader',
+        maxBytes: 1024,
+        parse: () => ({ workflow: { version: 1 } })
+      })
+    )
+
+    await expect(
+      useNodeApiHost().importWorkflowFile(new File(['bytes'], 'a.bin'))
+    ).resolves.toEqual({ workflow: { version: 1 } })
   })
 })

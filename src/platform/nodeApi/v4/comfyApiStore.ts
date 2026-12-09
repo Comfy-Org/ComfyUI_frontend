@@ -36,15 +36,12 @@ export const useComfyApiStore = defineStore('comfyApiV4', () => {
 
   function publish(): void {
     host.markStarting()
-    Object.defineProperty(window, 'comfy_v4', {
-      value: comfy,
-      enumerable: true,
-      configurable: true
-    })
     installNodeTypeHooks()
   }
 
   return {
+    comfy,
+    identifyPack: host.identifyPack,
     publish,
     provideCanvas,
     workflowLoaded: host.workflowLoaded,

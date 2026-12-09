@@ -1,5 +1,7 @@
+import { once } from 'es-toolkit'
 import { defineStore } from 'pinia'
 
+import type { Comfy } from '@/platform/extApi/comfy'
 import {
   extPromptStages,
   notifyExtQueueAfterRun,
@@ -8,12 +10,16 @@ import {
 } from '@/platform/extApi/registryAccess'
 import type { PromptBuildHooks } from '@/utils/executionUtil'
 
+import type { NodeApiRuntime } from './runtime'
+import type { CanvasSource } from './shared/canvasSource'
 import type {
   ImportedWorkflow,
+  ServedPack,
   VersionHost,
   VersionNotices
 } from './shared/versionHost'
-import { useComfyApiStore } from './v4/comfyApiStore'
+import { VERSION_LIST } from './versionList'
+import type { VersionName } from './versionList'
 
 /** A prompt the backend accepted in one run call. */
 export interface AcceptedPrompt {
@@ -21,58 +27,138 @@ export interface AcceptedPrompt {
   readonly nodeCount: number
 }
 
-/** The host's one door into the node API: each call reaches every published version, oldest first. */
+interface JoinedRuntime {
+  readonly version: VersionHost
+  readonly runtime: NodeApiRuntime
+}
+
+const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
+
+function isVersionName(name: string): name is VersionName {
+  return Object.hasOwn(VERSION_LIST, name)
+}
+
+async function joinRuntime(): Promise<JoinedRuntime> {
+  const [
+    { useComfyApiStore },
+    { createNodeApiRuntime },
+    { getSharedExtensionRuntime }
+  ] = await Promise.all([
+    import('./v4/comfyApiStore'),
+    import('./runtime'),
+    import('@/platform/extApi/loader')
+  ])
+  const store = useComfyApiStore()
+  return {
+    version: store,
+    runtime: createNodeApiRuntime(
+      store.identifyPack,
+      getSharedExtensionRuntime()
+    )
+  }
+}
+
+/** The host's one door into the node API; the runtime joins when a pack first imports a served module. */
 export const useNodeApiHost = defineStore('nodeApiHost', () =>
-  createNodeApiHost([useComfyApiStore()])
+  createNodeApiHost(joinRuntime)
 )
 
-export function createNodeApiHost(versions: readonly VersionHost[]) {
-  const toEach =
+export function createNodeApiHost(join: () => Promise<JoinedRuntime>) {
+  let joined: VersionHost | undefined
+  let canvas: CanvasSource | undefined
+  let packs: { readonly served: readonly ServedPack[] | undefined } | undefined
+  let published = false
+  let ready = false
+
+  const joinOnce = once(async () => {
+    const { version, runtime } = await join()
+    if (canvas) version.provideCanvas(canvas)
+    if (packs) version.providePacks(packs.served)
+    if (published) version.publish()
+    if (ready) version.markReady()
+    joined = version
+    return runtime
+  })
+
+  const loads = new Map<VersionName, Promise<Comfy>>()
+
+  async function loadVersion(name: VersionName): Promise<Comfy> {
+    const [runtime, { createApi }] = await Promise.all([
+      joinOnce(),
+      VERSION_LIST[name]()
+    ])
+    return createApi(runtime)
+  }
+
+  function load(name: string): Promise<Comfy> {
+    if (!isVersionName(name)) {
+      return Promise.reject(
+        new TypeError(`[comfy] No node API version is named '${name}'.`)
+      )
+    }
+    let loading = loads.get(name)
+    if (!loading) {
+      loading = loadVersion(name)
+      loads.set(name, loading)
+    }
+    return loading
+  }
+
+  const toJoined =
     <K extends keyof VersionNotices>(call: K) =>
     (...args: Parameters<VersionNotices[K]>) => {
-      for (const version of versions)
-        Reflect.apply(version[call], version, args)
+      if (joined) Reflect.apply(joined[call], joined, args)
     }
 
   const calls = {
-    provideCanvas: toEach('provideCanvas'),
-    publish: toEach('publish'),
-    markReady: toEach('markReady'),
-    providePacks: toEach('providePacks'),
-    endDocument: toEach('endDocument'),
-    loadEnded: toEach('loadEnded'),
-    beginDocument: toEach('beginDocument'),
-    startHistoryRestore: toEach('startHistoryRestore'),
-    beforeHistoryRestore: toEach('beforeHistoryRestore'),
-    afterHistoryRestore: toEach('afterHistoryRestore'),
-    workflowLoaded: () =>
-      versions.map((version) => version.workflowLoaded()).includes(true),
-    deliverPreview: toEach('deliverPreview'),
+    provideCanvas(source: CanvasSource) {
+      canvas = source
+      joined?.provideCanvas(source)
+    },
+    publish() {
+      published = true
+      ready = false
+      Object.defineProperty(globalThis, NODE_API_LOADER, {
+        value: load,
+        configurable: true
+      })
+      joined?.publish()
+    },
+    markReady() {
+      ready = true
+      joined?.markReady()
+    },
+    providePacks(served: readonly ServedPack[] | undefined) {
+      packs = { served }
+      joined?.providePacks(served)
+    },
+    endDocument: toJoined('endDocument'),
+    loadEnded: toJoined('loadEnded'),
+    beginDocument: toJoined('beginDocument'),
+    startHistoryRestore: toJoined('startHistoryRestore'),
+    beforeHistoryRestore: toJoined('beforeHistoryRestore'),
+    afterHistoryRestore: toJoined('afterHistoryRestore'),
+    workflowLoaded: () => joined?.workflowLoaded() ?? false,
+    deliverPreview: toJoined('deliverPreview'),
     async importWorkflowFile(
       file: File
     ): Promise<ImportedWorkflow | undefined> {
-      for (const version of versions) {
-        const read = await version.importWorkflowFile(file)
-        if (read) return read
-      }
-      return tryExtImportWorkflow(file)
+      return (
+        (await joined?.importWorkflowFile(file)) ?? tryExtImportWorkflow(file)
+      )
     }
   } satisfies Omit<VersionHost, 'queue' | 'frontendExecution'>
 
   const frontendExecution: PromptBuildHooks = {
-    adoptNodes: (nodes) => {
-      for (const { frontendExecution } of versions)
-        frontendExecution.adoptNodes(nodes)
-    },
+    adoptNodes: (nodes) => joined?.frontendExecution.adoptNodes(nodes),
     omittedInputs: (node) =>
-      versions.flatMap(({ frontendExecution }) =>
-        frontendExecution.omittedInputs(node)
-      ),
+      joined?.frontendExecution.omittedInputs(node) ?? [],
     ...extPromptStages
   }
 
   return {
     ...calls,
+    load,
     frontendExecution,
     queue: {
       promptsAccepted(
@@ -80,21 +166,18 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
         requestId: number,
         prompts: readonly AcceptedPrompt[]
       ) {
-        for (const { queue } of versions)
-          for (const { promptId, nodeCount } of prompts)
-            queue.promptSubmitted(requestId, promptId, nodeCount)
+        for (const { promptId, nodeCount } of prompts)
+          joined?.queue.promptSubmitted(requestId, promptId, nodeCount)
         notifyExtQueueAfterRun(
           graphId,
           prompts.map(({ promptId }) => promptId)
         )
       },
       promptRejected(graphId: string) {
-        for (const { queue } of versions) queue.promptRejected()
+        joined?.queue.promptRejected()
         notifyExtQueueRejected(graphId)
       },
-      queueSettled: () => {
-        for (const { queue } of versions) queue.queueSettled()
-      }
+      queueSettled: () => joined?.queue.queueSettled()
     }
   }
 }

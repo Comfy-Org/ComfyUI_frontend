@@ -1,25 +1,33 @@
-import { assert, onTestFinished } from 'vitest'
+import { onTestFinished } from 'vitest'
 
+import type { Comfy as ServedComfy } from '@/platform/extApi/comfy'
+import { getSharedExtensionRuntime } from '@/platform/extApi/loader'
+import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
 import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
 import type { Comfy } from '@/platform/nodeApi/v4/types'
 
-function restoreWindowApiAfterTest(): void {
-  const original = Object.getOwnPropertyDescriptor(window, 'comfy_v4')
-  onTestFinished(() => {
-    if (original) Object.defineProperty(window, 'comfy_v4', original)
-    else delete window.comfy_v4
-  })
-}
+const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
 
 export function publishedApi(): Comfy {
-  restoreWindowApiAfterTest()
-  useComfyApiStore().publish()
-  const comfy = window.comfy_v4
-  assert(comfy, 'the node API was not published')
-  return comfy
+  const store = useComfyApiStore()
+  store.publish()
+  return store.comfy
 }
 
-export function withoutPublishedApi(): void {
-  restoreWindowApiAfterTest()
-  delete window.comfy_v4
+/** The `comfy` a pack imports from `/comfy/api/v4.js`, through the loader the host installs. */
+export function servedApi(): Promise<ServedComfy> {
+  const host = useNodeApiHost()
+  onTestFinished(() => {
+    Reflect.deleteProperty(globalThis, NODE_API_LOADER)
+    const runtime = getSharedExtensionRuntime()
+    for (const packId of runtime.activePacks()) runtime.deactivatePack(packId)
+  })
+  host.publish()
+  return host.load('v4')
+}
+
+/** V4's handles once a pack has imported `/comfy/api/v4.js`, so what the host drives reaches them. */
+export async function joinedApi(): Promise<Comfy> {
+  await servedApi()
+  return useComfyApiStore().comfy
 }
