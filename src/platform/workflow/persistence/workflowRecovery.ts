@@ -137,15 +137,39 @@ function restoreRemappedTemporaryDraft(
   return null
 }
 
+function restoreSingleTemporaryDraft(
+  path: string,
+  skipExistingPath?: string
+): string | null {
+  const workflowStore = useWorkflowStore()
+  const draftStore = useWorkflowDraftStoreV2()
+  const existing = workflowStore.getWorkflowByPath(path)
+  if (existing && existing.path !== skipExistingPath) return null
+  const draft = draftStore.getDraft(path)
+  if (!draft?.isTemporary) return null
+  try {
+    const workflowData = JSON.parse(draft.data)
+    if (skipExistingPath) {
+      return restoreRemappedTemporaryDraft(path, draft, workflowData)
+    }
+    const restored = workflowStore.createTemporary(draft.name, workflowData)
+    if (restored.path === path) {
+      restored.lastModified = draft.updatedAt
+    }
+    return restored.path
+  } catch (err) {
+    console.warn('Failed to parse workflow draft, creating with default', err)
+    draftStore.removeDraft(path)
+    return workflowStore.createTemporary(draft.name).path
+  }
+}
+
 /** Recovers temporary workflows from their stored drafts and returns any remapped paths. */
 export function restoreTemporaryWorkflowsFromDrafts(
   paths: readonly string[],
   options: { skipExistingPath?: string } = {}
 ): Map<string, string> {
-  const workflowStore = useWorkflowStore()
-  const draftStore = useWorkflowDraftStoreV2()
   const restoredPaths = new Map<string, string>()
-
   const orderedPaths = options.skipExistingPath
     ? [
         ...paths.filter((path) => path !== options.skipExistingPath),
@@ -154,32 +178,11 @@ export function restoreTemporaryWorkflowsFromDrafts(
     : paths
 
   for (const path of orderedPaths) {
-    const existing = workflowStore.getWorkflowByPath(path)
-    if (existing && existing.path !== options.skipExistingPath) continue
-    const draft = draftStore.getDraft(path)
-    if (!draft?.isTemporary) continue
-    try {
-      const workflowData = JSON.parse(draft.data)
-      if (options.skipExistingPath) {
-        const restoredPath = restoreRemappedTemporaryDraft(
-          path,
-          draft,
-          workflowData
-        )
-        if (restoredPath) restoredPaths.set(path, restoredPath)
-      } else {
-        const restored = workflowStore.createTemporary(draft.name, workflowData)
-        if (restored.path === path) {
-          restored.lastModified = draft.updatedAt
-        }
-        restoredPaths.set(path, restored.path)
-      }
-    } catch (err) {
-      console.warn('Failed to parse workflow draft, creating with default', err)
-      draftStore.removeDraft(path)
-      const restored = workflowStore.createTemporary(draft.name)
-      restoredPaths.set(path, restored.path)
-    }
+    const restoredPath = restoreSingleTemporaryDraft(
+      path,
+      options.skipExistingPath
+    )
+    if (restoredPath) restoredPaths.set(path, restoredPath)
   }
 
   return restoredPaths
