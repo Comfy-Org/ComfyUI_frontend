@@ -521,13 +521,17 @@ test.describe(
         const node = await comfyPage.nodeOps.getNodeRefById('3')
         const initialPosition = await node.getProperty<[number, number]>('pos')
 
-        await test.step('Move a node in Tab A', async () => {
-          await node.dragBy({ x: 100, y: 50 })
-          await expect
-            .poll(() => node.getProperty<[number, number]>('pos'))
-            .not.toEqual(initialPosition)
-          await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
-        })
+        const movedPosition =
+          await test.step('Move a node in Tab A', async () => {
+            await node.dragBy({ x: 100, y: 50 })
+            await expect
+              .poll(() => node.getProperty<[number, number]>('pos'))
+              .not.toEqual(initialPosition)
+            await expect
+              .poll(() => comfyPage.workflow.getUndoQueueSize())
+              .toBe(1)
+            return node.getProperty<[number, number]>('pos')
+          })
 
         const tabsBeforeNew = await comfyPage.menu.topbar.getTabNames()
 
@@ -557,7 +561,7 @@ test.describe(
           await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
           await expect
             .poll(() => node.getProperty<[number, number]>('pos'))
-            .not.toEqual(initialPosition)
+            .toEqual(movedPosition)
           await expect(async () => {
             await comfyPage.menu.topbar.triggerTopbarCommand(['Edit', 'Undo'])
           }).toPass({ timeout: 5000 })
