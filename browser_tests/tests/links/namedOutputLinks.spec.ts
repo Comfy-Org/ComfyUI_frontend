@@ -468,24 +468,43 @@ test(
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     })
 
-    const reveal = comfyPage.page.getByTestId(
-      TestIds.canvas.toggleHiddenLinksRevealButton
+    const linkVisibility = comfyPage.page.getByTestId(
+      TestIds.canvas.toggleLinkVisibilityButton
     )
 
-    await test.step('Show Hidden Links on the canvas toolbar shows them without changing the workflow', async () => {
+    await test.step('The link visibility button cycles to showing all links without changing the workflow', async () => {
       await comfyPage.settings.setSetting('Comfy.Graph.CanvasMenu', true)
-      await reveal.click()
-      await expect(reveal).toHaveAttribute('aria-pressed', 'true')
-      await expect(reveal).toHaveAccessibleName('Stop Showing Hidden Links')
+      await expect(linkVisibility).toHaveAccessibleName(
+        'Links: hiding hidden links'
+      )
+      await linkVisibility.click()
+      await expect(linkVisibility).toHaveAccessibleName('Links: showing all')
+      await expect
+        .poll(() =>
+          comfyPage.settings.getSetting('Comfy.Canvas.RevealHiddenLinks')
+        )
+        .toBe(true)
       await expect
         .poll(() => namedOutputs.getLinkInto(encodeOne, 'clip'))
         .toMatchObject({ presentation: { hidden: true, label: 'CLIP' } })
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
     })
 
-    await test.step('Stop Showing Hidden Links hides them again', async () => {
-      await reveal.click()
-      await expect(reveal).toHaveAttribute('aria-pressed', 'false')
+    await test.step('It then hides every link, and returns to hiding only hidden links', async () => {
+      await linkVisibility.click()
+      await expect(linkVisibility).toHaveAccessibleName('Links: hiding all')
+      await expect
+        .poll(() =>
+          comfyPage.settings.getSetting('Comfy.Canvas.RevealHiddenLinks')
+        )
+        .toBe(false)
+      await linkVisibility.click()
+      await expect(linkVisibility).toHaveAccessibleName(
+        'Links: hiding hidden links'
+      )
+      await expect
+        .poll(() => namedOutputs.getLinkInto(encodeOne, 'clip'))
+        .toMatchObject({ presentation: { hidden: true, label: 'CLIP' } })
     })
   }
 )
