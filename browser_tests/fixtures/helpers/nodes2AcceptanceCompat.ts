@@ -3,7 +3,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
-const COMPAT_PACK_INSTALLED = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
+/** Run A: the ComfyCompatibilityNodes pack is installed beside the packs. */
+export const COMPAT_PACK_INSTALLED = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
 
 function swapsInThisRun(comfyPage: ComfyPage) {
   return COMPAT_PACK_INSTALLED && comfyPage.isVueNodes

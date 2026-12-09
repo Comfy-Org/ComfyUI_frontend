@@ -17,10 +17,15 @@ import {
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   CHOOSER,
+  CHOOSER_STAND_IN,
+  chooseImages,
+  chooserState,
+  clickConfirm,
+  countChooseListeners,
   pauseWithTwoImages,
-  selectedImages,
-  clickConfirm
+  selectedImages
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.easyuse'
+import { COMPAT_PACK_INSTALLED } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 for (const renderer of PACK_RENDERERS) {
   test.describe(
@@ -68,6 +73,88 @@ for (const renderer of PACK_RENDERERS) {
           selected: [0]
         })
       })
+
+      if (COMPAT_PACK_INSTALLED)
+        test.describe('Image Chooser stand-in (Run A)', () => {
+          test('an event for one chooser touches only that chooser, and the other still works after the first is removed', async ({
+            comfyPage
+          }) => {
+            const first = await addPackNode(
+              comfyPage,
+              CHOOSER_STAND_IN,
+              [100, 60],
+              [400, 300]
+            )
+            const second = await addPackNode(
+              comfyPage,
+              CHOOSER_STAND_IN,
+              [600, 60],
+              [400, 300]
+            )
+
+            await chooseImages(comfyPage, first, ['n2a_0.png', 'n2a_1.png'])
+            await expect
+              .poll(async () => (await chooserState(comfyPage, first))?.images)
+              .toBe(2)
+            expect((await chooserState(comfyPage, second))?.images).toBe(0)
+
+            await comfyPage.page.evaluate((id) => {
+              const graph = window.app!.graph
+              graph.remove(graph.getNodeById(id)!)
+            }, first)
+            await chooseImages(comfyPage, second, [
+              'n2a_0.png',
+              'n2a_1.png',
+              'n2a_2.png'
+            ])
+            await expect
+              .poll(async () => (await chooserState(comfyPage, second))?.images)
+              .toBe(3)
+          })
+
+          test('chooser listeners live only while a chooser is in the graph', async ({
+            comfyPage
+          }) => {
+            const liveListeners = await countChooseListeners(comfyPage)
+            await comfyPage.page.evaluate((type) => {
+              const node = window.LiteGraph!.createNode(type)
+              if (!node)
+                throw new Error('compat chooser type is not registered')
+            }, CHOOSER_STAND_IN)
+            const id = await addPackNode(
+              comfyPage,
+              CHOOSER_STAND_IN,
+              [100, 60],
+              [400, 300]
+            )
+            expect(await liveListeners()).toBe(1)
+
+            await comfyPage.page.evaluate((id) => {
+              const graph = window.app!.graph
+              graph.remove(graph.getNodeById(id)!)
+            }, id)
+            expect(await liveListeners()).toBe(0)
+          })
+
+          test('the saved mode follows the mode widget', async ({
+            comfyPage
+          }) => {
+            const id = await addPackNode(
+              comfyPage,
+              CHOOSER_STAND_IN,
+              [100, 60],
+              [400, 300]
+            )
+            await comfyPage.page.evaluate((id) => {
+              const node = window.app!.graph.getNodeById(id)!
+              node.widgets!.find((widget) => widget.name === 'mode')!.value =
+                'Keep Last Selection'
+            }, id)
+            expect((await chooserState(comfyPage, id))?.savedMode).toBe(
+              'Keep Last Selection'
+            )
+          })
+        })
     }
   )
 }
