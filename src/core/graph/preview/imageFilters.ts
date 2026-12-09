@@ -1,0 +1,312 @@
+/** RGBA pixels in row order, as a canvas stores them. */
+export interface Pixels {
+  readonly width: number
+  readonly height: number
+  readonly data: Uint8ClampedArray<ArrayBuffer>
+}
+
+type Params = Readonly<Record<string, unknown>>
+
+const QUANTIZE_DITHERS = [
+  'none',
+  'floyd-steinberg',
+  'bayer-2',
+  'bayer-4',
+  'bayer-8',
+  'bayer-16'
+] as const
+type Dither = (typeof QUANTIZE_DITHERS)[number]
+
+type PixelTransform = (pixels: Pixels) => Pixels
+
+const filters: Readonly<
+  Record<string, (params: Params) => PixelTransform | undefined>
+> = {
+  invert: () => (pixels) =>
+    mapColorChannels(pixels, (channel) => channel.map((v) => 255 - v)),
+  blur: ({ blur_radius, sigma }) =>
+    positive(blur_radius) && positive(sigma)
+      ? (pixels) => gaussianBlur(pixels, Math.round(blur_radius), sigma)
+      : undefined,
+  sharpen: ({ sharpen_radius, sigma, alpha }) =>
+    positive(sharpen_radius) && positive(sigma) && isFiniteNumber(alpha)
+      ? (pixels) => sharpen(pixels, Math.round(sharpen_radius), sigma, alpha)
+      : undefined,
+  quantize: ({ colors, dither }) =>
+    positive(colors) && isDither(dither)
+      ? (pixels) => quantize(pixels, Math.min(256, Math.round(colors)), dither)
+      : undefined
+}
+
+function transformFor(
+  filter: string,
+  params: Params
+): PixelTransform | undefined {
+  return Object.hasOwn(filters, filter) ? filters[filter](params) : undefined
+}
+
+/** Whether the client can render this filter with these params. */
+export function canApplyFilter(filter: string, params: Params): boolean {
+  return transformFor(filter, params) !== undefined
+}
+
+/** The filter applied as the backend node applies it, or undefined when the client cannot render it with these params. */
+export function applyFilter(
+  pixels: Pixels,
+  filter: string,
+  params: Params
+): Pixels | undefined {
+  return transformFor(filter, params)?.(pixels)
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function positive(value: unknown): value is number {
+  return isFiniteNumber(value) && value > 0
+}
+
+function isDither(value: unknown): value is Dither {
+  return QUANTIZE_DITHERS.some((dither) => dither === value)
+}
+
+function channelPlane({ width, height, data }: Pixels, c: number) {
+  const plane = new Float64Array(width * height)
+  for (let i = 0; i < plane.length; i++) plane[i] = data[i * 4 + c]
+  return plane
+}
+
+function mapColorChannels(
+  pixels: Pixels,
+  map: (channel: Float64Array) => Float64Array
+): Pixels {
+  const data = new Uint8ClampedArray(pixels.data)
+  for (let c = 0; c < 3; c++) {
+    const mapped = map(channelPlane(pixels, c))
+    for (let i = 0; i < mapped.length; i++) data[i * 4 + c] = mapped[i]
+  }
+  return { width: pixels.width, height: pixels.height, data }
+}
+
+function gaussianWeights(radius: number, sigma: number): Float64Array {
+  const size = radius * 2 + 1
+  const weights = new Float64Array(size)
+  for (let i = 0; i < size; i++) {
+    const x = size === 1 ? 0 : -1 + (2 * i) / (size - 1)
+    weights[i] = Math.exp(-(x * x) / (2 * sigma * sigma))
+  }
+  const total = weights.reduce((sum, w) => sum + w, 0)
+  return weights.map((w) => w / total)
+}
+
+function reflect(index: number, length: number): number {
+  if (length === 1) return 0
+  const period = 2 * (length - 1)
+  const wrapped = ((index % period) + period) % period
+  return wrapped < length ? wrapped : period - wrapped
+}
+
+function convolveAxis(
+  plane: Float64Array,
+  width: number,
+  height: number,
+  weights: Float64Array,
+  horizontal: boolean
+): Float64Array {
+  const radius = (weights.length - 1) / 2
+  const out = new Float64Array(plane.length)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let sum = 0
+      for (let k = -radius; k <= radius; k++) {
+        const source = horizontal
+          ? y * width + reflect(x + k, width)
+          : reflect(y + k, height) * width + x
+        sum += weights[k + radius] * plane[source]
+      }
+      out[y * width + x] = sum
+    }
+  }
+  return out
+}
+
+function blurPlane(
+  plane: Float64Array,
+  { width, height }: Pixels,
+  weights: Float64Array
+): Float64Array {
+  const rows = convolveAxis(plane, width, height, weights, true)
+  return convolveAxis(rows, width, height, weights, false)
+}
+
+function gaussianBlur(pixels: Pixels, radius: number, sigma: number): Pixels {
+  const weights = gaussianWeights(radius, sigma)
+  return mapColorChannels(pixels, (channel) =>
+    blurPlane(channel, pixels, weights)
+  )
+}
+
+function sharpen(
+  pixels: Pixels,
+  radius: number,
+  sigma: number,
+  alpha: number
+): Pixels {
+  const weights = gaussianWeights(radius, sigma)
+  const amount = alpha * 10
+  return mapColorChannels(pixels, (channel) => {
+    const blurred = blurPlane(channel, pixels, weights)
+    return channel.map((v, i) => v * (1 + amount) - amount * blurred[i])
+  })
+}
+
+type Rgb = readonly [number, number, number]
+
+interface ColorBox {
+  readonly colors: readonly (readonly [Rgb, number])[]
+}
+
+function colorHistogram({ data }: Pixels): ColorBox {
+  const counts = new Map<number, number>()
+  for (let i = 0; i < data.length; i += 4) {
+    const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return {
+    colors: [...counts].map(([key, count]) => [
+      [(key >> 16) & 255, (key >> 8) & 255, key & 255],
+      count
+    ])
+  }
+}
+
+function widestChannel({ colors }: ColorBox): {
+  channel: number
+  range: number
+} {
+  return [0, 1, 2]
+    .map((channel) => {
+      const values = colors.map(([rgb]) => rgb[channel])
+      return { channel, range: Math.max(...values) - Math.min(...values) }
+    })
+    .reduce((widest, next) => (next.range > widest.range ? next : widest))
+}
+
+function splitAtMedian(box: ColorBox, channel: number): [ColorBox, ColorBox] {
+  const sorted = [...box.colors].sort((a, b) => a[0][channel] - b[0][channel])
+  const half = sorted.reduce((sum, [, count]) => sum + count, 0) / 2
+  let seen = 0
+  let cut = 1
+  for (; cut < sorted.length - 1; cut++) {
+    seen += sorted[cut - 1][1]
+    if (seen >= half) break
+  }
+  return [{ colors: sorted.slice(0, cut) }, { colors: sorted.slice(cut) }]
+}
+
+function medianCutPalette(pixels: Pixels, size: number): Rgb[] {
+  const boxes = [colorHistogram(pixels)]
+  while (boxes.length < size) {
+    const candidates = boxes
+      .map((box, index) => ({ index, ...widestChannel(box) }))
+      .filter(({ index }) => boxes[index].colors.length > 1)
+    if (!candidates.length) break
+    const widest = candidates.reduce((a, b) => (b.range > a.range ? b : a))
+    boxes.splice(
+      widest.index,
+      1,
+      ...splitAtMedian(boxes[widest.index], widest.channel)
+    )
+  }
+  return boxes.map(({ colors }) => {
+    const total = colors.reduce((sum, [, count]) => sum + count, 0)
+    const mean = (c: number) =>
+      Math.round(
+        colors.reduce((sum, [rgb, count]) => sum + rgb[c] * count, 0) / total
+      )
+    return [mean(0), mean(1), mean(2)]
+  })
+}
+
+function nearestColor(
+  palette: readonly Rgb[],
+  r: number,
+  g: number,
+  b: number
+) {
+  let best = palette[0]
+  let bestDistance = Infinity
+  for (const color of palette) {
+    const distance =
+      (color[0] - r) ** 2 + (color[1] - g) ** 2 + (color[2] - b) ** 2
+    if (distance < bestDistance) {
+      best = color
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+function bayerMatrix(order: number): number[][] {
+  if (order === 1) return [[0]]
+  const q = order * order
+  const m = bayerMatrix(order / 2).map((row) => row.map((v) => v * q))
+  const block = (offset: number) => m.map((row) => row.map((v) => v + offset))
+  const [tl, tr, bl, br] = [-1.5, 0.5, 1.5, -0.5].map(block)
+  return [
+    ...tl.map((row, i) => [...row, ...tr[i]]),
+    ...bl.map((row, i) => [...row, ...br[i]])
+  ].map((row) => row.map((v) => v / q))
+}
+
+function quantize(pixels: Pixels, colors: number, dither: Dither): Pixels {
+  const palette = medianCutPalette(pixels, colors)
+  const { width, height } = pixels
+  const work = Float64Array.from(pixels.data)
+  const data = new Uint8ClampedArray(pixels.data)
+  const order = dither.startsWith('bayer') ? Number(dither.split('-')[1]) : 0
+  const matrix = order ? bayerMatrix(order) : []
+  const spread = (2 * 256) / palette.length
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4
+      const offset = order ? spread * matrix[y % order][x % order] + 0.5 : 0
+      const rgb = [0, 1, 2].map((c) =>
+        order
+          ? Math.trunc(Math.min(255, Math.max(0, work[i + c] + offset)))
+          : work[i + c]
+      )
+      const color = nearestColor(palette, rgb[0], rgb[1], rgb[2])
+      for (let c = 0; c < 3; c++) {
+        data[i + c] = color[c]
+        if (dither === 'floyd-steinberg')
+          diffuseError(work, width, height, x, y, c, rgb[c] - color[c])
+      }
+    }
+  }
+  return { width, height, data }
+}
+
+function diffuseError(
+  work: Float64Array,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  c: number,
+  error: number
+) {
+  const spread: readonly (readonly [number, number, number])[] = [
+    [1, 0, 7 / 16],
+    [-1, 1, 3 / 16],
+    [0, 1, 5 / 16],
+    [1, 1, 1 / 16]
+  ]
+  for (const [dx, dy, share] of spread) {
+    const nx = x + dx
+    const ny = y + dy
+    if (nx >= 0 && nx < width && ny < height)
+      work[(ny * width + nx) * 4 + c] += error * share
+  }
+}

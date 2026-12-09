@@ -1,5 +1,6 @@
 import { shallowReactive } from 'vue'
 
+import { applyFilter, canApplyFilter } from '@/core/graph/preview/imageFilters'
 import { sourceImage } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 
@@ -14,11 +15,31 @@ export function previewImageUrls(
 ): readonly string[] | undefined {
   if (!value) return undefined
   if (value.kind === 'image') return value.urls
+  return renderOnce(value) ?? previewImageUrls(sourceImage(value))
+}
+
+/** Image URLs of exactly what a preview describes: undefined until its recipe renders, or when the client cannot render it. */
+export function renderedImageUrls(
+  value: PreviewValue | undefined
+): readonly string[] | undefined {
+  if (!value) return undefined
+  if (value.kind === 'image') return value.urls
+  return isExact(value) ? renderOnce(value) : undefined
+}
+
+function isExact(value: PreviewValue): boolean {
+  if (value.kind === 'image') return true
+  if (value.kind === 'filter')
+    return canApplyFilter(value.filter, value.params) && isExact(value.source)
+  return isExact(value.base) && isExact(value.overlay)
+}
+
+function renderOnce(value: PreviewValue): readonly string[] | undefined {
   const key = JSON.stringify(value)
   const url = rendered.get(key)
   if (url) return [url]
   startRender(key, value)
-  return previewImageUrls(sourceImage(value))
+  return undefined
 }
 
 function startRender(key: string, value: PreviewValue) {
@@ -56,13 +77,11 @@ async function renderToCanvas(
 ): Promise<HTMLCanvasElement | undefined> {
   if (value.kind === 'image') {
     const image = value.urls[0] && (await loadImage(value.urls[0]))
-    return image
-      ? canvasOf(image, image.naturalWidth, image.naturalHeight)
-      : undefined
+    return image ? canvasOf(image) : undefined
   }
   if (value.kind === 'filter') {
     const source = await renderToCanvas(value.source)
-    return source && applyFilter(source, value.filter, value.params)
+    return source && filterCanvas(source, value.filter, value.params)
   }
   const [base, overlay] = await Promise.all([
     renderToCanvas(value.base),
@@ -84,58 +103,37 @@ function loadImage(url: string): Promise<HTMLImageElement | undefined> {
   })
 }
 
-function canvasOf(
-  source: CanvasImageSource,
-  width: number,
-  height: number,
-  filter = 'none'
-): HTMLCanvasElement {
+function canvasOf(image: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const context = canvas.getContext('2d')
-  if (context) {
-    context.filter = filter
-    context.drawImage(source, 0, 0)
-  }
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  canvas.getContext('2d')?.drawImage(image, 0, 0)
   return canvas
 }
 
-function applyFilter(
-  source: HTMLCanvasElement,
+function filterCanvas(
+  canvas: HTMLCanvasElement,
   filter: string,
   params: Readonly<Record<string, unknown>>
 ): HTMLCanvasElement {
-  if (filter === 'invert') return invertColors(source)
-  if (filter === 'blur') {
-    const sigma = Number(params.sigma)
-    return Number.isFinite(sigma) && sigma > 0
-      ? canvasOf(source, source.width, source.height, `blur(${sigma}px)`)
-      : source
-  }
-  return source
-}
-
-function invertColors(canvas: HTMLCanvasElement): HTMLCanvasElement {
-  const context = canvas.getContext('2d')
-  const pixels = readPixels(context, canvas)
-  if (!context || !pixels) return canvas
-  const { data } = pixels
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = 255 - data[i]
-    data[i + 1] = 255 - data[i + 1]
-    data[i + 2] = 255 - data[i + 2]
-  }
-  context.putImageData(pixels, 0, 0)
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  const pixels = context && readPixels(context, canvas)
+  const filtered = pixels && applyFilter(pixels, filter, params)
+  if (!context || !filtered) return canvas
+  context.putImageData(
+    new ImageData(filtered.data, filtered.width, filtered.height),
+    0,
+    0
+  )
   return canvas
 }
 
 function readPixels(
-  context: CanvasRenderingContext2D | null,
+  context: CanvasRenderingContext2D,
   canvas: HTMLCanvasElement
 ): ImageData | undefined {
   try {
-    return context?.getImageData(0, 0, canvas.width, canvas.height)
+    return context.getImageData(0, 0, canvas.width, canvas.height)
   } catch {
     return undefined
   }
