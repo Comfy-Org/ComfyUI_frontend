@@ -170,6 +170,7 @@ jobs:
     uses: ./.github/workflows/ci-tests-unit.yaml
     permissions:
       contents: read
+      id-token: write
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
@@ -208,6 +209,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -236,6 +238,11 @@ jobs:
           name: playwright-shard-plans
           path: ${{ runner.temp }}/playwright-shard-plans
 
+      - name: Authenticate fork PRs with Flakiness.io
+        uses: flakiness/authenticate-fork-prs@b84c39fb86796b063a9152bdec3020b71c870477 # v1.2.0
+        with:
+          flakiness-project: comfy-org/ComfyUI_frontend
+
       - name: Run Playwright tests (Shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
         id: playwright
         run: pnpm exec playwright test --project=chromium --test-list="$PLAYWRIGHT_SHARD_PLAN_DIR/${{ matrix.shardIndex }}.txt" --add-reporter=./tools/snapshot-updates/src/snapshotUpdatesReporter.ts
@@ -243,6 +250,7 @@ jobs:
           PLAYWRIGHT_SHARD_PLAN_DIR: ${{ runner.temp }}/playwright-shard-plans/chromium
           PLAYWRIGHT_BLOB_OUTPUT_DIR: ./blob-report
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-chromium-${{ matrix.shardIndex }}.zip
+          FLAKINESS_TITLE: chromium shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
           COLLECT_COVERAGE: 'true'
 
       - name: Upload blob report
@@ -291,6 +299,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -319,6 +328,11 @@ jobs:
           name: playwright-shard-plans
           path: ${{ runner.temp }}/playwright-shard-plans
 
+      - name: Authenticate fork PRs with Flakiness.io
+        uses: flakiness/authenticate-fork-prs@b84c39fb86796b063a9152bdec3020b71c870477 # v1.2.0
+        with:
+          flakiness-project: comfy-org/ComfyUI_frontend
+
       - name: Run Playwright tests (cloud, Shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
         id: playwright
         run: pnpm exec playwright test --project=cloud --test-list="$PLAYWRIGHT_SHARD_PLAN_DIR/${{ matrix.shardIndex }}.txt" --add-reporter=./tools/snapshot-updates/src/snapshotUpdatesReporter.ts
@@ -326,6 +340,7 @@ jobs:
           PLAYWRIGHT_SHARD_PLAN_DIR: ${{ runner.temp }}/playwright-shard-plans/cloud
           PLAYWRIGHT_BLOB_OUTPUT_DIR: ./blob-report
           PLAYWRIGHT_BLOB_OUTPUT_NAME: report-cloud-${{ matrix.shardIndex }}.zip
+          FLAKINESS_TITLE: cloud shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
 
       - name: Upload blob report
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -360,6 +375,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -390,6 +406,11 @@ jobs:
         uses: ./.github/actions/setup-frontend
         with:
           node_cache: 'false'
+
+      - name: Authenticate fork PRs with Flakiness.io
+        uses: flakiness/authenticate-fork-prs@b84c39fb86796b063a9152bdec3020b71c870477 # v1.2.0
+        with:
+          flakiness-project: comfy-org/ComfyUI_frontend
 
       - name: Run Playwright tests (${{ matrix.browser }})
         id: playwright

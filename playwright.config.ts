@@ -58,7 +58,13 @@ export default defineConfig({
   ],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR ? 'blob' : 'html',
+  reporter: [
+    [process.env.PLAYWRIGHT_BLOB_OUTPUT_DIR ? 'blob' : 'html'],
+    [
+      '@flakiness/playwright',
+      { flakinessProject: 'comfy-org/ComfyUI_frontend' }
+    ]
+  ],
   ...maybeLocalOptions,
 
   globalSetup:

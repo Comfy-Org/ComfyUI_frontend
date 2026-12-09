@@ -34,6 +34,9 @@ jobs:
     if: ${{ needs.changes.outputs.should-run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -45,10 +48,15 @@ jobs:
       - name: Setup frontend
         uses: ./.github/actions/setup-frontend
 
+      - name: Authenticate fork PRs with Flakiness.io
+        uses: flakiness/authenticate-fork-prs@b84c39fb86796b063a9152bdec3020b71c870477 # v1.2.0
+        with:
+          flakiness-project: comfy-org/ComfyUI_frontend
+
       - name: Run Vitest tests with coverage
         env:
           VITEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: pnpm test:coverage --shard="$VITEST_SHARD" --reporter=default --reporter=blob --includeTaskLocation
+        run: pnpm test:coverage --shard="$VITEST_SHARD" --includeTaskLocation
 
       - name: Upload shard report
         if: ${{ !cancelled() }}
