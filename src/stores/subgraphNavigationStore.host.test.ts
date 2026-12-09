@@ -112,4 +112,35 @@ describe('subgraph navigation current host', () => {
 
     expect(store.currentHost).toMatchObject({ graphId: outer.id, id: inner.id })
   })
+
+  it('reports the host path of the instance entered through, nested', async () => {
+    const outer = createTestSubgraph({ name: 'outer' })
+    const root = outer.rootGraph
+    const nested = createTestSubgraph({ name: 'nested', rootGraph: root })
+    root.subgraphs.set(outer.id, outer)
+    root.subgraphs.set(nested.id, nested)
+    const { a, b } = addTwoHosts(outer)
+    const inner = createTestSubgraphNode(nested, { id: 5, parentGraph: outer })
+    outer.add(inner)
+    const { canvas, store } = await showOnCanvas(root)
+    expect(store.currentHostPath).toEqual([])
+
+    canvas.openSubgraph(outer, b)
+    canvas.openSubgraph(nested, inner)
+    expect(store.currentHostPath).toEqual([b.id, inner.id])
+
+    canvas.setGraph(root)
+    canvas.openSubgraph(outer, a)
+    expect(store.currentHostPath).toEqual([a.id])
+  })
+
+  it('has no host path when a repeated subgraph is entered without a host', async () => {
+    const subgraph = createTestSubgraph()
+    addTwoHosts(subgraph)
+    const { canvas, store } = await showOnCanvas(subgraph.rootGraph)
+
+    canvas.setGraph(subgraph)
+
+    expect(store.currentHostPath).toBeUndefined()
+  })
 })

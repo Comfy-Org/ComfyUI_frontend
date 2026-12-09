@@ -6,11 +6,19 @@ import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 export interface SelectedNode {
   id: string
   locatorId?: NodeLocatorId
+  /** Instance address the Agent tools accept: the root id, or host ids then the interior id joined by `/`. */
+  address?: string
   title: string
 }
 
 export function selectedNodeKey(node: SelectedNode): string {
-  return node.locatorId ?? node.id
+  return node.address ?? node.locatorId ?? node.id
+}
+
+/** The instance path of the graph that holds an addressed node; empty for the root graph. */
+export function nodeAddressScope(address: string): string {
+  const separator = address.lastIndexOf('/')
+  return separator === -1 ? '' : address.slice(0, separator)
 }
 
 export interface UseCanvasSelectionOptions {

@@ -107,11 +107,19 @@ export const inlinePromptSchema = new Schema({
       group: 'inline',
       inline: true,
       atom: true,
-      attrs: { id: {}, name: {}, scope: {}, locatorId: { default: null } },
+      attrs: {
+        id: {},
+        name: {},
+        scope: {},
+        locatorId: { default: null },
+        address: { default: null }
+      },
       toDOM: (node) => [
         'span',
         { 'data-node-id': node.attrs.id },
-        nodeReferenceText(`${node.attrs.name} #${node.attrs.id}`)
+        nodeReferenceText(
+          `${node.attrs.name} #${node.attrs.address ?? node.attrs.id}`
+        )
       ]
     },
     asset: {
@@ -167,6 +175,7 @@ function promptReferenceNode(reference: ComposerReference): Node {
         id: reference.node.id,
         name: reference.node.title,
         locatorId: reference.node.locatorId,
+        address: reference.node.address ?? null,
         scope: reference.scope
       })
     case 'asset':
@@ -270,7 +279,7 @@ export function promptNodeReference(
       ...(node.attrs.unavailable === true ? { unavailable: true } : {})
     }
   if (node.type.name === 'node') {
-    const { scope, locatorId } = node.attrs
+    const { scope, locatorId, address } = node.attrs
     if (typeof scope !== 'string') return
     return {
       kind: 'node',
@@ -279,7 +288,8 @@ export function promptNodeReference(
       node: {
         id,
         title: name,
-        ...(isNodeLocatorId(locatorId) ? { locatorId } : {})
+        ...(isNodeLocatorId(locatorId) ? { locatorId } : {}),
+        ...(typeof address === 'string' ? { address } : {})
       }
     }
   }

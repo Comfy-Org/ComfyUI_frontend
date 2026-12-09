@@ -727,6 +727,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         return (
           node.id === previous.id &&
           node.locatorId === previous.locatorId &&
+          node.address === previous.address &&
           node.title === previous.title
         )
       })

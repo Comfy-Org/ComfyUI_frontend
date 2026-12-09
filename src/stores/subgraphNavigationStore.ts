@@ -185,6 +185,23 @@ export const useSubgraphNavigationStore = defineStore(
       return instances.length === 1 ? instances[0] : undefined
     })
 
+    /** Host node ids from the root graph down to the open subgraph; undefined when any level's host is unknown. */
+    const currentHostPath = computed((): NodeId[] | undefined => {
+      const current = canvasStore.currentGraph
+      if (!isSubgraph(current)) return []
+      const stack = entries.value
+      const index = stack.findIndex(
+        ({ subgraphId }) => subgraphId === current.id
+      )
+      const host = currentHost.value
+      if (index === -1 || !host) return undefined
+      const path = [
+        ...stack.slice(0, index).map(({ hostId }) => hostId),
+        host.id
+      ]
+      return path.every(isNonNullish) ? path : undefined
+    })
+
     useEventListener(
       () => canvasStore.canvas?.canvas,
       'subgraph-opened',
@@ -685,6 +702,7 @@ export const useSubgraphNavigationStore = defineStore(
       activeSubgraph,
       navigationStack,
       currentHost,
+      currentHostPath,
       restoreState,
       exportState,
       saveViewport,

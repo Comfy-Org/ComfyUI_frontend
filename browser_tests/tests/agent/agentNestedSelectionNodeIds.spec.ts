@@ -1,60 +1,44 @@
 import { expect } from '@playwright/test'
 
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
-
-const LOCATOR_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:\d+$/i
+import { agentTest as test, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent selection node ids for nested nodes (PM-680)',
-  { tag: ['@cloud', '@agent'] },
+  {
+    tag: ['@cloud', '@agent'],
+    annotation: {
+      type: 'issue',
+      description: 'https://github.com/Comfy-Org/cloud/issues/18070'
+    }
+  },
   () => {
     test.use({ objectInfo: 'server' })
 
-    test('sends the locator-qualified id for a node selected inside a subgraph', async ({
+    test('sends one instance address per copy of a subgraph placed twice', async ({
       agentPanel,
       comfyPage,
       postedMessages
     }) => {
-      await test.step('Create and enter a subgraph containing a KSampler', async () => {
-        await comfyPage.nodeOps.clearGraph()
-        const ksampler = await comfyPage.nodeOps.addNode(
-          'KSampler',
-          undefined,
-          {
-            x: 400,
-            y: 300
-          }
-        )
-        await comfyPage.nextFrame()
+      await comfyPage.workflow.loadWorkflow(
+        'subgraphs/shared-definition-two-hosts-promoted-text'
+      )
+      await agentPanel.open()
+      await agentPanel.composer.click()
+      await comfyPage.page.keyboard.type('What do these nodes do?')
 
-        const subgraphNode = await ksampler.convertToSubgraph()
-        await subgraphNode.navigateIntoSubgraph()
-        await comfyPage.nextFrame()
-        await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
-      })
+      const interiorIds: string[] = []
+      for (const hostId of ['11', '12']) {
+        await test.step(`Stage the interior KSampler of instance ${hostId}`, async () => {
+          const host = await comfyPage.nodeOps.getNodeRefById(hostId)
+          await comfyPage.subgraph.enterSubgraph(host)
 
-      const panel = agentPanel.root
-
-      const interior =
-        await test.step('Compose a message and stage the interior node reference', async () => {
-          await agentPanel.open()
-          await panel.getByRole('textbox').click()
-          await comfyPage.page.keyboard.type('What does this node do?')
-
-          await panel
-            .getByRole('button', { name: enMessages.agent.addToPrompt })
-            .click()
-          await comfyPage.page
-            .getByRole('menuitem', { name: enMessages.agent.nodes })
-            .click()
-          await expect(
-            comfyPage.page.getByTestId('node-selection-mode-banner')
-          ).toBeVisible()
-
-          const interior = await comfyPage.nodeOps.getNodeRefById('1')
+          await agentPanel.enterNodeSelectionMode()
+          const [interior] = await comfyPage.nodeOps.getNodeRefsByType(
+            'KSampler',
+            true
+          )
+          interiorIds.push(String(interior.id))
+          await interior.centerOnNode()
           const [{ x, y }, { width, height }] = await Promise.all([
             interior.getPosition(),
             interior.getSize()
@@ -64,27 +48,31 @@ test.describe(
             y: y + height / 2
           })
           await expect(
-            panel.getByRole('button', {
-              name: `Remove KSampler #${interior.id} reference`
+            agentPanel.root.getByRole('button', {
+              name: `Remove KSampler #${hostId}/${interior.id} reference`
             })
           ).toBeVisible()
-          return interior
+          await agentPanel.exitNodeSelectionMode()
+          await comfyPage.subgraph.exitViaBreadcrumb()
         })
+      }
 
-      await test.step('Send the message and verify its locator-qualified selection', async () => {
-        await panel
-          .getByRole('button', { name: enMessages.agent.send, exact: true })
-          .click()
+      await test.step('Both instances stay staged as separate chips', async () => {
+        await expect(
+          agentPanel.root.getByRole('button', {
+            name: /^Remove KSampler #\S+ reference$/
+          })
+        ).toHaveCount(2)
+      })
+
+      await test.step('Send and verify one instance address per copy', async () => {
+        await agentPanel.sendButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
-
-        const sent = JSON.parse(postedMessages[0]) as {
-          selection?: { node_ids?: string[] }
-        }
-        const nodeIds = sent.selection?.node_ids ?? []
-        expect(nodeIds).toHaveLength(1)
-        expect(nodeIds[0]).toMatch(LOCATOR_ID)
-        expect(nodeIds[0]).not.toBe(String(interior.id))
-        expect(nodeIds[0]?.endsWith(`:${interior.id}`)).toBe(true)
+        expect(interiorIds[1]).toBe(interiorIds[0])
+        expect(sentTurn(postedMessages).selection?.node_ids).toEqual([
+          `11/${interiorIds[0]}`,
+          `12/${interiorIds[0]}`
+        ])
       })
     })
   }

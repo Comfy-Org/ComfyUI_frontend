@@ -113,12 +113,11 @@ type SentAttachment = Pick<
   'ref' | 'name' | 'previewUrl' | 'mediaUrl' | 'mediaKind'
 >
 
-type SentTag = Pick<SelectedNode, 'id' | 'locatorId' | 'title'>
+type SentTag = Pick<SelectedNode, 'id' | 'locatorId' | 'address' | 'title'>
 
-function selectionNodeId({ id, locatorId }: SentTag): string {
-  return locatorId && parseNodeLocatorId(locatorId)?.subgraphUuid
-    ? locatorId
-    : id
+function selectionNodeIds({ id, locatorId, address }: SentTag): string[] {
+  if (address !== undefined) return [address]
+  return locatorId && parseNodeLocatorId(locatorId)?.subgraphUuid ? [] : [id]
 }
 
 export interface WorkflowTurnContext {
@@ -2115,9 +2114,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    if (tags === undefined || tags.length === 0) return undefined
+    const nodeIds = tags?.flatMap(selectionNodeIds) ?? []
+    if (nodeIds.length === 0) return undefined
     return {
-      node_ids: tags.map(selectionNodeId),
+      node_ids: nodeIds,
       ...(selectedWorkflowId !== undefined
         ? { workflow_id: selectedWorkflowId }
         : {})
@@ -2292,7 +2292,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function toTagStrings(tags?: SentTag[]): string[] {
-    return (tags ?? []).map((tag) => `${tag.title} #${tag.id}`)
+    return (tags ?? []).map((tag) => `${tag.title} #${tag.address ?? tag.id}`)
   }
 
   function shouldAdoptWorkflow(

@@ -92,6 +92,8 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+import { isNonNullish } from '@/utils/typeGuardUtil'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
@@ -109,6 +111,7 @@ import {
   enrollHostProactiveGreeting,
   trackHostProactiveGreetingMessage
 } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
@@ -155,6 +158,7 @@ import type {
   WorkflowReferenceOption
 } from './types/workflowReference'
 import {
+  nodeAddressScope,
   selectedNodeKey,
   useCanvasSelection
 } from './composables/agent/useCanvasSelection'
@@ -847,12 +851,36 @@ function restartCoach(): void {
   else if (onboardingKey.value) resetCoach(onboardingKey.value)
 }
 
-function toSelectedNode(node: LGraphNode): SelectedNode {
+/** Host ids of the viewed subgraph instance, `[]` at the root; undefined when the instance is unknown. */
+function viewedHostPath(): readonly NodeId[] | undefined {
+  return canvasStore.currentGraph?.isRootGraph === false
+    ? useSubgraphNavigationStore().currentHostPath
+    : []
+}
+
+function nodeAddress(node: LGraphNode): string | undefined {
+  const id = String(node.id)
+  if (node.graph?.isRootGraph !== false) return id
+  const hostPath = viewedHostPath()
+  if (!hostPath || node.graph.id !== canvasStore.currentGraph?.id)
+    return undefined
+  return [...hostPath, id].join('/')
+}
+
+/** Undefined for an interior node whose instance cannot be determined. */
+function toSelectedNode(node: LGraphNode): SelectedNode | undefined {
+  const address = nodeAddress(node)
+  if (address === undefined) return undefined
   return {
     id: String(node.id),
     locatorId: workflowStore.nodeToNodeLocatorId(node),
+    address,
     title: node.title || node.type
   }
+}
+
+function toSelectedNodes(nodes: LGraphNode[]): SelectedNode[] {
+  return nodes.map(toSelectedNode).filter(isNonNullish)
 }
 
 const canReferenceNodes = computed(
@@ -870,7 +898,7 @@ const nodeReferenceDisabledReason = computed(() => {
 })
 
 const selectedNodes = computed<SelectedNode[]>(() =>
-  canvasStore.selectedItems.filter(isLGraphNode).map(toSelectedNode)
+  toSelectedNodes(canvasStore.selectedItems.filter(isLGraphNode))
 )
 composerStore.setNodeScope(selectedTarget.value?.instanceId ?? null)
 const {
@@ -893,7 +921,14 @@ const {
   scope: () => selectedTarget.value?.instanceId ?? null,
   dismissedSignature: dismissedSelectionSignature,
   retainStagedNode: (node) => {
-    const locator = parseNodeLocatorId(selectedNodeKey(node))
+    if (node.address !== undefined) {
+      const hostPath = viewedHostPath()
+      return (
+        hostPath === undefined ||
+        nodeAddressScope(node.address) !== hostPath.join('/')
+      )
+    }
+    const locator = parseNodeLocatorId(node.locatorId ?? node.id)
     if (!locator) return false
     const viewedSubgraphUuid =
       canvasStore.currentGraph?.isRootGraph === false
@@ -973,7 +1008,7 @@ function viewedGraphNodes() {
 }
 
 function mentionableNodes(): SelectedNode[] {
-  return canReferenceNodes.value ? viewedGraphNodes().map(toSelectedNode) : []
+  return canReferenceNodes.value ? toSelectedNodes(viewedGraphNodes()) : []
 }
 
 watch(
@@ -3860,8 +3895,11 @@ function onSelectNodes(): void {
       .map((node) => [workflowStore.nodeToNodeLocatorId(node), node] as const)
   )
   const rootGraph = useApp().rootGraphOrUndefined
+  const hostPath = viewedHostPath()?.join('/')
   for (const tag of selectionTags.value) {
-    const key = selectedNodeKey(tag)
+    if (tag.address !== undefined && nodeAddressScope(tag.address) !== hostPath)
+      continue
+    const key = tag.locatorId ?? tag.id
     const node = rootGraph && getNodeByLocatorId(rootGraph, key)
     if (node) merged.set(key, node)
   }
@@ -4051,9 +4089,10 @@ function onMentionPick(node: SelectedNode): void {
 }
 
 function onRemoveSelectionTag(id: string): void {
-  const node = canvasStore.selectedItems
-    .filter(isLGraphNode)
-    .find((item) => selectedNodeKey(toSelectedNode(item)) === id)
+  const node = canvasStore.selectedItems.filter(isLGraphNode).find((item) => {
+    const node = toSelectedNode(item)
+    return node !== undefined && selectedNodeKey(node) === id
+  })
   removeSelectionTag(id)
   if (node) {
     canvasStore.canvas?.deselect(node)
