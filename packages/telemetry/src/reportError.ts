@@ -4,7 +4,7 @@ import type { ComfyDesktop2TelemetryProperties } from '@comfyorg/comfyui-desktop
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
 import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { redactTelemetryValues } from './redactTelemetryUrls'
-import { getDatadogRum, getFrontendBucket } from './rumContext'
+import { getDatadogRum } from './rumContext'
 export type Surface =
   | 'agent'
   | 'billing'
@@ -73,7 +73,7 @@ const definedEntriesOf = <V>(
         entry[1] !== undefined
     )
   )
-const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface', 'bucket'])
+const RESERVED_TAG_KEYS = new Set(['error_type', 'level', 'surface'])
 let dispatching = false
 const definedTagsOf = (
   tags: ReportErrorOptions['tags']
@@ -227,11 +227,7 @@ function dispatch(
     sentryMode = 'always'
   } = options
   const context = definedEntriesOf(options.context)
-  const bucket = getFrontendBucket()
-  const tags = {
-    ...definedTagsOf(options.tags),
-    ...(bucket ? { bucket } : {})
-  }
+  const tags = definedTagsOf(options.tags)
   const sentryDeliverySatisfied = isSentryDeliverySatisfied(
     errorType,
     sentryMode
