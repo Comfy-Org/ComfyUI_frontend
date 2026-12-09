@@ -40,25 +40,69 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     expect(draftStore.getDraft(REMAPPED_PATH)).toBeNull()
   })
 
-  it('moves the draft when skipExistingPath is set and createTemporary returns a different path', () => {
+  it('moves the draft and preserves draft.updatedAt when skipExistingPath is set and createTemporary returns a different path', () => {
     const workflowStore = useWorkflowStore()
     vi.mocked(workflowStore.getWorkflowByPath).mockReturnValue(
       fromPartial<ComfyWorkflow>({ path: STORED_PATH })
     )
-    vi.mocked(workflowStore.createTemporary).mockReturnValue(
-      fromPartial<ComfyWorkflow>({
-        path: REMAPPED_PATH,
-        key: 'Unsaved Workflow (2).json'
-      })
-    )
+    const restored = fromPartial<ComfyWorkflow>({
+      path: REMAPPED_PATH,
+      key: 'Unsaved Workflow (2).json',
+      lastModified: Date.now() + 10_000
+    })
+    vi.mocked(workflowStore.createTemporary).mockReturnValue(restored)
     const draftStore = useWorkflowDraftStoreV2()
+    const originalUpdatedAt = draftStore.getDraft(STORED_PATH)?.updatedAt
 
     const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH], {
       skipExistingPath: STORED_PATH
     })
 
     expect(result.get(STORED_PATH)).toBe(REMAPPED_PATH)
+    expect(restored.lastModified).toBe(originalUpdatedAt)
     expect(draftStore.getDraft(STORED_PATH)).toBeNull()
     expect(draftStore.getDraft(REMAPPED_PATH)?.data).toBe(DRAFT_DATA)
+  })
+
+  it('restores non-colliding pending drafts before remapping the holding-colliding path', () => {
+    const draftStore = useWorkflowDraftStoreV2()
+    const secondDraft = JSON.stringify({ id: 'draft-2', nodes: [], links: [] })
+    draftStore.saveDraft(REMAPPED_PATH, secondDraft, {
+      name: 'Unsaved Workflow (2).json',
+      isTemporary: true
+    })
+
+    const lookup = new Map<string, ComfyWorkflow>([
+      [STORED_PATH, fromPartial<ComfyWorkflow>({ path: STORED_PATH })]
+    ])
+    const workflowStore = useWorkflowStore()
+    vi.mocked(workflowStore.getWorkflowByPath).mockImplementation(
+      (path) => lookup.get(path) ?? null
+    )
+    vi.mocked(workflowStore.createTemporary).mockImplementation((name) => {
+      const requested = `workflows/${name ?? 'Unsaved Workflow.json'}`
+      let allocated = requested
+      for (let i = 2; lookup.has(allocated); i++) {
+        allocated = `workflows/Unsaved Workflow (${i}).json`
+      }
+      const wf = fromPartial<ComfyWorkflow>({
+        path: allocated,
+        key: allocated.replace(/^workflows\//, ''),
+        lastModified: Date.now() + 10_000
+      })
+      lookup.set(allocated, wf)
+      return wf
+    })
+
+    const result = restoreTemporaryWorkflowsFromDrafts(
+      [STORED_PATH, REMAPPED_PATH],
+      { skipExistingPath: STORED_PATH }
+    )
+
+    expect(result.get(REMAPPED_PATH)).toBe(REMAPPED_PATH)
+    const allocatedFirst = result.get(STORED_PATH)
+    expect(allocatedFirst).toBe('workflows/Unsaved Workflow (3).json')
+    expect(draftStore.getDraft(REMAPPED_PATH)?.data).toBe(secondDraft)
+    expect(draftStore.getDraft(allocatedFirst!)?.data).toBe(DRAFT_DATA)
   })
 })

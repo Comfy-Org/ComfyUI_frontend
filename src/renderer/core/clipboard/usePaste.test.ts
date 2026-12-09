@@ -1,3 +1,4 @@
+import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
@@ -1194,5 +1195,31 @@ describe('usePaste full-page sidebar isolation', () => {
     await vi.waitFor(() => {
       expect(pasteFromCanvasClipboard).toHaveBeenCalledWith(canvas)
     })
+  })
+
+  it('skips canvas paste while a project switch is in progress', async () => {
+    const scope = effectScope()
+    const canvas = fromPartial<LGraphCanvas>({
+      selectedItems: new Set(),
+      pasteFromClipboard: vi.fn()
+    })
+    useCanvasStore().canvas = canvas
+
+    scope.run(usePasteImpl)
+    onTestFinished(() => {
+      setProjectSwitching(false)
+      scope.stop()
+    })
+
+    setProjectSwitching(true)
+    const event = new ClipboardEvent('paste', {
+      clipboardData: createDataTransfer(),
+      bubbles: true,
+      cancelable: true
+    })
+    document.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
   })
 })

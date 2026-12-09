@@ -10,6 +10,7 @@ import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { t } from '@/i18n'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
@@ -177,6 +178,7 @@ export const usePaste = () => {
   useEventListener(document, 'paste', async (e) => {
     if (e.defaultPrevented) return
     if (fullPageSidebarVisible.value) return
+    if (isProjectSwitching()) return
     if (shouldIgnoreCopyPaste(e.target)) {
       return
     }

@@ -100,7 +100,14 @@ export function restoreTemporaryWorkflowsFromDrafts(
   const draftStore = useWorkflowDraftStoreV2()
   const restoredPaths = new Map<string, string>()
 
-  for (const path of paths) {
+  const orderedPaths = options.skipExistingPath
+    ? [
+        ...paths.filter((path) => path !== options.skipExistingPath),
+        ...paths.filter((path) => path === options.skipExistingPath)
+      ]
+    : paths
+
+  for (const path of orderedPaths) {
     const existing = workflowStore.getWorkflowByPath(path)
     if (existing && existing.path !== options.skipExistingPath) continue
     const draft = draftStore.getDraft(path)
@@ -112,6 +119,7 @@ export function restoreTemporaryWorkflowsFromDrafts(
         restored.lastModified = draft.updatedAt
       } else if (options.skipExistingPath) {
         draftStore.moveDraft(path, restored.path, restored.key)
+        restored.lastModified = draft.updatedAt
       }
       restoredPaths.set(path, restored.path)
     } catch (err) {

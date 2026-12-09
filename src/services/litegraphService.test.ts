@@ -24,6 +24,7 @@ import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parse
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { app } from '@/scripts/app'
+import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
@@ -1075,5 +1076,15 @@ describe('addInputs ordering with forceInput', () => {
       'clip',
       'vae'
     ])
+  })
+
+  it('refuses to add a node on the graph while a project switch is in progress', () => {
+    const nodeDef = createNodeDefV1({ name: 'BlockedDuringSwitch' })
+    setProjectSwitching(true)
+    try {
+      expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    } finally {
+      setProjectSwitching(false)
+    }
   })
 })

@@ -21,6 +21,11 @@ const CHECKPOINT_WORKFLOW_PATH = path.resolve(
   '../assets/inputs/checkpoint_loader.json'
 )
 
+const SINGLE_GROUP_WORKFLOW_PATH = path.resolve(
+  import.meta.dirname,
+  '../assets/groups/single_group_only.json'
+)
+
 const STUDIO_PROJECT: Project = {
   id: 'proj-studio',
   workspace_id: TEAM_WORKSPACE.id,
@@ -249,10 +254,11 @@ function writeUserdataFile(
 }
 
 async function mockWorkspaceUserdata(
-  page: Parameters<typeof waitForCloudApp>[0]
+  page: Parameters<typeof waitForCloudApp>[0],
+  defaultWorkflowJson = JSON.stringify(BLANK_WORKFLOW)
 ) {
   const files = new Map<string, string>([
-    ['workflows/default-flow.json', JSON.stringify(BLANK_WORKFLOW)],
+    ['workflows/default-flow.json', defaultWorkflowJson],
     ['workflows/studio-flow.json', JSON.stringify(BLANK_WORKFLOW)]
   ])
   const savedRequests: SavedUserdataRequest[] = []
@@ -467,7 +473,10 @@ test.describe(
     test('preserves edits in an unloaded background tab across reload and project switch A -> B -> A', async ({
       page
     }) => {
-      await mockWorkspaceUserdata(page)
+      await mockWorkspaceUserdata(
+        page,
+        fs.readFileSync(SINGLE_GROUP_WORKFLOW_PATH, 'utf8')
+      )
 
       await page.goto(APP_URL)
       await waitForCloudApp(page)
@@ -476,15 +485,7 @@ test.describe(
         const win = window as unknown as {
           app: {
             graph: {
-              groups: Array<{
-                id: number
-                title: string
-                bounding: [number, number, number, number]
-                color: string
-                font_size: number
-                flags: Record<string, unknown>
-                serialize: () => Record<string, unknown>
-              }>
+              groups: Array<{ title: string }>
             }
           }
         }
@@ -493,25 +494,7 @@ test.describe(
             detail: { subType: 'before-change' }
           })
         )
-        const group = {
-          id: 1,
-          title: 'Preserved background group',
-          bounding: [10, 10, 200, 100] as [number, number, number, number],
-          color: '#3f789e',
-          font_size: 24,
-          flags: {},
-          serialize() {
-            return {
-              id: this.id,
-              title: this.title,
-              bounding: this.bounding,
-              color: this.color,
-              font_size: this.font_size,
-              flags: this.flags
-            }
-          }
-        }
-        win.app.graph.groups.push(group)
+        win.app.graph.groups[0].title = 'Preserved background group'
         document.dispatchEvent(
           new CustomEvent('litegraph:canvas', {
             detail: { subType: 'after-change' }
