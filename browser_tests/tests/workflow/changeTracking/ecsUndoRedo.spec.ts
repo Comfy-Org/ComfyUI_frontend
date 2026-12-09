@@ -156,11 +156,10 @@ test.describe(
             return node.getBounding()
           })
 
-        const stepsWidget = comfyPage.vueNodes.getWidgetByName(
+        const input = comfyPage.vueNodes.getNumberWidgetInput(
           'KSampler',
           'steps'
         )
-        const { input } = comfyPage.vueNodes.getInputNumberControls(stepsWidget)
         const initialSteps = await input.inputValue()
 
         await test.step('Change the KSampler steps value', async () => {
