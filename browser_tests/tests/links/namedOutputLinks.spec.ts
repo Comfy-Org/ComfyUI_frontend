@@ -14,7 +14,10 @@ const pastedLoader = toNodeId(9)
 const clipSlot = 1
 
 test.use({
-  initialSettings: { 'Comfy.UseNewMenu': 'Disabled' }
+  initialSettings: {
+    'Comfy.UseNewMenu': 'Disabled',
+    'Comfy.Canvas.SelectionToolbox': true
+  }
 })
 
 for (const { renderer, tag } of [
@@ -53,16 +56,16 @@ for (const { renderer, tag } of [
         await expectUndoSteps(1)
       })
 
-      await test.step('Show Link on the badge shows it again', async () => {
-        await namedOutputs.showLinksAtOutputBadge(loaderOne, clipSlot)
+      await test.step('Show Links shows it again', async () => {
+        await namedOutputs.showOutputLinks(loaderOne, 'CLIP')
         await expectClipFrom(encodeOne, loaderOne)
         await expectUndoSteps(2)
       })
 
-      await test.step('Hide Link on the noodle midpoint hides it until its badge shows it', async () => {
+      await test.step('Hide Link on the noodle midpoint hides it until Show Links shows it', async () => {
         await linkVisibility.hideFirstLink()
         await expectClipFrom(encodeOne, loaderOne, hidden)
-        await namedOutputs.showLinksAtOutputBadge(loaderOne, clipSlot)
+        await namedOutputs.showOutputLinks(loaderOne, 'CLIP')
         await expectClipFrom(encodeOne, loaderOne)
         await expectUndoSteps(4)
       })
@@ -316,15 +319,15 @@ for (const { renderer, tag } of [
         await expectUndoSteps(20)
       })
 
-      await test.step('Show Links on each badge shows every noodle again, keeping the names', async () => {
-        await namedOutputs.showLinksAtOutputBadge(loaderThree, clipSlot)
-        await namedOutputs.showLinksAtOutputBadge(loaderThree, clipSlot, 1)
-        await namedOutputs.showLinksAtOutputBadge(pastedLoader, clipSlot, 1)
+      await test.step('Show Links shows every noodle again, keeping the names', async () => {
+        const shown =
+          (await namedOutputs.showOutputLinks(loaderThree, 'CLIP', [0, 1])) +
+          (await namedOutputs.showOutputLinks(pastedLoader, 'CLIP', [1]))
         await expectClipFrom(encodeOne, loaderThree, { label: 'clip_one' })
         await expectClipFrom(encodeTwo, loaderThree, { label: 'clip_one' })
         await expectClipFrom(encodeThree, loaderThree, { label: 'clip_alt' })
         await expectClipFrom(encodeFour, pastedLoader, { label: 'clip_one#2' })
-        await expectUndoSteps(23)
+        await expectUndoSteps(20 + shown)
       })
 
       await test.step('Output names and link labels survive a reload', async () => {
