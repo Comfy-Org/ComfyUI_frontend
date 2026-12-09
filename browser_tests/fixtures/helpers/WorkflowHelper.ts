@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 
 import type { AppMode } from '@comfyorg/graph-model/appMode'
+import type { ChangeTracker } from '@/scripts/changeTracker'
 import type {
   ComfyApiWorkflow,
   ComfyNode,
@@ -333,16 +334,12 @@ export class WorkflowHelper {
     })
   }
 
-  /**
-   * Resolves once the change tracker's debounced post-capture squash has run.
-   * An edit that lands inside that window is folded into the previous history
-   * entry, so call this between gestures that must stay separate undo steps.
-   */
   async waitForHistorySettled(): Promise<void> {
-    await this.comfyPage.page.evaluate(async () => {
+    await this.comfyPage.page.waitForFunction(() => {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
         .activeWorkflow
-      await workflow?.changeTracker.squashState()
+      const tracker = workflow?.changeTracker as ChangeTracker | undefined
+      return tracker && !tracker.squashState.isPending.value
     })
   }
 

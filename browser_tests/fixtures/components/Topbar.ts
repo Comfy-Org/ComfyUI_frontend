@@ -15,6 +15,7 @@ export class Topbar {
   readonly workflowPopover: Locator
   public readonly menuRoot: Locator
   readonly workflowOverflowButton: Locator
+  readonly overwriteDialog: Locator
 
   constructor(public readonly page: Page) {
     this.menuRoot = page.locator('.comfy-command-menu')
@@ -36,6 +37,9 @@ export class Topbar {
       exact: true,
       includeHidden: true
     })
+    this.overwriteDialog = page
+      .getByRole('dialog')
+      .filter({ hasText: 'Overwrite' })
   }
 
   async openBlankWorkflows(count: number) {
@@ -176,11 +180,6 @@ export class Topbar {
       .toBe(true)
   }
 
-  /**
-   * Saves through the topbar and confirms the Overwrite prompt when a workflow
-   * with the same name already exists. `saveWorkflow` resolves only once the
-   * save finished or that prompt is showing, so the visibility read is settled.
-   */
   async saveWorkflowOverwriting(workflowName: string): Promise<void> {
     await this.saveWorkflow(workflowName)
     if (!(await this.overwriteDialog.isVisible())) return
@@ -189,10 +188,6 @@ export class Topbar {
       .click()
     await expect(this.overwriteDialog).toBeHidden()
     await expect.poll(() => this.isSavedAs(workflowName)).toBe(true)
-  }
-
-  private get overwriteDialog(): Locator {
-    return this.page.getByRole('dialog').filter({ hasText: 'Overwrite' })
   }
 
   private isSavedAs(workflowName: string): Promise<boolean> {

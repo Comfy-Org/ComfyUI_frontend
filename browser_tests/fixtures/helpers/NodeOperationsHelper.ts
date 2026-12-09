@@ -198,7 +198,6 @@ export class NodeOperationsHelper {
     }
   }
 
-  /** Selects exactly the given nodes by dragging a marquee around their bounds. */
   async boxSelectNodes(nodeIds: string[]): Promise<void> {
     const { from, to } = await this.page.evaluate((ids) => {
       const corners = ids.flatMap((id) => {
@@ -222,10 +221,6 @@ export class NodeOperationsHelper {
     await this.comfyPage.canvasOps.dragAndDrop(from, to)
   }
 
-  /**
-   * Node identity, position and widget values plus every link endpoint, sorted
-   * so two snapshots compare equal exactly when that graph state matches.
-   */
   async getNodeLinkSnapshot() {
     return this.page.evaluate(() => {
       const graph = window.app!.graph
@@ -235,7 +230,10 @@ export class NodeOperationsHelper {
             id: String(node.id),
             type: node.type,
             position: [node.pos[0], node.pos[1]],
-            widgets: (node.widgets ?? []).map((widget) => widget.value)
+            widgets: (node.widgets ?? []).map(({ name, value }) => ({
+              name,
+              value: value ?? null
+            }))
           }))
           .sort((left, right) => left.id.localeCompare(right.id)),
         links: [...graph.links.values()]
