@@ -44,12 +44,29 @@ async function pressComposer(
   await mouse.up({ button })
 }
 
+async function nodePosition(node: Locator): Promise<{ x: number; y: number }> {
+  const box = await node.boundingBox()
+  expect(box).not.toBeNull()
+  return { x: box!.x, y: box!.y }
+}
+
 async function expectPending(comfyPage: ComfyPage, node: Locator) {
   await expect(node).toHaveAttribute('data-ghost')
-  const before = await node.boundingBox()
-  await comfyPage.page.mouse.move(GHOST_AT.x + 120, GHOST_AT.y + 80)
+  const { mouse } = comfyPage.page
+  await mouse.move(GHOST_AT.x, GHOST_AT.y)
   await comfyPage.nextFrame()
-  await expect.poll(() => node.boundingBox()).not.toEqual(before)
+  const before = await nodePosition(node)
+  const cursorDelta = { x: 120, y: 80 }
+  await mouse.move(GHOST_AT.x + cursorDelta.x, GHOST_AT.y + cursorDelta.y)
+  await expect
+    .poll(async () => {
+      const after = await nodePosition(node)
+      return (
+        Math.abs(after.x - before.x - cursorDelta.x) <= 1 &&
+        Math.abs(after.y - before.y - cursorDelta.y) <= 1
+      )
+    })
+    .toBe(true)
   await expect(node).toHaveAttribute('data-ghost')
 }
 
