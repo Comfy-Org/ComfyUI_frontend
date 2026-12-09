@@ -21,11 +21,11 @@ import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { IFoundSlot } from '@comfyorg/graph-model/slots'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import {
   nameFieldValue,
   submitNameField
-} from '@/core/graph/namedOutputs/nameField'
+} from '@/core/graph/nameField/nameField'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'

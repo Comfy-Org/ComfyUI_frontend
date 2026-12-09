@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import { openSlotLabelField } from '@/core/graph/nameField/nameField'
 import {
   canHoldOutputName,
   convertOutputsToNamedLinks
@@ -156,12 +157,36 @@ export function useMoreOptionsMenu() {
     if (!slot || !canvas || graph?.id !== slot.graphId) return []
     const node = graph.getNodeById(context.nodeId)
     if (!node) return []
-    return getSlotLinkOptions(
-      canvas,
-      graph,
-      { node, slot: slot.index, direction: slot.direction },
-      { goTo: useLinkDestinationNavigation().goToSocketLinkDestination }
-    )
+    const socket = {
+      nodeId: node.id,
+      slot: slot.index,
+      direction: slot.direction
+    }
+    const target =
+      slot.direction === 'input'
+        ? node.inputs[slot.index]
+        : node.outputs[slot.index]
+    const renamable =
+      !target.nameLocked &&
+      !(slot.direction === 'input' && node.inputs[slot.index].widget)
+    return [
+      ...getSlotLinkOptions(
+        canvas,
+        graph,
+        { node, slot: slot.index, direction: slot.direction },
+        { goTo: useLinkDestinationNavigation().goToSocketLinkDestination }
+      ),
+      ...(renamable
+        ? [
+            {
+              id: 'renameSlot',
+              label: t('contextMenu.Rename Slot'),
+              icon: 'icon-[lucide--text-cursor-input]',
+              action: () => openSlotLabelField(canvas, graph, socket)
+            } satisfies MenuOption
+          ]
+        : [])
+    ]
   }
 
   const menuOptions = computed((): MenuOption[] => {

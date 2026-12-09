@@ -8,7 +8,9 @@ import type {
 
 import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
 
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ConnectingLink } from '@comfyorg/graph-model/slots'
 
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
@@ -69,6 +71,13 @@ export interface LGraphCanvasEventMap {
   /** The canvas read-only state has changed. */
   'litegraph:read-only-changed': {
     readOnly: boolean
+  }
+
+  /** A subgraph input or output slot asked to have its label renamed. */
+  'litegraph:rename-io-slot': {
+    subgraph: Subgraph
+    socket: { nodeId: NodeId; slot: number; direction: SlotDirection }
+    position: Point2D
   }
 
   /** Item dragging has started or ended. */

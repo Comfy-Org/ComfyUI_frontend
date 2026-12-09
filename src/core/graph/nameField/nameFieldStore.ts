@@ -3,14 +3,21 @@ import { shallowRef } from 'vue'
 
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-/** What the selection toolbox name field names: an output, or the getters of one name; `releasesSocket` when opening it selected the socket the field anchors to. */
+/** What the selection toolbox name field names: an output's link name, the getters of one link name, or a slot's display label; `releasesSocket` when opening it selected the socket the field anchors to. */
 export type NameFieldTarget = (
   | { readonly kind: 'output'; readonly nodeId: NodeId; readonly slot: number }
   | {
       readonly kind: 'links'
       readonly linkIds: readonly LinkId[]
       readonly stackKey?: string
+    }
+  | {
+      readonly kind: 'slotLabel'
+      readonly nodeId: NodeId
+      readonly slot: number
+      readonly direction: SlotDirection
     }
 ) & { readonly releasesSocket?: boolean }
 

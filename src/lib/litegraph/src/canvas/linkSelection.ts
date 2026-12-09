@@ -181,11 +181,16 @@ export function selectSlotLinks(
   if (!graph || node.graph !== graph) return false
   if (host.links_render_mode === LinkRenderType.HIDDEN_LINK) return false
   host.deselectAll()
-  selectSocket(graph, { nodeId: node.id, slot, direction: type }, slotPosition)
+  selectSocketAt(
+    graph,
+    { nodeId: node.id, slot, direction: type },
+    slotPosition
+  )
   return true
 }
 
-function selectSocket(
+/** Selects a socket and its links, anchoring the selection at `position`. */
+export function selectSocketAt(
   graph: LGraph,
   socket: { nodeId: NodeId; slot: number; direction: SlotDirection },
   position: Point
@@ -264,7 +269,7 @@ export function selectSocketLinks(graph: LGraph, socket: SocketRef): void {
   const node = graph.getNodeById(socket.nodeId)
   if (!node) return
   const [x, y] = renderedSocketPosition(node, socket.slot, socket.direction)
-  selectSocket(graph, socket, { x, y })
+  selectSocketAt(graph, socket, { x, y })
 }
 
 export function selectLinkDestination(
@@ -277,7 +282,7 @@ export function selectLinkDestination(
   if (!destination) return undefined
   const [x, y] = destination.position
   const socket = { x, y }
-  selectSocket(
+  selectSocketAt(
     graph,
     { nodeId, slot: destination.slot, direction: arrival },
     socket

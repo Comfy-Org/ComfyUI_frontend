@@ -6,6 +6,7 @@ export const NODE_MENU_SECTIONS = {
     'hideSlotLinks',
     'showSlotLinks',
     'disconnectSlotLinks',
+    'renameSlot',
     'nameOutput',
     'connectNamedOutput',
     'connectToInput',

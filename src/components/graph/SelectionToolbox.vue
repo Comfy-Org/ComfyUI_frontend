@@ -14,10 +14,11 @@
             :from-width="agentComposerFromWidth"
             @close="agentComposerOpen = false"
           />
-          <OutputNameField
+          <NameField
             v-else-if="nameField"
             :key="nameField.key"
             :value="nameField.value"
+            :edits="nameField.edits"
             @submit="submitName"
             @cancel="closeName"
           />
@@ -176,7 +177,7 @@ import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
-import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
+import NameField from '@/components/graph/selectionToolbox/NameField.vue'
 import SlotLinkActions from '@/components/graph/selectionToolbox/SlotLinkActions.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
@@ -200,12 +201,12 @@ import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDest
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import {
   closeNameField,
   nameFieldValue,
   submitNameField
-} from '@/core/graph/namedOutputs/nameField'
+} from '@/core/graph/nameField/nameField'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -329,11 +330,11 @@ const nameField = computed(() => {
   const target = nameFieldStore.target
   const graph = canvasStore.canvas?.graph
   if (!target || !graph) return undefined
-  const key =
-    target.kind === 'output'
-      ? `output:${target.nodeId}:${target.slot}`
-      : `links:${target.linkIds.join()}`
-  return { key, value: nameFieldValue(graph, target) }
+  return {
+    key: JSON.stringify(target),
+    value: nameFieldValue(graph, target),
+    edits: target.kind === 'slotLabel' ? 'slotLabel' : 'linkName'
+  } as const
 })
 
 function closeName(): void {

@@ -65,9 +65,13 @@ export class SubgraphHelper {
   public readonly outputPorts: Locator
   public readonly addInputSocket: Locator
   public readonly addOutputSocket: Locator
+  public readonly slotLabelField: Locator
 
   constructor(private readonly comfyPage: ComfyPageHost) {
     this.editor = new SubgraphEditor(comfyPage)
+    this.slotLabelField = comfyPage.page
+      .getByTestId('name-field')
+      .getByRole('textbox', { name: 'Rename Slot' })
     const { subgraphIo, node } = TestIds
     this.inputPanel = comfyPage.page.getByTestId(subgraphIo.inputPanel)
     this.outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
