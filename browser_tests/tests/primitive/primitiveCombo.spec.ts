@@ -54,6 +54,9 @@ test.describe(
         await expect(
           node.getByRole('combobox', { name: 'upscale_method' })
         ).toHaveText('nearest-exact')
+        await expect(
+          comfyPage.vueNodes.getWidgetRowByLabel(node, 'options_filter')
+        ).toBeVisible()
       })
 
       await expect

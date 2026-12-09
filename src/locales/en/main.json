@@ -2623,6 +2623,7 @@
     "chooseSource": "Choose options source",
     "clearSource": "Clear source",
     "corePack": "Comfy Core",
+    "filterLabel": "options_filter",
     "sourceLabel": "source"
   },
   "painter": {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
+import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
@@ -280,6 +281,15 @@ describe('PrimitiveCombo', () => {
       value: 'karras',
       source: 'KSampler.scheduler'
     })
+  })
+
+  it('labels its control filter options_filter when control labels refresh', () => {
+    const node = primitiveCombo(new LGraph())
+    const filter = node.widgets!.find((w) => w.name === 'control_filter_list')!
+
+    updateControlWidgetLabel(filter)
+
+    expect(filter.label).toBe('options_filter')
   })
 
   it('hides its source select while it is bound and linked', () => {

@@ -269,6 +269,13 @@ export function onPrimitiveComboCreated(this: LGraphNode) {
   sourceWidget.hidden = true
   syncPresentationOnWrite(this, sourceWidget)
   valueWidget.linkedWidgets = addValueControlWidgets(this, valueWidget, 'fixed')
+  const filter = valueWidget.linkedWidgets.at(1)
+  if (filter)
+    Object.defineProperty(filter, 'label', {
+      configurable: true,
+      get: () => t('primitiveCombo.filterLabel'),
+      set: () => {}
+    })
   const picker = this.addWidget(
     'combo',
     PICKER,
