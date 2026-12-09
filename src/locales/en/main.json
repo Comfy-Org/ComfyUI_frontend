@@ -816,7 +816,8 @@
     "Vertical": "Vertical",
     "new": "new",
     "deprecated": "deprecated",
-    "Extensions": "Extensions"
+    "Extensions": "Extensions",
+    "Repair": "Repair"
   },
   "icon": {
     "bookmark": "Bookmark",
@@ -5758,6 +5759,47 @@
       "replacementInstruction": "Install these nodes to run this workflow, or replace them with installed alternatives. Missing nodes are highlighted in red on the canvas."
     }
   },
+  "rerouteConversion": {
+    "title": "Reroute nodes",
+    "convertSelected": "Convert to Link Reroute | Convert {count} Reroute Nodes to Link Reroutes",
+    "convertAll": "Convert All Reroute Nodes to Link Reroutes",
+    "converted": "Converted {count} Reroute node to a link reroute | Converted {count} Reroute nodes to link reroutes",
+    "leftUnchanged": "Left {count} Reroute node unchanged: {reasons} | Left {count} Reroute nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "floatingLink": "has an unconnected link reroute",
+      "noInput": "no input connection",
+      "noOutput": "no output connection",
+      "cycle": "part of a loop",
+      "subgraphInput": "fed by a subgraph input",
+      "virtualSource": "fed by a frontend-only node",
+      "typeMismatch": "downstream input type does not match",
+      "failed": "could not be converted"
+    }
+  },
+  "primitiveConversion": {
+    "title": "Primitive nodes",
+    "convertSelected": "Convert to Typed Core Primitive | Convert {count} Primitive Nodes to Typed Core Primitives",
+    "convertAll": "Convert All Primitive Nodes to Typed Core Primitives",
+    "converted": "Converted {count} Primitive node to a core primitive | Converted {count} Primitive nodes to core primitives",
+    "leftUnchanged": "Left {count} Primitive node unchanged: {reasons} | Left {count} Primitive nodes unchanged: {reasons}",
+    "reasons": {
+      "bypassed": "bypassed or muted",
+      "locked": "cannot be removed",
+      "noOutput": "not connected to a widget",
+      "combo": "drives a combo, which has no core primitive yet",
+      "unsupportedType": "drives an unsupported type",
+      "subgraphIO": "connects to a subgraph output",
+      "unsupportedTarget": "drives an input the core primitive cannot",
+      "textReplacement": "uses text replacement",
+      "dynamicPrompts": "value would lose dynamic prompt expansion",
+      "controlMode": "control mode range differs from the core primitive",
+      "rounding": "would round differently in the core primitive",
+      "valueChanged": "value would change in the core primitive",
+      "failed": "could not be converted"
+    }
+  },
   "nodeReplacement": {
     "quickFixAvailable": "Quick Fix Available",
     "installationRequired": "Installation Required",
@@ -5778,6 +5820,8 @@
     "replaceWarning": "This will permanently modify the workflow. Save a copy first if unsure.",
     "willBeReplacedBy": "This node will be replaced by:",
     "replaceNode": "Replace Node",
+    "replaceWithCoreEquivalent": "Replace with Core Equivalent",
+    "replaceSelectedWithCoreEquivalents": "Replace Eligible Selection with Core Nodes",
     "replaceAll": "Replace All",
     "unknownNode": "Unknown",
     "replaceAllWarning": "Replaces all available nodes in this group.",
@@ -6535,7 +6579,9 @@
     "hideDevOnly": "Hide Dev-Only Nodes",
     "hideDevOnlyDescription": "Hides nodes marked as dev-only unless dev mode is enabled",
     "hideSubgraph": "Hide Subgraph Nodes",
-    "hideSubgraphDescription": "Temporarily hides subgraph nodes from node library and search"
+    "hideSubgraphDescription": "Temporarily hides subgraph nodes from node library and search",
+    "hideRerouteNode": "Hide Reroute Node",
+    "hideRerouteNodeDescription": "Hides the Reroute node when link reroutes are preferred"
   },
   "secrets": {
     "title": "API Keys & Secrets",

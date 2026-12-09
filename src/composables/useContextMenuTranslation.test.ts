@@ -8,7 +8,16 @@ import type {
   IWidget
 } from '@/lib/litegraph/src/litegraph'
 
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import { getNodeRepairItems } from '@/platform/graphRepair/repairMenu'
+import { useApp } from '@/scripts/appInstance'
+import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 import {
   translateContextMenuItems,
@@ -18,8 +27,33 @@ import {
 vi.mock(import('@/i18n'), () => ({
   resolveNodeDefText: vi.fn(),
   st: (_key: string, fallback: string) => fallback,
+  t: (key: string) => key,
   te: () => false
 }))
+vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
+vi.mock(import('@/platform/graphRepair/repairMenu'), { spy: true })
+
+function installContextMenuTranslation() {
+  const OriginalContextMenu = LiteGraph.ContextMenu
+  const prototype = LGraphCanvas.prototype
+  const canvasMenu = Object.getOwnPropertyDescriptor(
+    prototype,
+    'getCanvasMenuOptions'
+  )
+  const nodeMenu = Object.getOwnPropertyDescriptor(
+    prototype,
+    'getNodeMenuOptions'
+  )
+  assert.exists(canvasMenu)
+  assert.exists(nodeMenu)
+  onTestFinished(() => {
+    LiteGraph.ContextMenu = OriginalContextMenu
+    Object.defineProperty(prototype, 'getCanvasMenuOptions', canvasMenu)
+    Object.defineProperty(prototype, 'getNodeMenuOptions', nodeMenu)
+  })
+  useContextMenuTranslation()
+  return OriginalContextMenu
+}
 
 describe('translateContextMenuItems', () => {
   it.for([
@@ -44,24 +78,7 @@ describe('translateContextMenuItems', () => {
 
 describe('useContextMenuTranslation', () => {
   it('opens a LiteGraph.ContextMenu constructed without options', () => {
-    const OriginalContextMenu = LiteGraph.ContextMenu
-    const prototype = LGraphCanvas.prototype
-    const canvasMenu = Object.getOwnPropertyDescriptor(
-      prototype,
-      'getCanvasMenuOptions'
-    )
-    const nodeMenu = Object.getOwnPropertyDescriptor(
-      prototype,
-      'getNodeMenuOptions'
-    )
-    assert.exists(canvasMenu)
-    assert.exists(nodeMenu)
-    onTestFinished(() => {
-      LiteGraph.ContextMenu = OriginalContextMenu
-      Object.defineProperty(prototype, 'getCanvasMenuOptions', canvasMenu)
-      Object.defineProperty(prototype, 'getNodeMenuOptions', nodeMenu)
-    })
-    useContextMenuTranslation()
+    const OriginalContextMenu = installContextMenuTranslation()
 
     const menu = new LiteGraph.ContextMenu(['First', 'Second'])
     onTestFinished(() => menu.close())
@@ -69,4 +86,57 @@ describe('useContextMenuTranslation', () => {
     expect(menu).toBeInstanceOf(OriginalContextMenu)
     expect(menu.root.textContent).toContain('Second')
   })
+
+  it.for([
+    {
+      menu: 'the LiteGraph node menu',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) =>
+        canvas.getNodeMenuOptions(node),
+      showsRepair: true
+    },
+    {
+      menu: 'a node menu collected for Nodes 2.0',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) =>
+        withNodeMenuSource(
+          canvas,
+          () => [],
+          () => canvas.getNodeMenuOptions(node)
+        ),
+      showsRepair: false
+    },
+    {
+      menu: 'a node menu the node supplies itself in Nodes 2.0',
+      collect: (canvas: LGraphCanvas, node: LGraphNode) => {
+        node.getMenuOptions = () => []
+        return withNodeMenuSource(
+          canvas,
+          () => [],
+          () => canvas.getNodeMenuOptions(node)
+        )
+      },
+      showsRepair: true
+    }
+  ])(
+    'adds the Repair section to $menu: $showsRepair',
+    ({ collect, showsRepair }) => {
+      installContextMenuTranslation()
+      vi.mocked(getNodeRepairItems).mockReturnValue([
+        { id: 'convert', label: 'Convert', action: vi.fn() }
+      ])
+      vi.mocked(useApp).mockReturnValue(
+        fromPartial({ collectNodeMenuItems: () => [] })
+      )
+      const graph = new LGraph()
+      const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+        skip_render: true,
+        skip_events: true
+      })
+      const node = new LGraphNode('Custom node')
+      graph.add(node)
+
+      const contents = collect(canvas, node).map((item) => item?.content)
+
+      expect(contents.includes('Convert')).toBe(showsRepair)
+    }
+  )
 })
