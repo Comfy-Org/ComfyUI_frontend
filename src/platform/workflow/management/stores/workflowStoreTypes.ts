@@ -18,6 +18,10 @@ export interface WorkflowStore {
   provideChangeTracker: (tracker: ChangeTrackerConstructor) => void
   activeWorkflow: LoadedComfyWorkflow | null
   attachWorkflow: (workflow: ComfyWorkflow, openIndex?: number) => void
+  forkProjectWorkflow: (
+    workflow: ComfyWorkflow,
+    name: string
+  ) => Promise<ComfyWorkflow | null>
   isActive: (workflow: ComfyWorkflow) => boolean
   openWorkflows: ComfyWorkflow[]
   openedWorkflowIndexShift: (shift: number) => ComfyWorkflow | null

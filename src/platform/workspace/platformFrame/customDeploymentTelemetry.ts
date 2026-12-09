@@ -1,6 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   CustomDeploymentEntry,
+  CustomDeploymentFailedStep,
   CustomDeploymentLink,
   CustomDeploymentOfferBasis,
   CustomDeploymentOfferKind,
@@ -14,8 +15,12 @@ import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformF
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
+function isTracked(): boolean {
+  return useFeatureFlags().flags.customDeploymentsEditorEnabled
+}
+
 function send(event: CustomDeploymentTelemetryEvent) {
-  if (!useFeatureFlags().flags.customDeploymentsEditorEnabled) return
+  if (!isTracked()) return
   useTelemetry()?.trackCustomDeploymentEvent(event)
 }
 
@@ -105,8 +110,30 @@ export function trackDeploymentSwitchClicked(
     name: 'platform:editor_deployment_switch_clicked',
     properties: {
       via,
+      to: deploymentId === null ? 'comfy_cloud' : 'deployment',
       deployment_id: deploymentId,
       workspace_id: useTeamWorkspaceStore().activeWorkspaceId ?? null
     }
   })
+}
+
+/** Sends Build failed for a build or deploy the editor tells the user failed; false when the event is off and nothing was sent. */
+export function trackBuildFailed(
+  build: FollowedBuild,
+  failed: CustomDeploymentFailedStep
+): boolean {
+  if (!isTracked()) return false
+  send({
+    name: 'platform:editor_build_failed',
+    properties: {
+      kind: build.kind,
+      failed,
+      workspace_id: build.workspaceId,
+      deployment_id: build.deploymentId || null,
+      release_id: build.releaseId,
+      build_id: build.buildId,
+      version: build.version
+    }
+  })
+  return true
 }
