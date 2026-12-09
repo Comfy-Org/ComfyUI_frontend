@@ -43,11 +43,14 @@ export function capturedProperties(
 }
 
 export const hostTelemetryFixture = base.extend<{
-  hostTelemetry: CapturedTelemetryEvent[]
+  hostTelemetryWithoutBuildStamp: CapturedTelemetryEvent[]
   hostTelemetryRaw: CapturedTelemetryEvent[]
   hostErrorReports: CapturedHostErrorReport[]
 }>({
-  hostTelemetry: async ({ browserName: _browserName }, use) => {
+  hostTelemetryWithoutBuildStamp: async (
+    { browserName: _browserName },
+    use
+  ) => {
     await use([])
   },
   hostTelemetryRaw: async ({ browserName: _browserName }, use) => {
@@ -57,14 +60,19 @@ export const hostTelemetryFixture = base.extend<{
     await use([])
   },
   page: async (
-    { page, hostTelemetry, hostTelemetryRaw, hostErrorReports },
+    {
+      page,
+      hostTelemetryWithoutBuildStamp,
+      hostTelemetryRaw,
+      hostErrorReports
+    },
     use
   ) => {
     await page.exposeFunction(
       '__captureHostTelemetry',
       (captured: CapturedTelemetryEvent) => {
         hostTelemetryRaw.push(captured)
-        hostTelemetry.push({
+        hostTelemetryWithoutBuildStamp.push({
           event: captured.event,
           properties: withoutBuildStamp(captured.properties)
         })
