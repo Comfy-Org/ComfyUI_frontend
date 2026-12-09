@@ -9,14 +9,8 @@ import {
 
 const SHA = '0123456789abcdef0123456789abcdef01234567'
 
-function transform(revision: string | null) {
-  const hook = buildRevisionPlugin(revision).transformIndexHtml
-  if (typeof hook !== 'function') throw new Error('expected a hook function')
-  return hook.call({} as never, '<html><head></head><body></body></html>', {
-    path: '/index.html',
-    filename: 'index.html'
-  })
-}
+const transform = async (revision: string | null) =>
+  buildRevisionPlugin(revision).transformIndexHtml()
 
 describe('checkoutRevision', () => {
   it('returns the full commit that git rev-parse HEAD reports', () => {
@@ -30,6 +24,16 @@ describe('checkoutRevision', () => {
     vi.stubEnv('FRONTEND_COMMIT_HASH', 'f'.repeat(40))
 
     expect(checkoutRevision(() => SHA)).toBe(SHA)
+  })
+
+  it('omits the revision when Git fails despite a frontend override', () => {
+    vi.stubEnv('FRONTEND_COMMIT_HASH', 'f'.repeat(40))
+
+    expect(
+      checkoutRevision(() => {
+        throw new Error('not a git repository')
+      })
+    ).toBeNull()
   })
 
   const unusable: [string, () => string][] = [
@@ -49,8 +53,8 @@ describe('checkoutRevision', () => {
 })
 
 describe('buildRevisionPlugin', () => {
-  it('adds one meta marker with the full revision to the document head', () => {
-    expect(transform(SHA)).toEqual([
+  it('adds one meta marker with the full revision to the document head', async () => {
+    expect(await transform(SHA)).toEqual([
       {
         tag: 'meta',
         attrs: { name: BUILD_REVISION_META, content: SHA },
@@ -60,7 +64,7 @@ describe('buildRevisionPlugin', () => {
     expect(BUILD_REVISION_META).toBe('comfy-build-sha')
   })
 
-  it('adds no marker without a revision, so the build reads as unknown', () => {
-    expect(transform(null)).toEqual([])
+  it('adds no marker without a revision, so the build reads as unknown', async () => {
+    expect(await transform(null)).toEqual([])
   })
 })

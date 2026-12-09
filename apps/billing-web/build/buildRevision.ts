@@ -1,12 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import type { Plugin } from 'vite'
 
-/**
- * `<meta name="comfy-build-sha" content="<40-hex>">` in index.html names the
- * commit the hosted build was made from. Deployment tooling (Glary) reads it
- * from the public host, so it is the checkout's own HEAD only: never an
- * environment override and never a value shown when git cannot answer.
- */
+/** `name` of the index.html meta tag holding the build checkout's HEAD. */
 export const BUILD_REVISION_META = 'comfy-build-sha'
 
 const FULL_SHA = /^[0-9a-f]{40}$/
@@ -28,7 +23,7 @@ export function checkoutRevision(run: Run = git): string | null {
 }
 
 /** Adds the build revision marker to index.html; nothing without a revision. */
-export function buildRevisionPlugin(revision: string | null): Plugin {
+export function buildRevisionPlugin(revision: string | null) {
   return {
     name: 'billing-web-build-revision',
     transformIndexHtml: () =>
@@ -41,5 +36,5 @@ export function buildRevisionPlugin(revision: string | null): Plugin {
               injectTo: 'head'
             }
           ]
-  }
+  } satisfies Plugin
 }
