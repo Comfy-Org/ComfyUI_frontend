@@ -18,6 +18,7 @@ const RESOLVED = 'app:agent_run_approval_resolved'
 const ANSWER_FAILED = 'app:agent_run_approval_answer_failed'
 const RECOVERY_ATTEMPTED = 'app:agent_run_approval_recovery_attempted'
 const RECOVERY_OUTCOME = 'app:agent_run_approval_recovery_outcome'
+const RECOVERY_SKIPPED = 'app:agent_run_approval_recovery_skipped'
 
 test.describe.configure({ timeout: 180_000 })
 test.use({
@@ -120,6 +121,7 @@ test.describe(
       ]
       expect(correlated).toHaveLength(3)
       expect(soleAskId(correlated)).toBeDefined()
+      expect(new Set(correlated.map(({ turn_id }) => turn_id)).size).toBe(1)
     })
 
     test('an approval the socket delivered reports no recovery at all', async ({
@@ -206,7 +208,7 @@ test.describe(
       expect(soleAskId(correlated)).toBeDefined()
     })
 
-    test('an approval already settled elsewhere reports a retired outcome with no attempt', async ({
+    test('an approval already settled elsewhere reports a skip with no attempt or outcome', async ({
       turnLock,
       hostTelemetry,
       page
@@ -238,16 +240,17 @@ test.describe(
       await turnLock.dropSocket()
 
       await expect
-        .poll(() => capturedProperties(hostTelemetry, RECOVERY_OUTCOME), {
+        .poll(() => capturedProperties(hostTelemetry, RECOVERY_SKIPPED), {
           timeout: 60_000
         })
-        .toMatchObject([{ outcome: 'retired' }])
+        .toMatchObject([{ cause: 'reconnect', reason: 'retired' }])
       expect(capturedProperties(hostTelemetry, RECOVERY_ATTEMPTED)).toEqual([])
+      expect(capturedProperties(hostTelemetry, RECOVERY_OUTCOME)).toEqual([])
 
       await expect(turnLock.approvalCard).toHaveCount(0)
 
       const correlated = [
-        ...capturedProperties(hostTelemetry, RECOVERY_OUTCOME),
+        ...capturedProperties(hostTelemetry, RECOVERY_SKIPPED),
         ...capturedProperties(hostTelemetry, ANSWER_FAILED)
       ]
       expect(correlated).toHaveLength(2)

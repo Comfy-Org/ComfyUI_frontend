@@ -72,6 +72,179 @@ test.describe(
   }
 )
 
+test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
+  test('Lists frontend-only core nodes above the custom section', async ({
+    comfyPage
+  }) => {
+    const { page, contextMenu } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await contextMenu.clickLitegraphMenuItem('Add Node')
+    const addNodeMenu = contextMenu.litegraphMenuContaining('model >')
+    const utilities = addNodeMenu
+      .getByRole('menuitem', { name: 'utilities >', exact: true })
+      .first()
+    const separator = addNodeMenu.locator('.separator')
+    await expect(utilities).toBeVisible()
+    await expect(separator).toBeVisible()
+    const utilitiesBounds = await utilities.boundingBox()
+    const separatorBounds = await separator.boundingBox()
+    expect(utilitiesBounds!.y).toBeLessThan(separatorBounds!.y)
+
+    await utilities.hover()
+    await expect(
+      page.getByRole('menuitem', { name: 'Note', exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('menuitem', { name: 'Markdown Note', exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('menuitem', { name: 'Reroute', exact: true })
+    ).toBeVisible()
+    await page
+      .getByRole('menuitem', { name: 'primitive >', exact: true })
+      .hover()
+    await expect(
+      page.getByRole('menuitem', { name: 'Primitive', exact: true })
+    ).toBeVisible()
+  })
+
+  test('Opens category submenus on hover', async ({ comfyPage }) => {
+    const { contextMenu } = comfyPage
+    const canvasMenu = contextMenu.litegraphMenuContaining('Add Node >')
+    const addNodeMenu = contextMenu.litegraphMenuContaining('model >')
+    const modelMenu = contextMenu.litegraphMenuContaining('loaders >')
+    const loadersMenu = contextMenu.litegraphMenuContaining('Load VAE')
+    const category = (name: string) =>
+      addNodeMenu.getByRole('menuitem', { name, exact: true })
+
+    await test.step('Hovering a category opens its submenu', async () => {
+      await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+        button: 'right'
+      })
+      await contextMenu.clickLitegraphMenuItem('Add Node')
+      await category('model >').hover()
+      await expect(modelMenu).toBeVisible()
+    })
+
+    await test.step('Clicking an open category keeps nested submenus', async () => {
+      await modelMenu
+        .getByRole('menuitem', { name: 'loaders >', exact: true })
+        .hover()
+      await expect(loadersMenu).toBeVisible()
+      await category('model >').click()
+      await expect(loadersMenu).toBeVisible()
+    })
+
+    await test.step('Gliding diagonally past sibling categories keeps the open submenu', async () => {
+      const sampling = modelMenu.getByRole('menuitem', {
+        name: 'sampling >',
+        exact: true
+      })
+      await category('model >').hover({ position: { x: 10, y: 5 } })
+      const target = (await sampling.boundingBox())!
+      await comfyPage.page.mouse.move(
+        target.x + target.width / 2,
+        target.y + target.height / 2,
+        { steps: 10 }
+      )
+      await expect(sampling).toHaveAttribute('aria-expanded', 'true')
+      await expect(modelMenu).toBeVisible()
+    })
+
+    await test.step('Hovering another category swaps the submenu', async () => {
+      await category('latent >').hover()
+      await expect(modelMenu).toBeHidden()
+      await expect(category('latent >')).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      )
+      await expect(contextMenu.litegraphContextMenu).toHaveCount(3)
+    })
+
+    await test.step('Submenus at the right edge open leftward', async () => {
+      const { width, height } = (await comfyPage.canvas.boundingBox())!
+      await comfyPage.canvasOps.mouseClickAt({
+        x: DefaultGraphPositions.emptySpace.x,
+        y: height - 50
+      })
+      await contextMenu.waitForHidden()
+      await comfyPage.toast.closeToasts()
+      await comfyPage.canvasOps.mouseClickAt(
+        { x: width - 10, y: DefaultGraphPositions.emptySpace.y },
+        { button: 'right' }
+      )
+      await contextMenu.clickLitegraphMenuItem('Add Node')
+      await category('model >').hover()
+      await expect(modelMenu).toBeVisible()
+      await expect
+        .poll(async () => {
+          const [parent, child, grandchild] = await Promise.all(
+            [canvasMenu, addNodeMenu, modelMenu].map((menu) =>
+              menu.boundingBox()
+            )
+          )
+          return (
+            child!.x + child!.width <= parent!.x + 1 &&
+            grandchild!.x + grandchild!.width <= child!.x + 1
+          )
+        }, 'each submenu sits left of its parent')
+        .toBe(true)
+    })
+  })
+})
+
+test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
+  test.use({ viewport: { width: 650, height: 900 } })
+
+  test.beforeEach(async ({ comfyPage }) => {
+    await comfyPage.workflow.newBlankWorkflow()
+    await comfyPage.canvasOps.rightClick(400, 320)
+    await comfyPage.contextMenu.clickLitegraphMenuItem('Add Node')
+  })
+
+  test('Keeps nested menus separate when the left edge is exhausted', async ({
+    comfyPage
+  }) => {
+    const { page, contextMenu } = comfyPage
+    await page
+      .getByRole('menuitem', { name: 'model >', exact: true })
+      .first()
+      .hover()
+    await page
+      .getByRole('menuitem', { name: 'sampling >', exact: true })
+      .hover()
+    await page
+      .getByRole('menuitem', { name: 'schedulers >', exact: true })
+      .hover()
+
+    const parentMenu = contextMenu.litegraphMenuContaining('schedulers >')
+    const childMenu = contextMenu.litegraphMenuContaining('BasicScheduler')
+    await expect(childMenu).toBeVisible()
+    const parent = await parentMenu.evaluate((menu) => {
+      const { left, right } = menu.getBoundingClientRect()
+      return { left, right }
+    })
+    const child = await childMenu.evaluate((menu) => {
+      const { left, right, width } = menu.getBoundingClientRect()
+      return { left, right, width }
+    })
+
+    expect(
+      parent.right + child.width,
+      'The child fits to the right'
+    ).toBeLessThanOrEqual(650)
+    expect(
+      Math.max(
+        0,
+        Math.min(parent.right, child.right) - Math.max(parent.left, child.left)
+      ),
+      'The child must not cover its parent when another side has room'
+    ).toBe(0)
+  })
+})
+
 test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
   test('Can open properties panel', async ({ comfyPage }) => {
     await comfyPage.canvas.click({

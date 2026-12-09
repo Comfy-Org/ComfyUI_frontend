@@ -12,7 +12,7 @@ import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   hydratePreservedQuery,
@@ -35,12 +35,16 @@ import {
   clearAllWorkspaceStorage,
   clearUnscopedDraftStorage,
   clearWorkflowRestoreState,
-  completeWorkflowLogoutTransition,
+  fenceWorkflowStorageForAuthState,
+  isWorkflowStorageTransitioning,
   prepareWorkflowLogoutTransition,
-  registerWorkflowPersistenceFlush
+  releaseWorkflowStorageAuthFence,
+  registerWorkflowPersistence
 } from '@/platform/workflow/persistence/base/storageIO'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
@@ -138,6 +142,7 @@ export function useWorkflowPersistenceV2() {
 
   const persistCurrentWorkflow = () => {
     if (!workflowPersistenceEnabled.value) return
+    if (isWorkflowStorageTransitioning()) return
     const activeWorkflow = workflowStore.activeWorkflow
     if (!activeWorkflow) return
 
@@ -151,11 +156,15 @@ export function useWorkflowPersistenceV2() {
 
     if (workflowJson === lastSavedJsonByPath.value[workflowPath]) return
 
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const saved = draftStore.saveDraft(
-      workflowPath,
+      draftKey,
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
-      { minUpdatedAt: activeWorkflow.lastModified }
+      {
+        minUpdatedAt: activeWorkflow.lastModified,
+        evictionPolicy: createDraftEvictionPolicy(workflowStore)
+      }
     )
 
     if (!saved) {
@@ -169,7 +178,7 @@ export function useWorkflowPersistenceV2() {
     lastSavedJsonByPath.value[workflowPath] = workflowJson
 
     if (!activeWorkflow.isTemporary && !activeWorkflow.isModified) {
-      draftStore.removeDraft(workflowPath)
+      draftStore.removeDraft(draftKey)
     }
   }
 
@@ -180,9 +189,11 @@ export function useWorkflowPersistenceV2() {
     debouncedPersist.flush()
   }
 
-  const unregisterPersistenceFlush = registerWorkflowPersistenceFlush(
-    flushPendingPersistence
-  )
+  const unregisterPersistence = registerWorkflowPersistence({
+    flush: flushPendingPersistence,
+    cancel: debouncedPersist.cancel,
+    resumeAfterAbort: persistCurrentWorkflow
+  })
   window.addEventListener('pagehide', flushPendingPersistence)
 
   const isWorkspaceInitConcluded = () =>
@@ -191,8 +202,9 @@ export function useWorkflowPersistenceV2() {
     teamWorkspaceStore.initState === 'error'
 
   function resumePersistenceWhenWorkspaceIsReady(): void {
+    stopPendingWorkspaceReadinessWatcher()
     if (isWorkspaceInitConcluded()) {
-      completeWorkflowLogoutTransition()
+      releaseWorkflowStorageAuthFence()
       return
     }
 
@@ -200,7 +212,7 @@ export function useWorkflowPersistenceV2() {
       isWorkspaceInitConcluded,
       () => {
         stopWorkspaceReadinessWatcher = undefined
-        completeWorkflowLogoutTransition()
+        releaseWorkflowStorageAuthFence()
       },
       { once: true }
     )
@@ -225,8 +237,7 @@ export function useWorkflowPersistenceV2() {
     resolvedAuthSubject = null
     draftStore.setAuthSubject(null)
     stopPendingWorkspaceReadinessWatcher()
-    debouncedPersist.cancel()
-    prepareWorkflowLogoutTransition()
+    fenceWorkflowStorageForAuthState()
     clearAllWorkspaceStorage()
   })
   onUserResolved((user) => {
@@ -244,27 +255,31 @@ export function useWorkflowPersistenceV2() {
 
     const transitionVersion = ++authTransitionVersion
 
-    debouncedPersist.cancel()
-    prepareWorkflowLogoutTransition()
+    const accountSwitchFence = prepareWorkflowLogoutTransition()
     clearWorkflowRestoreState()
     authTransition = authTransition
       .then(async () => {
-        if (transitionVersion !== authTransitionVersion) return
-        workflowStore.activeWorkflow = null
         try {
+          if (transitionVersion !== authTransitionVersion) return
+          workflowStore.activeWorkflow = null
           await useWorkflowService().loadBlankWorkflow()
           if (transitionVersion !== authTransitionVersion) return
           draftStore.setAuthSubject(user.id)
           await waitForWorkspaceInitialization()
           if (transitionVersion !== authTransitionVersion) return
+          accountSwitchFence.release()
+          releaseWorkflowStorageAuthFence()
           await draftStore.loadPersistedWorkflow({
             fallbackToLatestDraft: true
           })
-        } finally {
+        } catch (error) {
           if (transitionVersion === authTransitionVersion) {
             draftStore.setAuthSubject(user.id)
-            completeWorkflowLogoutTransition()
+            resumePersistenceWhenWorkspaceIsReady()
           }
+          throw error
+        } finally {
+          accountSwitchFence.release()
         }
       })
       .catch((error: unknown) => {
@@ -426,7 +441,7 @@ export function useWorkflowPersistenceV2() {
   tryOnScopeDispose(() => {
     api.removeEventListener('graphChanged', debouncedPersist)
     window.removeEventListener('pagehide', flushPendingPersistence)
-    unregisterPersistenceFlush()
+    unregisterPersistence()
     debouncedPersist.cancel()
     stopPendingWorkspaceReadinessWatcher()
   })

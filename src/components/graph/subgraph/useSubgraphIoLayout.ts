@@ -8,6 +8,7 @@ import type {
   Size2D as Size
 } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -36,6 +37,7 @@ export function useSubgraphIoLayout(
   slots: () => SubgraphIoNode['allSlots']
 ) {
   const canvasStore = useCanvasStore()
+  const { shouldRenderVueNodes } = useVueFeatureFlags()
   const { camera, syncWithCanvas } = useTransformState()
   const { setTransform } = useCompositedTransform(element)
   const style = computed(() => {
@@ -62,16 +64,15 @@ export function useSubgraphIoLayout(
     layoutStore.updateNodeSlotOffsets(
       graphId,
       node.id,
-      rows.value.map((row, index) => ({
-        index,
+      rows.value.map((row) => ({
+        index: Number(row.dataset.subgraphPort),
         type: node.slotDirection,
         bounds: portHitRect(
           row.querySelector('[data-port-anchor]') ?? row,
           panelRect,
           scale
         )
-      })),
-      'expanded'
+      }))
     )
     node.arrange()
     canvasStore.canvas?.setDirty(true, true)
@@ -87,7 +88,7 @@ export function useSubgraphIoLayout(
     () => report()
   )
   watch(
-    [element, slots],
+    [element, slots, shouldRenderVueNodes],
     () => {
       rows.value = [
         ...(element.value?.querySelectorAll<HTMLElement>(
@@ -135,5 +136,11 @@ export function useSubgraphIoLayout(
     resize(event, 'SE', { element: panel, position: { x, y } })
   }
 
-  return { style, startResize }
+  function resizeHeight(height: number) {
+    const node = ioNode()
+    const [width] = node.size
+    node.size = [width, height]
+  }
+
+  return { style, startResize, resizeHeight }
 }

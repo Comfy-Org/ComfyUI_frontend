@@ -14,6 +14,10 @@
       />
     </div>
 
+    <div v-if="$slots.leading" class="relative z-1 flex shrink-0 items-center">
+      <slot name="leading" />
+    </div>
+
     <div
       :class="
         cn(

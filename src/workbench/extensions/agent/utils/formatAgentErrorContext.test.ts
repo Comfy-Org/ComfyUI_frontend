@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
+
 import { formatAgentErrorContext } from './formatAgentErrorContext'
 
 function context(
@@ -24,7 +27,132 @@ function context(
   }
 }
 
+function manyProblems(n: number) {
+  return Array.from({ length: n }, (_, i) => ({
+    category: 'execution_failure' as const,
+    message: `problem ${i + 1}`
+  }))
+}
+
+describe('formatAgentErrorContext with the report attached as a file', () => {
+  it('lists more than 40 short problems', () => {
+    const ctx = context({ count: 45, problems: manyProblems(45) })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('5 more problems not listed')
+    expect(capped).not.toContain('problem 45')
+    expect(full).toContain('problem 45')
+    expect(full).not.toContain('more problems not listed')
+  })
+
+  it('keeps details in the attached file and summarizes inline', () => {
+    const details = 'x'.repeat(1600)
+    const ctx = context({
+      problems: [{ category: 'execution_failure', message: 'boom', details }]
+    })
+
+    const capped = formatAgentErrorContext(ctx, '')
+    const full = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(capped).toContain('… (truncated)')
+    expect(full).toContain('1. [Execution failure]: boom')
+    expect(full).not.toContain('Details:')
+  })
+
+  it('keeps bounded validation details inline beside a runtime report', () => {
+    const ctx = context({
+      scope: 'all',
+      count: 2,
+      problems: [
+        { category: 'execution_failure', message: 'boom', details: 'trace' },
+        {
+          category: 'validation',
+          message: 'Invalid input',
+          details: `Expected an integer: ${'x'.repeat(1600)}`
+        }
+      ]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('1. [Execution failure]: boom')
+    expect(message).not.toContain('Details: trace')
+    expect(message).toContain('Details: Expected an integer:')
+    expect(message).toContain('… (truncated)')
+  })
+
+  it('keeps validation problems beyond the attached preview budget', () => {
+    const validationProblems = Array.from({ length: 41 }, (_, index) => ({
+      category: 'validation' as const,
+      message: `Invalid input ${index + 1}`,
+      details: index < 25 ? 'x'.repeat(1500) : 'Expected an integer'
+    }))
+    const ctx = context({
+      count: 86,
+      problems: [...manyProblems(45), ...validationProblems]
+    })
+
+    const message = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(message).toContain('[Validation error]\n   Invalid input 40')
+    expect(message).not.toContain('Invalid input 41')
+    expect(message).toContain('1 more problems not listed')
+    expect(message).not.toContain('(see attached report)')
+  })
+
+  it('bounds summaries and points to the report for omitted problems', () => {
+    const ctx = context({
+      count: 80,
+      problems: manyProblems(80).map((problem) => ({
+        ...problem,
+        message: 'y'.repeat(900),
+        details: 'x'.repeat(100000)
+      }))
+    })
+
+    const preview = formatAgentErrorContext(ctx, '', { reportAttached: true })
+
+    expect(preview).toContain(`${'y'.repeat(500)}…`)
+    expect(preview).not.toContain('Details:')
+    expect(preview).toContain('more problems not listed (see attached report)')
+    expect(preview.length).toBeLessThan(33000)
+  })
+})
+
 describe('formatAgentErrorContext', () => {
+  it('opens with the entry point intro instead of the issue count', () => {
+    const block = formatAgentErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'Query: ipadapter' }]
+      })
+    )
+
+    expect(block.split('\n')[0]).toBe(ENTRY_POINTS.node_search.intro)
+    expect(block).not.toContain('workflow issue')
+    expect(block).toContain('1. [No search results]')
+  })
+
+  it('keeps the issue count opening for the workflow issues entry point', () => {
+    const block = formatAgentErrorContext(
+      context({ entryPoint: 'workflow_issues' })
+    )
+
+    expect(block.startsWith('I need help with 1 workflow issue')).toBe(true)
+  })
+
+  it('labels a failed download', () => {
+    const block = formatAgentErrorContext(
+      context({
+        problems: [{ category: 'download_failure', message: 'HTTP 403' }]
+      })
+    )
+
+    expect(block).toContain('1. [Download failure]')
+  })
+
   it('includes scope, count, workflow, node reference, and the message', () => {
     const block = formatAgentErrorContext(
       context({ workflowName: 'My Workflow' })
