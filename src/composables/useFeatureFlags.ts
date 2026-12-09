@@ -417,7 +417,7 @@ export function useFeatureFlags() {
       )
     },
     get assetsEnabled() {
-      return isCloud || resolveFlag('assets', undefined, false)
+      return isCloud || resolveStrictBooleanFlag('assets', undefined)
     },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
