@@ -4,7 +4,7 @@ import { computed, ref, toValue, watch } from 'vue'
 
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
-import { widgetInputImageUrls } from '@/composables/widgetInputSource'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
@@ -197,14 +197,11 @@ export function useImageCrop(nodeId: NodeId, options: UseImageCropOptions) {
     }
   })
 
-  const inputImageUrl = computed<string | null>(() => {
-    const cropNode = node.value
-    if (!cropNode) return null
-
-    const inputName = imageInputName(cropNode)
-    if (inputName === undefined) return null
-    return widgetInputImageUrls(cropNode, inputName, nodeId)?.[0] ?? null
-  })
+  const inputImageUrl = useWidgetInputImageUrl(
+    node,
+    () => node.value && imageInputName(node.value),
+    nodeId
+  )
 
   watch(
     inputImageUrl,

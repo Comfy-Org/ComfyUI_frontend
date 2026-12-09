@@ -1,3 +1,6 @@
+import { computed, toValue } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter } from 'vue'
+
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -5,7 +8,7 @@ import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { outputPreview } from '@/core/graph/preview/outputPreview'
-import { previewImageUrls } from '@/core/graph/preview/previewImageUrls'
+import { usePreviewImageUrls } from '@/core/graph/preview/previewImageUrls'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
@@ -53,12 +56,20 @@ export function widgetInputPreview(
   return source && outputPreview(source)
 }
 
-export function widgetInputImageUrls(
-  node: LGraphNode,
-  inputName: string,
-  renderedNodeId: NodeId
-): readonly string[] | undefined {
-  return previewImageUrls(widgetInputPreview(node, inputName, renderedNodeId))
+/** The first image URL showing what a widget's input receives, rendered for the calling scope. */
+export function useWidgetInputImageUrl(
+  node: MaybeRefOrGetter<LGraphNode | null | undefined>,
+  inputName: MaybeRefOrGetter<string | undefined>,
+  renderedNodeId: MaybeRefOrGetter<NodeId>
+): ComputedRef<string | null> {
+  const urls = usePreviewImageUrls(() => {
+    const target = toValue(node)
+    const name = toValue(inputName)
+    return target && name !== undefined
+      ? widgetInputPreview(target, name, toValue(renderedNodeId))
+      : undefined
+  })
+  return computed(() => urls.value?.[0] ?? null)
 }
 
 export function isWidgetInputConnected(

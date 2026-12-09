@@ -31,8 +31,9 @@ import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraAngle/widge
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { widgetInputImageUrls } from '@/composables/widgetInputSource'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 
 const IMAGE_INPUT_NAME = 'image'
 const WIDGET_NAMES = Object.values(CAMERA_ANGLE_WIDGET_NAMES)
@@ -56,14 +57,11 @@ export function useCameraAngle(
 
   const rawNode = () => toRaw(toValue(nodeRef))
 
-  const subjectImageUrl = computed(() => {
-    const raw = rawNode()
-    if (!raw) return null
-    const renderedNodeId = options.renderedNodeId?.() ?? raw.id
-    return (
-      widgetInputImageUrls(raw, IMAGE_INPUT_NAME, renderedNodeId)?.[0] ?? null
-    )
-  })
+  const subjectImageUrl = useWidgetInputImageUrl(
+    rawNode,
+    IMAGE_INPUT_NAME,
+    () => options.renderedNodeId?.() ?? rawNode()?.id ?? UNASSIGNED_NODE_ID
+  )
 
   const initialize = (container: HTMLElement): void => {
     const raw = rawNode()

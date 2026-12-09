@@ -161,9 +161,12 @@ type PreviewValue =
 ```
 
 A recipe is plain, serializable data. Equal graph state produces an equal
-recipe, so its serialized form keys a cache of rendered images.
-`previewImageUrls` renders a recipe once on a 2D canvas into an object URL and
-keeps the most recent renders, revoking the URL of each one it drops. Invert,
+recipe, so its serialized form tells a consumer when its recipe changed.
+Each consumer owns the images rendered for it: `usePreviewImageUrls` renders
+its recipe on a 2D canvas into object URLs when the recipe changes, and
+revokes them when the recipe changes again or the consumer's scope ends. No
+render is shared, so no consumer can drop an image another one still shows,
+at the cost of rendering a recipe twice when two consumers show it. Invert,
 blur, sharpen, quantize, crop, flip, rotate, brightness, and contrast render
 with the backend node's algorithm; blur and sharpen use its reflect-padded
 Gaussian kernel, quantize approximates Pillow's median cut and dithering, and
@@ -173,7 +176,7 @@ Filters without a renderer, such as noise, pass their source through. Until a
 render lands, crop, painter, and bounding boxes show the recipe's source image,
 which is uncropped when the chain holds a crop.
 
-Image compare and Preview Image read `renderedImageUrls`, which returns a URL
+Image compare and Preview Image read `useRenderedImageUrls`, which returns a URL
 only once every step of the recipe has rendered exactly. They show nothing
 while a render is pending or when a step has no renderer, because the source
 image would misrepresent what reaches them. Preview Image shows this live image
@@ -223,7 +226,11 @@ kind it needs.
   names a different slot after dynamic inputs grow.
 - **Preview values as rendered images.** Direct to display, but expensive to
   recompute, impossible to compare cheaply, and not deterministic across
-  devices. Rendering stays a cached step after derivation instead.
+  devices. Rendering stays a step each consumer runs after derivation instead.
+- **Share rendered images in a bounded cache.** Renders each recipe once, but
+  evicting an entry revokes a URL a mounted preview may still show, and with
+  more previews mounted than the cache holds, each eviction forces another
+  render that evicts the next entry.
 - **Declare preview behavior on `LGraphNode` subclasses.** Violates the
   no-god-object rule in ADR-ECS-0008 and ties the behavior to class
   inheritance that extensions replace.

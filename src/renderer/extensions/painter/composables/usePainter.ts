@@ -12,7 +12,7 @@ import { StrokeProcessor } from '@comfyorg/mask-editor/StrokeProcessor'
 import { locateWidgetNode } from '@/composables/widgetHistoryScope'
 import {
   isWidgetInputConnected,
-  widgetInputImageUrls
+  useWidgetInputImageUrl
 } from '@/composables/widgetInputSource'
 import {
   captureCanvasRegion,
@@ -206,11 +206,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     return isWidgetInputConnected(node, imageInputSlot.value, nodeId)
   })
 
-  const inputImageUrl = computed<string | null>(() => {
-    const node = litegraphNode.value
-    if (!node) return null
-    return widgetInputImageUrls(node, 'image', nodeId)?.[0] ?? null
-  })
+  const inputImageUrl = useWidgetInputImageUrl(litegraphNode, 'image', nodeId)
 
   function activeHardness(): number {
     return tool.value === PAINTER_TOOLS.ERASER ? 1 : brushHardness.value

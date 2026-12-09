@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { outputPreview } from '@/core/graph/preview/outputPreview'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import { previewImageUrls } from '@/core/graph/preview/previewImageUrls'
+import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -319,6 +319,10 @@ describe('sourceOf', () => {
   })
 })
 
+function imageUrlsOf(preview: PreviewValue | undefined) {
+  return preview?.kind === 'image' ? preview.urls : undefined
+}
+
 describe('outputPreview', () => {
   function filterChain(filterType: string) {
     const graph = createTestRootGraph()
@@ -342,7 +346,7 @@ describe('outputPreview', () => {
 
   function consumerImageUrls(consumer: LGraphNode) {
     const source = sourceOf(imageInput(consumer))
-    return source && previewImageUrls(outputPreview(source))
+    return source && imageUrlsOf(outputPreview(source))
   }
 
   it('derives an unexecuted registered filter from its upstream image', () => {
@@ -382,8 +386,20 @@ describe('outputPreview', () => {
     first.connect(0, second, 0)
     second.connect(0, consumer, 0)
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+    const cat: PreviewValue = {
+      kind: 'image',
+      urls: ['/view?filename=cat.png']
+    }
+    const invertOf = (image: PreviewValue): PreviewValue => ({
+      kind: 'filter',
+      filter: 'invert',
+      params: {},
+      source: image
+    })
 
-    expect(consumerImageUrls(consumer)).toEqual(['/view?filename=cat.png'])
+    const output = sourceOf(imageInput(consumer))
+
+    expect(output && outputPreview(output)).toEqual(invertOf(invertOf(cat)))
   })
 
   it('reads each host’s own executed result for a node inside a shared definition', () => {
@@ -406,7 +422,7 @@ describe('outputPreview', () => {
 
     const urlsThrough = (host: typeof first) => {
       const output = sourceOf(imageInput(consumer, [host]))
-      return output && previewImageUrls(outputPreview(output))
+      return output && imageUrlsOf(outputPreview(output))
     }
 
     expect(urlsThrough(first)).toEqual(['/view?filename=first.png'])

@@ -5,7 +5,7 @@ import { isBoundingBox } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import {
   isWidgetInputConnected,
   resolveWidgetInputSource,
-  widgetInputImageUrls
+  useWidgetInputImageUrl
 } from '@/composables/widgetInputSource'
 import type { BoundingBoxInput } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -59,17 +59,18 @@ export function useBoundingBoxesSources(
     { flush: 'sync' }
   )
 
+  const upstreamBackgroundUrl = useWidgetInputImageUrl(
+    node,
+    BACKGROUND_INPUT,
+    renderedNodeId
+  )
+
   const backgroundUrl = computed(() => {
     const target = node.value
     const source = backgroundSource.value
     if (!target || !source) return undefined
 
-    const upstream = widgetInputImageUrls(
-      target,
-      BACKGROUND_INPUT,
-      renderedNodeId
-    )?.[0]
-    if (upstream) return upstream
+    if (upstreamBackgroundUrl.value) return upstreamBackgroundUrl.value
 
     return savedBackgroundSource.value === source
       ? savedImageUrls(savedBackground.value)[0]

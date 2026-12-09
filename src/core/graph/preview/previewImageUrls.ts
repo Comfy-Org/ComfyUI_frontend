@@ -1,30 +1,55 @@
-import { shallowReactive } from 'vue'
+import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
 import { applyFilter, canApplyFilter } from '@/core/graph/preview/imageFilters'
 import { sourceImage } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 
-const MAX_RENDERED = 64
+type Recipe = Exclude<PreviewValue, { kind: 'image' }>
 
-const rendered = shallowReactive(new Map<string, readonly string[]>())
-const pending = new Set<string>()
+interface Render {
+  readonly key: string
+  readonly urls: readonly string[]
+}
 
-/** Image URLs that show a preview: a recipe's rendered image, or its source until the render lands. */
-export function previewImageUrls(
-  value: PreviewValue | undefined
-): readonly string[] | undefined {
-  if (!value) return undefined
-  if (value.kind === 'image') return value.urls
-  return renderOnce(value) ?? previewImageUrls(sourceImage(value))
+/** Image URLs that show a preview: its rendered recipe, or the image the recipe starts from until the render lands. */
+export function usePreviewImageUrls(
+  value: MaybeRefOrGetter<PreviewValue | undefined>
+): ComputedRef<readonly string[] | undefined> {
+  const rendered = useRenderedRecipe(() => recipeOf(toValue(value)))
+  return computed(() => {
+    const preview = toValue(value)
+    if (!preview) return undefined
+    return preview.kind === 'image'
+      ? preview.urls
+      : (rendered.value ?? baseImage(preview).urls)
+  })
 }
 
 /** Image URLs of exactly what a preview describes: undefined until its recipe renders, or when the client cannot render it. */
-export function renderedImageUrls(
-  value: PreviewValue | undefined
-): readonly string[] | undefined {
-  if (!value) return undefined
-  if (value.kind === 'image') return value.urls
-  return isExact(value) ? renderOnce(value) : undefined
+export function useRenderedImageUrls(
+  value: MaybeRefOrGetter<PreviewValue | undefined>
+): ComputedRef<readonly string[] | undefined> {
+  const exactRecipe = () => {
+    const recipe = recipeOf(toValue(value))
+    return recipe && isExact(recipe) ? recipe : undefined
+  }
+  const rendered = useRenderedRecipe(exactRecipe)
+  return computed(() => {
+    const preview = toValue(value)
+    if (preview?.kind === 'image') return preview.urls
+    return exactRecipe() && rendered.value
+  })
+}
+
+function recipeOf(value: PreviewValue | undefined): Recipe | undefined {
+  return value?.kind === 'image' ? undefined : value
+}
+
+function baseImage(
+  value: PreviewValue
+): Extract<PreviewValue, { kind: 'image' }> {
+  return value.kind === 'image' ? value : baseImage(sourceImage(value))
 }
 
 function isExact(value: PreviewValue): boolean {
@@ -34,30 +59,44 @@ function isExact(value: PreviewValue): boolean {
   return isExact(value.base) && isExact(value.overlay)
 }
 
-function renderOnce(value: PreviewValue): readonly string[] | undefined {
-  const key = JSON.stringify(value)
-  const urls = rendered.get(key)
-  if (urls) return urls
-  startRender(key, value)
-  return undefined
-}
-
-function startRender(key: string, value: PreviewValue) {
-  if (pending.has(key)) return
-  pending.add(key)
-  void renderToObjectUrls(value).then((urls) => {
-    pending.delete(key)
-    if (urls) remember(key, urls)
+function useRenderedRecipe(
+  recipe: () => Recipe | undefined
+): ComputedRef<readonly string[] | undefined> {
+  const key = computed(() => {
+    const current = recipe()
+    return current && JSON.stringify(current)
   })
-}
+  const render = shallowRef<Render>()
 
-function remember(key: string, urls: readonly string[]) {
-  rendered.set(key, urls)
-  if (rendered.size <= MAX_RENDERED) return
-  const [oldestKey, oldestUrls] = rendered.entries().next().value ?? []
-  if (!oldestKey || !oldestUrls) return
-  rendered.delete(oldestKey)
-  oldestUrls.forEach((url) => URL.revokeObjectURL(url))
+  function show(next: Render | undefined) {
+    render.value?.urls.forEach((url) => URL.revokeObjectURL(url))
+    render.value = next
+  }
+
+  watch(
+    key,
+    (next, _previous, onCleanup) => {
+      const current = recipe()
+      if (!next || !current) return show(undefined)
+      let superseded = false
+      onCleanup(() => {
+        superseded = true
+      })
+      void renderToObjectUrls(current).then((urls) => {
+        if (!urls) return
+        if (superseded) urls.forEach((url) => URL.revokeObjectURL(url))
+        else show({ key: next, urls })
+      })
+    },
+    { immediate: true }
+  )
+  onScopeDispose(() => show(undefined))
+
+  return computed(() =>
+    render.value && render.value.key === key.value
+      ? render.value.urls
+      : undefined
+  )
 }
 
 async function renderToObjectUrls(
