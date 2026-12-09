@@ -8,7 +8,6 @@ import {
   convertOutputsToNamedLinks
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
-import { useDialogService } from '@/services/dialogService'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
@@ -161,15 +160,7 @@ export function useMoreOptionsMenu() {
       canvas,
       graph,
       { node, slot: slot.index, direction: slot.direction },
-      {
-        promptName: (current) =>
-          useDialogService().prompt({
-            title: t('contextMenu.Name Output'),
-            message: t('g.enterNewName'),
-            defaultValue: current
-          }),
-        goTo: useLinkDestinationNavigation().goToSocketLinkDestination
-      }
+      { goTo: useLinkDestinationNavigation().goToSocketLinkDestination }
     )
   }
 

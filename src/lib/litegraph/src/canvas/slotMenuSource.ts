@@ -3,7 +3,6 @@ import type {
   LGraphCanvas,
   LGraphNode
 } from '@comfyorg/graph-model/entityRegistry'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
@@ -16,8 +15,7 @@ export interface SlotMenuTarget {
 
 type SlotMenuSource = (
   graph: LGraph,
-  target: SlotMenuTarget,
-  event: CanvasPointerEvent
+  target: SlotMenuTarget
 ) => IContextMenuValue[]
 
 const sources = new WeakMap<LGraphCanvas, SlotMenuSource>()

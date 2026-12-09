@@ -3,7 +3,7 @@ import type {
   LLink,
   Reroute
 } from '@comfyorg/graph-model/entityRegistry'
-import { st, t } from '@/i18n'
+import { st } from '@/i18n'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -11,8 +11,6 @@ import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import { cancelPendingLinkBadgeStackExpansion } from './linkBadges'
 import {
   cancelLinkHideTransition,
   startLinkHideTransitions
@@ -22,15 +20,6 @@ export interface LinkMutationHost {
   emitBeforeChange(): void
   emitAfterChange(): void
   setDirty(fgcanvas: boolean, bgcanvas?: boolean): void
-}
-
-export interface LinkRenameHost extends LinkMutationHost {
-  prompt(
-    title: string,
-    value: string | number,
-    callback: (value: string) => void,
-    event: CanvasPointerEvent
-  ): unknown
 }
 
 export function mutateLink(host: LinkMutationHost, mutation: () => void): void {
@@ -124,36 +113,6 @@ export function showLink(
     cancelLinkHideTransition(scope.rootGraphId, linkId)
     useLinkPresentationStore().patch(scope, linkId, { hidden: false })
   })
-}
-
-export function renameLinks(
-  host: LinkMutationHost,
-  scope: GraphScope,
-  linkIds: Iterable<LinkId>,
-  value: string
-): void {
-  const label = value.trim() || undefined
-  mutateLink(host, () => {
-    const store = useLinkPresentationStore()
-    for (const linkId of linkIds) store.patch(scope, linkId, { label })
-  })
-}
-
-/** Prompts for one name for the listed links, seeded with the first link's name, and renames them with `rename`. */
-export function promptRenameLinkBadge(
-  host: LinkRenameHost,
-  scope: GraphScope,
-  linkIds: readonly LinkId[],
-  event: CanvasPointerEvent,
-  rename = (value: string) => renameLinks(host, scope, linkIds, value)
-): void {
-  cancelPendingLinkBadgeStackExpansion(host)
-  host.prompt(
-    t('contextMenu.Rename'),
-    useLinkPresentationStore().getPresentation(scope, linkIds[0])?.label ?? '',
-    rename,
-    event
-  )
 }
 
 export function getLinkMenuOptions(

@@ -34,6 +34,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 
 export interface InsertResult {
   created: Positionable[]
@@ -432,7 +433,10 @@ function createClipboardLink(
     graphScopeOf(graph),
     {
       hidden: info.hidden === true,
-      label: typeof info.label === 'string' ? info.label : undefined
+      label:
+        typeof info.label === 'string'
+          ? claimedLabel(originNode, link.origin_slot, info.label)
+          : undefined
     },
     link.id
   )

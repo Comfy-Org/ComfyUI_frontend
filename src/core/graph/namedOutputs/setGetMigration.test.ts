@@ -12,7 +12,7 @@ import {
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
-import { getOutputLabels } from './namedOutputs'
+import { getOutputLabels, setOutputName } from './namedOutputs'
 import {
   convertSetGetNodesToNamedLinks,
   hasConvertibleSetGetNodes
@@ -87,6 +87,28 @@ describe('convertSetGetNodesToNamedLinks', () => {
     })
     expect(inputLink(graph, first.id, 0)?.origin_slot).toBe(1)
     expect(events).toEqual(['before', 'after'])
+  })
+
+  it('gives a Set name another output already holds the next #n suffix on the setter and every getter', () => {
+    const graph = new LGraph()
+    const checkpoint = createTestNode(graph, [], ['MODEL'], 'Checkpoint')
+    setOutputName(createHost(), graph, { node: checkpoint, slot: 0 }, 'clip')
+    const loader = createTestNode(graph, [], ['CLIP'], 'Loader')
+    const setter = addSetGet(graph, 'SetNode', 'clip')
+    const getter = addSetGet(graph, 'GetNode', 'clip')
+    const encoder = createTestNode(graph, ['CLIP'], [], 'Encoder')
+    loader.connect(0, setter, 0)
+    getter.connect(0, encoder, 0)
+
+    convertSetGetNodesToNamedLinks(createHost(), graph)
+
+    expect(getOutputLabels(graph, { node: loader, slot: 0 })).toEqual([
+      'clip#1'
+    ])
+    expect(linkInto(graph, encoder)).toEqual({
+      origin: loader.id,
+      presentation: { hidden: true, label: 'clip#1' }
+    })
   })
 
   it.for([

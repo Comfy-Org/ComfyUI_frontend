@@ -217,11 +217,11 @@ export function linkBadgeText(
   return presentation.label?.trim() || linkTypeText(type)
 }
 
-function makeBadge(
-  text: string,
-  color: string,
-  outlined: boolean
-): LGraphBadge {
+function makeBadge({
+  text,
+  color,
+  outlined
+}: Pick<EndpointSpec, 'text' | 'color' | 'outlined'>): LGraphBadge {
   return new LGraphBadge({
     text,
     bgColor: outlined ? NAME_TAG_FILL : color,
@@ -345,11 +345,10 @@ function createBadgeEndpoint(
   ctx: CanvasRenderingContext2D,
   spec: EndpointSpec
 ): BadgeEndpoint {
-  const { nodeId, slot, side, rank, socket, text, color, linkIds, stackKey } =
-    spec
+  const { nodeId, slot, side, rank, socket, color, linkIds, stackKey } = spec
   const { groupOrder, memberOfStack, socketKey, outlined } = spec
   const layers = spec.layers ?? 0
-  const badge = makeBadge(text, color, outlined)
+  const badge = makeBadge(spec)
   const width = badge.getWidth(ctx)
   const layerExtent =
     (stackKey ? Math.min(linkIds.length - 1, MAX_STACK_LAYERS) : layers) *

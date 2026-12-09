@@ -15,10 +15,11 @@
             @close="agentComposerOpen = false"
           />
           <OutputNameField
-            v-else-if="namePrompt"
-            :value="namePrompt.current"
-            @submit="answerNamePrompt"
-            @cancel="answerNamePrompt(null)"
+            v-else-if="nameField"
+            :key="nameField.key"
+            :value="nameField.value"
+            @submit="submitName"
+            @cancel="closeName"
           />
           <div v-else class="flex h-8 gap-1">
             <template v-if="hasLinkSelection">
@@ -166,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
 import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
@@ -199,6 +200,12 @@ import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDest
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import {
+  closeNameField,
+  nameFieldValue,
+  submitNameField
+} from '@/core/graph/namedOutputs/nameField'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -316,18 +323,35 @@ const hasSelectedLinks = computed(() => {
   )
 })
 
-const namePrompt = shallowRef<{
-  current: string
-  resolve: (value: string | null) => void
-}>()
+const nameFieldStore = useNameFieldStore()
 
-function answerNamePrompt(value: string | null): void {
-  namePrompt.value?.resolve(value)
-  namePrompt.value = undefined
+const nameField = computed(() => {
+  const target = nameFieldStore.target
+  const graph = canvasStore.canvas?.graph
+  if (!target || !graph) return undefined
+  const key =
+    target.kind === 'output'
+      ? `output:${target.nodeId}:${target.slot}`
+      : `links:${target.linkIds.join()}`
+  return { key, value: nameFieldValue(graph, target) }
+})
+
+function closeName(): void {
+  const canvas = canvasStore.canvas
+  if (canvas) closeNameField(canvas)
+  else nameFieldStore.close()
+}
+
+function submitName(value: string): void {
+  const canvas = canvasStore.canvas
+  const graph = canvas?.graph
+  const target = nameFieldStore.target
+  closeName()
+  if (canvas && graph && target) submitNameField(canvas, graph, target, value)
 }
 
 watch(visible, (shown) => {
-  if (!shown) answerNamePrompt(null)
+  if (!shown) nameFieldStore.close()
 })
 
 const slotLinkOptions = computed(() => {
@@ -337,8 +361,6 @@ const slotLinkOptions = computed(() => {
     linkSelectionStore.selection && graph && getSelectedSocket(graph)
   if (!canvas || !graph || !socket) return []
   return getSlotLinkOptions(canvas, graph, socket, {
-    promptName: (current) =>
-      new Promise((resolve) => (namePrompt.value = { current, resolve })),
     goTo: goToSocketLinkDestination
   })
 })

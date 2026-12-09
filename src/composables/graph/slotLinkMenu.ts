@@ -6,7 +6,6 @@ import type {
   LGraphNode,
   LLink
 } from '@comfyorg/graph-model/entityRegistry'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -28,10 +27,7 @@ import {
   hideLinks,
   showLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
-import type {
-  LinkMutationHost,
-  LinkRenameHost
-} from '@/lib/litegraph/src/canvas/linkVisibility'
+import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
 import {
   inputHasLink,
   slotLinkIds,
@@ -40,15 +36,15 @@ import {
 import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
+import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
+import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
 import {
   canHoldOutputName,
   connectWithHiddenLink,
-  defaultOutputLabel,
   getOutputLabels,
   getSetterCandidateNames,
   getterLabel,
   removeOutputName,
-  setOutputName,
   makeSetter
 } from '@/core/graph/namedOutputs/namedOutputs'
 import type { NamedSlot, SlotRef } from '@/core/graph/namedOutputs/namedOutputs'
@@ -185,9 +181,8 @@ function picker(
 
 type SocketRef = { nodeId: NodeId; slot: number; direction: SlotDirection }
 
-/** How a slot's link section asks for a name, resolving null on cancel, and frames a node at the far end of the socket's links. */
+/** How a slot's link section frames a node at the far end of the socket's links. */
 export interface SlotLinkOptionsHost {
-  promptName: (current: string) => Promise<string | null>
   goTo: (socket: SocketRef, nodeId: NodeId) => void
 }
 
@@ -330,22 +325,21 @@ function linkOptions(
 
 /** A slot's link section, shared by its action bar and context menus: go to the far ends, show or hide, disconnect, and connect by name. */
 export function getSlotLinkOptions(
-  host: LinkMutationHost,
+  host: NameFieldHost,
   graph: LGraph,
   slot: SlotMenuTarget,
-  { promptName, goTo }: SlotLinkOptionsHost
+  { goTo }: SlotLinkOptionsHost
 ): MenuOption[] {
   return [
     ...linkOptions(host, graph, slot, goTo),
-    ...namedLinkOptions(host, graph, slot, promptName)
+    ...namedLinkOptions(host, graph, slot)
   ]
 }
 
 function namedLinkOptions(
-  host: LinkMutationHost,
+  host: NameFieldHost,
   graph: LGraph,
-  slot: SlotMenuTarget,
-  promptName: (current: string) => Promise<string | null>
+  slot: SlotMenuTarget
 ): MenuOption[] {
   const ref = { node: slot.node, slot: slot.slot }
   if (!canHoldOutputName(slot.node)) return []
@@ -365,14 +359,7 @@ function namedLinkOptions(
       id: 'nameOutput',
       label: t('contextMenu.Name Output'),
       icon: 'icon-[lucide--tag]',
-      action: async () => {
-        const value = await promptName(
-          getOutputLabels(graph, ref).length
-            ? ''
-            : defaultOutputLabel(graph, ref)
-        )
-        if (value !== null) setOutputName(host, graph, ref, value)
-      }
+      action: () => openOutputNameField(host, graph, ref)
     },
     picker(
       'connectToInput',
@@ -436,21 +423,12 @@ function toCanvasMenu(
   })
 }
 
-/** The slot link section as classic canvas menu entries, prompting with the canvas. */
+/** The slot link section as classic canvas menu entries. */
 export function getSlotLinkCanvasMenu(
-  canvas: LinkRenameHost,
+  canvas: NameFieldHost,
   graph: LGraph,
   slot: SlotMenuTarget,
-  event: CanvasPointerEvent,
   goTo: SlotLinkOptionsHost['goTo']
 ): IContextMenuValue[] {
-  return toCanvasMenu(
-    getSlotLinkOptions(canvas, graph, slot, {
-      promptName: (current) =>
-        new Promise((resolve) =>
-          canvas.prompt(t('contextMenu.Name Output'), current, resolve, event)
-        ),
-      goTo
-    })
-  )
+  return toCanvasMenu(getSlotLinkOptions(canvas, graph, slot, { goTo }))
 }
