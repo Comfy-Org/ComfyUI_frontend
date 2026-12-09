@@ -18,12 +18,30 @@ export type LinkQuestion = (
   peer: LinkEnd
 ) => boolean
 
+/** One end of a link between two node slots. */
+export interface NodeLinkEnd extends LinkEnd {
+  readonly node: LGraphNode
+  readonly index: number
+}
+
+/** Answers, changing nothing, whether `output` may link to `input`; `false` refuses. */
+export type LinkRule = (output: NodeLinkEnd, input: NodeLinkEnd) => boolean
+
 interface SlotLike {
   readonly type: ISlotType
 }
 
 let remembered: Map<object, Map<string, boolean>> | undefined
 let restoring = 0
+const linkRules = new Set<LinkRule>()
+
+/** Asks `rule` about each link between two node slots that {@link linkAllowed} is asked about, until the returned disposer runs. */
+export function registerLinkRule(rule: LinkRule): () => void {
+  linkRules.add(rule)
+  return () => {
+    linkRules.delete(rule)
+  }
+}
 
 /** Starts a link drag: each slot is asked once, and its answer kept until {@link forgetLinkAnswers}. */
 export function rememberLinkAnswers(): void {
@@ -67,7 +85,20 @@ function answer(
 /** Whether the nodes at both ends let `output` link to `input`. Never asked while links are restored. */
 export function linkAllowed(output: LinkEnd, input: LinkEnd): boolean {
   if (restoring > 0) return true
-  return answer(output, 'output', input) && answer(input, 'input', output)
+  return (
+    answer(output, 'output', input) &&
+    answer(input, 'input', output) &&
+    rulesAllow(output, input)
+  )
+}
+
+function isNodeEnd(end: LinkEnd): end is NodeLinkEnd {
+  return end.node !== undefined && end.index !== undefined
+}
+
+function rulesAllow(output: LinkEnd, input: LinkEnd): boolean {
+  if (!isNodeEnd(output) || !isNodeEnd(input)) return true
+  return [...linkRules].every((rule) => rule(output, input))
 }
 
 function isGraphNode(node: unknown): node is LGraphNode {

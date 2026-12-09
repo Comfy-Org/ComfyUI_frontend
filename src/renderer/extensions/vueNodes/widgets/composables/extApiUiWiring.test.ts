@@ -1,7 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { registerConnectionValidator } from '@/lib/litegraph/src/connectivitySystem'
+import { registerLinkRule } from '@/lib/litegraph/src/linkQuestion'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
 import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
@@ -624,9 +624,14 @@ describe('extApi UI consumer wiring', () => {
       })
     })
 
-    const unsubValidator = registerConnectionValidator(
-      (g, outNode, outIdx, inNode, inIdx) =>
-        evaluateExtConnectionRules(g, outNode, outIdx, inNode, inIdx)
+    const unsubValidator = registerLinkRule((output, input) =>
+      evaluateExtConnectionRules(
+        graph,
+        output.node,
+        output.index,
+        input.node,
+        input.index
+      )
     )
     try {
       expect(nodeA.connect(0, nodeA, 0)).toBeNull()

@@ -11,7 +11,6 @@ import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { registerConnectionValidator } from '@/lib/litegraph/src/connectivitySystem'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   deleteLegacyExtensionEntry,
@@ -20,6 +19,7 @@ import {
   setNamespacedExtensionEntry
 } from '@/lib/litegraph/src/extensionPersistence'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import { registerLinkRule } from '@/lib/litegraph/src/linkQuestion'
 import {
   LGraphEventMode,
   LGraphGroup,
@@ -796,14 +796,15 @@ export function createComfyExtApiHost(): ExtApiHost {
     }
   }
 
-  registerConnectionValidator(
-    (graph, outputNode, outputIndex, inputNode, inputIndex) =>
+  registerLinkRule(
+    (output, input) =>
+      !output.node.graph ||
       evaluateExtConnectionRules(
-        graph,
-        outputNode,
-        outputIndex,
-        inputNode,
-        inputIndex
+        output.node.graph,
+        output.node,
+        output.index,
+        input.node,
+        input.index
       )
   )
 
