@@ -305,7 +305,7 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       edit makes it in `onConfigured`.
 19. `onConfigured` gives a frozen JSON copy, made only when a hook asks, of
     the saved node's own fields (`isNodeCanonicalField`), the top-level
-    fields legacy extensions saved on it (`legacyExtensionFields`), and over
+    fields legacy extensions saved on it (`getLegacyExtensionSnapshot`), and over
     both the hook's own pack's saved fields (decision 22); no other pack's
     entry and not `extensions`. If configuration precedes the join, the
     event is held until just after `onCreated`. Stored packs read the saved

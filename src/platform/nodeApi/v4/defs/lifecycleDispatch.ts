@@ -2,8 +2,8 @@ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { isPlainObject, once } from 'es-toolkit'
 
 import {
-  isNodeCanonicalField,
-  legacyExtensionFields
+  getLegacyExtensionSnapshot,
+  isNodeCanonicalField
 } from '@/lib/litegraph/src/extensionPersistence'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
@@ -108,7 +108,10 @@ export function createLifecycleDispatch({
       const previous = target.onConfigure
       target.onConfigure = function (data) {
         previous?.call(this, data)
-        const configured = { data, legacy: legacyExtensionFields(this) }
+        const configured = {
+          data,
+          legacy: getLegacyExtensionSnapshot(this) ?? {}
+        }
         if (isInGraph(this)) deliverConfigured(type, this, configured)
         else configuredBeforeAdded.set(this, configured)
       }
