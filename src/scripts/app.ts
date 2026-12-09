@@ -155,7 +155,6 @@ import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { isGraphEditingBlockedByFullPage } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type {
   ComfyApp as IComfyApp,
@@ -672,7 +671,6 @@ export class ComfyApp implements IComfyApp {
 
         event.preventDefault()
         event.stopPropagation()
-        if (isGraphEditingBlockedByFullPage()) return
 
         // graph_mouse is only updated on mousemove, so when files are dragged
         // in from another window the canvas-space cursor is stale. Sync it
@@ -777,13 +775,7 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(false, true)
     })
 
-    useEventListener(document, 'dragover', (e: DragEvent) => {
-      if (e.defaultPrevented) return
-      e.preventDefault()
-      if (isGraphEditingBlockedByFullPage() && e.dataTransfer) {
-        e.dataTransfer.dropEffect = 'none'
-      }
-    })
+    useEventListener(document, 'dragover', (e) => e.preventDefault())
     // Add handler for dropping onto a specific node
     useEventListener(
       this.canvasElRef,

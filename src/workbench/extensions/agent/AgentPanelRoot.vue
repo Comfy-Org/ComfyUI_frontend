@@ -6,7 +6,10 @@ import {
   entryPointAskDistribution,
   entryPointAskKey
 } from '@/workbench/extensions/agent/utils/agentEntryPoints'
-import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit
+} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -2984,7 +2987,6 @@ async function sendTurn(
   isCurrent: () => boolean = () => true,
   stagedTarget?: ComfyWorkflow
 ): Promise<DraftSendOutcome> {
-  commitCanvasPlacement()
   const submissionId = composerStore.gateHold?.id
   try {
     if (
@@ -3008,6 +3010,7 @@ async function sendTurn(
       stagedTarget
     )
     if (selection === null) return 'withdrawn'
+    commitCanvasPlacementForSend()
     const { selectionWorkflow, sentNodes } = selection
     recordSendChatVersion(
       meta.clientMessageId,
@@ -4095,6 +4098,22 @@ function commitCanvasPlacement(): void {
   commitPendingCanvasPlacement(canvasStore.canvas)
 }
 
+const panelPlacementCommit = createPanelPlacementCommit(
+  () => canvasStore.canvas
+)
+
+function commitCanvasPlacementForSend(): void {
+  try {
+    commitCanvasPlacement()
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_committing_canvas_placement_on_send',
+      level: 'warning'
+    })
+  }
+}
+
 function onPanelDragEnter(event: DragEvent): void {
   if (hostFenced.value) return
   if (!isAttachableDrag(event)) return
@@ -4220,8 +4239,8 @@ watch(
   <div
     id="agent-panel-root"
     class="agent-scope relative size-full"
-    @pointerdown.capture="commitCanvasPlacement"
-    @focusin="commitCanvasPlacement"
+    @pointerdown.capture="panelPlacementCommit.onPointerDown"
+    @focusin="panelPlacementCommit.onFocusIn"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"

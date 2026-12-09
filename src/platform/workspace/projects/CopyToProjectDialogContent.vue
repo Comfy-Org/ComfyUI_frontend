@@ -65,21 +65,25 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
+import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const SEARCH_FROM = 7
 
-const { workflowName, mirrorName } = defineProps<{
+const { workflowName, mirrorName, sourceWorkflow } = defineProps<{
   workflowName: string
   mirrorName: string
+  sourceWorkflow?: { id: string; latestVersion: number }
 }>()
 
 const { t } = useI18n()
 const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
+const workflowStore = useWorkflowStore()
 
 const destinations = computed(() => copyDestinations(projectsStore.projects))
 const options = computed(() =>
@@ -109,17 +113,51 @@ function close() {
   dialogStore.closeDialog({ key: COPY_TO_PROJECT_DIALOG_KEY })
 }
 
+async function forkIntoTarget(targetId: string): Promise<boolean> {
+  if (sourceWorkflow) {
+    await projectWorkflowsApi.fork(
+      sourceWorkflow.id,
+      { source_version: sourceWorkflow.latestVersion },
+      targetId
+    )
+    return true
+  }
+  const source = await workflowCopyApi.findMirror(mirrorName)
+  if (!source) {
+    toast.error(t('projects.copy.notSynced'))
+    return false
+  }
+  await workflowCopyApi.fork(source, targetId)
+  return true
+}
+
+function handleCopyError(cause: unknown): void {
+  const refused =
+    cause instanceof WorkspaceApiError &&
+    cause.status !== undefined &&
+    cause.status < 500
+  if (!refused) {
+    reportError(cause, {
+      errorType: 'failure_copying_workflow',
+      surface: 'workspace'
+    })
+  }
+  toast.error(
+    cause instanceof Error && cause.message
+      ? cause.message
+      : t('g.unknownError')
+  )
+}
+
 async function copy() {
   const target = destination.value
   if (!target || copying.value) return
   copying.value = true
   try {
-    const source = await workflowCopyApi.findMirror(mirrorName)
-    if (!source) {
-      toast.error(t('projects.copy.notSynced'))
-      return
+    if (!(await forkIntoTarget(target.id))) return
+    if (projectsStore.selectedProject?.id === target.id) {
+      void workflowStore.syncWorkflows()
     }
-    await workflowCopyApi.fork(source, target.id)
     toast.success(t('projects.copy.copied', { project: target.name }), {
       description: t('projects.copy.copiedDescription', {
         name: workflowName,
@@ -128,21 +166,7 @@ async function copy() {
     })
     if (!disposed) close()
   } catch (cause) {
-    const refused =
-      cause instanceof WorkspaceApiError &&
-      cause.status !== undefined &&
-      cause.status < 500
-    if (!refused) {
-      reportError(cause, {
-        errorType: 'failure_copying_workflow',
-        surface: 'workspace'
-      })
-    }
-    toast.error(
-      cause instanceof Error && cause.message
-        ? cause.message
-        : t('g.unknownError')
-    )
+    handleCopyError(cause)
   } finally {
     copying.value = false
   }

@@ -1,14 +1,17 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 
 import Menu from '@comfyorg/design-system/menu/Menu'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 
 import { i18n } from '@/i18n'
 import { listProjectsAtLimit } from '@/platform/workspace/api/__fixtures__/projects'
 import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { platformLinkWindowFeatures } from '@/platform/workspace/utils/platformLink'
 
 const projects = listProjectsAtLimit.projects
 
@@ -170,5 +173,79 @@ describe('ProjectSwitcherMenu', () => {
     expect(
       screen.getByRole('menuitemradio', { name: /^Project/ })
     ).toHaveFocus()
+  })
+
+  it('provides a Manage project button on every row that opens the platform page in a new tab without switching projects', async () => {
+    const workspaceId = '550e8400-e29b-41d4-a716-446655440000'
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: workspaceId })
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const { user, onSelect } = await renderMenu()
+
+    const rows = screen.getAllByRole('menuitemradio')
+    expect(rows).toHaveLength(projects.length)
+    for (const row of rows) {
+      expect(
+        within(row).getByRole('button', { name: 'Manage project' })
+      ).toBeInTheDocument()
+    }
+
+    const defaultRow = screen.getByRole('menuitemradio', { name: /^Project/ })
+    await user.click(
+      within(defaultRow).getByRole('button', { name: 'Manage project' })
+    )
+
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(openSpy).toHaveBeenCalledOnce()
+    const [openedUrl, target, features] = openSpy.mock.calls[0]
+    const parsed = new URL(String(openedUrl))
+    expect(parsed.pathname).toBe('/profile/projects/proj-default')
+    expect(parsed.searchParams.get('workspace')).toBe(workspaceId)
+    expect(target).toBe('_blank')
+    expect(features).toBe(platformLinkWindowFeatures())
+  })
+
+  it('shows the Manage project tooltip immediately despite the default provider delay', async () => {
+    vi.useFakeTimers()
+    try {
+      const user = userEvent.setup({
+        pointerEventsCheck: 0,
+        advanceTimers: (ms) => vi.advanceTimersByTime(ms)
+      })
+      render(
+        () =>
+          h(
+            TooltipProvider,
+            { delayDuration: appTooltipProviderDefaults.delayDuration },
+            () =>
+              h(
+                Menu,
+                { open: true, modal: false },
+                {
+                  trigger: () => h('button', 'Open'),
+                  default: () =>
+                    h(ProjectSwitcherMenu, {
+                      projects,
+                      activeProjectId: 'proj-studio'
+                    })
+                }
+              )
+          ),
+        { global: { plugins: [i18n] } }
+      )
+      await screen.findByRole('textbox')
+
+      const studioRow = screen.getByRole('menuitemradio', { name: /^Studio/ })
+      const manageButton = within(studioRow).getByRole('button', {
+        name: 'Manage project'
+      })
+      await user.hover(manageButton)
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(screen.getByTestId('tooltip-content')).toHaveTextContent(
+        'Manage project'
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

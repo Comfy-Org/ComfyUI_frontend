@@ -224,7 +224,8 @@
                   <NodePreviewParts
                     :parts="region.parts"
                     :node-id
-                    :full-resolution
+                    :full-resolution="nodeData.flags.fullResolutionPreview"
+                    :sole-image="hasSoleImage"
                     :fits-container="
                       fittedActivityParts.length > 0 || region.fitsContainer
                     "
@@ -426,9 +427,8 @@ import {
   PREVIEW_ZONE_DEFAULT_HEIGHT
 } from './imagePreviewLayout'
 
-const { nodeData, autoFullResolution = false } = defineProps<{
+const { nodeData } = defineProps<{
   nodeData: NodeState
-  autoFullResolution?: boolean
 }>()
 
 const { t } = useI18n()
@@ -756,20 +756,18 @@ const mediaRegions = computed(() => [
     : [])
 ])
 
-const fullResolution = computed(
+const hasSoleImage = computed(
   () =>
-    nodeData.flags.fullResolutionPreview ||
-    (autoFullResolution &&
-      mediaRegions.value
-        .flatMap(({ parts }) => parts)
-        .reduce(
-          (count, part) =>
-            count +
-            (part.kind === 'media' && part.type === 'image'
-              ? part.items.length
-              : 0),
-          0
-        ) === 1)
+    mediaRegions.value
+      .flatMap(({ parts }) => parts)
+      .reduce(
+        (count, part) =>
+          count +
+          (part.kind === 'media' && part.type === 'image'
+            ? part.items.length
+            : 0),
+        0
+      ) === 1
 )
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(

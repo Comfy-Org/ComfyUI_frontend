@@ -1026,7 +1026,6 @@
     "nodes": "Nodes",
     "workflows": "Workflows",
     "templates": "Templates",
-    "projects": "Projects",
     "assets": "Assets",
     "mediaAssets": {
       "title": "Media Assets",
@@ -1067,7 +1066,6 @@
       "queue": "Queue",
       "nodes": "Nodes",
       "models": "Models",
-      "projects": "Projects",
       "assets": "Assets",
       "workflows": "Work­flows",
       "templates": "Tem­plates",
@@ -3188,6 +3186,15 @@
     "declinedDetail": "The ComfyUI desktop app was not connected to your account. Start signing in again from the desktop app if you meant to approve it.",
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
+  "workspaceSignIn": {
+    "chooseAccount": "Choose a Cloud account",
+    "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
+    "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
+    "reload": "Reload Cloud",
+    "continueWithAccount": "Continue as {email}",
+    "continueWithApiKey": "Continue with your saved API key",
+    "signIn": "Sign in with your Workspace account"
+  },
   "validation": {
     "invalidEmail": "Invalid email address",
     "required": "Required",
@@ -4259,7 +4266,7 @@
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
         "makeWorkspaceAdmin": "Make Workspace admin",
-        "removeWorkspaceAdmin": "Remove Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4384,7 +4391,7 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
@@ -4398,7 +4405,7 @@
       "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
-      "error": "Failed to update Workspace admin"
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4473,14 +4480,12 @@
     }
   },
   "projects": {
-    "title": "Projects",
     "newProject": "New project",
-    "defaultName": "Project",
-    "defaultBadge": "Default",
-    "list": {
-      "name": "Name",
-      "created": "Created",
-      "empty": "No projects yet"
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
     },
     "create": {
       "title": "Create project",
@@ -4496,6 +4501,7 @@
       "workspace": "Workspace",
       "name": "Name",
       "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
       "description": "Description",
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
@@ -4506,6 +4512,8 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
@@ -4550,7 +4558,8 @@
       "searchPlaceholder": "Search projects",
       "noResults": "No projects match “{query}”.",
       "escHint": "ESC",
-      "disabledReason": "Switching project…"
+      "disabledReason": "Switching project…",
+      "manageProject": "Manage project"
     },
     "copy": {
       "menuItem": "Copy to project…",
@@ -4571,6 +4580,10 @@
       "noProjects": "No projects available",
       "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
       "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
+    },
+    "deleteWorkflow": {
+      "restoreNotice": "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      "confirm": "Delete workflow"
     }
   },
   "teamWorkspacesDialog": {
