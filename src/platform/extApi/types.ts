@@ -1479,11 +1479,17 @@ export interface Comfy {
   ): ComponentToken<T, Target, Persist>
   /** What a prompt transform returns to stop the prompt, with the reason shown to the user. */
   abortPrompt(reason: string): PromptAbortSignal
+  /** Calls about one document, named by its `DocumentUid`; frozen, and owned by no pack. */
   readonly documents: ComfyDocuments
+  /** Calls about one node, named by its `NodeId`; frozen, and owned by no pack. */
   readonly nodes: ComfyNodes
+  /** Calls about one widget, named by its `WidgetId`; frozen, and owned by no pack. */
   readonly widgets: ComfyWidgets
+  /** Calls about one slot, named by its `SlotId`; frozen, and owned by no pack. */
   readonly slots: ComfySlots
+  /** Calls that make or break a link; frozen, and owned by no pack. */
   readonly links: ComfyLinks
+  /** Calls about one group, named by its `GroupId`; frozen, and owned by no pack. */
   readonly groups: ComfyGroups
 }
 
