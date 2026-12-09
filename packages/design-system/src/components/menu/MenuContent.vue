@@ -9,10 +9,12 @@ import {
   injectDropdownMenuRootContext,
   useForwardPropsEmits
 } from 'reka-ui'
+import { computed, provide } from 'vue'
 import type { HTMLAttributes } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
+import { menuLevelKey, useSlotElement } from './menuLevel'
 import { menuContentClass } from './menuStyles'
 
 defineOptions({ inheritAttrs: false })
@@ -34,12 +36,22 @@ const {
 const emits = defineEmits<DropdownMenuContentEmits>()
 const forwarded = useForwardPropsEmits(restProps, emits)
 const rootContext = injectDropdownMenuRootContext()
+const {
+  element: contentElement,
+  track: trackContent,
+  release: releaseContent
+} = useSlotElement()
+provide(menuLevelKey, {
+  element: contentElement,
+  side: computed(() => 'right' as const)
+})
 </script>
 
 <template>
   <DropdownMenuPortal :key="Number(rootContext.open.value)" :to>
     <DropdownMenuContent
       v-bind="{ ...forwarded, ...$attrs }"
+      as-child
       data-part="menu"
       :class="
         cn(
@@ -56,7 +68,9 @@ const rootContext = injectDropdownMenuRootContext()
         )
       "
     >
-      <slot />
+      <div @vue:mounted="trackContent" @vue:unmounted="releaseContent">
+        <slot />
+      </div>
     </DropdownMenuContent>
   </DropdownMenuPortal>
 </template>
