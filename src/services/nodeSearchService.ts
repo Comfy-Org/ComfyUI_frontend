@@ -1,42 +1,42 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
-import { FuseFilter, FuseSearch } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import { OptionFilter, RankedSearch } from '@/utils/rankedSearch'
 
 export class NodeSearchService {
-  public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
-  public readonly inputTypeFilter: FuseFilter<ComfyNodeDefImpl>
-  public readonly outputTypeFilter: FuseFilter<ComfyNodeDefImpl>
-  public readonly nodeCategoryFilter: FuseFilter<ComfyNodeDefImpl>
-  public readonly nodeSourceFilter: FuseFilter<ComfyNodeDefImpl>
+  public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>
+  public readonly inputTypeFilter: OptionFilter<ComfyNodeDefImpl>
+  public readonly outputTypeFilter: OptionFilter<ComfyNodeDefImpl>
+  public readonly nodeCategoryFilter: OptionFilter<ComfyNodeDefImpl>
+  public readonly nodeSourceFilter: OptionFilter<ComfyNodeDefImpl>
 
   constructor(data: ComfyNodeDefImpl[]) {
-    this.nodeFuseSearch = new FuseSearch(data, {
+    this.nodeSearch = new RankedSearch(data, {
       keys: ['name', 'display_name', 'search_aliases'],
       advancedScoring: true
     })
 
-    this.inputTypeFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
+    this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'input',
       name: 'Input Type',
       invokeSequence: 'i',
       getItemOptions: (node) => node.inputTypes
     })
 
-    this.outputTypeFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
+    this.outputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'output',
       name: 'Output Type',
       invokeSequence: 'o',
       getItemOptions: (node) => node.outputTypes
     })
 
-    this.nodeCategoryFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
+    this.nodeCategoryFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'category',
       name: 'Category',
       invokeSequence: 'c',
       getItemOptions: (node) => [node.category]
     })
 
-    this.nodeSourceFilter = new FuseFilter<ComfyNodeDefImpl>(data, {
+    this.nodeSourceFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'source',
       name: 'Source',
       invokeSequence: 's',
@@ -46,7 +46,7 @@ export class NodeSearchService {
 
   public searchNode(
     query: string,
-    filters: FuseFilterWithValue<ComfyNodeDefImpl>[] = [],
+    filters: OptionFilterWithValue<ComfyNodeDefImpl>[] = [],
     options?: { limit?: number },
     extraOptions: {
       matchWildcards?: boolean
@@ -54,7 +54,7 @@ export class NodeSearchService {
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const matchedNodes = this.nodeSearch.search(query)
 
     const results = matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
@@ -79,7 +79,7 @@ export class NodeSearchService {
     return options?.limit ? results.slice(0, options.limit) : results
   }
 
-  get nodeFilters(): FuseFilter<ComfyNodeDefImpl>[] {
+  get nodeFilters(): OptionFilter<ComfyNodeDefImpl>[] {
     return [
       this.inputTypeFilter,
       this.outputTypeFilter,
