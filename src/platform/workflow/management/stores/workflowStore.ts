@@ -785,15 +785,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
     pruneRemovedProjectWorkflows(keptInstanceIds)
   }
 
-  const commitReconciledUserDataLookup = (
+  const pruneStaleEntriesBeforeUserDataCommit = (
     reconciled: Record<string, ComfyWorkflow>
   ) => {
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
-      const isProject = Boolean(getProjectWorkflowMeta(workflow.instanceId))
-      if (!isProject) {
-        if (!Object.hasOwn(reconciled, path)) {
-          delete workflowLookup.value[path]
-        }
+      if (!getProjectWorkflowMeta(workflow.instanceId)) {
+        if (!Object.hasOwn(reconciled, path)) delete workflowLookup.value[path]
         continue
       }
       if (isActive(workflow) || workflow.isModified) continue
@@ -804,7 +801,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
       deleteProjectWorkflowMeta(workflow.instanceId)
       delete workflowLookup.value[path]
     }
+  }
 
+  const commitReconciledUserDataLookup = (
+    reconciled: Record<string, ComfyWorkflow>
+  ) => {
+    pruneStaleEntriesBeforeUserDataCommit(reconciled)
     for (const [path, workflow] of Object.entries(reconciled)) {
       if (Object.hasOwn(workflowLookup.value, path)) {
         const occupant = workflowLookup.value[path]

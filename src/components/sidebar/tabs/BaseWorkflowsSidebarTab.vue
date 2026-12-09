@@ -375,6 +375,29 @@ function workflowLeafActions(
   return actions
 }
 
+const openSidebarWorkflow = async (
+  workflow: ComfyWorkflow,
+  type: WorkflowTreeType
+) => {
+  const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
+  if (!projectMeta) {
+    await workflowService.openWorkflow(workflow, { initiator: 'user' })
+    return
+  }
+  const expectedProjectId =
+    type === WorkflowTreeType.Open ? currentProjectId() : projectMeta.projectId
+  try {
+    await workflowService.openWorkflow(workflow, {
+      initiator: 'user',
+      isCurrent: () => currentProjectId() === expectedProjectId
+    })
+  } catch (error) {
+    if (!isAbortError(error)) {
+      toastErrorHandler(formatProjectWorkflowError(error))
+    }
+  }
+}
+
 const renderTreeNode = (
   node: TreeNode<ComfyWorkflow>,
   type: WorkflowTreeType
@@ -386,25 +409,7 @@ const renderTreeNode = (
     e: MouseEvent
   ) {
     if (this.leaf && workflow) {
-      const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
-      if (projectMeta) {
-        const expectedProjectId =
-          type === WorkflowTreeType.Open
-            ? currentProjectId()
-            : projectMeta.projectId
-        try {
-          await workflowService.openWorkflow(workflow, {
-            initiator: 'user',
-            isCurrent: () => currentProjectId() === expectedProjectId
-          })
-        } catch (error) {
-          if (!isAbortError(error)) {
-            toastErrorHandler(formatProjectWorkflowError(error))
-          }
-        }
-      } else {
-        await workflowService.openWorkflow(workflow, { initiator: 'user' })
-      }
+      await openSidebarWorkflow(workflow, type)
     } else {
       toggleNodeOnEvent(e, this)
     }

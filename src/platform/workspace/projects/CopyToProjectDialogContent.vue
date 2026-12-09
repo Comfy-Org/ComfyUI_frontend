@@ -113,25 +113,30 @@ function close() {
   dialogStore.closeDialog({ key: COPY_TO_PROJECT_DIALOG_KEY })
 }
 
+async function forkIntoTarget(targetId: string): Promise<boolean> {
+  if (sourceWorkflow) {
+    await projectWorkflowsApi.fork(
+      sourceWorkflow.id,
+      { source_version: sourceWorkflow.latestVersion },
+      targetId
+    )
+    return true
+  }
+  const source = await workflowCopyApi.findMirror(mirrorName)
+  if (!source) {
+    toast.error(t('projects.copy.notSynced'))
+    return false
+  }
+  await workflowCopyApi.fork(source, targetId)
+  return true
+}
+
 async function copy() {
   const target = destination.value
   if (!target || copying.value) return
   copying.value = true
   try {
-    if (sourceWorkflow) {
-      await projectWorkflowsApi.fork(
-        sourceWorkflow.id,
-        { source_version: sourceWorkflow.latestVersion },
-        target.id
-      )
-    } else {
-      const source = await workflowCopyApi.findMirror(mirrorName)
-      if (!source) {
-        toast.error(t('projects.copy.notSynced'))
-        return
-      }
-      await workflowCopyApi.fork(source, target.id)
-    }
+    if (!(await forkIntoTarget(target.id))) return
     if (projectsStore.selectedProject?.id === target.id) {
       void workflowStore.syncWorkflows()
     }
