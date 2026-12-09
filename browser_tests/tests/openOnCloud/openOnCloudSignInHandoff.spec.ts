@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib'
 
 import type { Page } from '@playwright/test'
 
+import type { DesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 import type { operations } from '@/types/comfyRegistryTypes'
 
 import handedOverWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
@@ -90,7 +91,7 @@ function webAppHandoffUrl(prompt: Record<string, unknown>): string {
     filename: 'Remove Background - 2026-12-08 18.13',
     workflow: prompt,
     expiresAt: Date.now() + 10 * 60_000
-  }
+  } satisfies DesktopWorkflowHandoff
   const url = new URL(APP_URL)
   url.searchParams.set('from_local', NONCE)
   url.hash = `desktop_workflow=${gzipSync(JSON.stringify(handoff)).toString('base64')}`
@@ -172,6 +173,16 @@ test.describe(
           )
         )
         .toEqual(['EmptyLatentImage', 'LatentUpscaleBy'])
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const upscale = window.app?.graph.nodes.find(
+              (node) => node.type === 'LatentUpscaleBy'
+            )
+            return upscale?.getInputNode(0)?.type
+          })
+        )
+        .toBe('EmptyLatentImage')
       await expect(
         page.getByTestId('toast').filter({
           visible: true,
