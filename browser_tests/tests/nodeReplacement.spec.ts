@@ -326,6 +326,114 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
     })
   })
 
+  test.describe('Compatible replacements offered on load', () => {
+    const workflow = 'nodes/compatible_sliders'
+
+    test.beforeEach(async ({ comfyPage }) => {
+      await routeObjectInfoFromSetupApi(comfyPage.page, addCompatibleSliders)
+      await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+    })
+
+    test(
+      'Offers compatible replacements on load and swaps them all in one undo step',
+      {
+        tag: '@vue-nodes'
+      },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(workflow)
+        const offer = comfyPage.page.getByTestId(
+          TestIds.dialogs.compatibilityOfferGroup
+        )
+
+        await test.step('The Issues panel opens with the offer', async () => {
+          await expect(offer).toContainText(
+            'Some nodes in this workflow are incompatible with the latest version of ComfyUI.'
+          )
+        })
+
+        await test.step('Accepting swaps both nodes and keeps their values', async () => {
+          await offer
+            .getByRole('button', {
+              name: 'Use Compatible Replacements for 2 Nodes'
+            })
+            .click()
+          await expect(offer).toBeHidden()
+          const saved = await comfyPage.workflow.getExportedWorkflow()
+          expect(saved.nodes).toHaveLength(2)
+          expect(saved.nodes).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: 1,
+                type: 'E2E_Slider (Compat)',
+                widgets_values: [0.25]
+              }),
+              expect.objectContaining({
+                id: 2,
+                type: 'E2E_Slider (Compat)',
+                widgets_values: [0.75]
+              })
+            ])
+          )
+        })
+
+        await test.step('Undo restores both originals in one step', async () => {
+          await comfyPage.keyboard.undo()
+          await expect
+            .poll(async () =>
+              (await comfyPage.workflow.getExportedWorkflow()).nodes.map(
+                (node) => node.type
+              )
+            )
+            .toEqual(['E2E_Slider', 'E2E_Slider'])
+        })
+      }
+    )
+
+    test(
+      'Skip for Now leaves the workflow unchanged',
+      {
+        tag: '@vue-nodes'
+      },
+      async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(workflow)
+        const offer = comfyPage.page.getByTestId(
+          TestIds.dialogs.compatibilityOfferGroup
+        )
+
+        await test.step('Skip for Now hides the offer', async () => {
+          await offer.getByRole('button', { name: 'Skip for Now' }).click()
+          await expect(offer).toBeHidden()
+        })
+
+        await test.step('The workflow keeps its original nodes', async () => {
+          const saved = await comfyPage.workflow.getExportedWorkflow()
+          expect(saved.nodes.map((node) => node.type)).toEqual([
+            'E2E_Slider',
+            'E2E_Slider'
+          ])
+          expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(
+            false
+          )
+        })
+      }
+    )
+
+    test('Never offers compatible replacements on the classic canvas', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(workflow)
+
+      await test.step('Neither the Issues tab nor the offer shows', async () => {
+        await expect(
+          comfyPage.page.getByTestId(TestIds.propertiesPanel.errorsTab)
+        ).toBeHidden()
+        await expect(
+          comfyPage.page.getByTestId(TestIds.dialogs.compatibilityOfferGroup)
+        ).toBeHidden()
+      })
+    })
+  })
+
   test.describe('Deprecated node replacement', () => {
     test.beforeEach(async ({ comfyPage }) => {
       await setupNodeReplacement(comfyPage, mockDeprecatedNodeReplacements)
