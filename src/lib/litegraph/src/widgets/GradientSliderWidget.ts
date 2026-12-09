@@ -1,6 +1,11 @@
 import { clamp } from 'es-toolkit/compat'
 
-import type { IGradientSliderWidget } from '@/lib/litegraph/src/types/widgets'
+import type { IGradientSliderWidget } from '@comfyorg/graph-model/widgets'
+import {
+  coerceNumericWidgetValue,
+  formatNumericWidgetValue
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -9,8 +14,6 @@ export class GradientSliderWidget
   extends BaseWidget<IGradientSliderWidget>
   implements IGradientSliderWidget
 {
-  override type = 'gradientslider' as const
-
   override drawWidget(
     ctx: CanvasRenderingContext2D,
     { width, showText = true }: DrawWidgetOptions
@@ -23,8 +26,9 @@ export class GradientSliderWidget
     ctx.fillStyle = this.background_color
     ctx.fillRect(margin, y, width - margin * 2, height)
 
+    const value = coerceNumericWidgetValue(this.value)
     const range = this.options.max - this.options.min
-    let nvalue = (this.value - this.options.min) / range
+    let nvalue = (value - this.options.min) / range
     nvalue = clamp(nvalue, 0, 1)
 
     ctx.fillStyle = '#678'
@@ -38,7 +42,13 @@ export class GradientSliderWidget
     if (showText) {
       ctx.textAlign = 'center'
       ctx.fillStyle = this.text_color
-      const fixedValue = Number(this.value).toFixed(this.options.precision ?? 3)
+      const fixedValue = formatNumericWidgetValue(
+        value,
+        this.options.precision,
+        {
+          trimZeros: litegraph().trimNumericTrailingZeros
+        }
+      )
       ctx.fillText(
         `${this.label || this.name}  ${fixedValue}`,
         width * 0.5,
