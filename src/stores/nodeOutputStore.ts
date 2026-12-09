@@ -94,6 +94,28 @@ type RuntimeOutput = Pick<ExecutedWsMessage['output'], 'animated'> & {
   images?: (ResultItem | null)[]
 }
 
+function nextOutput(
+  existing: ExecutedWsMessage['output'] | undefined,
+  incoming: ExecutedWsMessage['output'] | ResultItem,
+  options: SetOutputOptions
+): ExecutedWsMessage['output'] {
+  const incomingImages = 'images' in incoming ? incoming.images : undefined
+  const hasIncomingImages =
+    Array.isArray(incomingImages) && incomingImages.length > 0
+  const outputs =
+    !hasIncomingImages && isInputPreviewOutput(existing)
+      ? { ...incoming, images: existing.images }
+      : incoming
+  return options.merge && existing
+    ? mergeNodeOutput(existing, outputs)
+    : outputs
+}
+
+interface InstanceOutput {
+  readonly output: ExecutedWsMessage['output']
+  readonly generation: symbol
+}
+
 function locatesInGraph(
   rootGraph: LGraph | undefined,
   nodeLocatorId: string
@@ -130,6 +152,10 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       ...useApp().nodeOutputs
     }
   )
+  const instanceOutputs = ref<Partial<Record<NodeExecutionId, InstanceOutput>>>(
+    {}
+  )
+  const generationOf = new WeakMap<object, symbol>()
   const nodePreviewImages = ref<NodePreviewMap>(
     Object.fromEntries(
       Object.entries(useApp().nodePreviewImages).flatMap(([id, urls]) =>
@@ -231,11 +257,19 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     })
   }
 
-  function getNodeImageUrls(node: LGraphNode): string[] | undefined {
+  function getNodeImageUrls(
+    node: LGraphNode,
+    executionId?: NodeExecutionId
+  ): string[] | undefined {
     const previews = getNodePreviews(node)
     if (previews?.length) return previews
 
-    return buildImageUrls(node, getNodeOutputs(node))
+    return buildImageUrls(
+      node,
+      executionId
+        ? instanceOutputOf(executionId, nodeToNodeLocatorId(node))
+        : getNodeOutputs(node)
+    )
   }
 
   function getNodeOutputByExecutionId(
@@ -246,7 +280,18 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       executionId
     )
     if (!locatorId) return undefined
-    return nodeOutputs.value[locatorId]
+    return instanceOutputOf(executionId, locatorId)
+  }
+
+  function instanceOutputOf(
+    executionId: NodeExecutionId,
+    locatorId: NodeLocatorId
+  ): ExecutedWsMessage['output'] | undefined {
+    const shared = nodeOutputs.value[locatorId]
+    const own = instanceOutputs.value[executionId]
+    return own && shared && generationOf.get(toRaw(shared)) === own.generation
+      ? own.output
+      : shared
   }
 
   function getNodePreviewImagesByExecutionId(
@@ -276,27 +321,18 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     options: SetOutputOptions = {}
   ) {
     if (outputs == null) return
+    writeLocatorOutput(
+      nodeLocatorId,
+      nextOutput(nodeOutputs.value[nodeLocatorId], outputs, options)
+    )
+  }
 
-    const incomingImages = 'images' in outputs ? outputs.images : undefined
-    const hasIncomingImages =
-      Array.isArray(incomingImages) && incomingImages.length > 0
-    const existingOutput = nodeOutputs.value[nodeLocatorId]
-    if (!hasIncomingImages && isInputPreviewOutput(existingOutput)) {
-      outputs = {
-        ...outputs,
-        images: existingOutput.images
-      }
-    }
-
-    if (options.merge && existingOutput) {
-      const mergedOutput = mergeNodeOutput(existingOutput, outputs)
-      nodeOutputs.value[nodeLocatorId] = mergedOutput
-      useApp().nodeOutputs[nodeLocatorId] = clone(mergedOutput)
-      return
-    }
-
-    nodeOutputs.value[nodeLocatorId] = outputs
-    useApp().nodeOutputs[nodeLocatorId] = clone(outputs)
+  function writeLocatorOutput(
+    nodeLocatorId: NodeLocatorId,
+    output: ExecutedWsMessage['output']
+  ) {
+    nodeOutputs.value[nodeLocatorId] = output
+    useApp().nodeOutputs[nodeLocatorId] = clone(output)
   }
 
   function setNodeOutputs(
@@ -381,11 +417,24 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     const emptyTextOutput =
       outputs == null &&
       (node?.comfyClass === 'PreviewAny' || node?.comfyClass === 'SaveText')
-    setOutputsByLocatorId(
-      nodeLocatorId,
-      emptyTextOutput ? {} : outputs,
-      emptyTextOutput ? {} : options
-    )
+    const incoming = emptyTextOutput ? {} : outputs
+    if (incoming == null) return
+    const writeOptions = emptyTextOutput ? {} : options
+
+    const shared = nodeOutputs.value[nodeLocatorId]
+    const generation =
+      (shared && generationOf.get(toRaw(shared))) ?? Symbol(nodeLocatorId)
+    const locatorOutput = nextOutput(shared, incoming, writeOptions)
+    instanceOutputs.value[executionId] = {
+      output: nextOutput(
+        instanceOutputOf(executionId, nodeLocatorId),
+        incoming,
+        writeOptions
+      ),
+      generation
+    }
+    generationOf.set(toRaw(locatorOutput), generation)
+    writeLocatorOutput(nodeLocatorId, locatorOutput)
   }
 
   function reportUnresolvedExecutionId(
@@ -615,6 +664,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       (_, id) => executionIdToNodeLocatorId(useApp().rootGraph, id) ?? id
     )
     nodeOutputs.value = { ...parsedOutputs }
+    instanceOutputs.value = {}
   }
 
   function setOutputFromLegacy(
@@ -649,6 +699,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   function resetAllOutputsAndPreviews() {
     nodeOutputs.value = {}
+    instanceOutputs.value = {}
     useApp().nodeOutputs = {}
     revokeAllPreviews()
   }

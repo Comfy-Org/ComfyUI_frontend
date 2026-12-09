@@ -280,9 +280,12 @@ describe('outputPreview', () => {
     return { source, filter, consumer }
   }
 
-  function stubExecutedImages(urls: Map<LGraphNode, string[]>) {
+  function stubExecutedImages(urls: Map<LGraphNode | string, string[]>) {
     vi.spyOn(useNodeOutputStore(), 'getNodeImageUrls').mockImplementation(
-      (node) => urls.get(node)
+      (node, executionId) =>
+        executionId && urls.has(executionId)
+          ? urls.get(executionId)
+          : urls.get(node)
     )
   }
 
@@ -330,6 +333,33 @@ describe('outputPreview', () => {
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
 
     expect(consumerImageUrls(consumer)).toEqual(['/view?filename=cat.png'])
+  })
+
+  it('reads each host’s own executed result for a node inside a shared definition', () => {
+    const rootGraph = createTestRootGraph()
+    const subgraph = createTestSubgraph({ rootGraph })
+    const source = addImageSource(subgraph)
+    const consumer = addImageConsumer(subgraph)
+    source.connect(0, consumer, 0)
+    const [first, second] = [0, 1].map(() => {
+      const host = createTestSubgraphNode(subgraph)
+      rootGraph.add(host)
+      return host
+    })
+    stubExecutedImages(
+      new Map([
+        [`${first.id}:${source.id}`, ['/view?filename=first.png']],
+        [`${second.id}:${source.id}`, ['/view?filename=second.png']]
+      ])
+    )
+
+    const urlsThrough = (host: typeof first) => {
+      const output = sourceOf(imageInput(consumer, [host]))
+      return output && previewImageUrls(outputPreview(output))
+    }
+
+    expect(urlsThrough(first)).toEqual(['/view?filename=first.png'])
+    expect(urlsThrough(second)).toEqual(['/view?filename=second.png'])
   })
 
   it('prefers a node’s executed result over its derived preview', () => {

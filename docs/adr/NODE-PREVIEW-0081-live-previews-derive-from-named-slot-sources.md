@@ -157,6 +157,18 @@ outputPreview(output) =
   ?? previewFunction(output)?.(inputsVia(sourceOf), widgetValues(output))
 ```
 
+`executedImages` reads the output by the slot's `NodeExecutionId` when its
+host chain reaches the root, so two hosts of one definition each show what
+ran inside them. `nodeOutputStore` keeps its locator-keyed entries, which
+`app.nodeOutputs` exposes to extensions, and records each executed output
+under its `NodeExecutionId` as well, tagged with a generation it shares with
+the locator entry written alongside it. A write without an execution ID, such
+as a legacy `app.nodeOutputs` assignment or a widget's input preview, gives
+the locator entry no generation. The store returns an instance entry only
+while the locator entry still carries that entry's generation, so such a
+write sends every host back to the locator entry, and a later execution
+cannot revive what ran before it.
+
 `outputPreview` is cached per output slot the same way. A consumer reads
 `outputPreview(sourceOf(input))`. Image crop, painter, bounding boxes, and
 image compare read through this path, and `resolveInputSourceNode` is
@@ -198,9 +210,11 @@ walk links themselves; each moves over with the recipe kind it needs.
 
 ### Negative
 
-- Routing is per host, but values are not: executed outputs are keyed by
-  definition and node, and widget values by root graph and node. Two hosts of
-  one definition show whichever image last ran inside it.
+- Executed outputs are per host only while the active workflow stays loaded.
+  Workflow switches, the change tracker, and queue history restore
+  locator-keyed outputs, so after a restore both hosts show whichever image
+  last ran. Live sampler previews and widget values stay keyed by definition
+  and by root graph and node.
 - A widget driven through a link, such as a promoted subgraph input, keeps its
   value on the linked source; preview functions read the inner widget, so
   their params can be stale.
@@ -224,8 +238,6 @@ adds an API and removes no extension-facing one.
 - Executed outputs win over derived previews, so an edit upstream of an
   executed node does not show until the node runs again. Recording each node's
   input recipe hash when a prompt is queued would make staleness exact.
-- Keying `nodeOutputStore` by `NodeExecutionId` would make executed previews
-  per host.
 - Widget panels resolve at most one host from navigation state, so a view
   nested two subgraphs deep stops at the outer boundary.
 - Which renderer applies filter recipes: CSS filters, a 2D canvas, or the GLSL

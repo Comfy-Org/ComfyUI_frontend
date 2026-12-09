@@ -4,6 +4,8 @@ import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function widgetValue({ node }: InstanceSlot, name: string): unknown {
@@ -13,9 +15,22 @@ function widgetValue({ node }: InstanceSlot, name: string): unknown {
     ?.value
 }
 
+function rootedExecutionId({
+  node,
+  hosts
+}: InstanceSlot): NodeExecutionId | null {
+  const chain = [...hosts, node]
+  return chain[0].graph?.isRootGraph
+    ? createNodeExecutionId(chain.map((entry) => entry.id))
+    : null
+}
+
 function derive(output: InstanceSlot): PreviewValue | undefined {
   const { node, hosts } = output
-  const executed = useNodeOutputStore().getNodeImageUrls(node)
+  const executed = useNodeOutputStore().getNodeImageUrls(
+    node,
+    rootedExecutionId(output) ?? undefined
+  )
   if (executed?.length) return { kind: 'image', urls: executed }
 
   const preview = previewFunctionFor(node.type, output.name)
