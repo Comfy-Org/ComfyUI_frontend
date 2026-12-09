@@ -101,3 +101,20 @@ describe('useProjectSelectionEffects', () => {
     })
   })
 })
+
+it('does not fetch authenticated lists when mounted while signed out', async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response('[]'))
+  vi.spyOn(api, 'getHistory').mockResolvedValue([])
+  Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+  setSelectedProjectId(undefined)
+
+  const scope = effectScope()
+  try {
+    scope.run(() => useProjectSelectionEffects())
+    await nextTick()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(api.getHistory).not.toHaveBeenCalled()
+  } finally {
+    scope.stop()
+  }
+})
