@@ -28,6 +28,7 @@ import { resolveComboValues } from '@/utils/litegraphUtil'
 const SOURCE = 'source'
 const VALUE = 'value'
 const PICKER = 'options_source'
+const CLEAR = 'clear_source'
 
 interface ComboSource {
   nodeClass: string
@@ -176,7 +177,18 @@ function syncPresentation(node: LGraphNode) {
   if (picker) picker.hidden = linked && boundSpec(node) !== undefined
   if (picker && typeof source === 'string' && picker.value !== source)
     picker.value = source
+  const clear = findWidget(node, CLEAR)
+  if (clear) clear.hidden = !source
   node.setDirtyCanvas(true, true)
+}
+
+function clearSource(node: LGraphNode) {
+  const sourceWidget = findWidget(node, SOURCE)
+  if (!sourceWidget) return
+  node.disconnectOutput(0)
+  sourceWidget.value = ''
+  syncPresentation(node)
+  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
 function bind(node: LGraphNode, source: string, value: unknown) {
@@ -272,6 +284,10 @@ export function onPrimitiveComboCreated(this: LGraphNode) {
   picker.label = t('primitiveCombo.sourceLabel')
   picker.serialize = false
   picker.options.serialize = false
+  const clear = this.addWidget('button', CLEAR, CLEAR, () => clearSource(this))
+  clear.label = t('primitiveCombo.clearSource')
+  clear.serialize = false
+  clear.options.serialize = false
   this.refreshComboInNode = () => syncPresentation(this)
 
   this.onConfigure = useChainCallback(this.onConfigure, function () {

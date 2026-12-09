@@ -110,6 +110,71 @@ test.describe(
         })
     })
 
+    test('Clears its source so the next link binds it again', async ({
+      comfyPage
+    }) => {
+      const combo = await comfyPage.nodeOps.addNode(
+        'PrimitiveCombo',
+        {},
+        { x: 40, y: 120 }
+      )
+      const sampler = comfyPage.vueNodes.getNodeLocator('3')
+      const node = comfyPage.vueNodes.getNodeLocator(String(combo.id))
+      const source = new WidgetSelectDefaultFixture(node, 'source').trigger
+      const clear = node.getByRole('button', { name: 'Clear source' })
+      const comboLinks = () =>
+        comfyPage.page.evaluate(async () => {
+          const { output } = await window.app!.graphToPrompt()
+          const { sampler_name, scheduler } = output['3'].inputs
+          return { sampler_name, scheduler }
+        })
+
+      await test.step('A new Combo has nothing to clear', async () => {
+        await expect(clear).toBeHidden()
+      })
+
+      await test.step('Link the Combo to the scheduler widget', async () => {
+        await comfyPage.vueNodes
+          .getOutputSlotConnectionDot(String(combo.id), 0)
+          .dragTo(sampler.getByRole('combobox', { name: 'scheduler' }))
+        await expect(
+          node.getByRole('combobox', { name: 'scheduler' })
+        ).toBeVisible()
+      })
+
+      await test.step('Clearing removes the source and its link', async () => {
+        await clear.click()
+        await expect(source).toHaveText('Choose options source')
+        await expect(clear).toBeHidden()
+        await expect
+          .poll(comboLinks)
+          .toEqual({ sampler_name: 'euler', scheduler: 'normal' })
+      })
+
+      await test.step('Undo restores the source and its link in one step', async () => {
+        await comfyPage.keyboard.undo()
+        await expect(
+          node.getByRole('combobox', { name: 'scheduler' })
+        ).toBeVisible()
+        await expect
+          .poll(comboLinks)
+          .toEqual({ sampler_name: 'euler', scheduler: [String(combo.id), 0] })
+        await clear.click()
+      })
+
+      await test.step('The next link binds the Combo to sampler_name', async () => {
+        await comfyPage.vueNodes
+          .getOutputSlotConnectionDot(String(combo.id), 0)
+          .dragTo(sampler.getByRole('combobox', { name: 'sampler_name' }))
+        await expect(
+          node.getByRole('combobox', { name: 'sampler_name' })
+        ).toHaveText('euler')
+        await expect
+          .poll(comboLinks)
+          .toEqual({ sampler_name: [String(combo.id), 0], scheduler: 'normal' })
+      })
+    })
+
     test('Dims the combo inputs a bound Combo cannot drive while its link is dragged', async ({
       comfyPage,
       comfyMouse

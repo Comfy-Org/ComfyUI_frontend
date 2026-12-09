@@ -252,8 +252,34 @@ describe('PrimitiveCombo', () => {
       'value',
       'source',
       'control_after_generate',
-      'control_filter_list'
+      'control_filter_list',
+      'clear_source'
     ])
+  })
+
+  it('clears its source and links so the next link binds it again', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph)
+    const sampler = comboTarget(graph, 'sampler_name', SAMPLERS)
+    const scheduler = comboTarget(graph, 'scheduler', SCHEDULERS)
+    node.connect(0, sampler, 0)
+    const clear = node.widgets!.find((w) => w.name === 'clear_source')!
+
+    expect(clear.hidden).toBe(false)
+
+    clear.callback?.(clear.value)
+
+    expect(sampler.inputs[0].link).toBeNull()
+    expect(widgetValues(node)).toMatchObject({ source: '' })
+    expect(clear.hidden).toBe(true)
+
+    node.connect(0, scheduler, 0)
+
+    expect(widgetValues(node)).toMatchObject({
+      value: 'karras',
+      source: 'KSampler.scheduler'
+    })
   })
 
   it('hides its source select while it is bound and linked', () => {
