@@ -4,8 +4,10 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
+import { primitiveComboExtension } from '@/extensions/core/primitiveCombo'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { ComfyWidgets } from '@/scripts/widgets'
 
 import {
@@ -169,5 +171,124 @@ describe('planPrimitiveNodeConversion', () => {
     expect(plan.convertible).toEqual([])
     expect(plan.skipped.map((skipped) => skipped.reason)).toEqual([reason])
     expect(source.value).toBe(value)
+  })
+})
+
+const SAMPLERS = ['euler', 'heun', 'dpmpp_2m']
+
+function legacyCombo({
+  value = 'heun',
+  mode = 'randomize',
+  filter = '',
+  targets = [{ type: 'KSampler', name: 'sampler_name', values: SAMPLERS }]
+}: {
+  value?: string
+  mode?: string
+  filter?: string
+  targets?: { type: string; name: string; values: string[] }[]
+}) {
+  useNodeDefStore().addNodeDef({
+    name: 'KSampler',
+    display_name: 'KSampler',
+    category: 'sampling',
+    python_module: 'nodes',
+    description: '',
+    input: {
+      required: {
+        sampler_name: [SAMPLERS],
+        scheduler: [['normal', 'karras']]
+      }
+    },
+    output: [],
+    output_is_list: [],
+    output_name: [],
+    output_node: false
+  })
+  void primitiveComboExtension.registerCustomNodes?.(useApp())
+  const graph = new LGraph()
+  const primitive = new LGraphNode('sampler_name', 'PrimitiveNode')
+  primitive.addOutput('COMBO', 'COMBO')
+  primitive.serialize_widgets = true
+  const source = primitive.addWidget('combo', 'sampler_name', value, () => {}, {
+    values: targets[0].values
+  })
+  const [control, filterWidget] = addValueControlWidgets(
+    primitive,
+    source,
+    mode
+  )
+  filterWidget.value = filter
+  graph.add(primitive)
+  const targetNodes = targets.map(({ type, name, values }) => {
+    const target = new LGraphNode(type, type)
+    const widget = target.addWidget('combo', name, values[0], () => {}, {
+      values
+    })
+    target.addInput(name, 'COMBO', { widget: { name: widget.name } })
+    graph.add(target)
+    primitive.connect(0, target, 0)
+    return target
+  })
+  return { graph, primitive, control, targetNodes }
+}
+
+describe('planPrimitiveNodeConversion for combos', () => {
+  it('converts a combo driving matching inputs into a Combo primitive bound to the first input', () => {
+    const { graph, primitive, targetNodes } = legacyCombo({
+      targets: [
+        { type: 'KSampler', name: 'sampler_name', values: SAMPLERS },
+        { type: 'Other', name: 'sampler', values: [...SAMPLERS, 'lcm'] }
+      ]
+    })
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+    const [converted] = convertPrimitiveNodes(graph, plan.convertible)
+
+    expect(plan.skipped).toEqual([])
+    expect(converted.type).toBe('PrimitiveCombo')
+    expect(
+      Object.fromEntries(converted.widgets!.map((w) => [w.name, w.value]))
+    ).toMatchObject({
+      value: 'heun',
+      source: 'KSampler.sampler_name',
+      control_after_generate: 'randomize'
+    })
+    expect(targetNodes.map((target) => target.getInputNode(0)?.id)).toEqual([
+      converted.id,
+      converted.id
+    ])
+  })
+
+  it.for([
+    {
+      case: 'a combo whose first input has no node definition',
+      targets: [{ type: 'Unknown', name: 'sampler_name', values: SAMPLERS }],
+      reason: 'comboSource'
+    },
+    {
+      case: 'a combo driving an input missing one of its options',
+      targets: [
+        { type: 'KSampler', name: 'sampler_name', values: SAMPLERS },
+        { type: 'Other', name: 'sampler', values: ['euler', 'heun'] }
+      ],
+      reason: 'comboTargets'
+    },
+    {
+      case: 'a saved value its source no longer offers',
+      value: 'lcm',
+      reason: 'valueChanged'
+    },
+    {
+      case: 'a randomized combo with a filter the legacy node ignored',
+      filter: '/^heun$/',
+      reason: 'comboFilter'
+    }
+  ])('leaves $case unchanged', ({ reason, ...options }) => {
+    const { graph, primitive } = legacyCombo(options)
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+    expect(plan.convertible).toEqual([])
+    expect(plan.skipped.map((skipped) => skipped.reason)).toEqual([reason])
   })
 })

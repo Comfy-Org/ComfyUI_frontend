@@ -103,6 +103,18 @@ function linkedComboSource(
   return innerNode ? linkedComboSource(innerNode, inner.widgetName) : undefined
 }
 
+/** The `source` a Combo primitive binds to for a node's combo input, or undefined when that input cannot be one. */
+export function primitiveComboSourceOf(
+  node: LGraphNode,
+  inputName: string
+): string | undefined {
+  const binding = resolveBinding(linkedComboSource(node, inputName))
+  return binding.kind === 'bound' &&
+    bindableComboInputs(binding.nodeDef).includes(binding.inputName)
+    ? binding.source
+    : undefined
+}
+
 function findWidget(node: LGraphNode, name: string): IBaseWidget | undefined {
   return node.widgets?.find((widget) => widget.name === name)
 }

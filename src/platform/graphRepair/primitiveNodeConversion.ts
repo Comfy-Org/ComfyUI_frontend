@@ -1,23 +1,31 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
+import { primitiveComboSourceOf } from '@/extensions/core/primitiveCombo'
 import {
   isValueControlWidget,
   numberControlRange
 } from '@/core/graph/widgets/valueControl'
 import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type {
+  INodeInputSlot,
+  LGraph,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { processDynamicPrompt } from '@/utils/formatUtil'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { replacePlaceholder } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 
 export type PrimitiveNodeSkipReason =
   | 'bypassed'
   | 'locked'
   | 'noOutput'
-  | 'combo'
+  | 'comboSource'
+  | 'comboTargets'
+  | 'comboFilter'
   | 'unsupportedType'
   | 'subgraphIO'
   | 'unsupportedTarget'
@@ -46,11 +54,13 @@ type Planned =
 
 interface DrivenWidget {
   node: LGraphNode
+  input: INodeInputSlot
   widget: IBaseWidget
   inputType: string
 }
 
 const textReplacementProperty = 'Run widget replace on values'
+const legacyComboFilter = 'control_filter_list'
 
 const rangePropertiesByType: Record<string, readonly string[]> = {
   PrimitiveInt: ['min', 'max', 'step'],
@@ -80,11 +90,12 @@ function drivenWidgets(
     if (
       !target ||
       target.isVirtualNode ||
+      !input ||
       !widget ||
-      typeof input?.type !== 'string'
+      typeof input.type !== 'string'
     )
       return 'unsupportedTarget'
-    driven.push({ node: target, widget, inputType: input.type })
+    driven.push({ node: target, input, widget, inputType: input.type })
   }
   return driven
 }
@@ -205,6 +216,83 @@ function planTarget(
   }
 }
 
+function comboOptions(widget: IBaseWidget): unknown[] {
+  const { values } = widget.options
+  const options: unknown = typeof values === 'function' ? values() : values
+  return Array.isArray(options) ? options : []
+}
+
+function comboProbe(comboSource: string) {
+  const node = LiteGraph.createNode(FrontendOnlyNodeType.PrimitiveCombo)
+  const value = node?.widgets?.at(0)
+  const source = node?.widgets?.at(1)
+  const control = value?.linkedWidgets?.at(0)
+  const filter = value?.linkedWidgets?.at(1)
+  const output = node?.outputs.at(0)
+  if (!node || !output || !value || !source || !control || !filter)
+    return undefined
+  source.value = comboSource
+  return { node, output, value, source, control, filter }
+}
+
+function comboMapping(
+  widgets: IBaseWidget[],
+  probe: NonNullable<ReturnType<typeof comboProbe>>,
+  comboSource: string
+): NonNullable<NodeReplacement['input_mapping']> {
+  const [value, ...controls] = widgets
+  const sourceControl = controls.find(isValueControlWidget)
+  const sourceFilter = controls.find(({ name }) => name === legacyComboFilter)
+  return [
+    { new_id: probe.source.name, set_value: comboSource },
+    { old_id: value.name, new_id: probe.value.name },
+    sourceControl
+      ? { old_id: sourceControl.name, new_id: probe.control.name }
+      : { new_id: probe.control.name, set_value: 'fixed' },
+    ...(sourceFilter
+      ? [{ old_id: sourceFilter.name, new_id: probe.filter.name }]
+      : [])
+  ]
+}
+
+function filtersRandomControl(widgets: IBaseWidget[]): boolean {
+  const control = widgets.find(isValueControlWidget)
+  const filter = widgets.find(({ name }) => name === legacyComboFilter)
+  return (control?.value ?? 'fixed') !== 'fixed' && !!filter?.value
+}
+
+function planCombo(graph: LGraph, node: LGraphNode): Planned {
+  const driven = drivenWidgets(graph, node)
+  if (typeof driven === 'string') return skip(driven)
+  const widgets = node.widgets ?? []
+  const first = driven.at(0)
+  const comboSource =
+    first && primitiveComboSourceOf(first.node, first.widget.name)
+  const probe = comboSource && comboProbe(comboSource)
+  if (!comboSource || !probe) return skip('comboSource')
+  if (
+    !driven.every(({ node, input }) =>
+      probe.node.canConnectTo(node, input, probe.output)
+    )
+  )
+    return skip('comboTargets')
+  if (!comboOptions(probe.value).includes(widgets.at(0)?.value))
+    return skip('valueChanged')
+  if (filtersRandomControl(widgets.slice(1))) return skip('comboFilter')
+  return {
+    ok: true,
+    replacement: {
+      old_node_id: 'PrimitiveNode',
+      new_node_id: FrontendOnlyNodeType.PrimitiveCombo,
+      old_widget_ids: widgets.map(({ name }) => name),
+      input_mapping: comboMapping(widgets, probe, comboSource),
+      output_mapping: null,
+      editorOnly: true
+    },
+    properties: {}
+  }
+}
+
 function planConversion(graph: LGraph, node: LGraphNode): Planned {
   if (node.mode !== LGraphEventMode.ALWAYS) return skip('bypassed')
   if (node.removable === false || node.block_delete || node.ignore_remove)
@@ -212,8 +300,8 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
   const source = node.widgets?.at(0)
   if (!source || !outputLinks(graph, node.id, 0).length) return skip('noOutput')
   const drivenType = node.outputs[0]?.type
-  if (drivenType === 'COMBO') return skip('combo')
   if (typeof drivenType !== 'string') return skip('unsupportedType')
+  if (drivenType === 'COMBO') return planCombo(graph, node)
   const candidates = candidateTypes(drivenType, source)
   if (!candidates.length) return skip('unsupportedType')
 
