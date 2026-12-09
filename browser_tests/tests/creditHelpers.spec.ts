@@ -188,49 +188,53 @@ testWithMockedObjectInfo.describe(
       }
     )
 
-    testWithMockedObjectInfo(
-      'hides and restores the pricing badge on an existing node when the setting is toggled',
-      {
-        tag: '@vue-nodes',
-        annotation: {
-          type: 'source',
-          description:
-            'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17551'
+    testWithMockedObjectInfo.describe('with API pricing badges shown', () => {
+      testWithMockedObjectInfo.use({
+        initialSettings: {
+          'Comfy.UseNewMenu': 'Disabled',
+          'Comfy.LinkRelease.Action': 'search box',
+          'Comfy.LinkRelease.ActionShift': 'search box',
+          'Comfy.NodeBadge.ShowApiPricing': true
         }
-      },
-      async ({ comfyPage }) => {
-        await comfyPage.settings.setSetting(
-          'Comfy.NodeBadge.ShowApiPricing',
-          true
+      })
+
+      testWithMockedObjectInfo.beforeEach(async ({ comfyPage }) => {
+        await comfyPage.workflow.loadWorkflow(
+          'nodes/single_credit_api_node_usd'
         )
+      })
 
-        await comfyPage.nodeOps.clearGraph()
+      testWithMockedObjectInfo(
+        'hides and restores the pricing badge on an existing node when the setting is toggled',
+        {
+          tag: '@vue-nodes',
+          annotation: {
+            type: 'source',
+            description:
+              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17551'
+          }
+        },
+        async ({ comfyPage }) => {
+          const { header, priceBadge: badge } =
+            await comfyPage.vueNodes.getFixtureByTitle(
+              'Test Credit API Node USD'
+            )
+          await expect(header).toBeVisible()
+          await expect(badge).toBeVisible()
 
-        await comfyPage.page.evaluate(() => {
-          const node = window.LiteGraph!.createNode('TestCreditApiNodeUsd')
-          window.app!.graph.add(node)
-        })
-        await comfyPage.nextFrame()
+          await comfyPage.settings.setSetting(
+            'Comfy.NodeBadge.ShowApiPricing',
+            false
+          )
+          await expect(badge).toBeHidden()
 
-        const { header, priceBadge } =
-          await comfyPage.vueNodes.getFixtureByTitle('Test Credit API Node USD')
-        await expect(header).toBeVisible()
-        const badge = priceBadge
-
-        await expect(badge).toBeVisible()
-
-        await comfyPage.settings.setSetting(
-          'Comfy.NodeBadge.ShowApiPricing',
-          false
-        )
-        await expect(badge).toBeHidden()
-
-        await comfyPage.settings.setSetting(
-          'Comfy.NodeBadge.ShowApiPricing',
-          true
-        )
-        await expect(badge).toBeVisible()
-      }
-    )
+          await comfyPage.settings.setSetting(
+            'Comfy.NodeBadge.ShowApiPricing',
+            true
+          )
+          await expect(badge).toBeVisible()
+        }
+      )
+    })
   }
 )
