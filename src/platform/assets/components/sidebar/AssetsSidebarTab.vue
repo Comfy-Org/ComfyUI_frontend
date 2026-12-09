@@ -166,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { unrefElement, useAsyncState } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
@@ -668,10 +669,28 @@ async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
       showItemNotFoundDialog()
       return false
     }
+    if (!response.ok) {
+      reportError(
+        new Error(
+          `Failed to load project asset: server returned ${response.status}`
+        ),
+        {
+          surface: 'assets',
+          errorType: 'error_loading_project_asset',
+          context: { status: response.status }
+        }
+      )
+      return false
+    }
+    return true
   } catch (error) {
     if (isAbortError(error) || requestId !== openAssetRequestId) return false
+    reportError(error, {
+      surface: 'assets',
+      errorType: 'error_loading_project_asset'
+    })
+    return false
   }
-  return true
 }
 
 const handleZoomClick = async (asset: AssetItem) => {

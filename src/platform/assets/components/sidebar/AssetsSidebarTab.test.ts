@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
@@ -96,6 +97,7 @@ vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
 
 vi.mock(import('@/services/hdrViewerService'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const i18n = createI18n({
   legacy: false,
@@ -505,6 +507,98 @@ describe('AssetsSidebarTab project assets', () => {
       )
     ).toBe(true)
     expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+  })
+
+  it('reports the error without opening preview or not-found dialog when lookup returns 500', async () => {
+    await selectNonDefaultProject()
+    vi.spyOn(api, 'fetchApi').mockResolvedValueOnce(
+      new Response(null, { status: 500 })
+    )
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'server-error-asset',
+        name: 'broken.png',
+        user_metadata: { assetId: 'server-error-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'assets',
+        errorType: 'error_loading_project_asset',
+        context: { status: 500 }
+      })
+    )
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('reports the error without opening preview or not-found dialog on network failure', async () => {
+    await selectNonDefaultProject()
+    const networkError = new TypeError('Failed to fetch')
+    vi.spyOn(api, 'fetchApi').mockRejectedValueOnce(networkError)
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'network-error-asset',
+        name: 'offline.png',
+        user_metadata: { assetId: 'network-error-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(networkError, {
+        surface: 'assets',
+        errorType: 'error_loading_project_asset'
+      })
+    )
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('does not open preview or report an error when the asset lookup is aborted', async () => {
+    await selectNonDefaultProject()
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'aborted-asset',
+        name: 'aborted.png',
+        user_metadata: { assetId: 'aborted-asset' }
+      }
+    ]
+    renderTab()
+    vi.mocked(reportError).mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/aborted-asset')
+    )
+    expect(reportError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
   })
 
   it('opens the lightbox normally when the single-asset lookup succeeds in a non-default project', async () => {
