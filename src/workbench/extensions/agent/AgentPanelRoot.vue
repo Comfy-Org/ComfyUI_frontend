@@ -12,8 +12,7 @@ import {
 } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
-import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
-import { resolveProactiveGreetingCopyLocale } from './utils/proactiveGreetingCopy'
+import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
 
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { until, useClipboard, useEventListener } from '@vueuse/core'
@@ -28,6 +27,7 @@ import {
   ref,
   shallowRef,
   toRaw,
+  useTemplateRef,
   watch
 } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
@@ -51,7 +51,6 @@ import type {
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useDialogStore } from '@/stores/dialogStore'
 import { hasUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import {
   formatWorkflowSyncErrorDetail,
@@ -104,29 +103,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
-import {
-  requiresHostProactiveGreetingAdmission,
-  supportsHostProactiveGreeting
-} from '@/platform/telemetry/hostProactiveGreeting'
-import {
-  enrollHostProactiveGreeting,
-  trackHostProactiveGreetingMessage
-} from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { trackHostProactiveGreetingMessage } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePlanCreditLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import {
-  adoptSharedOnboardingFlag,
-  hasSeenCoach,
-  resetCoach,
-  scopedOnboardingKey,
-  trackCoachDeferral
-} from './composables/agent/useOnboarding'
 
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
@@ -182,7 +166,6 @@ import type {
   WorkflowTurnContext
 } from './composables/agent/useAgentSession'
 import { useAgentTabSignals } from './composables/agent/useAgentTabSignals'
-import type { CoachStep } from './composables/agent/useOnboarding'
 import { useBillingIdentity } from './composables/useBillingIdentity'
 import { useAgentConsent } from './composables/agent/useAgentConsent'
 import { useAgentWorkflowResolver } from './composables/agent/useAgentWorkflowResolver'
@@ -278,7 +261,7 @@ const { proactiveAssignment } = defineProps<{
   proactiveAssignment?: AgentGreetingAssignment
 }>()
 
-const { t, locale, te } = useI18n()
+const { t } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
 const errorReportToAttach = shallowRef<{
@@ -767,7 +750,6 @@ const crdtLogLevel = computed({
     )
   }
 })
-const dialogStore = useDialogStore()
 // Teardown must be total. Nothing is re-thrown: an error escaping an unmount
 // hook reaches Vue's logError, which re-throws outside production builds (this
 // app registers no app.config.errorHandler) and aborts both the steps after it
@@ -801,54 +783,23 @@ function runPanelTeardown(
 }
 const { withConsent } = useAgentConsent()
 const workspaceStore = teamWorkspaceStore
-const onboardingKey = computed(() =>
-  scopedOnboardingKey(
-    resolvedUserInfo.value?.id,
-    workspaceStore.activeWorkspaceId
-  )
-)
-watch(
-  onboardingKey,
-  (key) => {
-    // Only carry the pre-consent, device-wide flag into a scope that had
-    // already accepted consent when it loaded. A newly consenting scope has
-    // not seen this scoped tour yet and should receive it once.
-    if (key && consentAccepted.value) adoptSharedOnboardingFlag(key)
-  },
-  { immediate: true }
-)
-const { activeTour } = storeToRefs(useOnboardingTourStore())
-const coachDeferredBy = computed(() =>
-  canvasStore.linearMode
-    ? 'app_mode'
-    : activeTour.value !== null
-      ? 'tour_active'
-      : dialogStore.dialogStack.length > 0
-        ? 'dialog_open'
-        : null
-)
+const onboardingCoach =
+  useTemplateRef<InstanceType<typeof OnboardingCoach>>('onboardingCoach')
+const { onboardingKey, coachDeferredBy, coachSteps, restartCoach, proactive } =
+  useAgentOnboardingPresentation({
+    consentAccepted: () => consentAccepted.value,
+    userId: () => resolvedUserInfo.value?.id,
+    linearMode: () => canvasStore.linearMode,
+    coach: () => onboardingCoach.value,
+    proactiveAssignment: () => proactiveAssignment,
+    getUsageStatus: (options) => rest.getUsageStatus(options)
+  })
 const sendGates = useAgentSendGates(
   () => threadId.value,
   (gate) => {
     agentPanelStore.heldSendGate = gate
   }
 )
-watch(
-  [consentAccepted, onboardingKey, coachDeferredBy],
-  ([accepted, key, reason]) => {
-    if (accepted && key && !hasSeenCoach(key)) trackCoachDeferral(key, reason)
-  },
-  { immediate: true }
-)
-const coachRef = ref<InstanceType<typeof OnboardingCoach>>()
-
-function restartCoach(): void {
-  // Take-the-tour stays clickable while the coach is deferred by App Mode, and
-  // there is no instance to hand the transition to. Clearing the persisted flag
-  // makes the replay wait for the mount instead of being dropped.
-  if (coachRef.value) coachRef.value.restart()
-  else if (onboardingKey.value) resetCoach(onboardingKey.value)
-}
 
 function toSelectedNode(node: LGraphNode): SelectedNode {
   return {
@@ -1711,44 +1662,6 @@ onBeforeUnmount(
     else localRemovalTabIds.delete(tabId)
   })
 )
-
-const greetingCanvasHasNodes = ref(false)
-function refreshGreetingCanvas(): void {
-  greetingCanvasHasNodes.value =
-    (workflowStore.activeWorkflow?.activeState?.nodes?.length ?? 0) > 0
-}
-watch(() => workflowStore.activeWorkflow, refreshGreetingCanvas, {
-  immediate: true
-})
-useEventListener(
-  api,
-  'graphChanged',
-  (event: CustomEvent<ComfyWorkflowJSON>) => {
-    greetingCanvasHasNodes.value = (event.detail.nodes?.length ?? 0) > 0
-  }
-)
-const proactive = useProactiveGreeting({
-  assignment: () =>
-    !requiresHostProactiveGreetingAdmission() || supportsHostProactiveGreeting()
-      ? proactiveAssignment
-      : undefined,
-  identity: () => ({
-    userId: resolvedUserInfo.value?.id ?? null,
-    workspaceId: teamWorkspaceStore.activeWorkspaceId ?? null
-  }),
-  requireLocalInstallation: !isCloud,
-  active: () =>
-    agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat',
-  canvas: () => (greetingCanvasHasNodes.value ? 'workflow' : 'empty'),
-  copyLocale: (greeting) =>
-    resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),
-  getUsageStatus: (options) => rest.getUsageStatus(options),
-  onEnrolled: (metadata, signal) =>
-    requiresHostProactiveGreetingAdmission()
-      ? enrollHostProactiveGreeting(metadata, signal)
-      : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata, signal) ??
-        false)
-})
 
 const completedTurnClaimedCanvasContent = ref(false)
 function completedTurnCanClaimCanvasContent(): boolean {
@@ -2815,31 +2728,6 @@ function onCopyMarkdown(id: string): void {
     void copy(buildTranscriptMarkdown(entries.value))
   else toast.info(t('agent.copyUnavailable'))
 }
-
-const coachSteps = computed<CoachStep[]>(() => [
-  {
-    card: 'intro',
-    target: '#agent-panel-root',
-    placement: 'left-center',
-    title: t('agent.coachTitle'),
-    body: t('agent.coachBody')
-  },
-  {
-    card: 'workflow',
-    target: '#agent-composer',
-    placement: 'left-end',
-    title: t('agent.coachWorkflowTitle'),
-    body: t('agent.coachWorkflowBody')
-  },
-  {
-    card: 'history',
-    target: '#agent-chat-history',
-    placement: 'left-start',
-    tooltip: t('agent.showChatHistory'),
-    title: t('agent.coachHistoryTitle'),
-    body: t('agent.coachHistoryBody')
-  }
-])
 
 let consentHeldSubmissionId: number | undefined
 async function holdSendForConsent(
@@ -4391,7 +4279,7 @@ watch(
     <OnboardingCoach
       v-if="consentAccepted && onboardingKey && coachDeferredBy === null"
       :key="onboardingKey"
-      ref="coachRef"
+      ref="onboardingCoach"
       :steps="coachSteps"
       :storage-key="onboardingKey"
     />
