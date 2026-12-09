@@ -778,6 +778,7 @@ export class ComfyApp implements IComfyApp {
     })
 
     useEventListener(document, 'dragover', (e: DragEvent) => {
+      if (e.defaultPrevented) return
       e.preventDefault()
       if (isGraphEditingBlockedByFullPage() && e.dataTransfer) {
         e.dataTransfer.dropEffect = 'none'

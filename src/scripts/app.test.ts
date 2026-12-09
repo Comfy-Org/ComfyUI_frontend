@@ -9262,6 +9262,16 @@ describe('ComfyApp', () => {
       expect(dragoverEvent.defaultPrevented).toBe(true)
       expect(dragoverData.dropEffect).toBe('none')
 
+      const acceptedData = new DataTransfer()
+      acceptedData.dropEffect = 'copy'
+      const acceptedDragover = new DragEvent('dragover', {
+        dataTransfer: acceptedData,
+        cancelable: true
+      })
+      acceptedDragover.preventDefault()
+      document.dispatchEvent(acceptedDragover)
+      expect(acceptedData.dropEffect).toBe('copy')
+
       const blockedDrop = new DragEvent('drop', { cancelable: true })
       document.dispatchEvent(blockedDrop)
       expect(blockedDrop.defaultPrevented).toBe(true)
