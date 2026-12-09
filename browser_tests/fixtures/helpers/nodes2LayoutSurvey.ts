@@ -39,6 +39,7 @@ const BODY_POINTS = [
 const DRAW_HOOKS = ['onDrawForeground', 'onDrawBackground'] as const
 
 const NODE_ORIGIN = [80, 120] as const
+const SETUP_TIMER_MAX_DELAY_MS = 1_000
 const IMAGE_PADDING = 16
 const PIXEL_TOLERANCE = 24
 const POPUP_SELECTOR = [
@@ -212,7 +213,7 @@ async function addSurveyNode(
   type: string
 ): Promise<NodeId | null> {
   const id = await comfyPage.page.evaluate(
-    ({ type, origin }) => {
+    async ({ type, origin, setupTimerMs, settleTimeoutMs }) => {
       const app = window.app!
       const lastNodeId = app.graph.state.lastNodeId
       app.graph.clear()
@@ -220,6 +221,33 @@ async function addSurveyNode(
       app.canvas.ds.scale = 1
       app.canvas.ds.offset[0] = 0
       app.canvas.ds.offset[1] = 0
+      const schedule = window.setTimeout
+      const cancel = window.clearTimeout
+      const settles = new Map<number, () => void>()
+      const pending: Promise<void>[] = []
+      window.setTimeout = ((
+        handler: TimerHandler,
+        delay?: number,
+        ...args: unknown[]
+      ) => {
+        if (typeof handler !== 'function' || (delay ?? 0) > setupTimerMs)
+          return schedule(handler, delay, ...args)
+        let settle!: () => void
+        pending.push(new Promise<void>((resolve) => (settle = resolve)))
+        const timer = schedule(() => {
+          try {
+            handler(...args)
+          } finally {
+            settle()
+          }
+        }, delay)
+        settles.set(timer, settle)
+        return timer
+      }) as typeof window.setTimeout
+      window.clearTimeout = ((timer?: number) => {
+        if (timer !== undefined) settles.get(timer)?.()
+        cancel(timer)
+      }) as typeof window.clearTimeout
       try {
         const node = window.LiteGraph!.createNode(type)
         if (!node) return null
@@ -229,9 +257,21 @@ async function addSurveyNode(
         return String(node.id)
       } catch {
         return null
+      } finally {
+        window.setTimeout = schedule
+        await Promise.race([
+          Promise.all(pending),
+          new Promise((resolve) => schedule(resolve, settleTimeoutMs))
+        ])
+        window.clearTimeout = cancel
       }
     },
-    { type, origin: NODE_ORIGIN }
+    {
+      type,
+      origin: NODE_ORIGIN,
+      setupTimerMs: SETUP_TIMER_MAX_DELAY_MS,
+      settleTimeoutMs: SETTLE_TIMEOUT_MS
+    }
   )
   if (id === null) return null
   const nodeId = toNodeId(id)
