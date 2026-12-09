@@ -1,3 +1,5 @@
+import { isEqual } from 'es-toolkit'
+
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
@@ -135,6 +137,15 @@ function updateSkill(
 ): boolean {
   if (!skill || part.skill === skill) return false
   part.skill = skill
+  return true
+}
+
+function updateComparePairs(
+  part: ToolPart,
+  pairs: ToolPart['comparePairs'] | undefined
+): boolean {
+  if (!pairs || isEqual(part.comparePairs, pairs)) return false
+  part.comparePairs = pairs
   return true
 }
 
@@ -411,6 +422,7 @@ export function createAgentEventTransport(
     }
     changed = updateSkill(part, data.skill) || changed
     changed = updateDownload(part, data) || changed
+    changed = updateComparePairs(part, data.compare_pairs) || changed
     if (data.status !== 'running') {
       changed =
         resolveToolCallState(part, data.status, data.duration_ms, data) ||
