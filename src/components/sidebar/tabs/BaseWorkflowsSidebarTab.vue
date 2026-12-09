@@ -388,10 +388,14 @@ const renderTreeNode = (
     if (this.leaf && workflow) {
       const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
       if (projectMeta) {
+        const expectedProjectId =
+          type === WorkflowTreeType.Open
+            ? currentProjectId()
+            : projectMeta.projectId
         try {
           await workflowService.openWorkflow(workflow, {
             initiator: 'user',
-            isCurrent: () => currentProjectId() === projectMeta.projectId
+            isCurrent: () => currentProjectId() === expectedProjectId
           })
         } catch (error) {
           if (!isAbortError(error)) {

@@ -65,6 +65,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
@@ -82,6 +83,7 @@ const { t } = useI18n()
 const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
+const workflowStore = useWorkflowStore()
 
 const destinations = computed(() => copyDestinations(projectsStore.projects))
 const options = computed(() =>
@@ -129,6 +131,9 @@ async function copy() {
         return
       }
       await workflowCopyApi.fork(source, target.id)
+    }
+    if (projectsStore.selectedProject?.id === target.id) {
+      void workflowStore.syncWorkflows()
     }
     toast.success(t('projects.copy.copied', { project: target.name }), {
       description: t('projects.copy.copiedDescription', {

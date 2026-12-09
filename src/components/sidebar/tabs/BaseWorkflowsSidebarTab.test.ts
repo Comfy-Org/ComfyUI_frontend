@@ -46,27 +46,23 @@ beforeEach(() => {
   )
 })
 
-const {
-  captureSearchRoot,
-  getSearchRoot,
-  resetCapturedSearchRoot,
-  mockExpandNode,
-  mockToggleNodeOnEvent
-} = vi.hoisted(() => {
-  let capturedSearchRoot: TreeExplorerNode<ComfyWorkflow> | null = null
-
-  return {
-    captureSearchRoot: (root: TreeExplorerNode<ComfyWorkflow>) => {
-      capturedSearchRoot = root
-    },
-    getSearchRoot: () => capturedSearchRoot,
-    resetCapturedSearchRoot: () => {
-      capturedSearchRoot = null
+const { capturedRoots, mockExpandNode, mockToggleNodeOnEvent } = vi.hoisted(
+  () => ({
+    capturedRoots: {
+      search: null as TreeExplorerNode<ComfyWorkflow> | null,
+      open: null as TreeExplorerNode<ComfyWorkflow> | null
     },
     mockExpandNode: vi.fn(),
     mockToggleNodeOnEvent: vi.fn()
-  }
-})
+  })
+)
+
+const getSearchRoot = () => capturedRoots.search
+const getOpenRoot = () => capturedRoots.open
+const resetCapturedSearchRoot = () => {
+  capturedRoots.search = null
+  capturedRoots.open = null
+}
 
 vi.mock<unknown>(
   import('@comfyorg/design-system/navigation/SidebarTopArea'),
@@ -86,7 +82,9 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
     }) {
       watchEffect(() => {
         if (props.selectionKeys === undefined) {
-          captureSearchRoot(props.root)
+          capturedRoots.search = props.root
+        } else if (props.root.children?.length) {
+          capturedRoots.open = props.root
         }
       })
     }
@@ -526,6 +524,37 @@ describe('BaseWorkflowsSidebarTab', () => {
       assert.exists(openOptions?.isCurrent)
       expect(openOptions.isCurrent()).toBe(true)
       setSelectedProjectId('proj-brand')
+      expect(openOptions.isCurrent()).toBe(false)
+    })
+
+    it('allows activating a retained project-A Open tab while in project B and cancels only on a later switch', async () => {
+      setSelectedProjectId('proj-brand')
+      const workflow = createMockWorkflow(
+        'workflows/retained.json',
+        'inst-retained'
+      )
+      setProjectWorkflowMeta('inst-retained', {
+        id: 'wf-studio',
+        projectId: 'proj-studio',
+        latestVersion: 1
+      })
+      Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+      vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
+
+      renderComponent()
+      await nextTick()
+
+      const leafNode = getOpenRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      await leafNode.handleClick?.(new MouseEvent('click'))
+
+      const openOptions = vi.mocked(useWorkflowService().openWorkflow).mock
+        .calls[0]?.[1]
+      assert.exists(openOptions?.isCurrent)
+      expect(openOptions.isCurrent()).toBe(true)
+      setSelectedProjectId('proj-other')
       expect(openOptions.isCurrent()).toBe(false)
     })
   })

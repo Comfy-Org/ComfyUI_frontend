@@ -32,6 +32,7 @@ import {
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
@@ -797,11 +798,130 @@ describe('project workflows panel integration', () => {
     )
   })
 
-  it('removes the pre-save temporary draft key after first project save and skips recovery checkpoint for modified project workflows', async () => {
+  it('keeps retained modified project workflows observable while userdata sync is pending', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-studio-dirty', 'dirty', { project_id: 'proj-studio' })
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const studioDirty = store.getWorkflowByPath('workflows/dirty.json')
+    assert.exists(studioDirty)
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-studio-dirty', 'dirty', { project_id: 'proj-studio' })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    const loadedDirty = await studioDirty.load()
+    loadedDirty.isModified = true
+
+    useProjectsStore().select(listProjectsByRole.owner.projects[0].id)
+    const pendingUserData =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
+      fromPartial(pendingUserData.promise)
+    )
+    const defaultSync = store.syncWorkflows()
+
+    expect(store.modifiedWorkflows).toContain(studioDirty)
+
+    pendingUserData.resolve([{ path: 'dirty.json', modified: 2000, size: 50 }])
+    await defaultSync
+
+    expect(store.modifiedWorkflows).toContain(studioDirty)
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/dirty.json'
+    ])
+    expect(store.getWorkflowByPath('workflows/dirty.json')).not.toBe(
+      studioDirty
+    )
+  })
+
+  it('preserves a newer loadedVersion when an overlapping save finishes during rename', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'overlap', { latest_version: 2 })
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/overlap.json')
+    assert.exists(workflow)
+
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-1', 'overlap', { latest_version: 2 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    await workflow.load()
+
+    const pendingRename = deferred<WorkflowResponse>()
+    vi.mocked(projectWorkflowsApi.rename).mockReturnValueOnce(
+      pendingRename.promise
+    )
+    const renamePromise = store.renameWorkflow(
+      workflow,
+      'workflows/overlap-renamed.json'
+    )
+
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
+      id: 'ver-3',
+      version: 3,
+      latest_version: 3,
+      created_at: '2026-01-02T00:00:00Z',
+      created_by: 'u-alice'
+    })
+    await store.saveWorkflow(workflow)
+
+    pendingRename.resolve(row('wf-1', 'overlap-renamed', { latest_version: 2 }))
+    await renamePromise
+
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
+      id: 'ver-4',
+      version: 4,
+      latest_version: 4,
+      created_at: '2026-01-03T00:00:00Z',
+      created_by: 'u-alice'
+    })
+    await store.saveWorkflow(workflow)
+
+    expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith('wf-1', {
+      base_version: 3,
+      workflow_json: expect.any(Object)
+    })
+  })
+
+  it('removes the pre-save temporary draft key after first project save and refuses recovery checkpoint for open modified project workflows while allowing userdata', async () => {
     await enableProjectsAndSelect('proj-studio')
     useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
     const draftStore = useWorkflowDraftStoreV2()
     const store = useWorkflowStore()
+
+    api.initialClientId = 'recovery-client'
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+
+    const localWorkflow = store.createNewTemporary(
+      'local-dirty.json',
+      defaultGraph
+    )
+    const loadedLocal = await localWorkflow.load()
+    loadedLocal.isModified = true
+    store.openWorkflowsInBackground({ right: [localWorkflow.path] })
+    store.activeWorkflow = loadedLocal
+    expect(checkpointWorkflowRecovery()).toBe(true)
+
+    await store.closeWorkflow(localWorkflow)
 
     const temp = store.createNewTemporary('first-save.json', defaultGraph)
     await temp.load()
@@ -822,6 +942,7 @@ describe('project workflows panel integration', () => {
 
     const loaded = await temp.load()
     loaded.isModified = true
+    store.openWorkflowsInBackground({ right: [temp.path] })
     store.activeWorkflow = loaded
     expect(checkpointWorkflowRecovery()).toBe(false)
   })

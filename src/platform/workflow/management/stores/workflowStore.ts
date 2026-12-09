@@ -232,9 +232,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
         }),
         () => detachMissingWorkflow(workflow)
       )
+      const current = getProjectWorkflowMeta(workflow.instanceId) ?? meta
       setProjectWorkflowMeta(workflow.instanceId, {
-        ...meta,
-        latestVersion: updated.latest_version
+        ...current,
+        latestVersion: Math.max(current.latestVersion, updated.latest_version)
       })
       return {
         lastModified: parseWorkflowTimestamp(updated.updated_at)
@@ -784,38 +785,37 @@ export const useWorkflowStore = defineStore('workflow', () => {
     pruneRemovedProjectWorkflows(keptInstanceIds)
   }
 
-  const stashProjectWorkflowsForUserDataSync = (): ComfyWorkflow[] => {
-    const kept: ComfyWorkflow[] = []
+  const commitReconciledUserDataLookup = (
+    reconciled: Record<string, ComfyWorkflow>
+  ) => {
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
-      if (!getProjectWorkflowMeta(workflow.instanceId)) continue
-      delete workflowLookup.value[path]
-      if (isActive(workflow) || workflow.isModified) {
-        kept.push(workflow)
+      const isProject = Boolean(getProjectWorkflowMeta(workflow.instanceId))
+      if (!isProject) {
+        if (!Object.hasOwn(reconciled, path)) {
+          delete workflowLookup.value[path]
+        }
         continue
       }
+      if (isActive(workflow) || workflow.isModified) continue
       openWorkflowPaths.value = openWorkflowPaths.value.filter(
         (openPath) => openPath !== path
       )
       workflow.unload()
       deleteProjectWorkflowMeta(workflow.instanceId)
+      delete workflowLookup.value[path]
     }
-    return kept
-  }
 
-  const restoreStashedProjectWorkflows = (stashed: ComfyWorkflow[]) => {
-    for (const workflow of stashed) {
-      const targetPath = Object.hasOwn(workflowLookup.value, workflow.path)
-        ? getUnconflictedPath(workflow.path)
-        : workflow.path
-      if (targetPath !== workflow.path) {
-        const oldPath = workflow.path
-        workflow.updatePath(targetPath)
-        const openIndex = openWorkflowPaths.value.indexOf(oldPath)
-        if (openIndex !== -1) {
-          openWorkflowPaths.value.splice(openIndex, 1, targetPath)
+    for (const [path, workflow] of Object.entries(reconciled)) {
+      if (Object.hasOwn(workflowLookup.value, path)) {
+        const occupant = workflowLookup.value[path]
+        if (
+          toRaw(occupant) !== toRaw(workflow) &&
+          getProjectWorkflowMeta(occupant.instanceId)
+        ) {
+          moveWorkflowPathInStore(occupant, getUnconflictedPath(occupant.path))
         }
       }
-      workflowLookup.value[workflow.path] = workflow
+      workflowLookup.value[path] = workflow
     }
   }
 
@@ -824,67 +824,70 @@ export const useWorkflowStore = defineStore('workflow', () => {
     generation: number,
     projectsAvailable: boolean
   ) => {
-    const stashedProjectWorkflows = projectsAvailable
-      ? stashProjectWorkflowsForUserDataSync()
-      : []
-    try {
-      await syncEntities(
-        dir ? 'workflows/' + dir : 'workflows',
-        workflowLookup.value,
-        (file) =>
-          new ComfyWorkflow({
-            path: file.path,
-            modified: file.modified,
-            size: file.size
-          }),
-        (existingWorkflow, file) => {
-          const isActiveWorkflow =
-            activeWorkflow.value?.path === existingWorkflow.path
-
-          if (!isActiveWorkflow && existingWorkflow.isModified) return
-
-          const nextLastModified = Math.max(
-            existingWorkflow.lastModified,
-            file.modified
+    const targetLookup: Record<string, ComfyWorkflow> = projectsAvailable
+      ? Object.fromEntries(
+          Object.entries(workflowLookup.value).filter(
+            ([, workflow]) => !getProjectWorkflowMeta(workflow.instanceId)
           )
+        )
+      : workflowLookup.value
 
-          const isMetadataUnchanged =
-            nextLastModified === existingWorkflow.lastModified &&
-            file.size === existingWorkflow.size
+    await syncEntities(
+      dir ? 'workflows/' + dir : 'workflows',
+      targetLookup,
+      (file) =>
+        new ComfyWorkflow({
+          path: file.path,
+          modified: file.modified,
+          size: file.size
+        }),
+      (existingWorkflow, file) => {
+        const isActiveWorkflow =
+          activeWorkflow.value?.path === existingWorkflow.path
 
-          if (!isMetadataUnchanged) {
-            existingWorkflow.lastModified = nextLastModified
-            existingWorkflow.size = file.size
-          }
+        if (!isActiveWorkflow && existingWorkflow.isModified) return
 
-          if (!isActiveWorkflow && !isMetadataUnchanged) {
-            existingWorkflow.unload()
-          }
-        },
-        (workflow) => workflow.isTemporary,
-        (workflow, path) => {
-          if (
-            isActive(workflow) ||
-            (projectsAvailable && workflow.isModified)
-          ) {
-            return false
-          }
-          openWorkflowPaths.value = openWorkflowPaths.value.filter(
-            (openPath) => openPath !== path
-          )
-          workflow.unload()
-          deleteProjectWorkflowMeta(workflow.instanceId)
-          return true
-        },
-        projectsAvailable
-          ? () =>
-              generation !== syncGeneration || activeProjectId() !== undefined
-          : undefined
-      )
-    } finally {
-      if (stashedProjectWorkflows.length > 0) {
-        restoreStashedProjectWorkflows(stashedProjectWorkflows)
-      }
+        const nextLastModified = Math.max(
+          existingWorkflow.lastModified,
+          file.modified
+        )
+
+        const isMetadataUnchanged =
+          nextLastModified === existingWorkflow.lastModified &&
+          file.size === existingWorkflow.size
+
+        if (!isMetadataUnchanged) {
+          existingWorkflow.lastModified = nextLastModified
+          existingWorkflow.size = file.size
+        }
+
+        if (!isActiveWorkflow && !isMetadataUnchanged) {
+          existingWorkflow.unload()
+        }
+      },
+      (workflow) => workflow.isTemporary,
+      (workflow, path) => {
+        if (isActive(workflow) || (projectsAvailable && workflow.isModified)) {
+          return false
+        }
+        openWorkflowPaths.value = openWorkflowPaths.value.filter(
+          (openPath) => openPath !== path
+        )
+        workflow.unload()
+        deleteProjectWorkflowMeta(workflow.instanceId)
+        return true
+      },
+      projectsAvailable
+        ? () => generation !== syncGeneration || activeProjectId() !== undefined
+        : undefined
+    )
+
+    if (
+      projectsAvailable &&
+      generation === syncGeneration &&
+      activeProjectId() === undefined
+    ) {
+      commitReconciledUserDataLookup(targetLookup)
     }
   }
 
