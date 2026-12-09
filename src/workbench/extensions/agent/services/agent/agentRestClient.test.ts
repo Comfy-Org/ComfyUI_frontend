@@ -731,7 +731,7 @@ describe('agentRestClient route + method', () => {
 
       for (const offset of [2, 4, 6, 8])
         expect(pages.signalFor(offset).aborted).toBe(true)
-      await expect(listing).rejects.toBeDefined()
+      await expect(listing).rejects.toBe(controller.signal.reason)
     })
 
     it('waits for the earlier page when a later one fails first', async () => {
