@@ -1,5 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { registerLinkRule } from '@/lib/litegraph/src/linkQuestion'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -15,6 +15,7 @@ import {
   evaluateExtNodePresentationForNode,
   executeExtTextCommand,
   extPresentationVersion,
+  extPromptStages,
   extRegistryVersion,
   getExtCustomTypeColor,
   getExtEphemeralWriter,
@@ -528,6 +529,65 @@ describe('extApi UI consumer wiring', () => {
         frontendExecution: useNodeApiHost().frontendExecution
       })
     ).rejects.toThrow(/camera offline/)
+  })
+
+  it('leaves a widget value that is not JSON out of the prompt transforms', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('CLIPTextEncode')
+    graph.add(node)
+    const nodeId = getExtensionNodeId(graph, node)
+    const host = createMinimalHost(graph.id)
+    const backend = host.documents.active()!
+    backend.getNode = (id) =>
+      id === nodeId
+        ? {
+            id,
+            graphId: graph.id as GraphScopeId,
+            type: 'CLIPTextEncode',
+            title: 'CLIPTextEncode',
+            mode: 'always',
+            collapsed: false,
+            pinned: false,
+            color: undefined,
+            bgColor: undefined,
+            position: { x: 0, y: 0 },
+            size: { width: 200, height: 100 },
+            inputs: [],
+            outputs: [],
+            widgets: [
+              {
+                id: 'w:text' as WidgetId,
+                name: 'text',
+                type: 'text',
+                label: undefined,
+                value: 'cat',
+                disabled: false,
+                hidden: false
+              }
+            ]
+          }
+        : undefined
+    const runtime = createExtensionRuntime(host)
+    setActiveExtensionRuntime(runtime)
+    const transform = vi.fn(({ value }: { value: JsonValue }) =>
+      typeof value === 'string' ? `${value}!` : value
+    )
+    await runtime.activatePack('prompt-pipe-pack', (ctx) => {
+      ctx.queue.registerPromptTransform({
+        id: 'watch',
+        stage: 'expand',
+        transform
+      })
+    })
+    const value = new Map([['a', 1]])
+
+    expect(
+      await extPromptStages.transformWidgetValue(graph, node, 'text', value)
+    ).toEqual({ ok: true, value })
+    expect(transform).not.toHaveBeenCalled()
+    expect(
+      await extPromptStages.transformWidgetValue(graph, node, 'text', 'cat')
+    ).toEqual({ ok: true, value: 'cat!' })
   })
 
   it('enforces connection rules, node drops, importers, widget normalizers, previews, and queue notifications', async () => {

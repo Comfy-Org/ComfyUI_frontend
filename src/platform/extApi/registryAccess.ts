@@ -6,6 +6,7 @@ import type { PromptBuildHooks } from '@/utils/executionUtil'
 import { getExtensionNodeId, peekExtensionNodeId } from './nodeIdentity'
 import type { RegisteredWidgetType, ResolvedMenuAction } from './registries'
 import type { ExtensionRuntime } from './runtime'
+import { isSavableJsonValue } from './schema'
 import { slotRefFromSlot } from './slotRef'
 import type {
   AssetMetadata,
@@ -23,8 +24,6 @@ import type {
   NodeBadgeSpec,
   NodeId,
   PackId,
-  PromptPipelineAbort,
-  PromptPipelineResult,
   TextCommandEdit,
   TextCommandInput,
   Unsubscribe
@@ -304,14 +303,18 @@ function resolveExtLegacyVirtualNode(
   return activeRuntime.promptPipeline.resolveLegacyVirtualNode(doc, record)
 }
 
+/** Runs the packs' prompt transforms on a widget's value; a value that is not JSON goes into the prompt untransformed. */
 async function runExtPromptWidgetTransforms(
   graph: LGraph,
   node: LGraphNode,
   widgetName: string,
-  value: JsonValue,
-  signal?: AbortSignal
-): Promise<PromptPipelineResult | PromptPipelineAbort> {
-  if (!activeRuntime || !activeRuntime.promptPipeline.hasTransforms()) {
+  value: unknown
+): ReturnType<PromptBuildHooks['transformWidgetValue']> {
+  if (
+    !activeRuntime ||
+    !activeRuntime.promptPipeline.hasTransforms() ||
+    !isSavableJsonValue(value)
+  ) {
     return { ok: true, value }
   }
   const doc = activeRuntime.getActiveDocumentReader()
@@ -319,8 +322,7 @@ async function runExtPromptWidgetTransforms(
   const record = doc.getNode(getExtensionNodeId(graph, node))
   const widgetRecord = record?.widgets.find((w) => w.name === widgetName)
   if (!record || !widgetRecord) return { ok: true, value }
-  const controller = signal ? undefined : new AbortController()
-  const effectiveSignal = signal ?? controller!.signal
+  const { signal } = new AbortController()
   const docUid = documentUidForGraphId(graph.rootGraph.id)
   return activeRuntime.promptPipeline.runWidgetTransforms(
     {
@@ -331,11 +333,7 @@ async function runExtPromptWidgetTransforms(
       value
     },
     (packId) =>
-      activeRuntime!.createPromptTransformContext(
-        packId,
-        docUid,
-        effectiveSignal
-      )
+      activeRuntime!.createPromptTransformContext(packId, docUid, signal)
   )
 }
 
@@ -345,14 +343,7 @@ export const extPromptStages: Pick<
   'resolveNode' | 'transformWidgetValue'
 > = {
   resolveNode: resolveExtLegacyVirtualNode,
-  transformWidgetValue(graph, node, widgetName, value) {
-    return runExtPromptWidgetTransforms(
-      graph,
-      node,
-      widgetName,
-      value as JsonValue
-    )
-  }
+  transformWidgetValue: runExtPromptWidgetTransforms
 }
 
 type QueueAfterRunListener = (event: {
