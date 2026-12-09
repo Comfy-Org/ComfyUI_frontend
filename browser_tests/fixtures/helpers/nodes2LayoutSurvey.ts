@@ -1,4 +1,4 @@
-import type { Request } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -148,22 +148,36 @@ const pagePopups = (comfyPage: ComfyPage, removeLayers: boolean) =>
 const SETTLE_TIMEOUT_MS = 5_000
 const UNSETTLED_RESOURCES = new Set(['media', 'eventsource'])
 
-async function settleRequests(requests: Request[]): Promise<string[]> {
-  const open = new Set(requests)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  await Promise.race([
-    Promise.all(
-      requests.map(async (request) => {
-        await (await request.response())?.finished()
-        open.delete(request)
+function trackRequests(page: Page): () => Promise<string[]> {
+  const open = new Set<Request>()
+  let onSettled = () => {}
+  const start = (request: Request) => {
+    if (!UNSETTLED_RESOURCES.has(request.resourceType())) open.add(request)
+  }
+  const end = (request: Request) => {
+    open.delete(request)
+    if (open.size === 0) onSettled()
+  }
+  page.on('request', start)
+  page.on('requestfinished', end)
+  page.on('requestfailed', end)
+  return async () => {
+    page.off('request', start)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      new Promise<void>((resolve) => {
+        onSettled = resolve
+        if (open.size === 0) resolve()
+      }),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, SETTLE_TIMEOUT_MS)
       })
-    ),
-    new Promise((resolve) => {
-      timer = setTimeout(resolve, SETTLE_TIMEOUT_MS)
-    })
-  ])
-  clearTimeout(timer)
-  return [...open].map((request) => request.url())
+    ])
+    clearTimeout(timer)
+    page.off('requestfinished', end)
+    page.off('requestfailed', end)
+    return [...open].map((request) => request.url())
+  }
 }
 
 export async function placeSurveyNode(
@@ -177,18 +191,11 @@ export async function placeSurveyNode(
   await pagePopups(comfyPage, true)
   const viewport = comfyPage.page.viewportSize()!
   await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
-  const started: Request[] = []
-  const track = (request: Request) => started.push(request)
-  comfyPage.page.on('request', track)
+  const settleRequests = trackRequests(comfyPage.page)
   try {
     return await addSurveyNode(comfyPage, type)
   } finally {
-    comfyPage.page.off('request', track)
-    const pending = await settleRequests(
-      started.filter(
-        (request) => !UNSETTLED_RESOURCES.has(request.resourceType())
-      )
-    )
+    const pending = await settleRequests()
     if (pending.length > 0) {
       console.warn(
         `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
