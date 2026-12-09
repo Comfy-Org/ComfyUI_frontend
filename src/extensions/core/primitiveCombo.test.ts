@@ -6,13 +6,14 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
-import {
-  PrimitiveComboNode,
-  bindableComboInputs,
-  parseComboSource
-} from './primitiveCombo'
+import { PrimitiveComboNode } from './primitiveCombo'
+
+const mockReportError = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/scripts/app'))
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mockReportError
+}))
 
 const SAMPLERS = ['euler', 'heun', 'dpmpp_2m']
 const SCHEDULERS = ['normal', 'karras']
@@ -78,22 +79,6 @@ function widgetValues(node: LGraphNode) {
       .map((w) => [w.name, w.value])
   )
 }
-
-describe(parseComboSource, () => {
-  it.for([
-    ['KSampler.scheduler', { nodeClass: 'KSampler', inputName: 'scheduler' }],
-    [
-      'Pack.v2.Selector.choice',
-      { nodeClass: 'Pack.v2.Selector', inputName: 'choice' }
-    ],
-    ['', undefined],
-    ['KSampler', undefined],
-    ['.scheduler', undefined],
-    ['KSampler.', undefined]
-  ] as const)('parses %j', ([source, expected]) => {
-    expect(parseComboSource(source)).toEqual(expected)
-  })
-})
 
 describe('PrimitiveCombo', () => {
   it('writes its value into every linked combo widget at queue time', () => {
@@ -246,11 +231,48 @@ describe('PrimitiveCombo', () => {
     graph.add(target)
 
     expect(node.connect(0, target, 0)).toBeNull()
-    expect(console.error).toHaveBeenCalledWith(
-      '[PrimitiveCombo] Failed to read combo options',
-      expect.any(Error)
-    )
+    expect(mockReportError).toHaveBeenCalledWith(expect.any(Error), {
+      errorType: 'error_reading_combo_options',
+      surface: 'graph'
+    })
   })
+
+  it('lists the options of a linked combo that computes them when its source node is not installed', () => {
+    const graph = new LGraph()
+    const node = primitiveCombo(graph, 'MissingPack.choice')
+    const value = node.widgets!.find((w) => w.name === 'value')!
+    value.value = 'karras'
+    const target = new LGraphNode('Selector', 'Selector')
+    target.addWidget('combo', 'scheduler', 'normal', () => {}, {
+      values: () => SCHEDULERS
+    })
+    target.addInput('scheduler', 'COMBO', { widget: { name: 'scheduler' } })
+    graph.add(target)
+
+    node.connect(0, target, 0)
+
+    expect(comboValues(value)).toEqual(SCHEDULERS)
+  })
+
+  it.for([
+    { source: 'Pack.v2.Selector.choice', label: 'choice' },
+    { source: 'Pack', label: undefined },
+    { source: '.choice', label: undefined },
+    { source: 'Pack.v2.Selector.', label: undefined }
+  ])(
+    'binds to a saved source $source only when it names a node input',
+    ({ source, label }) => {
+      seedNodeDef('Pack.v2.Selector', { required: { choice: [['a', 'b']] } })
+      const value = primitiveCombo(new LGraph(), source).widgets!.find(
+        (w) => w.name === 'value'
+      )!
+
+      expect({ label: value.label, hidden: value.hidden }).toEqual({
+        label,
+        hidden: label === undefined
+      })
+    }
+  )
 
   it('links an unbound Combo to any combo input', () => {
     seedKSampler()
@@ -359,9 +381,9 @@ describe('PrimitiveCombo', () => {
   )
 })
 
-describe(bindableComboInputs, () => {
+describe('PrimitiveCombo source options', () => {
   it('offers only combo inputs whose options are fixed in the node definition', () => {
-    const nodeDef = seedNodeDef('Mixed', {
+    seedNodeDef('Mixed', {
       required: {
         sampler_name: [SAMPLERS],
         scheduler: ['COMBO', { options: SCHEDULERS }],
@@ -371,11 +393,14 @@ describe(bindableComboInputs, () => {
       },
       optional: { mode: [['fast', 'slow']] }
     })
+    const source = primitiveCombo(new LGraph()).widgets!.find(
+      (w) => w.name === 'source'
+    )!
 
-    expect(bindableComboInputs(nodeDef)).toEqual([
-      'sampler_name',
-      'scheduler',
-      'mode'
+    expect(comboValues(source)).toEqual([
+      'Mixed.mode',
+      'Mixed.sampler_name',
+      'Mixed.scheduler'
     ])
   })
 })
