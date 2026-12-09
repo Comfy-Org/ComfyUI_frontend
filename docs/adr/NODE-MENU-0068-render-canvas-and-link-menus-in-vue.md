@@ -30,13 +30,15 @@ shows them in the same Vue menu as the node menu, in both renderers. Without the
 hook, litegraph opens the native menu. Node and slot menus keep their current
 paths.
 
-Add Node is declarative. `graphMenuHooks.addNodeMenuItem` returns an item whose
-submenu lists node categories, built by the generic `buildCategoryMenu` in
-`src/base/common/categoryMenu.ts`. Litegraph swaps it in for the item whose
-callback is `onMenuAdd`, so extensions that reorder canvas items keep the app
-item. The canvas version starts with Search Nodes, which opens the node search
-box at the click point. The link version connects the new node to the link
-origin. `onMenuAdd` uses the same builder for the native menu.
+Add Node is declarative. Litegraph's `createAddNodeMenuItem` returns one item
+whose submenu lists node categories, built by the generic `buildCategoryMenu` in
+`src/base/common/categoryMenu.ts`. Both renderers show that item, and
+`onMenuAdd` opens the same entries in the native menu. The link version
+connects the new node to the link origin. Litegraph records what each item
+lists and how it adds a node, and the app reads that record with
+`getAddNodeMenuContext` when it shows the menu. The app adds the node search
+there, and on the canvas version a leading Search Nodes entry that opens the
+node search box at the click point.
 
 An item that builds its submenu in a callback stays a command. Choosing it runs
 the callback, which opens a native submenu at the pointer without a parent
@@ -70,8 +72,9 @@ Extensions that select `.litecontextmenu` or `.litemenu-entry`, wrap
 `LiteGraph.ContextMenu`, or read the `title`, `className`, or `scale` options
 no longer see the canvas and link menus. HTML item labels render as text.
 Callbacks that call `getFirstEvent()` or `close()` on the parent menu receive
-none. Extensions that find Add Node by its `onMenuAdd` callback get the app
-item instead. Browser tests that drive these menus query menu roles instead of
+none. Extensions that find Add Node by its `onMenuAdd` callback no longer find
+it; they match its `content` instead, and the item keeps any `disabled` flag
+they set. Browser tests that drive these menus query menu roles instead of
 native classes.
 
 Extensions migrate as follows. Add items through the `getCanvasMenuItems` and

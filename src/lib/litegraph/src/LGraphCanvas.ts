@@ -18,11 +18,11 @@ import type {
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
 import { default as DOMPurify } from 'dompurify'
-import { partition } from 'es-toolkit'
 import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
 import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
 import {
   graphMenuHooks,
   showAppMenu,
@@ -30,8 +30,6 @@ import {
 } from './canvas/graphMenuHooks'
 import { nodeColorChoices } from '@comfyorg/graph-model/nodeColorChoices'
 
-import type { CategoryMenuEntry } from '@/base/common/categoryMenu'
-import { buildCategoryMenu } from '@/base/common/categoryMenu'
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
@@ -570,23 +568,6 @@ function showMenu<TValue>(
   options: IContextMenuOptions<TValue>
 ): void {
   if (!showAppMenu(values, options)) new LiteGraph.ContextMenu(values, options)
-}
-
-function withAppAddNodeItem<T>(
-  values: (T | IContextMenuValue | null)[],
-  event: CanvasPointerEvent
-): (T | IContextMenuValue | null)[] {
-  const appItem = graphMenuHooks.addNodeMenuItem?.(event)
-  const builtIn = values.find(
-    (value): value is IContextMenuValue =>
-      !!value &&
-      typeof value === 'object' &&
-      'callback' in value &&
-      value.callback === LGraphCanvas.onMenuAdd
-  )
-  if (!appItem || !builtIn) return values
-  appItem.disabled = builtIn.disabled
-  return values.map((value) => (value === builtIn ? appItem : value))
 }
 
 function promptRenameLinkStack(
@@ -1639,90 +1620,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     callback?: (node: LGraphNode | null) => void
   ): boolean | undefined {
     const canvas = LGraphCanvas.active_canvas
-    const { graph } = canvas
-    if (!graph) return
+    if (!canvas.graph) return
 
-    const filter = canvas.filter || graph.filter
-    const listedTypes = Object.values(LiteGraph.registered_node_types).filter(
-      (type) => type.filter == filter && !type.skip_list
+    const origin = prev_menu?.getFirstEvent() ?? e
+    new LiteGraph.ContextMenu(
+      addNodeMenuEntries(
+        canvas,
+        canvas.convertEventToCanvasOffset(origin),
+        callback
+      ),
+      { event: e, parentMenu: prev_menu, autoopen: true }
     )
-    const [coreTypes, customTypes] = partition(
-      listedTypes,
-      (type) => type.nodeData?.isCoreNode === true
-    )
-    const coreEntries = toAddNodeEntries(categorizeTypes(coreTypes))
-    const customEntries = toAddNodeEntries(categorizeTypes(customTypes))
-    const separator = coreEntries.length && customEntries.length ? [null] : []
-    const entries = [...coreEntries, ...separator, ...customEntries]
-
-    new LiteGraph.ContextMenu(entries, {
-      event: e,
-      parentMenu: prev_menu,
-      autoopen: true
-    })
     return false
-
-    type AddNodeMenu = Omit<IContextMenuValue<string>, 'callback'> & {
-      callback: (
-        value: { value: string },
-        event: Event,
-        mouseEvent: MouseEvent,
-        contextMenu: ContextMenu<string>
-      ) => void
-    }
-
-    function categorizeTypes(types: (typeof LGraphNode)[]) {
-      return buildCategoryMenu(
-        types,
-        (type) => type.category,
-        (type) => type.title ?? ''
-      )
-    }
-
-    function toAddNodeEntries(
-      entries: CategoryMenuEntry<typeof LGraphNode>[]
-    ): AddNodeMenu[] {
-      return entries.map((entry) =>
-        entry.kind === 'category'
-          ? {
-              value: entry.path,
-              content: entry.label,
-              has_submenu: true,
-              callback: function (_value, _event, mouseEvent, contextMenu) {
-                new LiteGraph.ContextMenu(toAddNodeEntries(entry.children), {
-                  event: mouseEvent,
-                  parentMenu: contextMenu,
-                  autoopen: true
-                })
-              }
-            }
-          : {
-              value: entry.item.type,
-              content: entry.label,
-              has_submenu: false,
-              callback: function (value, _event, _mouseEvent, contextMenu) {
-                if (!canvas.graph) throw new NullGraphError()
-
-                const first_event = contextMenu.getFirstEvent()
-                canvas.graph.beforeChange()
-                const node = LiteGraph.createNode(value.value)
-                if (node) {
-                  if (!first_event)
-                    throw new TypeError(
-                      'Context menu event was null. This should not occur in normal usage.'
-                    )
-                  node.pos = canvas.convertEventToCanvasOffset(first_event)
-                  canvas.graph.add(node)
-                } else {
-                  console.warn('Failed to create node of type:', value.value)
-                }
-
-                callback?.(node)
-                canvas.graph.afterChange()
-              }
-            }
-      )
-    }
   }
 
   static onMenuCollapseAll() {}
@@ -6601,17 +6510,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         ? segment
         : (presentationLink ?? rerouteLink)
     const graphScope = graphScopeOf(graph)
-    const addNodeItem = graphMenuHooks.addNodeMenuItem?.(e, connectNewNode)
-    const options = getLinkMenuOptions(graphScope, link?.id).map((option) =>
-      option === 'Add Node' && addNodeItem ? addNodeItem : option
+    const options = getLinkMenuOptions(
+      graphScope,
+      link?.id,
+      createAddNodeMenuItem(this, [e.canvasX, e.canvasY], connectNewNode)
     )
-    const menuOptions: IContextMenuOptions<string> = {
+    showMenu<string>(options, {
       event: e,
       title,
       callback: inner_clicked.bind(this)
-    }
-    if (showAppMenu(options, menuOptions)) return false
-    const menu = new LiteGraph.ContextMenu<string>(options, menuOptions)
+    })
 
     return false
 
@@ -6636,10 +6544,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (!graph) throw new NullGraphError()
 
       switch (typeof v === 'string' ? v : v.value) {
-        case 'Add Node':
-          LGraphCanvas.onMenuAdd(null, null, clickEvent, menu, connectNewNode)
-          break
-
         case 'Add Reroute': {
           try {
             this.emitBeforeChange()
@@ -8331,11 +8235,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options = this.getMenuOptions()
     } else {
       options = [
-        {
-          content: 'Add Node',
-          has_submenu: true,
-          callback: LGraphCanvas.onMenuAdd
-        },
+        createAddNodeMenuItem(this, [this.graph_mouse[0], this.graph_mouse[1]]),
         { content: 'Add Group', callback: LGraphCanvas.onGroupAdd },
         {
           content: 'Paste',
@@ -8602,7 +8502,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         menu_info = this.getNodeMenuOptions(node)
       }
     } else {
-      menu_info = withAppAddNodeItem(this.getCanvasMenuOptions(), event)
+      menu_info = this.getCanvasMenuOptions()
       if (!this.graph) throw new NullGraphError()
 
       const { reroute, linkSegment, link, stack, group } =
@@ -8653,8 +8553,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     }
 
-    if (node || !showAppMenu(menu_info, options))
-      new LiteGraph.ContextMenu(menu_info, options)
+    if (node) new LiteGraph.ContextMenu(menu_info, options)
+    else showMenu(menu_info, options)
 
     const createDialog = (options: IDialogOptions) =>
       this.createDialog(

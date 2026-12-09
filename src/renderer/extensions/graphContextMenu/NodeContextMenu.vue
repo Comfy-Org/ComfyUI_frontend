@@ -5,42 +5,11 @@
     :reference="menuReference"
     update-position-strategy="always"
     @activate="captureCanvasState"
-  >
-    <template #item="{ item, hasSubmenu }">
-      <div class="flex w-full items-center gap-2">
-        <span
-          v-if="getItemColor(item)"
-          data-part="menu-item-swatch"
-          class="size-5 rounded-full border"
-          :style="{ backgroundColor: getItemColor(item) }"
-        />
-        <i v-else-if="item.icon" :class="item.icon" />
-        <span class="flex-1">{{ item.label }}</span>
-        <span
-          v-if="item.description"
-          class="max-w-40 truncate text-xs text-muted-foreground"
-        >
-          {{ toValue(item.description) }}
-        </span>
-        <span
-          v-if="item.shortcut"
-          data-part="menu-shortcut"
-          class="ml-auto rounded-sm border bg-secondary p-1 text-xs text-nowrap text-muted-foreground"
-        >
-          {{ item.shortcut }}
-        </span>
-        <i
-          v-if="hasSubmenu"
-          data-part="menu-submenu-indicator"
-          class="icon-[lucide--chevron-right] opacity-60"
-        />
-      </div>
-    </template>
-  </Menu>
+  />
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef, toValue } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import Menu from '@comfyorg/design-system/menu/Menu'
@@ -51,32 +20,21 @@ import {
   registerNodeOptionsInstance,
   useMoreOptionsMenu
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
-import { createAddNodeMenuItem } from '@/renderer/extensions/graphContextMenu/addNodeMenu'
 import {
-  projectLegacyMenu,
   projectNodeMenu,
   toLegacyNodeMenu
 } from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
 import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
-import type { IContextMenuOptions } from '@/lib/litegraph/src/types/contextMenu'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
 const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
-
-function getItemColor(item: MenuItem): string | undefined {
-  return 'color' in item && typeof item.color === 'string'
-    ? item.color
-    : undefined
-}
 
 const worldPosition = ref({ x: 0, y: 0 })
 
@@ -164,27 +122,16 @@ function captureCanvasState() {
   useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 }
 
-function showGraphMenu(
-  values: Parameters<typeof projectLegacyMenu>[0],
-  options: IContextMenuOptions
-) {
-  menuItems.value = projectLegacyMenu(values, options)
-  if (options.event) showMenu(options.event)
+function showItems(items: MenuItem[], event: Event) {
+  menuItems.value = items
+  showMenu(event)
 }
 
 onMounted(() => {
-  registerNodeOptionsInstance({ toggle, show, hide, isOpen })
-  graphMenuHooks.showMenu = showGraphMenu
-  graphMenuHooks.addNodeMenuItem = (event, onCreated) =>
-    createAddNodeMenuItem(event, {
-      onCreated,
-      openSearch: onCreated ? undefined : useSearchBoxStore().showAt
-    })
+  registerNodeOptionsInstance({ toggle, show, showItems, hide, isOpen })
 })
 
 onUnmounted(() => {
   registerNodeOptionsInstance(null)
-  graphMenuHooks.showMenu = undefined
-  graphMenuHooks.addNodeMenuItem = undefined
 })
 </script>

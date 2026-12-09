@@ -15,7 +15,13 @@ const { hasSubmenu, item } = defineProps<{
 </script>
 
 <template>
-  <OverlayIcon v-if="item.overlayIcon" v-bind="item.overlayIcon" />
+  <span
+    v-if="item.swatch"
+    data-part="menu-item-swatch"
+    class="size-5 shrink-0 rounded-full border"
+    :style="{ backgroundColor: item.swatch }"
+  />
+  <OverlayIcon v-else-if="item.overlayIcon" v-bind="item.overlayIcon" />
   <i v-else-if="item.icon" :class="item.icon" />
   <span class="min-w-0 flex-1">
     <span class="block truncate">{{ toValue(item.label) }}</span>

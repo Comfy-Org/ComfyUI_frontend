@@ -2,6 +2,8 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+
 import {
   getSlotLinksToHide,
   hideLinks
@@ -84,8 +86,16 @@ export function isNodeOptionsOpen(): boolean {
 interface NodeOptionsInstance {
   toggle: (event: Event) => void
   show: (event: MouseEvent) => void
+  showItems: (items: MenuItem[], event: Event) => void
   hide: () => void
   isOpen: Ref<boolean>
+}
+
+/** Shows `items` in the graph's Vue menu at `event`; false when no menu is mounted. */
+export function showGraphMenuItems(items: MenuItem[], event: Event): boolean {
+  if (!nodeOptionsInstance) return false
+  nodeOptionsInstance.showItems(items, event)
+  return true
 }
 
 /**
