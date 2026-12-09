@@ -1,58 +1,66 @@
 <template>
-  <WidgetLayoutField :widget="widget">
-    <ColorPicker
+  <WidgetLayoutField :widget-id :display-label :input-id>
+    <AppColorPicker
       v-model="localValue"
+      :trigger-id="inputId"
       :alpha="format !== 'int'"
+      align="end"
+      class="bg-transparent"
       @update:model-value="onUpdate"
     />
   </WidgetLayoutField>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   hexToInt,
   intToHex,
   isColorFormat,
   toHexFromFormat
-} from '@/utils/colorUtil'
+} from '@comfyorg/shared-frontend-utils/colorUtil'
 
-import type { IColorWidgetOptions } from '@/lib/litegraph/src/types/widgets'
+import type { IColorWidgetOptions } from '@comfyorg/graph-model/widgets'
 
-import ColorPicker from '@/components/ui/color-picker/ColorPicker.vue'
+import AppColorPicker from '@/components/common/AppColorPicker.vue'
 
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 
 type ColorWidgetValue = string | number
 
-const { widget } = defineProps<{
-  widget: SimplifiedWidget<ColorWidgetValue, IColorWidgetOptions>
+const { widgetId, displayLabel } = defineProps<{
+  widgetId: WidgetId
+  displayLabel?: string
 }>()
 
 const modelValue = defineModel<ColorWidgetValue>({ required: true })
+const inputId = useId()
 
-const format =
-  widget.options?.format === 'int' || isColorFormat(widget.options?.format)
-    ? widget.options.format
+const format = computed(() => {
+  const { format: optionFormat }: IColorWidgetOptions = widgetOptions(widgetId)
+  return optionFormat === 'int' || isColorFormat(optionFormat)
+    ? optionFormat
     : 'hex'
+})
 
 function toPickerValue(value: ColorWidgetValue): string {
-  if (format === 'int') {
+  if (format.value === 'int') {
     return typeof value === 'number' ? intToHex(value) : '#000000'
   }
-  return toHexFromFormat(value || '#000000', format)
+  return toHexFromFormat(value || '#000000', format.value)
 }
 
 const localValue = ref(toPickerValue(modelValue.value))
 
-watch(modelValue, (newVal) => {
+watch([modelValue, format], ([newVal]) => {
   localValue.value = toPickerValue(newVal)
 })
 
 function onUpdate(val: string) {
   localValue.value = val
-  modelValue.value = format === 'int' ? hexToInt(val) : val
+  modelValue.value = format.value === 'int' ? hexToInt(val) : val
 }
 </script>

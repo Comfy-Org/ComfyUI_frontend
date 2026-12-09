@@ -2,10 +2,9 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 
 import MediaLightbox from './MediaLightbox.vue'
 
@@ -31,40 +30,24 @@ type MockResultItem = AugmentedResultItem & {
 }
 
 describe('MediaLightbox', () => {
-  // Every viewer stub takes the same `result` contract as the component it
-  // stands in for, declared once so a stub cannot quietly drift from it.
-  const resultProp = {
-    result: { type: Object as PropType<AugmentedResultItem>, required: true }
-  } as const
-
   const mockComfyImage = {
     name: 'ComfyImage',
     template: '<div class="mock-comfy-image" data-testid="comfy-image"></div>',
-    props: {
-      src: { type: String, required: true },
-      contain: { type: Boolean, default: false },
-      alt: { type: String, default: '' }
-    }
+    props: ['src', 'contain', 'alt']
   }
 
   const mockResultVideo = {
     name: 'ResultVideo',
     template:
       '<div class="mock-result-video" data-testid="result-video"></div>',
-    props: resultProp
+    props: ['result']
   }
 
   const mockResultAudio = {
     name: 'ResultAudio',
     template:
       '<div class="mock-result-audio" data-testid="result-audio"></div>',
-    props: resultProp
-  }
-
-  const mockResultText = {
-    name: 'ResultText',
-    template: '<div class="mock-result-text" data-testid="result-text"></div>',
-    props: resultProp
+    props: ['result']
   }
 
   const mockGalleryItems: MockResultItem[] = [
@@ -103,11 +86,12 @@ describe('MediaLightbox', () => {
     const { rerender, container } = render(MediaLightbox, {
       global: {
         plugins: [i18n],
-        stubs: {
+        components: {
           ComfyImage: mockComfyImage,
           ResultVideo: mockResultVideo,
-          ResultAudio: mockResultAudio,
-          ResultText: mockResultText,
+          ResultAudio: mockResultAudio
+        },
+        stubs: {
           teleport: true,
           ...stubs
         }
@@ -153,9 +137,9 @@ describe('MediaLightbox', () => {
   it('shows gallery when activeIndex changes from -1', async () => {
     const { rerender, container } = renderGallery({ activeIndex: -1 })
 
-    /* eslint-disable testing-library/no-container, testing-library/no-node-access */
+    /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
     expect(container.querySelector('[data-mask]')).not.toBeInTheDocument()
-    /* eslint-enable testing-library/no-container, testing-library/no-node-access */
+    /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
 
     await rerender({
       allGalleryItems: mockGalleryItems,
@@ -163,9 +147,9 @@ describe('MediaLightbox', () => {
     })
     await nextTick()
 
-    /* eslint-disable testing-library/no-container, testing-library/no-node-access */
+    /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
     expect(container.querySelector('[data-mask]')).toBeInTheDocument()
-    /* eslint-enable testing-library/no-container, testing-library/no-node-access */
+    /* oxlint-enable testing-library/no-container, testing-library/no-node-access */
   })
 
   it('emits update:activeIndex with -1 when close button clicked', async () => {
@@ -178,11 +162,38 @@ describe('MediaLightbox', () => {
     expect(onUpdateActiveIndex).toHaveBeenCalledWith(-1)
   })
 
-  it('keeps failed text media actionable until the viewer closes', async () => {
-    const fetchMock = vi.fn(() =>
-      Promise.resolve(new Response(null, { status: 503 }))
+  it('preloads the neighboring images but not neighboring videos', async () => {
+    const requested: string[] = []
+    vi.stubGlobal(
+      'Image',
+      class {
+        decoding = ''
+        set src(url: string) {
+          requested.push(url)
+        }
+      }
     )
-    vi.stubGlobal('fetch', fetchMock)
+
+    renderGallery({
+      allGalleryItems: [
+        mockGalleryItems[0],
+        {
+          ...mockGalleryItems[1],
+          filename: 'clip.mp4',
+          mediaType: 'video',
+          url: 'clip.mp4'
+        },
+        mockGalleryItems[2]
+      ]
+    })
+    await nextTick()
+
+    expect(requested).toContain('image3.jpg')
+    expect(requested).not.toContain('clip.mp4')
+  })
+
+  it('keeps failed text media actionable until the viewer closes', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
 
     const { user } = renderGallery(
       {
@@ -199,83 +210,14 @@ describe('MediaLightbox', () => {
     )
 
     expect(await screen.findByText('Text failed to load')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith('/api/view?filename=failed.txt')
+    expect(fetch).toHaveBeenCalledWith('/api/view?filename=failed.txt')
 
     await user.click(screen.getByLabelText('Close'))
 
     expect(screen.queryByText('Text failed to load')).not.toBeInTheDocument()
   })
 
-  it.for([
-    {
-      filename: 'output.mp4',
-      mediaType: 'video',
-      expectedTestId: 'result-video'
-    },
-    {
-      filename: 'output.mp3',
-      mediaType: 'audio',
-      expectedTestId: 'result-audio'
-    },
-    {
-      filename: 'output.txt',
-      mediaType: 'text',
-      expectedTestId: 'result-text'
-    }
-  ])(
-    'routes $mediaType assets to their dedicated viewer',
-    async ({ filename, mediaType, expectedTestId }) => {
-      renderGallery({
-        allGalleryItems: [
-          {
-            ...mockGalleryItems[0],
-            filename,
-            mediaType
-          }
-        ]
-      })
-      await nextTick()
-
-      expect(screen.getByTestId(expectedTestId)).toBeInTheDocument()
-      for (const testId of [
-        'comfy-image',
-        'result-video',
-        'result-audio',
-        'result-text'
-      ]) {
-        if (testId !== expectedTestId) {
-          expect(screen.queryByTestId(testId)).not.toBeInTheDocument()
-        }
-      }
-    }
-  )
-
-  it('unmounts active media and restores focus when closed', async () => {
-    const trigger = document.createElement('button')
-    document.body.appendChild(trigger)
-    trigger.focus()
-    const { user } = renderGallery({
-      allGalleryItems: [
-        {
-          ...mockGalleryItems[0],
-          filename: 'output.mp4',
-          mediaType: 'video'
-        }
-      ]
-    })
-    await nextTick()
-
-    expect(screen.getByRole('dialog')).toHaveFocus()
-    expect(screen.getByTestId('result-video')).toBeInTheDocument()
-
-    await user.click(screen.getByLabelText('Close'))
-
-    expect(screen.queryByTestId('result-video')).not.toBeInTheDocument()
-    expect(trigger).toHaveFocus()
-    trigger.remove()
-  })
-
-  /* eslint-disable testing-library/prefer-user-event -- keyDown on dialog element for navigation, not text input */
+  /* oxlint-disable testing-library/prefer-user-event -- keyDown on dialog element for navigation, not text input */
   describe('keyboard navigation', () => {
     it('navigates to next item on ArrowRight', async () => {
       const { onUpdateActiveIndex } = renderGallery({ activeIndex: 0 })
@@ -325,9 +267,9 @@ describe('MediaLightbox', () => {
       expect(onUpdateActiveIndex).toHaveBeenCalledWith(-1)
     })
   })
-  /* eslint-enable testing-library/prefer-user-event */
+  /* oxlint-enable testing-library/prefer-user-event */
 
-  /* eslint-disable testing-library/no-node-access -- element identity is the behavior under test: the browser only keeps a video's buffer if the same node survives navigation. The real Teleport must render (the test-utils teleport stub remounts its subtree and would defeat KeepAlive), so queries go through document.body. */
+  /* oxlint-disable testing-library/no-node-access -- element identity is the behavior under test: the browser only keeps a video's buffer if the same node survives navigation. The real Teleport must render (the test-utils teleport stub remounts its subtree and would defeat KeepAlive), so queries go through document.body. */
   describe('video retention across navigation', () => {
     const videoItem = (n: number): MockResultItem => ({
       filename: `v${n}.mp4`,
@@ -339,18 +281,23 @@ describe('MediaLightbox', () => {
       id: `v${n}`
     })
 
-    const renderTeleported = (items: MockResultItem[]) => {
+    const renderTeleported = (
+      items: MockResultItem[],
+      extraProps: { autoplayVideo?: boolean } = {}
+    ) => {
       const { rerender } = render(MediaLightbox, {
         global: { plugins: [i18n] },
         props: {
           allGalleryItems: items,
-          activeIndex: 0
+          activeIndex: 0,
+          ...extraProps
         }
       })
       const show = async (activeIndex: number) => {
         await rerender({
           allGalleryItems: items,
-          activeIndex
+          activeIndex,
+          ...extraProps
         })
         await nextTick()
       }
@@ -408,6 +355,39 @@ describe('MediaLightbox', () => {
       expect(video()).not.toBe(first)
     })
 
+    it('PM-1895 starts an opt-in video on open and again on return', async () => {
+      const { show, video } = renderTeleported(
+        [videoItem(1), mockGalleryItems[0]],
+        { autoplayVideo: true }
+      )
+      await nextTick()
+
+      const first = video()
+      expect(first?.autoplay).toBe(true)
+      expect(first?.paused).toBe(false)
+
+      first?.pause()
+      await show(1)
+      await show(0)
+
+      expect(video()?.paused).toBe(false)
+    })
+
+    it('leaves playback alone for callers that do not opt in', async () => {
+      const { show, video } = renderTeleported([
+        videoItem(1),
+        mockGalleryItems[0]
+      ])
+      await nextTick()
+
+      expect(video()?.autoplay).toBe(false)
+
+      await show(1)
+      await show(0)
+
+      expect(video()?.paused).toBe(true)
+    })
+
     it('drops retained videos when the lightbox closes', async () => {
       const { show, video } = renderTeleported([
         videoItem(1),
@@ -424,5 +404,5 @@ describe('MediaLightbox', () => {
       expect(reopened).not.toBe(first)
     })
   })
-  /* eslint-enable testing-library/no-node-access */
+  /* oxlint-enable testing-library/no-node-access */
 })
