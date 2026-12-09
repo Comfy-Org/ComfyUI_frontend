@@ -553,14 +553,11 @@ test.describe('GLSL Shader Preview', { tag: ['@vue-nodes', '@node'] }, () => {
       )
     })
 
-    test('extracts uniform sources from inner upstream widgets', async ({
+    test('feeds the inner PrimitiveFloat value to the inner shader as u_float0', async ({
       comfyPage,
       getWebSocket
     }) => {
       const ws = await getWebSocket()
-      // Inner PrimitiveFloat is wired to the inner GLSLShader's floats.u_float0
-      // input. useGLSLUniforms.extractUniformSources should pick it up and feed
-      // 1.0 as u_float0 — shader outputs vec4(u_float0, 0, 0, 1) → red.
       const subgraph = new GLSLShaderNode(
         comfyPage,
         SUBGRAPH_NODE_ID,

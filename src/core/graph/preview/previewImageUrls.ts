@@ -5,7 +5,7 @@ import { applyFilter, canApplyFilter } from '@/core/graph/preview/imageFilters'
 import { sourceImage } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 
-type Recipe = Exclude<PreviewValue, { kind: 'image' }>
+type Recipe = Extract<PreviewValue, { kind: 'filter' | 'composite' }>
 
 interface Render {
   readonly key: string
@@ -19,10 +19,10 @@ export function usePreviewImageUrls(
   const rendered = useRenderedRecipe(() => recipeOf(toValue(value)))
   return computed(() => {
     const preview = toValue(value)
-    if (!preview) return undefined
+    if (!preview || preview.kind === 'value') return undefined
     return preview.kind === 'image'
       ? preview.urls
-      : (rendered.value ?? baseImage(preview).urls)
+      : (rendered.value ?? baseImage(preview))
   })
 }
 
@@ -42,18 +42,30 @@ export function useRenderedImageUrls(
   })
 }
 
-function recipeOf(value: PreviewValue | undefined): Recipe | undefined {
-  return value?.kind === 'image' ? undefined : value
+/** The first image a preview describes, drawn on a canvas the caller owns; undefined when the client cannot render it exactly. */
+export function renderPreviewCanvas(
+  value: PreviewValue | undefined
+): Promise<HTMLCanvasElement | undefined> {
+  return value && isExact(value)
+    ? renderToCanvas(value, 0)
+    : Promise.resolve(undefined)
 }
 
-function baseImage(
-  value: PreviewValue
-): Extract<PreviewValue, { kind: 'image' }> {
-  return value.kind === 'image' ? value : baseImage(sourceImage(value))
+function recipeOf(value: PreviewValue | undefined): Recipe | undefined {
+  return value?.kind === 'filter' || value?.kind === 'composite'
+    ? value
+    : undefined
+}
+
+function baseImage(value: Recipe): readonly string[] | undefined {
+  const source = sourceImage(value)
+  if (source.kind === 'image') return source.urls
+  return source.kind === 'value' ? undefined : baseImage(source)
 }
 
 function isExact(value: PreviewValue): boolean {
   if (value.kind === 'image') return true
+  if (value.kind === 'value') return false
   if (value.kind === 'filter')
     return canApplyFilter(value.filter, value.params) && isExact(value.source)
   return isExact(value.base) && isExact(value.overlay)
@@ -114,6 +126,7 @@ async function renderToObjectUrls(
 }
 
 function batchSize(value: PreviewValue): number {
+  if (value.kind === 'value') return 0
   return value.kind === 'image'
     ? value.urls.length
     : batchSize(sourceImage(value))
@@ -136,6 +149,7 @@ async function renderToCanvas(
   value: PreviewValue,
   index: number
 ): Promise<HTMLCanvasElement | undefined> {
+  if (value.kind === 'value') return undefined
   if (value.kind === 'image') {
     const url = value.urls[Math.min(index, value.urls.length - 1)]
     const image = url && (await loadImage(url))
