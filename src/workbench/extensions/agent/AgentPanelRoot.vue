@@ -67,19 +67,7 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
-import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
-import type { DroppedAsset } from '@/platform/assets/integration/assetDrop'
-import { fetchDroppedFile } from '@/utils/eventUtils'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import {
-  AGENT_ATTACH_ACCEPT,
-  agentAttachRefVerdict,
-  agentAttachVerdict,
-  isValidAgentAttachment
-} from './utils/attachableFiles'
-import type { AgentAttachVerdict } from './utils/attachableFiles'
+import { AGENT_ATTACH_ACCEPT } from './utils/attachableFiles'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -128,11 +116,7 @@ import {
 } from './components/agent/agentBoundWorkflowId'
 import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
-import {
-  MAX_ATTACHMENT_BYTES,
-  MAX_TURN_ATTACHMENTS,
-  useAttachment
-} from './composables/agent/useAttachment'
+import { useAgentAttachments } from './composables/agent/useAgentAttachments'
 import type { ActiveTab } from './types/activeTab'
 import type { SelectedNode } from './composables/agent/useCanvasSelection'
 import type { ComposerAttachment } from './types/composerAttachment'
@@ -2948,7 +2932,7 @@ const {
   canSubmit: () =>
     !savingReferenceForCurrentDraft.value &&
     !isSending.value &&
-    !attachment.derivingWorkflow.value &&
+    !attachments.derivingWorkflow.value &&
     composerStore.gateHold === null,
   onSubmit: agentPanelStore.retainWorkflowTarget,
   onRejected: sendGates.rejectDraft,
@@ -3643,7 +3627,7 @@ function discardBlankComposerBeforeNewChat(): void {
     composerStore.clearPendingSendDraft(discardedId)
     composerStore.releaseRetainedAssets(pendingAssetOwnerKey(discardedId))
   }
-  for (const { id } of composerStore.attachments) attachment.cancelUpload(id)
+  for (const { id } of composerStore.attachments) attachments.cancelUpload(id)
   chatDrafts.resetUploadScope(targetBlankOrigin.blankChatId)
 }
 
@@ -3765,67 +3749,11 @@ function onSelectNodes(): void {
   })
 }
 
-const assetsStore = useAssetsStore()
-let inputAssetRefresh: Promise<unknown> = Promise.resolve()
-
-const attachment = useAttachment({
-  validate: isValidAgentAttachment,
-  upload: async (file, signal) => {
-    const uploaded = await rest.uploadImage(file, file.name, signal)
-    const filename = uploaded.name ?? file.name
-    return {
-      ref: filename,
-      url: isHdrImageFilename(file.name)
-        ? undefined
-        : api.apiURL(
-            `/view?filename=${encodeURIComponent(filename)}&type=input`
-          )
-    }
-  },
-  resolveStoredPreview: async (file, ref) =>
-    isHdrImageFilename(file.name)
-      ? ((await findServerPreviewUrl(ref)) ?? undefined)
-      : undefined,
-  // The library caches input assets; without this refresh a just-uploaded file
-  // is neither listed in the Assets tab nor mentionable this session. One run
-  // per settled batch, chained, because the query queue coalesces an
-  // overlapping refresh into the in-flight one instead of scheduling a
-  // trailing pass.
-  onUploaded: () => {
-    inputAssetRefresh = inputAssetRefresh
-      .then(() => assetsStore.inputAssets.loadNew())
-      .catch(() => undefined)
-  },
-  maxBytes: () => flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
-  onError: warnAttachment,
-  onDuplicate: notifyDuplicateAttachments,
+const attachments = useAgentAttachments({
+  uploadImage: rest.uploadImage,
   draftScope: () => chatDrafts.uploadScope(),
-  staged: () => composerStore.attachments,
-  stage: composerStore.addAttachment,
-  stagedForSource: composerStore.attachmentsOwning,
-  stageForSource: composerStore.addAttachmentForSource,
-  update: composerStore.updateAttachment,
-  remove: composerStore.removeAttachment
+  userId: () => resolvedUserInfo.value?.id
 })
-
-watch(
-  [
-    () => resolvedUserInfo.value?.id,
-    () => workspaceStore.activeWorkspaceId,
-    () => assetsStore.deletingAssetIds.size
-  ],
-  attachment.forgetUploads
-)
-
-async function attachErrorReportFile(
-  file: File,
-  chipId: string
-): Promise<boolean> {
-  const attachmentId = await attachment.addFile(file)
-  if (!attachmentId) return false
-  composerStore.updateAttachment(attachmentId, { errorReportChipId: chipId })
-  return true
-}
 
 watch(
   errorReportToAttach,
@@ -3863,7 +3791,7 @@ watch(
         markUnavailable()
         return
       }
-      if (!(await attachErrorReportFile(file, pending.chipId)))
+      if (!(await attachments.attachErrorReportFile(file, pending.chipId)))
         markUnavailable()
     } catch (error) {
       reportError(error, {
@@ -3895,21 +3823,10 @@ watch(
   }
 )
 
-function notifyDuplicateAttachments(names: string[]): void {
-  toast.info(
-    t(
-      'agent.attachmentsAlreadyAdded',
-      { name: names[0], count: names.length },
-      names.length
-    ),
-    { duration: 3500 }
-  )
-}
-
 onBeforeUnmount(() =>
   runPanelTeardown({
     cancelAllUploads: () => {
-      attachment.cancelAllUploads()
+      attachments.cancelAllUploads()
     }
   })
 )
@@ -3921,7 +3838,7 @@ function onAttach(): void {
 }
 
 async function onAttachFiles(files: File[]): Promise<void> {
-  if (await attachment.addFiles(files))
+  if (await attachments.addFiles(files))
     useTelemetry()?.trackAgentAttachButtonClicked({ method: 'paste' })
 }
 
@@ -3961,7 +3878,7 @@ function onClosePanel(): void {
 async function onFilesPicked(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const files = input.files
-  if (files && files.length > 0) await attachment.addFiles(Array.from(files))
+  if (files && files.length > 0) await attachments.addFiles(Array.from(files))
   input.value = ''
 }
 
@@ -4015,69 +3932,6 @@ function onPanelDragLeave(): void {
   if (assetDragDepth === 0) assetDragActive.value = false
 }
 
-function warnAttachment(message: string): void {
-  toast.warning(message, { duration: 5000 })
-}
-
-function droppedAssetVerdict(asset: DroppedAsset): AgentAttachVerdict {
-  const fromRef = asset.ref ? agentAttachRefVerdict(asset.ref) : 'unknown'
-  return fromRef === 'unknown' ? agentAttachVerdict(asset.name) : fromRef
-}
-
-function stageAcceptedAssetCard(
-  asset: DroppedAsset,
-  ref: string,
-  sourceKey: string
-): boolean {
-  if (composerStore.attachments.some((item) => item.ref === ref)) {
-    notifyDuplicateAttachments([asset.name])
-    return false
-  }
-  if (composerStore.attachments.length >= MAX_TURN_ATTACHMENTS) {
-    warnAttachment(
-      t('agent.attachmentCountExceeded', { count: MAX_TURN_ATTACHMENTS })
-    )
-    return false
-  }
-  const added = composerStore.addAttachment({
-    id: `asset:${crypto.randomUUID()}`,
-    name: asset.name,
-    ref,
-    sourceKey,
-    previewUrl: asset.previewUrl,
-    mediaUrl: asset.mediaUrl,
-    mediaKind: asset.kind
-  })
-  if (!added) notifyDuplicateAttachments([asset.name])
-  return added
-}
-
-async function attachDroppedAsset(event: DragEvent): Promise<boolean> {
-  const asset = event.dataTransfer && getDroppedAsset(event.dataTransfer)
-  if (!asset) {
-    warnAttachment(t('agent.assetNotAttachable'))
-    return false
-  }
-
-  const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
-  if (droppedAssetVerdict(asset) === 'rejected') {
-    attachment.addUnsupportedAsset(asset.name, sourceKey)
-    return false
-  }
-  if (asset.ref && asset.kind !== 'other') {
-    return stageAcceptedAssetCard(asset, asset.ref, sourceKey)
-  }
-
-  const result = await attachment.addDeferredFile(
-    asset.name,
-    (signal) => fetchDroppedFile(asset, { signal, nameFromSource: true }),
-    sourceKey
-  )
-  if (result === 'fetch_failed')
-    warnAttachment(t('agent.assetFetchFailed', { name: asset.name }))
-  return result === 'uploaded'
-}
-
 function onPanelDragOver(event: DragEvent): void {
   if (isAttachableDrag(event)) event.preventDefault()
 }
@@ -4091,7 +3945,7 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   }
   if ((event.dataTransfer?.files.length ?? 0) === 0 && isAssetDrag(event)) {
     event.preventDefault()
-    void attachDroppedAsset(event).then((attached) => {
+    void attachments.attachDroppedAsset(event.dataTransfer).then((attached) => {
       if (attached)
         useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
     })
@@ -4100,7 +3954,7 @@ async function onPanelDrop(event: DragEvent): Promise<void> {
   const files = Array.from(event.dataTransfer?.files ?? [])
   if (files.length === 0) return
   event.preventDefault()
-  if (await attachment.addFiles(files))
+  if (await attachments.addFiles(files))
     useTelemetry()?.trackAgentAttachButtonClicked({ method: 'drag_drop' })
 }
 
@@ -4185,7 +4039,7 @@ watch(
       "
       :target-unavailable="agentPanelStore.targetUnavailable"
       :canvas-empty-after-turn="canvasEmptyAfterTurn"
-      :deriving-workflow="attachment.derivingWorkflow.value"
+      :deriving-workflow="attachments.derivingWorkflow.value"
       :get-mention-nodes="mentionableNodes"
       :paywall-presentation="paywallPresentation"
       :credits-exhausted="showStandingPaywall"
@@ -4202,7 +4056,7 @@ watch(
       @stop="onStop"
       @attach="onAttach"
       @attach-files="onAttachFiles"
-      @remove-attachment="attachment.cancelUpload"
+      @remove-attachment="attachments.cancelUpload"
       @open-assets="onOpenAssets"
       @select-nodes="onSelectNodes"
       @remove-tag="onRemoveSelectionTag"
