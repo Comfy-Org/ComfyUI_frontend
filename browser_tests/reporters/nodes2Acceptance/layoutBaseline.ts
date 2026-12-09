@@ -16,6 +16,7 @@ export interface BaselineEntry {
   summary: string
   ticket?: string | null
   punted?: string
+  puntedInRunA?: string
   causes?: string[]
 }
 
@@ -63,19 +64,26 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
     (entry.status === 'broken' || entry.status === 'by-design') &&
     typeof entry.summary === 'string' &&
     (entry.punted === undefined || typeof entry.punted === 'string') &&
+    (entry.puntedInRunA === undefined ||
+      typeof entry.puntedInRunA === 'string') &&
     (entry.causes === undefined ||
       (Array.isArray(entry.causes) &&
         entry.causes.every((code) => typeof code === 'string')))
   )
 }
 
-export function readBaseline(json: {
-  entries: readonly unknown[]
-}): BaselineEntry[] {
+export function readBaseline(
+  json: { entries: readonly unknown[] },
+  runA = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
+): BaselineEntry[] {
   const invalid = json.entries.filter((entry) => !isBaselineEntry(entry))
   if (invalid.length > 0)
     throw new Error(`Invalid baseline entries: ${JSON.stringify(invalid)}`)
-  return json.entries.filter(isBaselineEntry)
+  return json.entries
+    .filter(isBaselineEntry)
+    .map(({ puntedInRunA, ...entry }) =>
+      runA && puntedInRunA ? { ...entry, punted: puntedInRunA } : entry
+    )
 }
 
 const matches = (

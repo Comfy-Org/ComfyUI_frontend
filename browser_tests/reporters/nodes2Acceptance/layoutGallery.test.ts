@@ -186,6 +186,15 @@ describe('readBaseline', () => {
     expect(readBaseline({ entries: [entry()] })).toEqual([entry()])
   })
 
+  it('punts a patch-only entry in Run A and leaves it open in Run B', () => {
+    const patchOnly = entry({ puntedInRunA: 'fixed by the upstream patch' })
+
+    expect(readBaseline({ entries: [patchOnly] }, true)).toEqual([
+      entry({ punted: 'fixed by the upstream patch' })
+    ])
+    expect(readBaseline({ entries: [patchOnly] }, false)).toEqual([entry()])
+  })
+
   it('rejects an entry with an unknown kind or status', () => {
     expect(() =>
       readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] })

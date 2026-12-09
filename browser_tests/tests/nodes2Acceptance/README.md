@@ -130,7 +130,7 @@ nodes2-acceptance-report/
 - **Broken custom nodes (layout survey):** every node the baseline records as broken, always surveyed and always listed. FAIL while broken, PASS once fixed, SKIP once the team accepts the difference, NO RESULT if this run could not measure it. New differences appear as NO RESULT, needing triage, until they are added to the baseline.
 - **Node inputs, Performance:** every required (MUST or SHOULD) criterion, passing or not, and any other test that fails.
 
-A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. To accept a custom node difference (SKIP), add `"punted": "<who decided, and why>"` to its baseline entry, or `punted: '...'` to its criterion in `requirements.ts`.
+A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. To accept a custom node difference (SKIP), add `"punted": "<who decided, and why>"` to its baseline entry, or `punted: '...'` to its criterion in `requirements.ts`. When a pack's upstream patch fixes the difference, use `"puntedInRunA"` in the baseline entry, or `patchOnlyInRunA(...)` in `requirements.ts`, instead: the row is skipped in Run A and stays open in Run B, where the patch must fix it.
 
 In `report.html`:
 

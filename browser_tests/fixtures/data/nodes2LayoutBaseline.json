@@ -1035,6 +1035,15 @@
     {
       "pack": "comfyui-deno-custom-nodes",
       "type": "DenoLTXSequencer",
+      "kind": "tooBig",
+      "status": "broken",
+      "summary": "A new LTX Sequencer stays 3864 px tall on Nodes 2.0, against 375 px on the classic canvas: its own fit returns early on Nodes 2.0, and the app keeps the explicit size.",
+      "ticket": null,
+      "puntedInRunA": "fixed by the prepared upstream patch compat/comfyui-deno-custom-nodes/upstream.patch; proved in Run B"
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoLTXSequencer",
       "kind": "noResponse",
       "status": "by-design",
       "summary": "Not a problem: the clicks hit empty node body; classic only repainted the selection outline.",
