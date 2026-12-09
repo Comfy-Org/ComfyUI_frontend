@@ -23,6 +23,7 @@ import type {
   AgentGraphProjectionMetadata,
   AgentMessageFeedbackMetadata,
   AgentMessageSentMetadata,
+  ProactiveGreetingEnrolledMetadata,
   AgentNodeTaggedMetadata,
   AgentOnboardingNotShownMetadata,
   AgentSendGatedMetadata,
@@ -58,6 +59,7 @@ import type {
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
+  ImageLoadFailureMetadata,
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
@@ -100,6 +102,11 @@ import {
   CANCELLATION_STAGE_EVENTS,
   TelemetryEvents
 } from '@comfyorg/telemetry/types'
+import {
+  getHostProactiveGreetingBridge,
+  hostProactiveGreetingProperties,
+  reportHostProactiveGreetingFailure
+} from '@/platform/telemetry/hostProactiveGreeting'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -132,6 +139,48 @@ function toHostTelemetryProperties(
   }
 
   return out
+}
+
+export async function enrollHostProactiveGreeting(
+  metadata: ProactiveGreetingEnrolledMetadata,
+  signal?: AbortSignal
+): Promise<boolean> {
+  const telemetry = getHostProactiveGreetingBridge()
+  if (!telemetry) return false
+  const { canvas_state, copy_locale } = metadata
+  try {
+    const admitted: unknown = await telemetry.enrollProactiveGreeting({
+      ...hostProactiveGreetingProperties(metadata),
+      canvas_state,
+      ...(copy_locale && { copy_locale })
+    })
+    return admitted === true
+  } catch {
+    if (!signal?.aborted) reportHostProactiveGreetingFailure('enroll')
+    return false
+  }
+}
+
+/** Returns true when the host owns this event's delivery. */
+export function trackHostProactiveGreetingMessage(
+  metadata: AgentMessageSentMetadata
+): boolean {
+  const { proactive_greeting: context, ...properties } = metadata
+  if (!context) return false
+  const telemetry = getHostProactiveGreetingBridge()
+  if (!telemetry) return false
+  try {
+    telemetry.capture(
+      TelemetryEvents.AGENT_MESSAGE_SENT,
+      toHostTelemetryProperties({
+        ...properties,
+        ...hostProactiveGreetingProperties(context)
+      })
+    )
+  } catch {
+    reportHostProactiveGreetingFailure('capture')
+  }
+  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
@@ -268,10 +317,6 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.WORKFLOW_IMPORTED, metadata)
   }
 
-  trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
-    this.capture(TelemetryEvents.WORKFLOW_OPENED, metadata)
-  }
-
   trackWorkflowSaved(metadata: WorkflowSavedMetadata): void {
     this.capture(TelemetryEvents.WORKFLOW_SAVED, metadata)
   }
@@ -382,6 +427,16 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
+  /**
+   * Only the lightbox player is forwarded. Node previews retry and re-render
+   * constantly, and the host has never received them; the lightbox is opened
+   * one video at a time, so a failure there is one user who saw a dead player.
+   */
+  trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
+    if (metadata.source !== 'lightbox_video') return
+    this.capture(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
+  }
+
   trackAgentPanelRenderStalled(
     metadata: AgentPanelRenderStalledMetadata
   ): void {
@@ -415,7 +470,15 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentMessageSent(metadata: AgentMessageSentMetadata): void {
-    this.capture(TelemetryEvents.AGENT_MESSAGE_SENT, metadata)
+    if (trackHostProactiveGreetingMessage(metadata)) return
+    const { proactive_greeting: _, ...properties } = metadata
+    this.capture(TelemetryEvents.AGENT_MESSAGE_SENT, properties)
+  }
+
+  trackProactiveGreetingEnrolled(
+    metadata: ProactiveGreetingEnrolledMetadata
+  ): Promise<boolean> {
+    return enrollHostProactiveGreeting(metadata)
   }
 
   trackAgentStarterPromptClicked(

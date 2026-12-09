@@ -11,7 +11,7 @@ import type {
   WebSessionRequestScope,
   WebSessionRequests
 } from '@comfyorg/api-client/webSessionFetch'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   agentConsentErrorTags,
   useAgentConsentStore
@@ -35,7 +35,7 @@ vi.mock(
   })
 )
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 const stored: GlobalSetting = {
   key: 'Comfy.AgentPanel.ConsentAccepted',
   value: true,

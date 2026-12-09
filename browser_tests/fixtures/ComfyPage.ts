@@ -257,6 +257,7 @@ export class ComfyPage {
           'Comfy.SnapToGrid.GridSize': testComfySnapToGridGridSize,
           'Comfy.VersionCompatibility.DisableWarnings': true,
           'Comfy.RightSidePanel.ShowErrorsTab': false,
+          'Comfy.Workflow.DefaultGraph': 'Stable Diffusion 1.5',
           ...settings,
           'Comfy.userId': userId
         }
