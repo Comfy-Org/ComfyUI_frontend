@@ -12,6 +12,7 @@ import {
   canHoldOutputName,
   convertOutputsToNamedLinks,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import { openSlotLabelField } from '@/core/graph/nameField/nameField'
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
@@ -177,12 +178,36 @@ export function useMoreOptionsMenu() {
     if (!slot || !canvas || graph?.id !== slot.graphId) return []
     const node = graph.getNodeById(context.nodeId)
     if (!node) return []
-    return getSlotLinkOptions(
-      canvas,
-      graph,
-      { node, slot: slot.index, direction: slot.direction },
-      { goTo: useLinkDestinationNavigation().goToSocketLinkDestination },
-    )
+    const socket = {
+      nodeId: node.id,
+      slot: slot.index,
+      direction: slot.direction,
+    }
+    const target =
+      slot.direction === 'input'
+        ? node.inputs[slot.index]
+        : node.outputs[slot.index]
+    const renamable =
+      !target.nameLocked &&
+      !(slot.direction === 'input' && node.inputs[slot.index].widget)
+    return [
+      ...getSlotLinkOptions(
+        canvas,
+        graph,
+        { node, slot: slot.index, direction: slot.direction },
+        { goTo: useLinkDestinationNavigation().goToSocketLinkDestination },
+      ),
+      ...(renamable
+        ? [
+            {
+              id: 'renameSlot',
+              label: t('contextMenu.Rename Slot'),
+              icon: 'icon-[lucide--text-cursor-input]',
+              action: () => openSlotLabelField(canvas, graph, socket),
+            } satisfies MenuOption,
+          ]
+        : []),
+    ]
   }
 
   const menuOptions = computed((): MenuOption[] => {

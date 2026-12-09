@@ -29,8 +29,8 @@ import type {
   SourceRef,
   TargetRef,
 } from '@/core/graph/namedOutputs/namedOutputs'
-import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
-import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
+import { openOutputNameField } from '@/core/graph/nameField/nameField'
+import type { NameFieldHost } from '@/core/graph/nameField/nameField'
 import { t } from '@/i18n'
 import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
 import {
