@@ -1172,14 +1172,6 @@ export const useWorkflowService = () => {
     return true
   }
 
-  /**
-   * Delete a workflow
-   * @param workflow The workflow to delete
-   * @param options.stillTarget Checked after each wait; `false` aborts
-   * @returns `true` if the workflow was deleted; `false` if the user
-   * cancelled, the target changed or the close was aborted by a failed
-   * replacement load
-   */
   const isProjectWorkflowDelete = (workflow: ComfyWorkflow): boolean =>
     useProjectsStore().available &&
     currentProjectId() !== undefined &&
@@ -1224,6 +1216,14 @@ export const useWorkflowService = () => {
     })
   }
 
+  /**
+   * Delete a workflow
+   * @param workflow The workflow to delete
+   * @param options.stillTarget Checked after each wait; `false` aborts
+   * @returns `true` if the workflow was deleted; `false` if the user
+   * cancelled, the target changed or the close was aborted by a failed
+   * replacement load
+   */
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     silent = false,
