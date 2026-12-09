@@ -3,6 +3,7 @@
     v-show="widgetState.visible"
     ref="widgetElement"
     class="dom-widget size-full"
+    :data-widget-id="widget.id"
     :title="tooltip"
     :style="style"
   >
@@ -12,6 +13,8 @@
       class="size-full"
       :model-value="widget.value"
       :widget="widget"
+      :widget-id="widget.widgetId"
+      :node-id="widget.node.id"
       v-bind="widget.props"
       @update:model-value="emit('update:widgetValue', $event)"
     />
@@ -25,11 +28,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { findFirstNode } from '@/lib/litegraph/src/utils/collections'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isComponentWidget, isDOMWidget } from '@/scripts/domWidget'
 import type { DomWidgetState } from '@/stores/domWidgetStore'
+
+import { reportDomWidgetMountFailure } from './domWidgetMountReporting'
 
 const { widgetState } = defineProps<{
   widgetState: DomWidgetState
@@ -164,7 +170,7 @@ onMounted(() => {
   )
 })
 
-const inputSpec = widget.node.constructor.nodeData
+const inputSpec = nodeDefinition(widget.node)
 const tooltip = inputSpec?.inputs?.[widget.name]?.tooltip
 
 // Mount DOM element when widget is or becomes visible
@@ -177,17 +183,21 @@ const mountElementIfVisible = () => {
     return
   }
 
-  widget.element.classList.add('h-full', 'w-full')
-  widgetElement.value.appendChild(widget.element)
+  try {
+    widget.element.classList.add('h-full', 'w-full')
+    widgetElement.value.appendChild(widget.element)
+  } catch (error) {
+    reportDomWidgetMountFailure(error, {
+      nodeId: widget.node.id,
+      nodeType: widget.node.type,
+      widgetName: widget.name
+    })
+  }
 }
 
 // Check on mount - but only after next tick to ensure visibility is calculated
 onMounted(() => {
-  nextTick(() => {
-    mountElementIfVisible()
-  }).catch((error) => {
-    console.error('Error mounting DOM widget element:', error)
-  })
+  void nextTick(mountElementIfVisible)
 })
 
 // And watch for visibility changes
