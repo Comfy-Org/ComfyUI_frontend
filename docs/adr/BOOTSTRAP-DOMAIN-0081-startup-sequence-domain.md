@@ -9,7 +9,7 @@ Proposed
 ## Context
 
 Startup code had no owner. The phase tracer lived in
-`src/platform/telemetry/perf` under the `startup-tracing` record, the bootstrap
+the telemetry perf folder under the `startup-tracing` record, the bootstrap
 store in the generic `src/stores` folder under `app-host`, and the task yield
 used by node registration in `src/utils`. The phase list in
 `BOOTSTRAP_PHASES` was the only place that named the startup sequence end to
