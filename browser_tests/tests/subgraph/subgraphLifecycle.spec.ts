@@ -5,7 +5,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { getPseudoPreviewWidgets } from '@e2e/fixtures/utils/promotedWidgets'
-import { toNodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const domPreviewSelector = '.image-preview'
 
@@ -197,7 +197,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       await comfyPage.contextMenu.clickMenuItemExact('Unpack Subgraph')
     }
 
-    async function reopenRightSidePanel(comfyPage: ComfyPage) {
+    async function reopenPropertiesPanel(comfyPage: ComfyPage) {
       const { propertiesPanel } = comfyPage.menu
       await propertiesPanel.toggleButton.click()
       await expect(propertiesPanel.root).toBeHidden()
@@ -297,7 +297,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
     }) => {
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
         defer: deferSelectionChange,
-        duringWindow: reopenRightSidePanel
+        duringWindow: reopenPropertiesPanel
       })
       expect(
         nullGraphErrors,
@@ -313,7 +313,7 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
 
       const nullGraphErrors = await unpackAndCaptureNullGraphErrors(comfyPage, {
         defer: deferSelectionChange,
-        duringWindow: reopenRightSidePanel
+        duringWindow: reopenPropertiesPanel
       })
       expect(
         nullGraphErrors,
@@ -321,4 +321,90 @@ test.describe('Subgraph Lifecycle', { tag: ['@subgraph'] }, () => {
       ).toEqual([])
     })
   })
+
+  for (const renderer of [
+    { name: 'LiteGraph', tag: ['@slow', '@ui'] },
+    { name: 'Vue', tag: ['@slow', '@ui', '@vue-nodes'] }
+  ]) {
+    test.describe(
+      `${renderer.name} host persistence`,
+      { tag: renderer.tag },
+      () => {
+        for (const scenario of [
+          { survivorName: 'copy', removedName: 'original' },
+          { survivorName: 'original', removedName: 'copy' }
+        ] as const) {
+          test(`the ${scenario.survivorName} remains editable after deleting the ${scenario.removedName} and reopening`, async ({
+            comfyPage
+          }) => {
+            test.slow()
+            await comfyPage.workflow.setupWorkflowsDirectory({})
+            await comfyPage.workflow.loadWorkflow(
+              'subgraphs/subgraph-with-promoted-text-widget'
+            )
+            const original = await comfyPage.nodeOps.getNodeRefById('11')
+            const originalValue = 'original host value'
+            const copyValue = 'copied host value'
+            await original.fillPromotedTextWidget('text', originalValue)
+            const copy = await original.duplicate()
+            await copy.expectPromotedTextWidgetValue('text', originalValue)
+            await copy.fillPromotedTextWidget('text', copyValue)
+            await original.expectPromotedTextWidgetValue('text', originalValue)
+            const survivor = scenario.survivorName === 'copy' ? copy : original
+            const survivorValue =
+              scenario.survivorName === 'copy' ? copyValue : originalValue
+            const removed = scenario.removedName === 'copy' ? copy : original
+
+            await test.step(`Delete the ${scenario.removedName}`, async () => {
+              await removed.delete()
+              await removed.expectExists(false)
+              await survivor.expectPromotedTextWidgetValue(
+                'text',
+                survivorValue
+              )
+            })
+
+            const workflowName = `${renderer.name.toLowerCase()}-${scenario.survivorName}-survivor`
+            await using _savedWorkflow =
+              comfyPage.workflow.cleanupPersistedWorkflow(workflowName)
+
+            await test.step('Save and reopen the workflow', async () => {
+              const savedWorkflow =
+                await comfyPage.workflow.saveWorkflow(workflowName)
+              comfyPage.subgraph.expectHostIds(savedWorkflow, [
+                String(survivor.id)
+              ])
+              await comfyPage.subgraph.expectPersistedHostIds(workflowName, [
+                String(survivor.id)
+              ])
+              await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
+                workflowName
+              )
+              await survivor.expectPromotedTextWidgetValue(
+                'text',
+                survivorValue
+              )
+              await survivor.fillPromotedTextWidget(
+                'text',
+                `${survivorValue} edited after reopen`
+              )
+            })
+
+            await test.step('Open and edit the surviving host', async () => {
+              await comfyPage.subgraph.enterSubgraph(survivor)
+              const inner = await comfyPage.nodeOps.getNodeRefByType(
+                'CLIPTextEncode',
+                true
+              )
+              const originalPosition = await inner.getPosition()
+              await inner.dragBy({ x: 40, y: 20 })
+              await expect
+                .poll(() => inner.getPosition())
+                .not.toEqual(originalPosition)
+            })
+          })
+        }
+      }
+    )
+  }
 })

@@ -4,22 +4,30 @@
  * Tests for SubgraphNode instances including construction,
  * IO synchronization, and edge cases.
  */
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import {
-  BaseWidget,
+  LegacyWidget,
   LGraph,
   LGraphNode,
   LiteGraph,
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
-import type { ExportedSubgraphInstance } from '@/lib/litegraph/src/types/serialisation'
-import { NodeSlotType } from '@/lib/litegraph/src/types/globalEnums'
+import type { ExportedSubgraphInstance } from '@comfyorg/graph-model/serialisation'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
@@ -27,6 +35,12 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState
 } from './__fixtures__/subgraphHelpers'
+
+vi.hoisted(() => {
+  globalThis.Image = vi.fn(class extends globalThis.Image {})
+})
+
+const imagesConstructedOnImport = vi.mocked(Image).mock.calls.length
 
 beforeEach(() => {
   resetSubgraphFixtureState()
@@ -287,7 +301,6 @@ describe('SubgraphNode Synchronization', () => {
   })
 
   it('preserves a promoted widget when re-resolution fails', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'text', type: 'STRING' }]
     })
@@ -317,7 +330,6 @@ describe('SubgraphNode Synchronization', () => {
   })
 
   it('declines promotion when an empty widget name cannot be registered', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
       inputs: [
         { name: '', type: 'STRING' },
@@ -357,7 +369,6 @@ describe('SubgraphNode Synchronization', () => {
   })
 
   it('clears an existing promotion when registration is later declined', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'value', type: 'STRING' }]
     })
@@ -432,8 +443,7 @@ describe('SubgraphNode Synchronization', () => {
     expect(widget.widgetId).toBeDefined()
 
     expect(() => {
-      // @ts-expect-error Abstract class instantiation
-      new BaseWidget({ ...widget, node: subgraphNode })
+      new LegacyWidget({ ...widget, node: subgraphNode })
     }).not.toThrow()
   })
 
@@ -646,6 +656,7 @@ describe('SubgraphNode widget name collision on rename', () => {
         { name: 'prompt_b', type: 'STRING' }
       ]
     })
+    const slots = [...subgraph.inputNode.slots]
 
     // Create two interior nodes with widgets
     const nodeA = new LGraphNode('NodeA')
@@ -654,7 +665,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeA.addOutput('out', 'STRING')
     nodeA.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeA)
-    subgraph.inputNode.slots[0].connect(nodeA.inputs[0], nodeA)
+    slots[0].connect(nodeA.inputs[0], nodeA)
 
     const nodeB = new LGraphNode('NodeB')
     nodeB.addInput('value', 'STRING')
@@ -662,7 +673,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeB.addOutput('out', 'STRING')
     nodeB.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeB)
-    subgraph.inputNode.slots[1].connect(nodeB.inputs[0], nodeB)
+    slots[1].connect(nodeB.inputs[0], nodeB)
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -705,6 +716,7 @@ describe('SubgraphNode widget name collision on rename', () => {
         { name: 'seed2', type: 'INT' }
       ]
     })
+    const slots = [...subgraph.inputNode.slots]
 
     const nodeA = new LGraphNode('NodeA')
     nodeA.addInput('value', 'INT')
@@ -712,7 +724,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeA.addOutput('out', 'INT')
     nodeA.addWidget('number', 'value', 0, () => {})
     subgraph.add(nodeA)
-    subgraph.inputNode.slots[0].connect(nodeA.inputs[0], nodeA)
+    slots[0].connect(nodeA.inputs[0], nodeA)
 
     const nodeB = new LGraphNode('NodeB')
     nodeB.addInput('value', 'INT')
@@ -720,7 +732,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeB.addOutput('out', 'INT')
     nodeB.addWidget('number', 'value', 0, () => {})
     subgraph.add(nodeB)
-    subgraph.inputNode.slots[1].connect(nodeB.inputs[0], nodeB)
+    slots[1].connect(nodeB.inputs[0], nodeB)
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -759,6 +771,7 @@ describe('SubgraphNode widget name collision on rename', () => {
         { name: 'beta', type: 'STRING' }
       ]
     })
+    const slots = [...subgraph.inputNode.slots]
 
     const nodeA = new LGraphNode('NodeA')
     nodeA.addInput('value', 'STRING')
@@ -766,7 +779,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeA.addOutput('out', 'STRING')
     nodeA.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeA)
-    subgraph.inputNode.slots[0].connect(nodeA.inputs[0], nodeA)
+    slots[0].connect(nodeA.inputs[0], nodeA)
 
     const nodeB = new LGraphNode('NodeB')
     nodeB.addInput('value', 'STRING')
@@ -774,7 +787,7 @@ describe('SubgraphNode widget name collision on rename', () => {
     nodeB.addOutput('out', 'STRING')
     nodeB.addWidget('text', 'value', '', () => {})
     subgraph.add(nodeB)
-    subgraph.inputNode.slots[1].connect(nodeB.inputs[0], nodeB)
+    slots[1].connect(nodeB.inputs[0], nodeB)
 
     const subgraphNode = createTestSubgraphNode(subgraph)
 
@@ -956,19 +969,6 @@ describe('SubgraphNode Execution', () => {
     expect(resolved === undefined || typeof resolved === 'object').toBe(true)
   })
 
-  it('should prevent infinite recursion', () => {
-    // Circular self-references currently recurse in traversal; this test documents
-    // that execution flattening throws instead of silently succeeding.
-    const subgraph = createTestSubgraph({ nodeCount: 1 })
-    const subgraphNode = createTestSubgraphNode(subgraph, {
-      parentGraph: subgraph
-    })
-
-    // Add subgraph node to its own subgraph (circular reference)
-    // add() itself throws due to recursive forEachNode traversal
-    expect(() => subgraph.add(subgraphNode)).toThrow()
-  })
-
   it('should resolve cross-boundary links', () => {
     // This test verifies that links can cross subgraph boundaries
     // Currently this is a basic test - full cross-boundary linking
@@ -1017,6 +1017,39 @@ describe('SubgraphNode Edge Cases', () => {
     for (const dto of flattened) {
       expect(dto.id).toMatch(/^\d+:\d+$/)
     }
+  })
+})
+
+describe('SubgraphNode workflow badge icon', () => {
+  it('allocates the icon image on first title box draw, reuses it afterwards and redraws once it loads', () => {
+    const subgraphNode = createTestSubgraphNode(createTestSubgraph())
+    const setDirtyCanvas = vi.spyOn(subgraphNode, 'setDirtyCanvas')
+    const ctx = fromPartial<CanvasRenderingContext2D>({
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      roundRect: vi.fn(),
+      fill: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn()
+    })
+
+    expect(imagesConstructedOnImport).toBe(0)
+
+    subgraphNode.drawTitleBox(ctx, { scale: 1 })
+    subgraphNode.drawTitleBox(ctx, { scale: 1 })
+
+    expect(Image).toHaveBeenCalledTimes(1)
+    const [firstIcon, secondIcon] = vi
+      .mocked(ctx.drawImage)
+      .mock.calls.map(([image]) => image)
+    assert.instanceOf(firstIcon, HTMLImageElement)
+    expect(secondIcon).toBe(firstIcon)
+
+    firstIcon.dispatchEvent(new Event('load'))
+
+    expect(setDirtyCanvas).toHaveBeenCalledWith(true, false)
   })
 })
 

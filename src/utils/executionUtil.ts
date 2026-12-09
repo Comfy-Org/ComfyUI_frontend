@@ -10,9 +10,9 @@ import {
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
-} from '@/platform/workflow/validation/schemas/workflowSchema'
+} from '@comfyorg/graph-model/workflowSchema'
 
-import { zNodePackMetadata } from '@/platform/workflow/validation/schemas/workflowSchema'
+import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
@@ -162,11 +162,7 @@ export const graphToPrompt = async (
         continue
       }
 
-      inputs[input.name] = [
-        resolvedInput.origin_id,
-        // @ts-expect-error link.origin_slot is already number.
-        parseInt(resolvedInput.origin_slot)
-      ]
+      inputs[input.name] = [resolvedInput.origin_id, resolvedInput.origin_slot]
     }
 
     const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(

@@ -21,12 +21,9 @@ import {
   stripGraphPrefix,
   useWidgetValueStore
 } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toNodeId } from '@/types/nodeId'
-import { inertPlacementPort } from '@/workbench/extensions/agent/crdt/__fixtures__/inertPlacementPort'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { AgentCrdtProjection } from '@/workbench/extensions/agent/crdt/agentCrdtProjection'
 import { FollowerDoc } from '@/workbench/extensions/agent/crdt/followerDoc'
-import { createGraphMutations } from '@/workbench/extensions/agent/crdt/graphMutations'
 
 import type { WidgetUiCallbacks } from './processedWidgetRenderModel'
 import { computeProcessedWidgets } from './useProcessedWidgets'
@@ -46,7 +43,7 @@ const catalog: WidgetCatalog = {
 }
 
 const noopUi: WidgetUiCallbacks = {
-  getTooltipConfig: () => ({}),
+  getTooltipText: () => '',
   handleNodeRightClick: () => {}
 }
 
@@ -56,15 +53,7 @@ beforeEach(() => {
 
 function bindProjection(workflowId: string, graph: LGraph) {
   const follower = new FollowerDoc()
-  const projection = new AgentCrdtProjection(
-    createGraphMutations({
-      getScope: () => graphScopeOf(graph),
-      layout: { createNode: () => {}, deleteNodes: () => {} },
-      placement: inertPlacementPort
-    }),
-    () => graph,
-    () => follower.doc
-  )
+  const projection = new AgentCrdtProjection(() => graph)
   projection.bind(workflowId, follower)
   onTestFinished(() => {
     projection.destroy()
@@ -80,8 +69,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
       update,
       actor: 'agent:test',
       opIds
-    })
-    projection.reconcileLiveGraph(workflowId)
+    }).applied
     return committed
   }
 }
@@ -157,9 +145,9 @@ it('produces a live Vue widget model for an inserted subgraph-interior node', ()
   })
 
   expect(
-    processed.map(({ visible, simplified }) => ({
-      name: simplified.name,
-      value: simplified.value,
+    processed.map(({ visible, name, value }) => ({
+      name,
+      value,
       visible
     }))
   ).toEqual([{ name: 'prompt', value: 'after insert', visible: true }])

@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { api } from '@/scripts/api'
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 
@@ -17,10 +18,127 @@ function useConsentedAgentPanelStore() {
   return store
 }
 
+describe('agentPanelStore funds rechecks', () => {
+  it('releases pending recheck owners and timers when the store is disposed', () => {
+    const store = useAgentPanelStore()
+    const release = vi.fn()
+    const initialTimers = vi.getTimerCount()
+    store.beginFundsRecheck('account-a', release)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    store.$dispose()
+
+    expect(release).toHaveBeenCalledOnce()
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+    expect(vi.getTimerCount()).toBe(initialTimers)
+  })
+
+  it('releases a stalled recheck after a bounded hold', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const store = useAgentPanelStore()
+    store.beginFundsRecheck('account-a')
+
+    vi.advanceTimersByTime(9_999)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+
+  it('supports a longer bound for a multi-read recheck', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const store = useAgentPanelStore()
+    store.beginFundsRecheck('account-a', undefined, 30_000)
+
+    vi.advanceTimersByTime(29_999)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+
+  it('stays pending until every admitted recheck for an identity settles', () => {
+    const store = useAgentPanelStore()
+    const first = store.beginFundsRecheck('account-a')
+    const second = store.beginFundsRecheck('account-a')
+
+    store.finishFundsRecheck(second)
+
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(true)
+    store.finishFundsRecheck(first)
+    expect(store.hasPendingFundsRecheck('account-a')).toBe(false)
+  })
+})
+
 describe('agentPanelStore engagement telemetry', () => {
   beforeEach(() => {
     localStorage.clear()
-    vi.useFakeTimers()
+    api.serverFeatureFlagsSettled.value = false
+  })
+
+  it('derives flag settlement directly from the API state', async () => {
+    const store = useAgentPanelStore()
+
+    expect(store.flagsSettled).toBe(false)
+    api.serverFeatureFlagsSettled.value = true
+    await nextTick()
+    expect(store.flagsSettled).toBe(true)
+  })
+
+  it.for([null, false, '', {}, { state: 'unknown' }])(
+    'ignores an agent feature without a known state: %j',
+    (agent) => {
+      onTestFinished(() => {
+        api.serverFeatureFlags.value = {}
+      })
+      api.serverFeatureFlags.value = { agent }
+
+      expect(useAgentPanelStore().comfyAgent).toBeUndefined()
+    }
+  )
+
+  it("leaves the standalone harness on its own agent, not ComfyUI's", () => {
+    onTestFinished(() => {
+      api.serverFeatureFlags.value = {}
+    })
+    vi.stubEnv('VITE_AGENT_STANDALONE', 'true')
+    api.serverFeatureFlags.value = {
+      agent: { state: 'ready' }
+    }
+    const store = useAgentPanelStore()
+
+    expect(store.comfyAgent).toBeUndefined()
+  })
+
+  it.for(['close_button', 'topbar_button'] as const)(
+    'stops the panel opening by itself after the user closes it (%s)',
+    (source) => {
+      localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+      const store = useConsentedAgentPanelStore()
+      store.open('activation')
+
+      store.close(source)
+
+      expect(
+        localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')
+      ).not.toBeNull()
+    }
+  )
+
+  it('keeps the automatic opens when the page goes away without a close', () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const store = useConsentedAgentPanelStore()
+    store.open('activation')
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+
+    expect(localStorage.getItem('Comfy.AgentPanel.autoOpenEnded')).toBeNull()
   })
 
   it('emits a restored open only once the rehydrated panel actually docks', async () => {
@@ -45,6 +163,25 @@ describe('agentPanelStore engagement telemetry', () => {
     })
   })
 
+  it('starts a fresh free-use epoch when the panel restores without open()', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useConsentedAgentPanelStore()
+    store.enabled = true
+    await nextTick()
+    store.reportedFreeUseImpression = true
+
+    store.enabled = false
+    await nextTick()
+    store.enabled = true
+    await nextTick()
+
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenLastCalledWith({
+      source: 'restored'
+    })
+    expect(store.isOpen).toBe(true)
+    expect(store.reportedFreeUseImpression).toBe(false)
+  })
+
   it('emits exactly one opened event for a user click while the panel is enabled', async () => {
     const store = useConsentedAgentPanelStore()
     store.enabled = true
@@ -59,7 +196,7 @@ describe('agentPanelStore engagement telemetry', () => {
     })
   })
 
-  it('starts a new visible interval after consent hides and restores the panel', async () => {
+  it('keeps the panel visible while consent changes', async () => {
     const store = useConsentedAgentPanelStore()
     store.enabled = true
     store.open()
@@ -69,6 +206,7 @@ describe('agentPanelStore engagement telemetry', () => {
     store.consentAccepted = false
     await nextTick()
     expect(store.isOpen).toBe(true)
+    expect(store.isVisible).toBe(true)
     vi.advanceTimersByTime(10000)
     store.consentAccepted = true
     await nextTick()
@@ -77,12 +215,9 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
       source: 'close_button',
-      open_duration_ms: 3000
+      open_duration_ms: 15000
     })
-    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledTimes(2)
-    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenLastCalledWith({
-      source: 'restored'
-    })
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledOnce()
   })
 
   it('attributes automatic consent to its own source without duplicate opens', async () => {
@@ -109,18 +244,71 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(useTelemetry()!.trackAgentPanelOpened).not.toHaveBeenCalled()
   })
 
-  it('suppresses a restored open intent that has no consent', async () => {
+  it('shows a restored open intent before consent', async () => {
     localStorage.setItem(OPEN_STORAGE_KEY, 'true')
     const store = useAgentPanelStore()
     store.enabled = true
     await nextTick()
 
     expect(store.isOpen).toBe(true)
-    expect(store.isVisible).toBe(false)
-    expect(useTelemetry()!.trackAgentPanelOpened).not.toHaveBeenCalled()
+    expect(store.isVisible).toBe(true)
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'restored'
+    })
 
     store.suppressRestoredOpen()
-    expect(store.isOpen).toBe(false)
+    expect(store.isOpen).toBe(true)
+  })
+
+  it('holds a restored open intent hidden for the page without forgetting it', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useAgentPanelStore()
+    store.holdRestoredOpen()
+    store.enabled = true
+    await nextTick()
+
+    expect(store.isVisible).toBe(false)
+    expect(store.isOpen).toBe(true)
+    expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
+    expect(useTelemetry()!.trackAgentPanelOpened).not.toHaveBeenCalled()
+
+    store.releaseRestoredOpen()
+    await nextTick()
+    expect(store.isVisible).toBe(true)
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'restored'
+    })
+  })
+
+  it('shows a held panel when the user opens it', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useAgentPanelStore()
+    store.holdRestoredOpen()
+    store.enabled = true
+    await nextTick()
+
+    store.suppressRestoredOpen()
+    store.open()
+    await nextTick()
+
+    expect(store.isVisible).toBe(true)
+    expect(
+      useTelemetry()!.trackAgentPanelOpened
+    ).toHaveBeenCalledExactlyOnceWith({ source: 'topbar_button' })
+  })
+
+  it('shows a held panel when the user toggles it', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useAgentPanelStore()
+    store.holdRestoredOpen()
+    store.enabled = true
+    await nextTick()
+
+    store.toggle()
+    await nextTick()
+
+    expect(store.isVisible).toBe(true)
+    expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBe('true')
   })
 
   it('emits opened on toggle-open and closed with the open duration', () => {
@@ -285,14 +473,17 @@ describe('agentPanelStore pagehide teardown', () => {
     expect(useTelemetry()!.trackAgentPanelClosed).not.toHaveBeenCalled()
   })
 
-  it('does not report a pagehide close for an open panel gated behind consent', () => {
+  it('reports a pagehide close for an open pre-consent panel', () => {
     const store = useAgentPanelStore()
     store.enabled = true
     store.open()
 
     window.dispatchEvent(new Event('pagehide'))
 
-    expect(useTelemetry()!.trackAgentPanelClosed).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackAgentPanelClosed).toHaveBeenCalledWith({
+      source: 'pagehide',
+      open_duration_ms: 0
+    })
   })
 
   it('can report again for a fresh open session after a prior pagehide report', () => {
@@ -407,6 +598,23 @@ describe('agentPanelStore open-state persistence', () => {
     expect(store.gateSettled).toBe(false)
     expect(localStorage.getItem(OPEN_STORAGE_KEY)).toBeNull()
   })
+
+  it.for([{ screen: 'chat' }, { screen: 'skills' }] as const)(
+    'reopens on the $screen screen after the panel is closed',
+    async (view) => {
+      const store = useAgentPanelStore()
+      store.open('topbar_button')
+      store.view = view
+
+      store.close('close_button')
+      await nextTick()
+      expect(store.isOpen).toBe(false)
+      store.open('topbar_button')
+      await nextTick()
+
+      expect(store.view).toEqual(view)
+    }
+  )
 })
 
 describe('agentPanelStore width', () => {
@@ -461,7 +669,12 @@ describe('agentPanelStore width', () => {
       reserved: SIDEBAR_CLOSED,
       expected: 844
     },
-    { requested: 2000, windowWidth: 700, reserved: SIDEBAR_OPEN, expected: 332 }
+    {
+      requested: 2000,
+      windowWidth: 700,
+      reserved: SIDEBAR_OPEN,
+      expected: 332
+    }
   ] as const)(
     'clamps a requested $requested to $expected in a $windowWidth window reserving $reserved',
     ({ requested, windowWidth, reserved, expected }) => {
@@ -567,5 +780,61 @@ describe('agentPanelStore width', () => {
     store.close('topbar_button')
     await nextTick()
     expect(getAgentPanelOpen()).toBe(false)
+  })
+
+  it('reports a refresh rejection that arrives after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentPanelStore()
+      const onLateError = vi.fn()
+      let rejectRefresh: ((error: Error) => void) | undefined
+      const refresh = store.refreshBillingStatus(
+        'late-rejection',
+        () =>
+          new Promise<boolean>((_, reject) => {
+            rejectRefresh = reject
+          }),
+        false,
+        onLateError
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(refresh).resolves.toBe(false)
+
+      const error = new Error('late rejection')
+      rejectRefresh?.(error)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onLateError).toHaveBeenCalledWith(error)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports an adopted refresh that arrives after the timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentPanelStore()
+      const onLateSuccess = vi.fn()
+      let finishRefresh: ((adopted: boolean) => void) | undefined
+      const refresh = store.refreshBillingStatus(
+        'late-success',
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishRefresh = resolve
+          }),
+        false,
+        undefined,
+        onLateSuccess
+      )
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(refresh).resolves.toBe(false)
+
+      finishRefresh?.(true)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onLateSuccess).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

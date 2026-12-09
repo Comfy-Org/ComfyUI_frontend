@@ -1,7 +1,5 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import { api } from '@/scripts/api'
-
-const mockGlobalFetch = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/scripts/api'))
 
@@ -15,19 +13,7 @@ function mockJsonResponse(payload: unknown, ok = true, status = 200): Response {
   } as Response
 }
 
-function mockUploadResponse(ok = true, status = 200): Response {
-  return {
-    ok,
-    status,
-    json: async () => ({})
-  } as Response
-}
-
 describe('useComfyHubService', () => {
-  beforeEach(() => {
-    vi.stubGlobal('fetch', mockGlobalFetch)
-  })
-
   it('requests upload url and returns token payload', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       mockJsonResponse({
@@ -59,7 +45,7 @@ describe('useComfyHubService', () => {
   })
 
   it('uploads file to presigned url with PUT', async () => {
-    mockGlobalFetch.mockResolvedValue(mockUploadResponse())
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({}))
 
     const service = useComfyHubService()
     const file = new File(['payload'], 'avatar.png', { type: 'image/png' })
@@ -69,16 +55,13 @@ describe('useComfyHubService', () => {
       contentType: 'image/png'
     })
 
-    expect(mockGlobalFetch).toHaveBeenCalledWith(
-      'https://upload.example.com/object',
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'image/png'
-        },
-        body: file
-      }
-    )
+    expect(fetch).toHaveBeenCalledWith('https://upload.example.com/object', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'image/png'
+      },
+      body: file
+    })
   })
 
   it('creates profile with workspace_id JSON body', async () => {
@@ -203,6 +186,35 @@ describe('useComfyHubService', () => {
       description: 'Builds workflows',
       profilePictureUrl: 'https://cdn.example.com/avatar.png',
       coverImageUrl: undefined
+    })
+  })
+
+  it('returns project_content_not_publishable refusal as data when publishing from a project', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      mockJsonResponse(
+        {
+          code: 'project_content_not_publishable',
+          message: 'Project content cannot be published'
+        },
+        false,
+        403
+      )
+    )
+
+    const service = useComfyHubService()
+
+    await expect(
+      service.publishWorkflow({
+        username: 'builder',
+        name: 'My Workflow',
+        workflowFilename: 'workflows/test.json',
+        assetIds: []
+      })
+    ).resolves.toEqual({
+      ok: false,
+      reason: 'project_content_not_publishable',
+      message:
+        'Content in a project cannot be published. Switch to the default project to publish.'
     })
   })
 })
