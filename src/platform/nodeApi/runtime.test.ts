@@ -111,6 +111,16 @@ describe('registerPack', () => {
     }
   )
 
+  it('gives every refused module of one folder the same aborted context, and reports the folder once', () => {
+    const { comfy } = setup([ANCHORS])
+
+    const first = comfy.registerPack({ url: `${BASE}Unlisted/main.js` })
+    const second = comfy.registerPack({ url: `${BASE}Unlisted/lib/more.js` })
+
+    expect(second).toBe(first)
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
   it("ends both modules' registrations when the pack is deactivated, and a re-import registers one set", () => {
     const { comfy, runtime } = setup([ANCHORS])
     function importBoth() {

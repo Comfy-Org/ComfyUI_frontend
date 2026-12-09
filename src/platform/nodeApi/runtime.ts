@@ -7,7 +7,7 @@ import { reportWarning } from './shared/reportWarning'
 
 /** The one runtime every served version is built over. */
 export interface NodeApiRuntime {
-  /** The context of the pack whose module `meta` is; a refused module gets an aborted context, reported once. */
+  /** The context of the pack whose module `meta` is; a refused module gets an aborted context, one per refusal, reported once. */
   registerPack(meta: unknown): ComfyExtensionContext
 }
 
@@ -16,19 +16,26 @@ export function createNodeApiRuntime(
   identifyPack: (meta: unknown) => PackLookup,
   extensions: ExtensionRuntime
 ): NodeApiRuntime {
+  const refusals = new Map<string, ComfyExtensionContext>()
+
+  function refusal(message: string): ComfyExtensionContext {
+    const known = refusals.get(message)
+    if (known) return known
+    reportWarning('failure_registering_node_api_pack', message)
+    const ctx = extensions.refusedContext(message)
+    refusals.set(message, ctx)
+    return ctx
+  }
+
   return {
     registerPack(meta) {
       const found = identifyPack(meta)
       if (found.ok) {
         return extensions.packContext(found.pack.id, found.pack.version)
       }
-      const message = invalidArgumentText(
-        'registerPack',
-        found.needed,
-        found.received
+      return refusal(
+        invalidArgumentText('registerPack', found.needed, found.received)
       )
-      reportWarning('failure_registering_node_api_pack', message)
-      return extensions.refusedContext(message)
     }
   }
 }
