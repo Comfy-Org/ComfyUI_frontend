@@ -669,6 +669,19 @@ describe('useNodeReplacement', () => {
       }
     )
 
+    it('swaps the nodes of the graph it is given while the canvas shows another', () => {
+      const { graph, source } = setUpCompatibilitySwap()
+      Object.assign(app.canvas, { graph: new LGraph() })
+
+      useNodeReplacement().replaceInstalledNodes(
+        [source],
+        (node) => useNodeReplacementStore().getInstalledPackSwap(node),
+        graph
+      )
+
+      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+    })
+
     it('keeps a link on the second of two outputs that share a name', () => {
       const { graph, source, swap } = setUpCompatibilitySwap(
         ({ source, target }) => {

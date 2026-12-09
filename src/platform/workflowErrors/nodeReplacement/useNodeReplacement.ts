@@ -645,10 +645,10 @@ export function useNodeReplacement() {
   function replaceInstalledNodes(
     nodes: readonly LGraphNode[],
     resolve: (node: LGraphNode) => NodeReplacement | null = (node) =>
-      useNodeReplacementStore().getInstalledNodeReplacement(node)
+      useNodeReplacementStore().getInstalledNodeReplacement(node),
+    graph: LGraph | null = useApp().canvas.graph
   ): void {
     const { canvas, rootGraph } = useApp()
-    const graph = canvas.graph
     if (!graph || canvas.state.readOnly) return
 
     const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
