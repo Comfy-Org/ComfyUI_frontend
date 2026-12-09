@@ -1,3 +1,4 @@
+import { createTermMatcher } from '@/base/common/termSearch'
 import type {
   IContextMenuOptions,
   IContextMenuValue
@@ -121,11 +122,10 @@ function addFilter(
 
       filter.addEventListener('input', () => {
         // Hide all items that don't match our filter
-        const term = filter.value.toLocaleLowerCase()
+        const matches = createTermMatcher(filter.value)
         // When filtering, recompute which items are visible for arrow up/down and maintain selection.
         displayedItems = items.filter((item) => {
-          const isVisible =
-            !term || item.textContent.toLocaleLowerCase().includes(term)
+          const isVisible = !matches || matches([item.textContent])
           item.style.display = isVisible ? 'block' : 'none'
           return isVisible
         })

@@ -157,6 +157,7 @@
 </template>
 
 <script setup lang="ts">
+import { createTermMatcher } from '@/base/common/termSearch'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -224,10 +225,10 @@ const searchBoxRef = ref()
 const searchQuery = ref('')
 const isSearching = computed(() => searchQuery.value.length > 0)
 const filteredWorkflows = computed(() => {
-  if (searchQuery.value.length === 0) return []
-  const lowerQuery = searchQuery.value.toLocaleLowerCase()
+  const matches = createTermMatcher(searchQuery.value)
+  if (!matches) return []
   return applyFilter(workflowStore.workflows).filter((workflow) =>
-    workflow.path.toLocaleLowerCase().includes(lowerQuery)
+    matches([workflow.path])
   )
 })
 useSearchQueryTracking('apps', searchQuery, filteredWorkflows)
