@@ -4565,6 +4565,10 @@
       "noProjects": "No projects available",
       "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
       "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
+    },
+    "deleteWorkflow": {
+      "restoreNotice": "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      "confirm": "Delete workflow"
     }
   },
   "teamWorkspacesDialog": {

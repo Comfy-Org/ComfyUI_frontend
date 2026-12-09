@@ -20,7 +20,14 @@ import {
   ensureWorkflowId,
   getLegacyWorkflowId
 } from '@/platform/workflow/core/utils/workflowId'
-import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
+import {
+  getProjectWorkflowMeta,
+  projectWorkflowDraftKey
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDialogStore } from '@/stores/dialogStore'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import {
@@ -1173,6 +1180,50 @@ export const useWorkflowService = () => {
    * cancelled, the target changed or the close was aborted by a failed
    * replacement load
    */
+  const isProjectWorkflowDelete = (workflow: ComfyWorkflow): boolean =>
+    useProjectsStore().available &&
+    currentProjectId() !== undefined &&
+    Boolean(getProjectWorkflowMeta(workflow.instanceId))
+
+  const confirmProjectWorkflowDelete = (
+    workflowName: string
+  ): Promise<boolean> => {
+    const dialogStore = useDialogStore()
+    return new Promise((resolve) => {
+      let settled = false
+      const finish = (confirmed: boolean) => {
+        if (settled) return
+        settled = true
+        resolve(confirmed)
+      }
+
+      const dialog = showConfirmDialog({
+        headerProps: {
+          title: t('sideToolbar.workflowTab.confirmDeleteTitle')
+        },
+        props: {
+          promptText: t('sideToolbar.workflowTab.confirmDelete'),
+          itemList: [workflowName],
+          secondaryText: t('projects.deleteWorkflow.restoreNotice')
+        },
+        footerProps: {
+          cancelText: t('g.cancel'),
+          confirmText: t('projects.deleteWorkflow.confirm'),
+          confirmVariant: 'destructive',
+          onCancel: () => {
+            finish(false)
+            dialogStore.closeDialog(dialog)
+          },
+          onConfirm: () => {
+            finish(true)
+            dialogStore.closeDialog(dialog)
+          }
+        },
+        onRemoved: () => finish(false)
+      })
+    })
+  }
+
   const deleteWorkflow = async (
     workflow: ComfyWorkflow,
     silent = false,
@@ -1183,12 +1234,14 @@ export const useWorkflowService = () => {
     let confirmed: boolean | null = bypassConfirm || silent
 
     if (!confirmed) {
-      confirmed = await dialogService.confirm({
-        title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
-        type: 'delete',
-        message: t('sideToolbar.workflowTab.confirmDelete'),
-        itemList: [workflow.path]
-      })
+      confirmed = isProjectWorkflowDelete(workflow)
+        ? await confirmProjectWorkflowDelete(workflow.filename)
+        : await dialogService.confirm({
+            title: t('sideToolbar.workflowTab.confirmDeleteTitle'),
+            type: 'delete',
+            message: t('sideToolbar.workflowTab.confirmDelete'),
+            itemList: [workflow.path]
+          })
       if (!confirmed || !stillTarget()) return false
     }
 
