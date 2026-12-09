@@ -28,8 +28,49 @@ export const HighestPlan: Story = {
   render: renderAtMinimumWidth
 }
 
+export const NoPlan: Story = {
+  args: {
+    presentation: {
+      kind: 'subscribed',
+      showUpgrade: false,
+      planCreditLine: 'planRequiredFreeRuns'
+    }
+  },
+  render: renderAtMinimumWidth
+}
+
 export const SubscriptionRequired: Story = {
   args: { presentation: { kind: 'subscriptionRequired' } },
+  render: renderAtMinimumWidth
+}
+
+export const AdmissionError: Story = {
+  args: {
+    presentation: { kind: 'unavailable' },
+    message: 'Your workspace spend limit was reached.'
+  },
+  render: renderAtMinimumWidth
+}
+
+export const ServiceErrorMessage: Story = {
+  args: {
+    presentation: { kind: 'unavailable' },
+    message: 'The agent is temporarily unavailable. Try again shortly.'
+  },
+  render: renderAtMinimumWidth
+}
+
+// The default presentation. No `message`, so its own body key renders.
+export const Unavailable: Story = {
+  args: { presentation: { kind: 'unavailable' } },
+  render: renderAtMinimumWidth
+}
+
+export const Unresolved: Story = {
+  args: {
+    presentation: { kind: 'unresolved' },
+    message: 'Add credits to continue.'
+  },
   render: renderAtMinimumWidth
 }
 
