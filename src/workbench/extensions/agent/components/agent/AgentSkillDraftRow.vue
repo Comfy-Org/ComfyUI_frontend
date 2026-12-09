@@ -27,7 +27,6 @@ const noteId = useId()
 const menuItems = computed<MenuItem[]>(() => [
   {
     label: t('agent.discardDraft'),
-    class: 'cursor-pointer',
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
     command: () => emit('discard')
