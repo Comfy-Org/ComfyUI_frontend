@@ -4254,7 +4254,7 @@
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
         "makeWorkspaceAdmin": "Make Workspace admin",
-        "removeWorkspaceAdmin": "Remove Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4379,7 +4379,7 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
@@ -4393,7 +4393,7 @@
       "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
-      "error": "Failed to update Workspace admin"
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4489,6 +4489,7 @@
       "workspace": "Workspace",
       "name": "Name",
       "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
       "description": "Description",
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
@@ -4499,6 +4500,8 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
