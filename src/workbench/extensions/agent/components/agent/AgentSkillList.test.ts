@@ -379,9 +379,7 @@ describe('AgentSkillList', () => {
 
     await userEvent.hover(chips[0])
     const detail = screen.getByTitle(BUILTIN_AD.description)
-    expect(detail).toHaveTextContent(
-      `/product-ad${BUILTIN_AD.description}`
-    )
+    expect(detail).toHaveTextContent(`/product-ad${BUILTIN_AD.description}`)
     expect(within(detail).getByText('/product-ad').tagName).toBe('STRONG')
     expect(screen.queryByRole('tooltip')).toBeNull()
 
