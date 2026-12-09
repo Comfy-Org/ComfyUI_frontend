@@ -73,10 +73,12 @@ async function expectPending(comfyPage: ComfyPage, node: Locator) {
 async function expectPlaced(comfyPage: ComfyPage, node: Locator) {
   await expect(node).toBeVisible()
   await expect(node).not.toHaveAttribute('data-ghost')
-  const placed = await node.boundingBox()
+  const placed = await nodePosition(node)
   await comfyPage.page.mouse.move(GHOST_AT.x + 200, GHOST_AT.y + 150)
-  await comfyPage.nextFrame()
-  expect(await node.boundingBox()).toEqual(placed)
+  for (let frame = 0; frame < 10; frame++) {
+    await comfyPage.nextFrame()
+    expect(await nodePosition(node)).toEqual(placed)
+  }
 }
 
 test.describe(
