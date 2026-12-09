@@ -221,38 +221,44 @@ describe('useCanvasContextMenus', () => {
     expect(canvas.groupSelectChildren).toBe(false)
   })
 
-  it.for([true, false])(
-    'opens the Vue node menu for a node body when vueNodesMode is %s',
-    (vueNodesMode) => {
-      LiteGraph.vueNodesMode = vueNodesMode
-      const node = new LGraphNode('Body')
+  it.for([
+    { place: 'body', at: [150, 250], vueMenu: true },
+    { place: 'input slot', at: 'slot', vueMenu: false }
+  ] as const)(
+    'a right-click on a canvas node $place opens the Vue node menu: $vueMenu',
+    ({ at, vueMenu }) => {
+      LiteGraph.vueNodesMode = false
+      const graph = new LGraph()
+      const canvas = createTestCanvas(
+        graph,
+        createMockCanvasRenderingContext2D()
+      )
+      const node = new LGraphNode('Target')
+      node.addInput('in', 'INT')
+      node.pos = [100, 200]
+      node.size = [200, 100]
+      graph.add(node)
+      const nativeMenu = vi
+        .spyOn(LiteGraph, 'ContextMenu')
+        .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+      const [canvasX, canvasY] = at === 'slot' ? node.getInputPos(0) : at
+      const rightClick = fromPartial<CanvasPointerEvent>({ canvasX, canvasY })
 
-      expect(openMenu(stubCanvas, node)).toBe(true)
+      canvas.processContextMenu(node, rightClick)
 
-      expect(mockShowNodeOptions).toHaveBeenCalledWith(event, {
-        nodeId: node.id,
-        widgetName: undefined
-      })
-      expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
+      expect(mockShowNodeOptions.mock.calls).toEqual(
+        vueMenu
+          ? [[rightClick, { nodeId: node.id, widgetName: undefined }]]
+          : []
+      )
+      expect(nativeMenu).toHaveBeenCalledTimes(vueMenu ? 0 : 1)
     }
   )
 
-  it('falls through to the legacy slot menu when the cursor is on a slot', () => {
-    const node = new LGraphNode('Slotted')
-    node.addInput('in', 'INT')
-    node.pos = [event.canvasX, event.canvasY]
-    node.size = [100, 100]
-    const inputPos = node.getInputPos(0)
-    const onSlot = fromPartial<CanvasPointerEvent>({
-      canvasX: inputPos[0],
-      canvasY: inputPos[1]
-    })
+  it('leaves node right-clicks out of the group menu hook', () => {
+    expect(openMenu(stubCanvas, new LGraphNode('Body'))).toBe(false)
 
-    assert.exists(graphMenuHooks.openContextMenu)
-    expect(
-      graphMenuHooks.openContextMenu(fromAny(stubCanvas), node, onSlot)
-    ).toBe(false)
-    expect(mockShowNodeOptions).not.toHaveBeenCalled()
+    expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
   })
 
   it('falls through to the legacy menu in legacy (non-Nodes 2.0) mode', () => {

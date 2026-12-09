@@ -6,7 +6,7 @@ import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 /**
  * Callback for panel widget value changes.
  */
-export type PanelWidgetCallback = (
+type PanelWidgetCallback = (
   name: string | undefined,
   value: TWidgetValue,
   options: PanelWidgetOptions
@@ -15,7 +15,7 @@ export type PanelWidgetCallback = (
 /**
  * Options for panel widgets.
  */
-export interface PanelWidgetOptions {
+interface PanelWidgetOptions {
   label?: string
   type?: string
   widget?: string
@@ -28,20 +28,20 @@ export interface PanelWidgetOptions {
 /**
  * A button element with optional options property.
  */
-export interface PanelButton extends HTMLButtonElement {
+interface PanelButton extends HTMLButtonElement {
   options?: unknown
 }
 
 /**
  * A widget element with options and value properties.
  */
-export interface PanelWidget extends HTMLDivElement {
+interface PanelWidget extends HTMLDivElement {
   options?: PanelWidgetOptions
   value?: TWidgetValue
 }
 
 /**
- * A dialog panel created by LGraphCanvas.createPanel().
+ * A dialog panel the canvas opens.
  * Extends HTMLDivElement with additional properties and methods for panel management.
  */
 export interface Panel extends HTMLDivElement {

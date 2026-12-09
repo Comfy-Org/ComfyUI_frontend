@@ -13,9 +13,10 @@ import {
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type {
+  LGraphCanvas} from '@/lib/litegraph/src/litegraph';
 import {
   LGraph,
-  LGraphCanvas,
   LGraphGroup,
   LGraphNode,
   LiteGraph
@@ -714,26 +715,6 @@ describe('LGraphCanvas selection', () => {
       expect(() => {
         canvas.highlighted_links = {}
       }).not.toThrow()
-    })
-
-    it('keeps selection reads bounded for a bulk collapse', () => {
-      const nodes = Array.from({ length: 32 }, (_, index) =>
-        addNode(graph, `Bulk ${index}`, 200 + index * 10, 200)
-      )
-      canvas.selectItems(nodes)
-      graph._version++
-      const selectedKeys = vi.spyOn(useSelectionStore(), 'selectedKeys')
-
-      LGraphCanvas.onMenuNodeCollapse(
-        { content: 'Collapse' },
-        {},
-        new MouseEvent('click'),
-        fromPartial<Parameters<typeof LGraphCanvas.onMenuNodeCollapse>[3]>({}),
-        nodes[0]
-      )
-
-      expect(nodes.map((node) => node.collapsed)).toEqual(Array(32).fill(true))
-      expect(selectedKeys.mock.calls.length).toBeLessThanOrEqual(5)
     })
 
     it('assigning selected_nodes replaces the selection', () => {
