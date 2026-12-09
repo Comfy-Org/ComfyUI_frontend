@@ -108,7 +108,7 @@ describe('loadCustomNodeScripts', () => {
     expect(executed).toEqual(['/extensions/enabled/main.js'])
   })
 
-  it("keeps a pack module's registrations when another module of the pack throws, and reports only that one", async () => {
+  it("keeps a pack's registrations, and those a module made before it threw, and reports only that module", async () => {
     const identities = createPackIdentities(
       () => 'https://comfy.test/extensions/'
     )
@@ -126,7 +126,7 @@ describe('loadCustomNodeScripts', () => {
     const attempt = crypto.randomUUID()
     vi.spyOn(api, 'fileURL').mockImplementation((script) =>
       script.endsWith('/broken.js')
-        ? `data:text/javascript,throw new Error('broken')#${attempt}`
+        ? `data:text/javascript,globalThis.registerFixtureModule(${JSON.stringify(script)});throw new Error('broken')#${attempt}`
         : `data:text/javascript,globalThis.registerFixtureModule(${JSON.stringify(script)})#${attempt}`
     )
 
@@ -136,11 +136,16 @@ describe('loadCustomNodeScripts', () => {
       undefined
     )
 
-    expect(
-      runtime.registries
-        .listAttachedWidgets('KSampler')
-        .map(({ definition }) => definition.id)
-    ).toEqual(['/extensions/anchors/main.js'])
+    const attached = runtime.registries
+      .listAttachedWidgets('KSampler')
+      .map(({ definition }) => definition.id)
+    expect(attached).toEqual(
+      expect.arrayContaining([
+        '/extensions/anchors/main.js',
+        '/extensions/anchors/broken.js'
+      ])
+    )
+    expect(attached).toHaveLength(2)
     expect(reportError).toHaveBeenCalledOnce()
     expect(vi.mocked(reportError).mock.calls[0][1].context).toMatchObject({
       failures: [{ ext: '/extensions/anchors/broken.js' }]

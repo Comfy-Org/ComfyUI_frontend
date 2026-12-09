@@ -33,16 +33,25 @@ describe('registerPack', () => {
     { order: 'a first', modules: ['a.js', 'deep/b.mjs'] },
     { order: 'b first', modules: ['deep/b.mjs', 'a.js'] }
   ])(
-    'gives two modules of one folder the same live context, $order',
+    'gives two modules of one folder the same live context, and keeps what each registers, $order',
     ({ modules }) => {
-      const { comfy } = setup([ANCHORS])
+      const { comfy, runtime } = setup([ANCHORS])
 
-      const [first, second] = modules.map((path) =>
-        comfy.registerPack({ url: `${BASE}ComfyUI_Anchors/${path}` })
-      )
+      const [first, second] = modules.map((path) => {
+        const ctx = comfy.registerPack({
+          url: `${BASE}ComfyUI_Anchors/${path}`
+        })
+        attach(ctx, path)
+        return ctx
+      })
 
       expect(second).toBe(first)
       expect(first.signal.aborted).toBe(false)
+      expect(
+        runtime.registries
+          .listAttachedWidgets('KSampler')
+          .map(({ definition }) => definition.id)
+      ).toEqual(modules)
     }
   )
 
