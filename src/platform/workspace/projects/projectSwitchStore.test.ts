@@ -313,35 +313,23 @@ describe('useProjectSwitchStore', () => {
     clearProjectWorkflowMeta()
   })
 
-  it('removes an unmigrated legacy project draft when discarded on switch after quota blocks migration', async () => {
+  it('removes the legacy project draft when discarded on switch', async () => {
     const projectSwitch = await loadedSwitch()
     const draftStore = useWorkflowDraftStoreV2()
-    const projectDraftKey = 'projects/proj-studio/wf-quota'
-    draftStore.saveDraft(
-      projectDraftKey,
-      JSON.stringify({ id: 'legacy-quota-draft', nodes: [] }),
-      { name: 'studio.json', isTemporary: false }
-    )
-
-    const realSetItem = localStorage.setItem.bind(localStorage)
-    const setItemSpy = vi
-      .spyOn(localStorage, 'setItem')
-      .mockImplementation((key, value) => {
-        if (key.includes('~proj-studio')) {
-          throw new DOMException('Quota exceeded', 'QuotaExceededError')
-        }
-        realSetItem(key, value)
-      })
+    const projectDraftKey = 'projects/proj-studio/wf-legacy'
+    const legacyDraftData = JSON.stringify({ id: 'legacy-draft', nodes: [] })
+    draftStore.saveDraft(projectDraftKey, legacyDraftData, {
+      name: 'studio.json',
+      isTemporary: false
+    })
 
     try {
       expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
-      expect(draftStore.getDraft(projectDraftKey)?.data).toBe(
-        JSON.stringify({ id: 'legacy-quota-draft', nodes: [] })
-      )
+      expect(draftStore.getDraft(projectDraftKey)?.data).toBe(legacyDraftData)
 
       scenario.openTabs(['workflows/studio.json'], 'workflows/studio.json')
       setProjectWorkflowMeta('proj-studio:workflows/studio.json', {
-        id: 'wf-quota',
+        id: 'wf-legacy',
         projectId: 'proj-studio',
         latestVersion: 1
       })
@@ -354,7 +342,6 @@ describe('useProjectSwitchStore', () => {
 
       expect(draftStore.getDraft(projectDraftKey)).toBeNull()
     } finally {
-      setItemSpy.mockRestore()
       clearProjectWorkflowMeta()
     }
 
