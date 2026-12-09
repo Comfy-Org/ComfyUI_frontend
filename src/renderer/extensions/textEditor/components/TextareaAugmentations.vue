@@ -71,10 +71,13 @@ const edit = useTextareaEdit(element, () => enabled)
 const { t } = useI18n()
 const toast = useToast()
 
-function requireText(result: unknown): string {
-  if (typeof result !== 'string')
-    throw new TypeError('Widget augmentation must return a string')
-  return result
+function requireText(result: unknown) {
+  return typeof result === 'string'
+    ? { ok: true as const, value: result }
+    : {
+        ok: false as const,
+        cause: new TypeError('Widget augmentation must return a string')
+      }
 }
 
 const hints = computed(() =>
@@ -122,12 +125,13 @@ function suggest(query: string): string[] {
     return (
       evaluate(item, () => {
         const result: unknown = augmentation.suggest(query)
-        if (
-          !Array.isArray(result) ||
-          !result.every((entry) => typeof entry === 'string')
-        )
-          throw new TypeError('Widget completion must return string[]')
-        return result.slice(0, 8)
+        return Array.isArray(result) &&
+          result.every((entry) => typeof entry === 'string')
+          ? { ok: true as const, value: result.slice(0, 8) }
+          : {
+              ok: false as const,
+              cause: new TypeError('Widget completion must return string[]')
+            }
       }) ?? []
     )
   })

@@ -17,10 +17,6 @@ import {
   mockWorkflowPersistence
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import {
-  DYNAMIC_COMBO_CLASS,
-  dynamicComboNodeDef
-} from '@e2e/fixtures/data/agent/dynamicComboNode'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { pinCanvasTransform } from '@e2e/fixtures/utils/pinCanvasTransform'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -81,12 +77,39 @@ async function emptyCanvasPointBelow(
   return point
 }
 
-const ADDED_CLASS = DYNAMIC_COMBO_CLASS
+const ADDED_CLASS = 'UncataloguedDynamicGroup'
 const SEED_CLASS = 'KSampler'
 const SEED_NODE_ID = '1'
 
 const nodeDefs: Record<string, ComfyNodeDef> = {
-  [ADDED_CLASS]: dynamicComboNodeDef,
+  [ADDED_CLASS]: {
+    name: ADDED_CLASS,
+    display_name: 'Uncatalogued Dynamic Group',
+    description: '',
+    category: 'testing',
+    python_module: 'browser_tests.agent_crdt_rejected_node_add',
+    output_node: false,
+    input: {
+      required: {
+        rows: [
+          'COMFY_DYNAMICGROUP_V3',
+          {
+            min: 1,
+            max: 2,
+            group_name: 'Row',
+            template: {
+              required: {
+                value: ['STRING', { default: 'uncatalogued' }]
+              }
+            }
+          }
+        ]
+      }
+    },
+    output: ['STRING'],
+    output_is_list: [false],
+    output_name: ['STRING']
+  },
   [SEED_CLASS]: {
     name: SEED_CLASS,
     display_name: 'KSampler',

@@ -29,9 +29,10 @@ import {
 
 import type { OperationNotice } from '@/checkout/operationChannel'
 
+import type { ServedPromotion } from '@/config/checkoutUi'
 import {
   awaitPlanChangeCardChoice,
-  awaitPromoAutoApply
+  awaitServedPromotion
 } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { handoffTab } from '@/handoff/handoffTab'
@@ -99,7 +100,7 @@ vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 beforeEach(() => {
   vi.mocked(awaitPlanChangeCardChoice).mockResolvedValue(false)
-  vi.mocked(awaitPromoAutoApply).mockResolvedValue(false)
+  vi.mocked(awaitServedPromotion).mockResolvedValue(null)
 })
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
@@ -3065,13 +3066,13 @@ describe('FullPageCheckoutView promo codes', () => {
     expect(await screen.findByText('−$5.60')).toBeInTheDocument()
   })
 
-  describe('with billing_web_promo_auto_apply on', () => {
+  describe('with an auto-applying promotion served', () => {
     const CAMPAIGN_QUOTE = previewOf({
       quote_id: 'q_campaign',
       amount_due_cents: 2240,
-      promotion_code: 'BLACKFRIDAY26',
+      promotion_code: 'SPRING27',
       discounts: [
-        { kind: 'promotion', code: 'BLACKFRIDAY26', amount_off_cents: 560 }
+        { kind: 'promotion', code: 'SPRING27', amount_off_cents: 560 }
       ]
     })
 
@@ -3079,7 +3080,7 @@ describe('FullPageCheckoutView promo codes', () => {
       fake.previewSubscribe.mockImplementation(async ({ promotionCode }) => {
         if (promotionCode === undefined)
           return { status: 'ok', value: previewOf({ quote_id: 'q_1' }) }
-        if (promotionCode.toUpperCase() === 'BLACKFRIDAY26')
+        if (promotionCode.toUpperCase() === 'SPRING27')
           return { status: 'ok', value: CAMPAIGN_QUOTE }
         return promotionCode.toUpperCase() === 'LAUNCH20'
           ? { status: 'ok', value: LAUNCH20_QUOTE }
@@ -3087,10 +3088,13 @@ describe('FullPageCheckoutView promo codes', () => {
       })
     }
 
-    const CAMPAIGN_PATH = `${CHECKOUT_PATH}&promo=BLACKFRIDAY26`
+    const CAMPAIGN_PATH = `${CHECKOUT_PATH}&promo=SPRING27`
 
     beforeEach(() => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(true)
+      vi.mocked(awaitServedPromotion).mockResolvedValue({
+        promotionCode: 'SPRING27',
+        autoApply: true
+      })
     })
 
     it('prices the campaign code from the URL without an Apply click, and Pay binds it', async () => {
@@ -3100,7 +3104,7 @@ describe('FullPageCheckoutView promo codes', () => {
       expect(await screen.findByText('−$5.60')).toBeInTheDocument()
       expect(screen.getAllByText('$22.40')).toHaveLength(2)
       expect(
-        screen.getByRole('button', { name: 'Remove BLACKFRIDAY26' })
+        screen.getByRole('button', { name: 'Remove SPRING27' })
       ).toBeEnabled()
 
       reportPhase({ phase: 'payment_element_ready', element: 'payment' })
@@ -3109,7 +3113,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await waitFor(() =>
         expect(fake.subscribe).toHaveBeenCalledWith(
           expect.objectContaining({
-            promotion_code: 'BLACKFRIDAY26',
+            promotion_code: 'SPRING27',
             quote_id: 'q_campaign'
           })
         )
@@ -3135,7 +3139,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await renderCheckout({}, quotesWithCampaign, CAMPAIGN_PATH)
       await screen.findByText('−$5.60')
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove BLACKFRIDAY26' })
+        screen.getByRole('button', { name: 'Remove SPRING27' })
       )
       await screen.findByRole('button', { name: 'Add promo code' })
       cleanup()
@@ -3170,7 +3174,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await renderCheckout({}, quotesWithCampaign, CAMPAIGN_PATH)
       await screen.findByText('−$5.60')
       await userEvent.click(
-        screen.getByRole('button', { name: 'Remove BLACKFRIDAY26' })
+        screen.getByRole('button', { name: 'Remove SPRING27' })
       )
       await screen.findByRole('button', { name: 'Add promo code' })
       cleanup()
@@ -3215,16 +3219,16 @@ describe('FullPageCheckoutView promo codes', () => {
       )
       expect(
         JSON.stringify(vi.mocked(datadogRum.addError).mock.calls)
-      ).not.toMatch(/blackfriday26/i)
+      ).not.toMatch(/spring27/i)
     })
 
-    it('does not report a failed manual Apply as the automatic one when the flag answers late', async () => {
+    it('does not report a failed manual Apply as the automatic one when the promotion answers late', async () => {
       vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
         clientToken: 'pub',
         applicationId: 'app'
       })
-      let answerFlag: (on: boolean) => void = () => {}
-      vi.mocked(awaitPromoAutoApply).mockReturnValue(
+      let answerFlag: (promotion: ServedPromotion | null) => void = () => {}
+      vi.mocked(awaitServedPromotion).mockReturnValue(
         new Promise((resolve) => {
           answerFlag = resolve
         })
@@ -3243,7 +3247,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
       await screen.findByRole('alert')
 
-      answerFlag(true)
+      answerFlag({ promotionCode: 'SPRING27', autoApply: true })
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
       await waitFor(() =>
         expect(fake.previewSubscribe).toHaveBeenCalledTimes(3)
@@ -3268,7 +3272,7 @@ describe('FullPageCheckoutView promo codes', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         "This code isn't valid."
       )
-      expect(promoField()).toHaveValue('BLACKFRIDAY26')
+      expect(promoField()).toHaveValue('SPRING27')
       expect(screen.getAllByText('$28.00')).toHaveLength(2)
       expect(datadogRum.addError).not.toHaveBeenCalled()
     })

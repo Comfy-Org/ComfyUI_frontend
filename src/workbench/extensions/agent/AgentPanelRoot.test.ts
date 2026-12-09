@@ -18,7 +18,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
   afterEach,
@@ -38,20 +38,19 @@ import {
   h,
   nextTick,
   reactive,
-  ref,
-  watch
+  ref
 } from 'vue'
 import type { Ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { z } from 'zod'
 
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/composables/auth/useAuthDialogs'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
 
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { i18n } from '@/i18n'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
@@ -71,6 +70,10 @@ import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
+  emitGraphIntent,
+  withGraphIntentSource
+} from '@/lib/litegraph/src/graphIntents'
+import {
   toOwningGraphId,
   toRootGraphId
 } from '@comfyorg/graph-model/graphScopeId'
@@ -86,11 +89,11 @@ import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -255,7 +258,7 @@ vi.mock<unknown>(import('@/utils/litegraphUtil'), async () => {
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const clipboard = vi.hoisted(() => ({ copy: vi.fn() }))
 
@@ -298,8 +301,11 @@ const paywallBilling = vi.hoisted(() => ({
   status: 'paid' as BillingStatus | null,
   isActive: true,
   subscriptionState: 'active' as SubscriptionState | null,
-  fetchStatus: vi.fn<() => Promise<void>>()
+  fetchStatus: vi.fn<() => Promise<void>>(),
+  fetchStatusFresh: vi.fn<() => Promise<boolean>>(),
+  fetchBalance: vi.fn<() => Promise<void>>()
 }))
+const paywallAgentScopedBalanceCents = ref<number | undefined>()
 const paywallHasFunds = ref<boolean | null>(false)
 const paywallAgentHasFunds = ref<boolean | undefined>()
 const paywallAgentScopedHasFunds = ref<boolean | undefined>()
@@ -321,6 +327,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
 import type { ComposerReference } from './types/composerPrompt'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
+import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS
@@ -339,8 +346,13 @@ import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTab
 import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import { destroyAgentPageSession } from './agentPageSession'
+import { withAgentAuth } from './services/agent/agentAuth'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import type { AgentIdentityState } from './services/agent/agentIdentity'
+import {
+  rememberPreviousCredentialForHandoff,
+  takePendingPreviousCredential
+} from './services/agent/agentOwnerHandoff'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import {
   hasUnsyncedHumanOps,
@@ -449,7 +461,14 @@ beforeEach(() => {
       canAccessSubscriptionFeatures: computed(() => paywallBilling.isActive),
       isInitialized: computed(() => true),
       subscriptionState: computed(() => paywallBilling.subscriptionState),
-      fetchStatus: paywallBilling.fetchStatus
+      balance: computed(() =>
+        fromPartial({
+          agentScopedBalanceCents: paywallAgentScopedBalanceCents.value
+        })
+      ),
+      fetchStatus: paywallBilling.fetchStatus,
+      fetchStatusFresh: paywallBilling.fetchStatusFresh,
+      fetchBalance: paywallBilling.fetchBalance
     })
   )
   vi.mocked(useBillingCapabilities).mockReturnValue(
@@ -570,6 +589,9 @@ beforeEach(() => {
   paywallBilling.subscriptionState = 'active'
   paywallBilling.isActive = true
   paywallBilling.fetchStatus.mockReset().mockResolvedValue(undefined)
+  paywallBilling.fetchStatusFresh.mockReset().mockResolvedValue(true)
+  paywallBilling.fetchBalance.mockReset().mockResolvedValue(undefined)
+  paywallAgentScopedBalanceCents.value = undefined
   paywallHasFunds.value = false
   paywallAgentHasFunds.value = undefined
   paywallAgentScopedHasFunds.value = undefined
@@ -734,6 +756,16 @@ async function sendFromComposer(text: string): Promise<void> {
 async function renderAndSend(text: string): Promise<void> {
   renderWithSelectedTarget()
   await sendFromComposer(text)
+}
+
+async function renderAndRefuseAmbiguousTarget(text: string): Promise<void> {
+  renderWithSelectedTarget()
+  const textbox = screen.getByRole('textbox')
+  await userEvent.click(textbox)
+  await userEvent.keyboard('{ArrowRight}')
+  await userEvent.paste(text)
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
 }
 
 async function activateTabAsUser(tab: ComfyWorkflow): Promise<void> {
@@ -1083,6 +1115,47 @@ describe('AgentPanelRoot onboarding', () => {
       await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
     ).toBeInTheDocument()
     expect(useTelemetry()!.trackAgentOnboardingShown).toHaveBeenCalledTimes(1)
+  })
+
+  it('P7-03: tour steps through intro, per-tab workflow, and chat history cards alongside the composer and history button', async () => {
+    localStorage.setItem(SCOPED_KEY, 'true')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.takeTour') })
+    )
+
+    const intro = await screen.findByRole('dialog', {
+      name: i18n.global.t('agent.coachTitle')
+    })
+    await userEvent.click(
+      within(intro).getByRole('button', { name: i18n.global.t('g.next') })
+    )
+
+    const workflowStep = await screen.findByRole('dialog', {
+      name: i18n.global.t('agent.coachWorkflowTitle')
+    })
+    expect(workflowStep).toHaveTextContent(
+      i18n.global.t('agent.coachWorkflowBody')
+    )
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+    await userEvent.click(
+      within(workflowStep).getByRole('button', {
+        name: i18n.global.t('g.next')
+      })
+    )
+
+    const historyStep = await screen.findByRole('dialog', {
+      name: i18n.global.t('agent.coachHistoryTitle')
+    })
+    expect(historyStep).toHaveTextContent(
+      i18n.global.t('agent.coachHistoryBody')
+    )
+    expect(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    ).toBeInTheDocument()
   })
 
   it('holds a replay requested while App Mode has the coach deferred', async () => {
@@ -1686,6 +1759,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
         billingStatus: computed(() => 'paid'),
         isInitialized: computed(() => true),
         subscriptionState: computed(() => 'active' as const),
+        balance: computed(() => null),
         fetchStatus: vi.fn().mockResolvedValue(undefined)
       })
     )
@@ -2249,6 +2323,203 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
  * type again - got no upgrade path. These cases pin the surface that reads the
  * funds signal directly instead of waiting for a refusal to carry it.
  */
+describe('AgentPanelRoot low free allowance notice', () => {
+  const NOTICE = 'agent-low-allowance-notice'
+
+  function holdFreeAllowance(remainingCents: number | undefined): void {
+    paywallHasFunds.value = false
+    paywallAgentHasFunds.value = true
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallAgentScopedBalanceCents.value = remainingCents
+  }
+
+  it('warns when less than one typical turn of free allowance is left', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByTestId(NOTICE)).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNotice')
+    )
+  })
+
+  it('replaces the first-chat offer while the warning shows', async () => {
+    vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
+      fromPartial({ variant: ref('near-composer') })
+    )
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(
+      screen.queryByRole('note', { name: 'Free use notice' })
+    ).not.toBeInTheDocument()
+  })
+
+  it.for([
+    { label: 'plenty of allowance is left', cents: 60, sharedFunds: false },
+    {
+      label: 'the amount is not reported',
+      cents: undefined,
+      sharedFunds: false
+    },
+    { label: 'shared credits back the Agent', cents: 12, sharedFunds: true }
+  ])('stays hidden when $label', async ({ cents, sharedFunds }) => {
+    holdFreeAllowance(cents)
+    paywallHasFunds.value = sharedFunds
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('opens the credits flow from Add credits', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.addCredits')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('credits', {
+      source: 'agent_paywall'
+    })
+    expect(telemetry.trackAgentPaywallCtaClicked).toHaveBeenCalledWith({
+      cta: 'add_credits',
+      surface: 'low_allowance'
+    })
+  })
+
+  it('offers no top-up to a member who cannot pay', async () => {
+    paywallWorkspace.role = 'member'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    const notice = await screen.findByTestId(NOTICE)
+    expect(notice).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNoticeMember')
+    )
+    expect(
+      within(notice).queryByRole('button', { name: 'Add credits' })
+    ).toBeNull()
+  })
+
+  it('offers Subscribe to an owner who needs a plan', async () => {
+    paywallWorkspace.role = 'owner'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.subscribe')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('subscription', {
+      source: 'agent_paywall'
+    })
+  })
+
+  it('warns again after a replenished allowance runs low', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    paywallAgentScopedBalanceCents.value = 60
+    await nextTick()
+    paywallAgentScopedBalanceCents.value = 12
+
+    await screen.findByTestId(NOTICE)
+    expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
+  })
+
+  it('hides after Dismiss', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('does not return after the panel remounts once dismissed', async () => {
+    holdFreeAllowance(12)
+    const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    panel.unmount()
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('keeps both workspaces dismissed after a round trip', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    async function dismissNotice() {
+      const notice = await screen.findByTestId(NOTICE)
+      await userEvent.click(
+        within(notice).getByRole('button', { name: 'Dismiss' })
+      )
+    }
+
+    holdFreeAllowance(12)
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('reports one impression per workspace across remounts', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    holdFreeAllowance(12)
+
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(telemetry.trackAgentPaywallShown.mock.calls).toEqual([
+      [{ reason: 'no_funds', surface: 'low_allowance' }],
+      [{ reason: 'no_funds', surface: 'low_allowance' }]
+    ])
+  })
+})
+
 describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   const STANDING = 'agent-credits-exhausted-paywall'
 
@@ -2859,7 +3130,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     conversation.startTurn(turnId)
     await nextTick()
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2868,7 +3139,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
 
     await waitFor(() =>
-      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatusFresh).toHaveBeenCalledOnce()
     )
   })
 
@@ -2881,7 +3152,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const turnId = toTurnId('unknown-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2890,20 +3161,26 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
     await nextTick()
 
-    expect(paywallBilling.fetchStatus).not.toHaveBeenCalled()
+    expect(paywallBilling.fetchStatusFresh).not.toHaveBeenCalled()
   })
 
-  it('reports a rejected post-turn billing refresh', async () => {
+  it('reports a rejected post-turn status read and refreshes the balance', async () => {
     const refreshError = new Error('status unavailable')
     paywallHasFunds.value = true
-    paywallBilling.fetchStatus.mockRejectedValueOnce(refreshError)
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallBilling.fetchStatusFresh.mockImplementationOnce(async () => {
+      paywallAgentScopedHasFundsAuthoritative.value = false
+      throw refreshError
+    })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     activateThread()
     const conversation = useAgentConversationStore()
     const turnId = toTurnId('failed-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    await nextTick()
+    paywallBilling.fetchBalance.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -2917,6 +3194,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
         errorType: 'error_refreshing_agent_billing_status'
       })
     )
+    expect(paywallBilling.fetchBalance).toHaveBeenCalledWith({ fresh: true })
   })
 })
 
@@ -3560,7 +3838,11 @@ describe('AgentPanelRoot attach flow', () => {
       client_message_id: 'client-message-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
 
     expect(screen.getByAltText('cat.png')).toBeInTheDocument()
@@ -5513,7 +5795,8 @@ describe('AgentPanelRoot attach flow', () => {
         project_context: 'agent_composer',
         upload_failure_cause: 'http_500',
         file_type: 'image/png',
-        file_size_bytes: 1
+        file_size_bytes: 1,
+        upload_error_detail: 'disk full'
       }
     })
     const serializedReport = JSON.stringify(vi.mocked(reportError).mock.calls)
@@ -5744,6 +6027,48 @@ describe('AgentPanelRoot canvas draft on send', () => {
       draft: { content: activeState }
     })
     expect(prepareForSave).toHaveBeenCalledOnce()
+  })
+
+  it('sends the tab workflow id from the listing still being walked at send time (PM-2743)', async () => {
+    const messageBodies: unknown[] = []
+    let answerListing!: () => void
+    const firstListing = new Promise<Response>((resolve) => {
+      answerListing = () =>
+        resolve(
+          json(200, {
+            data: [{ id: 'wf-portrait', name: 'portrait' }],
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          })
+        )
+    })
+    let listings = 0
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (threadListRoute.test(url)) return json(200, agentThreadList())
+        if (/\/api\/workflows\?/.test(url))
+          return ++listings === 1
+            ? firstListing
+            : new Promise<Response>(() => {})
+        if (init?.method !== 'POST') return json(200, {})
+        messageBodies.push(JSON.parse(String(init.body)))
+        return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+      }
+    )
+    workflowStore.activeWorkflow = addTab('workflows/portrait.json')
+
+    renderWithSelectedTarget()
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('hello')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    answerListing()
+
+    // Outlasts the 3 s pre-send wait, so a restarted walk shows up as no id.
+    await vi.waitFor(() => expect(messageBodies).toHaveLength(1), {
+      timeout: 4000
+    })
+    expect(messageBodies[0]).toMatchObject({ workflow_id: 'wf-portrait' })
   })
 
   it('does not send or clear the prompt when there is no selected target', async () => {
@@ -7310,7 +7635,7 @@ describe('AgentPanelRoot history', () => {
         ],
         { 'th-first': { workflowId: 'wf-first' } }
       )
-      renderWithSelectedTarget()
+      const rendered = renderWithSelectedTarget()
       await userEvent.click(
         screen.getByRole('button', {
           name: i18n.global.t('agent.showChatHistory')
@@ -7321,7 +7646,7 @@ describe('AgentPanelRoot history', () => {
         expect(userPrompts()).toEqual(['Prompt in th-first'])
       )
       await settleFollow()
-      return { first, second, loadedThreads }
+      return { first, second, loadedThreads, rendered }
     }
 
     it.for([
@@ -7451,6 +7776,59 @@ describe('AgentPanelRoot history', () => {
       expect(userPrompts()).toEqual([])
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(unlisted.path)
       expect(screen.queryByText(mismatchNotice())).toBeNull()
+    })
+
+    function respondWithOffsetPagedWorkflows(
+      laterPage: { id: string; name: string }[]
+    ) {
+      const first = { id: 'wf-first', name: 'first' }
+      const page = (data: typeof laterPage, hasMore: boolean) =>
+        json(200, {
+          data,
+          pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
+        })
+      respondToFetch(/\/api\/workflows\?limit=100$/, () => page([first], true))
+      // The next offset page starts by re-reading the previous page's last row.
+      respondToFetch(/\/api\/workflows\?limit=100&offset=0$/, () =>
+        page([first, ...laterPage], false)
+      )
+    }
+
+    it('shows starter prompts for a tab that no offset-paged workflow listing contains', async () => {
+      await openFirstChatWithHistory([])
+      const unlisted = addTab('workflows/fourth.json')
+      respondWithOffsetPagedWorkflows([{ id: 'wf-other', name: 'other' }])
+
+      await activateTabAsUser(unlisted)
+
+      expect(await screen.findByTestId('suggested-prompts')).toBeVisible()
+      expect(
+        screen.queryByText(
+          i18n.global.t('agent.followedChatOpenFailed', {
+            workflowName: 'fourth'
+          })
+        )
+      ).toBeNull()
+    })
+
+    it('opens the chat of a tab listed beyond the first offset page', async () => {
+      const { loadedThreads } = await openFirstChatWithHistory([
+        agentThread({
+          id: 'th-fourth',
+          title: 'Fourth chat',
+          last_message_at: '2026-09-22T10:00:00Z',
+          workflow_id: 'wf-fourth'
+        })
+      ])
+      const later = addTab('workflows/fourth.json')
+      respondWithOffsetPagedWorkflows([{ id: 'wf-fourth', name: 'fourth' }])
+
+      await activateTabAsUser(later)
+
+      await vi.waitFor(() =>
+        expect(useAgentConversationStore().threadId).toBe('th-fourth')
+      )
+      expect(loadedThreads).toEqual(['th-first', 'th-fourth'])
     })
 
     it.for([
@@ -8848,6 +9226,1011 @@ describe('AgentPanelRoot history', () => {
         await vi.waitFor(() => expect(attempt).toBe(2))
         await vi.waitFor(() =>
           expect(useAgentConversationStore().threadId).toBe('th-renamed-retry')
+        )
+      })
+
+      it('continues the chat on a renamed saved tab when the backend assigns a new workflow id', async () => {
+        const tab = addTab('workflows/alpha.json', {
+          instanceId: 'tab-rename-id-change'
+        })
+        workflowStore.activeWorkflow = tab
+        let cloudWorkflows = [{ id: 'wf-alpha', name: 'alpha' }]
+        const postedBodies: Record<string, unknown>[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            const body = JSON.parse(String(init.body)) as Record<
+              string,
+              unknown
+            >
+            postedBodies.push(body)
+            return json(202, {
+              thread_id: 'th-rename-id',
+              message_id: `msg-${postedBodies.length}`,
+              workflow_id: body.workflow_id ?? 'wf-alpha'
+            })
+          }
+          if (threadListRoute.test(url)) return json(200, agentThreadList([]))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('first turn before rename')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-rename-id',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-alpha')).toBe(
+          'workflows/alpha.json'
+        )
+
+        await workflowStore.renameWorkflow(tab, 'workflows/beta.json')
+        await nextTick()
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-alpha')).toBe(
+          'workflows/beta.json'
+        )
+        cloudWorkflows = [{ id: 'wf-beta', name: 'beta' }]
+
+        await sendFromComposer('second turn after rename')
+
+        expect(postedBodies).toHaveLength(2)
+        expect(postedBodies[1]).toMatchObject({ workflow_id: 'wf-beta' })
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-beta')).toBe(
+          'workflows/beta.json'
+        )
+        expect(
+          useAgentWorkflowTabBindingStore().workflowIdFor('workflows/beta.json')
+        ).toBe('wf-beta')
+        expect(screen.queryByTestId('pending-send-error')).toBeNull()
+      })
+
+      it('continues the chat after Save As promotes a chatted unsaved tab to a new saved workflow id', async () => {
+        const draft = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-save-as-draft',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = draft
+        let cloudWorkflows: Array<{ id: string; name: string }> = []
+        const postedBodies: Record<string, unknown>[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            const body = JSON.parse(String(init.body)) as Record<
+              string,
+              unknown
+            >
+            postedBodies.push(body)
+            return json(202, {
+              thread_id: 'th-save-as',
+              message_id: `msg-${postedBodies.length}`,
+              workflow_id: body.workflow_id ?? 'wf-minted-draft'
+            })
+          }
+          if (threadListRoute.test(url)) return json(200, agentThreadList([]))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('draft turn 1')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-save-as',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+
+        await useWorkflowService().saveWorkflowAs(draft, {
+          filename: 'My Flow'
+        })
+        await nextTick()
+        cloudWorkflows = [{ id: 'wf-saved-my-flow', name: 'My Flow' }]
+
+        await sendFromComposer('turn 2 after Save As')
+
+        expect(postedBodies).toHaveLength(2)
+        expect(postedBodies[1]).toMatchObject({
+          workflow_id: 'wf-saved-my-flow'
+        })
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-saved-my-flow')
+        ).toBe('workflows/My Flow.json')
+        expect(screen.queryByTestId('pending-send-error')).toBeNull()
+      })
+
+      it('keeps the chat attached when switching away and back after Save As before sending another turn', async () => {
+        const draft = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-save-as-switch',
+          isTemporary: true
+        })
+        const other = addTab('workflows/second.json', {
+          instanceId: 'tab-second-switch'
+        })
+        workflowStore.activeWorkflow = draft
+        let cloudWorkflows: Array<{ id: string; name: string }> = []
+        const threads: AgentThreadSummary[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            threads.push(
+              agentThread({
+                id: 'th-save-as-switch',
+                title: 'draft turn',
+                last_message_at: '2026-09-22T10:00:00Z',
+                workflow_id: 'wf-minted-switch'
+              })
+            )
+            return json(202, {
+              thread_id: 'th-save-as-switch',
+              message_id: 'msg-1',
+              workflow_id: 'wf-minted-switch'
+            })
+          }
+          if (url.includes('/api/agent/threads/th-save-as-switch/messages'))
+            return json(200, [
+              {
+                id: 'msg-1',
+                role: 'user',
+                content: 'draft turn',
+                created_at: '2026-09-22T10:00:00Z',
+                workflow_id: 'wf-minted-switch'
+              }
+            ])
+          if (threadListRoute.test(url))
+            return json(200, agentThreadList(threads))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('draft turn')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-save-as-switch',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+
+        await useWorkflowService().saveWorkflowAs(draft, {
+          filename: 'My Saved Flow'
+        })
+        await nextTick()
+        cloudWorkflows = [
+          { id: 'wf-second', name: 'second' },
+          { id: 'wf-saved-flow', name: 'My Saved Flow' }
+        ]
+
+        await activateTabAsUser(other)
+        await settleFollow()
+        expect(useAgentConversationStore().threadId).toBeNull()
+
+        await activateTabAsUser(draft)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-save-as-switch')
+        )
+        expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
+          'workflows/My Saved Flow.json'
+        )
+      })
+
+      it('binds the live renamed path when a tab is renamed while its first send POST is in flight', async () => {
+        const tab = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-inflight-rename',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = tab
+        let resolvePost!: (response: Response) => void
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: [],
+              pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            return new Promise<Response>((resolve) => {
+              resolvePost = resolve
+            })
+          }
+          if (threadListRoute.test(url)) return json(200, agentThreadList([]))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('hello while renaming')
+        await vi.waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+        await workflowStore.renameWorkflow(
+          tab,
+          'workflows/Renamed In Flight.json'
+        )
+        await nextTick()
+
+        resolvePost(
+          json(202, {
+            thread_id: 'th-inflight-rename',
+            message_id: 'msg-inflight-1',
+            workflow_id: 'wf-inflight-minted'
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-inflight-rename'
+          )
+        )
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-inflight-minted')
+        ).toBe('workflows/Renamed In Flight.json')
+        expect(
+          useAgentWorkflowTabBindingStore().workflowIdFor(
+            'workflows/Renamed In Flight.json'
+          )
+        ).toBe('wf-inflight-minted')
+        expect(
+          useAgentWorkflowTabBindingStore().workflowIdFor(
+            'workflows/Unsaved Workflow.json'
+          )
+        ).toBeUndefined()
+      })
+
+      it('attributes background workflow adoption to the accepted thread rather than the foreground tab chat', async () => {
+        const tabA = addTab('workflows/tab-a.json', { instanceId: 'tab-a-bg' })
+        const tabB = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-b-bg',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = tabA
+        let cloudWorkflows: Array<{ id: string; name: string }> = [
+          { id: 'wf-tab-a', name: 'tab-a' }
+        ]
+        const threads: AgentThreadSummary[] = [
+          agentThread({
+            id: 'th-a',
+            title: 'Tab A chat',
+            last_message_at: '2026-12-03T19:30:00Z',
+            workflow_id: 'wf-tab-a'
+          })
+        ]
+        let resolveNewChatPost!: (response: Response) => void
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows?'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/api/agent/threads/th-a/messages'))
+            return transcriptFor('th-a', 'wf-tab-a')
+          if (url.includes('/api/agent/threads/th-b/messages'))
+            return transcriptFor('th-b', 'wf-tab-b')
+          if (url.includes('/messages') && init?.method === 'POST') {
+            return new Promise<Response>((resolve) => {
+              resolveNewChatPost = resolve
+            })
+          }
+          if (threadListRoute.test(url))
+            return json(200, agentThreadList(threads))
+          return json(200, { data: [], pagination: { has_more: false } })
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await openFromHistory('Tab A chat')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-a')
+        )
+
+        await activateTabAsUser(tabB)
+        await settleFollow()
+        await useWorkflowService().saveWorkflowAs(tabB, { filename: 'tab-b' })
+        await nextTick()
+        cloudWorkflows = [
+          { id: 'wf-tab-a', name: 'tab-a' },
+          { id: 'wf-tab-b', name: 'tab-b' }
+        ]
+
+        await sendFromComposer('build on saved tab B')
+        await vi.waitFor(() =>
+          expect(resolveNewChatPost).toBeTypeOf('function')
+        )
+
+        await activateTabAsUser(tabA)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-a')
+        )
+        const boundSpy = vi.mocked(useTelemetry()!.trackAgentWorkflowBound)
+        boundSpy.mockClear()
+
+        threads.push(
+          agentThread({
+            id: 'th-b',
+            title: 'build on saved tab B',
+            last_message_at: '2026-12-03T19:33:59Z',
+            workflow_id: 'wf-tab-b'
+          })
+        )
+        resolveNewChatPost(
+          json(202, {
+            thread_id: 'th-b',
+            message_id: 'msg-b-1',
+            workflow_id: 'wf-tab-b'
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useAgentOpenChatsStore().recall('wf-tab-b')).toBe('th-b')
+        )
+        expect(boundSpy).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            thread_id: 'th-a',
+            workflow_id: 'wf-tab-b'
+          })
+        )
+        expect(boundSpy).toHaveBeenCalledWith({
+          thread_id: 'th-b',
+          workflow_id: 'wf-tab-b',
+          prev_workflow_id: null,
+          bind_source: 'active_tab'
+        })
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-tab-a')).toBe(
+          'workflows/tab-a.json'
+        )
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-tab-b')).toBe(
+          'workflows/tab-b.json'
+        )
+
+        await activateTabAsUser(tabB)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-b')
+        )
+      })
+
+      it('refuses a poisoned remembered chat whose loaded workflow differs from the active saved tab', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-pos'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-pos'
+        })
+        const third = addTab('workflows/third.json', {
+          instanceId: 'tab-c-pos'
+        })
+        workflowStore.activeWorkflow = first
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First tab chat',
+              last_message_at: '2026-12-03T19:30:00Z',
+              workflow_id: 'wf-first'
+            })
+          ],
+          { 'th-first': { workflowId: 'wf-first' } },
+          {
+            post: () =>
+              Promise.resolve(
+                json(202, {
+                  thread_id: 'th-second-new',
+                  message_id: 'msg-second-new',
+                  workflow_id: 'wf-second'
+                })
+              )
+          }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await openFromHistory('First tab chat')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-first')
+        )
+
+        await activateTabAsUser(third)
+        await settleFollow()
+        useAgentOpenChatsStore().remember('wf-second', 'th-first')
+
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-first')).toBe(
+          'workflows/first.json'
+        )
+
+        await sendFromComposer('fresh prompt on second tab')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-second-new')
+        )
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBe(
+          'th-second-new'
+        )
+      })
+
+      it('rejects a poisoned remembered chat after loading its transcript when no workflow id was known beforehand', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-tr'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-tr'
+        })
+        workflowStore.activeWorkflow = first
+        const { loadedThreads } = stubWorkflowBoundHistory([], {
+          'th-unlisted': { workflowId: 'wf-first' }
+        })
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        useAgentOpenChatsStore().remember('wf-second', 'th-unlisted')
+
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(loadedThreads).toContain('th-unlisted')
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-first')
+        ).not.toBe('workflows/second.json')
+      })
+
+      it('does not confirm the current thread against its transport boundWorkflowId when History omits workflow_id', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-rebind'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-rebind'
+        })
+        workflowStore.activeWorkflow = first
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First tab chat',
+              last_message_at: '2026-12-03T19:30:00Z'
+            })
+          ],
+          { 'th-first': { workflowId: 'wf-first' } },
+          {
+            post: () =>
+              Promise.resolve(
+                json(202, {
+                  thread_id: 'th-first',
+                  message_id: 'msg-first',
+                  workflow_id: 'wf-first'
+                })
+              )
+          }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await sendFromComposer('start on first tab')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-first')
+        )
+
+        dispatchApiEvent('agent_ask', {
+          thread_id: 'th-first',
+          message_id: 'msg-first',
+          ask_id: 'msg-first:call-1',
+          kind: 'run_approval',
+          context: { workflow_id: 'wf-second', workflow_name: 'second' },
+          prompt: 'Run it?',
+          options: [
+            { id: 'run', label: 'Run' },
+            { id: 'cancel', label: 'Cancel' }
+          ],
+          min_selections: 1,
+          max_selections: 1,
+          allow_other: false
+        })
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'second' })
+        )
+        await vi.waitFor(() =>
+          expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(second)
+        )
+        useAgentPanelStore().setWorkflowTarget(second)
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+
+        useAgentOpenChatsStore().remember('wf-second', 'th-first')
+        await useWorkflowService().openWorkflow(first)
+        useAgentPanelStore().setWorkflowTarget(first)
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+      })
+
+      it('does not let a rebound transport poison openChats and pass as confirmed when the current thread has no workflow id', async () => {
+        const first = addTab('workflows/first.json', {
+          instanceId: 'tab-a-legacy-rebind'
+        })
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-legacy-rebind'
+        })
+        workflowStore.activeWorkflow = first
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-legacy',
+              title: 'Legacy chat',
+              last_message_at: '2026-12-03T19:30:00Z'
+            })
+          ],
+          { 'th-legacy': {} }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await openHistory()
+        await userEvent.click(
+          await screen.findByRole('button', { name: /Legacy chat/ })
+        )
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-legacy')
+        )
+        useAgentPanelStore().setWorkflowTarget(first)
+
+        dispatchApiEvent('agent_active_tab', {
+          thread_id: 'th-legacy',
+          workflow_id: 'wf-second',
+          name: 'second'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentPanelStore().selectedWorkflow?.path).toBe(second.path)
+        )
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+
+        await useWorkflowService().openWorkflow(first)
+        useAgentPanelStore().setWorkflowTarget(first)
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+      })
+
+      it('remembers a thread bound only through agent_active_tab and resubscribes its workflow when returning to that tab', async () => {
+        useAgentPanelStore().enabled = true
+        const unsaved = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-unsaved-two-session',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = unsaved
+        let postCount = 0
+        stubWorkflowBoundHistory(
+          [],
+          {
+            'thread-1': { response: async () => json(200, []) },
+            'thread-2': { response: async () => json(200, []) }
+          },
+          {
+            post: async () => {
+              postCount += 1
+              return json(202, {
+                thread_id: `thread-${postCount}`,
+                message_id: `msg-${postCount}`
+              })
+            }
+          }
+        )
+        const docSubscribeIds = () =>
+          socketSend.mock.calls
+            .map(
+              ([frame]) =>
+                JSON.parse(String(frame)) as {
+                  type: string
+                  data?: { workflow_id?: string }
+                }
+            )
+            .filter((frame) => frame.type === 'doc_subscribe')
+            .map((frame) => frame.data?.workflow_id)
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await sendFromComposer('build in Alpha')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('thread-1')
+        )
+        dispatchApiEvent('agent_active_tab', {
+          workflow_id: 'wf-alpha',
+          name: 'Alpha',
+          thread_id: 'thread-1',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(workflowStore.activeWorkflow?.path).toBe(
+            'workflows/Alpha.json'
+          )
+        )
+        const alpha = workflowStore.activeWorkflow
+        await vi.waitFor(() => expect(docSubscribeIds()).toEqual(['wf-alpha']))
+        dispatchApiEvent('agent_message_done', {
+          message_id: 'msg-1',
+          thread_id: 'thread-1'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().isStreaming).toBe(false)
+        )
+
+        await userEvent.click(
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+        )
+        await sendFromComposer('build in Bravo')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('thread-2')
+        )
+        dispatchApiEvent('agent_active_tab', {
+          workflow_id: 'wf-bravo',
+          name: 'Bravo',
+          thread_id: 'thread-2',
+          message_id: 'msg-2'
+        })
+        await vi.waitFor(() =>
+          expect(workflowStore.activeWorkflow?.path).toBe(
+            'workflows/Bravo.json'
+          )
+        )
+        await vi.waitFor(() =>
+          expect(docSubscribeIds()).toEqual(['wf-alpha', 'wf-bravo'])
+        )
+        dispatchApiEvent('agent_message_done', {
+          message_id: 'msg-2',
+          thread_id: 'thread-2'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().isStreaming).toBe(false)
+        )
+
+        expect(useAgentOpenChatsStore().recall('wf-alpha')).toBe('thread-1')
+        expect(useAgentOpenChatsStore().recall('wf-bravo')).toBe('thread-2')
+
+        await activateTabAsUser(alpha)
+        await settleFollow()
+
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('thread-1')
+        )
+        await vi.waitFor(() =>
+          expect(docSubscribeIds()).toEqual([
+            'wf-alpha',
+            'wf-bravo',
+            'wf-alpha'
+          ])
+        )
+      })
+
+      it('remembers the new workflow when a follow-up turn migrates an existing thread onto a saved workflow', async () => {
+        const tab = addTab('workflows/first.json', {
+          instanceId: 'tab-migrate-saved'
+        })
+        workflowStore.activeWorkflow = tab
+        let turn = 0
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-migrate',
+              title: 'Migrating chat',
+              last_message_at: '2026-12-03T19:30:00Z',
+              workflow_id: 'wf-first'
+            })
+          ],
+          { 'th-migrate': { workflowId: 'wf-first' } },
+          {
+            post: async () => {
+              turn += 1
+              return json(202, {
+                thread_id: 'th-migrate',
+                message_id: `msg-${turn}`,
+                workflow_id: turn === 1 ? 'wf-first' : 'wf-saved'
+              })
+            }
+          }
+        )
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await sendFromComposer('first turn on draft')
+        await vi.waitFor(() =>
+          expect(useAgentOpenChatsStore().recall('wf-first')).toBe('th-migrate')
+        )
+        dispatchApiEvent('agent_message_done', {
+          message_id: 'msg-1',
+          thread_id: 'th-migrate'
+        })
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().isStreaming).toBe(false)
+        )
+
+        useAgentWorkflowTabBindingStore().bind('wf-saved', tab.path)
+        await sendFromComposer('second turn after save as')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().latestWorkflowId).toBe('wf-saved')
+        )
+
+        expect(useAgentOpenChatsStore().recall('wf-saved')).toBe('th-migrate')
+      })
+
+      it('preserves a blank chat provisional title when a tentative follow is rejected', async () => {
+        const second = addTab('workflows/second.json', {
+          instanceId: 'tab-b-title'
+        })
+        workflowStore.activeWorkflow = second
+        const { loadedThreads } = stubWorkflowBoundHistory([], {
+          'th-unlisted': { workflowId: 'wf-first' }
+        })
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await settleFollow()
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.newChatTitle')
+          })
+        )
+        const renameInput = await screen.findByRole('textbox', {
+          name: i18n.global.t('g.rename')
+        })
+        await userEvent.type(renameInput, 'Planned second chat{Enter}')
+        expect(
+          screen.getByRole('button', { name: 'Planned second chat' })
+        ).toBeVisible()
+
+        useAgentOpenChatsStore().remember('wf-second', 'th-unlisted')
+
+        await activateTabAsUser(second)
+        await settleFollow()
+
+        expect(loadedThreads).toContain('th-unlisted')
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
+        expect(
+          screen.getByRole('button', { name: 'Planned second chat' })
+        ).toBeVisible()
+      })
+
+      it('does not swap a newly saved imported tab onto an older chat from a stale path binding', async () => {
+        const importedGraphId = 'imported-graph-uuid-1'
+        localStorage.setItem(
+          StorageKeys.agentWorkflowTabBindings('personal'),
+          JSON.stringify({
+            'wf-old': {
+              tabPath: 'workflows/Imported Flow.json',
+              graphId: importedGraphId,
+              confirmedAt: Date.now()
+            }
+          })
+        )
+        const tabA = addTab('workflows/tab-a.json', { instanceId: 'tab-a-st' })
+        const tabB = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-b-st',
+          isTemporary: true,
+          originalContent: JSON.stringify({
+            id: importedGraphId,
+            nodes: [],
+            links: []
+          })
+        })
+        workflowStore.activeWorkflow = tabA
+        let cloudWorkflows: Array<{ id: string; name: string }> = [
+          { id: 'wf-a', name: 'tab-a' }
+        ]
+        const postedBodies: Record<string, unknown>[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows?'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/api/agent/threads/th-old/messages'))
+            return transcriptFor('th-old', 'wf-old')
+          if (url.includes('/messages') && init?.method === 'POST') {
+            const body = JSON.parse(String(init.body)) as Record<
+              string,
+              unknown
+            >
+            postedBodies.push(body)
+            return json(202, {
+              thread_id: 'th-b-fresh',
+              message_id: 'msg-b-fresh',
+              workflow_id: 'wf-b-new'
+            })
+          }
+          if (threadListRoute.test(url))
+            return json(
+              200,
+              agentThreadList([
+                agentThread({
+                  id: 'th-old',
+                  title: 'Older chat',
+                  last_message_at: '2026-12-03T19:00:00Z',
+                  workflow_id: 'wf-old'
+                })
+              ])
+            )
+          return json(200, { data: [], pagination: { has_more: false } })
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        useAgentOpenChatsStore().remember('wf-old', 'th-old')
+
+        await activateTabAsUser(tabB)
+        await settleFollow()
+        await useWorkflowService().saveWorkflowAs(tabB, {
+          filename: 'Imported Flow'
+        })
+        await nextTick()
+        cloudWorkflows = [
+          { id: 'wf-a', name: 'tab-a' },
+          { id: 'wf-b-new', name: 'Imported Flow' }
+        ]
+
+        await activateTabAsUser(tabA)
+        await settleFollow()
+        await activateTabAsUser(tabB)
+        await settleFollow()
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        await sendFromComposer('new chat on saved import')
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-b-fresh')
+        )
+        expect(postedBodies[0]).toMatchObject({ workflow_id: 'wf-b-new' })
+        expect(useAgentOpenChatsStore().recall('wf-b-new')).toBe('th-b-fresh')
+      })
+
+      it('remembers a background-accepted new chat when Save As assigned a new workflow id during prepare', async () => {
+        const draft = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-save-bg-ver',
+          isTemporary: true
+        })
+        const other = addTab('workflows/other.json', {
+          instanceId: 'tab-other-bg-ver'
+        })
+        workflowStore.activeWorkflow = draft
+        let cloudWorkflows: Array<{ id: string; name: string }> = []
+        const threads: AgentThreadSummary[] = []
+        let resolveSecondPost!: (response: Response) => void
+        let postCount = 0
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/api/agent/threads/th-draft-old/messages'))
+            return transcriptFor('th-draft-old', 'wf-draft-old')
+          if (url.includes('/api/agent/threads/th-saved-new/messages'))
+            return transcriptFor('th-saved-new', 'wf-saved-new')
+          if (url.includes('/messages') && init?.method === 'POST') {
+            postCount += 1
+            if (postCount === 1) {
+              threads.push(
+                agentThread({
+                  id: 'th-draft-old',
+                  title: 'Old draft chat',
+                  last_message_at: '2026-12-03T19:00:00Z',
+                  workflow_id: 'wf-draft-old'
+                })
+              )
+              return json(202, {
+                thread_id: 'th-draft-old',
+                message_id: 'msg-1',
+                workflow_id: 'wf-draft-old'
+              })
+            }
+            return new Promise<Response>((resolve) => {
+              resolveSecondPost = resolve
+            })
+          }
+          if (threadListRoute.test(url))
+            return json(200, agentThreadList(threads))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('first draft turn')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-draft-old',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+
+        await useWorkflowService().saveWorkflowAs(draft, {
+          filename: 'Fresh Saved Flow'
+        })
+        await nextTick()
+        cloudWorkflows = [
+          { id: 'wf-other', name: 'other' },
+          { id: 'wf-saved-new', name: 'Fresh Saved Flow' }
+        ]
+
+        await userEvent.click(
+          screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+        )
+        await sendFromComposer('new chat after save')
+        await vi.waitFor(() => expect(resolveSecondPost).toBeTypeOf('function'))
+
+        await activateTabAsUser(other)
+        await settleFollow()
+
+        threads.push(
+          agentThread({
+            id: 'th-saved-new',
+            title: 'new chat after save',
+            last_message_at: '2026-12-03T19:33:59Z',
+            workflow_id: 'wf-saved-new'
+          })
+        )
+        resolveSecondPost(
+          json(202, {
+            thread_id: 'th-saved-new',
+            message_id: 'msg-2',
+            workflow_id: 'wf-saved-new'
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useAgentOpenChatsStore().recall('wf-saved-new')).toBe(
+            'th-saved-new'
+          )
+        )
+        await activateTabAsUser(draft)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-saved-new')
         )
       })
 
@@ -10334,6 +11717,837 @@ describe('AgentPanelRoot history', () => {
       await vi.waitFor(() => expect(postedUrls).toHaveLength(2))
       expect(postedUrls[1]).toBe('/api/agent/threads/th-second-new/messages')
     })
+
+    describe('PR 2 server thread deletion and workflow cascade', () => {
+      it('P2-01: deletes a chat on the server with 204, opens new-chat screen, and writes no tombstone', async () => {
+        const { first } = await openFirstChatWithHistory([])
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            return new Response(null, { status: 204 })
+          }
+          return delegate(input, init)
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        expect(useAgentChatHistoryStore().sessions).toEqual([])
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
+        await vi.waitFor(() =>
+          expect(
+            fetchRequests({
+              method: 'DELETE',
+              url: /\/api\/agent\/threads\/th-first$/
+            })
+          ).toHaveLength(1)
+        )
+        expect(
+          JSON.parse(
+            localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+              '[]'
+          )
+        ).toEqual([])
+        expect(useToast().toasts).toEqual([])
+      })
+
+      it('P2-02: retries 503 with Retry-After and succeeds without showing an error toast', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        try {
+          await openFirstChatWithHistory([])
+          let attempts = 0
+          const delegate = vi.mocked(fetch).getMockImplementation()!
+          vi.mocked(fetch).mockImplementation(async (input, init) => {
+            if (
+              init?.method === 'DELETE' &&
+              String(input).endsWith('/api/agent/threads/th-first')
+            ) {
+              attempts += 1
+              if (attempts === 1) {
+                return new Response(
+                  JSON.stringify({
+                    error: 'retry',
+                    code: 'cancel_not_requested',
+                    retryable: true
+                  }),
+                  {
+                    status: 503,
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Retry-After': '2'
+                    }
+                  }
+                )
+              }
+              return new Response(null, { status: 204 })
+            }
+            return delegate(input, init)
+          })
+
+          await userEvent.click(
+            screen.getByRole('button', {
+              name: i18n.global.t('agent.chatOptions')
+            })
+          )
+          await userEvent.click(
+            await screen.findByRole('menuitem', {
+              name: i18n.global.t('g.delete')
+            })
+          )
+
+          await vi.waitFor(() => expect(attempts).toBe(1))
+          await vi.advanceTimersByTimeAsync(2_000)
+          await vi.waitFor(() => expect(attempts).toBe(2))
+          expect(useAgentChatHistoryStore().sessions).toEqual([])
+          expect(useToast().toasts).toEqual([])
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it("P2-03: restores chat in History and toasts Couldn't delete the chat with Retry when server delete fails", async () => {
+        await openFirstChatWithHistory([])
+        let shouldFail = true
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            return shouldFail
+              ? json(500, { error: 'boom' })
+              : new Response(null, { status: 204 })
+          }
+          return delegate(input, init)
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useToast().toasts).toContainEqual(
+            expect.objectContaining({
+              kind: 'error',
+              title: "Couldn't delete the chat"
+            })
+          )
+        )
+        expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
+          ['th-first']
+        )
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(
+          JSON.parse(
+            localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
+              '[]'
+          )
+        ).toEqual([])
+
+        shouldFail = false
+        const failureToast = useToast().toasts.find(
+          (toast) => toast.title === "Couldn't delete the chat"
+        )!
+        expect(failureToast.actions[0].label).toBe(i18n.global.t('g.retry'))
+        failureToast.actions[0].onClick()
+
+        await vi.waitFor(() =>
+          expect(useAgentChatHistoryStore().sessions).toEqual([])
+        )
+        expect(useToast().toasts).toEqual([])
+      })
+
+      it.for([404, 405])(
+        'P2-04: writes local tombstone without error toast when server answers %i',
+        async (status) => {
+          await openFirstChatWithHistory([])
+          const delegate = vi.mocked(fetch).getMockImplementation()!
+          vi.mocked(fetch).mockImplementation(async (input, init) => {
+            if (
+              init?.method === 'DELETE' &&
+              String(input).endsWith('/api/agent/threads/th-first')
+            ) {
+              return json(status, { error: 'gone' })
+            }
+            return delegate(input, init)
+          })
+
+          await userEvent.click(
+            screen.getByRole('button', {
+              name: i18n.global.t('agent.chatOptions')
+            })
+          )
+          await userEvent.click(
+            await screen.findByRole('menuitem', {
+              name: i18n.global.t('g.delete')
+            })
+          )
+
+          await vi.waitFor(() =>
+            expect(
+              JSON.parse(
+                localStorage.getItem(
+                  StorageKeys.agentDeletedThreads('personal')
+                ) ?? '[]'
+              )
+            ).toEqual(['th-first'])
+          )
+          expect(useToast().toasts).toEqual([])
+        }
+      )
+
+      it('P2-05: stops showing a running turn as live or spinning on its tab when its chat is deleted', async () => {
+        const first = addTab('workflows/first.json')
+        const second = addTab('workflows/second.json')
+        workflowStore.activeWorkflow = second
+        useAgentWorkflowTabBindingStore().bind('wf-first', first.path)
+        useAgentWorkflowTabBindingStore().bind('wf-second', second.path)
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First chat',
+              last_message_at: '2026-09-22T10:00:00Z',
+              workflow_id: 'wf-first'
+            })
+          ],
+          {},
+          {
+            post: async () =>
+              json(202, {
+                thread_id: 'th-first',
+                message_id: 'msg-running',
+                workflow_id: 'wf-first'
+              })
+          }
+        )
+        renderWithSelectedTarget()
+        await activateTabAsUser(first)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-first')
+        )
+
+        await sendFromComposer('running turn')
+        await screen.findByRole('button', { name: 'Stop' })
+        expect(useAgentConversationStore().turnTabs).toEqual([
+          { path: first.path, awaitingApproval: false }
+        ])
+
+        await activateTabAsUser(second)
+        await settleFollow()
+        expect(useAgentConversationStore().turnTabs).toEqual([
+          { path: first.path, awaitingApproval: false }
+        ])
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.showChatHistory')
+          })
+        )
+        await screen.findByRole('button', { name: 'First chat' })
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().liveTurns()).toEqual([])
+        )
+        expect(useAgentConversationStore().turnTabs).toEqual([])
+        expect(
+          fetchRequests({
+            method: 'DELETE',
+            url: /\/api\/agent\/threads\/th-first$/
+          })
+        ).toHaveLength(1)
+      })
+
+      it('P2-06: workflow delete removes its chats from History at once while open bound chat shows T1-21 notice', async () => {
+        const target = addTab('workflows/current.json', {
+          delete: vi.fn(async () => {})
+        })
+        const other = addTab('workflows/other.json')
+        workflowStore.activeWorkflow = other
+        useAgentWorkflowTabBindingStore().bind('wf-42', target.path)
+        useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+        stubWorkflowBoundHistory([
+          agentThread({
+            id: 'th-wf-1',
+            title: 'Current chat on deleted wf',
+            last_message_at: '2026-09-22T10:00:00Z',
+            workflow_id: 'wf-42'
+          }),
+          agentThread({
+            id: 'th-wf-2',
+            title: 'Second chat on deleted wf',
+            last_message_at: '2026-09-22T09:00:00Z',
+            workflow_id: 'wf-42'
+          }),
+          agentThread({
+            id: 'th-keep',
+            title: 'Other workflow chat',
+            last_message_at: '2026-09-22T08:00:00Z',
+            workflow_id: 'wf-other'
+          })
+        ])
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (String(input).includes('/api/workflows')) {
+            return json(200, {
+              data: [
+                { id: 'wf-42', name: 'current' },
+                { id: 'wf-other', name: 'other' }
+              ],
+              pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+            })
+          }
+          return delegate(input, init)
+        })
+
+        renderWithSelectedTarget()
+        await activateTabAsUser(target)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-wf-1')
+        )
+
+        await workflowStore.closeWorkflow(target)
+        await workflowStore.deleteWorkflow(target)
+
+        expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
+          ['th-keep']
+        )
+        const notice = await screen.findByRole('note')
+        expect(notice).toHaveTextContent(
+          i18n.global.t('agent.targetWorkflowUnavailable')
+        )
+        expect(
+          within(notice).getByRole('button', {
+            name: i18n.global.t('agent.startNewChat')
+          })
+        ).toBeVisible()
+        expect(
+          fetchRequests({ method: 'DELETE', url: /\/api\/agent\/threads\// })
+        ).toEqual([])
+      })
+
+      it('dismisses the delete-failure toast and ignores stale Retry after workflow deletion removes the chat', async () => {
+        const target = addTab('workflows/target.json', {
+          delete: vi.fn(async () => {})
+        })
+        const other = addTab('workflows/other.json')
+        workflowStore.activeWorkflow = other
+        useAgentWorkflowTabBindingStore().bind('wf-1', target.path)
+        useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+        stubWorkflowBoundHistory([
+          agentThread({
+            id: 'th-wf-1',
+            title: 'Target chat',
+            last_message_at: '2026-09-22T10:00:00Z',
+            workflow_id: 'wf-1'
+          })
+        ])
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (String(input).includes('/api/workflows')) {
+            return json(200, {
+              data: [
+                { id: 'wf-1', name: 'target' },
+                { id: 'wf-other', name: 'other' }
+              ],
+              pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+            })
+          }
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-wf-1')
+          ) {
+            return json(500, { error: 'boom' })
+          }
+          return delegate(input, init)
+        })
+
+        renderWithSelectedTarget()
+        await activateTabAsUser(target)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-wf-1')
+        )
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useToast().toasts).toContainEqual(
+            expect.objectContaining({
+              kind: 'error',
+              title: "Couldn't delete the chat"
+            })
+          )
+        )
+        const failureToast = useToast().toasts.find(
+          (toast) => toast.title === "Couldn't delete the chat"
+        )!
+        expect(
+          fetchRequests({
+            method: 'DELETE',
+            url: /\/api\/agent\/threads\/th-wf-1$/
+          })
+        ).toHaveLength(1)
+
+        await workflowStore.closeWorkflow(target)
+        await workflowStore.deleteWorkflow(target)
+
+        expect(
+          useToast().toasts.find(
+            (toast) => toast.title === "Couldn't delete the chat"
+          )
+        ).toBeUndefined()
+
+        failureToast.actions[0].onClick()
+        await Promise.resolve()
+        expect(
+          fetchRequests({
+            method: 'DELETE',
+            url: /\/api\/agent\/threads\/th-wf-1$/
+          })
+        ).toHaveLength(1)
+      })
+
+      it('P2-07: keeps pre-existing tombstones hidden without sending DELETE requests', async () => {
+        localStorage.setItem(
+          StorageKeys.agentDeletedThreads('personal'),
+          JSON.stringify(['th-legacy-tombstone'])
+        )
+        const wf = addTab('workflows/current.json')
+        workflowStore.activeWorkflow = wf
+        useAgentWorkflowTabBindingStore().bind('wf-42', wf.path)
+        stubWorkflowBoundHistory([
+          agentThread({
+            id: 'th-legacy-tombstone',
+            title: 'Old hidden chat',
+            last_message_at: '2026-09-22T10:00:00Z',
+            workflow_id: 'wf-42'
+          }),
+          agentThread({
+            id: 'th-visible',
+            title: 'Visible chat',
+            last_message_at: '2026-09-22T09:00:00Z',
+            workflow_id: 'wf-42'
+          })
+        ])
+
+        renderWithSelectedTarget()
+        await vi.waitFor(() =>
+          expect(
+            useAgentChatHistoryStore().sessions.map(({ id }) => id)
+          ).toEqual(['th-visible'])
+        )
+        expect(
+          fetchRequests({ method: 'DELETE', url: /\/api\/agent\/threads\// })
+        ).toEqual([])
+      })
+
+      it('dismisses the delete-failure toast when the panel unmounts', async () => {
+        const { rendered } = await openFirstChatWithHistory([])
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            return json(500, { error: 'boom' })
+          }
+          return delegate(input, init)
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useToast().toasts).toContainEqual(
+            expect.objectContaining({
+              kind: 'error',
+              title: "Couldn't delete the chat"
+            })
+          )
+        )
+
+        rendered.unmount()
+        expect(useToast().toasts).toEqual([])
+      })
+
+      it('ends the active chat even when threadId holds another chat that failed to load', async () => {
+        await openFirstChatWithHistory([
+          agentThread({
+            id: 'th-failed',
+            title: 'Failed chat',
+            last_message_at: '2026-09-22T08:00:00Z',
+            workflow_id: 'wf-first'
+          })
+        ])
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/th-failed/messages'))
+            return json(500, { error: 'boom' })
+          if (
+            init?.method === 'DELETE' &&
+            url.endsWith('/api/agent/threads/th-first')
+          )
+            return new Response(null, { status: 204 })
+          return delegate(input, init)
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.showChatHistory')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'Failed chat' })
+        )
+        await screen.findByRole('alert')
+        expect(useAgentChatHistoryStore().activeId).toBe('th-first')
+        expect(useAgentConversationStore().threadId).toBe('th-failed')
+
+        await userEvent.click(
+          screen.getAllByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })[0]
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        expect(useAgentConversationStore().threadId).toBeNull()
+        expect(useAgentChatHistoryStore().activeId).toBeNull()
+      })
+
+      it('preserves draft, queue, pending sends, retained previews, and running turn across a failed DELETE, then cleans them up on Retry 204', async () => {
+        const revoke = vi
+          .spyOn(URL, 'revokeObjectURL')
+          .mockImplementation(() => {})
+        const first = addTab('workflows/first.json')
+        const second = addTab('workflows/second.json')
+        workflowStore.activeWorkflow = second
+        useAgentWorkflowTabBindingStore().bind('wf-first', first.path)
+        useAgentWorkflowTabBindingStore().bind('wf-second', second.path)
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First chat',
+              last_message_at: '2026-09-22T10:00:00Z',
+              workflow_id: 'wf-first'
+            })
+          ],
+          {},
+          {
+            post: async () =>
+              json(202, {
+                thread_id: 'th-first',
+                message_id: 'msg-running',
+                workflow_id: 'wf-first'
+              })
+          }
+        )
+        let resolveFirstDelete!: (response: Response) => void
+        let deleteAttempt = 0
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            deleteAttempt += 1
+            if (deleteAttempt === 1) {
+              return new Promise<Response>((resolve) => {
+                resolveFirstDelete = resolve
+              })
+            }
+            return new Response(null, { status: 204 })
+          }
+          return delegate(input, init)
+        })
+
+        renderWithSelectedTarget()
+        await activateTabAsUser(first)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-first')
+        )
+
+        await sendFromComposer('running turn')
+        await screen.findByRole('button', { name: 'Stop' })
+
+        const composer = useAgentComposerStore()
+        const queue = useAgentPromptQueueStore()
+        const conversation = useAgentConversationStore()
+
+        composer.replaceDraft({
+          text: 'Keep this draft',
+          workflowReferences: [],
+          attachments: []
+        })
+        queue.enqueueFromComposer('Queued follow-up', [], [])
+        composer.addAttachment({
+          id: 'asset-thread',
+          name: 'thread.png',
+          ref: 'thread.png',
+          previewUrl: 'blob:thread-preview'
+        })
+        composer.retainAssets(pendingAssetOwnerKey('cm-thread'), [
+          'asset-thread'
+        ])
+        composer.removeAttachment('asset-thread')
+        composer.holdPendingSendDraft('cm-thread', {
+          text: 'failed thread send'
+        })
+        conversation.startPendingSend({
+          clientMessageId: 'cm-thread',
+          origin: { kind: 'thread', threadId: 'th-first' },
+          text: 'failed thread send',
+          attachments: [],
+          tags: [],
+          workflowReferences: [],
+          assetIds: ['asset-thread']
+        })
+        conversation.failPendingSend('cm-thread', {
+          kind: 'request',
+          message: 'failed'
+        })
+
+        composer.addAttachment({
+          id: 'asset-blank',
+          name: 'blank.png',
+          ref: 'blank.png',
+          previewUrl: 'blob:blank-preview'
+        })
+        composer.retainAssets(pendingAssetOwnerKey('cm-blank'), ['asset-blank'])
+        composer.removeAttachment('asset-blank')
+        conversation.startPendingSend({
+          clientMessageId: 'cm-blank',
+          origin: {
+            kind: 'blank',
+            blankChatId: conversation.activeBlankChatId
+          },
+          text: 'failed blank send',
+          attachments: [],
+          tags: [],
+          workflowReferences: [],
+          assetIds: ['asset-blank']
+        })
+        conversation.failPendingSend('cm-blank', {
+          kind: 'request',
+          message: 'failed'
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        expect(useAgentChatHistoryStore().sessions).toEqual([])
+        expect(conversation.threadId).toBeNull()
+
+        resolveFirstDelete(json(500, { error: 'boom' }))
+        await vi.waitFor(() =>
+          expect(useToast().toasts).toContainEqual(
+            expect.objectContaining({
+              kind: 'error',
+              title: "Couldn't delete the chat"
+            })
+          )
+        )
+
+        expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
+          ['th-first']
+        )
+        expect(conversation.liveTurns()).toEqual([
+          { threadId: 'th-first', messageId: toTurnId('msg-running') }
+        ])
+        expect(conversation.getPendingSend('cm-thread')).toBeDefined()
+        expect(revoke).not.toHaveBeenCalledWith('blob:thread-preview')
+
+        ws.emit('agent_message_delta', {
+          message_id: 'msg-running',
+          thread_id: 'th-first',
+          delta: 'still streaming after 500'
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.showChatHistory')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'First chat' })
+        )
+        await vi.waitFor(() => expect(conversation.threadId).toBe('th-first'))
+
+        expect(composer.draft).toBe('Keep this draft')
+        expect(queue.items.map((item) => item.text)).toEqual([
+          'running turn',
+          'Queued follow-up'
+        ])
+        expect(conversation.getPendingSend('cm-thread')).toBeDefined()
+        expect(
+          await screen.findByText('still streaming after 500')
+        ).toBeVisible()
+        expect(conversation.isStreaming).toBe(true)
+        expect(conversation.activeTurnId).toBe(toTurnId('msg-running'))
+
+        const failureToast = useToast().toasts.find(
+          (item) => item.title === "Couldn't delete the chat"
+        )!
+        failureToast.actions[0].onClick()
+
+        await vi.waitFor(() => expect(conversation.liveTurns()).toEqual([]))
+        expect(conversation.turnTabs).toEqual([])
+        expect(useAgentChatHistoryStore().sessions).toEqual([])
+        expect(useAgentOpenChatsStore().recall('wf-first')).toBeUndefined()
+        expect(conversation.getPendingSend('cm-thread')).toBeUndefined()
+        expect(revoke).toHaveBeenCalledWith('blob:thread-preview')
+        expect(
+          localStorage.getItem(StorageKeys.agentPendingSendDraft('personal')) ??
+            '[]'
+        ).not.toContain('cm-thread')
+        expect(conversation.getPendingSend('cm-blank')).toBeDefined()
+        composer.releaseUnusedAssets()
+        expect(revoke).not.toHaveBeenCalledWith('blob:blank-preview')
+        composer.releaseRetainedAssets(pendingAssetOwnerKey('cm-blank'))
+        expect(revoke).toHaveBeenCalledWith('blob:blank-preview')
+      })
+
+      it('runs full cleanup when an in-flight DELETE commits after the panel unmounts', async () => {
+        const revoke = vi
+          .spyOn(URL, 'revokeObjectURL')
+          .mockImplementation(() => {})
+        const { rendered } = await openFirstChatWithHistory([])
+        let resolveDelete!: (response: Response) => void
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            return new Promise<Response>((resolve) => {
+              resolveDelete = resolve
+            })
+          }
+          return delegate(input, init)
+        })
+
+        const composer = useAgentComposerStore()
+        const queue = useAgentPromptQueueStore()
+        const conversation = useAgentConversationStore()
+
+        composer.replaceDraft({
+          text: 'Draft to clear after unmount',
+          workflowReferences: [],
+          attachments: []
+        })
+        expect(composer.draft).toBe('Draft to clear after unmount')
+        queue.enqueueFromComposer('Queued to clear', [], [])
+        composer.addAttachment({
+          id: 'asset-unmount',
+          name: 'unmount.png',
+          ref: 'unmount.png',
+          previewUrl: 'blob:unmount-preview'
+        })
+        composer.retainAssets(pendingAssetOwnerKey('cm-unmount'), [
+          'asset-unmount'
+        ])
+        composer.removeAttachment('asset-unmount')
+        conversation.startPendingSend({
+          clientMessageId: 'cm-unmount',
+          origin: { kind: 'thread', threadId: 'th-first' },
+          text: 'failed before unmount',
+          attachments: [],
+          tags: [],
+          workflowReferences: [],
+          assetIds: ['asset-unmount']
+        })
+        conversation.failPendingSend('cm-unmount', {
+          kind: 'request',
+          message: 'failed'
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        rendered.unmount()
+        expect(conversation.getPendingSend('cm-unmount')).toBeDefined()
+        expect(revoke).not.toHaveBeenCalledWith('blob:unmount-preview')
+
+        resolveDelete(new Response(null, { status: 204 }))
+        await vi.waitFor(() =>
+          expect(conversation.getPendingSend('cm-unmount')).toBeUndefined()
+        )
+        expect(useAgentChatHistoryStore().isDeleted('th-first')).toBe(true)
+        expect(useAgentOpenChatsStore().recall('wf-first')).toBeUndefined()
+        expect(revoke).toHaveBeenCalledWith('blob:unmount-preview')
+        composer.activateDraft('thread:th-first')
+        expect(composer.draft).toBe('')
+        queue.activateQueue('thread:th-first')
+        expect(queue.items).toEqual([])
+      })
+    })
   })
 
   describe('history row title for the active chat', () => {
@@ -11119,6 +13333,49 @@ describe('AgentPanelRoot feedback capture', () => {
     ])
   })
 
+  it('keeps the workflow of a reply restored from server history', async () => {
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    useAgentConversationStore().hydrate([
+      {
+        id: 'row-user',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        content: { text: 'make a cat' },
+        workflow_id: 'wf-restored'
+      },
+      {
+        id: 'row-assistant',
+        thread_id: 'th',
+        turn_id: 'turn-12',
+        seq: 2,
+        role: 'assistant',
+        status: 'complete',
+        content: { text: 'Here is a cat' },
+        workflow_id: 'wf-restored'
+      }
+    ])
+    await nextTick()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Helpful' })
+    )
+
+    expect(telemetry.trackAgentMessageFeedback.mock.calls).toEqual([
+      [
+        {
+          message_id: 'turn-12',
+          turn_id: 'turn-12',
+          vote: 'up',
+          workflow_id: 'wf-restored'
+        }
+      ]
+    ])
+  })
+
   it('reports a null workflow when the rated message never linked a tab', async () => {
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
@@ -11520,13 +13777,8 @@ describe('AgentPanelRoot lifecycle', () => {
 
   it('resets the canvas sync gate when an earlier teardown step throws', () => {
     const errorHandler = vi.fn()
-    vi.mocked(attachDocOpMinter).mockImplementationOnce((deps) => {
-      docOpMinterDeps.current = deps
-      return fromPartial<DocOpMinter>({
-        detach: vi.fn(() => {
-          throw new Error('detach failed')
-        })
-      })
+    vi.spyOn(canvasStore, 'stopNodePicking').mockImplementationOnce(() => {
+      throw new Error('detach failed')
     })
     const panel = render(AgentPanelRoot, {
       global: { plugins: [i18n], config: { errorHandler } }
@@ -11541,8 +13793,6 @@ describe('AgentPanelRoot lifecycle', () => {
 
     panel.unmount()
 
-    // PM-1575: the gate is reset to the always-safe default even though a
-    // step three places ahead of it threw.
     expect(setCanvasSyncGate).toHaveBeenCalledOnce()
     const [gate] = setCanvasSyncGate.mock.lastCall ?? []
     expect(gate?.()).toBe('none')
@@ -11550,7 +13800,7 @@ describe('AgentPanelRoot lifecycle', () => {
       expect.objectContaining({ message: 'detach failed' }),
       expect.objectContaining({
         errorType: 'failure_tearing_down_agent_panel',
-        tags: { step: 'detachDocOpMinter' }
+        tags: { step: 'exitNodeSelectionMode' }
       })
     )
     expect(errorHandler).not.toHaveBeenCalled()
@@ -11558,13 +13808,8 @@ describe('AgentPanelRoot lifecycle', () => {
 
   it('resets the canvas sync gate when reporting a failed teardown step throws', () => {
     const errorHandler = vi.fn()
-    vi.mocked(attachDocOpMinter).mockImplementationOnce((deps) => {
-      docOpMinterDeps.current = deps
-      return fromPartial<DocOpMinter>({
-        detach: vi.fn(() => {
-          throw new Error('detach failed')
-        })
-      })
+    vi.spyOn(canvasStore, 'stopNodePicking').mockImplementationOnce(() => {
+      throw new Error('detach failed')
     })
     const panel = render(AgentPanelRoot, {
       global: { plugins: [i18n], config: { errorHandler } }
@@ -11820,7 +14065,11 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ])
@@ -11902,7 +14151,11 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ],
         [
@@ -11915,7 +14168,11 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-2',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -12334,36 +14591,61 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
   })
 
-  it('restores a consent-held Desktop draft when its scope changes during the coach', async () => {
-    distribution.isCloud = false
-    distribution.isDesktop = true
-    makeTab('wf-42')
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
-    localStorage.removeItem('Comfy.AgentPanel.onboarded')
-    localStorage.removeItem('Comfy.AgentPanel.onboarded.account-a.workspace-a')
-    Object.assign(useAgentConsentStore(), { accepted: false })
-    withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
-      Object.assign(useAgentConsentStore(), { accepted: true })
-      onAccept()
-    })
-    const bodies = mockMessagesEndpoint('wf-42')
-    renderWithSelectedTarget()
+  it.for([
+    {
+      scenario: 'the workspace changes',
+      change: () =>
+        Object.assign(useTeamWorkspaceStore(), {
+          activeWorkspaceId: 'workspace-b'
+        })
+    },
+    {
+      scenario: 'consent is cleared',
+      change: () => Object.assign(useAgentConsentStore(), { accepted: false })
+    },
+    {
+      scenario: 'the submission is cancelled',
+      change: () => useAgentComposerStore().cancelGateHold()
+    }
+  ])(
+    'restores a consent-held draft when $scenario before consent returns',
+    async ({ change }) => {
+      distribution.isCloud = false
+      distribution.isDesktop = true
+      makeTab('wf-42')
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: 'workspace-a'
+      })
+      Object.assign(useAgentConsentStore(), { accepted: false })
+      let finishDecision!: () => void
+      const decision = new Promise<void>((resolve) => {
+        finishDecision = resolve
+      })
+      withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
+        Object.assign(useAgentConsentStore(), { accepted: true })
+        onAccept()
+        await decision
+      })
+      const bodies = mockMessagesEndpoint('wf-42')
+      renderWithSelectedTarget()
 
-    await userEvent.click(screen.getByRole('textbox'))
-    await userEvent.paste('keep this draft in its original scope')
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-    expect(useAgentComposerStore().gateHold).not.toBeNull()
+      await userEvent.click(screen.getByRole('textbox'))
+      await userEvent.paste('keep this draft in its original scope')
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+      await waitFor(() => expect(withConsent).toHaveBeenCalledOnce())
 
-    Object.assign(useAgentConsentStore(), { accepted: false })
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
-    await waitFor(() => expect(useAgentComposerStore().gateHold).toBeNull())
-
-    expect(useAgentComposerStore().draft).toBe(
-      'keep this draft in its original scope'
-    )
-    expect(bodies).toHaveLength(0)
-  })
+      change()
+      finishDecision()
+      await waitFor(() =>
+        expect(useAgentComposerStore().draft).toBe(
+          'keep this draft in its original scope'
+        )
+      )
+      expect(useAgentComposerStore().gateHold).toBeNull()
+      expect(useAgentConversationStore().entries).toEqual([])
+      expect(bodies).toHaveLength(0)
+    }
+  )
 
   it('does not resume a consent-held send after closing in App Mode', async () => {
     makeTab('wf-42')
@@ -12398,293 +14680,29 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAgentConversationStore().entries).toEqual([])
   })
 
-  describe('a first send held by the coach', () => {
-    const HOLD_NOTICE =
-      'Your message will send when you finish or skip the tour.'
-
-    beforeEach(() => {
-      Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-hold'
-      })
-      Object.assign(useAgentConsentStore(), { accepted: false })
-      withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
-        Object.assign(useAgentConsentStore(), { accepted: true })
-        onAccept()
-      })
+  it('sends after consent while the onboarding tour is still open', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-hold'
     })
-
-    async function sendHeldByCoach(text: string) {
-      await userEvent.click(screen.getByRole('textbox'))
-      await userEvent.paste(text)
-      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-      return screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-    }
-
-    it('tells the user why the send is waiting, and sends once on Skip', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-
-      const coach = await sendHeldByCoach('build me a workflow')
-
-      expect(
-        within(coach).getByTestId('agent-coach-hold-notice')
-      ).toHaveTextContent(HOLD_NOTICE)
-      expect(bodies).toHaveLength(0)
-
-      await userEvent.click(within(coach).getByRole('button', { name: 'Skip' }))
-      await waitFor(() => expect(bodies).toHaveLength(1))
-    })
-
-    it('reports the coach hold as released when the tour is skipped', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-      const coach = await sendHeldByCoach('build me a workflow')
-
-      expect(telemetry.trackAgentSendGated).toHaveBeenLastCalledWith({
-        gate: 'coach',
-        outcome: 'held',
-        reason: null,
-        client_message_id: 'client-message-1',
-        held_ms: null,
-        thread_id: null,
-        client_session_id: expect.any(String)
-      })
-
-      await userEvent.click(within(coach).getByRole('button', { name: 'Skip' }))
-      await waitFor(() => expect(bodies).toHaveLength(1))
-
-      expect(telemetry.trackAgentSendGated).toHaveBeenLastCalledWith({
-        gate: 'coach',
-        outcome: 'released',
-        reason: 'skipped',
-        client_message_id: 'client-message-1',
-        held_ms: expect.any(Number),
-        thread_id: null,
-        client_session_id: expect.any(String)
-      })
-    })
-
-    it('shows no hold notice on a replay with nothing held', async () => {
-      withConsent.mockReset()
+    Object.assign(useAgentConsentStore(), { accepted: false })
+    withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
       Object.assign(useAgentConsentStore(), { accepted: true })
-      localStorage.setItem(
-        'Comfy.AgentPanel.onboarded.account-a.workspace-hold',
-        'true'
-      )
-      render(AgentPanelRoot, { global: { plugins: [i18n] } })
+      onAccept()
+    })
+    makeTab('wf-42')
+    const bodies = mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Take the tour' })
-      )
-
-      await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-      expect(screen.queryByTestId('agent-coach-hold-notice')).toBeNull()
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('build me a workflow')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    const coach = await screen.findByRole('dialog', {
+      name: 'Meet your Comfy Agent'
     })
 
-    it('sends once when another tab finishes the tour during the hold', async () => {
-      const key = 'Comfy.AgentPanel.onboarded.account-a.workspace-hold'
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-      expect(bodies).toHaveLength(0)
-
-      localStorage.setItem(key, 'true')
-      window.dispatchEvent(
-        new StorageEvent('storage', {
-          key,
-          newValue: 'true',
-          storageArea: localStorage
-        })
-      )
-
-      await waitFor(() => expect(bodies).toHaveLength(1))
-      expect(telemetry.trackAgentSendGated).toHaveBeenCalledWith({
-        gate: 'coach',
-        outcome: 'released',
-        reason: 'elsewhere',
-        client_message_id: 'client-message-1',
-        held_ms: expect.any(Number),
-        thread_id: null,
-        client_session_id: expect.any(String)
-      })
-      const coachOutcomes = telemetry.trackAgentSendGated.mock.calls
-        .map(([metadata]) => metadata)
-        .filter((metadata) => metadata.gate === 'coach')
-        .map(({ outcome, reason }) => ({ outcome, reason }))
-      expect(coachOutcomes).toEqual([
-        { outcome: 'held', reason: null },
-        { outcome: 'released', reason: 'elsewhere' }
-      ])
-    })
-
-    it('sends once when a coach step never finds its target', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true })
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      renderWithSelectedTarget()
-
-      await sendHeldByCoach('build me a workflow')
-      screen
-        .getByRole('button', { name: 'Show chat history', hidden: true })
-        .removeAttribute('id')
-      await user.click(
-        within(
-          await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
-        ).getByRole('button', { name: 'Next' })
-      )
-      await user.click(
-        within(
-          await screen.findByRole('dialog', {
-            name: 'The agent edits one workflow at a time'
-          })
-        ).getByRole('button', { name: 'Next' })
-      )
-      expect(
-        screen.queryByRole('dialog', { name: 'Pick up where you left off' })
-      ).not.toBeInTheDocument()
-      expect(bodies).toHaveLength(0)
-
-      await vi.advanceTimersByTimeAsync(8_000)
-
-      await waitFor(() => expect(bodies).toHaveLength(1))
-      await vi.advanceTimersByTimeAsync(8_000)
-      expect(bodies).toHaveLength(1)
-      expect(
-        localStorage.getItem(
-          'Comfy.AgentPanel.onboarded.account-a.workspace-hold'
-        )
-      ).not.toBe('true')
-    })
-
-    it.for([
-      { teardown: 'before', flush: 'sync' },
-      { teardown: 'after', flush: 'post' }
-    ] as const)(
-      'sends once when App Mode tears the panel down $teardown the panel releases the hold',
-      async ({ flush }) => {
-        Object.assign(useAgentPanelStore(), { enabled: true, isOpen: true })
-        makeTab('wf-42')
-        const bodies = mockMessagesEndpoint('wf-42')
-        const { unmount } = renderWithSelectedTarget()
-        await sendHeldByCoach('build me a workflow')
-        const stopUnmountOnAppMode = watch(
-          () => canvasStore.linearMode,
-          () => unmount(),
-          { flush }
-        )
-
-        try {
-          canvasStore.linearMode = true
-
-          await waitFor(() => expect(bodies).toHaveLength(1))
-        } finally {
-          stopUnmountOnAppMode()
-        }
-      }
-    )
-
-    it('puts the draft back when App Mode releases the hold in the update that closes the panel', async () => {
-      Object.assign(useAgentPanelStore(), { enabled: true, isOpen: true })
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      const releaseGateHold = vi.spyOn(
-        useAgentComposerStore(),
-        'releaseGateHold'
-      )
-      const { unmount } = renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-      const stopCloseOnAppMode = watch(
-        () => canvasStore.linearMode,
-        () => {
-          useAgentPanelStore().close('close_button')
-          unmount()
-        },
-        { flush: 'post' }
-      )
-
-      try {
-        canvasStore.linearMode = true
-
-        await waitFor(() => expect(releaseGateHold).toHaveBeenCalled())
-      } finally {
-        stopCloseOnAppMode()
-      }
-      expect(bodies).toHaveLength(0)
-      renderWithSelectedTarget()
-      expect(await screen.findByRole('textbox')).toHaveTextContent(
-        'build me a workflow'
-      )
-      expect(useAgentConversationStore().entries).toEqual([])
-      expect(bodies).toHaveLength(0)
-    })
-
-    it('puts the draft back when consent is cleared before App Mode releases the hold', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      const releaseGateHold = vi.spyOn(
-        useAgentComposerStore(),
-        'releaseGateHold'
-      )
-      renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-
-      Object.assign(useAgentConsentStore(), { accepted: false })
-      canvasStore.linearMode = true
-
-      await waitFor(() => expect(releaseGateHold).toHaveBeenCalled())
-      expect(useAgentComposerStore().draft).toBe('build me a workflow')
-      expect(useAgentConversationStore().entries).toEqual([])
-      expect(bodies).toHaveLength(0)
-    })
-
-    it('shows the feedback form which gate holds the send until the panel closes', async () => {
-      makeTab('wf-42')
-      mockMessagesEndpoint('wf-42')
-      const { unmount } = renderWithSelectedTarget()
-
-      await sendHeldByCoach('build me a workflow')
-      expect(useAgentPanelStore().heldSendGate).toBe('coach')
-
-      useAgentPanelStore().close('close_button')
-      unmount()
-
-      expect(useAgentPanelStore().heldSendGate).toBeNull()
-    })
-
-    it('puts the draft back instead of sending when the panel closes', async () => {
-      makeTab('wf-42')
-      const bodies = mockMessagesEndpoint('wf-42')
-      const releaseGateHold = vi.spyOn(
-        useAgentComposerStore(),
-        'releaseGateHold'
-      )
-      const { unmount } = renderWithSelectedTarget()
-      await sendHeldByCoach('build me a workflow')
-
-      useAgentPanelStore().close('close_button')
-      unmount()
-
-      await waitFor(() => expect(releaseGateHold).toHaveBeenCalled())
-      expect(bodies).toHaveLength(0)
-      const coachOutcomes = telemetry.trackAgentSendGated.mock.calls
-        .map(([metadata]) => metadata)
-        .filter((metadata) => metadata.gate === 'coach')
-        .map(({ outcome, reason }) => ({ outcome, reason }))
-      expect(coachOutcomes).toEqual([
-        { outcome: 'held', reason: null },
-        { outcome: 'dropped', reason: 'panel_closed' }
-      ])
-      renderWithSelectedTarget()
-      expect(await screen.findByRole('textbox')).toHaveTextContent(
-        'build me a workflow'
-      )
-      expect(useAgentConversationStore().entries).toEqual([])
-      expect(bodies).toHaveLength(0)
-    })
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(coach).toBeVisible()
+    expect(useAgentComposerStore().gateHold).toBeNull()
   })
 
   it('reports a message sent from an empty-state suggestion chip as a suggestion', async () => {
@@ -12730,7 +14748,11 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-2',
             input_method: 'suggestion',
             starter_prompt_id: 'slot_2',
-            starter_prompt_click_id: 'client-message-1'
+            starter_prompt_click_id: 'client-message-1',
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -12780,7 +14802,11 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -12816,7 +14842,168 @@ describe('AgentPanelRoot workflow binding', () => {
             client_message_id: 'client-message-1',
             input_method: 'typed',
             starter_prompt_id: null,
-            starter_prompt_click_id: null
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
+          }
+        ]
+      ]
+    )
+  })
+
+  it('does not dispatch a saved-tab send when the workflow listing exceeds the deadline', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    makeTab()
+    const bodies: Record<string, unknown>[] = []
+    let workflowRequests = 0
+    let resolveLateListing!: (response: Response) => void
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+          return json(202, ack('wf-fresh'))
+        }
+        if (url.includes('/workflows')) {
+          workflowRequests++
+          if (workflowRequests > 1) {
+            return new Promise<Response>((resolve) => {
+              resolveLateListing = resolve
+            })
+          }
+          return json(200, {
+            data: [],
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+          })
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        return new Response('{}', { status: 200 })
+      }
+    )
+
+    vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await vi.waitFor(() => expect(workflowRequests).toBe(1))
+
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('build me a workflow')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(workflowRequests).toBe(2))
+
+    await vi.advanceTimersByTimeAsync(3000)
+    await screen.findByText(i18n.global.t('agent.savedWorkflowNotReadyForSend'))
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled()
+
+    resolveLateListing(
+      json(200, {
+        data: [{ id: 'wf-77', name: 'current' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      })
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(bodies).toHaveLength(0)
+    expect(useTelemetry()!.trackAgentMessageSent).not.toHaveBeenCalled()
+  })
+
+  it('reports workflow_id null on an unbound temporary tab even after the ack adopts a minted workflow', async () => {
+    const tab = Object.assign(makeTab(), { isTemporary: true })
+    const bodies = mockMessagesEndpoint('wf-minted', [])
+    vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    await sendFromComposer('build me a workflow')
+
+    expect(bodies[0]).not.toHaveProperty('workflow_id')
+    expect(bodies[0]).toMatchObject({ current_tab_unbound: true })
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-minted'
+    )
+    expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
+      [
+        [
+          {
+            attachment_count: 0,
+            node_tag_count: 0,
+            skill_count: 0,
+            thread_id: null,
+            workflow_id: null,
+            client_message_id: 'client-message-1',
+            input_method: 'typed',
+            starter_prompt_id: null,
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
+          }
+        ]
+      ]
+    )
+  })
+
+  it('keeps the posted workflow_id on telemetry when the originating tab closes while POST is in flight', async () => {
+    const tab = makeTab('wf-42')
+    const bodies: Record<string, unknown>[] = []
+    let resolvePost!: (response: Response) => void
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+          return new Promise<Response>((resolve) => {
+            resolvePost = resolve
+          })
+        }
+        if (url.includes('/workflows')) {
+          return json(200, {
+            data: [{ id: 'wf-42', name: 'current' }],
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          })
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        return new Response('{}', { status: 200 })
+      }
+    )
+
+    vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('build me a workflow')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+
+    await workflowStore.closeWorkflow(tab)
+
+    resolvePost(json(202, ack('wf-42')))
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+
+    expect(bodies[0]).toMatchObject({ workflow_id: 'wf-42' })
+    expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
+      [
+        [
+          {
+            attachment_count: 0,
+            node_tag_count: 0,
+            skill_count: 0,
+            thread_id: null,
+            workflow_id: 'wf-42',
+            client_message_id: 'client-message-1',
+            input_method: 'typed',
+            starter_prompt_id: null,
+            starter_prompt_click_id: null,
+            canvas_stale_cause: null,
+            canvas_node_count: null,
+            canvas_live_node_count: null,
+            canvas_cleared_since_last_send: false
           }
         ]
       ]
@@ -14576,14 +16763,21 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('hides the active workflow in history and restores it on return', async () => {
-    makeTab('wf-42')
+  it('hides the mismatch notice in history and restores it on return', async () => {
+    const {
+      references: [other]
+    } = setupWorkflowContext({
+      targetId: 'wf-42',
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+    })
     mockMessagesEndpoint('wf-42')
 
     renderWithSelectedTarget()
     await sendFromComposer('edit current')
+    workflowStore.activeWorkflow = other
+    await nextTick()
     expect(screen.getByRole('note')).toHaveTextContent(
-      'The agent can now edit current. It works on 1 workflow at a time.'
+      i18n.global.t('agent.viewingDifferentWorkflow')
     )
 
     await userEvent.click(
@@ -14602,7 +16796,7 @@ describe('AgentPanelRoot workflow binding', () => {
       })
     )
     expect(await screen.findByRole('note')).toHaveTextContent(
-      'The agent can now edit current. It works on 1 workflow at a time.'
+      i18n.global.t('agent.viewingDifferentWorkflow')
     )
   })
 
@@ -14638,7 +16832,7 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('T1-20: shows no edit card while following the visible tab, then shows the updated edit card after sending', async () => {
+  it('T1-20 P7-01: shows no edit card naming the bound workflow before or after sending and never writes dismissal storage', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
 
@@ -14648,9 +16842,11 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await sendFromComposer('start editing')
 
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'The agent can now edit current. It works on 1 workflow at a time.'
-    )
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.queryByText(/The agent can now edit/i)).toBeNull()
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed')
+    ).toBeNull()
   })
 
   it('TS-05 transitions the bound tab from editing to unseen when the turn completes in the background', async () => {
@@ -15067,6 +17263,54 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  async function exhaustPanelSubscribeRetries() {
+    for (let attempt = 0; attempt < 7; attempt++) {
+      dispatchApiEvent('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: false,
+        code: 'too_large',
+        message: 'the document catch-up exceeds this protocol frame size'
+      })
+      await vi.advanceTimersByTimeAsync(20_000)
+    }
+  }
+
+  it.for([
+    { isOpen: true, panelScreen: 'chat', uiTreatment: 'inline_notice' },
+    { isOpen: true, panelScreen: 'skills', uiTreatment: 'none' },
+    { isOpen: false, panelScreen: 'chat', uiTreatment: 'none' }
+  ] as const)(
+    'reports sync exhaustion as $uiTreatment on $panelScreen (panel open: $isOpen)',
+    async ({ isOpen, panelScreen, uiTreatment }) => {
+      makeTab('wf-42')
+      mockMessagesEndpoint('wf-42')
+
+      await renderAndSend('add a node')
+      const panelStore = useAgentPanelStore()
+      panelStore.isOpen = isOpen
+      panelStore.view = { screen: panelScreen }
+      telemetry.trackAgentError.mockClear()
+
+      vi.useFakeTimers()
+      try {
+        await exhaustPanelSubscribeRetries()
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(telemetry.trackAgentError).toHaveBeenCalledExactlyOnceWith({
+        error_class: 'workflow_sync_failed',
+        failure_stage: 'post_acceptance',
+        retryable: true,
+        turn_accepted: true,
+        ui_treatment: uiTreatment,
+        sync_error_code: 'retry_exhausted',
+        sync_refusal_code: 'too_large'
+      })
+    }
+  )
+
   it('reports a refused subscribe as a workflow sync failure with its code, never the host message', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
@@ -15294,6 +17538,224 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('agent_active_tab makes an open tab the target of the next message', async () => {
+    const first = makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-other',
+      thread_id: 'th-1'
+    })
+
+    await vi.waitFor(() =>
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
+    )
+  })
+
+  it('agent_active_tab makes a tab it opens the target of the next message', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    vi.useFakeTimers()
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(500)
+
+    await vi.waitFor(() =>
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
+        'workflows/Fresh.json'
+      )
+    )
+  })
+
+  it('opening the workflow from a run approval keeps the target of the next message', async () => {
+    const first = makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+
+    dispatchApiEvent('agent_ask', {
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      ask_id: 'm-1:call-1',
+      kind: 'run_approval',
+      context: { workflow_id: 'wf-other', workflow_name: 'Other' },
+      prompt: 'Run it?',
+      options: [
+        { id: 'run', label: 'Run' },
+        { id: 'cancel', label: 'Cancel' }
+      ],
+      min_selections: 1,
+      max_selections: 1,
+      allow_other: false
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Other' }))
+
+    await vi.waitFor(() =>
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+    )
+    await settleFollow()
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
+  })
+
+  it('agent_active_tab leaves a chat started during the move following the visible tab', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    vi.useFakeTimers()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    await user.click(screen.getByRole('button', { name: 'New chat' }))
+    await vi.advanceTimersByTimeAsync(400)
+
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+        workflow_id: 'wf-new',
+        target: 'active_tab_open'
+      })
+    )
+    expect(useAgentPanelStore().followsVisibleWorkflow).toBe(true)
+  })
+
+  it('agent_active_tab leaves a chat restoring its own target', async () => {
+    makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    useAgentPanelStore().beginWorkflowRestoration()
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-other',
+      thread_id: 'th-1'
+    })
+
+    await vi.waitFor(() =>
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+    )
+    await settleFollow()
+    expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
+  })
+
+  it('agent_active_tab leaves a restore that starts during the move in the same chat', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    vi.useFakeTimers()
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    useAgentPanelStore().beginWorkflowRestoration()
+    await vi.advanceTimersByTimeAsync(400)
+
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+        workflow_id: 'wf-new',
+        target: 'active_tab_open'
+      })
+    )
+    expect(useAgentConversationStore().threadId).toBe('th-1')
+    expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
+  })
+
+  it('agent_active_tab leaves a target set elsewhere during the move', async () => {
+    makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    vi.useFakeTimers()
+    const applied = {
+      workflow_id: 'wf-new',
+      target: 'active_tab_open'
+    }
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalledWith(
+      applied
+    )
+    useAgentPanelStore().setWorkflowTarget(other)
+    await vi.advanceTimersByTimeAsync(400)
+
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith(
+        applied
+      )
+    )
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
+  })
+
+  it('agent_active_tab without a thread leaves the target', async () => {
+    const first = makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+
+    dispatchApiEvent('agent_active_tab', { workflow_id: 'wf-other' })
+
+    await vi.waitFor(() =>
+      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
+    )
+    await settleFollow()
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(first.path)
+  })
+
+  it('agent_active_tab leaves the chat of a tab the user activates during the move', async () => {
+    makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    dispatchApiEvent('agent_message_done', {
+      message_id: 'm-1',
+      thread_id: 'th-1'
+    })
+    await screen.findByRole('button', { name: 'Send' })
+    vi.useFakeTimers()
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    await activateTabAsUser(other)
+    await vi.advanceTimersByTimeAsync(400)
+
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+        workflow_id: 'wf-new',
+        target: 'active_tab_open'
+      })
+    )
+    expect(useAgentConversationStore().threadId).toBeNull()
+    expect(useAgentPanelStore().followsVisibleWorkflow).toBe(true)
+  })
+
   it('agent_active_tab reports when a bound tab cannot be opened', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
@@ -15449,6 +17911,358 @@ describe('AgentPanelRoot workflow binding', () => {
         { source: 'history_delete' }
       )
     )
+  })
+
+  it('opens an attached workflow imported as its own draft as the turn result tab', async () => {
+    const current = makeTab('wf-42')
+    mockMessagesEndpoint('wf-imported')
+    const mint = vi.spyOn(workflowStore, 'createNewTemporary')
+
+    await renderAndSend('edit the attached workflow')
+
+    await vi.waitFor(
+      () =>
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+        ).toBeDefined(),
+      { timeout: 3000 }
+    )
+    expect(mint).toHaveBeenCalledOnce()
+    const opened = useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+    expect(opened).not.toBe(current.path)
+    // The bound canvas the user sent from keeps its own workflow.
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(current.path)).toBe(
+      'wf-42'
+    )
+    expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+      workflow_id: 'wf-imported',
+      target: 'active_tab_open'
+    })
+  })
+
+  it('names the result tab when the agent announces it after the tab opened', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-imported')
+    const bindings = useAgentWorkflowTabBindingStore()
+    vi.mocked(useWorkflowService().renameWorkflow).mockImplementation(
+      async (workflow, path) => {
+        await workflowStore.renameWorkflow(workflow, path)
+        return true
+      }
+    )
+
+    await renderAndSend('edit the attached workflow')
+    await vi.waitFor(
+      () => expect(bindings.tabPathFor('wf-imported')).toBeDefined(),
+      { timeout: 3000 }
+    )
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-imported',
+      name: 'portrait-workflow',
+      thread_id: 'th-1',
+      message_id: 'm-1'
+    })
+
+    await vi.waitFor(() =>
+      expect(bindings.tabPathFor('wf-imported')).toBe(
+        'workflows/portrait-workflow.json'
+      )
+    )
+  })
+
+  async function openUnnamedResultTab() {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-imported')
+    const bindings = useAgentWorkflowTabBindingStore()
+    await renderAndSend('edit the attached workflow')
+    await vi.waitFor(
+      () => expect(bindings.tabPathFor('wf-imported')).toBeDefined(),
+      { timeout: 3000 }
+    )
+    const path = bindings.tabPathFor('wf-imported')!
+    return { bindings, path, tab: workflowStore.getWorkflowByPath(path)! }
+  }
+
+  function announceResultTabName(): void {
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-imported',
+      name: 'portrait-workflow',
+      thread_id: 'th-1',
+      message_id: 'm-1'
+    })
+  }
+
+  function expectResultTabSwitched(): Promise<void> {
+    return vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+        workflow_id: 'wf-imported',
+        target: 'active_tab_switch'
+      })
+    )
+  }
+
+  it('does not rename a result tab the user already saved', async () => {
+    const { bindings, path, tab } = await openUnnamedResultTab()
+    vi.spyOn(tab, 'isTemporary', 'get').mockReturnValue(false)
+
+    announceResultTabName()
+
+    await expectResultTabSwitched()
+    expect(useWorkflowService().renameWorkflow).not.toHaveBeenCalled()
+    expect(bindings.tabPathFor('wf-imported')).toBe(path)
+  })
+
+  it('still shows the result tab when naming it fails', async () => {
+    const { bindings, path } = await openUnnamedResultTab()
+    vi.mocked(useWorkflowService().renameWorkflow).mockRejectedValueOnce(
+      new Error('move failed')
+    )
+
+    announceResultTabName()
+
+    await expectResultTabSwitched()
+    expect(bindings.tabPathFor('wf-imported')).toBe(path)
+  })
+
+  async function sendThenStartNewChat(): Promise<{
+    releaseFirstAck: () => void
+    current: LoadedComfyWorkflow
+  }> {
+    const current = makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    let releaseFirstAck: () => void = () => undefined
+    const firstAck = new Promise<void>((resolve) => {
+      releaseFirstAck = resolve
+    })
+    let posts = 0
+    respondToFetch(
+      { method: 'POST', url: /\/agent\/threads\/[^/]+\/messages$/ },
+      async () => {
+        const post = ++posts
+        if (post === 1) await firstAck
+        return json(202, {
+          thread_id: `th-${post}`,
+          message_id: `m-${post}`,
+          workflow_id: `wf-imported-${post}`
+        })
+      }
+    )
+    renderWithSelectedTarget()
+    agentSocket.open()
+    await sendFromComposer('edit the first attachment')
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+    )
+    return { releaseFirstAck, current }
+  }
+
+  function subscribedDocumentIds(): unknown[] {
+    return socketSend.mock.calls
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: unknown }
+          }
+      )
+      .filter(({ type }) => type === 'doc_subscribe')
+      .map(({ data }) => data.workflow_id)
+  }
+
+  it('opens a background result tab without rebinding the foreground session', async () => {
+    const { releaseFirstAck, current } = await sendThenStartNewChat()
+
+    releaseFirstAck()
+
+    await vi.waitFor(
+      () =>
+        expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+          workflow_id: 'wf-imported-1',
+          target: 'active_tab_open'
+        }),
+      { timeout: 3000 }
+    )
+    await settleFollow()
+    expect(workflowStore.activeWorkflow?.path).toBe(current.path)
+    expect(
+      workflowStore.openWorkflows.map((workflow) => workflow.path)
+    ).toContain(useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1'))
+    expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
+    expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
+      expect.objectContaining({ workflow_id: 'wf-imported-1' })
+    )
+  })
+
+  it('loads the sending chat and its edits when a background result tab is reopened', async () => {
+    const { releaseFirstAck } = await sendThenStartNewChat()
+    releaseFirstAck()
+    const bindings = useAgentWorkflowTabBindingStore()
+    await vi.waitFor(
+      () => expect(bindings.tabPathFor('wf-imported-1')).toBeDefined(),
+      { timeout: 3000 }
+    )
+    await settleFollow()
+    const tab = workflowStore.getWorkflowByPath(
+      bindings.tabPathFor('wf-imported-1')!
+    )!
+
+    await useWorkflowService().openWorkflow(tab)
+    workflowStore.reportUserActivation(tab)
+
+    await vi.waitFor(() => {
+      expect(useAgentConversationStore().threadId).toBe('th-1')
+      expect(subscribedDocumentIds()).toContain('wf-imported-1')
+    })
+  })
+
+  function holdNextOpen(): () => void {
+    const openWorkflow = vi.mocked(useWorkflowService().openWorkflow)
+    const open = openWorkflow.getMockImplementation()
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    openWorkflow.mockImplementationOnce(async (...args) => {
+      await held
+      return (await open?.(...args)) ?? false
+    })
+    return release
+  }
+
+  it('does not bind a queued active tab to a chat started after it arrived', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    agentSocket.open()
+    const releaseOpen = holdNextOpen()
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      thread_id: 'th-1'
+    })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+    )
+    releaseOpen()
+
+    await vi.waitFor(
+      () =>
+        expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+          workflow_id: 'wf-new',
+          target: 'active_tab_open'
+        }),
+      { timeout: 3000 }
+    )
+    await settleFollow()
+    expect(subscribedDocumentIds()).not.toContain('wf-new')
+  })
+
+  it('keeps both result tabs when a second result arrives while the first is being created', async () => {
+    const { releaseFirstAck } = await sendThenStartNewChat()
+    const releaseOpen = holdNextOpen()
+    await sendFromComposer('edit the second attachment')
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().activeTurnId).toBe('m-2')
+    )
+
+    releaseFirstAck()
+    await settleFollow()
+    releaseOpen()
+
+    await vi.waitFor(
+      () => {
+        const bindings = useAgentWorkflowTabBindingStore()
+        expect(bindings.tabPathFor('wf-imported-2')).toBeDefined()
+        expect(bindings.tabPathFor('wf-imported-1')).toBeDefined()
+      },
+      { timeout: 4000 }
+    )
+    await settleFollow()
+    expect(subscribedDocumentIds()).not.toContain('wf-imported-1')
+  })
+
+  it.for(['closed', 'rebound'] as const)(
+    'opens the result tab when the sending tab is %s before acceptance',
+    async (fate) => {
+      addTab('workflows/other.json')
+      const { releaseFirstAck, current } = await sendThenStartNewChat()
+      if (fate === 'closed') await useWorkflowService().closeWorkflow(current)
+      else useAgentWorkflowTabBindingStore().bind('wf-other', current.path)
+
+      releaseFirstAck()
+
+      await vi.waitFor(
+        () =>
+          expect(
+            useAgentWorkflowTabBindingStore().tabPathFor('wf-imported-1')
+          ).toBeDefined(),
+        { timeout: 3000 }
+      )
+    }
+  )
+
+  it('leaves the session on a later turn that was accepted while an earlier result was opening', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    let posts = 0
+    respondToFetch(
+      { method: 'POST', url: /\/agent\/threads\/[^/]+\/messages$/ },
+      async () => {
+        const post = ++posts
+        return json(202, {
+          thread_id: 'th-1',
+          message_id: `m-${post}`,
+          workflow_id: post === 1 ? 'wf-imported' : 'wf-42'
+        })
+      }
+    )
+    const releaseOpen = holdNextOpen()
+    renderWithSelectedTarget()
+    agentSocket.open()
+    await sendFromComposer('edit the attached workflow')
+    await vi.waitFor(
+      () => expect(useWorkflowService().openWorkflow).toHaveBeenCalled(),
+      { timeout: 3000 }
+    )
+    dispatchApiEvent('agent_message_done', {
+      message_id: 'm-1',
+      thread_id: 'th-1',
+      usage: null
+    })
+    await screen.findByRole('button', { name: 'Send' })
+    await sendFromComposer('now edit the current one')
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().activeTurnId).toBe('m-2')
+    )
+
+    releaseOpen()
+
+    await vi.waitFor(() =>
+      expect(
+        useAgentWorkflowTabBindingStore().tabPathFor('wf-imported')
+      ).toBeDefined()
+    )
+    await settleFollow()
+    expect(useTelemetry()!.trackAgentWorkflowBound).not.toHaveBeenCalledWith(
+      expect.objectContaining({ workflow_id: 'wf-imported' })
+    )
+    expect(subscribedDocumentIds().at(-1)).not.toBe('wf-imported')
+  })
+
+  it('does not open a result tab when the turn runs on the sending tab workflow', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    const mint = vi.spyOn(workflowStore, 'createNewTemporary')
+
+    await renderAndSend('work here')
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().activeTurnId).toBe('m-1')
+    )
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(mint).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalled()
   })
 
   it('agent_active_tab opens an unknown workflow as a blank named tab', async () => {
@@ -16029,17 +18843,21 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('does not resolve two same-named open saved tabs to one cloud id', async () => {
+  it('refuses a send it cannot resolve between two same-named open saved tabs', async () => {
     const current = makeTab()
     const archived = addTab('workflows/archive/current.json')
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-cloud-current', name: 'current' }
     ])
 
-    await renderAndSend('first message')
+    vi.mocked(useTelemetry()!.trackAgentMessageSent).mockClear()
+    await renderAndRefuseAmbiguousTarget('first message')
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(bodies).toEqual([])
+    expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
+      'first message'
+    )
+    expect(useTelemetry()!.trackAgentMessageSent).not.toHaveBeenCalled()
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(current.path)
     ).toBeUndefined()
@@ -16048,18 +18866,78 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeUndefined()
   })
 
-  it('excludes ambiguous and nameless cloud records from resolution', async () => {
+  it('sends from two same-named saved tabs when the cloud listing has no match', async () => {
     makeTab()
+    addTab('workflows/archive/current.json')
+    const bodies = mockMessagesEndpoint('wf-fresh', [])
+
+    await renderAndSend('first message')
+
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).not.toHaveProperty('workflow_id')
+  })
+
+  it('refuses a send whose target name is duplicated in the cloud index', async () => {
+    const tab = makeTab()
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-a', name: 'current' },
       { id: 'wf-b', name: 'current' },
       { id: 'wf-nameless' } as { id: string; name: string }
     ])
 
-    await renderAndSend('first message')
+    await renderAndRefuseAmbiguousTarget('first message')
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(bodies).toEqual([])
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
+    ).toBeUndefined()
+  })
+
+  it('refuses an origin-identified ambiguous send after the selected target is cleared', async () => {
+    makeTab()
+    const bodies: unknown[] = []
+    let workflowRequests = 0
+    let resolveListing!: (response: Response) => void
+    const pendingListing = new Promise<Response>((resolve) => {
+      resolveListing = resolve
+    })
+    const duplicateListing = {
+      data: [
+        { id: 'wf-a', name: 'current' },
+        { id: 'wf-b', name: 'current' }
+      ],
+      pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+    }
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return json(202, ack('wf-fresh'))
+        }
+        if (url.includes('/workflows')) {
+          workflowRequests++
+          return workflowRequests === 1
+            ? json(200, duplicateListing)
+            : pendingListing
+        }
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        return json(200, [])
+      }
+    )
+
+    renderWithSelectedTarget()
+    await vi.waitFor(() => expect(workflowRequests).toBe(1))
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('first message')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(workflowRequests).toBe(2))
+    useAgentPanelStore().setWorkflowTarget(null)
+    resolveListing(json(200, duplicateListing))
+
+    await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+    expect(bodies).toEqual([])
   })
 
   it('falls back to bindings when the cloud index request fails', async () => {
@@ -16091,7 +18969,7 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('does not adopt a minted workflow when a saved tab cloud lookup fails', async () => {
+  it('sends from a saved tab whose cloud lookup failed without minting', async () => {
     const tab = makeTab()
     const bodies: unknown[] = []
     vi.mocked(fetch).mockImplementation(
@@ -16110,15 +18988,16 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await renderAndSend('first message')
 
+    expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('workflow_id')
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
     ).toBeUndefined()
   })
 
-  it('does not adopt a minted workflow after cloud preparation times out', async () => {
+  it('sends with the verified saved-tab binding when cloud preparation times out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const tab = makeTab()
+    const tab = makeTab('wf-42')
     const bodies: unknown[] = []
     let workflowRequests = 0
     vi.mocked(fetch).mockImplementation(
@@ -16127,7 +19006,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
         if (url.includes('/messages') && init?.method === 'POST') {
           bodies.push(JSON.parse(String(init.body)))
-          return json(202, ack('wf-fresh'))
+          return json(202, ack('wf-42'))
         }
         if (url.includes('/workflows')) {
           workflowRequests++
@@ -16152,10 +19031,10 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.advanceTimersByTimeAsync(3000)
 
     await vi.waitFor(() => expect(bodies).toHaveLength(1))
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(
-      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
-    ).toBeUndefined()
+    expect(bodies[0]).toMatchObject({ workflow_id: 'wf-42' })
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-42'
+    )
   })
 
   it('sends ordinary open tabs without selecting them as references', async () => {
@@ -16875,45 +19754,55 @@ describe('AgentPanelRoot workflow binding', () => {
     }
   )
 
-  it('syncs and opens a closed workflow from a sent reference chip without changing the Agent target', async () => {
-    const current = makeTab('wf-cloud-current')
-    const reference = addTab('workflows/reference.json')
-    await workflowStore.closeWorkflow(reference)
-    mockMessagesEndpoint('wf-cloud-current', [
-      { id: 'wf-cloud-current', name: 'current' },
-      { id: 'wf-reference', name: 'reference' }
-    ])
+  it.for([
+    { binding: 'no', staleBinding: undefined },
+    { binding: 'an unlisted', staleBinding: 'wf-unlisted' }
+  ])(
+    'syncs and opens a closed workflow with $binding tab binding from a sent reference chip without changing the Agent target',
+    async ({ staleBinding }) => {
+      const current = makeTab('wf-cloud-current')
+      const reference = addTab('workflows/reference.json')
+      if (staleBinding !== undefined)
+        useAgentWorkflowTabBindingStore().bind(staleBinding, reference.path)
+      await workflowStore.closeWorkflow(reference)
+      mockMessagesEndpoint('wf-cloud-current', [
+        { id: 'wf-cloud-current', name: 'current' },
+        { id: 'wf-reference', name: 'reference' }
+      ])
 
-    renderWithSelectedTarget()
-    const conversation = useAgentConversationStore()
-    useAgentPanelStore().retainWorkflowTarget()
-    const historyMessageId = 'history-message' as TurnId
-    conversation.startTurn(historyMessageId)
-    conversation.recordUser(
-      historyMessageId,
-      'Compare these',
-      undefined,
-      undefined,
-      [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
-    )
-    conversation.ingest({
-      type: 'agent_message_done',
-      data: { message_id: 'history-message', thread_id: 'th-history' }
-    })
+      renderWithSelectedTarget()
+      const conversation = useAgentConversationStore()
+      useAgentPanelStore().retainWorkflowTarget()
+      const historyMessageId = 'history-message' as TurnId
+      conversation.startTurn(historyMessageId)
+      conversation.recordUser(
+        historyMessageId,
+        'Compare these',
+        undefined,
+        undefined,
+        [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
+      )
+      conversation.ingest({
+        type: 'agent_message_done',
+        data: { message_id: 'history-message', thread_id: 'th-history' }
+      })
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Open reference' })
-    )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Open reference' })
+      )
 
-    await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(reference)
-    )
-    expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
-    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
-    expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
-    )
-  })
+      await vi.waitFor(() =>
+        expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+          reference
+        )
+      )
+      expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
+      expect(screen.getByRole('note')).toHaveTextContent(
+        i18n.global.t('agent.viewingDifferentWorkflow')
+      )
+    }
+  )
 
   it('sends every open tab that has a cloud id with the message', async () => {
     makeTab('wf-42')
@@ -17082,6 +19971,12 @@ describe('AgentPanelRoot workflow binding', () => {
         },
         context: { workflowId: 'wf-42' }
       })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: 'socket_closed'
+        })
+      )
     })
 
     it('reports nothing when a connected canvas sends its draft', async () => {
@@ -17102,6 +19997,92 @@ describe('AgentPanelRoot workflow binding', () => {
         expect.objectContaining({
           errorType: 'agent_canvas_draft_withheld_stale'
         })
+      )
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: null,
+          canvas_node_count: null,
+          canvas_live_node_count: null,
+          canvas_cleared_since_last_send: false
+        })
+      )
+    })
+
+    it('reports a draft that carries fewer nodes than the live canvas shows', async () => {
+      const tab = makeTab('wf-42')
+      const bodies = mockMessagesEndpoint('wf-42')
+      await renderAndSend('first message')
+      ws.emit('agent_message_done', { message_id: 'm-1', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+      ws.emit('doc_subscribed', {
+        v: 1,
+        workflow_id: 'wf-42',
+        ok: true,
+        seq: 1
+      })
+      Object.assign(tab, {
+        activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42', nodes: [] })
+      })
+      appMock.graph.nodes = [{ id: 1 }, { id: 2 }, { id: 3 }]
+      appMock.isGraphReady = true
+
+      await sendFromComposer('second message')
+
+      expect(bodies[1]).toMatchObject({ draft: { content: { nodes: [] } } })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          workflow_id: 'wf-42',
+          canvas_stale_cause: null,
+          canvas_node_count: 0,
+          canvas_live_node_count: 3,
+          canvas_cleared_since_last_send: false
+        })
+      )
+    })
+
+    function clearCanvas(source: 'local' | 'agent-remote'): void {
+      withGraphIntentSource(source, () =>
+        emitGraphIntent({ type: 'clear', graphId: 'root', nodeIds: [] })
+      )
+      ws.emit('graphChanged', { nodes: [] })
+    }
+
+    it('does not report a clear that nodes were added back after', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+      ws.emit('graphChanged', { nodes: [{ id: 1 }] })
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('does not report a clear when an Agent frame removed the last node', async () => {
+      await bindAndSettle()
+      clearCanvas('agent-remote')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
+      )
+    })
+
+    it('reports a deliberate clear once, on the next send only', async () => {
+      await bindAndSettle()
+      clearCanvas('local')
+
+      await sendFromComposer('second message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: true })
+      )
+      ws.emit('agent_message_done', { message_id: 'm-2', thread_id: 'th-1' })
+      await screen.findByRole('button', { name: 'Send' })
+
+      await sendFromComposer('third message')
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenLastCalledWith(
+        expect.objectContaining({ canvas_cleared_since_last_send: false })
       )
     })
 
@@ -17526,7 +20507,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(app.loadGraphData).not.toHaveBeenCalled()
   })
 
-  it('ignores agent tab changes for attribution during an active turn', async () => {
+  it('sends the turn after an active turn to the tab the agent moved to', async () => {
     makeTab('wf-42')
     const other = addTab('workflows/other.json')
     useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
@@ -17542,8 +20523,8 @@ describe('AgentPanelRoot workflow binding', () => {
     await vi.waitFor(() =>
       expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(other)
     )
-    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
-      'workflows/current.json'
+    await vi.waitFor(() =>
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
     )
 
     dispatchApiEvent('agent_message_done', {
@@ -17553,7 +20534,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await screen.findByRole('button', { name: 'Send' })
     await sendFromComposer('second turn')
     expect(bodies[1]).toMatchObject({
-      workflow_id: 'wf-42'
+      workflow_id: 'wf-other'
     })
   })
 
@@ -17578,6 +20559,304 @@ describe('AgentPanelRoot workflow binding', () => {
         data: expect.objectContaining({ workflow_id: 'wf-fresh' })
       })
     ])
+  })
+
+  function holdMintAck(
+    workflowId = 'wf-fresh',
+    workflows: { id: string; name: string }[] = []
+  ): {
+    posted: () => boolean
+    release: () => void
+    bodies: unknown[]
+  } {
+    let posted = false
+    const bodies: unknown[] = []
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          if (posted) return json(202, ack('wf-second', 'm-2'))
+          posted = true
+          await held
+          return json(202, ack(workflowId, 'm-1'))
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        if (url.includes('/workflows'))
+          return json(200, {
+            data: workflows,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: workflows.length,
+              has_more: false
+            }
+          })
+        return new Response('{}', { status: 200 })
+      }
+    )
+    return { posted: () => posted, release: () => release(), bodies }
+  }
+
+  async function sendWhileMintAckIsHeld(
+    workflowId?: string,
+    workflows?: { id: string; name: string }[]
+  ): Promise<() => void> {
+    const ackHold = holdMintAck(workflowId, workflows)
+    renderWithSelectedTarget()
+    await sendFromComposer('build a graph')
+    await vi.waitFor(() => expect(ackHold.posted()).toBe(true))
+    return ackHold.release
+  }
+
+  async function releaseAndAwaitAck(releaseAck: () => void): Promise<void> {
+    releaseAck()
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().threadId).toBe('th-1')
+    )
+    await settleFollow()
+  }
+
+  it('does not bind a replacement tab at the origin path when a stale mint ack arrives', async () => {
+    const origin = makeTab()
+    Object.assign(origin, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.closeWorkflow(origin)
+    const replacement = addTab(origin.path, {
+      instanceId: 'replacement',
+      isTemporary: true
+    })
+    workflowStore.activeWorkflow = replacement
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+    ).toBeUndefined()
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(origin.path)
+    ).toBeUndefined()
+    expect(
+      socketSend.mock.calls.some(([frame]) =>
+        String(frame).includes('doc_subscribe')
+      )
+    ).toBe(false)
+  })
+
+  it('follows the same temporary tab instance when it is saved before the ack', async () => {
+    const tab = makeTab()
+    Object.assign(tab, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.renameWorkflow(tab, 'workflows/saved.json')
+    Object.assign(tab, { isTemporary: false })
+    releaseAck()
+
+    await vi.waitFor(() =>
+      expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')).toBe(
+        'workflows/saved.json'
+      )
+    )
+  })
+
+  it('does not adopt a minted workflow when the originating tab acquired a binding while the message was in flight', async () => {
+    const tab = makeTab()
+    Object.assign(tab, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+    ).toBeUndefined()
+    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-other')).toBe(
+      tab.path
+    )
+  })
+
+  it('keeps a tab rebound while the message was in flight when a late ack names its previous workflow', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-other'
+    )
+  })
+
+  it.for([
+    {
+      binding: 'unlisted',
+      workflows: [{ id: 'wf-42', name: 'current' }]
+    },
+    {
+      binding: 'stale',
+      workflows: [
+        { id: 'wf-42', name: 'current' },
+        { id: 'wf-old', name: 'elsewhere' }
+      ]
+    }
+  ])(
+    'adopts the listed workflow over a tab binding that was $binding before the send',
+    async ({ workflows }) => {
+      const tab = makeTab('wf-old')
+      const releaseAck = await sendWhileMintAckIsHeld('wf-42', workflows)
+      const framesBeforeAck = socketSend.mock.calls.length
+      await releaseAndAwaitAck(releaseAck)
+
+      expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-42')).toBe(
+        tab.path
+      )
+      await vi.waitFor(() =>
+        expect(
+          socketSend.mock.calls
+            .slice(framesBeforeAck)
+            .map(
+              ([frame]) =>
+                JSON.parse(String(frame)) as {
+                  type: string
+                  data: { workflow_id?: string }
+                }
+            )
+            .map(({ type, data }) => [type, data.workflow_id])
+        ).toContainEqual(['doc_subscribe', 'wf-42'])
+      )
+    }
+  )
+
+  it.for([
+    { listing: 'listed', workflows: [{ id: 'wf-42', name: 'current' }] },
+    { listing: 'unlisted', workflows: [] }
+  ])(
+    'does not pair the late ack thread with the rebound workflow when the previous workflow is $listing',
+    async ({ workflows }) => {
+      const tab = makeTab('wf-42')
+      const releaseAck = await sendWhileMintAckIsHeld('wf-42', workflows)
+
+      useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+      await releaseAndAwaitAck(releaseAck)
+
+      expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
+    }
+  )
+
+  it('keeps the active tab in sync when a background late ack names the rebound origin tab previous workflow', async () => {
+    const origin = makeTab('wf-42')
+    const active = addTab('workflows/active.json')
+    useAgentWorkflowTabBindingStore().bind('wf-active', active.path)
+    useAgentOpenChatsStore().remember('wf-active', 'th-active')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', origin.path)
+    await activateTabAsUser(active)
+    await settleFollow()
+    const framesBeforeAck = socketSend.mock.calls.length
+    releaseAck()
+    await vi.waitFor(() =>
+      expect(
+        useAgentConversationStore()
+          .liveTurns()
+          .some((turn) => turn.threadId === 'th-1')
+      ).toBe(true)
+    )
+    await settleFollow()
+
+    const docFrames = socketSend.mock.calls
+      .slice(framesBeforeAck)
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: string }
+          }
+      )
+      .map(({ type, data }) => [type, data.workflow_id])
+    expect(docFrames).not.toContainEqual(['doc_subscribe', 'wf-other'])
+    expect(docFrames).not.toContainEqual(['doc_unsubscribe', 'wf-active'])
+    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-active')).toBe(
+      active.path
+    )
+  })
+
+  it('does not pair the late ack thread with the rebound workflow after the panel remounts', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+    cleanup()
+    renderWithSelectedTarget()
+    await settleFollow()
+
+    expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
+  })
+
+  it('does not follow a late ack for the previous workflow onto a rebound tab canvas', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    const framesBeforeAck = socketSend.mock.calls.length
+    await releaseAndAwaitAck(releaseAck)
+
+    const subscribedIds = socketSend.mock.calls
+      .slice(framesBeforeAck)
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: string }
+          }
+      )
+      .filter(({ type }) => type === 'doc_subscribe')
+      .map(({ data }) => data.workflow_id)
+    expect(subscribedIds).not.toContain('wf-42')
+  })
+
+  it('does not bind a replacement tab at the origin path when the bound origin closes before the ack', async () => {
+    const origin = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    await workflowStore.closeWorkflow(origin)
+    const replacement = addTab(origin.path, { instanceId: 'replacement' })
+    workflowStore.activeWorkflow = replacement
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path)
+    ).not.toBe('wf-42')
+  })
+
+  it('remembers the chat for a minted workflow whose tab was saved and backgrounded in flight', async () => {
+    const origin = makeTab()
+    Object.assign(origin, { isTemporary: true })
+    const background = addTab('workflows/background.json')
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.renameWorkflow(origin, 'workflows/saved.json')
+    Object.assign(origin, { isTemporary: false })
+    await activateTabAsUser(background)
+    await settleFollow()
+    releaseAck()
+
+    await vi.waitFor(() =>
+      expect(useAgentOpenChatsStore().recall('wf-fresh')).toBe('th-1')
+    )
   })
 
   it('does not subscribe a minted workflow after its tab is backgrounded', async () => {
@@ -17962,7 +21241,11 @@ describe('AgentPanelRoot workflow binding', () => {
       client_message_id: 'client-message-1',
       input_method: 'typed',
       starter_prompt_id: null,
-      starter_prompt_click_id: null
+      starter_prompt_click_id: null,
+      canvas_stale_cause: null,
+      canvas_node_count: null,
+      canvas_live_node_count: null,
+      canvas_cleared_since_last_send: false
     })
     expect(screen.getByText('VAEDecode #7')).toBeInTheDocument()
     expect(screen.queryByText(/KSampler/)).not.toBeInTheDocument()
@@ -19201,13 +22484,15 @@ describe('AgentPanelRoot agent socket', () => {
   })
 
   it('reconnects on an account switch made while the panel is closed', async () => {
+    const reset = vi.fn()
+    const stop = vi.fn()
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
         userId: 'account-a'
       }),
-      reset: vi.fn(),
-      stop: () => {}
+      reset,
+      stop
     })
     signInAs({ firebase: 'account-a', apiKeyUser: null })
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -19215,11 +22500,13 @@ describe('AgentPanelRoot agent socket', () => {
     panel.unmount()
     await nextTick()
     agentSocket.reconnect.mockClear()
+    expect(stop).not.toHaveBeenCalled()
 
     signInAs({ firebase: 'account-b', apiKeyUser: null })
     await nextTick()
 
     expect(agentSocket.reconnect).toHaveBeenCalledOnce()
+    expect(reset).toHaveBeenCalledOnce()
   })
 
   it('handshakes once for a workspace switch that passes through null', async () => {
@@ -19373,6 +22660,45 @@ describe('AgentPanelRoot agent socket identity', () => {
       .filter((frame) => frame.type === 'doc_subscribe')
       .map((frame) => frame.data?.workflow_id ?? '')
   }
+
+  it('keeps the outgoing credential when the new account authenticates before deferred listeners', async () => {
+    distribution.isCloud = false
+    useAuthStore().currentUser = null
+    const apiKeyAuth = useApiKeyAuthStore()
+    apiKeyAuth.currentUser = fromPartial({ id: 'account-a' })
+    let credential = 'credential-a'
+    vi.spyOn(apiKeyAuth, 'getAuthHeader').mockImplementation(() => ({
+      'X-API-KEY': credential
+    }))
+    rememberPreviousCredentialForHandoff(null)
+    respondToFetch(/\/agent\/identity$/, (_input, init) => {
+      const apiKey = new Headers(init?.headers).get('X-API-KEY')
+      return json(200, {
+        workspace_id: 'ws-local',
+        user_id: apiKey === 'credential-a' ? 'account-a' : 'account-b'
+      })
+    })
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await vi.waitFor(() =>
+      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(1)
+    )
+
+    credential = 'credential-b'
+    const authenticatingNewAccount = withAgentAuth({ method: 'GET' })
+    apiKeyAuth.currentUser = fromPartial({ id: 'account-b' })
+    await authenticatingNewAccount
+    await vi.waitFor(() =>
+      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(2)
+    )
+    await nextTick()
+
+    expect(
+      fetchRequests(/\/agent\/identity$/).map(({ headers }) =>
+        headers.get('X-API-KEY')
+      )
+    ).toEqual(['credential-a', 'credential-b'])
+    expect(takePendingPreviousCredential()).toBe('credential-a')
+  })
 
   it('retries a failed identity lookup and activates the follower once it resolves', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -21176,7 +24502,13 @@ describe('AgentPanelRoot proactive qualification', () => {
   const assignment = {
     userId: 'account-a',
     workspaceId: 'workspace-proactive',
-    variant: 'B' as const
+    variant: 'B' as const,
+    telemetry: {
+      user_id: 'account-a',
+      workspace_id: 'workspace-proactive',
+      group_key: '["account-a","workspace-proactive"]',
+      variant: 'generic' as const
+    }
   }
 
   beforeEach(() => {
@@ -21188,6 +24520,7 @@ describe('AgentPanelRoot proactive qualification', () => {
       'Comfy.AgentPanel.onboarded.account-a.workspace-proactive',
       'true'
     )
+    telemetry.trackProactiveGreetingEnrolled.mockResolvedValue(true)
     mockMessagesEndpoint('wf-proactive')
   })
 
@@ -21196,12 +24529,204 @@ describe('AgentPanelRoot proactive qualification', () => {
     await screen.findByRole('textbox')
     await settleFollow()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
+    expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
     expect(
       screen.getByRole('heading', { name: 'What do you want to make?' })
     ).toBeVisible()
   })
 
+  it.for([
+    {
+      scope: undefined,
+      expectedHeading: 'What do you want to make?',
+      enrollments: 0
+    },
+    {
+      scope: 'local_installation',
+      expectedHeading: 'A little help to get you started!',
+      enrollments: 1
+    }
+  ])(
+    'Desktop uses only installation-scoped history: $scope',
+    async ({ scope, expectedHeading, enrollments }) => {
+      const remoteConfigStore = useRemoteConfigStore()
+      const previousConfig = remoteConfigStore.config
+      remoteConfigStore.acceptConfig({ enable_telemetry: false }, false)
+      onTestFinished(() => {
+        remoteConfigStore.acceptConfig(previousConfig, false)
+      })
+      distribution.isCloud = false
+      vi.mocked(useAuthStore().getWorkspaceAuthTokenOrThrow).mockResolvedValue(
+        'workspace-token'
+      )
+      const enrollProactiveGreeting = vi.fn(async () => true)
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        Telemetry: Object.assign(
+          { capture: vi.fn() },
+          {
+            proactiveGreetingExperimentVersion: 2,
+            getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
+            enrollProactiveGreeting,
+            onProactiveGreetingAdmissionChanged: () => () => undefined
+          }
+        )
+      }
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      const delegate = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).includes('/agent/usage-status')
+          ? Promise.resolve(json(200, { has_used_agent: false, scope }))
+          : delegate(input, init)
+      )
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await waitFor(() =>
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+      )
+      await settleFollow()
+      expect(
+        await screen.findByRole('heading', { name: expectedHeading })
+      ).toBeVisible()
+      expect(enrollProactiveGreeting).toHaveBeenCalledTimes(enrollments)
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+    }
+  )
+
+  it.for([false, true])(
+    'keeps old Desktop hosts outside the experiment with Cloud=%s',
+    async (cloud) => {
+      distribution.isCloud = cloud
+      window.__comfyDesktop2 = {
+        isRemote: () => false,
+        Telemetry: { capture: vi.fn() }
+      }
+      onTestFinished(() => {
+        delete window.__comfyDesktop2
+      })
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await screen.findByRole('textbox')
+      await settleFollow()
+      expect(fetchRequests('/api/agent/usage-status')).toHaveLength(0)
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+      expect(
+        screen.getByRole('heading', { name: 'What do you want to make?' })
+      ).toBeVisible()
+    }
+  )
+
+  it.for([
+    { admitted: false, heading: 'What do you want to make?' },
+    { admitted: true, heading: 'A little help to get you started!' }
+  ])(
+    'uses the host capture decision for Cloud in Desktop: $admitted',
+    async ({ admitted, heading }) => {
+      const remoteConfigStore = useRemoteConfigStore()
+      const previousConfig = remoteConfigStore.config
+      remoteConfigStore.acceptConfig({ enable_telemetry: false }, false)
+      const enrollProactiveGreeting = vi.fn(async () => admitted)
+      window.__comfyDesktop2 = {
+        isRemote: () => true,
+        Telemetry: Object.assign(
+          { capture: vi.fn() },
+          {
+            proactiveGreetingExperimentVersion: 2,
+            getProactiveGreetingAdmission: vi.fn(async () => 'allowed'),
+            enrollProactiveGreeting,
+            onProactiveGreetingAdmissionChanged: () => () => undefined
+          }
+        )
+      }
+      onTestFinished(() => {
+        remoteConfigStore.acceptConfig(previousConfig, false)
+        delete window.__comfyDesktop2
+      })
+      const delegate = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).includes('/agent/usage-status')
+          ? Promise.resolve(json(200, { has_used_agent: false }))
+          : delegate(input, init)
+      )
+      render(AgentPanelRoot, {
+        props: { proactiveAssignment: assignment },
+        global: { plugins: [i18n] }
+      })
+      await waitFor(() =>
+        expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+      )
+      await settleFollow()
+      expect(
+        await screen.findByRole('heading', { name: heading })
+      ).toBeVisible()
+      expect(enrollProactiveGreeting).toHaveBeenCalledOnce()
+      expect(telemetry.trackProactiveGreetingEnrolled).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps the sending pair when identity changes during workflow preparation', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let holdPreparation = false
+    let releasePreparation: (() => void) | undefined
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (holdPreparation && String(input).includes('/workflows')) {
+        holdPreparation = false
+        await new Promise<void>((resolve) => {
+          releasePreparation = resolve
+        })
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+    await settleFollow()
+    holdPreparation = true
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(releasePreparation).toBeDefined())
+    expect(telemetry.trackAgentMessageSent).not.toHaveBeenCalled()
+
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'account-b' })
+    currentUserInfo.value = { id: 'account-b' }
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-other'
+    })
+    releasePreparation!()
+
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+        expect.objectContaining({ proactive_greeting: assignment.telemetry })
+      )
+    )
+  })
+
   it('shows the assigned greeting only after qualification and retires it at the accepted send', async () => {
+    const previousLocale = i18n.global.locale.value
+    i18n.global.locale.value = 'zh'
+    onTestFinished(() => {
+      i18n.global.locale.value = previousLocale
+    })
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({
         id: 'wf-proactive',
@@ -21229,13 +24754,629 @@ describe('AgentPanelRoot proactive qualification', () => {
     expect(screen.getByRole('textbox')).toHaveTextContent(
       'What can you help me with?'
     )
+    expect(
+      telemetry.trackProactiveGreetingEnrolled
+    ).toHaveBeenCalledExactlyOnceWith(
+      {
+        ...assignment.telemetry,
+        canvas_state: 'empty',
+        copy_locale: 'en'
+      },
+      expect.any(AbortSignal)
+    )
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
+    expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
     await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
     expect(
       await screen.findByRole('heading', { name: 'What do you want to make?' })
     ).toBeVisible()
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
+  })
+
+  it('preserves proactive attribution when a failed send is retried', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let messagePosts = 0
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (url.includes('/messages') && init?.method === 'POST') {
+        messagePosts += 1
+        return messagePosts === 1
+          ? json(500, { detail: 'temporary error' })
+          : json(202, ack('wf-proactive', `m-${messagePosts}`))
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+    )
+
+    expect(telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
+  })
+
+  it('keeps an accepted baseline send unattributed while exposure is pending', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).includes('/agent/usage-status')
+        ? Promise.resolve(json(200, { has_used_agent: false }))
+        : delegate(input, init)
+    )
+    let finishExposure!: (admitted: boolean) => void
+    const exposure = new Promise<boolean>((resolve) => {
+      finishExposure = resolve
+    })
+    telemetry.trackProactiveGreetingEnrolled.mockReturnValue(exposure)
+
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await waitFor(() =>
+      expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
+    )
+    expect(
+      screen.getByRole('heading', { name: 'What do you want to make?' })
+    ).toBeVisible()
+    await userEvent.type(screen.getByRole('textbox'), 'Explain this app')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByRole('button', { name: 'Stop' })
+    expect(telemetry.trackAgentMessageSent).toHaveBeenCalledWith(
+      expect.objectContaining({ input_method: 'typed' })
+    )
+    expect(
+      telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]
+    ).not.toHaveProperty('proactive_greeting')
+
+    finishExposure(true)
+    await exposure
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(
+      await screen.findByRole('heading', { name: 'What do you want to make?' })
+    ).toBeVisible()
+    expect(telemetry.trackProactiveGreetingEnrolled).toHaveBeenCalledOnce()
+  })
+})
+
+describe('AgentPanelRoot node ask from the selection toolbox', () => {
+  const KSAMPLER = { id: '7', title: 'KSampler' }
+
+  beforeEach(() => {
+    useAgentPanelStore().enabled = true
+  })
+
+  function makeBoundTab(
+    path = 'workflows/current.json',
+    id = 'wf-42'
+  ): LoadedComfyWorkflow {
+    const tab = addTab(path, {
+      activeState: fromPartial<ComfyWorkflowJSON>({ id })
+    })
+    workflowStore.activeWorkflow = tab
+    useAgentWorkflowTabBindingStore().bind(id, tab.path)
+    return tab
+  }
+
+  it.for([
+    { inputMethod: 'selection_toolbox' as const },
+    { inputMethod: 'selection_toolbox_suggestion' as const }
+  ])(
+    'sends the question to the current chat with nodes and reports $inputMethod telemetry',
+    async ({ inputMethod }) => {
+      const tab = makeBoundTab()
+      useAgentConversationStore().setThreadId('th-1')
+      const bodies = mockMessagesEndpoint('wf-42')
+      renderWithSelectedTarget()
+
+      useAgentPanelStore().pendingNodeAsk = {
+        text: 'What does this node do?',
+        nodes: [KSAMPLER],
+        workflowPath: tab.path,
+        inputMethod
+      }
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.filter(([, init]) => init?.method === 'POST')
+          .map(([url]) => String(url))
+      ).toEqual(['/api/agent/threads/th-1/messages'])
+      expect(bodies[0]).toMatchObject({
+        content: 'What does this node do?',
+        selection: { node_ids: ['7'] }
+      })
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          input_method: inputMethod,
+          node_tag_count: 1
+        })
+      )
+      expect(useAgentPanelStore().pendingNodeAsk).toBeNull()
+    }
+  )
+
+  it('keeps the draft and its origin in the panel composer', async () => {
+    const tab = makeBoundTab()
+    const bodies = mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    useAgentComposerStore().setText('half-written thought')
+    useAgentComposerStore().markSuggestedPrompt({
+      id: 'slot_1',
+      clickId: 'click-1'
+    })
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'Explain these settings',
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      inputMethod: 'selection_toolbox_suggestion'
+    }
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ content: 'Explain these settings' })
+    expect(useAgentComposerStore().draft).toBe('half-written thought')
+    expect(useAgentComposerStore().promptOrigin).toBe('suggestion')
+  })
+
+  it('sends nothing when the workflow with the nodes is no longer open', async () => {
+    makeBoundTab()
+    const bodies = mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'What does this node do?',
+      nodes: [KSAMPLER],
+      workflowPath: 'workflows/closed.json',
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() =>
+      expect(useToast().toasts.map((toast) => toast.title)).toContain(
+        'The workflow with these nodes is no longer open, so nothing was sent.'
+      )
+    )
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('follows the active tab when sending a node ask from another tab and preserves the previous tab draft', async () => {
+    const tabA = makeBoundTab('workflows/a.json', 'wf-a')
+    const tabB = addTab('workflows/b.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-b' })
+    })
+    useAgentWorkflowTabBindingStore().bind('wf-b', tabB.path)
+    const bodies = mockMessagesEndpoint('wf-b')
+    renderWithSelectedTarget()
+    useAgentComposerStore().setText('draft on A')
+
+    await activateTabAsUser(tabB)
+    await settleFollow()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'What does this node do?',
+      nodes: [KSAMPLER],
+      workflowPath: tabB.path,
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      content: 'What does this node do?',
+      selection: { node_ids: ['7'] }
+    })
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(tabB.path)
+
+    await activateTabAsUser(tabA)
+    await settleFollow()
+    expect(useAgentComposerStore().draft).toBe('draft on A')
+  })
+
+  it('sends a pending node ask that is already queued when the panel mounts', async () => {
+    const tab = makeBoundTab()
+    useAgentConversationStore().setThreadId('th-1')
+    const bodies = mockMessagesEndpoint('wf-42')
+    const panel = useAgentPanelStore()
+    panel.setWorkflowTarget(fromPartial<ComfyWorkflow>(tab))
+    panel.pendingNodeAsk = {
+      text: 'What does this node do?',
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      workflowInstanceId: tab.instanceId,
+      inputMethod: 'selection_toolbox'
+    }
+
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({
+      content: 'What does this node do?',
+      selection: { node_ids: ['7'] }
+    })
+  })
+
+  it('sends nothing when a different workflow instance is open at the same path', async () => {
+    const tab = makeBoundTab()
+    const bodies = mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'What does this node do?',
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      workflowInstanceId: 'replaced-instance-id',
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() =>
+      expect(useToast().toasts.map((toast) => toast.title)).toContain(
+        'The workflow with these nodes is no longer open, so nothing was sent.'
+      )
+    )
+    expect(bodies).toHaveLength(0)
+  })
+})
+
+describe('AgentPanelRoot node ask while the chat is busy', () => {
+  const KSAMPLER = { id: '7', title: 'KSampler' }
+  const QUESTION = 'What does this node do?'
+
+  beforeEach(() => {
+    useAgentPanelStore().enabled = true
+  })
+
+  function makeBoundTab(): LoadedComfyWorkflow {
+    const tab = addTab('workflows/current.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({ id: 'wf-42' })
+    })
+    workflowStore.activeWorkflow = tab
+    useAgentWorkflowTabBindingStore().bind('wf-42', tab.path)
+    useAgentConversationStore().setThreadId('th-1')
+    return tab
+  }
+
+  function posts(): string[] {
+    return vi
+      .mocked(fetch)
+      .mock.calls.filter(([, init]) => init?.method === 'POST')
+      .map(([url]) => String(url))
+  }
+
+  async function waitForInitialHydration(): Promise<void> {
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(([url]) =>
+            String(url).includes('/api/agent/threads/th-1/messages')
+          )
+      ).toBe(true)
+    )
+    await settleFollow()
+  }
+
+  it('puts the question in the panel composer with its nodes and input method while the agent works', async () => {
+    const tab = makeBoundTab()
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    await waitForInitialHydration()
+    useAgentConversationStore().startTurn(toTurnId('m-live'))
+    await nextTick()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      inputMethod: 'selection_toolbox_suggestion'
+    }
+
+    await waitFor(() =>
+      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION)
+    )
+    expect(useAgentComposerStore().nodes).toEqual([
+      expect.objectContaining({ id: '7', title: 'KSampler' })
+    ])
+    expect(useAgentComposerStore().promptOrigin).toBe(
+      'selection_toolbox_suggestion'
+    )
+    expect(posts()).toEqual([])
+  })
+
+  it('keeps an existing panel draft and says the question was not sent', async () => {
+    const tab = makeBoundTab()
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    await waitForInitialHydration()
+    useAgentComposerStore().setText('half-written thought')
+    useAgentConversationStore().startTurn(toTurnId('m-live'))
+    await nextTick()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() =>
+      expect(useToast().toasts.map((toast) => toast.title)).toContain(
+        "Comfy Agent is still working. Send your question when it's done."
+      )
+    )
+    expect(useAgentComposerStore().draft).toBe('half-written thought')
+    expect(useAgentComposerStore().nodes).toEqual([])
+    expect(posts()).toEqual([])
+  })
+
+  it('holds a second question while the first one is still being sent', async () => {
+    const tab = makeBoundTab()
+    mockMessagesEndpoint('wf-42')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    let releaseFirstPost: ((response: Response) => void) | undefined
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).includes('/messages') && init?.method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          releaseFirstPost = resolve
+        })
+      }
+      return base(input, init)
+    })
+    renderWithSelectedTarget()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'Explain these settings',
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      inputMethod: 'selection_toolbox_suggestion'
+    }
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [{ id: '8', title: 'VAE Decode' }],
+      workflowPath: tab.path,
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() =>
+      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION)
+    )
+    expect(posts()).toHaveLength(1)
+
+    releaseFirstPost?.(
+      new Response(JSON.stringify({ thread_id: 'th-1', message_id: 'm-1' }), {
+        status: 202,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    )
+    await waitFor(() =>
+      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false)
+    )
+  })
+
+  it('keeps a failed direct node ask as a retryable pending send in the transcript without clobbering panel drafts', async () => {
+    const tab = makeBoundTab()
+    mockMessagesEndpoint('wf-42')
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input).includes('/messages') && init?.method === 'POST') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: 'server error' }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' }
+          })
+        )
+      }
+      return base(input, init)
+    })
+    renderWithSelectedTarget()
+    await waitForInitialHydration()
+    useAgentComposerStore().setText('existing panel draft')
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      inputMethod: 'selection_toolbox'
+    }
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible()
+    const failedEntry = useAgentConversationStore().entries.find(
+      (entry) => entry.role === 'user' && entry.pending?.status === 'failed'
+    )
+    const pendingSend =
+      failedEntry?.role === 'user' && failedEntry.pending
+        ? useAgentConversationStore().getPendingSend(
+            failedEntry.pending.clientMessageId
+          )
+        : undefined
+    expect(pendingSend).toMatchObject({
+      rawText: QUESTION,
+      sentTags: [KSAMPLER],
+      inputMethod: 'selection_toolbox'
+    })
+    expect(useAgentComposerStore().draft).toBe('existing panel draft')
+  })
+
+  it('puts the question in the panel composer when the send is refused', async () => {
+    workflowStore.activeWorkflow = null
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [KSAMPLER],
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() =>
+      expect(useAgentComposerStore().draft.trim()).toBe(QUESTION)
+    )
+    expect(posts()).toEqual([])
+  })
+
+  it('keeps both asks when a second ask arrives while hydration is still pending', async () => {
+    const tab = makeBoundTab()
+    const bodies = mockMessagesEndpoint('wf-42')
+    let releaseHydration: ((response: Response) => void) | undefined
+    let releaseFirstPost: ((response: Response) => void) | undefined
+    const base = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const url = String(input)
+      if (
+        url.includes('/api/agent/threads/th-1/messages') &&
+        init?.method !== 'POST'
+      ) {
+        return new Promise<Response>((resolve) => {
+          releaseHydration = resolve
+        })
+      }
+      if (url.includes('/messages') && init?.method === 'POST') {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+        return new Promise<Response>((resolve) => {
+          releaseFirstPost = resolve
+        })
+      }
+      return base(input, init)
+    })
+    renderWithSelectedTarget()
+
+    await waitFor(() => expect(releaseHydration).toBeDefined())
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'First question',
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      workflowInstanceId: tab.instanceId,
+      inputMethod: 'selection_toolbox'
+    }
+    await nextTick()
+    useAgentPanelStore().pendingNodeAsk = {
+      text: 'Second question',
+      nodes: [{ id: '8', title: 'VAE Decode' }],
+      workflowPath: tab.path,
+      workflowInstanceId: tab.instanceId,
+      inputMethod: 'selection_toolbox_suggestion'
+    }
+    await nextTick()
+
+    releaseHydration!(
+      new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    )
+
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ content: 'First question' })
+    await waitFor(() =>
+      expect(useAgentComposerStore().draft.trim()).toBe('Second question')
+    )
+    expect(bodies).toHaveLength(1)
+
+    releaseFirstPost?.(
+      new Response(JSON.stringify({ thread_id: 'th-1', message_id: 'm-1' }), {
+        status: 202,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    )
+    await waitFor(() =>
+      expect(useAgentConversationStore().hasSendingPendingSend).toBe(false)
+    )
+  })
+
+  it('warns without replacing an existing panel draft when a direct node ask withdraws', async () => {
+    const tab = makeBoundTab()
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    await waitForInitialHydration()
+    useAgentComposerStore().setText('half-written thought')
+    Object.assign(useAgentConsentStore(), { accepted: false })
+    withConsent.mockResolvedValueOnce(undefined)
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      workflowInstanceId: tab.instanceId,
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() =>
+      expect(useToast().toasts.map((toast) => toast.title)).toContain(
+        "Your question wasn't sent because you already have a draft in the chat."
+      )
+    )
+    expect(useAgentComposerStore().draft).toBe('half-written thought')
+    expect(posts()).toEqual([])
+  })
+
+  it('does not stage a withdrawn direct node ask into a new chat after switching chats at a gate', async () => {
+    const tab = makeBoundTab()
+    mockMessagesEndpoint('wf-42')
+    renderWithSelectedTarget()
+    await waitForInitialHydration()
+    Object.assign(useAgentConsentStore(), { accepted: false })
+    let releaseConsent: (() => void) | undefined
+    withConsent.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseConsent = resolve
+        })
+    )
+
+    useAgentPanelStore().pendingNodeAsk = {
+      text: QUESTION,
+      nodes: [KSAMPLER],
+      workflowPath: tab.path,
+      workflowInstanceId: tab.instanceId,
+      inputMethod: 'selection_toolbox'
+    }
+
+    await waitFor(() => expect(releaseConsent).toBeDefined())
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    releaseConsent!()
+    await settleFollow()
+
+    expect(useAgentComposerStore().draft).toBe('')
+    expect(useAgentComposerStore().nodes).toEqual([])
+    expect(useToast().toasts.map((toast) => toast.title)).not.toContain(
+      "Your question wasn't sent because you already have a draft in the chat."
+    )
+    expect(posts()).toEqual([])
   })
 })

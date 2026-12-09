@@ -8,8 +8,8 @@ import {
   normalizeMarqueeRect,
   selectMarqueeIds
 } from '@comfyorg/assets-core/selection'
-import { clipRectToBounds } from '@/utils/mathUtil'
 import type { ReadOnlyRectEdges as RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
+import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 const DRAG_THRESHOLD_PX = 4
 const CARD_SELECTOR = '[data-asset-id]'

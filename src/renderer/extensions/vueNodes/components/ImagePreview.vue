@@ -11,6 +11,9 @@
       ref="gridEl"
       data-testid="image-grid"
       data-image-preview-grid
+      :data-count="items.length"
+      :data-columns="gridCols"
+      :data-thumbnail-aspect-ratio="imageAspectRatio"
       class="relative grid w-full flex-1 gap-1 rounded-sm p-1 contain-size"
       :style="{ gridTemplateColumns: `repeat(${gridCols}, 1fr)` }"
     >
@@ -71,7 +74,7 @@
           {{ $t('g.imageFailedToLoad') }}
         </p>
         <p class="mt-1 text-xs">
-          {{ items[currentIndex].filename }}
+          {{ currentItem?.filename }}
         </p>
       </div>
       <!-- Loading State -->
@@ -286,14 +289,17 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { isHdrResult } from '@/utils/resultItem'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
-import { IMAGE_PREVIEW_CONTENT_MIN_HEIGHT } from './imagePreviewLayout'
+import {
+  IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
+  imageGridColumns
+} from './imagePreviewLayout'
 
 const DISPLAY_MAX_EDGE = 1024
 const PRELOAD_MIN_SCALE = 1
@@ -357,8 +363,11 @@ const imageKeys = computed(() =>
 const gridUrls = computed(() =>
   items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
 )
+const currentItem = computed<AugmentedResultItem | undefined>(
+  () => items[currentIndex.value]
+)
 const isHdr = computed(
-  () => items.length > 0 && isHdrResult(items[currentIndex.value])
+  () => currentItem.value !== undefined && isHdrResult(currentItem.value)
 )
 const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>
@@ -388,24 +397,32 @@ const currentDisplayImage = computed(() =>
     : undefined
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
+const loadedOriginal = ref<string>()
 const mainImageSrc = computed(() =>
   isHdr.value || showFullResolution.value
     ? currentImageUrl.value
-    : currentDisplayImage.value?.blob
-      ? displayImageUrl.value
-      : currentDisplayImage.value?.source
+    : ((currentDisplayImage.value?.blob
+        ? displayImageUrl.value
+        : currentDisplayImage.value?.source) ??
+      (loadedOriginal.value === imageKeys.value[currentIndex.value]
+        ? currentImageUrl.value
+        : undefined))
 )
 const isDownscaled = computed(
-  () => !showFullResolution.value && !!currentDisplayImage.value?.blob
+  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined
   return !!node && hasMultipleOutputs(node)
 })
-const gridCols = computed(() => {
-  const bias = gridWidth.value / gridHeight.value / imageAspectRatio.value
-  return Math.max(Math.round(Math.sqrt(items.length * bias)), 1)
-})
+const gridCols = computed(() =>
+  imageGridColumns({
+    count: items.length,
+    width: gridWidth.value,
+    height: gridHeight.value,
+    aspectRatio: imageAspectRatio.value
+  })
+)
 
 const { camera } = useTransformState()
 const isZoomedIn = computed(() => camera.z >= PRELOAD_MIN_SCALE)
@@ -468,6 +485,8 @@ onBeforeUnmount(() => {
 function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
+  if (img.getAttribute('src') === currentImageUrl.value)
+    loadedOriginal.value = imageKeys.value[currentIndex.value]
   stopDelayedLoader()
   showLoader.value = false
   imageError.value = false

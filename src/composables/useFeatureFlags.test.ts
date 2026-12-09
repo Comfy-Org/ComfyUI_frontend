@@ -472,6 +472,21 @@ describe('useFeatureFlags', () => {
     })
   })
 
+  describe('workspaceBudgetsHardCapsEnabled', () => {
+    it.for([
+      { case: 'missing', value: undefined, expected: false },
+      { case: 'malformed', value: 'true', expected: false },
+      { case: 'served false', value: false, expected: false },
+      { case: 'served true', value: true, expected: true }
+    ])('is $expected when $case', ({ value, expected }) => {
+      vi.mocked(api.getServerFeature).mockReturnValue(value)
+
+      expect(useFeatureFlags().flags.workspaceBudgetsHardCapsEnabled).toBe(
+        expected
+      )
+    })
+  })
+
   describe('nodeLibraryEssentialsEnabled', () => {
     beforeEach(() => {
       vi.mocked(distributionTypes).isNightly = true

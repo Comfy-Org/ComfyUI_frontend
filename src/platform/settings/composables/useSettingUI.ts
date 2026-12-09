@@ -9,7 +9,7 @@ import {
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -76,6 +76,7 @@ export function useSettingUI(
       Object.values(settingStore.settingsById).filter(
         (setting: SettingParams) =>
           setting.type !== 'hidden' &&
+          !setting.deprecated &&
           !(shouldRenderVueNodes.value && setting.hideInVueNodes)
       ),
       (setting: SettingParams) => setting.category || setting.id.split('.')
@@ -153,7 +154,7 @@ export function useSettingUI(
       children: []
     },
     component: defineAsyncComponent(
-      () => import('@/components/dialog/content/setting/UserPanel.vue')
+      () => import('@/platform/auth/components/UserPanel.vue')
     )
   }
 

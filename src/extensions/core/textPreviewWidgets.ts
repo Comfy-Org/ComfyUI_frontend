@@ -21,12 +21,15 @@ export function addTextPreviewWidgets(node: LGraphNode) {
   const widgetStore = useWidgetValueStore()
   let fallbackValue = ''
 
-  const previewWidgetId = () =>
-    widgetId(
-      resolveNodeRootGraphId(node, useApp().rootGraph.id),
-      node.id,
-      PREVIEW_WIDGET_NAME
+  const storedPreview = () => {
+    const graphId = resolveNodeRootGraphId(
+      node,
+      useApp().rootGraphOrUndefined?.id
     )
+    return graphId
+      ? widgetStore.getWidget(widgetId(graphId, node.id, PREVIEW_WIDGET_NAME))
+      : undefined
+  }
 
   const preview = new ComponentWidgetImpl<string | object>({
     node,
@@ -39,12 +42,12 @@ export function addTextPreviewWidgets(node: LGraphNode) {
       hideInPanel: true,
       getMinHeight: () => 60,
       getValue: () => {
-        const stored = widgetStore.getWidget(previewWidgetId())?.value
+        const stored = storedPreview()?.value
         return typeof stored === 'string' ? stored : fallbackValue
       },
       setValue: (value: string | object) => {
         fallbackValue = typeof value === 'string' ? value : ''
-        const state = widgetStore.getWidget(previewWidgetId())
+        const state = storedPreview()
         if (state) state.value = fallbackValue
       }
     }

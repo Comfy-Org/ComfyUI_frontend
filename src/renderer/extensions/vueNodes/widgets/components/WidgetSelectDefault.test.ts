@@ -5,11 +5,12 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SimplifiedWidget, WidgetValue } from '@/types/simplifiedWidget'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
+import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({
   legacy: false,
@@ -27,6 +28,7 @@ const i18n = createI18n({
       widgets: {
         selectFolder: 'Folder: {name}',
         backFromFolder: 'Back: {name}',
+        goToFolder: 'Go to folder: {name}',
         lockFolder: 'Lock folder: {name}',
         unlockFolder: 'Unlock folder: {name}',
         folderLocked: 'Locked to folder: {name}',
@@ -48,16 +50,18 @@ describe('WidgetSelectDefault', () => {
 
   const createWidget = (
     values: unknown,
-    options: Record<string, unknown> = {}
-  ): SimplifiedWidget<string | undefined> => ({
-    name: 'test_combo',
-    type: 'combo',
-    value: undefined,
-    options: { values, ...options }
-  })
+    options: Record<string, unknown> = {},
+    name = 'test_combo'
+  ): WidgetId =>
+    registerTestWidget({
+      name,
+      type: 'combo',
+      value: undefined,
+      options: { values, ...options }
+    })
 
   function renderComponent(
-    widget: SimplifiedWidget<string | undefined>,
+    widgetId: WidgetId,
     modelValue?: WidgetValue,
     slots?: Record<string, string>,
     filenameSummary = false
@@ -66,8 +70,7 @@ describe('WidgetSelectDefault', () => {
     const user = userEvent.setup()
     const result = render(WidgetSelectDefault, {
       props: {
-        widget,
-        widgetId: widgetId('test-graph', toNodeId(1), widget.name),
+        widgetId,
         modelValue,
         filenameSummary,
         'onUpdate:modelValue': onUpdate
@@ -94,7 +97,7 @@ describe('WidgetSelectDefault', () => {
     const user = userEvent.setup()
     const { emitted } = render(WidgetSelectDefault, {
       props: {
-        widget: createWidget(['euler', 'heun']),
+        widgetId: createWidget(['euler', 'heun']),
         modelValue: 'euler'
       },
       global: {
@@ -173,6 +176,75 @@ describe('WidgetSelectDefault', () => {
       )
 
       expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
+    }
+  )
+
+  const studioLock = { directory: ['studio'] }
+  const sdxlLock = { directory: ['studio', 'sdxl'] }
+  const otherLock = { directory: ['other'] }
+
+  it('keeps Windows separators in the path within a locked folder', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.ShowNestedValuePath'] =
+      'Always'
+    const raw = 'studio\\sdxl\\model.safetensors'
+    const widgetId = createWidget([raw])
+    useWidgetFolderLockStore().set(widgetId, studioLock)
+    renderComponent(widgetId, raw, undefined, true)
+
+    expect(
+      screen.getByTestId('widget-select-default-trigger').textContent.trim()
+    ).toBe('sdxl\\model.safetensors')
+  })
+
+  it.for([
+    { mode: 'Never', lock: undefined, summary: 'model' },
+    { mode: 'Never', lock: studioLock, summary: 'model' },
+    { mode: 'Always', lock: undefined, summary: 'studio/sdxl/model' },
+    { mode: 'Always', lock: studioLock, summary: 'sdxl/model' },
+    { mode: 'When Locked', lock: undefined, summary: 'model' },
+    { mode: 'When Locked', lock: studioLock, summary: 'sdxl/model' },
+    { mode: 'When Locked', lock: sdxlLock, summary: 'model' },
+    { mode: 'When Locked', lock: otherLock, summary: 'studio/sdxl/model' }
+  ] as const)(
+    'summarizes with containing path mode $mode and lock $lock as $summary',
+    ({ mode, lock, summary }) => {
+      const settings = useSettingStore()
+      settings.settingValues['Comfy.VueNodes.HideSafeModelExtensions'] = true
+      settings.settingValues['Comfy.VueNodes.ShowNestedValuePath'] = mode
+      const raw = 'studio/sdxl/model.safetensors'
+      const widgetId = createWidget([raw])
+      useWidgetFolderLockStore().set(widgetId, lock)
+      renderComponent(widgetId, raw, undefined, true)
+
+      expect(
+        screen.getByTestId('widget-select-default-trigger').textContent.trim()
+      ).toBe(summary)
+    }
+  )
+
+  it.for([
+    {
+      caseInsensitive: false,
+      expected: ['Alpha.pt', 'Delta.pt', 'beta.pt', 'gamma.pt']
+    },
+    {
+      caseInsensitive: true,
+      expected: ['Alpha.pt', 'beta.pt', 'Delta.pt', 'gamma.pt']
+    }
+  ])(
+    'lists server-sorted files as $expected with case-insensitive sorting $caseInsensitive',
+    async ({ caseInsensitive, expected }) => {
+      useSettingStore().settingValues[
+        'Comfy.VueNodes.CaseInsensitiveModelSort'
+      ] = caseInsensitive
+      const { user } = renderComponent(
+        createWidget(['Alpha.pt', 'Delta.pt', 'beta.pt', 'gamma.pt']),
+        'beta.pt'
+      )
+
+      await openDropdown(user)
+
+      expect(optionLabels()).toEqual(expected)
     }
   )
 
@@ -438,7 +510,11 @@ describe('WidgetSelectDefault', () => {
         'archive/portrait.safetensors'
       ]
     },
-    { query: 'studio archive', labels: [] }
+    { query: 'studio archive', labels: [] },
+    {
+      query: 'portrait03',
+      labels: ['studio/models/portrait_03.safetensors']
+    }
   ])(
     'matches every whitespace-separated term of "$query" anywhere in the path',
     async ({ query, labels }) => {
@@ -531,6 +607,69 @@ describe('WidgetSelectDefault', () => {
       )
       await openDropdown(user)
       expect(optionLabels()).toEqual(labels)
+    }
+  )
+
+  it('returns to a parent folder from its breadcrumb segment', async () => {
+    const { user } = renderComponent(
+      createWidget([
+        'MOSS/image/nested/portrait.safetensors',
+        'MOSS/video/clip.safetensors'
+      ]),
+      '',
+      undefined,
+      true
+    )
+    await openDropdown(user)
+    await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
+    await user.click(screen.getByRole('option', { name: 'Folder: image' }))
+    await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
+    expect(
+      screen.queryByRole('button', {
+        name: 'Go to folder: MOSS / image / nested'
+      })
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Go to folder: MOSS' }))
+
+    expect(screen.getByTitle('MOSS')).toBeVisible()
+    expect(optionLabels()).toEqual(['image', 'video'])
+  })
+
+  it.for([
+    {
+      scenario: 'inside a locked folder',
+      search: '{Shift}',
+      buttons: [
+        'Go to folder: MOSS / image',
+        'Go to folder: MOSS / image / nested'
+      ]
+    },
+    { scenario: 'while searching', search: 'portrait', buttons: [] }
+  ])(
+    'offers breadcrumb buttons $buttons $scenario',
+    async ({ search, buttons }) => {
+      const { user } = renderComponent(
+        createWidget(['MOSS/image/nested/deep/portrait.safetensors']),
+        '',
+        undefined,
+        true
+      )
+      await openDropdown(user)
+      await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
+      await user.click(screen.getByRole('option', { name: 'Folder: image' }))
+      await user.click(
+        screen.getByRole('button', { name: 'Lock folder: MOSS / image' })
+      )
+      await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
+      await user.click(screen.getByRole('option', { name: 'Folder: deep' }))
+      await user.type(screen.getByRole('combobox', { name: 'Search' }), search)
+
+      expect(
+        screen
+          .queryAllByRole('button', { name: /^Go to folder/ })
+          .map((button) => button.getAttribute('aria-label'))
+      ).toEqual(buttons)
     }
   )
 
@@ -727,7 +866,9 @@ describe('WidgetSelectDefault', () => {
     it('reactively updates when widget prop changes', async () => {
       const { rerender, user } = renderComponent(createWidget(['x', 'y']))
 
-      await rerender({ widget: createWidget(['x', 'y', 'z']) })
+      await rerender({
+        widgetId: createWidget(['x', 'y', 'z'], {}, 'replacement_combo')
+      })
       await openDropdown(user)
 
       expect(optionLabels()).toEqual(['x', 'y', 'z'])
@@ -985,7 +1126,11 @@ describe('WidgetSelectDefault', () => {
 
       await user.keyboard('{Escape}')
       await rerender({
-        widget: createWidget(['a', 'b', 'c', 'd', 'e'])
+        widgetId: createWidget(
+          ['a', 'b', 'c', 'd', 'e'],
+          {},
+          'replacement_combo'
+        )
       })
       await openDropdown(user)
 

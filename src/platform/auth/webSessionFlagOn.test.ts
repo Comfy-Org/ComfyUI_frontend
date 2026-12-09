@@ -30,12 +30,13 @@ import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
 import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
 import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import {
   clearPreservedQuery,
   getPreservedQueryParam
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   bootCloudIdentity,
   cloudSignIn
@@ -75,15 +76,18 @@ import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 import { api } from '@/scripts/api'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 import type { ComfyApp } from '@/scripts/app'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { createDisposablePinia } from '@/testing/pinia'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { NO_PERSONAL_WORKSPACE, useAuthStore } from '@/stores/authStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import {
+  NO_PERSONAL_WORKSPACE,
+  useAuthStore
+} from '@/platform/auth/stores/authStore'
 import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   isStorageAvailable,
@@ -173,7 +177,7 @@ vi.mock(import('@/views/layouts/LayoutDefault.vue'), async () => ({
   default: defineComponent({ render: () => null })
 }))
 
-vi.mock(import('@/views/UserSelectView.vue'), async () => ({
+vi.mock(import('@/platform/localUsers/UserSelectView.vue'), async () => ({
   default: defineComponent({ render: () => null })
 }))
 
@@ -717,6 +721,7 @@ function capabilitiesResponse({
       can_view_pending_invites: false,
       can_view_team_usage: false,
       can_view_workspace_usage: false,
+      can_view_unallocated_usage: false,
       can_edit_workspace: false,
       can_manage_auto_top_up: false,
       can_view_auto_top_up: false,
@@ -3564,6 +3569,25 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       returnTo: '/user-select'
     })
     expect(landings).toEqual([])
+  })
+
+  it('does not redirect when the re-entry attempt cannot be recorded', async ({
+    router
+  }) => {
+    rememberSignedInSession({
+      id: 'user-a',
+      email: 'ada@acme.com',
+      emailVerified: true,
+      signInProvider: 'saml.workos'
+    })
+    vi.spyOn(safeSessionStorage, 'setItem').mockReturnValue('failed')
+
+    await loadPage(router, 'none')
+    await expect(visit(router, '/user-select')).resolves.toMatchObject({
+      landed: '/cloud/login'
+    })
+
+    expect(assign).not.toHaveBeenCalled()
   })
 
   it('with sso_enabled off sends that tab to the plain login page', async ({
