@@ -255,6 +255,21 @@ export class NamedOutputHelper {
     }, nodeId)
   }
 
+  async getSlotLabel(
+    nodeId: NodeId,
+    direction: 'input' | 'output',
+    slot: number
+  ): Promise<string | undefined> {
+    return this.comfyPage.page.evaluate(
+      ([nodeId, direction, slot]) => {
+        const node = window.app!.graph.getNodeById(nodeId)
+        return (direction === 'input' ? node?.inputs : node?.outputs)?.[slot]
+          ?.label
+      },
+      [nodeId, direction, slot] as const
+    )
+  }
+
   async getOutputNames(nodeId: NodeId): Promise<unknown> {
     const workflow = await this.comfyPage.workflow.getExportedWorkflow()
     return workflow.nodes.find((node) => String(node.id) === String(nodeId))

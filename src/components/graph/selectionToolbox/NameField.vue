@@ -1,18 +1,28 @@
 <template>
   <form
     ref="root"
-    data-testid="output-name-field"
+    data-testid="name-field"
     class="flex h-8 items-center gap-2 pl-2"
     @submit.prevent="emit('submit', text)"
     @keydown.escape="onRootEscape"
   >
-    <i aria-hidden="true" class="icon-[lucide--tag] text-muted-foreground" />
+    <i
+      aria-hidden="true"
+      :class="names.icon"
+      class="shrink-0 text-muted-foreground"
+    />
+    <span
+      aria-hidden="true"
+      class="text-xs whitespace-nowrap text-muted-foreground"
+    >
+      {{ names.label }}
+    </span>
     <input
       ref="input"
       v-model="text"
       type="text"
-      :aria-label="t('contextMenu.Name Output')"
-      :placeholder="t('contextMenu.Name Output')"
+      :aria-label="names.label"
+      :placeholder="names.label"
       class="w-48 min-w-0 border-none bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
     />
     <Button
@@ -28,17 +38,28 @@
 
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 
-const { value } = defineProps<{ value: string }>()
+const { value, edits } = defineProps<{
+  value: string
+  edits: 'linkName' | 'slotLabel'
+}>()
 const emit = defineEmits<{ submit: [value: string]; cancel: [] }>()
 
 const { t } = useI18n()
+const names = computed(() =>
+  edits === 'slotLabel'
+    ? {
+        label: t('contextMenu.Rename Slot'),
+        icon: 'icon-[lucide--text-cursor-input]'
+      }
+    : { label: t('contextMenu.Name Output'), icon: 'icon-[lucide--tag]' }
+)
 const root = useTemplateRef<HTMLElement>('root')
 const input = useTemplateRef<HTMLInputElement>('input')
 const text = ref(value)

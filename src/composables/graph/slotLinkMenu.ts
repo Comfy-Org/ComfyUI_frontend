@@ -36,8 +36,8 @@ import {
 import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
-import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
-import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
+import { openOutputNameField } from '@/core/graph/nameField/nameField'
+import type { NameFieldHost } from '@/core/graph/nameField/nameField'
 import {
   canHoldOutputName,
   connectWithHiddenLink,
