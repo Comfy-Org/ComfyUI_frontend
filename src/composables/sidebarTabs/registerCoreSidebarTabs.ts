@@ -6,6 +6,7 @@ import { useModelLibrarySidebarTab } from '@/platform/assets/integration/useMode
 import { useNodeLibrarySidebarTab } from '@/composables/sidebarTabs/useNodeLibrarySidebarTab'
 import { registerLocalMcpSurface } from '@/platform/localMcp/registerLocalMcpSurface'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { registerProjectsSidebarTab } from '@/platform/workspace/projects/registerProjectsSidebarTab'
 import { useAppsSidebarTab } from '@/platform/workflow/management/composables/useAppsSidebarTab'
 import { useWorkflowsSidebarTab } from '@/platform/workflow/management/composables/useWorkflowsSidebarTab'
 import { useMenuItemStore } from '@/stores/menuItemStore'
@@ -34,6 +35,7 @@ export function registerCoreSidebarTabs() {
     (enabled) => syncJobHistoryTab(enabled)
   )
 
+  registerProjectsSidebarTab()
   sidebarTabStore.registerSidebarTab(useAssetsSidebarTab())
   sidebarTabStore.registerSidebarTab(useNodeLibrarySidebarTab())
   sidebarTabStore.registerSidebarTab(useModelLibrarySidebarTab())

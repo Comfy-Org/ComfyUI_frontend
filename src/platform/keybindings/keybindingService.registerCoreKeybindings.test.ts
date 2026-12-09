@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+
+vi.mock(import('firebase/auth'))
 
 describe('keybindingService - registerCoreKeybindings', () => {
   it('can run again when GraphView remounts', () => {

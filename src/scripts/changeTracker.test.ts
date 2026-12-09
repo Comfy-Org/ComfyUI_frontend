@@ -41,6 +41,9 @@ import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+
+vi.mock(import('firebase/auth'))
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
@@ -413,6 +416,77 @@ describe('ChangeTracker', () => {
         expect(undo).toHaveBeenCalledTimes(undoCalls)
       }
     )
+
+    it('skips undo and redo shortcuts without preventDefault while a full-page sidebar tab is open and restores them on close', async () => {
+      const tracker = createTracker()
+      const undo = vi.spyOn(tracker, 'undo').mockResolvedValue()
+      const redo = vi.spyOn(tracker, 'redo').mockResolvedValue()
+      const frames: FrameRequestCallback[] = []
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
+        frames.push(frame)
+      )
+      const addEventListener = vi
+        .spyOn(window, 'addEventListener')
+        .mockImplementation(() => {})
+      ChangeTracker.init()
+      const keydown = addEventListener.mock.calls.find(
+        ([type]) => type === 'keydown'
+      )?.[1]
+      if (typeof keydown !== 'function')
+        throw new Error('keydown listener missing')
+
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        {
+          id: 'projects',
+          title: 'Projects',
+          type: 'custom',
+          fullPage: true,
+          render: () => {}
+        }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'projects'
+
+      const undoEvent = new KeyboardEvent('keydown', {
+        key: 'z',
+        ctrlKey: true,
+        cancelable: true
+      })
+      const redoEvent = new KeyboardEvent('keydown', {
+        key: 'y',
+        ctrlKey: true,
+        cancelable: true
+      })
+      keydown(undoEvent)
+      keydown(redoEvent)
+
+      expect(undoEvent.defaultPrevented).toBe(false)
+      expect(redoEvent.defaultPrevented).toBe(false)
+      expect(frames).toHaveLength(0)
+      expect(undo).not.toHaveBeenCalled()
+      expect(redo).not.toHaveBeenCalled()
+
+      sidebarTabStore.activeSidebarTabId = null
+
+      const undoAfterClose = new KeyboardEvent('keydown', {
+        key: 'z',
+        ctrlKey: true,
+        cancelable: true
+      })
+      const redoAfterClose = new KeyboardEvent('keydown', {
+        key: 'y',
+        ctrlKey: true,
+        cancelable: true
+      })
+      keydown(undoAfterClose)
+      keydown(redoAfterClose)
+      expect(undoAfterClose.defaultPrevented).toBe(true)
+      expect(redoAfterClose.defaultPrevented).toBe(true)
+      for (const frame of frames) await frame(0)
+
+      expect(undo).toHaveBeenCalledOnce()
+      expect(redo).toHaveBeenCalledOnce()
+    })
 
     describe('modifier release around history shortcuts', () => {
       let events: EventTarget
