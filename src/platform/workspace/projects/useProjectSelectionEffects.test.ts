@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -13,6 +14,8 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+
+vi.mock(import('@/composables/useFeatureFlags'))
 
 describe('useProjectSelectionEffects', () => {
   let scope: EffectScope
@@ -84,6 +87,18 @@ describe('useProjectSelectionEffects', () => {
     expect(useQueueStore().update).not.toHaveBeenCalled()
   })
 
+  it('does not reload lists or reconnect the socket when the project changes without an active workspace', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    await nextTick()
+    setSelectedProjectId('proj-studio')
+    await nextTick()
+
+    expect(api.reconnectSocket).not.toHaveBeenCalled()
+    expect(useWorkflowStore().syncWorkflows).not.toHaveBeenCalled()
+    expect(useAssetsStore().invalidateAll).not.toHaveBeenCalled()
+    expect(useQueueStore().update).not.toHaveBeenCalled()
+  })
+
   it('skips loading projects while activeWorkspaceId is null and loads once when a workspace arrives', async () => {
     scope.stop()
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
@@ -102,19 +117,25 @@ describe('useProjectSelectionEffects', () => {
   })
 })
 
-it('does not fetch authenticated lists when mounted while signed out', async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response('[]'))
-  vi.spyOn(api, 'getHistory').mockResolvedValue([])
-  Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
-  setSelectedProjectId(undefined)
+it.for([false, true])(
+  'does not fetch authenticated lists while signed out (assetsEnabled=%s)',
+  async (assetsEnabled) => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
+    vi.mocked(fetch).mockResolvedValue(new Response('[]'))
+    vi.spyOn(api, 'getHistory').mockResolvedValue([])
+    vi.spyOn(api, 'fetchApi').mockResolvedValue(new Response('[]'))
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    setSelectedProjectId(undefined)
 
-  const scope = effectScope()
-  try {
-    scope.run(() => useProjectSelectionEffects())
-    await nextTick()
-    expect(fetch).not.toHaveBeenCalled()
-    expect(api.getHistory).not.toHaveBeenCalled()
-  } finally {
-    scope.stop()
+    const scope = effectScope()
+    try {
+      scope.run(() => useProjectSelectionEffects())
+      await nextTick()
+      expect(fetch).not.toHaveBeenCalled()
+      expect(api.getHistory).not.toHaveBeenCalled()
+      expect(api.fetchApi).not.toHaveBeenCalled()
+    } finally {
+      scope.stop()
+    }
   }
-})
+)
