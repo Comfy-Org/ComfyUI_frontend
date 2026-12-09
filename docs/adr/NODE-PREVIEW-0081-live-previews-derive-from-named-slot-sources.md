@@ -93,12 +93,20 @@ and a virtual node with nothing connected resolve to `undefined`. A
 `resolveVirtualOutput` target resolves only when it lies in a graph on the
 host chain, under that prefix of the chain. Descending into a subgraph whose
 definition is already on the host chain resolves to `undefined`, so a
-definition that contains an instance of itself terminates.
+definition that contains an instance of itself terminates. A
+`resolveVirtualOutput` that throws is reported once per page and resolves to
+`undefined`.
+
+As in execution, the type that picks a bypassed node's input is the type of
+the input the chain started from. It carries through virtual nodes and across
+subgraph inputs and outputs, so a Reroute between a bypassed node and its
+consumer does not change which input passes through. Passing through a
+bypassed node restarts with that node's input type.
 
 ### Each input slot is resolved once and cached
 
 `sourceOf` keeps one `computed` per input slot, keyed by the slot's node,
-its host path, and its name. Each rule either answers directly or defers to
+its host path, its name, and the carried type when there is one. Each rule either answers directly or defers to
 `sourceOf` of another input slot, so a chain is a series of cached `computed`s
 and resolving a downstream input reuses every upstream answer. Repeated reads
 are O(1). Vue tracks the link store entries, slot arrays, and node modes each

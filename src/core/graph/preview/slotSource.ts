@@ -8,6 +8,7 @@ import {
 import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
 import { useLinkStore } from '@/stores/linkStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
@@ -20,8 +21,12 @@ export interface InstanceSlot {
   readonly name: string
 }
 
-function instanceSlotKey({ node, hosts, name }: InstanceSlot): string {
-  return JSON.stringify([...hosts.map((host) => host.id), node.id, name])
+interface TypedInput extends InstanceSlot {
+  readonly type?: ISlotType
+}
+
+function instanceSlotKey({ node, hosts, name, type }: TypedInput): string {
+  return JSON.stringify([...hosts.map((host) => host.id), node.id, name, type])
 }
 
 function sameHosts(
@@ -37,9 +42,9 @@ interface CachedSlot<T> {
 }
 
 /** Caches `evaluate` per instance slot in a `computed`; a slot re-entered while evaluating yields `undefined`. */
-export function memoizeBySlot<T>(
-  evaluate: (slot: InstanceSlot) => T | undefined
-): (slot: InstanceSlot) => T | undefined {
+export function memoizeBySlot<T, S extends TypedInput = InstanceSlot>(
+  evaluate: (slot: S) => T | undefined
+): (slot: S) => T | undefined {
   const cache = new WeakMap<LGraphNode, Map<string, CachedSlot<T>>>()
   const evaluating = new Set<string>()
 
@@ -135,7 +140,7 @@ function stepIntoSubgraph(
   if (!link) return undefined
 
   if (link.originNodeId === SUBGRAPH_INPUT_ID)
-    return sourceOf(inputNamed(host, hosts, link.originSlot))
+    return typedSourceOf(inputNamed(host, hosts, link.originSlot), type)
 
   const inner = originOutput(host.subgraph, [...hosts, host], link)
   return inner && outputSource(inner, type, visited)
@@ -147,7 +152,8 @@ function stepThroughVirtualNode(
   visited: ReadonlySet<string>
 ): InstanceSlot | undefined {
   const { node, hosts, index } = step
-  const forwarded = node.resolveVirtualOutput?.(index)
+  const forwarded = virtualOutputOf(node, index)
+  if (forwarded === null) return undefined
   if (forwarded) {
     const forwardedHosts = hostsEnclosing(forwarded.node.graph, node, hosts)
     return forwardedHosts
@@ -163,8 +169,26 @@ function stepThroughVirtualNode(
       : undefined
   }
   return linkInto(node, index)
-    ? sourceOf(inputNamed(node, hosts, index))
+    ? typedSourceOf(inputNamed(node, hosts, index), type)
     : undefined
+}
+
+function virtualOutputOf(
+  node: LGraphNode,
+  index: number
+): { node: LGraphNode; slot: number } | undefined | null {
+  try {
+    return node.resolveVirtualOutput?.(index)
+  } catch (error) {
+    reportError(error, {
+      errorType: 'failure_resolving_virtual_output_for_preview',
+      surface: 'graph',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { nodeType: node.type }
+    })
+    return null
+  }
 }
 
 function outputSource(
@@ -197,8 +221,9 @@ function outputSource(
 function resolveInput({
   node,
   hosts,
-  name
-}: InstanceSlot): InstanceSlot | undefined {
+  name,
+  type
+}: TypedInput): InstanceSlot | undefined {
   const index = node.findInputSlot(name)
   if (index < 0) return undefined
   const link = linkInto(node, index)
@@ -207,19 +232,29 @@ function resolveInput({
   if (link.originNodeId === SUBGRAPH_INPUT_ID) {
     const host = enclosingHost(node, hosts)
     return host
-      ? sourceOf(inputNamed(host, hosts.slice(0, -1), link.originSlot))
+      ? typedSourceOf(
+          inputNamed(host, hosts.slice(0, -1), link.originSlot),
+          type
+        )
       : undefined
   }
 
   const origin = originOutput(node.graph, hosts, link)
-  return origin && outputSource(origin, node.inputs[index].type)
+  return origin && outputSource(origin, type ?? node.inputs[index].type)
 }
 
 const memoizedSourceOf = memoizeBySlot(resolveInput)
+
+function typedSourceOf(
+  input: InstanceSlot | undefined,
+  type: ISlotType | undefined
+): InstanceSlot | undefined {
+  return input && memoizedSourceOf({ ...input, type })
+}
 
 /** The output slot that supplies `input`, following subgraphs, bypass, and virtual nodes as execution does. */
 export function sourceOf(
   input: InstanceSlot | undefined
 ): InstanceSlot | undefined {
-  return input && memoizedSourceOf(input)
+  return typedSourceOf(input, undefined)
 }

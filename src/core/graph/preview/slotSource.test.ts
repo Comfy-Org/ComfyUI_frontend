@@ -147,6 +147,54 @@ describe('sourceOf', () => {
     expect(sourceOf(imageInput(consumer))?.node).toBe(source)
   })
 
+  it('picks a bypassed node’s input by each type downstream of a reroute', () => {
+    const graph = createTestRootGraph()
+    const mask = new LGraphNode('LoadMask')
+    mask.addOutput('MASK', 'MASK')
+    graph.add(mask)
+    const image = addImageSource(graph)
+    const bypassed = new LGraphNode('Composite')
+    bypassed.addInput('mask', 'MASK')
+    bypassed.addInput('image', 'IMAGE')
+    bypassed.addOutput('IMAGE', 'IMAGE')
+    bypassed.mode = LGraphEventMode.BYPASS
+    graph.add(bypassed)
+    mask.connect(0, bypassed, 0)
+    image.connect(0, bypassed, 1)
+    const reroute = new LGraphNode('Reroute')
+    reroute.isVirtualNode = true
+    reroute.addInput('', '*')
+    reroute.addOutput('', '*')
+    graph.add(reroute)
+    bypassed.connect(0, reroute, 0)
+    const consumer = addImageConsumer(graph)
+    reroute.connect(0, consumer, 0)
+    const maskConsumer = new LGraphNode('MaskConsumer')
+    maskConsumer.addInput('mask', 'MASK')
+    graph.add(maskConsumer)
+    reroute.connect(0, maskConsumer, 0)
+
+    expect(sourceOf(imageInput(consumer))?.node).toBe(image)
+    expect(
+      sourceOf({ node: maskConsumer, hosts: [], name: 'mask' })?.node
+    ).toBe(mask)
+  })
+
+  it('resolves nothing when an extension’s virtual resolver throws', () => {
+    const graph = createTestRootGraph()
+    const getNode = new LGraphNode('Get')
+    getNode.isVirtualNode = true
+    getNode.addOutput('IMAGE', 'IMAGE')
+    getNode.resolveVirtualOutput = () => {
+      throw new Error('extension failure')
+    }
+    graph.add(getNode)
+    const consumer = addImageConsumer(graph)
+    getNode.connect(0, consumer, 0)
+
+    expect(sourceOf(imageInput(consumer))).toBe(undefined)
+  })
+
   it.for([
     { target: 'root graph', reachable: true },
     { target: 'unrelated subgraph', reachable: false }
