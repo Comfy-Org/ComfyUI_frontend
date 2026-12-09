@@ -524,7 +524,7 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useScheduledPlanChange } from '@/platform/billing/composables/useScheduledPlanChange'
 import { buildSupportUrl } from '@/platform/support/config'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { productLink } from '@/platform/links/productLink'
 
 type CheckoutTierKey = Exclude<TierKey, 'free' | 'founder'>

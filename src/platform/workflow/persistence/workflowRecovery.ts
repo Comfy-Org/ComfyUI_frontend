@@ -6,6 +6,10 @@ import {
   ComfyWorkflow,
   useWorkflowStore
 } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getProjectWorkflowMeta,
+  projectWorkflowDraftKey
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useApp } from '@/scripts/appInstance'
 
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
@@ -37,6 +41,14 @@ export function checkpointWorkflowRecovery(): boolean {
   const tabState = useWorkflowTabState()
 
   try {
+    if (
+      workflowStore.modifiedWorkflows.some((workflow) =>
+        Boolean(getProjectWorkflowMeta(workflow.instanceId))
+      )
+    ) {
+      return false
+    }
+
     const snapshots = workflowStore.modifiedWorkflows.map((workflow) => {
       const graph =
         workflow.path === active.path && !active.changeTracker.hasPreview
@@ -50,7 +62,7 @@ export function checkpointWorkflowRecovery(): boolean {
     if (
       current?.data &&
       !draftStore.saveDraft(
-        active.path,
+        projectWorkflowDraftKey(active),
         current.data,
         {
           name: active.key,
@@ -73,7 +85,9 @@ export function checkpointWorkflowRecovery(): boolean {
       return false
 
     return snapshots.every(({ workflow, data }) => {
-      const draft = draftStore.getDraft(workflow.path, { fresh: true })
+      const draft = draftStore.getDraft(projectWorkflowDraftKey(workflow), {
+        fresh: true
+      })
       return (
         data !== null &&
         draft?.data === data &&
