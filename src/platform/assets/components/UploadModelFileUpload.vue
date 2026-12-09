@@ -34,7 +34,10 @@
       <div v-if="showTypePicker" class="flex flex-col gap-2">
         <div class="flex flex-col gap-1">
           <span>{{ $t('assetBrowser.modelTypeSelectorLabel') }}</span>
-          <p v-if="showAllProjectsHint" class="m-0 text-xs">
+          <p
+            v-if="showAllProjectsHint"
+            class="m-0 text-xs"
+          >
             {{ $t('assetBrowser.modelAvailableInAllProjects') }}
           </p>
         </div>
@@ -46,28 +49,29 @@
           :disabled="isLoading"
           data-attr="upload-model-file-type-selector"
         />
-        <div v-if="typesUnavailable" class="flex items-center gap-2">
-          <p role="alert" class="m-0 text-destructive">
-            {{ $t('assetBrowser.fileUpload.typesNotLoaded') }}
-          </p>
-          <Button
-            variant="muted-textonly"
-            size="sm"
-            data-attr="upload-model-file-types-retry-button"
-            @click="fetchModelTypes"
-          >
-            {{ $t('assetBrowser.fileUpload.tryAgain') }}
-          </Button>
-        </div>
       </div>
 
-      <div v-else-if="state.status === 'done'" class="flex flex-col gap-2">
+      <div v-if="typesUnavailable" class="flex items-center gap-2">
+        <p role="alert" class="m-0 text-destructive">
+          {{ $t('assetBrowser.fileUpload.typesNotLoaded') }}
+        </p>
+        <Button
+          variant="muted-textonly"
+          size="sm"
+          data-attr="upload-model-file-types-retry-button"
+          @click="fetchModelTypes"
+        >
+          {{ $t('assetBrowser.fileUpload.tryAgain') }}
+        </Button>
+      </div>
+
+      <div v-if="state.status === 'done'" class="flex flex-col gap-2">
         <p class="m-0 font-bold text-foreground">{{ doneTitle }}</p>
         <p class="m-0">{{ doneDetail }}</p>
       </div>
 
       <p v-if="transferEstimate" class="m-0">{{ transferEstimate }}</p>
-      <p role="status" :class="cn('m-0', { 'sr-only': !statusLine })">
+      <p role="status" :class="cn('m-0', !statusLine && 'sr-only')">
         {{ statusLine }}
       </p>
     </div>
@@ -201,7 +205,7 @@ const showAllProjectsHint = computed(
 )
 
 const typesUnavailable = computed(
-  () => !isLoading.value && folders.length === 0
+  () => showTypePicker.value && !isLoading.value && folders.length === 0
 )
 
 const typeSelectorLabel = computed(() =>
