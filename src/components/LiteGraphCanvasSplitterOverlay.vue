@@ -18,6 +18,21 @@
         </div>
 
         <div
+          v-if="fullPageSidebarVisible"
+          role="region"
+          :aria-label="
+            activeSidebarTab
+              ? st(activeSidebarTab.title, activeSidebarTab.title)
+              : undefined
+          "
+          data-testid="sidebar-full-page"
+          class="pointer-events-auto relative min-w-0 flex-1 overflow-hidden bg-background"
+        >
+          <slot name="side-bar-full-page" />
+        </div>
+
+        <div
+          v-show="!fullPageSidebarVisible"
           ref="mainSplitterRef"
           class="pointer-events-none min-w-0 flex-1 overflow-hidden"
         >
@@ -38,7 +53,12 @@
               :class="
                 sidebarLocation === 'left'
                   ? 'side-bar-panel pointer-events-auto bg-background focus-visible:outline-hidden'
-                  : 'pointer-events-auto bg-background focus-visible:outline-hidden'
+                  : cn(
+                      'focus-visible:outline-hidden',
+                      floatPropertiesPanel
+                        ? 'pointer-events-none p-2'
+                        : 'pointer-events-auto bg-background'
+                    )
               "
               :min-size="
                 sidebarLocation === 'left'
@@ -72,7 +92,10 @@
                 cn(
                   'pointer-events-auto',
                   !firstPanelRendered && 'hidden',
-                  sidebarLocation === 'left' && 'bg-border/50'
+                  sidebarLocation === 'left' && 'bg-border/50',
+                  sidebarLocation === 'right' &&
+                    floatPropertiesPanel &&
+                    'bg-transparent'
                 )
               "
               @dragging="onResizeDragging($event, 'first-side-panel')"
@@ -142,7 +165,10 @@
                 cn(
                   'pointer-events-auto',
                   !lastPanelRendered && 'hidden',
-                  sidebarLocation === 'right' && 'bg-border/50'
+                  sidebarLocation === 'right' && 'bg-border/50',
+                  sidebarLocation === 'left' &&
+                    floatPropertiesPanel &&
+                    'bg-transparent'
                 )
               "
               @dragging="onResizeDragging($event, 'last-side-panel')"
@@ -157,7 +183,12 @@
               :class="
                 sidebarLocation === 'right'
                   ? 'side-bar-panel pointer-events-auto bg-background focus-visible:outline-hidden'
-                  : 'pointer-events-auto bg-background focus-visible:outline-hidden'
+                  : cn(
+                      'focus-visible:outline-hidden',
+                      floatPropertiesPanel
+                        ? 'pointer-events-none p-2'
+                        : 'pointer-events-auto bg-background'
+                    )
               "
               :min-size="
                 sidebarLocation === 'right'
@@ -207,6 +238,8 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { st } from '@/i18n'
+
 import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
@@ -220,13 +253,17 @@ import {
   SIDEBAR_MIN_SIZE,
   SIDEBAR_MIN_WIDTH,
   SIDE_PANEL_SIZE,
-  SIDE_TOOLBAR_WIDTH
+  SIDE_TOOLBAR_WIDTH,
+  PROMPT_PANEL_WIDTH
 } from '@/constants/splitterConstants'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
-import { useRightSidePanelStore } from '@/stores/workspace/rightSidePanelStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
   loadSplitterSizes,
@@ -237,7 +274,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 const workspaceStore = useWorkspaceStore()
 const settingStore = useSettingStore()
-const rightSidePanelStore = useRightSidePanelStore()
+const propertiesPanelStore = usePropertiesPanelStore()
 const sidebarTabStore = useSidebarTabStore()
 const agentPanelStore = useAgentPanelStore()
 const { t } = useI18n()
@@ -256,10 +293,10 @@ const { isPickingNodes: agentNodeSelectionActive } =
 const { isSelectMode, isBuilderMode } = useAppMode()
 const { activeSidebarTabId, activeSidebarTab } = storeToRefs(sidebarTabStore)
 const { bottomPanelVisible } = storeToRefs(useBottomPanelStore())
-const { isOpen: rightSidePanelVisible } = storeToRefs(rightSidePanelStore)
+const { isOpen: propertiesPanelVisible } = storeToRefs(propertiesPanelStore)
 const { isVisible: agentPanelOpen } = storeToRefs(agentPanelStore)
 const oppositeSidePanelVisible = computed(
-  () => rightSidePanelVisible.value || isSelectMode.value
+  () => propertiesPanelVisible.value || isSelectMode.value
 )
 
 const agentPanelHasOpaqueNeighbor = computed(
@@ -283,8 +320,25 @@ const graphMeetsAgentPanel = computed(
   () => agentPanelOpen.value && !agentPanelHasOpaqueNeighbor.value
 )
 
+const fullPageSidebarVisible = useFullPageSidebarVisible()
+
 const sidebarPanelVisible = computed(
-  () => activeSidebarTab.value !== null && !isBuilderMode.value
+  () =>
+    activeSidebarTab.value !== null &&
+    !activeSidebarTab.value.fullPage &&
+    !isBuilderMode.value
+)
+
+const promptPanelStore = usePromptPanelStore()
+watchEffect(() => {
+  promptPanelStore.isPanelHidden =
+    focusMode.value || agentNodeSelectionActive.value
+})
+const floatPropertiesPanel = computed(
+  () => promptPanelStore.isActive && !isBuilderMode.value
+)
+const showsPromptPanel = computed(
+  () => promptPanelStore.isPromptViewShown && !isBuilderMode.value
 )
 
 watchEffect(() => {
@@ -420,7 +474,15 @@ const sidebarWidthKey = computed(() => {
       : 'Comfy.Sidebar.RightWidth'
   return unifiedWidth.value ? base : `${base}.${sidebarTabKey.value}`
 })
+const propertiesPanelWidthKey = computed(() =>
+  showsPromptPanel.value
+    ? 'Comfy.RightSidePanel.PromptPanelWidth'
+    : 'Comfy.RightSidePanel.Width'
+)
 function defaultPanelWidth(isSidebarPanel: boolean) {
+  if (!isSidebarPanel && showsPromptPanel.value) {
+    return PROMPT_PANEL_WIDTH
+  }
   const plainStateKey =
     sidebarLocation.value === 'left'
       ? sidebarTabKey.value
@@ -434,8 +496,11 @@ function defaultPanelWidth(isSidebarPanel: boolean) {
   const edge =
     (sidebarLocation.value === 'left') === isSidebarPanel ? 'first' : 'last'
   const percent =
-    savedPanelPercent((key) => localStorage.getItem(key), stateKeys, edge) ??
-    SIDE_PANEL_SIZE
+    savedPanelPercent(
+      (key) => safeLocalStorage.getItem(key),
+      stateKeys,
+      edge
+    ) ?? SIDE_PANEL_SIZE
   return Math.max(
     isSidebarPanel ? SIDEBAR_MIN_WIDTH : PROPERTIES_PANEL_MIN_WIDTH,
     Math.round((percent / 100) * (window.innerWidth - SIDE_TOOLBAR_WIDTH))
@@ -454,7 +519,7 @@ const {
       storageKey: () =>
         sidebarLocation.value === 'left'
           ? sidebarWidthKey.value
-          : 'Comfy.RightSidePanel.Width',
+          : propertiesPanelWidthKey.value,
       visible: () => firstPanelRendered.value && !isSelectMode.value,
       minWidth: () =>
         sidebarLocation.value === 'left'
@@ -467,7 +532,7 @@ const {
       storageKey: () =>
         sidebarLocation.value === 'right'
           ? sidebarWidthKey.value
-          : 'Comfy.RightSidePanel.Width',
+          : propertiesPanelWidthKey.value,
       visible: () => lastPanelRendered.value && !isSelectMode.value,
       minWidth: () =>
         sidebarLocation.value === 'right'

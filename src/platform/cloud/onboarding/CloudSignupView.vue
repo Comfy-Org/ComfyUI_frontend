@@ -18,7 +18,7 @@
       </RouterLink>
     </p>
 
-    <Message v-if="!isSecureContext" severity="warning" class="mt-4 w-full">
+    <Message v-if="!isSecureContext" severity="warning" class="mt-4">
       {{ t('auth.login.insecureContextWarning') }}
     </Message>
 
@@ -48,7 +48,7 @@
       </template>
 
       <template v-else>
-        <Message v-if="isFreeTierEnabled" severity="warning" class="w-full">
+        <Message v-if="isFreeTierEnabled" severity="warning">
           {{ t('auth.signup.emailNotEligibleForFreeTier') }}
         </Message>
 
@@ -61,11 +61,7 @@
           <Skeleton class="h-10 w-full" />
           <Skeleton class="h-10 w-full" />
         </div>
-        <Message
-          v-else-if="regionStatus === 'blocked'"
-          severity="warning"
-          class="w-full"
-        >
+        <Message v-else-if="regionStatus === 'blocked'" severity="warning">
           {{ t('auth.signup.regionRestrictionChina') }}
         </Message>
         <SignUpForm
@@ -98,10 +94,10 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
 
-import SignUpForm from '@/components/dialog/content/signin/SignUpForm.vue'
+import SignUpForm from '@/platform/auth/signin/forms/SignUpForm.vue'
 import Message from '@comfyorg/design-system/message/Message'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import CloudSocialAuthButtons from '@/platform/cloud/onboarding/components/CloudSocialAuthButtons.vue'
 import CloudSsoRequiredNotice from '@/platform/cloud/onboarding/components/CloudSsoRequiredNotice.vue'
@@ -113,7 +109,7 @@ import {
   CLOUD_AUTH_LINK_BUTTON_CLASS
 } from '@/platform/cloud/onboarding/constants/authClasses'
 import { useTelemetry } from '@comfyorg/telemetry'
-import type { SignUpData } from '@/schemas/signInSchema'
+import type { SignUpData } from '@/platform/auth/signin/signInSchema'
 
 const { t } = useI18n()
 const route = useRoute()

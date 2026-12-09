@@ -4,9 +4,11 @@ import type {
   ExchangeTokenRequest,
   ListMembersResponse
 } from '@comfyorg/ingest-types'
+import type { Page } from '@playwright/test'
 import { mergeTests } from '@playwright/test'
 
-import type { WorkspaceTokenResponse } from '@/platform/workspace/stores/workspaceAuthStore'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -17,11 +19,9 @@ import {
   EMPTY_BILLING_PLANS,
   ENDED_STANDARD_BILLING_STATUS
 } from '@e2e/fixtures/data/cloudWorkspace'
-import {
-  WORKSPACE_SWITCHER_REMOTE_CONFIG,
-  WORKSPACE_SWITCHER_WORKSPACES
-} from '@e2e/fixtures/data/workspaceSwitcher'
+import { WORKSPACE_SWITCHER_WORKSPACES } from '@e2e/fixtures/data/workspaceSwitcher'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -34,8 +34,20 @@ const base = mergeTests(agentTest, webSocketFixture)
 export const agentWorkspaceSwitcherTest = base.extend<{
   agentIdentityReads: AgentIdentityRead[]
   agentPanel: AgentPanel
+  agentWorkspaceFeatures: Partial<RemoteConfig>
+  agentWorkspaceBeforeNavigate: (page: Page) => Promise<void>
 }>({
-  agentIdentityReads: async ({ page, agentFlagEnabled }, use) => {
+  agentWorkspaceFeatures: [{}, { option: true }],
+  agentWorkspaceBeforeNavigate: async ({}, use) => use(async () => {}),
+  agentIdentityReads: async (
+    {
+      page,
+      agentFlagEnabled,
+      agentWorkspaceFeatures,
+      agentWorkspaceBeforeNavigate
+    },
+    use
+  ) => {
     const reads: AgentIdentityRead[] = []
     let workspaceId = 'ws-personal'
     const runMode: AgentRunMode = {
@@ -56,7 +68,7 @@ export const agentWorkspaceSwitcherTest = base.extend<{
     )
 
     await bootAgentApp(page, agentFlagEnabled, {
-      features: WORKSPACE_SWITCHER_REMOTE_CONFIG,
+      features: agentWorkspaceFeatures,
       settings: { 'Comfy.UseNewMenu': 'Top' },
       beforeNavigate: async (page) => {
         await mockWorkspaceList(page, WORKSPACE_SWITCHER_WORKSPACES)
@@ -92,9 +104,7 @@ export const agentWorkspaceSwitcherTest = base.extend<{
           }
           await route.fulfill(jsonRoute(response))
         })
-        await page.route('**/api/auth/session', (route) =>
-          route.fulfill({ status: 204 })
-        )
+        await mockWebSessionServer(page)
         await page.route('**/api/billing/status', (route) =>
           route.fulfill(jsonRoute(ENDED_STANDARD_BILLING_STATUS))
         )
@@ -134,6 +144,7 @@ export const agentWorkspaceSwitcherTest = base.extend<{
           }
           return route.fulfill(jsonRoute(identity))
         })
+        await agentWorkspaceBeforeNavigate(page)
       }
     })
 

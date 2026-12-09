@@ -1,8 +1,12 @@
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 // oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
 import { datadogRum } from '@datadog/browser-rum'
 import { once } from 'es-toolkit'
 
-import { COMFY_RUM_APPLICATION } from '@comfyorg/shared-frontend-utils/telemetry'
+import {
+  COMFY_RUM_APPLICATION,
+  COMFY_RUM_SESSION_PERSISTENCE
+} from '@comfyorg/shared-frontend-utils/telemetry'
 
 import { rumBeforeSend } from './datadogRumBeforeSend'
 import { trackUserManualRefresh } from './manualRefreshTracker'
@@ -26,7 +30,7 @@ async function setFrontendContext(): Promise<void> {
   const response = await fetch(window.location.origin, {
     method: 'HEAD',
     cache: 'no-store',
-    signal: AbortSignal.timeout(FRONTEND_CONTEXT_FETCH_TIMEOUT_MS)
+    signal: createTimeoutSignal(FRONTEND_CONTEXT_FETCH_TIMEOUT_MS)
   })
   if (!response.ok) return
 
@@ -55,6 +59,7 @@ async function initializeDatadogRum(env: string): Promise<void> {
     beforeSend: rumBeforeSend,
     sessionSampleRate: 100,
     sessionReplaySampleRate: 0,
+    sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE,
     trackFeatureFlagsForEvents: ['action', 'vital', 'long_task', 'resource'],
     allowedTracingUrls: [/^https:\/\/[^/]+\.comfy\.org/]
   })

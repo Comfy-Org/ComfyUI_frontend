@@ -1,0 +1,148 @@
+import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import CopyToProjectDialogContent from '@/platform/workspace/projects/CopyToProjectDialogContent.vue'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
+import { useDialogStore } from '@/stores/dialogStore'
+
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+vi.mock(import('@/platform/workspace/projects/workflowCopyApi'), () => ({
+  workflowCopyApi: { findMirror: vi.fn(), fork: vi.fn() }
+}))
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: {} },
+  missingWarn: false,
+  fallbackWarn: false
+})
+
+const mirror: WorkflowResponse = {
+  id: 'wf-1',
+  name: 'portraits/relight',
+  latest_version: 3,
+  created_at: '2026-01-01T00:00:00Z',
+  created_by: 'u-alice',
+  updated_at: '2026-01-01T00:00:00Z'
+}
+
+async function renderDialog(list = listProjectsByRole.owner) {
+  vi.mocked(projectsApi.list).mockResolvedValueOnce(structuredClone(list))
+  await useProjectsStore().load()
+  const user = userEvent.setup()
+  render(CopyToProjectDialogContent, {
+    props: { workflowName: 'relight', mirrorName: 'portraits/relight' },
+    global: { plugins: [i18n] }
+  })
+  return { user }
+}
+
+function copyButton() {
+  return screen.getByRole('button', { name: 'g.copy' })
+}
+
+beforeEach(() => {
+  vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+  vi.mocked(workflowCopyApi.findMirror).mockResolvedValue(mirror)
+  vi.mocked(workflowCopyApi.fork).mockResolvedValue({ ...mirror, id: 'wf-2' })
+})
+
+describe('CopyToProjectDialogContent', () => {
+  it('preselects the only destination and copies the mirrored row into it', async () => {
+    const { user } = await renderDialog()
+
+    expect(copyButton()).toBeEnabled()
+    expect(screen.getByText('projects.copy.intro')).toBeVisible()
+    expect(screen.getByText('projects.copy.notCopiedHeading')).toBeVisible()
+    await user.click(copyButton())
+
+    await waitFor(() =>
+      expect(workflowCopyApi.fork).toHaveBeenCalledWith(mirror, 'proj-studio')
+    )
+    expect(workflowCopyApi.findMirror).toHaveBeenCalledWith('portraits/relight')
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        title: 'projects.copy.copied',
+        description: 'projects.copy.copiedDescription'
+      })
+    ])
+    expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
+      key: 'copy-to-project'
+    })
+  })
+
+  it('offers nothing and cannot copy without a project to add workflows to', async () => {
+    await renderDialog(listProjectsByRole.runner)
+
+    expect(copyButton()).toBeDisabled()
+    expect(screen.getByText('projects.copy.noProjectsMessage')).toBeVisible()
+    expect(screen.queryByText('projects.copy.intro')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('projects.copy.notCopiedHeading')
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not fork when the file has no mirrored row', async () => {
+    vi.mocked(workflowCopyApi.findMirror).mockResolvedValueOnce(undefined)
+    const { user } = await renderDialog()
+
+    await user.click(copyButton())
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.copy.notSynced' })
+      ])
+    )
+    expect(workflowCopyApi.fork).not.toHaveBeenCalled()
+    expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+  })
+
+  it('stays open with the error when the copy is refused', async () => {
+    vi.mocked(workflowCopyApi.fork).mockRejectedValueOnce(
+      new WorkspaceApiError('You do not have access to this workflow', 403)
+    )
+    const { user } = await renderDialog()
+
+    await user.click(copyButton())
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          title: 'You do not have access to this workflow'
+        })
+      ])
+    )
+    expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
+    expect(copyButton()).toBeEnabled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports an unexpected failure and still shows the error', async () => {
+    const failure = new Error('Network Error')
+    vi.mocked(workflowCopyApi.fork).mockRejectedValueOnce(failure)
+    const { user } = await renderDialog()
+
+    await user.click(copyButton())
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace'
+      })
+    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'Network Error' })
+    ])
+  })
+})

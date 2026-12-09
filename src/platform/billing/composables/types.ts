@@ -1,5 +1,6 @@
 import type {
   PeriodCreditGrant,
+  SubscriptionPaymentRecovery,
   SubscriptionState
 } from '@comfyorg/ingest-types'
 import type { ComputedRef, Ref } from 'vue'
@@ -59,6 +60,14 @@ export interface SubscriptionDialogOptions {
   creditsLocked?: boolean
   /** Server `error.type` of the refused run, reported with the paywall opening. */
   refusalType?: string
+  /** A failed checkout is being restored: the in-app table reopens, unless the new billing UX hands every entry to the platform Plans page. */
+  resumingCheckout?: boolean
+  /** A run was refused without a click, so a dialog explains why and links to the Plans page. */
+  runRefused?: boolean
+  /** The refused run's free allowance was withheld because the session did not sign in with Google. */
+  googleSignInRequired?: boolean
+  /** Opened on page load, so the Plans page replaces this tab. */
+  sameTab?: boolean
 }
 
 // A type alias, not an interface: `showDialog`'s props are index-signature
@@ -111,6 +120,7 @@ export interface BalanceInfo {
   currency: string
   effectiveBalanceMicros?: number
   effectiveBalanceAuthoritative?: boolean
+  pendingChargesCents?: number
   prepaidBalanceMicros?: number
   cloudCreditBalanceMicros?: number
   /** Served display-only plan remainder in cents; absent when omitted. */
@@ -127,6 +137,12 @@ export interface BalanceInfo {
   maxTopupCredits?: number
   /** Served `low_balance`. Absent when the balance response omits it. */
   lowBalance?: boolean
+  /**
+   * Served `scoped_balance_cents.agent`: what is left of the Agent's own pot
+   * (free allowance and Agent promo credit), in cents. Not part of any total
+   * above. Absent when the pot was never held or the server omits the field.
+   */
+  agentScopedBalanceCents?: number
 }
 
 /** Whether the billing portal opened, and why not when it did not. */
@@ -145,7 +161,9 @@ export interface BillingStatusReadOptions {
 export interface BillingActions {
   initialize: () => Promise<void>
   fetchStatus: (options?: BillingStatusReadOptions) => Promise<void>
-  fetchBalance: () => Promise<void>
+  /** True only when this call's status response was adopted for the active billing scope. */
+  fetchStatusFresh?: (options?: BillingStatusReadOptions) => Promise<boolean>
+  fetchBalance: (options?: BillingStatusReadOptions) => Promise<void>
   subscribe: (
     planSlug: string,
     options?: SubscribeOptions
@@ -184,6 +202,10 @@ export interface BillingState {
   currentPlanSlug: ComputedRef<string | null>
   /** Team per-credit pricing ladder; null for personal/legacy. */
   teamCreditStops: ComputedRef<TeamCreditStops | null>
+  /** The served unpaid initial-signup invoice holding plan changes; null when none is served. */
+  subscriptionPaymentRecovery: ComputedRef<SubscriptionPaymentRecovery | null>
+  /** The same served fact on billing status; null when status serves none. */
+  statusPaymentRecovery: ComputedRef<SubscriptionPaymentRecovery | null>
   /** The team's currently-subscribed credit stop; null for personal/legacy. */
   currentTeamCreditStop: ComputedRef<TeamCreditStopSummary | null>
   /** Effective member limit for the current workspace; zero is unlimited. */
@@ -192,6 +214,8 @@ export interface BillingState {
   occupiedSeats: ComputedRef<number | null>
   isLoading: Ref<boolean>
   error: Ref<string | null>
+  /** True once a balance read failed and no later read has succeeded. */
+  balanceReadFailed: ComputedRef<boolean>
   canAccessSubscriptionFeatures: ComputedRef<boolean>
   /** Reflects the active workspace's tier, not the user's personal tier. */
   isFreeTier: ComputedRef<boolean>

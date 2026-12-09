@@ -20,18 +20,21 @@ const stubTab = (id: string): SidebarTabExtension => ({
   component: {}
 })
 
-vi.mock(import('@/composables/sidebarTabs/useAssetsSidebarTab'), () => ({
+vi.mock(import('@/platform/assets/integration/useAssetsSidebarTab'), () => ({
   useAssetsSidebarTab: () => stubTab('assets')
 }))
-vi.mock(import('@/composables/sidebarTabs/useJobHistorySidebarTab'), () => ({
+vi.mock(import('@/platform/queue/sidebar/useJobHistorySidebarTab'), () => ({
   useJobHistorySidebarTab: () => stubTab('job-history')
 }))
 vi.mock(import('@/composables/sidebarTabs/useNodeLibrarySidebarTab'), () => ({
   useNodeLibrarySidebarTab: () => stubTab('node-library')
 }))
-vi.mock(import('@/composables/sidebarTabs/useModelLibrarySidebarTab'), () => ({
-  useModelLibrarySidebarTab: () => stubTab('model-library')
-}))
+vi.mock(
+  import('@/platform/assets/integration/useModelLibrarySidebarTab'),
+  () => ({
+    useModelLibrarySidebarTab: () => stubTab('model-library')
+  })
+)
 vi.mock(
   import('@/platform/workflow/management/composables/useWorkflowsSidebarTab'),
   () => ({ useWorkflowsSidebarTab: () => stubTab('workflows') })
@@ -39,6 +42,16 @@ vi.mock(
 vi.mock(
   import('@/platform/workflow/management/composables/useAppsSidebarTab'),
   () => ({ useAppsSidebarTab: () => stubTab('apps') })
+)
+
+vi.mock(import('@/platform/localMcp/registerLocalMcpSurface'), () => ({
+  registerLocalMcpSurface: vi.fn()
+}))
+vi.mock(
+  import('@/platform/workspace/projects/registerProjectsSidebarTab'),
+  () => ({
+    registerProjectsSidebarTab: vi.fn()
+  })
 )
 
 const coreTabIds = [

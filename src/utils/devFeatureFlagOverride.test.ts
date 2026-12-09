@@ -5,6 +5,7 @@ import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 describe('getDevOverride', () => {
   it('returns undefined when localStorage is unavailable', () => {
     vi.stubGlobal('localStorage', undefined)
+
     expect(getDevOverride('some_flag')).toBeUndefined()
   })
 
@@ -12,14 +13,10 @@ describe('getDevOverride', () => {
     expect(getDevOverride('some_flag')).toBeUndefined()
   })
 
-  // Why the e2e harness cannot seed flags through `ff:`: the production build
-  // CI serves has `DEV` false, so an entry written before navigation is never
-  // read. See `FeatureFlagHelper.seedFlags()`.
-  it('returns undefined outside a dev build even with an override set', () => {
+  it('ignores a stored override outside a development build', () => {
     vi.stubEnv('DEV', false)
     localStorage.setItem('ff:some_flag', 'true')
-
-    expect(getDevOverride('some_flag')).toBeUndefined()
+    expect(getDevOverride<boolean>('some_flag')).toBeUndefined()
   })
 
   it('returns parsed boolean true', () => {

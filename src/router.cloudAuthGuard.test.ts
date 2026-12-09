@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { createAppRouter } from '@/router'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -18,7 +18,7 @@ vi.mock(import('@/platform/auth/session/cloudIdentityBoot'), () => ({
   cloudSignIn: vi.fn()
 }))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
