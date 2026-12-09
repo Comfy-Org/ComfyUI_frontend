@@ -383,35 +383,46 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
    * @returns The index of the input slot on this node, otherwise `-1`.
    */
   private _getBypassSlotIndex(slot: number, type: ISlotType) {
-    const { inputs } = this
-    if (inputs.length === 0) return -1
+    // Autogrow group entries are placeholders for their child inputs, not
+    // values; leave them out so they do not shift slot alignment.
+    const autogrowGroups = this.node.comfyDynamic?.autogrow
+    const candidates = this.inputs
+      .map((input, index) => ({ input, index }))
+      .filter(
+        ({ input }) =>
+          input.type !== 'COMFY_AUTOGROW_V3' &&
+          (!autogrowGroups || !Object.hasOwn(autogrowGroups, input.name))
+      )
+    if (candidates.length === 0) return -1
 
-    const oppositeInput = inputs.at(slot)
+    const opposite = candidates.at(slot)
     const outputType = this.node.outputs[slot].type
 
     // Any type short circuit - match slot ID, fallback to first slot
     if (type === '*' || type === '') {
-      return inputs.length > slot ? slot : 0
+      return (opposite ?? candidates[0]).index
     }
 
     // Prefer input with the same slot ID
     if (
-      oppositeInput &&
-      litegraph().isValidConnection(oppositeInput.type, outputType) &&
-      litegraph().isValidConnection(oppositeInput.type, type)
+      opposite &&
+      litegraph().isValidConnection(opposite.input.type, outputType) &&
+      litegraph().isValidConnection(opposite.input.type, type)
     ) {
-      return slot
+      return opposite.index
     }
 
     // Preserve legacy behaviour; use exact match first.
-    const exactMatch = inputs.findIndex((input) => input.type === type)
-    if (exactMatch !== -1) return exactMatch
+    const exactMatch = candidates.find(({ input }) => input.type === type)
+    if (exactMatch) return exactMatch.index
 
     // Find first matching slot - prefer exact type
-    return inputs.findIndex(
-      (input) =>
-        litegraph().isValidConnection(input.type, outputType) &&
-        litegraph().isValidConnection(input.type, type)
+    return (
+      candidates.find(
+        ({ input }) =>
+          litegraph().isValidConnection(input.type, outputType) &&
+          litegraph().isValidConnection(input.type, type)
+      )?.index ?? -1
     )
   }
 
