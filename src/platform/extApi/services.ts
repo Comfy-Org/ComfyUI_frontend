@@ -1,5 +1,7 @@
+import { clamp } from 'es-toolkit'
+
 import type { ComponentsRegistry } from './components'
-import type { ExtApiHost } from './host'
+import type { ExtApiHost, HostDocumentBackend } from './host'
 import type { PresentationRegistry } from './presentation'
 import type { PromptPipelineRegistry } from './promptPipeline'
 import type { ExtensionRegistries } from './registries'
@@ -122,34 +124,56 @@ function isNodeStatus(status: unknown): status is NodeStatusOverlay {
   )
 }
 
+type ShownNodes = Map<DocumentUid, Set<NodeId>>
+
+function recordShown(
+  shown: ShownNodes,
+  docUid: DocumentUid,
+  nodeId: NodeId,
+  isShown: boolean
+): void {
+  const nodeIds = shown.get(docUid) ?? new Set<NodeId>()
+  if (isShown) nodeIds.add(nodeId)
+  else nodeIds.delete(nodeId)
+  if (nodeIds.size > 0) shown.set(docUid, nodeIds)
+  else shown.delete(docUid)
+}
+
+function clearShown(
+  host: ExtApiHost,
+  shown: ShownNodes,
+  clear: (backend: HostDocumentBackend, nodeId: NodeId) => void
+): void {
+  for (const [docUid, nodeIds] of shown) {
+    const backend = host.documents.get(docUid)
+    if (!backend) continue
+    for (const nodeId of nodeIds) clear(backend, nodeId)
+  }
+  shown.clear()
+}
+
 /** A pack's `ctx.nodes`: its status and progress go to the host's one store, and are cleared when the pack's signal aborts. */
 export function createNodeOverlayService(
   host: ExtApiHost,
   packId: PackId,
   signal: AbortSignal
 ): NodeOverlayService {
-  const touched = new Map<DocumentUid, Set<NodeId>>()
+  const shownStatus: ShownNodes = new Map()
+  const shownProgress: ShownNodes = new Map()
 
-  function backendFor(docUid: DocumentUid, nodeId: NodeId) {
-    if (signal.aborted) return undefined
-    const backend = host.documents.get(docUid)
-    if (!backend) return undefined
-    const nodes = touched.get(docUid) ?? new Set<NodeId>()
-    touched.set(docUid, nodes.add(nodeId))
-    return backend
+  function backendFor(docUid: DocumentUid) {
+    return signal.aborted ? undefined : host.documents.get(docUid)
   }
 
   signal.addEventListener(
     'abort',
     () => {
-      for (const [docUid, nodeIds] of touched) {
-        const backend = host.documents.get(docUid)
-        for (const nodeId of nodeIds) {
-          backend?.setStatus(packId, nodeId, null)
-          backend?.setProgress(packId, nodeId, null)
-        }
-      }
-      touched.clear()
+      clearShown(host, shownStatus, (backend, nodeId) =>
+        backend.setStatus(packId, nodeId, null)
+      )
+      clearShown(host, shownProgress, (backend, nodeId) =>
+        backend.setProgress(packId, nodeId, null)
+      )
     },
     { once: true }
   )
@@ -166,16 +190,20 @@ export function createNodeOverlayService(
         )
         return
       }
-      backendFor(docUid, nodeId)?.setStatus(packId, nodeId, status)
+      const backend = backendFor(docUid)
+      if (!backend) return
+      recordShown(shownStatus, docUid, nodeId, status !== null)
+      backend.setStatus(packId, nodeId, status)
     },
     setProgress(docUid, nodeId, fraction) {
-      backendFor(docUid, nodeId)?.setProgress(
-        packId,
-        nodeId,
+      const backend = backendFor(docUid)
+      if (!backend) return
+      const shown =
         fraction === null || !Number.isFinite(fraction)
           ? null
-          : Math.max(0, Math.min(1, fraction))
-      )
+          : clamp(fraction, 0, 1)
+      recordShown(shownProgress, docUid, nodeId, shown !== null)
+      backend.setProgress(packId, nodeId, shown)
     }
   }
 }

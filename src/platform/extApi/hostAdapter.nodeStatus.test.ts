@@ -56,6 +56,30 @@ describe('ctx.nodes on the host adapter', () => {
     expect(nodeStatusProgress(node)).toBeUndefined()
   })
 
+  it('clears only the nodes still showing its status or progress when the pack goes', async () => {
+    const shown = addDemoNode()
+    const cleared = addDemoNode()
+    const runtime = createExtensionRuntime(createComfyExtApiHost())
+    onTestFinished(() => runtime.dispose())
+    const activation = await runtime.activatePack('status-pack', (ctx) => {
+      for (const { docUid, nodeId } of [shown, cleared]) {
+        ctx.nodes.setStatus(docUid, nodeId, { level: 'info', text: 'Busy' })
+        ctx.nodes.setProgress(docUid, nodeId, 0.5)
+      }
+      ctx.nodes.setStatus(cleared.docUid, cleared.nodeId, null)
+      ctx.nodes.setProgress(cleared.docUid, cleared.nodeId, null)
+    })
+    const shownRedraw = vi.spyOn(shown.node, 'setDirtyCanvas')
+    const clearedRedraw = vi.spyOn(cleared.node, 'setDirtyCanvas')
+
+    if (activation.ok) activation.dispose()
+
+    expect(statusRows(shown.node)).toEqual([])
+    expect(nodeStatusProgress(shown.node)).toBeUndefined()
+    expect(shownRedraw).toHaveBeenCalled()
+    expect(clearedRedraw).not.toHaveBeenCalled()
+  })
+
   it('ignores a status and a progress set after the pack goes', async () => {
     const { node, docUid, nodeId } = addDemoNode()
     const runtime = createExtensionRuntime(createComfyExtApiHost())
