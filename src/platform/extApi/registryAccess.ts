@@ -303,7 +303,6 @@ function resolveExtLegacyVirtualNode(
   return activeRuntime.promptPipeline.resolveLegacyVirtualNode(doc, record)
 }
 
-/** Runs the packs' prompt transforms on a widget's value; a value that is not JSON goes into the prompt untransformed. */
 async function runExtPromptWidgetTransforms(
   graph: LGraph,
   node: LGraphNode,

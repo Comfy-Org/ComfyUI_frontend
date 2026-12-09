@@ -21,7 +21,6 @@ interface ChromeSlot<TItem extends { readonly id: string }> {
   add(item: unknown): ChromeItemHandle<TItem>
 }
 
-/** The host store a slot shows its items in. Its keys start with `nodeApi:`, apart from the extension API's `packId.id` keys in the same store. */
 interface ChromeShelf<THost> {
   show(key: string, item: THost): void
   hide(key: string): void
