@@ -1,5 +1,6 @@
 import type { PlanRowState } from '@comfyorg/account-core/billing'
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
+import type { PlanRequiredNote } from '@comfyorg/account-ui/billing'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -15,7 +16,8 @@ import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
+import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 
 import ProfileMenuCreditsFlyout from '@/platform/account/components/ProfileMenuCreditsFlyout.vue'
 
@@ -24,6 +26,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/components/billingTab/useBillingPlanRow'))
 vi.mock(import('@/platform/billing/composables/useTopUpPlanCreditCopy'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
+vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 vi.mock(import('@/platform/billing/composables/usePaymentRecoveryDialog'))
 vi.mock(
   import('@/platform/billing/composables/useProcessingTopupPayment'),
@@ -46,7 +49,7 @@ type Served = {
   balance: BillingContext['balance']['value']
   planKind: PlanRowState['kind']
   grant: BillingContext['periodCreditGrant']['value']
-  planNote: string | null
+  planNote: PlanRequiredNote | null
 }
 
 const BALANCE: NonNullable<Served['balance']> = {
@@ -74,7 +77,7 @@ function serveBilling({
   vi.mocked(useBillingPlanRow).mockReturnValue({
     state: computed(() => ({ kind: planKind }) as PlanRowState)
   })
-  vi.mocked(useTopUpPlanCreditCopy).mockReturnValue(computed(() => planNote))
+  vi.mocked(usePlanRequiredNote).mockReturnValue(computed(() => planNote))
 }
 
 const DEFAULTS: Served = {
@@ -226,6 +229,16 @@ describe('ProfileMenuCreditsFlyout', () => {
     ).toBeTruthy()
   })
 
+  it('hides a held balance while the capabilities are unknown', () => {
+    Object.assign(useBillingCapabilities(), {
+      hasResolvedCapabilities: computed(() => false)
+    })
+    renderFlyout()
+
+    expect(textOf('credits-breakdown-plan')).not.toBe('2,110 of 8,440')
+    expect(textOf('credits-breakdown-top-up')).not.toBe('211')
+  })
+
   it('keeps the year on a yearly plan', () => {
     renderFlyout({
       grant: { state: 'amount', credits: 101280, period: 'ANNUAL' }
@@ -241,13 +254,42 @@ describe('ProfileMenuCreditsFlyout', () => {
     expect(screen.queryByRole('meter')).not.toBeInTheDocument()
   })
 
-  it('shows top-up credits only, with the plan note, when there is no plan', () => {
-    const note = enMessages.credits.topUp.planRequiredSubscribe
-    renderFlyout({ planKind: 'noPlan', planNote: note })
+  it('shows top-up credits only, with the plan callout, when there is no plan', () => {
+    const callout = enMessages.credits.topUp.planCallout
+    renderFlyout({
+      planKind: 'noPlan',
+      planNote: {
+        title: callout.titleNoPlan,
+        body: callout.bodyNoPlan,
+        action: callout.choosePlan
+      }
+    })
 
     expect(screen.queryByText('Plan credits')).not.toBeInTheDocument()
     expect(textOf('credits-breakdown-top-up')).toBe('211')
-    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(
+      screen.getByTestId('credits-flyout-plan-note').textContent.trim()
+    ).toMatch(/^You need a Cloud plan to run workflows on Cloud/)
+    expect(screen.getByText(callout.bodyNoPlan)).toBeInTheDocument()
+  })
+
+  it('opens the plans dialog from Choose a plan, then closes the menu', async () => {
+    const callout = enMessages.credits.topUp.planCallout
+    const { onClose } = renderFlyout({
+      planKind: 'noPlan',
+      planNote: {
+        title: callout.titleNoPlan,
+        body: callout.bodyNoPlan,
+        action: callout.choosePlan
+      }
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a plan' }))
+
+    expect(
+      useSubscriptionPaywall().showSubscriptionDialog
+    ).toHaveBeenCalledWith({ reason: 'avatar_menu_plans' })
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('shows dashes, and keeps Add credits on can_top_up, when the balance is unavailable', () => {

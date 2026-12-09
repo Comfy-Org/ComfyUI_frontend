@@ -113,6 +113,7 @@ interface Scenario {
   canManageAutoTopUp?: boolean
   canViewAutoTopUp?: boolean
   canViewAutoTopUpMemberNotice?: boolean
+  canViewProjectsOwnerNotice?: boolean
   autoTopUpMemberView?: AutoTopUpMemberView
   canTopUp?: boolean
   canViewWorkspaceUsage?: boolean
@@ -274,6 +275,12 @@ function arrange(scenario: Scenario = {}) {
         receiveServerFact(
           'can_view_auto_top_up_member_notice',
           scenario.canViewAutoTopUpMemberNotice ?? false
+        )
+      ),
+      canViewProjectsOwnerNotice: computed(() =>
+        receiveServerFact(
+          'can_view_projects_owner_notice',
+          scenario.canViewProjectsOwnerNotice ?? false
         )
       ),
       autoTopUpEnabled: computed(() =>
@@ -1372,23 +1379,70 @@ describe('BillingTab', () => {
       it.for([
         {
           planKind: 'sales_managed',
-          note: "Buying credits doesn't restart your Cloud plan. Contact sales to renew it."
+          body: "Buying credits doesn't restart your plan. Contact sales to renew it.",
+          choosePlan: false
         },
         {
           planKind: 'self_serve',
-          note: "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud."
+          body: "Buying credits doesn't restart your plan.",
+          choosePlan: true
         }
       ] as const)(
         'tells an ended $planKind workspace how its plan comes back under the credit balance',
-        ({ planKind, note }) => {
+        ({ planKind, body, choosePlan }) => {
           vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
           arrangeOnCloud({ ...ended, subscriptionState: 'ended', planKind })
 
+          const note = screen.getByTestId('billing-credits-plan-note')
+          expect(note.textContent.trim()).toMatch(
+            /^You need an active Cloud plan to run workflows on Cloud/
+          )
+          expect(note).toHaveTextContent(body)
           expect(
-            screen.getByTestId('billing-credits-plan-note').textContent.trim()
-          ).toBe(note)
+            within(note).queryByRole('link', { name: 'Choose a plan' }) !== null
+          ).toBe(choosePlan)
         }
       )
+
+      it('links Choose a plan under the credit balance to the Plans page', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve'
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(
+          within(note).getByRole('link', { name: 'Choose a plan' })
+        ).toHaveAttribute(
+          'href',
+          expect.stringContaining(
+            'https://platform.test/profile/billing/plans?workspace=ws_1'
+          )
+        )
+      })
+
+      it('offers no Choose a plan under the credit balance when plans cannot open', () => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        arrangeOnCloud({
+          ...ended,
+          subscriptionState: 'ended',
+          planKind: 'self_serve',
+          canOpenPlans: false
+        })
+
+        const note = screen.getByTestId('billing-credits-plan-note')
+        expect(note).toHaveTextContent(
+          'You need an active Cloud plan to run workflows on Cloud'
+        )
+        expect(
+          within(note).queryByRole('link', { name: 'Choose a plan' })
+        ).toBeNull()
+        expect(
+          within(note).queryByRole('button', { name: 'Choose a plan' })
+        ).toBeNull()
+      })
 
       it('shows Plan ended with Choose a plan as the white button on both the banner and the plan row', async () => {
         arrangeOnCloud(ended)
@@ -2293,6 +2347,17 @@ describe('BillingTab', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('shows neither the balance nor the hidden note until the capability is known', () => {
+      arrange({ canViewWorkspaceUsage: false, capabilitiesResolved: false })
+
+      expect(
+        screen.queryByTestId('billing-credits-hidden')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('billing-credits-card')
+      ).not.toBeInTheDocument()
+    })
+
     it('shows the balance to someone who may see it', () => {
       arrange()
 
@@ -2899,4 +2964,72 @@ describe('BillingTab reopened on Cloud after the plan changed elsewhere', () => 
       expect(screen.queryByTestId('billing-load-error')).not.toBeInTheDocument()
     }
   )
+})
+
+describe('BillingTab projects owner notice', () => {
+  it('shows the notice above the Plan section when can_view_projects_owner_notice is true', () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    expect(notice).toBeVisible()
+    expect(notice).toHaveTextContent(
+      'Members will stop seeing the credit balance'
+    )
+    expect(notice).toHaveTextContent(
+      'When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.'
+    )
+    expect(notice).not.toHaveTextContent('alert if credits run out')
+    expect(
+      within(notice).getByRole('button', { name: 'Dismiss' })
+    ).toBeVisible()
+
+    const planSection = screen.getByTestId('billing-plan-section')
+    expect(
+      notice.compareDocumentPosition(planSection) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).not.toBe(0)
+  })
+
+  it.for([
+    { label: 'false', canViewProjectsOwnerNotice: false },
+    { label: 'absent', canViewProjectsOwnerNotice: undefined }
+  ])(
+    'hides the notice when can_view_projects_owner_notice is $label',
+    ({ canViewProjectsOwnerNotice }) => {
+      localStorage.clear()
+      onTestFinished(() => localStorage.clear())
+      arrange({ canViewProjectsOwnerNotice })
+
+      expect(
+        screen.queryByTestId('billing-projects-owner-notice')
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('hides on Dismiss and persists across remount for the same workspace, not another', async () => {
+    localStorage.clear()
+    onTestFinished(() => localStorage.clear())
+    const user = userEvent.setup()
+    const first = arrange({ canViewProjectsOwnerNotice: true })
+
+    const notice = screen.getByTestId('billing-projects-owner-notice')
+    await user.click(within(notice).getByRole('button', { name: 'Dismiss' }))
+
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    first.unmount()
+    const second = mountBillingTab()
+    expect(
+      screen.queryByTestId('billing-projects-owner-notice')
+    ).not.toBeInTheDocument()
+
+    second.unmount()
+    activateBillingScope('actor-a', 'workspace-b')
+    mountBillingTab()
+    expect(screen.getByTestId('billing-projects-owner-notice')).toBeVisible()
+  })
 })

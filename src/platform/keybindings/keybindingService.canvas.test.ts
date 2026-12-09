@@ -7,6 +7,10 @@ import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
+
+vi.mock(import('firebase/auth'))
 
 function createTestKeyboardEvent(
   key: string,
@@ -118,6 +122,130 @@ describe('keybindingService - Canvas Keybindings', () => {
     await keybindingService.keybindHandler(event)
 
     expect(useCommandStore().execute).not.toHaveBeenCalled()
+  })
+
+  it('should not execute DeleteSelectedItems when a full-page sidebar tab is open even with focus on a rail button', async () => {
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+
+    const railButton = document.createElement('button')
+    canvasContainer.appendChild(railButton)
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('Delete', { target: railButton })
+    )
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
+
+    sidebarTabStore.activeSidebarTabId = null
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('Delete', { target: canvasChild })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Canvas.DeleteSelectedItems'
+    )
+  })
+
+  it('keeps fullPageSidebarVisible false and canvas Delete working when no full-page tab is registered', async () => {
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'assets',
+        title: 'Assets',
+        type: 'custom',
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'assets'
+
+    expect(useFullPageSidebarVisible().value).toBe(false)
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('Delete', { target: canvasChild })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Canvas.DeleteSelectedItems'
+    )
+  })
+
+  it('blocks unscoped graph-mutating shortcuts (Ctrl+G, Ctrl+Shift+E) while full-page sidebar is open and restores them on close', async () => {
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+
+    const groupEvent = createTestKeyboardEvent('g', {
+      ctrlKey: true,
+      target: document.body
+    })
+    await keybindingService.keybindHandler(groupEvent)
+    expect(groupEvent.preventDefault).not.toHaveBeenCalled()
+
+    const subgraphEvent = createTestKeyboardEvent('e', {
+      ctrlKey: true,
+      shiftKey: true,
+      target: document.body
+    })
+    await keybindingService.keybindHandler(subgraphEvent)
+    expect(subgraphEvent.preventDefault).not.toHaveBeenCalled()
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
+
+    sidebarTabStore.activeSidebarTabId = null
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('g', { ctrlKey: true, target: document.body })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Graph.GroupSelectedNodes'
+    )
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent('e', {
+        ctrlKey: true,
+        shiftKey: true,
+        target: document.body
+      })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Graph.ConvertToSubgraph'
+    )
+  })
+
+  it('still executes non-editing shortcuts while full-page sidebar is open', async () => {
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.sidebarTabs = [
+      {
+        id: 'projects',
+        title: 'Projects',
+        type: 'custom',
+        fullPage: true,
+        render: () => {}
+      }
+    ]
+    sidebarTabStore.activeSidebarTabId = 'projects'
+
+    await keybindingService.keybindHandler(
+      createTestKeyboardEvent(',', { ctrlKey: true, target: document.body })
+    )
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.ShowSettingsDialog'
+    )
   })
 
   it('should execute SelectAll for Ctrl+A on canvas', async () => {

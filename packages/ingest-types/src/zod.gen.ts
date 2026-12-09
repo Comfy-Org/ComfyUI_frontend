@@ -1430,6 +1430,7 @@ export const zBillingCapabilities = z.object({
   can_view_auto_top_up_member_notice: z.boolean(),
   can_view_own_usage: z.boolean().optional(),
   can_view_pending_invites: z.boolean(),
+  can_view_projects_owner_notice: z.boolean().optional(),
   can_view_team_usage: z.boolean(),
   can_view_unallocated_usage: z.boolean(),
   can_view_workspace_usage: z.boolean()
@@ -2356,6 +2357,7 @@ export const zCccLegacyTarget = z.object({
 
 export const zCccMediaConstraint = z.object({
   exempt_imported: z.boolean().optional(),
+  exempt_live: z.boolean().optional(),
   max_bytes: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -2498,6 +2500,47 @@ export const zCccPagesPage = z.object({
   items: z.array(zCccPageRow).max(100),
   next_cursor: z.string().max(2048).optional(),
   state: zCccPagesState
+})
+
+/**
+ * A model or service provider row and its logo pin, for catalog staff.
+ */
+export const zCccProvider = z.object({
+  aliases: z.array(z.string()),
+  display_name: z.string(),
+  key: z.string(),
+  logo: z
+    .object({
+      uid: z.uuid(),
+      version: z.uuid()
+    })
+    .nullable(),
+  usage: z.object({
+    models: z.int().gte(0),
+    templates: z.int().gte(0)
+  }),
+  version: z.string().regex(/^[a-f0-9]{64}$/)
+})
+
+/**
+ * Every provider row, for the editor's Logos picker.
+ */
+export const zCccProviderList = z.object({
+  providers: z.array(
+    z.object({
+      aliases: z.array(z.string()),
+      display_name: z.string(),
+      key: z.string(),
+      logo: z
+        .object({
+          public: z.boolean(),
+          uid: z.uuid(),
+          version: z.uuid()
+        })
+        .nullable(),
+      version: z.string().regex(/^[a-f0-9]{64}$/)
+    })
+  )
 })
 
 /**
@@ -2777,6 +2820,26 @@ export const zCccWebsiteRootTabs = z.object({
   apps: zCccWebsiteRootTab,
   models: zCccWebsiteRootTab,
   workflows: zCccWebsiteRootTab
+})
+
+export const zCccWebsiteSectionDirectory = z.object({
+  items: z
+    .array(
+      z.object({
+        slug: z.string(),
+        title: z.string(),
+        uid: z.uuid()
+      })
+    )
+    .max(50000),
+  revision_id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
 })
 
 /**
@@ -4989,7 +5052,7 @@ export const zProjectQuota = z.object({
 })
 
 /**
- * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows. A Project admin also manages the project, its members and its deployments.
+ * A person's role in one project. A Viewer sees the project's workflows and runs nothing. An Editor also runs, creates and edits workflows and manages the project's deployments. A Project admin also manages the project and its members.
  */
 export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
 
@@ -5441,6 +5504,15 @@ export const zRateLimitExceededError = z.object({
 })
 
 /**
+ * What a refused request charged. Present on `402` refusals only; treat a missing object as unknown. Facts cover the refused request, not earlier requests of the same turn.
+ */
+export const zRefusalCharge = z.object({
+  credits_charged: z.enum(['yes', 'no', 'unknown']),
+  free_run_consumed: z.enum(['yes', 'no', 'unknown']),
+  gpu_billed: z.enum(['yes', 'no', 'unknown'])
+})
+
+/**
  * One declared pack that failed to import on the Release's build, as comfy-builder names it.
  */
 export const zReleaseUnsupportedPack = z.object({
@@ -5682,6 +5754,7 @@ export const zSpendBudgetDetail = z.object({
 export const zAgentAdmissionError = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  charge: zRefusalCharge.optional(),
   denied_reason: z.string().optional(),
   error: z.object({
     message: z.string(),
@@ -5697,11 +5770,24 @@ export const zAgentAdmissionError = z.object({
 })
 
 /**
+ * A deployment start refused on billing grounds. `code` and `message` are always present; the hard-cap fields are present only when a budget refused the start.
+ */
+export const zDeploymentStartPaymentRequired = z.object({
+  blocking_budgets: z.array(zSpendBudgetDetail).optional(),
+  budget: zSpendBudgetDetail.optional(),
+  code: z.string(),
+  denied_reason: z.string().optional(),
+  error_type: z.string().optional(),
+  message: z.string()
+})
+
+/**
  * Payment or hard-budget refusal for ComfyUI prompt execution.
  */
 export const zPromptPaymentRequired = z.object({
   blocking_budgets: z.array(zSpendBudgetDetail).optional(),
   budget: zSpendBudgetDetail.optional(),
+  charge: zRefusalCharge.optional(),
   denied_reason: z.string().optional(),
   error: z.unknown().optional(),
   error_type: z.string().optional()
@@ -7485,6 +7571,129 @@ export const zListAssetsResponseWritable = z.object({
 })
 
 /**
+ * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
+ */
+export const zCatalogTemplatesCategory = z.string().max(300)
+
+/**
+ * The client, for example `comfy-cloud`, `comfy-desktop`, `comfy-local`, `comfy-cloud-mcp` or `comfy-cli`. Unknown values count as `other`. Used for counts only.
+ */
+export const zCatalogTemplatesComfyUsageSource = z.string().max(64)
+
+/**
+ * A plain ComfyUI version such as `0.3.60`. Hides templates whose minimum ComfyUI version is higher. Keeps templates with no minimum. Local and Desktop send it when they call the catalog directly. Local ComfyUI's server adds it itself and returns 400 when the browser sends it. Cloud does not send it.
+ */
+export const zCatalogTemplatesComfyuiVersion = z
+  .string()
+  .max(32)
+  .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+
+/**
+ * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+ */
+export const zCatalogTemplatesCursor = z.string().max(2048)
+
+/**
+ * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ */
+export const zCatalogTemplatesDistribution = z
+  .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+  .max(4)
+
+/**
+ * An ETag from an earlier answer. A match returns 304.
+ */
+export const zCatalogTemplatesIfNoneMatch = z.string().max(512)
+
+/**
+ * Query mode. `true` returns only App Mode templates, `false` only node graphs. The other filters apply after it. It has no facet counts.
+ */
+export const zCatalogTemplatesIsApp = z.boolean()
+
+/**
+ * Query mode. Items on one page.
+ */
+export const zCatalogTemplatesLimit = z.int().gte(1).lte(100).default(24)
+
+/**
+ * An app language. Each template uses its translation for this language, and English when it has none. `zh` reads the catalog's `zh-CN` text.
+ */
+export const zCatalogTemplatesLocale = z
+  .enum([
+    'en',
+    'zh',
+    'zh-TW',
+    'ru',
+    'ja',
+    'ko',
+    'fr',
+    'es',
+    'ar',
+    'tr',
+    'pt-BR',
+    'fa',
+    'he',
+    'it'
+  ])
+  .default('en')
+
+/**
+ * Query mode. Matches the template's `mediaType`, for example `image` or `video`. Values are OR.
+ */
+export const zCatalogTemplatesMediaType = z.array(z.string().max(32)).max(20)
+
+/**
+ * Query mode. Model names. Values are OR. Parameters are AND.
+ */
+export const zCatalogTemplatesModel = z.array(z.string().max(300)).max(20)
+
+/**
+ * Query mode. Exact template names, for deep links and tools. It ignores the other filters.
+ */
+export const zCatalogTemplatesName = z.array(z.string().max(200)).max(50)
+
+/**
+ * Query mode. Search text, at most 200 characters and 12 terms, no minimum length. With `q`, the default sort is `relevance`.
+ */
+export const zCatalogTemplatesQ = z.string().max(200)
+
+/**
+ * Query mode. Runs-on values from `facets.runs_on`. Values are OR.
+ */
+export const zCatalogTemplatesRunsOn = z.array(z.string().max(300)).max(20)
+
+/**
+ * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
+ */
+export const zCatalogTemplatesSort = z.enum([
+  'default',
+  'recommended',
+  'popular',
+  'newest',
+  'alphabetical',
+  'size',
+  'relevance'
+])
+
+/**
+ * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+ */
+export const zCatalogTemplatesSurface = z.enum([
+  'cloud_templates',
+  'local_templates'
+])
+
+/**
+ * Query mode. Tags (use cases). Values are OR. Parameters are AND.
+ */
+export const zCatalogTemplatesTag = z.array(z.string().max(300)).max(20)
+
+/**
+ * The mode. `page` (the default) is query mode. `full` returns the whole list.
+ */
+export const zCatalogTemplatesView = z.enum(['page', 'full']).default('page')
+
+/**
  * The blobId the model upload route answered
  */
 export const zDeploymentModelUploadBlobId = z.string()
@@ -7676,7 +7885,7 @@ export const zAgentLlmChatCompletionsResponse = z.string()
 export const zAgentLlmFeaturesResponse = z.record(z.string(), z.unknown())
 
 /**
- * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — the agent's LLM proxy owns the contract.
+ * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — llm-proxy owns the contract.
  */
 export const zAgentLlmMessagesBody = z.record(z.string(), z.unknown())
 
@@ -8848,6 +9057,10 @@ export const zGetLegacyHistoryByIdPath = z.object({
   prompt_id: z.string()
 })
 
+export const zGetHistoryHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zGetHistoryQuery = z.object({
   max_items: z.int().optional(),
   offset: z.int().optional().default(0)
@@ -9190,6 +9403,10 @@ export const zSetProjectMemberPath = z.object({
  */
 export const zSetProjectMemberResponse = zProjectMember
 
+export const zGetPromptInfoHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 /**
  * Success
  */
@@ -9220,6 +9437,10 @@ export const zGetProvidersResponse = zProviderCatalogResponse
  * The public model catalog
  */
 export const zListPublicModelsResponse = zPublicModelsResponse
+
+export const zGetQueueInfoHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 /**
  * Success
@@ -9579,11 +9800,6 @@ export const zGetCccActivityQuery = z.object({
 export const zGetCccActivityResponse = zCccActivityPage
 
 /**
- * Editing instructions from this deployed catalog API build; private no-store
- */
-export const zGetCatalogAgentInstructionsResponse = z.string()
-
-/**
  * Current verified authoring context; private no-store
  */
 export const zGetCccAuthoringContextResponse = zCccAuthoringContext
@@ -9873,7 +10089,9 @@ export const zPublishCccDraftHeaders = z.object({
 export const zPublishCccDraftResponse = zCccjson
 
 export const zGetCccStagingQuery = z.object({
-  representation: z.enum(['page', 'selection', 'detail']).optional(),
+  representation: z
+    .enum(['page', 'selection', 'detail', 'publication'])
+    .optional(),
   limit: z.int().gte(1).lte(100).optional().default(50),
   cursor: z.string().max(2048).optional(),
   sort: z.enum(['name', 'latest']).optional().default('name'),
@@ -10167,6 +10385,52 @@ export const zHeadCccPreviewMediaBytesPath = z.object({
 })
 
 /**
+ * Every provider
+ */
+export const zListCccProvidersResponse = zCccProviderList
+
+export const zCreateCccProviderBody = z.object({
+  name: z.string().min(1).max(100)
+})
+
+export const zCreateCccProviderHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200)
+})
+
+/**
+ * Existing provider the name resolves to
+ */
+export const zCreateCccProviderResponse = zCccProvider
+
+export const zGetCccProviderPath = z.object({
+  name: z.string().min(1).max(100)
+})
+
+/**
+ * Provider
+ */
+export const zGetCccProviderResponse = zCccProvider
+
+export const zReplaceCccProviderLogoBody = z.object({
+  expected_version: z.string().min(1),
+  media_uid: z.uuid(),
+  media_version: z.uuid()
+})
+
+export const zReplaceCccProviderLogoHeaders = z.object({
+  'Idempotency-Key': z.string().min(1).max(200)
+})
+
+export const zReplaceCccProviderLogoPath = z.object({
+  name: z.string().min(1).max(100)
+})
+
+/**
+ * Provider pinned to the published logo
+ */
+export const zReplaceCccProviderLogoResponse = zCccProvider
+
+/**
  * Current public authority and its next time boundary; no private identifiers
  */
 export const zGetCccPublicCacheAuthorityResponse = z.object({
@@ -10260,6 +10524,36 @@ export const zGetCccTypeSchemaQuery = z.object({
  * Build-coupled OpenAPI 3.0 schema object, type, version and API environment
  */
 export const zGetCccTypeSchemaResponse = zCccTypeSchema
+
+export const zListCccWebsiteSectionDirectoryHeaders = z.object({
+  'X-Comfy-Catalog-Authority': z.string().optional()
+})
+
+export const zListCccWebsiteSectionDirectoryQuery = z.object({
+  kind: z.enum(['WORKFLOW', 'APP']),
+  locale: z
+    .enum([
+      'en',
+      'zh-CN',
+      'ja',
+      'zh-TW',
+      'ko',
+      'es',
+      'pt-BR',
+      'ru',
+      'fr',
+      'tr',
+      'ar'
+    ])
+    .optional()
+    .default('en')
+})
+
+/**
+ * Complete eligible directory of one record kind
+ */
+export const zListCccWebsiteSectionDirectoryResponse =
+  zCccWebsiteSectionDirectory
 
 export const zListCccStaffAppsQuery = z.object({
   limit: z.int().gte(1).lte(100).optional().default(100),
@@ -10362,6 +10656,65 @@ export const zListCatalogTemplatesResponse = z.union([
   zCatalogTemplatesFullList,
   zCatalogTemplatesPage
 ])
+
+export const zHeadCatalogTemplatesHeaders = z.object({
+  'Comfy-Usage-Source': z.string().max(64).optional(),
+  'If-None-Match': z.string().max(512).optional()
+})
+
+export const zHeadCatalogTemplatesQuery = z.object({
+  surface: z.enum(['cloud_templates', 'local_templates']),
+  view: z.enum(['page', 'full']).optional().default('page'),
+  locale: z
+    .enum([
+      'en',
+      'zh',
+      'zh-TW',
+      'ru',
+      'ja',
+      'ko',
+      'fr',
+      'es',
+      'ar',
+      'tr',
+      'pt-BR',
+      'fa',
+      'he',
+      'it'
+    ])
+    .optional()
+    .default('en'),
+  comfyui_version: z
+    .string()
+    .max(32)
+    .regex(/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/)
+    .optional(),
+  distribution: z
+    .array(z.enum(['local', 'desktop', 'mac', 'windows']))
+    .max(4)
+    .optional(),
+  q: z.string().max(200).optional(),
+  category: z.string().max(300).optional(),
+  model: z.array(z.string().max(300)).max(20).optional(),
+  tag: z.array(z.string().max(300)).max(20).optional(),
+  runs_on: z.array(z.string().max(300)).max(20).optional(),
+  media_type: z.array(z.string().max(32)).max(20).optional(),
+  name: z.array(z.string().max(200)).max(50).optional(),
+  is_app: z.boolean().optional(),
+  sort: z
+    .enum([
+      'default',
+      'recommended',
+      'popular',
+      'newest',
+      'alphabetical',
+      'size',
+      'relevance'
+    ])
+    .optional(),
+  limit: z.int().gte(1).lte(100).optional().default(24),
+  cursor: z.string().max(2048).optional()
+})
 
 export const zGetVhsQueryVideoQuery = z.object({
   filename: z.string(),

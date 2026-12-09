@@ -1,5 +1,6 @@
 <template>
-  <template v-if="!canViewWorkspaceUsage">
+  <template v-if="!hasResolvedCapabilities" />
+  <template v-else-if="!canViewWorkspaceUsage">
     <h3 class="m-0 text-base font-medium text-foreground">
       {{ $t('workspacePanel.billingTab.credits.title') }}
     </h3>
@@ -17,5 +18,6 @@
 <script setup lang="ts">
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 
-const { canViewWorkspaceUsage } = useBillingCapabilities()
+const { canViewWorkspaceUsage, hasResolvedCapabilities } =
+  useBillingCapabilities()
 </script>
