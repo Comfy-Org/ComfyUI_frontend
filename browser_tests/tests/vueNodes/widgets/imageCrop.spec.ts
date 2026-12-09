@@ -1246,6 +1246,62 @@ test.describe('Image Crop', { tag: ['@widget', '@vue-nodes'] }, () => {
     }
   )
 
+  test.describe('with source image behind unrun nodes', () => {
+    test('Preview a crop before running, through bypassed and muted nodes', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow('widgets/image_crop_through_filter')
+      const crop = comfyPage.vueNodes.getNodeLocator('2')
+      const upscale = comfyPage.vueNodes
+        .getNodeLocator('4')
+        .getByTestId('node-inner-wrapper')
+      const bypassed = /before:bg-bypass\/60/
+
+      await test.step('Open the workflow without running it', async () => {
+        await expect(upscale, 'Upscale Image starts bypassed').toHaveClass(
+          bypassed
+        )
+        await waitForImageNaturalSize(crop.locator('img'))
+        await expect(
+          crop.getByTestId('crop-overlay'),
+          'crop box over the image seen through Upscale and Invert'
+        ).toBeVisible()
+      })
+
+      await test.step('Turn off bypass on Upscale Image with Ctrl+B', async () => {
+        await comfyPage.vueNodes.selectNode('4')
+        await comfyPage.page.keyboard.press('Control+b')
+        await expect(upscale).not.toHaveClass(bypassed)
+        await expect(
+          crop,
+          'Upscale Image has no live preview, so nothing derives past it'
+        ).toContainText('No input image connected')
+        await expect(crop.locator('img')).toHaveCount(0)
+      })
+
+      await test.step('Bypass Upscale Image again with Ctrl+B', async () => {
+        await comfyPage.page.keyboard.press('Control+b')
+        await expect(upscale).toHaveClass(bypassed)
+        await waitForImageNaturalSize(crop.locator('img'))
+      })
+
+      await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('3')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(crop, 'a muted node passes nothing through').toContainText(
+          'No input image connected'
+        )
+        await expect(crop.locator('img')).toHaveCount(0)
+      })
+
+      await test.step('Unmute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await waitForImageNaturalSize(crop.locator('img'))
+        await expect(crop.getByTestId('crop-overlay')).toBeVisible()
+      })
+    })
+  })
+
   test.describe(
     'with source image (slow view)',
     { tag: ['@widget', '@slow'] },
