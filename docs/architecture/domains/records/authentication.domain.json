@@ -1,0 +1,138 @@
+{
+  "id": "authentication",
+  "capability": "Authentication",
+  "description": "Account identity and credentials: Firebase identity, the auth and API-key stores, sign-in actions and dialogs, social and SSO sign-in, shared web session cookie and request authorization, unified re-mint retry, desktop-host sessions, partner-node token exchange and run gate, and workspace-scoped token minting with its auth gate. Cloud session store, cloud identity boot, and the cloud API auth adapter stay in the cloud record. Local multi-user selection is the local-users record. The identity and session core of @comfyorg/account-core and the sign-in pieces of @comfyorg/account-ui belong here. Workspace membership and billing remain separate capabilities, including the billing halves of both account packages.",
+  "modules": [
+    {
+      "path": "src/storybook/mocks/useCurrentUser.ts"
+    },
+    {
+      "path": "packages/account-core/src/**"
+    },
+    {
+      "path": "packages/account-ui/src/auth/**"
+    },
+    {
+      "path": "packages/api-client/src/apiAuthProvider.ts"
+    },
+    {
+      "path": "packages/api-client/src/authCredential.ts"
+    },
+    {
+      "path": "packages/api-client/src/sessionMediaUrl.ts"
+    },
+    {
+      "path": "packages/api-client/src/webSessionFetch.ts"
+    },
+    {
+      "path": "packages/api-client/src/authTypes.ts"
+    },
+    {
+      "path": "src/platform/auth/**"
+    },
+    {
+      "path": "src/types/axiosUnifiedRemint.d.ts"
+    }
+  ],
+  "publicEntryPoints": [],
+  "characterizationScenarios": [
+    {
+      "name": "Firebase identity drives sign-in, sign-out, current-user projection, and auth headers",
+      "checks": [
+        "src/platform/auth/stores/authStore.test.ts",
+        "src/platform/auth/firebaseIdentity.test.ts",
+        "src/platform/auth/firebaseIdentityPopupWatch.test.ts",
+        "src/platform/auth/composables/useAuthActions.test.ts",
+        "src/platform/auth/composables/authErrorEnumeration.test.ts",
+        "src/platform/auth/composables/useCurrentUser.test.ts",
+        "src/platform/auth/social/useSocialSignIn.test.ts"
+      ]
+    },
+    {
+      "name": "Workspace-scoped credentials are valid on read, re-mint once on rejection, and fail closed",
+      "checks": [
+        "src/platform/auth/workspace/useWorkspaceAuth.test.ts",
+        "src/platform/auth/workspace/legacyWorkspaceTokenRail.test.ts",
+        "src/platform/auth/workspace/legacyWorkspaceTokenRail.lifecycle.test.ts",
+        "src/platform/auth/unified/remintRetry.test.ts",
+        "src/platform/auth/authRejection.test.ts",
+        "packages/api-client/src/authCredential.test.ts",
+        "src/platform/account/auth/WorkspaceAuthGate.test.ts"
+      ]
+    },
+    {
+      "name": "Shared web session cookie and SSO-required refusals reach the right sign-in surface",
+      "checks": [
+        "src/platform/auth/session/useSessionCookie.test.ts",
+        "src/platform/auth/session/components/SessionReconnecting.test.ts",
+        "src/platform/auth/webSessionFlagOn.test.ts",
+        "src/platform/auth/nonWebClientsStayOnTokens.test.ts",
+        "src/platform/auth/sso/ssoRequired.test.ts",
+        "src/platform/auth/sso/ssoRequiredInline.test.ts",
+        "src/platform/auth/sso/ssoRequiredChunkFailure.test.ts",
+        "src/platform/auth/sso/SsoRequiredDialogContent.test.ts",
+        "src/platform/auth/sso/ssoReturnPath.test.ts"
+      ]
+    },
+    {
+      "name": "Desktop host, API key, partner-node token, Turnstile sign-in paths",
+      "checks": [
+        "src/platform/auth/desktopHost/desktopHostSession.test.ts",
+        "src/platform/auth/stores/apiKeyAuthStore.integration.test.ts",
+        "src/platform/auth/partnerNode/partnerNodeQueueToken.test.ts",
+        "src/platform/auth/partnerNode/partnerNodeTokenSource.test.ts",
+        "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
+        "src/platform/auth/partnerNode/usePartnerNodesRunGate.cloud.test.ts",
+        "src/platform/auth/composables/useTurnstile.test.ts"
+      ]
+    },
+    {
+      "name": "Sign-in dialog switches between sign-in, sign-up, and API key forms and guards sign-up with Turnstile",
+      "checks": [
+        "src/platform/auth/signin/SignInContent.test.ts",
+        "src/platform/auth/signin/forms/SignInForm.test.ts",
+        "src/platform/auth/signin/forms/SignUpForm.test.ts",
+        "src/platform/auth/signin/forms/ApiKeyForm.test.ts",
+        "src/platform/auth/signin/forms/TurnstileWidget.test.ts",
+        "src/platform/auth/signin/ApiNodesSignInContent.test.ts"
+      ]
+    },
+    {
+      "name": "Signed-out login button shows the Partner Nodes sign-in prompt behind the new billing UX flag",
+      "checks": ["src/platform/auth/components/LoginButton.test.ts"]
+    },
+    {
+      "name": "Auth header and token resolution prefer workspace, unified, Firebase, then API-key credentials",
+      "checks": ["src/platform/auth/stores/authTokenPriority.test.ts"]
+    },
+    {
+      "name": "The partner-node run gate, and sign-in hosts are whitelisted",
+      "checks": [
+        "src/platform/auth/partnerNode/usePartnerNodesRunGate.test.ts",
+        "src/platform/auth/signin/signInHostWhitelist.test.ts",
+        "src/platform/auth/stores/authStore.test.ts"
+      ]
+    },
+    {
+      "name": "Firebase and Turnstile configuration resolve per-environment keys with remote-config overrides",
+      "checks": [
+        "src/platform/auth/config/firebase.test.ts",
+        "src/platform/auth/config/turnstile.test.ts"
+      ]
+    }
+  ],
+  "adrs": [
+    "docs/adr/AUTH-IDENTITY-0033-account-package-owns-identity-taken-at-construction.md",
+    "docs/adr/AUTH-IDENTITY-0028-account-package-firebase-entry-delivers-cloud-identity.md",
+    "docs/adr/AUTH-CREDENTIALS-0011-cloud-credential-lifecycle-invariants.md",
+    "docs/adr/AUTH-SESSION-0037-shared-web-session-on-a-host-only-cookie.md",
+    "docs/adr/AUTH-LOCAL-0043-local-comfyui-signs-in-through-cloud-oauth.md"
+  ],
+  "compatibilityPromises": [
+    "Unclassified callers, the cloud record, workspace, billing, and app bootstrap code may continue importing authentication internals during inventory; imports from classified domains remain subject to cross-domain rules.",
+    "authStore, useCurrentUser, and apiKeyAuthStore remain the app-wide identity seams; authStore stays a projection over the account-package identity and pushes nothing into the session client.",
+    "workspaceAuthStore keeps constructing the session client with the package Firebase identity, and the legacy workspace-token rail remains for builds off Cloud.",
+    "Balance, customer, and credit-purchase calls still living in authStore and stores or composables that open dialogs or call scripts/api remain untracked responsibility and coupling debt; classification does not grant dependency exceptions."
+  ],
+  "deepImports": "inventory"
+}
