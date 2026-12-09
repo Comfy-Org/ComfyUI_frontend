@@ -1,14 +1,21 @@
 const refusals = new WeakSet<TypeError>()
 
+/** The text of a refusal of an argument: `<member> needs <needed>, not <received>.` */
+export function invalidArgumentText(
+  member: string,
+  needed: string,
+  received: unknown
+): string {
+  return `${member} needs ${needed}, not ${describeReceived(received)}.`
+}
+
 /** The error every member throws for an argument it cannot use. */
 export function invalidArgument(
   member: string,
   needed: string,
   received: unknown
 ): TypeError {
-  const refusal = new TypeError(
-    `${member} needs ${needed}, not ${describeReceived(received)}.`
-  )
+  const refusal = new TypeError(invalidArgumentText(member, needed, received))
   refusals.add(refusal)
   return refusal
 }

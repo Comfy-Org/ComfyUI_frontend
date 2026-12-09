@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-import { API_VERSION } from './apiVersion'
 import { createComfyApi } from './comfyApi'
+import { VERSION } from './features'
 
 describe('the node API root', () => {
   it('reports its version as three numbers a pack compares itself', () => {
     const { comfy } = createComfyApi({ getGraph: () => null })
-    const [major, minor, patch] = API_VERSION
+    const [major, minor, patch] = VERSION
 
     expect(comfy.getApiVersion()).toEqual([major, minor, patch])
     expect(comfy).not.toHaveProperty('isApiVersionAtLeast')

@@ -4,6 +4,9 @@ export const STABLE = false as const
 /** Semantic version tuple for the `@comfyorg/ext` preview contract. */
 export const API_VERSION = [0, 2, 0] as const
 
+/** A version as three whole numbers, compared in order. */
+export type ApiVersion = readonly [major: number, minor: number, patch: number]
+
 export type PackId = string & { readonly __brand: 'PackId' }
 export type DocumentUid = string & { readonly __brand: 'DocumentUid' }
 export type GraphScopeId = string & { readonly __brand: 'GraphScopeId' }
@@ -42,6 +45,18 @@ export interface Size {
 export interface Bounds extends Point, Size {}
 
 export type NodeMode = 'always' | 'never' | 'bypass'
+
+/** What `/comfy/api/v4.js` exports as `comfy`: one frozen object for the life of the module. */
+export interface Comfy {
+  /** Whether this API is stable; `false` until the flagship packs port and pass QA. */
+  readonly STABLE: typeof STABLE
+  /** The frozen version of this API, `[4, 0, 0]` at 4.0.0. */
+  getApiVersion(): ApiVersion
+  /** Whether this API is at least `version`, written `'v4.0.1'` or `'4.0.1'`; any other text gives `undefined`, reported once. */
+  isApiVersionAtLeast(version: string): boolean | undefined
+  /** Whether this API ships the additive feature `name`; an unknown name gives `false`. */
+  hasFeature(name: string): boolean
+}
 
 /** Loader-bound extension entrypoint; registrations dispose automatically on `ctx.signal`. */
 export type ExtensionActivate = (
