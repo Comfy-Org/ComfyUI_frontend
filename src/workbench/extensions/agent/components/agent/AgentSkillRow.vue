@@ -23,6 +23,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  editWithAgent: []
   edit: []
   delete: []
   discardDraft: []
@@ -33,8 +34,15 @@ const descriptionId = useId()
 
 const menuItems = computed<MenuItem[]>(() => [
   {
-    label: t('g.edit'),
+    label: t('agent.editWithAgent'),
+    icon: 'icon-[lucide--astroid]',
+    class: 'cursor-pointer',
+    command: () => emit('editWithAgent')
+  },
+  {
+    label: t('agent.editManually'),
     icon: 'icon-[lucide--square-pen]',
+    class: 'cursor-pointer',
     command: () => emit('edit')
   },
   ...(hasDraft
@@ -42,6 +50,7 @@ const menuItems = computed<MenuItem[]>(() => [
         {
           label: t('agent.discardDraftChanges'),
           icon: 'icon-[lucide--undo-2]',
+          class: 'cursor-pointer',
           command: () => emit('discardDraft')
         }
       ]
@@ -51,6 +60,7 @@ const menuItems = computed<MenuItem[]>(() => [
     label: t('g.delete'),
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
+    class: 'cursor-pointer',
     command: () => emit('delete')
   }
 ])

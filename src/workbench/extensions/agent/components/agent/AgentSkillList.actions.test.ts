@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import {
   deleteSkillPack,
+  listBuiltinSkills,
   listSkillPacks,
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
@@ -111,6 +112,7 @@ function pendingDelete() {
 describe('AgentSkillList row actions', () => {
   beforeEach(() => {
     seedCatalog([LANDSCAPE, PORTRAIT])
+    vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
     vi.mocked(deleteSkillPack).mockResolvedValue(undefined)
     vi.mocked(useDialogStore().closeDialog).mockImplementation(mockCloseDialog)
     mockShowConfirmDialog.mockReturnValue(DIALOG_HANDLE)
@@ -127,13 +129,37 @@ describe('AgentSkillList row actions', () => {
     ).toBeVisible()
   })
 
-  it('opens a skill for editing from its row menu', async () => {
+  it('offers Edit with the agent above Edit manually in the row menu and emits editWithAgent', async () => {
     const { user, emitted } = mount()
     await user.click(
       screen.getByRole('button', { name: 'Options for portrait' })
     )
 
-    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((item) => item.textContent.trim())).toEqual([
+      'Edit with the agent',
+      'Edit manually',
+      'Delete'
+    ])
+    for (const item of items) {
+      expect(item).toHaveClass('cursor-pointer')
+    }
+
+    await user.click(items[0])
+
+    expect(emitted().editWithAgent).toEqual([[PORTRAIT]])
+    expect(emitted().edit).toBeUndefined()
+  })
+
+  it('opens a skill for manual editing from its row menu', async () => {
+    const { user, emitted } = mount()
+    await user.click(
+      screen.getByRole('button', { name: 'Options for portrait' })
+    )
+
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Edit manually' })
+    )
 
     expect(emitted().edit).toEqual([[PORTRAIT]])
   })
@@ -174,14 +200,26 @@ describe('AgentSkillList row actions', () => {
     expect(emitted().edit).toEqual([[PORTRAIT]])
   })
 
-  it('chooses Edit from the row menu with the keyboard', async () => {
+  it('chooses Edit with the agent from the row menu with the keyboard', async () => {
     const { user, emitted } = mount()
     await user.click(
       screen.getByRole('button', { name: 'Options for landscape' })
     )
-    await screen.findByRole('menuitem', { name: 'Edit' })
+    await screen.findByRole('menuitem', { name: 'Edit with the agent' })
 
     await user.keyboard('{ArrowDown}{Enter}')
+
+    expect(emitted().editWithAgent).toEqual([[LANDSCAPE]])
+  })
+
+  it('chooses Edit manually from the row menu with the keyboard', async () => {
+    const { user, emitted } = mount()
+    await user.click(
+      screen.getByRole('button', { name: 'Options for landscape' })
+    )
+    await screen.findByRole('menuitem', { name: 'Edit manually' })
+
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
 
     expect(emitted().edit).toEqual([[LANDSCAPE]])
   })
@@ -192,7 +230,7 @@ describe('AgentSkillList row actions', () => {
       name: 'Options for landscape'
     })
     await user.click(options)
-    await screen.findByRole('menuitem', { name: 'Edit' })
+    await screen.findByRole('menuitem', { name: 'Edit with the agent' })
 
     await user.keyboard('{Escape}')
 
@@ -260,7 +298,7 @@ describe('AgentSkillList row actions', () => {
       )
     })
 
-    it('shows the empty state and focuses Create with the agent once the last skill is deleted', async () => {
+    it('shows the empty state and focuses Create a skill with the agent once the last skill is deleted', async () => {
       seedCatalog([LANDSCAPE])
       const { user } = mount()
       await chooseDelete(user, 'landscape')
@@ -273,7 +311,7 @@ describe('AgentSkillList row actions', () => {
       expect(screen.queryByRole('listitem')).toBeNull()
       await waitFor(() =>
         expect(
-          screen.getByRole('button', { name: 'Create with the agent' })
+          screen.getByRole('button', { name: 'Create a skill with the agent' })
         ).toHaveFocus()
       )
     })

@@ -5,11 +5,13 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 
 import { i18n } from '@/i18n'
 import {
+  listBuiltinSkills,
   listSkillPacks,
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
+import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import type { SkillPack } from '@/platform/skills/types'
+import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import AgentSkillList from './AgentSkillList.vue'
@@ -33,6 +35,27 @@ function pack(name: string, description: string, body = 'Instructions') {
 
 const PORTRAIT = pack('portrait', 'Compose a portrait', 'x'.repeat(10))
 const LANDSCAPE = pack('landscape', 'Compose a landscape')
+const BUILTIN_AD: BuiltinSkill = {
+  name: 'product-ad',
+  description: 'Turn a product photo into a short commercial ad'
+}
+const BUILTIN_BATCH: BuiltinSkill = {
+  name: 'batch-generation',
+  description: 'Run batch generations across prompt variations'
+}
+
+function seedBuiltinSkills(items: BuiltinSkill[]) {
+  const builtins = useBuiltinSkillsStore()
+  builtins.hasLoaded = true
+  builtins.catalogConfirmed = true
+  builtins.loadFailed = false
+  builtins.skills = items
+  vi.mocked(listBuiltinSkills).mockResolvedValue({
+    status: 'ok',
+    skills: items
+  })
+  return builtins
+}
 
 function seedCatalog(packs: SkillPack[]) {
   const skills = useSkillPacksStore()
@@ -68,6 +91,7 @@ function mount(props: ComponentProps<typeof AgentSkillList> = {}) {
 describe('AgentSkillList', () => {
   beforeEach(() => {
     vi.mocked(listSkillPacks).mockResolvedValue([])
+    vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
 
   it('shows each skill under the Your skills heading with its description and no byte size, in the store order', async () => {
@@ -88,7 +112,7 @@ describe('AgentSkillList', () => {
     expect(rows[1]).toHaveTextContent(/^portrait/)
     expect(within(rows[1]).getByText('Compose a portrait')).toBeVisible()
     expect(within(rows[1]).queryByText(/\bbytes\b/i)).toBeNull()
-    expect(screen.queryByText(/save this as a skill/i)).toBeNull()
+    expect(screen.queryByText('Teach the agent how you work')).toBeNull()
   })
 
   it('says it is loading, never that there are no skills, until the first listing arrives', async () => {
@@ -141,15 +165,9 @@ describe('AgentSkillList', () => {
     mount()
 
     expect(screen.getByText('Teach the agent how you work')).toBeVisible()
-    const phrase = screen.getByText('"save this as a skill"')
-    expect(phrase).toBeVisible()
-    expect(phrase.tagName).toBe('I')
     expect(
       screen.getByText(
-        (_content, element) =>
-          element?.tagName === 'P' &&
-          element.textContent ===
-            'Skills are instructions the agent loads when they fit what you ask. Make one here, or say "save this as a skill" in any chat.'
+        'Skills are instructions the agent follows when your request fits. Describe what you want and the agent will create the skill for you.'
       )
     ).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Your skills' })).toBeNull()
@@ -298,19 +316,107 @@ describe('AgentSkillList', () => {
     expect(emitted().createWithAgent).toHaveLength(1)
   })
 
-  it('shows one Create with the agent button in the empty state and not in the header', async () => {
+  it('shows one neutral Create a skill with the agent button in the empty state and not in the header', async () => {
     seedCatalog([])
     const { emitted } = mount()
     const buttons = screen.getAllByRole('button', {
-      name: 'Create with the agent'
+      name: 'Create a skill with the agent'
     })
 
     expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveClass('bg-secondary')
+    expect(buttons[0]).not.toHaveClass('bg-primary')
     expect(buttons[0]).toContainHTML('icon-[lucide--astroid] size-3')
     expect(buttons[0]).not.toContainHTML('icon-[lucide--sparkles]')
+    expect(
+      screen.queryByRole('button', { name: 'Create with the agent' })
+    ).toBeNull()
     await userEvent.click(buttons[0])
 
     expect(emitted().createWithAgent).toHaveLength(1)
+  })
+
+  it('collapses available Comfy skills into one expandable read-only disclosure in the empty state', async () => {
+    seedCatalog([])
+    seedBuiltinSkills([BUILTIN_AD, BUILTIN_BATCH])
+    const { emitted } = mount()
+
+    const disclosure = screen.getByRole('button', {
+      name: '2 Comfy skills are already available'
+    })
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('/product-ad')).toBeNull()
+
+    await userEvent.click(disclosure)
+
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            'The agent uses these automatically when your request fits. You can also type /name in the composer.'
+      )
+    ).toBeVisible()
+    const list = screen.getByRole('list', { name: 'Comfy skills' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('/product-ad')).toBeVisible()
+    expect(
+      within(rows[0]).getByText(
+        'Turn a product photo into a short commercial ad'
+      )
+    ).toBeVisible()
+    expect(within(rows[1]).getByText('/batch-generation')).toBeVisible()
+    expect(
+      within(rows[1]).getByText(
+        'Run batch generations across prompt variations'
+      )
+    ).toBeVisible()
+    expect(within(list).queryByRole('button')).toBeNull()
+
+    await userEvent.click(within(rows[0]).getByText('/product-ad'))
+    expect(emitted().createWithAgent).toBeUndefined()
+    expect(emitted().edit).toBeUndefined()
+
+    await userEvent.click(disclosure)
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('/product-ad')).toBeNull()
+  })
+
+  it('uses the singular Comfy skill label when only one built-in skill is available', () => {
+    seedCatalog([])
+    seedBuiltinSkills([BUILTIN_AD])
+    mount()
+
+    expect(
+      screen.getByRole('button', { name: '1 Comfy skill is already available' })
+    ).toBeVisible()
+  })
+
+  it.for([
+    { state: 'empty', items: [] as BuiltinSkill[], loadFailed: false },
+    { state: 'failed', items: [BUILTIN_AD], loadFailed: true }
+  ])(
+    'hides the Comfy skills disclosure when built-in skills are $state',
+    ({ items, loadFailed }) => {
+      seedCatalog([])
+      const builtins = seedBuiltinSkills(items)
+      builtins.loadFailed = loadFailed
+      mount()
+
+      expect(screen.queryByRole('button', { name: /Comfy skills?/ })).toBeNull()
+    }
+  )
+
+  it('does not show the Comfy skills section in the populated list', () => {
+    seedCatalog([LANDSCAPE])
+    seedBuiltinSkills([BUILTIN_AD, BUILTIN_BATCH])
+    mount()
+
+    expect(screen.getByRole('heading', { name: 'Your skills' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Comfy skills?/ })).toBeNull()
+    expect(screen.queryByText('/product-ad')).toBeNull()
   })
 
   it('keeps Create with the agent disabled while the first listing is still loading', () => {

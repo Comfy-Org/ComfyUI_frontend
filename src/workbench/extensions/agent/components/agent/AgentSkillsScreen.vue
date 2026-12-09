@@ -12,6 +12,7 @@ type ListFocus = { pack: string }
 const emit = defineEmits<{
   back: []
   createWithAgent: []
+  editWithAgent: [pack: SkillPack]
 }>()
 
 const skills = useSkillPacksStore()
@@ -38,6 +39,7 @@ watch([() => skills.scope, () => skills.enabled], () => {
     :initial-focus="listFocus"
     @back="emit('back')"
     @create-with-agent="emit('createWithAgent')"
+    @edit-with-agent="emit('editWithAgent', $event)"
     @edit="(skill) => (editing = skill)"
   />
 </template>

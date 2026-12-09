@@ -5,6 +5,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { i18n } from '@/i18n'
 import {
+  listBuiltinSkills,
   listSkillPacks,
   publishSkillPack,
   SkillPacksApiError
@@ -94,6 +95,7 @@ function pendingSave() {
 describe('AgentSkillsScreen', () => {
   beforeEach(() => {
     seedCatalog([LANDSCAPE])
+    vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
 
   it('forwards Create with the agent from the list', async () => {
@@ -104,6 +106,19 @@ describe('AgentSkillsScreen', () => {
     )
 
     expect(emitted().createWithAgent).toHaveLength(1)
+  })
+
+  it('forwards Edit with the agent from the list row menu', async () => {
+    const { user, emitted } = mount()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Options for landscape' })
+    )
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Edit with the agent' })
+    )
+
+    expect(emitted().editWithAgent).toEqual([[LANDSCAPE]])
   })
 
   describe('editing a skill', () => {

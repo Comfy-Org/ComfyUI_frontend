@@ -27,15 +27,8 @@ test.describe(
           exact: true
         })
       ).toBeVisible()
-      const emptyBodyText = enMessages.agent.skillsEmptyBody.replace(
-        '{phrase}',
-        enMessages.agent.skillsEmptyPhrase
-      )
       await expect(
-        agentPanel.root.getByText(emptyBodyText, { exact: true })
-      ).toBeVisible()
-      await expect(
-        agentPanel.root.getByText(enMessages.agent.skillsEmptyPhrase, {
+        agentPanel.root.getByText(enMessages.agent.skillsEmptyBody, {
           exact: true
         })
       ).toBeVisible()
@@ -47,7 +40,7 @@ test.describe(
       ).toHaveCount(0)
 
       const createButton = agentPanel.root.getByRole('button', {
-        name: enMessages.agent.createWithAgent,
+        name: enMessages.agent.createSkillWithAgent,
         exact: true
       })
       await expect(createButton).toHaveCount(1)
