@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
@@ -73,7 +74,7 @@ vi.mock<unknown>(
     const { ref } = await import('vue')
 
     return {
-      useAssetSelection: () => ({
+      useAssetSelection: vi.fn(() => ({
         isSelected: vi.fn(() => false),
         selectedIds: ref(new Set<string>()),
         handleAssetClick: vi.fn(),
@@ -87,7 +88,7 @@ vi.mock<unknown>(
         getTotalOutputCount: vi.fn(() => 0),
         activate: vi.fn(),
         deactivate: vi.fn()
-      })
+      }))
     }
   }
 )
@@ -406,6 +407,84 @@ describe('AssetsSidebarTab context menu', () => {
       )
     }
   )
+
+  function readMenuEntries(menu: HTMLElement): string[] {
+    const separators = new Set(within(menu).queryAllByRole('separator'))
+    return [...within(menu).queryAllByRole('menuitem'), ...separators]
+      .sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+      )
+      .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
+  }
+
+  function mockBulkSelection(selected: AssetItem[]) {
+    const base = useAssetSelection()
+    vi.mocked(useAssetSelection).mockReturnValue({
+      ...base,
+      isSelected: vi.fn((id: string) => selected.some((a) => a.id === id)),
+      getSelectedAssets: vi.fn(() => selected)
+    })
+  }
+
+  it('places Delete last after a separator in the bulk selection menu when Delete is visible', async () => {
+    const first = { ...folderAsset, id: 'out-1', name: 'first.png' }
+    const second = { ...folderAsset, id: 'out-2', name: 'second.png' }
+    useAssetsStore().outputAssets.items = [first, second]
+    mockBulkSelection([first, second])
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    const menu = await screen.findByRole('menu')
+
+    expect(readMenuEntries(menu)).toEqual([
+      'mediaAsset.selection.multipleSelectedAssets',
+      'mediaAsset.selection.insertAllAssetsAsNodes',
+      'mediaAsset.selection.openWorkflowAll',
+      'mediaAsset.selection.exportWorkflowAll',
+      'mediaAsset.selection.downloadSelectedAll',
+      '---',
+      'mediaAsset.selection.deleteSelectedAll'
+    ])
+  })
+
+  it('omits the separator in the bulk selection menu when Delete is hidden', async () => {
+    const first: AssetItem = {
+      ...folderAsset,
+      id: 'in-1',
+      name: 'first.png',
+      tags: ['input']
+    }
+    const second: AssetItem = {
+      ...folderAsset,
+      id: 'in-2',
+      name: 'second.png',
+      tags: ['input']
+    }
+    Object.assign(useAssetsStore(), {
+      inputAssets: mockPagedList<AssetItem>({
+        items: [first, second],
+        loadMore: vi.fn(async () => false)
+      })
+    })
+    mockBulkSelection([first, second])
+    renderTab()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    const menu = await screen.findByRole('menu')
+
+    expect(readMenuEntries(menu)).toEqual([
+      'mediaAsset.selection.multipleSelectedAssets',
+      'mediaAsset.selection.insertAllAssetsAsNodes',
+      'mediaAsset.selection.openWorkflowAll',
+      'mediaAsset.selection.exportWorkflowAll',
+      'mediaAsset.selection.downloadSelectedAll'
+    ])
+  })
 })
 
 describe('AssetsSidebarTab tab panel', () => {
