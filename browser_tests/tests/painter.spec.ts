@@ -1024,3 +1024,68 @@ test.describe(
     })
   }
 )
+
+test.describe(
+  'Painter — input image behind an unrun filter',
+  { tag: ['@widget', '@vue-nodes'] },
+  () => {
+    test('Paint over an image seen through an unrun filter, then mute and unmute the filter', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow('widgets/painter_through_filter')
+      const painterWidget = comfyPage.vueNodes
+        .getNodeLocator('1')
+        .locator('.widget-expands')
+      const inputImage = painterWidget.locator('img')
+      const canvas = painterWidget.getByTestId('painter-canvas')
+
+      await test.step('Open the workflow without running it', async () => {
+        await expect
+          .poll(
+            () =>
+              inputImage.evaluate(
+                (el: HTMLImageElement) => el.complete && el.naturalWidth > 0
+              ),
+            { message: 'image seen through Invert should load' }
+          )
+          .toBe(true)
+        await expect(
+          painterWidget.getByTestId('painter-dimension-text')
+        ).toHaveText('768 x 768')
+      })
+
+      await test.step('Draw a stroke across the image', async () => {
+        await drawStroke(comfyPage.page, canvas, { yPct: 0.85 })
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'stroke should land on the canvas'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Mute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.vueNodes.selectNode('3')
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(
+          inputImage,
+          'a muted node passes no image through'
+        ).toHaveCount(0)
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'the stroke stays on the canvas'
+          })
+          .toBe(true)
+      })
+
+      await test.step('Unmute Invert Image Colors with Ctrl+M', async () => {
+        await comfyPage.page.keyboard.press('Control+m')
+        await expect(inputImage).toBeVisible()
+        await expect
+          .poll(() => hasCanvasContent(canvas), {
+            message: 'the stroke stays over the returning image'
+          })
+          .toBe(true)
+      })
+    })
+  }
+)
