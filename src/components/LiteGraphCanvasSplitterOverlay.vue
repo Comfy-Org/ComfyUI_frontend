@@ -18,21 +18,6 @@
         </div>
 
         <div
-          v-if="fullPageSidebarVisible"
-          role="region"
-          :aria-label="
-            activeSidebarTab
-              ? st(activeSidebarTab.title, activeSidebarTab.title)
-              : undefined
-          "
-          data-testid="sidebar-full-page"
-          class="pointer-events-auto relative min-w-0 flex-1 overflow-hidden bg-background"
-        >
-          <slot name="side-bar-full-page" />
-        </div>
-
-        <div
-          v-show="!fullPageSidebarVisible"
           ref="mainSplitterRef"
           class="pointer-events-none min-w-0 flex-1 overflow-hidden"
         >
@@ -238,8 +223,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { st } from '@/i18n'
-
 import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
@@ -262,7 +245,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
@@ -320,13 +302,8 @@ const graphMeetsAgentPanel = computed(
   () => agentPanelOpen.value && !agentPanelHasOpaqueNeighbor.value
 )
 
-const fullPageSidebarVisible = useFullPageSidebarVisible()
-
 const sidebarPanelVisible = computed(
-  () =>
-    activeSidebarTab.value !== null &&
-    !activeSidebarTab.value.fullPage &&
-    !isBuilderMode.value
+  () => activeSidebarTab.value !== null && !isBuilderMode.value
 )
 
 const promptPanelStore = usePromptPanelStore()

@@ -1023,7 +1023,6 @@
     "nodes": "Nodes",
     "workflows": "Workflows",
     "templates": "Templates",
-    "projects": "Projects",
     "assets": "Assets",
     "mediaAssets": {
       "title": "Media Assets",
@@ -1064,7 +1063,6 @@
       "queue": "Queue",
       "nodes": "Nodes",
       "models": "Models",
-      "projects": "Projects",
       "assets": "Assets",
       "workflows": "Work­flows",
       "templates": "Tem­plates",
@@ -4470,14 +4468,12 @@
     }
   },
   "projects": {
-    "title": "Projects",
     "newProject": "New project",
-    "defaultName": "Project",
-    "defaultBadge": "Default",
-    "list": {
-      "name": "Name",
-      "created": "Created",
-      "empty": "No projects yet"
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
     },
     "create": {
       "title": "Create project",
@@ -4547,7 +4543,8 @@
       "searchPlaceholder": "Search projects",
       "noResults": "No projects match “{query}”.",
       "escHint": "ESC",
-      "disabledReason": "Switching project…"
+      "disabledReason": "Switching project…",
+      "manageProject": "Manage project"
     },
     "copy": {
       "menuItem": "Copy to project…",
