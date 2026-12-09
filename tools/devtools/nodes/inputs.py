@@ -403,6 +403,20 @@ class NodeWithPreAttachLegacyWidgets:
         return ()
 
 
+class NodeWithUnresolvedDuplicateWidgets:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {}}
+
+    RETURN_TYPES = ()
+    FUNCTION = "node_with_unresolved_duplicate_widgets"
+    CATEGORY = "DevTools"
+    DESCRIPTION = "A node whose web extension adds widgets for a duplicate-name collision"
+
+    def node_with_unresolved_duplicate_widgets(self):
+        return ()
+
+
 class NodeWithComparerWidget:
     @classmethod
     def INPUT_TYPES(cls):
@@ -679,6 +693,7 @@ NODE_CLASS_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": NodeWithV2ComboInput,
     "DevToolsNodeWithLegacyWidget": NodeWithLegacyWidget,
     "DevToolsNodeWithPreAttachLegacyWidgets": NodeWithPreAttachLegacyWidgets,
+    "DevToolsNodeWithUnresolvedDuplicateWidgets": NodeWithUnresolvedDuplicateWidgets,
     "DevToolsNodeWithComparerWidget": NodeWithComparerWidget,
     "DevToolsNodeWithHiddenAriaDialog": NodeWithHiddenAriaDialog,
     "DevToolsWASPause": WASPause,
@@ -717,6 +732,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": "Node With V2 Combo Input",
     "DevToolsNodeWithLegacyWidget": "Node With Legacy Widget",
     "DevToolsNodeWithPreAttachLegacyWidgets": "Node With Pre-Attach Legacy Widgets",
+    "DevToolsNodeWithUnresolvedDuplicateWidgets": "Node With Unresolved Duplicate Widgets",
     "DevToolsNodeWithComparerWidget": "Node With Comparer Widget",
     "DevToolsNodeWithHiddenAriaDialog": "Node With Hidden ARIA Dialog",
     "DevToolsWASPause": "WAS Pause Compatibility",

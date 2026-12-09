@@ -10,6 +10,7 @@
     :data-slot-type="slotData.type"
     @pointerenter="revealLinks"
     @pointerleave="unrevealLinks"
+    @contextmenu="onContextMenu"
   >
     <span v-if="!effectiveDotOnly" class="truncate" data-part="slot-label">
       {{
@@ -35,6 +36,7 @@ import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
+import { useSlotContextMenu } from '@/renderer/extensions/vueNodes/composables/useSlotContextMenu'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -70,6 +72,12 @@ const { getOutputSlotTooltip } = useNodeTooltips(() => props.nodeType || '')
 const tooltipText = computed(() =>
   getOutputSlotTooltip(props.slotData, props.index)
 )
+
+const { onContextMenu } = useSlotContextMenu({
+  nodeId: props.nodeId,
+  index: props.index,
+  direction: 'output'
+})
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,

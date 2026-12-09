@@ -9,6 +9,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
@@ -55,6 +56,18 @@ export function outputHasLinks(
   slot: number
 ): boolean {
   return useLinkStore().isOutputSlotConnected(graphScopeOf(graph), nodeId, slot)
+}
+
+/** Ids of the links entering an input slot or leaving an output slot. */
+export function slotLinkIds(
+  graph: Pick<LGraph, 'rootGraph' | 'id'>,
+  nodeId: NodeId,
+  direction: SlotDirection,
+  slot: number
+): LinkId[] {
+  if (direction === 'output') return outputLinkIds(graph, nodeId, slot)
+  const linkId = inputLinkId(graph, nodeId, slot)
+  return linkId === undefined ? [] : [linkId]
 }
 
 /** Ids of the links leaving an output slot, in ascending id order. */

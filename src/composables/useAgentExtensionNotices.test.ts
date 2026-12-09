@@ -29,7 +29,9 @@ describe('useAgentExtensionNotices', () => {
   it('waits for settings and late registration, then announces only unseen extensions', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    const setSetting = vi.spyOn(settingStore, 'set').mockResolvedValue()
+    const setSetting = vi
+      .spyOn(settingStore, 'set')
+      .mockResolvedValue({ status: 'saved' })
     vi.mocked(api.getSettings).mockResolvedValue({
       'Comfy.Extension.SeenAgentExtensions': [
         'agent.tools.seen',
@@ -72,7 +74,7 @@ describe('useAgentExtensionNotices', () => {
   it('announces nothing before settings arrive, with no late registration hold', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    vi.spyOn(settingStore, 'set').mockResolvedValue()
+    vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
     vi.mocked(api.getSettings).mockResolvedValue({
       'Comfy.Extension.SeenAgentExtensions': ['agent.tools.early']
     } as Partial<Settings> as Settings)
@@ -111,7 +113,9 @@ describe('useAgentExtensionNotices', () => {
   it('announces an extension when no seen history exists yet', async () => {
     const extensionStore = useExtensionStore()
     const settingStore = useSettingStore()
-    const setSetting = vi.spyOn(settingStore, 'set').mockResolvedValue()
+    const setSetting = vi
+      .spyOn(settingStore, 'set')
+      .mockResolvedValue({ status: 'saved' })
     vi.mocked(api.getSettings).mockResolvedValue({} as Settings)
     await settingStore.load()
     extensionStore.registerExtension({ name: 'agent.tools.first' })

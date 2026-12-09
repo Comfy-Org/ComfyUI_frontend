@@ -73,10 +73,13 @@ useEventListener(element, ['input', 'select', 'keyup', 'click'], () => {
   caret.value = element()?.selectionStart ?? 0
 })
 
-function requireText(result: unknown): string {
-  if (typeof result !== 'string')
-    throw new TypeError('Widget augmentation must return a string')
-  return result
+function requireText(result: unknown) {
+  return typeof result === 'string'
+    ? { ok: true as const, value: result }
+    : {
+        ok: false as const,
+        cause: new TypeError('Widget augmentation must return a string')
+      }
 }
 
 const hints = computed(() =>
@@ -141,11 +144,14 @@ const providers = computed(() =>
         key: item.key,
         trigger: augmentation.trigger,
         suggest: (query, context) =>
-          evaluate(item, () =>
-            suggestionsSchema
-              .parse(augmentation.suggest(query, context))
-              .slice(0, 8)
-          ) ?? []
+          evaluate(item, () => {
+            const result = suggestionsSchema.safeParse(
+              augmentation.suggest(query, context)
+            )
+            return result.success
+              ? { ok: true as const, value: result.data.slice(0, 8) }
+              : { ok: false as const, cause: result.error }
+          }) ?? []
       } satisfies TextCompletionProvider & { key: string }
     ]
   })

@@ -55,6 +55,9 @@ const WidgetTextPreview = defineAsyncComponent(
   () =>
     import('@/renderer/extensions/vueNodes/widgets/components/WidgetTextPreview.vue')
 )
+const ChatWidget = defineAsyncComponent(
+  () => import('@/renderer/extensions/embeddedChat/ChatWidget.vue')
+)
 const WidgetRecordAudio = defineAsyncComponent(
   () =>
     import('@/renderer/extensions/vueNodes/widgets/components/WidgetRecordAudio.vue')
@@ -229,6 +232,7 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
       essential: false
     }
   ],
+  ['chat', { component: ChatWidget, aliases: [], essential: false }],
   ['legacy', { component: WidgetLegacy, aliases: [], essential: true }],
   [
     'audiorecord',
@@ -397,6 +401,7 @@ const EXPANDING_TYPES = [
   'textarea',
   'markdown',
   'textPreview',
+  'chat',
   'load3D',
   'load3DAdvanced',
   'cameraInfo',

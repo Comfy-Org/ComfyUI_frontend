@@ -9,11 +9,7 @@ import type {
   ProcessedWidget,
   WidgetUiCallbacks
 } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
-import {
-  computeInputRows,
-  computeProcessedWidgets,
-  withInputRows
-} from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
+import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { nodeHasError } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
@@ -27,8 +23,8 @@ export { computeProcessedWidgets }
 export type { ProcessedWidget }
 
 function getHostNode(nodeData: NodeState): LGraphNode | null {
-  if (!useApp().isGraphReady) return null
-  return getNodeByState(useApp().rootGraph, nodeData)
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph ? getNodeByState(rootGraph, nodeData) : null
 }
 
 export function useProcessedWidgets(
@@ -73,25 +69,13 @@ export function useProcessedWidgets(
       graphId: canvasStore.rootGraphId,
       showAdvanced: showAdvanced.value,
       isGraphReady: useApp().isGraphReady,
-      rootGraph: useApp().isGraphReady ? useApp().rootGraph : null,
+      rootGraph: useApp().rootGraphOrUndefined ?? null,
       ui
     })
   )
 
-  const inputRows = computed(() =>
-    computeInputRows(
-      nodeDataGetter(),
-      useApp().isGraphReady ? useApp().rootGraph : null
-    )
-  )
-
-  const gridRows = computed(() =>
-    withInputRows(processedWidgets.value, inputRows.value)
-  )
-
   return {
     canSelectInputs,
-    gridRows,
     nodeType,
     processedWidgets
   }

@@ -44,9 +44,12 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   }))
 }))
 
-vi.mock(import('@/composables/graph/useMoreOptionsMenu'), () => ({
-  isNodeOptionsOpen: mockIsNodeOptionsOpen
-}))
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'),
+  () => ({
+    isNodeOptionsOpen: mockIsNodeOptionsOpen
+  })
+)
 
 function createTextareaWidget(
   value: string = 'default text',

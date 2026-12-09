@@ -1,3 +1,4 @@
+import { productLink } from '@/platform/links/productLink'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import {
   createSharedComposable,
@@ -6,8 +7,8 @@ import {
   useEventListener
 } from '@vueuse/core'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
@@ -22,7 +23,7 @@ import { useBillingReadRail } from '@/platform/billing/composables/useBillingRea
 import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { platformLink } from '@/platform/workspace/utils/platformLink'
-import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import { toTierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import {
   PENDING_SUBSCRIPTION_CHECKOUT_EVENT,
@@ -448,7 +449,10 @@ function useSubscriptionInternal() {
   }
 
   const handleLearnMore = () => {
-    window.open('https://docs.comfy.org', '_blank')
+    window.open(
+      productLink('https://docs.comfy.org', 'subscription_learn_more'),
+      '_blank'
+    )
   }
 
   type PendingCheckoutRecoverySource =

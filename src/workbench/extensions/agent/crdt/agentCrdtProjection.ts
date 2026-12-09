@@ -110,7 +110,8 @@ function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
 export class AgentCrdtProjection {
   private readonly targets = new Map<string, BoundTarget>()
   private readonly replacedLineages = new Set<string>()
-  private readonly localWrites = new LocalWidgetWrites()
+  private readonly localWrites = new Map<string, LocalWidgetWrites>()
+  private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
 
   constructor(
@@ -121,14 +122,17 @@ export class AgentCrdtProjection {
       ...deps,
       getGraph,
       holdsLocalWrite: (nodeId, widget, docValue) => {
-        const held = this.localWrites.holds(nodeId, widget, docValue)
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.localWrites.get(workflowId)?.holds(nodeId, widget, docValue)
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
             name: widget
           })
         }
-        return held
+        return held ?? false
       }
     })
   }
@@ -138,13 +142,21 @@ export class AgentCrdtProjection {
    * registers is held back until the document holds the local value; see
    * `LocalWidgetWrites`.
    */
-  noteLocalWrites(operations: readonly GraphOperation[]): void {
-    this.localWrites.note(operations)
+  noteLocalWrites(
+    operations: readonly GraphOperation[],
+    workflowId: string
+  ): void {
+    const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
+    writes.note(operations)
+    this.localWrites.set(workflowId, writes)
   }
 
   /** The host has answered for these ops, or they will never reach it. */
-  settleLocalWrites(operations: readonly GraphOperation[]): void {
-    this.localWrites.settle(operations)
+  settleLocalWrites(
+    operations: readonly GraphOperation[],
+    workflowId: string
+  ): void {
+    this.localWrites.get(workflowId)?.settle(operations)
   }
 
   /** Binding the same follower again keeps its collected, unapplied changes. */
@@ -256,7 +268,7 @@ export class AgentCrdtProjection {
    * @returns the apply result for the rejected operations.
    */
   revertRejected(workflowId: string, ops: readonly Op[]): FrameOutcome {
-    this.localWrites.settle(ops)
+    this.settleLocalWrites(ops, workflowId)
     const target = this.targets.get(workflowId)
     if (!target || ops.length === 0 || !this.getGraph())
       return { applied: false, nodes: EMPTY_DELTA }
@@ -284,7 +296,7 @@ export class AgentCrdtProjection {
     target?.reportedPendingNodes.clear()
     if (target) target.failedProjections.length = 0
     this.replacedLineages.add(workflowId)
-    this.localWrites.clear()
+    this.localWrites.delete(workflowId)
   }
 
   private takeApplyMode(workflowId: string): ApplyMode {
@@ -301,9 +313,11 @@ export class AgentCrdtProjection {
     if (!target) return EMPTY_DELTA
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
-    this.localWrites.settleAgainst((nodeId, widget) =>
-      readDocWidgetValue(target.follower.doc, nodeId, widget)
-    )
+    this.localWrites
+      .get(workflowId)
+      ?.settleAgainst((nodeId, widget) =>
+        readDocWidgetValue(target.follower.doc, nodeId, widget)
+      )
     return docNodeDelta(changes)
   }
 
@@ -334,12 +348,20 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode
   ): Extract<FrameOutcome, { applied: true }> {
-    const { createdNodeIds, failureCount } = this.applier.applyChanges(
-      target.follower.doc,
-      changes,
-      context,
-      mode
-    )
+    const previous = this.projectingWorkflowId
+    this.projectingWorkflowId = workflowId
+    const { createdNodeIds, failureCount } = (() => {
+      try {
+        return this.applier.applyChanges(
+          target.follower.doc,
+          changes,
+          context,
+          mode
+        )
+      } finally {
+        this.projectingWorkflowId = previous
+      }
+    })()
     if (createdNodeIds.length > 0) {
       recordDevEvent('agent_node_adapters_materialized', {
         workflowId,
