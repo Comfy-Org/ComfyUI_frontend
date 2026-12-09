@@ -34,6 +34,9 @@ import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { addCompatibleSlider } from '@/platform/workflowErrors/nodeReplacement/__fixtures__/compatibleSliders'
+import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
@@ -896,11 +899,12 @@ it.for([
 function showCompatibleSliderInRootGraph() {
   const shownRootGraph = app.rootGraphOrUndefined
   const graph = new LGraph()
-  addCompatibleSlider(graph)
+  const Slider = addCompatibleSlider(graph)
   Object.assign(app, { rootGraphOrUndefined: graph })
   onTestFinished(() => {
     Object.assign(app, { rootGraphOrUndefined: shownRootGraph })
   })
+  return { graph, Slider }
 }
 
 it('collapses the compatible replacements and deprecated nodes sections independently', async () => {
@@ -937,5 +941,35 @@ it('shows the compatible replacements offer only while the Issues search matches
   expect(offer()).toBeInTheDocument()
   expect(
     screen.queryByText('No items match your search')
+  ).not.toBeInTheDocument()
+})
+
+it('counts the listed nodes in the compatible replacements offer, accepts them all, and Skip for Now withdraws it', async () => {
+  const pinia = getActivePinia()!
+  const { graph, Slider } = showCompatibleSliderInRootGraph()
+  graph.add(new Slider())
+  useWorkflowStore(pinia).activeWorkflow = fromPartial<LoadedComfyWorkflow>({})
+  const accept = vi
+    .spyOn(useCompatibilityOfferStore(pinia), 'accept')
+    .mockImplementation(() => {})
+  const { user } = renderList(pinia)
+  const offer = screen.getByTestId('compatibility-offer-group')
+
+  expect(
+    within(offer).getByTestId('error-section-count-badge')
+  ).toHaveTextContent('2')
+  expect(
+    within(offer).getByText(/incompatible with the latest version of ComfyUI/)
+  ).toBeInTheDocument()
+  await user.click(
+    within(offer).getByRole('button', {
+      name: 'Use Compatible Replacements for 2 Nodes'
+    })
+  )
+  expect(accept).toHaveBeenCalledOnce()
+
+  await user.click(within(offer).getByRole('button', { name: 'Skip for Now' }))
+  expect(
+    screen.queryByTestId('compatibility-offer-group')
   ).not.toBeInTheDocument()
 })

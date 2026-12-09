@@ -18,7 +18,10 @@ export const COMPATIBLE_SLIDER: NodeReplacement = {
   kind: 'compatibility'
 }
 
-/** Registers a node type with one FLOAT input and output for this test. */
+/**
+ * Registers a node type for this test. Its definition has one FLOAT input and
+ * output; its nodes build only the output.
+ */
 export function registerFloatNode(name: string, python_module: string) {
   class FloatNode extends LGraphNode {
     static override nodeData = new ComfyNodeDefImpl({
@@ -52,7 +55,10 @@ export function registerCompatibleSlider() {
   return registerFloatNode('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
 }
 
-/** Adds an mxSlider whose compatible stand-in is installed to the graph. */
+/**
+ * Turns on Nodes 2.0 and replacement suggestions, lists mxSlider's stand-in,
+ * and adds an mxSlider to the graph; returns the mxSlider class.
+ */
 export function addCompatibleSlider(graph: LGraph) {
   const settings = useSettingStore().settingValues
   settings['Comfy.NodeReplacement.Enabled'] = true
@@ -60,4 +66,5 @@ export function addCompatibleSlider(graph: LGraph) {
   useNodeReplacementStore().replacements = { mxSlider: [COMPATIBLE_SLIDER] }
   const Slider = registerCompatibleSlider()
   graph.add(new Slider())
+  return Slider
 }
