@@ -770,5 +770,29 @@ test.describe(
         await expect(before).toBeVisible()
       })
     })
+
+    test('Keeps a two-image batch through an unrun filter', async ({
+      comfyPage
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'widgets/image_compare_through_filters'
+      )
+      await comfyPage.page.evaluate(() => {
+        const image = {
+          filename: 'example.png',
+          subfolder: '',
+          type: 'input' as const
+        }
+        window.app!.nodeOutputs['1'] = { images: [image, image] }
+      })
+      const beforeBatch = comfyPage.vueNodes
+        .getNodeLocator('4')
+        .getByTestId(TestIds.imageCompare.beforeBatch)
+
+      await expect(
+        beforeBatch.getByTestId(TestIds.imageCompare.batchCounter),
+        'both images of Load Image reach the sharpened before side'
+      ).toHaveText('1 / 2')
+    })
   }
 )
