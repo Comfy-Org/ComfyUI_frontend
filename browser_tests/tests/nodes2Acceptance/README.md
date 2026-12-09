@@ -130,7 +130,7 @@ nodes2-acceptance-report/
 - **Broken custom nodes (layout survey):** every node the baseline records as broken, always surveyed and always listed. FAIL while broken, PASS once fixed, SKIP once the team accepts the difference, NO RESULT if this run could not measure it. New differences appear as NO RESULT, needing triage, until they are added to the baseline.
 - **Node inputs, Performance:** every required (MUST or SHOULD) criterion, passing or not, and any other test that fails.
 
-A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. To accept a custom node difference (SKIP), add `"punted": "<who decided, and why>"` to its baseline entry, or `punted: '...'` to its criterion in `requirements.ts`. When a pack's upstream patch fixes the difference, use `"puntedInRunA"` in the baseline entry, or `patchOnlyInRunA(...)` in `requirements.ts`, instead: the row is skipped in Run A and stays open in Run B, where the patch must fix it.
+A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. A skip is a decision not to fix: to skip a custom node difference (SKIP), add `"punted": "WON'T FIX: <reason> (<who decided>, <date>)"` to its `broken` baseline entry, or the same text as `punted` on its criterion in `requirements.ts`. Any other skip is work still to do. When a pack's upstream patch fixes the difference, use `"puntedInRunA"` in the baseline entry, or `patchOnlyInRunA(...)` in `requirements.ts`, instead: the row is skipped in Run A and stays open in Run B, where the patch must fix it.
 
 In `report.html`:
 
@@ -143,7 +143,7 @@ Criteria the acceptance review marked SKIP (not important), DON’T CARE (the di
 
 `layout.html` opens with the share of Comfy Cloud use of the surveyed nodes Litegraph could render, weighted by distinct users, that behaves the same on Nodes 2.0 as on Litegraph. Each problem is then compared with the triaged baseline in `browser_tests/fixtures/data/nodes2LayoutBaseline.json`:
 
-- **New, needs triage**: not in the baseline. Confirm it from the screenshots, then add it as `broken` (with its ticket) or `by-design`. An entry whose `type` is a stand-in, such as `mxSeed (Compat)`, applies only in Run A, where Nodes 2.0 measures that stand-in.
+- **New, needs triage**: not in the baseline. Confirm it from the screenshots, then add it as `broken` (with its ticket) or `by-design`. Use `by-design` only when users see no difference and a check proves it (the finding is a probe artifact); a difference users can see is `broken`, punted if it won't be fixed. An entry whose `type` is a stand-in, such as `mxSeed (Compat)`, applies only in Run A, where Nodes 2.0 measures that stand-in.
 - **Still broken**: a known breakage; the ticket is shown.
 - **Fixed since the baseline**: a known breakage that no longer shows. Check it, then remove the entry.
 - **Could not measure this run**: a known breakage this run had no Litegraph evidence to check, such as a draw hook whose colours other packs also paint. It still counts as a problem.

@@ -34,7 +34,7 @@ const DOES_NOT_MATTER =
   'Marked DON’T CARE: the team agreed this difference does not matter.'
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
 const HELP_BUTTONS =
-  "Help buttons: handled by Alex Brown and Austin Mroz's help plan (Ben, 8 Dec)"
+  "WON'T FIX: help buttons are handled by Alex Brown and Austin Mroz's help plan (Ben, 8 Dec)"
 const patchOnlyInRunA = (punted: string) =>
   process.env.NODES2_ACCEPTANCE_COMPAT_PACK ? { punted } : {}
 const GTM_LOAD_AND_MEMORY =
@@ -144,7 +144,7 @@ const INPUTS: Requirement[] = [
     group: 'Size and layout',
     text: 'widget.last_y is the top of the drawn row',
     punted:
-      'Rejected by Ben and Alex, 8 Dec: packs patch last_y use (FRONT-4471)',
+      "WON'T FIX: packs patch their last_y use (FRONT-4471) (Ben and Alex, 8 Dec)",
     tests: [againstConstant('widget.last_y is the top of the drawn widget row')]
   },
   {
