@@ -3,6 +3,7 @@
     v-bind="menuProps"
     :items="menuItems"
     :reference="menuReference"
+    :data-menu-look="shouldRenderVueNodes ? undefined : 'classic'"
     update-position-strategy="always"
     @activate="captureCanvasState"
   />
@@ -12,6 +13,7 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
@@ -35,6 +37,7 @@ import { isLGraphNode } from '@/utils/litegraphUtil'
 const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
 const { getCurrentShape } = useNodeCustomization()
 const canvasStore = useCanvasStore()
+const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 const worldPosition = ref({ x: 0, y: 0 })
 

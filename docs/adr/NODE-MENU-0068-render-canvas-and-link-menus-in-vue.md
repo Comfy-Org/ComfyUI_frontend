@@ -55,8 +55,10 @@ has no field.
 
 The design-system menu marks its parts with `data-part`. The Classic theme
 preset uses them to give the Vue menus the native menu's metrics: 12px rows,
-square corners, and a `>` with a cyan edge on submenu rows. Other themes keep
-the design-system look.
+square corners, and a `>` with a cyan edge on submenu rows. The graph menus
+also take this look whenever nodes render on the litegraph canvas, whatever the
+theme, so they match the canvas around them. Other menus and themes keep the
+design-system look.
 
 ## Alternatives
 

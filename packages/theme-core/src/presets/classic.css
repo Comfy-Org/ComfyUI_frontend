@@ -1,5 +1,7 @@
 @layer presets {
-  :root[data-theme='classic'] [data-part='menu'] {
+  :root[data-theme='classic'] [data-part='menu'],
+  [data-menu-look='classic'][data-part='menu'],
+  [data-menu-look='classic'] [data-part='menu'] {
     min-width: 100px;
     padding: 0;
     border: 0;
