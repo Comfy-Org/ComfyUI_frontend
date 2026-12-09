@@ -3,13 +3,14 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import {
   getCoreEquivalent,
@@ -22,23 +23,6 @@ import type {
   PackSwapKind
 } from './types'
 import { PACK_SWAP_KINDS } from './types'
-
-function registeredDefinition(type: string): ComfyNodeDefImpl | undefined {
-  const definition = LiteGraph.registered_node_types[type]?.nodeData
-  return definition instanceof ComfyNodeDefImpl ? definition : undefined
-}
-
-function isCoreTarget(type: string): boolean {
-  return registeredDefinition(type)?.isCoreNode === true
-}
-
-function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | undefined {
-  if (!node.graph || node.last_serialization) return undefined
-  if (node.constructor !== LiteGraph.registered_node_types[node.type])
-    return undefined
-  const source = node.constructor.nodeData
-  return source instanceof ComfyNodeDefImpl ? source : undefined
-}
 
 /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
 export function isPackSwap(replacement: NodeReplacement): boolean {
@@ -68,6 +52,7 @@ function serializeForReplacement(node: LGraphNode) {
 
 export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
   const settingStore = useSettingStore()
+  const nodeDefStore = useNodeDefStore()
   const replacements = ref<NodeReplacementResponse>({})
   const isLoaded = ref(false)
   const isEnabled = computed(() =>
@@ -128,6 +113,15 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     )
   }
 
+  function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
+    if (!node.graph || node.last_serialization) return null
+    return nodeDefStore.fromLGraphNode(node)
+  }
+
+  function isCoreTarget(type: string): boolean {
+    return nodeDefStore.getNodeDefByName(type)?.isCoreNode === true
+  }
+
   function getInstalledNodeReplacement(node: LGraphNode) {
     if (!isEnabled.value) return null
     const source = liveDefinition(node)
@@ -155,7 +149,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     const entry = entriesFor(node.type).find(
       (candidate) => candidate.kind === kind && candidate.old_pack === pack
     )
-    const target = entry && registeredDefinition(entry.new_node_id)
+    const target = entry && nodeDefStore.getNodeDefByName(entry.new_node_id)
     return entry && target && hasSameInterface(source, target) ? entry : null
   }
 
