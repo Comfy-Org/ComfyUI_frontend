@@ -240,13 +240,19 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   const widgetPreviewStore = useWidgetPreviewStore()
   let publication = 0
 
+  function drawingId(): WidgetId | undefined {
+    const node = litegraphNode.value
+    const graphId = node?.graph?.rootGraph.id
+    return node && graphId ? widgetId(graphId, node.id, 'mask') : undefined
+  }
+
   function publishDrawing() {
     const el = canvasEl.value
-    if (!el) return
-    const target = toValue(id)
+    const target = drawingId()
+    if (!el || !target) return
     const current = ++publication
     el.toBlob((blob) => {
-      if (current !== publication) return
+      if (current !== publication || !widgetValueStore.getWidget(target)) return
       widgetPreviewStore.setImageUrl(
         target,
         blob ? URL.createObjectURL(blob) : undefined
@@ -256,7 +262,8 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   function unpublishDrawing() {
     publication++
-    widgetPreviewStore.setImageUrl(toValue(id), undefined)
+    const target = drawingId()
+    if (target) widgetPreviewStore.setImageUrl(target, undefined)
   }
 
   function getCtx() {
