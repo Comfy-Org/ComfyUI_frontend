@@ -1303,9 +1303,17 @@ export class ComfyApp implements IComfyApp {
     return await useLitegraphService().registerNodeDef(nodeId, nodeDef)
   }
 
-  async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
+  private async withNodeRegistration(register: () => Promise<void>) {
     await this.nodeRegistration.acquire()
     try {
+      await register()
+    } finally {
+      this.nodeRegistration.release()
+    }
+  }
+
+  async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
+    await this.withNodeRegistration(async () => {
       await useExtensionService().invokeExtensionsAsync(
         'addCustomNodeDefs',
         defs
@@ -1313,9 +1321,7 @@ export class ComfyApp implements IComfyApp {
       await launchYielding(Object.keys(defs), (nodeId) =>
         this.registerNodeDef(nodeId, defs[nodeId])
       )
-    } finally {
-      this.nodeRegistration.release()
-    }
+    })
   }
 
   loadTemplateData(templateData: {
@@ -1706,11 +1712,9 @@ export class ComfyApp implements IComfyApp {
           return { loaded: false }
         }
         try {
-          useExtensionService().withDeferredNodeCreatedSettlement(() =>
-            graph.configure(graphData as ISerialisedGraph, undefined, {
-              preserveMountedNodeSizes: options.restoreHistory
-            })
-          )
+          graph.configure(graphData as ISerialisedGraph, undefined, {
+            preserveMountedNodeSizes: options.restoreHistory
+          })
 
           const originalMainGraphRenderer = graph.extra.workflowRendererVersion
 
@@ -2624,8 +2628,7 @@ export class ComfyApp implements IComfyApp {
   ): Promise<boolean> {
     const defs = given ?? (await this.fetchReloadedNodeDefs())
     if (!defs) return false
-    await this.nodeRegistration.acquire()
-    try {
+    await this.withNodeRegistration(async () => {
       if (useExtensionStore().takeOwedNodeDefHooks())
         await useExtensionService().invokeExtensionsAsync(
           'addCustomNodeDefs',
@@ -2634,9 +2637,7 @@ export class ComfyApp implements IComfyApp {
       for (const nodeId in defs) {
         await this.registerNodeDef(nodeId, defs[nodeId])
       }
-    } finally {
-      this.nodeRegistration.release()
-    }
+    })
     markOpenGraphsAwaitingNodeTypes({ except: this.rootGraphOrUndefined })
     const nodeOutputStore = useNodeOutputStore()
     forEachNode(this.rootGraph, (node) => {

@@ -1184,8 +1184,8 @@ describe('a disabled extension', () => {
   })
 })
 
-describe('nodeCreated during graph configure', () => {
-  it('runs hooks before configure returns and logs a rejection from a later chunk', async () => {
+describe('nodeCreated', () => {
+  it('runs hooks synchronously and logs a rejection from a later batch chunk', async () => {
     const events: string[] = []
     const failure = new Error('last node failed')
     const nodeCount = 20_001
@@ -1204,10 +1204,8 @@ describe('nodeCreated during graph configure', () => {
     const service = useExtensionService()
     const node = new LGraphNode('test')
 
-    service.withDeferredNodeCreatedSettlement(() => {
-      Array.from({ length: nodeCount }, () => service.invokeNodeCreated(node))
-      events.push('configured')
-    })
+    Array.from({ length: nodeCount }, () => service.invokeNodeCreated(node))
+    events.push('configured')
 
     expect(events.at(-1)).toBe('configured')
     expect(events).toHaveLength(nodeCount + 1)
