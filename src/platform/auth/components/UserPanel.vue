@@ -60,27 +60,7 @@
             </Button>
             <SignOutEverywhereButton />
           </div>
-          <div v-if="isCloud && !isApiKeyLogin && userEmail">
-            <Button
-              variant="destructive-textonly"
-              @click="showDeleteAccountDialog(userEmail)"
-            >
-              <i class="icon-[lucide--trash-2]" />
-              {{ $t('auth.deleteAccount.button') }}
-            </Button>
-          </div>
-          <i18n-t
-            v-else-if="!isApiKeyLogin"
-            keypath="auth.deleteAccount.contactSupport"
-            tag="p"
-            class="text-sm text-muted-foreground"
-          >
-            <template #email>
-              <a href="mailto:support@comfy.org" class="underline"
-                >support@comfy.org</a
-              >
-            </template>
-          </i18n-t>
+          <DeleteAccountEntry v-if="!isApiKeyLogin" :email="userEmail" />
         </div>
       </div>
 
@@ -107,12 +87,10 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import SignOutEverywhereButton from '@/platform/auth/session/components/SignOutEverywhereButton.vue'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
-import { useDeleteAccountDialog } from '@/platform/account/deletion/useDeleteAccountDialog'
-import { isCloud } from '@/platform/distribution/types'
+import DeleteAccountEntry from '@/platform/account/deletion/DeleteAccountEntry.vue'
 
 const { showUpdatePasswordDialog } = useAuthDialogs()
 const { askForFreshSignIn } = useFreshSignIn()
-const { showDeleteAccountDialog } = useDeleteAccountDialog()
 const {
   loading,
   isLoggedIn,
