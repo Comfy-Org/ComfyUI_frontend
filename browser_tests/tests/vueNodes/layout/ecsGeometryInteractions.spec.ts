@@ -240,67 +240,75 @@ test.describe(
       })
     }
 
-    for (const zoom of [0.25, 1, 4]) {
-      test(`reroute follows the post-threshold pointer delta at ${zoom * 100}%`, async ({
-        comfyPage
-      }) => {
-        await comfyPage.workflow.loadWorkflow(
-          'reroute/single-native-reroute-default-workflow'
-        )
-        const rerouteId = toRerouteId(1)
-        const readReroute = () =>
-          comfyPage.page.evaluate((id) => {
-            const reroute = window.app!.graph.getReroute(id)
-            if (!reroute) throw new Error(`Reroute ${id} is unavailable`)
-            return {
-              position: [...reroute.pos],
-              selectedIds: [...window.app!.canvas.selectedItems].map(
-                (item) => item.id
-              )
-            }
-          }, rerouteId)
-        const initial = await readReroute()
-        await comfyPage.canvasOps.centerOn(zoom, {
-          x: initial.position[0],
-          y: initial.position[1]
-        })
-        const center = await comfyPage.canvasOps.canvasPosToClientPos([
-          initial.position[0],
-          initial.position[1]
-        ])
-        const thresholdCrossing = 8
-        const responseDelta = 24
-        await comfyPage.page.mouse.move(center.x, center.y)
-        await comfyPage.page.mouse.down()
-        try {
-          await comfyPage.page.mouse.move(
-            center.x + thresholdCrossing,
-            center.y + thresholdCrossing
-          )
-          await comfyPage.nextFrame()
-          const established = await readReroute()
-          expect(
-            established.selectedIds,
-            'drawn center selects the intended reroute'
-          ).toEqual([rerouteId])
-
-          await comfyPage.page.mouse.move(
-            center.x + thresholdCrossing + responseDelta,
-            center.y + thresholdCrossing + responseDelta
-          )
-          await comfyPage.nextFrame()
-          expect(
-            (await readReroute()).position,
-            'intended reroute follows the post-threshold pointer delta'
-          ).toEqual([
-            expect.closeTo(established.position[0] + responseDelta / zoom, 4),
-            expect.closeTo(established.position[1] + responseDelta / zoom, 4)
-          ])
-        } finally {
-          await comfyPage.page.mouse.up()
-        }
+    test.describe('reroute drag response', () => {
+      // Smart guides snap a dragged reroute to aligned slots by design;
+      // this case measures the raw pointer-to-graph transform.
+      test.use({
+        initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false }
       })
-    }
+
+      for (const zoom of [0.25, 1, 4]) {
+        test(`reroute follows the post-threshold pointer delta at ${zoom * 100}%`, async ({
+          comfyPage
+        }) => {
+          await comfyPage.workflow.loadWorkflow(
+            'reroute/single-native-reroute-default-workflow'
+          )
+          const rerouteId = toRerouteId(1)
+          const readReroute = () =>
+            comfyPage.page.evaluate((id) => {
+              const reroute = window.app!.graph.getReroute(id)
+              if (!reroute) throw new Error(`Reroute ${id} is unavailable`)
+              return {
+                position: [...reroute.pos],
+                selectedIds: [...window.app!.canvas.selectedItems].map(
+                  (item) => item.id
+                )
+              }
+            }, rerouteId)
+          const initial = await readReroute()
+          await comfyPage.canvasOps.centerOn(zoom, {
+            x: initial.position[0],
+            y: initial.position[1]
+          })
+          const center = await comfyPage.canvasOps.canvasPosToClientPos([
+            initial.position[0],
+            initial.position[1]
+          ])
+          const thresholdCrossing = 8
+          const responseDelta = 24
+          await comfyPage.page.mouse.move(center.x, center.y)
+          await comfyPage.page.mouse.down()
+          try {
+            await comfyPage.page.mouse.move(
+              center.x + thresholdCrossing,
+              center.y + thresholdCrossing
+            )
+            await comfyPage.nextFrame()
+            const established = await readReroute()
+            expect(
+              established.selectedIds,
+              'drawn center selects the intended reroute'
+            ).toEqual([rerouteId])
+
+            await comfyPage.page.mouse.move(
+              center.x + thresholdCrossing + responseDelta,
+              center.y + thresholdCrossing + responseDelta
+            )
+            await comfyPage.nextFrame()
+            expect(
+              (await readReroute()).position,
+              'intended reroute follows the post-threshold pointer delta'
+            ).toEqual([
+              expect.closeTo(established.position[0] + responseDelta / zoom, 4),
+              expect.closeTo(established.position[1] + responseDelta / zoom, 4)
+            ])
+          } finally {
+            await comfyPage.page.mouse.up()
+          }
+        })
+      }
+    })
 
     test('renamed slot stays aligned while moving and rewiring in legacy mode', async ({
       comfyPage
