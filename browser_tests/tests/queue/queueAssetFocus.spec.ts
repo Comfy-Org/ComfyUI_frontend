@@ -19,8 +19,6 @@ test.describe('Queue asset focus', { tag: ['@cloud', '@ui'] }, () => {
     comfyPage,
     outputAssetRequests
   }) => {
-    // First-page fetches (initial load, head refresh, sidebar reset) are
-    // incidental; the contract is the cursor walk that View triggers.
     const requestedCursors = () =>
       outputAssetRequests.flatMap((request) => {
         const after = new URL(request).searchParams.get('after')
@@ -32,6 +30,9 @@ test.describe('Queue asset focus', { tag: ['@cloud', '@ui'] }, () => {
     const targetJob = comfyPage.page.locator(`[data-job-id="${TARGET_JOB_ID}"]`)
     await expect(targetJob).toBeVisible()
     await targetJob.hover()
+    await expect(
+      comfyPage.page.getByTestId(TestIds.queue.jobDetailsPopover)
+    ).toBeVisible()
     expect(requestedCursors()).toEqual([])
     await targetJob.getByRole('button', { name: 'View' }).click()
 
