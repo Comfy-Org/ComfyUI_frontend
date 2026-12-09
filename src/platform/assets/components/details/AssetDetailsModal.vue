@@ -4,6 +4,7 @@
       <DialogOverlay />
       <DialogContent
         v-if="asset"
+        ref="content"
         maximized
         class="flex-col gap-2 border-0 bg-charcoal-950 p-2 text-white lg:flex-row"
         data-testid="asset-details-modal"
@@ -99,6 +100,8 @@ import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import type { Component } from 'vue'
 import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
 
@@ -118,6 +121,7 @@ import {
   assetToResultItem,
   resolveAssetViewer
 } from '@/platform/assets/utils/assetViewer'
+import { applyTheme } from '@/platform/theme/applyTheme'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const AssetDetailsHdrPreview = defineAsyncComponent(
@@ -180,6 +184,18 @@ const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
 const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
 
 const tools = useTemplateRef<HTMLElement>('tools')
+
+const content = useTemplateRef<{ $el: unknown }>('content')
+
+// The viewer is always dark, so its subtree uses the dark theme's tokens.
+watch(
+  () => content.value?.$el,
+  (el) => {
+    if (el instanceof HTMLElement)
+      applyTheme(resolveTheme(DEFAULT_DARK_THEME_PRESET), { style: el.style })
+  },
+  { flush: 'post' }
+)
 
 const shownFile = computed(() =>
   asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined

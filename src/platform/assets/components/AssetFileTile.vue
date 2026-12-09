@@ -4,7 +4,7 @@
     data-testid="asset-file-tile"
     :data-kind="kind"
     :style="{ '--tile-hue': KINDS[kind].tone }"
-    class="flex items-center justify-center bg-[linear-gradient(160deg,color-mix(in_oklab,var(--tile-hue)_26%,transparent),color-mix(in_oklab,var(--tile-hue)_10%,transparent))] text-[color-mix(in_oklab,var(--tile-hue)_80%,var(--color-foreground))]"
+    class="flex items-center justify-center bg-[linear-gradient(160deg,color-mix(in_oklab,var(--tile-hue)_26%,transparent),color-mix(in_oklab,var(--tile-hue)_10%,transparent))] text-[color-mix(in_oklab,var(--tile-hue)_80%,var(--foreground))]"
   >
     <i v-if="size === 'sm'" :class="cn(KINDS[kind].icon, 'size-4')" />
     <span v-else class="flex flex-col items-center gap-3">
@@ -48,20 +48,20 @@ type TileKind =
   | 'file'
 
 const KINDS: Record<TileKind, { tone: string; icon: string }> = {
-  doc: { tone: 'var(--color-chart-1)', icon: 'icon-[lucide--file-text]' },
-  code: { tone: 'var(--color-chart-2)', icon: 'icon-[lucide--braces]' },
-  table: { tone: 'var(--color-chart-3)', icon: 'icon-[lucide--sheet]' },
-  audio: { tone: 'var(--color-chart-4)', icon: 'icon-[lucide--audio-lines]' },
-  '3d': { tone: 'var(--color-chart-5)', icon: 'icon-[lucide--box]' },
+  doc: { tone: 'var(--chart-1)', icon: 'icon-[lucide--file-text]' },
+  code: { tone: 'var(--chart-2)', icon: 'icon-[lucide--braces]' },
+  table: { tone: 'var(--chart-3)', icon: 'icon-[lucide--sheet]' },
+  audio: { tone: 'var(--chart-4)', icon: 'icon-[lucide--audio-lines]' },
+  '3d': { tone: 'var(--chart-5)', icon: 'icon-[lucide--box]' },
   image: {
-    tone: 'var(--color-muted-foreground)',
+    tone: 'var(--muted-foreground)',
     icon: 'icon-[lucide--image]'
   },
   video: {
-    tone: 'var(--color-muted-foreground)',
+    tone: 'var(--muted-foreground)',
     icon: 'icon-[lucide--video]'
   },
-  file: { tone: 'var(--color-muted-foreground)', icon: 'icon-[lucide--binary]' }
+  file: { tone: 'var(--muted-foreground)', icon: 'icon-[lucide--binary]' }
 }
 
 const KIND_BY_EXTENSION: Record<string, TileKind> = {
