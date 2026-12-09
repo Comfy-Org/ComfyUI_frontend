@@ -34,12 +34,17 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
   const draftStore = useWorkflowDraftStoreV2()
   const tabState = useWorkflowTabState()
   const tabStrips = new Map<string, TabStrip>()
+  const pendingRestores = new Map<
+    string,
+    { strip: TabStrip; holdingPath: string }
+  >()
   const isSwitching = ref(false)
 
   watch(
     () => workspaceStore.activeWorkspaceId,
     () => {
       tabStrips.clear()
+      pendingRestores.clear()
     },
     { flush: 'sync' }
   )
@@ -110,6 +115,17 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     })
   }
 
+  async function unregisterClosedTemporaryWorkflows(
+    restoredPaths: ReadonlyMap<string, string>
+  ): Promise<void> {
+    for (const createdPath of restoredPaths.values()) {
+      const created = workflowStore.getWorkflowByPath(createdPath)
+      if (created && created.isTemporary && !workflowStore.isOpen(created)) {
+        await workflowStore.closeWorkflow(created, { keepDraft: true })
+      }
+    }
+  }
+
   async function openTabStrip(
     { paths, activePath }: TabStrip,
     holding: ComfyWorkflow
@@ -130,6 +146,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         workflowStore.getWorkflowByPath(remappedStrip.activePath)) ||
       workflowStore.getWorkflowByPath(restorable.at(0) ?? '')
     if (!first || !(await workflowService.openWorkflow(first))) {
+      await unregisterClosedTemporaryWorkflows(restoredPaths)
       return { opened: false, remappedStrip }
     }
     const firstIndex = restorable.indexOf(first.path)
@@ -159,6 +176,50 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     return false
   }
 
+  function recordLeavingStrip(
+    fromId: string,
+    leaving: ComfyWorkflow[],
+    leavingActive: ComfyWorkflow | null
+  ): void {
+    const leavingStrip = buildTabStrip(leaving, leavingActive)
+    const pending = pendingRestores.get(fromId)
+    const keepPending =
+      pending !== undefined &&
+      leaving.length === 1 &&
+      leaving[0].path === pending.holdingPath &&
+      leavingStrip.paths.length === 0
+    const stripToSave = keepPending ? pending.strip : leavingStrip
+    if (!keepPending) pendingRestores.delete(fromId)
+    tabStrips.set(fromId, stripToSave)
+    persistTabStrip(stripToSave)
+  }
+
+  async function finalizeTargetRestore(
+    toId: string,
+    opened: boolean,
+    remappedStrip: TabStrip,
+    holding: ComfyWorkflow
+  ): Promise<void> {
+    if (opened) {
+      pendingRestores.delete(toId)
+      await closeTabs([holding])
+      await workflowStore.syncWorkflows()
+      persistTabStrip(currentTabStrip())
+      return
+    }
+    if (remappedStrip.paths.length > 0) {
+      pendingRestores.set(toId, {
+        strip: remappedStrip,
+        holdingPath: holding.path
+      })
+      tabStrips.set(toId, remappedStrip)
+      persistTabStrip(remappedStrip)
+      return
+    }
+    pendingRestores.delete(toId)
+    persistTabStrip(currentTabStrip())
+  }
+
   async function swapProjectTabs(
     fromId: string,
     toId: string,
@@ -174,23 +235,12 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       const holding = await holdBlankTab()
       if (!holding || !(await closeLeavingTabs(leaving, holding))) return false
       for (const path of discardedPaths) draftStore.removeDraft(path)
-      const leavingStrip = buildTabStrip(leaving, leavingActive)
-      tabStrips.set(fromId, leavingStrip)
-      persistTabStrip(leavingStrip)
+      recordLeavingStrip(fromId, leaving, leavingActive)
       projectsStore.select(toId)
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
       const { opened, remappedStrip } = await openTabStrip(targetStrip, holding)
-      if (opened) {
-        await closeTabs([holding])
-        await workflowStore.syncWorkflows()
-        persistTabStrip(currentTabStrip())
-      } else if (remappedStrip.paths.length > 0) {
-        tabStrips.set(toId, remappedStrip)
-        persistTabStrip(remappedStrip)
-      } else {
-        persistTabStrip(currentTabStrip())
-      }
+      await finalizeTargetRestore(toId, opened, remappedStrip, holding)
       return true
     } finally {
       setProjectSwitching(false)

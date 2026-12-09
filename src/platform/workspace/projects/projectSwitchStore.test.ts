@@ -135,6 +135,15 @@ function createTabsScenario() {
       return workflowAt(path)
     }
   )
+  vi.mocked(workflowStore.closeWorkflow).mockImplementation(
+    async (workflow, options) => {
+      close(workflow.path)
+      if (!options?.keepDraft) {
+        useWorkflowDraftStoreV2().removeDraft(workflow.path)
+      }
+      showTabs()
+    }
+  )
   const workflowService = useWorkflowService()
   vi.mocked(workflowService.openWorkflow).mockImplementation(
     async ({ path }) => {
@@ -452,6 +461,110 @@ describe('useProjectSwitchStore', () => {
     expect(useWorkflowDraftStoreV2().getDraft(remappedTempPath)?.data).toBe(
       JSON.stringify(draftPayload)
     )
+  })
+
+  it('unregisters recovered temporary workflows on failed restore while keeping their drafts', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+
+    const originalTempPath = 'workflows/Unsaved Workflow (1).json'
+    const draftPayload = { id: 'failed-restore-temp-draft', nodes: [] }
+    scenario.projectFiles('proj-studio').add('workflows/studio.json')
+    useWorkflowDraftStoreV2().saveDraft(
+      originalTempPath,
+      JSON.stringify(draftPayload),
+      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+    )
+    useWorkflowTabState().setOpenPaths(
+      [originalTempPath, 'workflows/studio.json'],
+      1
+    )
+    useWorkflowTabState().setActivePath('workflows/studio.json')
+
+    sessionStorage.clear()
+    sessionStorage.setItem(
+      'Comfy.Workspace.Current',
+      JSON.stringify({ type: 'team', id: 'ws-1' })
+    )
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    await useProjectsStore().load()
+    scenario.state.open = []
+    scenario.state.active = undefined
+    scenario.state.blankFiles.clear()
+    scenario.state.temporaryData.clear()
+    scenario.state.blanks = 0
+    scenario.openTabs(['workflows/a.json'], 'workflows/a.json')
+
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    const remappedTempPath = 'workflows/Unsaved Workflow (2).json'
+    expect(useWorkflowStore().closeWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({ path: remappedTempPath }),
+      { keepDraft: true }
+    )
+    expect(useWorkflowStore().getWorkflowByPath(remappedTempPath)).toBeNull()
+    expect(useWorkflowDraftStoreV2().getDraft(remappedTempPath)?.data).toBe(
+      JSON.stringify(draftPayload)
+    )
+  })
+
+  it('retains pending remembered strip when leaving after a failed restore and reloading', async () => {
+    const projectSwitch = await loadedSwitch()
+    await projectSwitch.switchTo('proj-studio')
+
+    const originalTempPath = 'workflows/Unsaved Workflow (1).json'
+    const draftPayload = { id: 'pending-restore-temp-draft', nodes: [] }
+    scenario.projectFiles('proj-studio').add('workflows/studio.json')
+    useWorkflowDraftStoreV2().saveDraft(
+      originalTempPath,
+      JSON.stringify(draftPayload),
+      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+    )
+    useWorkflowTabState().setOpenPaths(
+      [originalTempPath, 'workflows/studio.json'],
+      1
+    )
+    useWorkflowTabState().setActivePath('workflows/studio.json')
+
+    const simulateReload = async () => {
+      sessionStorage.clear()
+      sessionStorage.setItem(
+        'Comfy.Workspace.Current',
+        JSON.stringify({ type: 'team', id: 'ws-1' })
+      )
+      Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
+      Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+      await useProjectsStore().load()
+      scenario.state.open = []
+      scenario.state.active = undefined
+      scenario.state.blankFiles.clear()
+      scenario.state.temporaryData.clear()
+      scenario.state.blanks = 0
+      scenario.openTabs(['workflows/a.json'], 'workflows/a.json')
+    }
+
+    await simulateReload()
+
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+
+    await simulateReload()
+
+    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+    expect(scenario.state.open).toEqual([
+      'workflows/Unsaved Workflow (2).json',
+      'workflows/studio.json'
+    ])
+    expect(scenario.state.active).toBe('workflows/studio.json')
+    expect(
+      scenario.state.temporaryData.get('workflows/Unsaved Workflow (2).json')
+    ).toEqual(draftPayload)
   })
 
   it.for([{ initialReadOnly: false }, { initialReadOnly: true }])(
