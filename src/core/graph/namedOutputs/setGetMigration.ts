@@ -222,8 +222,16 @@ function isFedBy(graph: LGraph, source: SlotRef, target: SlotRef): boolean {
   return link?.origin_id === source.node.id && link.origin_slot === source.slot
 }
 
+const claimedNames = new WeakMap<SetGetPair, string>()
+
+function claimPairName(graph: LGraph, pair: SetGetPair): string {
+  const name = claimedNames.get(pair) ?? addName(graph, pair.source, pair.name)
+  claimedNames.set(pair, name)
+  return name
+}
+
 function relinkPair(graph: LGraph, pair: SetGetPair): boolean {
-  const name = addName(graph, pair.source, pair.name)
+  const name = claimPairName(graph, pair)
   for (const target of pair.getters) {
     if (canHoldOutputName(target.node))
       connectGetter(graph, pair.source, target, name)
@@ -296,7 +304,12 @@ function promote(promotion: Promotion): boolean {
   for (const { target } of inner)
     input.connect(target.node.inputs[target.slot], target.node)
   for (const { graph, node, pair } of instances)
-    connectGetter(graph, pair.source, instanceSlot(node, input), name)
+    connectGetter(
+      graph,
+      pair.source,
+      instanceSlot(node, input),
+      claimPairName(graph, pair)
+    )
   const connected =
     inner.every(
       ({ target }) =>
