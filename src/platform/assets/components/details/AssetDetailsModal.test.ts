@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { i18n as appI18n } from '@/i18n'
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -21,6 +22,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
+  escapeParameter: true,
   messages: {
     en: {
       sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
@@ -96,7 +98,8 @@ async function renderModal(
   open: AssetItem | undefined,
   list = assets,
   moreStatus?: MoreAssetsStatus,
-  hdrPreview: Component = previewStub('hdr-preview')
+  hdrPreview: Component = previewStub('hdr-preview'),
+  i18nPlugin: typeof i18n | typeof appI18n = i18n
 ) {
   const onClose = vi.fn()
   const onStep = vi.fn()
@@ -116,7 +119,7 @@ async function renderModal(
       onLoadMore
     },
     global: {
-      plugins: [i18n],
+      plugins: [i18nPlugin],
       stubs: {
         ResultVideo: {
           props: ['result'],
@@ -314,6 +317,60 @@ describe('AssetDetailsModal', () => {
       expect(onLoadMore).toHaveBeenCalledOnce()
     }
   )
+
+  function filmstripThumb(name: string) {
+    return within(
+      screen.getByRole('list', { name: 'Assets in this list' })
+    ).getByRole('button', { name })
+  }
+
+  it('shows a frame of each video in the filmstrip', async () => {
+    await renderModal(image)
+
+    const frame = within(filmstripThumb('clip.mp4')).getByTestId(
+      'asset-details-thumb-video'
+    )
+
+    expect(frame).toHaveAttribute('src', '/thumb/clip.mp4#t=0.1')
+    expect(frame).toHaveAttribute('preload', 'metadata')
+    expect(frame).toHaveProperty('muted', true)
+  })
+
+  it.for([
+    { name: 'voice.flac', kind: 'audio' },
+    { name: 'notes.txt', kind: 'doc' }
+  ])('draws $name as a $kind tile in the filmstrip', async ({ name, kind }) => {
+    await renderModal(image)
+
+    expect(
+      within(filmstripThumb(name)).getByTestId('asset-file-tile')
+    ).toHaveAttribute('data-kind', kind)
+  })
+
+  it('draws a tile in the filmstrip for a thumbnail that fails to load', async () => {
+    const sky = asset('sky.exr')
+    await renderModal(image, [image, sky])
+    const thumb = within(filmstripThumb('sky.exr'))
+
+    await fireEvent.error(thumb.getByTestId('asset-details-thumb-image'))
+
+    expect(thumb.queryByTestId('asset-details-thumb-image')).toBeNull()
+    expect(thumb.getByTestId('asset-file-tile')).toHaveAttribute(
+      'data-kind',
+      'image'
+    )
+  })
+
+  it('draws a large tile with the extension for a file no viewer shows', async () => {
+    const weights = asset('weights.safetensors')
+    await renderModal(weights, [weights])
+
+    const viewer = within(screen.getByTestId('asset-details-viewer'))
+
+    expect(viewer.getByTestId('asset-file-tile')).toHaveTextContent(
+      '.safetensors'
+    )
+  })
 
   it('ends the filmstrip with the last asset when nothing is loading', async () => {
     await renderModal(image)
@@ -518,6 +575,15 @@ describe('AssetDetailsModal', () => {
       expect(rows()).toEqual([['Date created', utcNoon()]])
     })
 
+    it('shows the creation date unescaped with the app i18n settings', async () => {
+      const open = asset('photo.png')
+      await renderModal(open, [open], undefined, undefined, appI18n)
+
+      expect(
+        info().getByText(`Image · Created ${utcNoon('2-digit')}`)
+      ).toBeVisible()
+    })
+
     it('reads the size from the loaded image when the record has none', async () => {
       const open = asset('photo.png')
       await renderModal(open, [open])
@@ -646,10 +712,14 @@ describe('AssetDetailsModal', () => {
       async ({ fields, folder, source }) => {
         const open = asset('a.png', fields)
         await renderModal(open, [open])
-        const savedIn = within(info().getByRole('region', { name: 'Saved in' }))
+        const region = info().getByRole('region', { name: 'Saved in' })
+        const savedIn = within(region)
 
         expect(savedIn.getByText(folder)).toBeVisible()
         expect(savedIn.getByText(source)).toBeVisible()
+        expect(region).toHaveTextContent(
+          new RegExp(`Saved in\\s*${folder}\\s*·\\s*${source}$`)
+        )
       }
     )
   })

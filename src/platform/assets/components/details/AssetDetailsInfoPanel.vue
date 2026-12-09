@@ -67,12 +67,13 @@
         :aria-label="$t('assetDetails.savedIn')"
       >
         <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-        <div class="flex flex-col gap-0.5 text-sm">
+        <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
           <span class="truncate" :title="savedIn.folder">
             {{ savedIn.folder }}
           </span>
-          <span class="text-white/70">{{ savedIn.source }}</span>
-        </div>
+          <span class="shrink-0 text-white/70" aria-hidden="true">·</span>
+          <span class="shrink-0 text-white/70">{{ savedIn.source }}</span>
+        </p>
       </section>
 
       <section
@@ -241,7 +242,13 @@ function formatCreated(withSeconds: boolean) {
 const subtitle = computed(() => {
   const label = t(KIND_LABEL_KEYS[kind.value])
   const date = formatCreated(true)
-  return date ? `${label} · ${t('assetDetails.createdOn', { date })}` : label
+  if (!date) return label
+  const created = t(
+    'assetDetails.createdOn',
+    { date },
+    { escapeParameter: false }
+  )
+  return `${label} · ${created}`
 })
 
 const extension = computed(() => {
