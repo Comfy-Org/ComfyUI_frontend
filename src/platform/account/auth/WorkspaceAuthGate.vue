@@ -1,5 +1,37 @@
 <template>
   <slot v-if="initializationState === 'ready'" />
+  <main
+    v-else-if="initializationState === 'choose_workspace'"
+    ref="workspacePicker"
+    class="flex size-full items-center justify-center bg-background p-8"
+    aria-labelledby="open-cloud-workspace-heading"
+    tabindex="-1"
+  >
+    <div class="flex w-full max-w-sm flex-col gap-3">
+      <h1 id="open-cloud-workspace-heading" class="m-0 text-lg font-semibold">
+        {{ $t('workspace.openCloudChoose') }}
+      </h1>
+      <p class="m-0 text-muted-foreground">
+        {{ $t('workspace.openCloudUnavailable') }}
+      </p>
+      <p
+        v-if="userEmail"
+        class="m-0 font-medium"
+        data-testid="open-cloud-account"
+      >
+        {{ userEmail }}
+      </p>
+      <WorkspaceSwitcherFlyout
+        :select-workspace="chooseWorkspace"
+        @select="initializationState = 'ready'"
+      >
+        <template #footer />
+      </WorkspaceSwitcherFlyout>
+      <Button variant="secondary" class="self-start" @click="handleSignOut">
+        {{ $t('auth.signOut.signOut') }}
+      </Button>
+    </div>
+  </main>
   <div
     v-else-if="initializationState === 'no_workspace'"
     ref="errorPanel"
@@ -94,6 +126,9 @@ import {
 } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
+import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
@@ -115,10 +150,18 @@ const FIREBASE_INIT_TIMEOUT_MS = 16_000
 const CONFIG_REFRESH_TIMEOUT_MS = 10_000
 
 const initializationState = ref<
-  'initializing' | 'retrying' | 'ready' | 'error' | 'no_workspace'
+  | 'initializing'
+  | 'retrying'
+  | 'ready'
+  | 'error'
+  | 'no_workspace'
+  | 'choose_workspace'
 >(isCloud ? 'initializing' : 'ready')
 const initializationRetryable = ref(true)
 const errorPanel = useTemplateRef<HTMLElement>('errorPanel')
+const workspacePicker = useTemplateRef<HTMLElement>('workspacePicker')
+const { userEmail } = useCurrentUser()
+const { resolveWorkspaceOpen, chooseWorkspace } = useOpenCloudWorkspace()
 const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
 syncWorkspaceTelemetryContext()
@@ -212,7 +255,7 @@ async function initialize(): Promise<void> {
     }
 
     if (generation === initializationGeneration) {
-      initializationState.value = 'ready'
+      await completeInitialization(generation)
     }
   } catch (error) {
     if (generation !== initializationGeneration) return
@@ -231,6 +274,18 @@ async function initialize(): Promise<void> {
     await nextTick()
     if (generation !== initializationGeneration) return
     errorPanel.value?.focus()
+  }
+}
+
+async function completeInitialization(generation: number) {
+  const workspaceOpen = await resolveWorkspaceOpen()
+  if (generation !== initializationGeneration || workspaceOpen === 'switching')
+    return
+  initializationState.value = workspaceOpen
+  if (workspaceOpen === 'choose_workspace') {
+    document.getElementById('splash-loader')?.remove()
+    await nextTick()
+    workspacePicker.value?.focus()
   }
 }
 

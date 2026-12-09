@@ -64,6 +64,7 @@
           class="w-full justify-start gap-3 p-1 text-left font-normal"
           :disabled="isSelectionDisabled"
           :aria-current="workspace.ariaCurrent"
+          :data-testid="`workspace-option-${workspace.id}`"
           @click="handleSelectWorkspace(workspace.id)"
         >
           <WorkspaceProfilePic
@@ -94,7 +95,9 @@
       </template>
     </div>
 
-    <WorkspaceSwitcherFlyoutFooter @create="emit('create')" />
+    <slot name="footer">
+      <WorkspaceSwitcherFlyoutFooter @create="emit('create')" />
+    </slot>
   </div>
 </template>
 
@@ -115,6 +118,10 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 const SEARCH_THRESHOLD = 6
 
+const { selectWorkspace } = defineProps<{
+  selectWorkspace?: (id: string) => Promise<boolean>
+}>()
+
 const emit = defineEmits<{
   select: []
   create: []
@@ -132,7 +139,10 @@ const {
   initState
 } = storeToRefs(workspaceStore)
 
-const isSelectionDisabled = computed(() => !isCloud && isSwitching.value)
+const choosing = ref(false)
+const isSelectionDisabled = computed(
+  () => choosing.value || (!isCloud && isSwitching.value)
+)
 
 const visibleWorkspaces = computed(() =>
   isFetchingWorkspaces.value
@@ -174,6 +184,12 @@ function retryLoad() {
 }
 
 async function handleSelectWorkspace(id: string) {
-  if (await switchWorkspace(id)) emit('select')
+  if (isSelectionDisabled.value) return
+  choosing.value = true
+  try {
+    if (await (selectWorkspace ?? switchWorkspace)(id)) emit('select')
+  } finally {
+    choosing.value = false
+  }
 }
 </script>

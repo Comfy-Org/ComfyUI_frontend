@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -118,13 +119,44 @@ describe('WorkspaceAuthGate', () => {
     messages: { en: enMessages }
   })
 
-  const mountComponent = () =>
+  const createTestRouter = () =>
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: WorkspaceAuthGate }]
+    })
+
+  const mountComponent = (router = createTestRouter()) =>
     render(WorkspaceAuthGate, {
-      global: { plugins: [i18n] },
+      global: { plugins: [i18n, router] },
       slots: {
         default: '<div data-testid="slot-content">App Content</div>'
       }
     })
+
+  it('keeps the editor closed until an accessible workspace is chosen', async () => {
+    Object.assign(useAuthStore(), {
+      isInitialized: true,
+      currentUser: { uid: 'user-123', email: 'workspace@example.com' }
+    })
+    Object.assign(useTeamWorkspaceStore(), {
+      workspaces: [{ id: 'workspace-123', name: 'My workspace' }]
+    })
+    vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(false)
+    const router = createTestRouter()
+    await router.push('/?workspace=unavailable&workspace_open=1')
+    mountComponent(router)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Choose a workspace' })
+    ).toBeVisible()
+    expect(screen.getByTestId('open-cloud-account')).toHaveTextContent(
+      'workspace@example.com'
+    )
+    expect(screen.queryByTestId('slot-content')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /My workspace/ }))
+    expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
+    expect(router.currentRoute.value.query).toEqual({})
+  })
 
   describe('non-cloud builds', () => {
     it('renders slot immediately when isCloud is false', async () => {
