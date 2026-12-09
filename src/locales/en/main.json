@@ -1453,8 +1453,11 @@
     "hideLinks": "Hide Links",
     "showLinks": "Show Links",
     "toggleLinkVisibility": "Toggle Link Visibility",
-    "showHiddenLinks": "Show Hidden Links",
-    "stopShowingHiddenLinks": "Stop Showing Hidden Links"
+    "linkVisibility": {
+      "hideHidden": "Links: hiding hidden links",
+      "showAll": "Links: showing all",
+      "hideAll": "Links: hiding all"
+    }
   },
   "zoomControls": {
     "label": "Zoom Controls",
