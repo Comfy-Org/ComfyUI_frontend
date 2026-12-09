@@ -7,19 +7,16 @@ import {
 import { delay } from 'es-toolkit'
 import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
-import { useBillingContext } from '@/composables/billing/useBillingContext'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resultItemType } from '@/schemas/apiSchema'
-import type { ExecutedWsMessage, ResultItem } from '@/schemas/apiSchema'
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { parseNodeOutput } from '@/stores/resultItemParsing'
 
 import {
   firstRunTourSteps,
@@ -38,6 +35,25 @@ const OFFLINE_GRACE_MS = 20_000
 /** How long a submitted run has to be accepted before the card stops promising. */
 const ACCEPT_DEADLINE_MS = 15_000
 
+type TourStartState =
+  | { phase: 'idle' }
+  | {
+      phase: 'claimed'
+      ownership: symbol
+      restoreRenderer: boolean
+    }
+  | {
+      phase: 'writingRenderer'
+      ownership: symbol
+      restoreRenderer: boolean
+      write: Promise<unknown>
+    }
+  | {
+      phase: 'previewing'
+      ownership: symbol
+      restoreRenderer: boolean
+    }
+
 function useFirstRunTourControllerInternal() {
   const engine = useOnboardingTourStore()
   const billing = useBillingContext()
@@ -49,40 +65,9 @@ function useFirstRunTourControllerInternal() {
   const desktopLayout = useBreakpoints(breakpointsTailwind).greaterOrEqual('md')
   const tourWorkflow = shallowRef<ComfyWorkflow | null>(null)
   const nudgeArmed = ref(false)
-  const firstRunOutput = shallowRef<ResultItem | null>(null)
-  const tourJobId = ref<string | null>(null)
-  const runCorrelationActive = ref(false)
-  const queuedJobIdsBeforeRun = shallowRef(new Set<string>())
-  const pendingRunOutputs = new Map<string, ResultItem>()
-
-  /**
-   * The state that ties an accepted job back to this tour's run, reset as a
-   * unit so the callers cannot drift apart. Starting a run is the one
-   * difference: it snapshots the queue the new job has to be absent from, and
-   * keeps the image an earlier run in the same tour already produced.
-   */
-  function resetRunCorrelation({ forNewRun = false } = {}) {
-    queuedJobIdsBeforeRun.value = new Set(
-      forNewRun ? Object.keys(executionStore.queuedJobs) : []
-    )
-    pendingRunOutputs.clear()
-    tourJobId.value = null
-    runCorrelationActive.value = forNewRun
-    if (!forNewRun) firstRunOutput.value = null
-  }
-
-  /**
-   * A run outlives the tour that started it, so ending the tour cannot end the
-   * correlation: the user who walks to the end while the image is still
-   * generating would lose it. An uncorrelated run can never be correlated once
-   * the tour's workflow is gone, so that one is dropped instead of leaked.
-   */
-  function releaseRunCorrelation() {
-    pendingRunOutputs.clear()
-    if (tourJobId.value !== null) return
-    queuedJobIdsBeforeRun.value = new Set()
-    runCorrelationActive.value = false
-  }
+  let tourStart: TourStartState = { phase: 'idle' }
+  /** Only a tour walked to the end made a first result to be congratulated for. */
+  const tourWasCompleted = ref(false)
 
   /**
    * The half of the tour's context that exists before the tour does: a canvas
@@ -126,7 +111,7 @@ function useFirstRunTourControllerInternal() {
       // so an unconditional branch here would re-read that stale value and put
       // the card back on "your result lands right here" after the watcher
       // below has already failed the run.
-      if (status === 'running' && previous?.[0] !== 'running')
+      if (status === 'running' && previous[0] !== 'running')
         runState.value = 'generating'
       else if (status === 'completed') runState.value = 'succeeded'
       else if (status === 'failed') runState.value = 'failed'
@@ -134,7 +119,7 @@ function useFirstRunTourControllerInternal() {
       // reporting an outcome. Both end the run, and neither says so.
       else if (refused && runState.value === 'generating')
         runState.value = 'failed'
-      else if (status === undefined && previous?.[0] === 'running')
+      else if (status === undefined && previous[0] === 'running')
         runState.value = 'failed'
     }
   )
@@ -150,33 +135,10 @@ function useFirstRunTourControllerInternal() {
    * while a worker is allocated. Allocation routinely outlasts any deadline
    * short enough to be useful, so keying on status would fail healthy runs.
    */
-  const acceptedTourJobId = computed(
-    () =>
-      (runCorrelationActive.value
-        ? Object.entries(executionStore.queuedJobs).find(
-            ([jobId, job]) =>
-              !queuedJobIdsBeforeRun.value.has(jobId) &&
-              job.workflow === tourWorkflow.value
-          )?.[0]
-        : undefined) ?? null
-  )
-  const tourRunPresent = computed(
-    () =>
-      tourJobId.value !== null &&
-      runCorrelationActive.value &&
-      executionStore.queuedJobs[tourJobId.value]?.workflow ===
-        tourWorkflow.value
-  )
-
-  watch(
-    acceptedTourJobId,
-    (jobId) => {
-      if (!jobId || tourJobId.value) return
-      tourJobId.value = jobId
-      firstRunOutput.value ??= pendingRunOutputs.get(jobId) ?? null
-      stopAcceptDeadline()
-    },
-    { flush: 'sync' }
+  const tourRunAccepted = computed(() =>
+    Object.values(executionStore.queuedJobs).some(
+      (job) => job.workflow === tourWorkflow.value
+    )
   )
 
   /**
@@ -211,15 +173,10 @@ function useFirstRunTourControllerInternal() {
    * same flush, and the terminal branches above overwrite unconditionally — so
    * the outcome wins whichever watcher runs first.
    */
-  watch(
-    tourRunPresent,
-    (present, wasPresent) => {
-      if (present) stopAcceptDeadline()
-      else if (wasPresent && runState.value === 'generating')
-        runState.value = 'failed'
-    },
-    { flush: 'sync' }
-  )
+  watch(tourRunAccepted, (accepted) => {
+    if (accepted) stopAcceptDeadline()
+    else if (runState.value === 'generating') runState.value = 'failed'
+  })
 
   let acceptTimer: ReturnType<typeof setTimeout> | undefined
   function stopAcceptDeadline() {
@@ -228,6 +185,7 @@ function useFirstRunTourControllerInternal() {
   }
   function startAcceptDeadline() {
     stopAcceptDeadline()
+    if (tourRunAccepted.value) return
     acceptTimer = setTimeout(() => {
       stopAcceptDeadline()
       if (runState.value === 'generating') runState.value = 'failed'
@@ -248,45 +206,6 @@ function useFirstRunTourControllerInternal() {
   })
   useEventListener(api, 'reconnected', stopOfflineGrace)
 
-  /** A preview's temp file still seeds; the saved result behind it is better. */
-  const awaitingSavedOutput = computed(
-    () => firstRunOutput.value === null || firstRunOutput.value.type === 'temp'
-  )
-
-  useEventListener(api, 'executed', (event) => {
-    const { detail } = event as CustomEvent<ExecutedWsMessage>
-    if (
-      !runCorrelationActive.value ||
-      !awaitingSavedOutput.value ||
-      queuedJobIdsBeforeRun.value.has(detail.prompt_id) ||
-      (tourJobId.value !== null && detail.prompt_id !== tourJobId.value)
-    )
-      return
-    // Every media key, not just `images`: a template can save under `video` or
-    // under a key only its custom node knows, and only the item itself says
-    // whether what came back is an image the continuations can be seeded with.
-    const images = parseNodeOutput(detail.node, detail.output).filter(
-      (item) => item.isImage
-    )
-    const image = images.find(({ type }) => type !== 'temp') ?? images[0]
-    if (!image) return
-    const parsedType = resultItemType.safeParse(image.type)
-    const output: ResultItem = {
-      filename: image.filename,
-      subfolder: image.subfolder,
-      type: parsedType.success ? parsedType.data : 'output'
-    }
-    if (tourJobId.value !== null) {
-      firstRunOutput.value = output
-      return
-    }
-    // Buffered under the same preference as the direct branch: a preview that
-    // beat the queue metadata must not lock out the saved result behind it.
-    const buffered = pendingRunOutputs.get(detail.prompt_id)
-    if (!buffered || buffered.type === 'temp')
-      pendingRunOutputs.set(detail.prompt_id, output)
-  })
-
   /**
    * A run outlives the step that starts it, so the click moves the tour on. One
    * the paywall will refuse never queues, so the tour parks and leaves the
@@ -300,12 +219,11 @@ function useFirstRunTourControllerInternal() {
       if (!(event.target instanceof Element)) return
       if (!event.target.closest(RUN_BUTTON_SELECTOR)) return
 
-      if (!billing.canRunWorkflows.value) {
+      if (billing.type.value !== 'unknown' && !billing.canRunWorkflows.value) {
         engine.postpone()
         return
       }
 
-      resetRunCorrelation({ forNewRun: true })
       runState.value = 'generating'
       startAcceptDeadline()
       engine.next()
@@ -314,18 +232,20 @@ function useFirstRunTourControllerInternal() {
   )
 
   watch(
-    () => engine.activeTour === 'firstRun',
+    () => engine.activeTour === 'firstRun' && engine.tourStarted,
     (active) => {
       if (active) return
       // Every ending leaves the user somewhere to go next, so every ending arms
-      // the nudge; only what it can offer depends on what the run produced.
+      // the nudge; only what it says depends on how the tour ended.
+      const ending = engine.lastEnding
+      tourWasCompleted.value =
+        ending?.tour === 'firstRun' && ending.outcome === 'completed'
       nudgeArmed.value = true
       stopOfflineGrace()
       stopAcceptDeadline()
       releaseFirstRunTargets()
-      runState.value = 'idle'
       tourWorkflow.value = null
-      releaseRunCorrelation()
+      runState.value = 'idle'
     }
   )
 
@@ -333,45 +253,178 @@ function useFirstRunTourControllerInternal() {
     nudgeArmed.value = false
   }
 
-  /** False when there is no tour to give; any renderer switch is undone. */
-  async function beginTour(templateId?: string): Promise<boolean> {
-    if (engine.activeTour) return false
-    // Holds only ever end a tour that is already running, and only when they
-    // change — a context lost before the tour opens (`?template=X&mode=linear`
-    // boots straight into linear mode) never produces that change. Refused
-    // here, ahead of the renderer switch below, so nothing is left to undo.
-    if (!canvasContextHolds.value) return false
+  function ownsTourStart(ownership: symbol): boolean {
+    return tourStart.phase !== 'idle' && tourStart.ownership === ownership
+  }
 
-    const enabledForTour = !settingStore.get('Comfy.VueNodes.Enabled')
-    if (enabledForTour) await settingStore.set('Comfy.VueNodes.Enabled', true)
+  function releaseTourStart(ownership: symbol): void {
+    if (!ownsTourStart(ownership)) return
+    engine.releaseTour('firstRun')
+    tourStart = { phase: 'idle' }
+  }
 
+  async function writeRenderer(
+    ownership: symbol,
+    enabled: boolean,
+    restoreRenderer: boolean
+  ): Promise<void> {
+    const write = settingStore.set('Comfy.VueNodes.Enabled', enabled)
+    const writingState: TourStartState = {
+      phase: 'writingRenderer',
+      ownership,
+      restoreRenderer,
+      write
+    }
+    tourStart = writingState
+    try {
+      await write
+    } finally {
+      if (tourStart === writingState) {
+        tourStart = { phase: 'claimed', ownership, restoreRenderer }
+      }
+    }
+  }
+
+  async function cleanUpFailedTourStart(
+    ownership: symbol,
+    shouldCancel: () => boolean
+  ) {
+    const currentStart = tourStart
+    if (currentStart.phase === 'idle' || currentStart.ownership !== ownership)
+      return
+    releaseFirstRunTargets()
+    tourWorkflow.value = null
+    engine.releaseTour('firstRun')
+    const { restoreRenderer } = currentStart
+    if (restoreRenderer && shouldCancel()) return
+    try {
+      if (restoreRenderer)
+        await writeRenderer(ownership, false, restoreRenderer)
+    } finally {
+      releaseTourStart(ownership)
+    }
+  }
+
+  async function enableRendererForTourStart(
+    ownership: symbol,
+    restoreRenderer: boolean,
+    shouldCancel: () => boolean
+  ): Promise<void> {
+    let enabled = false
+    try {
+      if (restoreRenderer && !settingStore.get('Comfy.VueNodes.Enabled'))
+        await writeRenderer(ownership, true, restoreRenderer)
+      enabled = true
+    } finally {
+      if (!enabled) await cleanUpFailedTourStart(ownership, shouldCancel)
+    }
+  }
+
+  function canBeginTour(shouldCancel: () => boolean): boolean {
+    const available =
+      !engine.activeTour ||
+      (engine.activeTour === 'firstRun' &&
+        !engine.tourStarted &&
+        tourStart.phase !== 'idle')
+    return !shouldCancel() && available && canvasContextHolds.value
+  }
+
+  async function claimTourStart(ownership: symbol): Promise<boolean> {
+    const previousStart = tourStart
+    const restoreRenderer =
+      previousStart.phase === 'idle'
+        ? !settingStore.get('Comfy.VueNodes.Enabled')
+        : previousStart.restoreRenderer
+
+    if (previousStart.phase === 'writingRenderer') {
+      tourStart = { ...previousStart, ownership }
+      await previousStart.write.catch(() => undefined)
+      if (ownsTourStart(ownership))
+        tourStart = { phase: 'claimed', ownership, restoreRenderer }
+    } else {
+      tourStart = { phase: 'claimed', ownership, restoreRenderer }
+    }
+    return restoreRenderer
+  }
+
+  async function cancelPendingStart(): Promise<void> {
+    const previousStart = tourStart
+    if (previousStart.phase === 'idle') return
+    const ownership = Symbol('cancelled-first-run-tour-start')
+    engine.releaseTour('firstRun')
+    try {
+      const restoreRenderer = await claimTourStart(ownership)
+      if (
+        ownsTourStart(ownership) &&
+        restoreRenderer &&
+        settingStore.get('Comfy.VueNodes.Enabled')
+      )
+        await writeRenderer(ownership, false, restoreRenderer)
+    } finally {
+      releaseTourStart(ownership)
+    }
+  }
+
+  async function beginTour(
+    templateId?: string,
+    shouldCancel: () => boolean = () => false
+  ): Promise<boolean> {
+    const ownership = Symbol('first-run-tour-start')
+    if (!canBeginTour(shouldCancel)) return false
+
+    const restoreRenderer = await claimTourStart(ownership)
+    if (!ownsTourStart(ownership) || shouldCancel()) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      return false
+    }
+
+    const alreadyCommitted =
+      engine.activeTour === 'firstRun' && !engine.tourStarted
+    if (!alreadyCommitted && !engine.commitTour('firstRun')) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      return false
+    }
+
+    await enableRendererForTourStart(ownership, restoreRenderer, shouldCancel)
+    if (!ownsTourStart(ownership) || shouldCancel()) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      return false
+    }
+
+    tourStart = { phase: 'previewing', ownership, restoreRenderer }
     tourWorkflow.value = workflowStore.activeWorkflow ?? null
     runState.value = 'idle'
     nudgeArmed.value = false
-    resetRunCorrelation()
     registerTour(
       'firstRun',
       () => firstRunTourSteps(templateId, runState),
       tourContextHolds
     )
-    await delay(INTRO_PREVIEW_MS)
-    // The preview is long enough for the canvas to go away underneath it, and
-    // the holds watcher cannot catch that: there is no active tour to end yet.
-    const started =
-      canvasContextHolds.value && (await engine.startTour('firstRun'))
-    if (!started) {
-      releaseFirstRunTargets()
-      tourWorkflow.value = null
-      if (enabledForTour)
-        await settingStore.set('Comfy.VueNodes.Enabled', false)
+    let settled = false
+    try {
+      await delay(INTRO_PREVIEW_MS)
+      const started =
+        ownsTourStart(ownership) &&
+        canvasContextHolds.value &&
+        !shouldCancel() &&
+        (await engine.startTour('firstRun'))
+      if (!started) {
+        await cleanUpFailedTourStart(ownership, shouldCancel)
+      } else {
+        releaseTourStart(ownership)
+      }
+      settled = true
+      return started
+    } finally {
+      if (!settled) await cleanUpFailedTourStart(ownership, shouldCancel)
     }
-    return started
   }
 
   return {
     beginTour,
+    cancelPendingStart,
     nudgeArmed: readonly(nudgeArmed),
-    nudgeOutput: readonly(firstRunOutput),
+    tourWasCompleted: readonly(tourWasCompleted),
     dismissNudge
   }
 }

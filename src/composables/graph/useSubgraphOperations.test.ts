@@ -1,45 +1,37 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode
+} from '@/lib/litegraph/src/litegraph'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphStore } from '@/stores/subgraphStore'
+import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import { useSubgraphOperations } from './useSubgraphOperations'
 
-const mocks = vi.hoisted(() => ({
-  publishSubgraph: vi.fn(),
-  selectedItems: [] as unknown[]
-}))
+const captureCanvasState = vi.fn()
 
-vi.mock('@/composables/canvas/useSelectedLiteGraphItems', () => ({
-  useSelectedLiteGraphItems: () => ({
-    getSelectedNodes: vi.fn(() => [])
+vi.mock<unknown>(
+  import('@/composables/canvas/useSelectedLiteGraphItems'),
+  () => ({
+    useSelectedLiteGraphItems: () => ({
+      getSelectedNodes: vi.fn(() => [])
+    })
   })
-}))
-
-vi.mock('@/renderer/core/canvas/canvasStore', () => ({
-  useCanvasStore: () => ({
-    getCanvas: vi.fn(),
-    get selectedItems() {
-      return mocks.selectedItems
-    },
-    updateSelectedItems: vi.fn()
-  })
-}))
-
-vi.mock('@/platform/workflow/management/stores/workflowStore', () => ({
-  useWorkflowStore: () => ({
-    activeWorkflow: null
-  })
-}))
-
-vi.mock('@/stores/nodeOutputStore', () => ({
-  useNodeOutputStore: () => ({
-    revokeSubgraphPreviews: vi.fn()
-  })
-}))
-
-vi.mock('@/stores/subgraphStore', () => ({
-  useSubgraphStore: () => ({
-    publishSubgraph: mocks.publishSubgraph
-  })
-}))
+)
 
 function createSubgraphNode(): SubgraphNode {
   const node = Object.create(SubgraphNode.prototype)
@@ -52,54 +44,166 @@ function createRegularNode(): LGraphNode {
 
 describe('useSubgraphOperations', () => {
   beforeEach(() => {
-    mocks.selectedItems = []
+    setCanvasSelection([])
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: { captureCanvasState }
+    })
+    vi.mocked(useSubgraphStore().publishSubgraph).mockResolvedValue(undefined)
+  })
+
+  it('preserves previews and history when every unpack is refused', () => {
+    const firstSubgraphNode = createSubgraphNode()
+    const secondSubgraphNode = createSubgraphNode()
+    const unpackSubgraph = vi.fn(() => false)
+    const revokeSubgraphPreviews = vi
+      .spyOn(useNodeOutputStore(), 'revokeSubgraphPreviews')
+      .mockImplementation(() => {})
+    vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
+      fromPartial<LGraphCanvas>({
+        graph: fromPartial<LGraph>({ unpackSubgraph }),
+        selectedItems: new Set([firstSubgraphNode, secondSubgraphNode])
+      })
+    )
+
+    useSubgraphOperations().unpackSubgraph()
+
+    expect(unpackSubgraph).toHaveBeenCalledWith(firstSubgraphNode, {
+      skipMissingNodes: true,
+      onceMounted: expect.any(Function)
+    })
+    expect(unpackSubgraph).toHaveBeenCalledWith(secondSubgraphNode, {
+      skipMissingNodes: true,
+      onceMounted: expect.any(Function)
+    })
+    expect(revokeSubgraphPreviews).not.toHaveBeenCalled()
+    expect(captureCanvasState).not.toHaveBeenCalled()
+    expect(useToast().error).toHaveBeenCalledWith('Error', {
+      description: 'Unable to unpack the selected subgraph.'
+    })
+  })
+
+  it('updates previews and history only for successful unpacks', () => {
+    const refusedNode = createSubgraphNode()
+    const unpackedNode = createSubgraphNode()
+    const unpackSubgraph = vi
+      .fn<() => boolean>()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true)
+    const graph = fromPartial<LGraph>({ unpackSubgraph })
+    const revokeSubgraphPreviews = vi
+      .spyOn(useNodeOutputStore(), 'revokeSubgraphPreviews')
+      .mockImplementation(() => {})
+    vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
+      fromPartial<LGraphCanvas>({
+        graph,
+        selectedItems: new Set([refusedNode, unpackedNode])
+      })
+    )
+
+    useSubgraphOperations().unpackSubgraph()
+
+    expect(revokeSubgraphPreviews).toHaveBeenCalledOnce()
+    expect(revokeSubgraphPreviews).toHaveBeenCalledWith(unpackedNode, graph)
+    expect(captureCanvasState).toHaveBeenCalledOnce()
+  })
+
+  it('records the placement corrected after mount in the unpack history entry', () => {
+    const vueNodesMode = LiteGraph.vueNodesMode
+    LiteGraph.vueNodesMode = true
+    onTestFinished(() => {
+      LiteGraph.vueNodesMode = vueNodesMode
+    })
+    const subgraph = createTestSubgraph()
+    const left = createTestNode(subgraph, [], [], 'left')
+    left.pos = [0, 0]
+    left.size = [190, 200]
+    const right = createTestNode(subgraph, [], [], 'right')
+    right.pos = [210, 0]
+    right.size = [190, 200]
+    const subgraphNode = createTestSubgraphNode(subgraph)
+    const graph = subgraph.rootGraph
+    graph.add(subgraphNode)
+    subgraphNode.pos = [100, 100]
+    subgraphNode.size = [200, 100]
+    const below = createTestNode(graph)
+    below.pos = [210, 285]
+    below.size = [190, 100]
+    const unpackedNodes = () =>
+      graph.nodes.filter(({ title }) => title === 'left' || title === 'right')
+    const placement = () => unpackedNodes().map((node) => [...node.pos])
+    const history: number[][][] = []
+    useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+      changeTracker: {
+        captureCanvasState: () => {
+          history.push(placement())
+        },
+        squashState: async () => {
+          history.splice(-1, 1, placement())
+        }
+      }
+    })
+    vi.spyOn(useNodeOutputStore(), 'revokeSubgraphPreviews').mockImplementation(
+      () => {}
+    )
+    vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
+      fromPartial<LGraphCanvas>({
+        graph,
+        selectedItems: new Set([subgraphNode])
+      })
+    )
+
+    useSubgraphOperations().unpackSubgraph()
+    const [unpackedLeft, unpackedRight] = unpackedNodes()
+    bindMountedNodeSize(graph, unpackedLeft.id, () => {}).report(
+      { width: 190, height: 200 },
+      false
+    )
+    bindMountedNodeSize(graph, unpackedRight.id, () => {}).report(
+      { width: 190, height: 260 },
+      false
+    )
+
+    expect(history).toEqual([
+      [
+        [0, -45],
+        [210, -45]
+      ]
+    ])
   })
 
   it('addSubgraphToLibrary calls publishSubgraph when single SubgraphNode selected', async () => {
-    mocks.selectedItems = [createSubgraphNode()]
-
-    const { useSubgraphOperations } =
-      await import('@/composables/graph/useSubgraphOperations')
+    setCanvasSelection([createSubgraphNode()])
     const { addSubgraphToLibrary } = useSubgraphOperations()
 
     await addSubgraphToLibrary()
 
-    expect(mocks.publishSubgraph).toHaveBeenCalledOnce()
+    expect(useSubgraphStore().publishSubgraph).toHaveBeenCalledOnce()
   })
 
   it('addSubgraphToLibrary does not call publishSubgraph when no items selected', async () => {
-    mocks.selectedItems = []
-
-    const { useSubgraphOperations } =
-      await import('@/composables/graph/useSubgraphOperations')
+    setCanvasSelection([])
     const { addSubgraphToLibrary } = useSubgraphOperations()
 
     await addSubgraphToLibrary()
 
-    expect(mocks.publishSubgraph).not.toHaveBeenCalled()
+    expect(useSubgraphStore().publishSubgraph).not.toHaveBeenCalled()
   })
 
   it('addSubgraphToLibrary does not call publishSubgraph when multiple items selected', async () => {
-    mocks.selectedItems = [createSubgraphNode(), createSubgraphNode()]
-
-    const { useSubgraphOperations } =
-      await import('@/composables/graph/useSubgraphOperations')
+    setCanvasSelection([createSubgraphNode(), createSubgraphNode()])
     const { addSubgraphToLibrary } = useSubgraphOperations()
 
     await addSubgraphToLibrary()
 
-    expect(mocks.publishSubgraph).not.toHaveBeenCalled()
+    expect(useSubgraphStore().publishSubgraph).not.toHaveBeenCalled()
   })
 
   it('addSubgraphToLibrary does not call publishSubgraph when selected item is not a SubgraphNode', async () => {
-    mocks.selectedItems = [createRegularNode()]
-
-    const { useSubgraphOperations } =
-      await import('@/composables/graph/useSubgraphOperations')
+    setCanvasSelection([createRegularNode()])
     const { addSubgraphToLibrary } = useSubgraphOperations()
 
     await addSubgraphToLibrary()
 
-    expect(mocks.publishSubgraph).not.toHaveBeenCalled()
+    expect(useSubgraphStore().publishSubgraph).not.toHaveBeenCalled()
   })
 })
