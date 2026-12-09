@@ -60,7 +60,7 @@ export function useBoundingBoxesSources(
   )
 
   const upstreamBackgroundUrl = useWidgetInputImageUrl(
-    node,
+    () => (backgroundConnected.value ? node.value : undefined),
     BACKGROUND_INPUT,
     renderedNodeId
   )

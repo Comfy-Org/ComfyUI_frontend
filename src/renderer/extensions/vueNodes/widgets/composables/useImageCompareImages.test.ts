@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope,computed } from 'vue'
+import type { EffectScope } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -9,7 +10,19 @@ import {
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
-import { useImageCompareImages } from './useImageCompareImages'
+import { useImageCompareImages as useImageCompareImagesUnscoped } from './useImageCompareImages'
+
+const scopes: EffectScope[] = []
+
+afterEach(() => scopes.splice(0).forEach((scope) => scope.stop()))
+
+function useImageCompareImages(
+  ...args: Parameters<typeof useImageCompareImagesUnscoped>
+) {
+  const scope = effectScope()
+  scopes.push(scope)
+  return scope.run(() => useImageCompareImagesUnscoped(...args))!
+}
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
