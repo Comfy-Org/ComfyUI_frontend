@@ -490,10 +490,6 @@ function createNodeFromDef(
   return id
 }
 
-/**
- * Creates a lightweight in-memory `HostDocumentBackend` with full undo coalescing,
- * legacy property storage, and component persistence for pack unit tests.
- */
 function setPackEntry<T>(
   byNode: Map<NodeId, Map<PackId, T>>,
   nodeId: NodeId,
@@ -507,6 +503,10 @@ function setPackEntry<T>(
   else byNode.delete(nodeId)
 }
 
+/**
+ * Creates a lightweight in-memory `HostDocumentBackend` with full undo coalescing,
+ * legacy property storage, and component persistence for pack unit tests.
+ */
 export function createTestDocument(options: TestDocumentOptions = {}) {
   const docUid = options.uid ?? ('doc:test' as DocumentUid)
   const rootGraphId = options.rootGraphId ?? ('graph:root' as GraphScopeId)
