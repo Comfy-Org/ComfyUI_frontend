@@ -13,8 +13,7 @@ import {
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import type {
-  LGraphCanvas} from '@/lib/litegraph/src/litegraph';
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphGroup,
