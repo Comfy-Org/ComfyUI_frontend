@@ -13,6 +13,10 @@ import { nextTick } from 'vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
+import {
+  clearPendingSignInAccept,
+  writePendingSignInAccept
+} from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -777,6 +781,16 @@ describe('agentPanelStore restore after an automatic open', () => {
       expect(useAgentPanelStore().isOpen).toBe(true)
     }
   )
+
+  it('keeps an automatic open across the reload of a pending sign-in', () => {
+    onTestFinished(clearPendingSignInAccept)
+    vi.stubGlobal('__comfyDesktop2', {})
+    writePendingSignInAccept({ draft: 'Keep this draft' })
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    localStorage.setItem('Comfy.AgentPanel.openSource', 'automatic_consent')
+
+    expect(useAgentPanelStore().isOpen).toBe(true)
+  })
 
   it('does not probe the Desktop host for a panel the user opened', () => {
     vi.stubGlobal('__comfyDesktop2', {
