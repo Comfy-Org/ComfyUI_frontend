@@ -251,7 +251,7 @@
           :key="handle.corner"
           :handle
           @resize="handleResizePointerDown"
-          @fit="handleResizeDoubleClick"
+          @fit="fitToContent({ widen: true })"
         />
       </template>
     </div>
@@ -263,6 +263,7 @@ import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import {
   computed,
+  onBeforeUnmount,
   onErrorCaptured,
   provide,
   ref,
@@ -313,6 +314,7 @@ import {
   useGrowableRegions,
   userHeightTrack
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
+import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import type {
   BodyItem,
@@ -583,17 +585,29 @@ provide(growableRegionsKey, {
   handle: computed(() => (canResizeNode.value ? growable.handle : undefined))
 })
 
-function handleResizeDoubleClick(event: MouseEvent) {
-  if (!canResizeNode.value) return
+function fitToContent(options: { widen: boolean }) {
+  const nodeElement = nodeRef.value
+  if (!nodeElement || !canResizeNode.value) return
   const sole = soleGrowableWidget.value
-  if (sole) return growable.resetWidget(event, sole, growableMinHeight(sole))
+  if (sole)
+    return growable.resetWidget(
+      nodeElement,
+      sole,
+      growableMinHeight(sole),
+      options
+    )
   const expanding = expandingWidget.value
-  const text =
+  const textWidget =
     expanding && growable.heightOf(expanding) === undefined
       ? { name: expanding, minHeight: growableMinHeight(expanding) }
       : undefined
-  if (mediaRegions.value.length) return growable.fitNode(event, text)
-  if (text && growable.fitWidgetText(event, text.name, text.minHeight)) return
+  if (mediaRegions.value.length)
+    return growable.fitNode(nodeElement, { ...options, textWidget })
+  if (
+    textWidget &&
+    growable.fitWidgetText(nodeElement, textWidget.name, textWidget.minHeight)
+  )
+    return
   const layout = bodyLayout.value
   if (layout && !fillsWithUnsizedRow()) {
     resizeNodeTo(
@@ -603,8 +617,11 @@ function handleResizeDoubleClick(event: MouseEvent) {
         LiteGraph.NODE_TITLE_HEIGHT
     )
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-  } else growable.fitNode(event)
+  } else growable.fitNode(nodeElement, options)
 }
+onBeforeUnmount(
+  registerNodeHeightFit(nodeData.id, () => fitToContent({ widen: false }))
+)
 
 function fillsWithUnsizedRow() {
   return (widgetItems.value?.() ?? []).some(
