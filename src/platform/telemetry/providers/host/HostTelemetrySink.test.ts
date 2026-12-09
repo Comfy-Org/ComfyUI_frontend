@@ -1013,7 +1013,7 @@ describe('proactive greeting host delivery', () => {
     expect(capture.mock.calls).toEqual([
       [
         'app:agent_message_sent',
-        {
+        withBuild({
           attachment_count: 0,
           node_tag_count: 0,
           thread_id: null,
@@ -1031,7 +1031,7 @@ describe('proactive greeting host delivery', () => {
           proactive_greeting_workspace_id: 'workspace-a',
           proactive_greeting_group_key: '["user-a","workspace-a"]',
           proactive_greeting_variant: 'control'
-        }
+        })
       ]
     ])
   })
@@ -1078,21 +1078,24 @@ describe('proactive greeting host delivery', () => {
         canvas_state: 'empty'
       })
     ).toBe(false)
-    expect(capture).toHaveBeenCalledExactlyOnceWith('app:agent_message_sent', {
-      attachment_count: 0,
-      node_tag_count: 0,
-      thread_id: null,
-      workflow_id: null,
-      client_message_id: 'message-a',
-      input_method: 'typed',
-      starter_prompt_id: null,
-      starter_prompt_click_id: null,
-      skill_count: 0,
-      canvas_stale_cause: null,
-      canvas_node_count: null,
-      canvas_live_node_count: null,
-      canvas_cleared_since_last_send: false
-    })
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      'app:agent_message_sent',
+      withBuild({
+        attachment_count: 0,
+        node_tag_count: 0,
+        thread_id: null,
+        workflow_id: null,
+        client_message_id: 'message-a',
+        input_method: 'typed',
+        starter_prompt_id: null,
+        starter_prompt_click_id: null,
+        skill_count: 0,
+        canvas_stale_cause: null,
+        canvas_node_count: null,
+        canvas_live_node_count: null,
+        canvas_cleared_since_last_send: false
+      })
+    )
   })
 
   const context = {
