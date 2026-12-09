@@ -944,15 +944,16 @@ describe('HostTelemetrySink', () => {
   })
 
   it('overwrites caller-supplied build properties with the running build', () => {
+    const properties = {
+      action: 'open_in_codex',
+      reason: 'modified',
+      frontend_version: '0.0.0-spoofed',
+      frontend_commit: 'spoofed'
+    } as const
     new HostTelemetrySink().trackRunOnCloudEvent({
       name: 'app:run_on_cloud_save_first_blocked',
-      properties: {
-        action: 'open_in_codex',
-        reason: 'modified',
-        frontend_version: '0.0.0-spoofed',
-        frontend_commit: 'spoofed'
-      }
-    } as unknown as RunOnCloudTelemetryEvent)
+      properties
+    })
 
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       'app:run_on_cloud_save_first_blocked',
