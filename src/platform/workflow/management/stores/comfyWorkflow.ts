@@ -129,7 +129,7 @@ export interface WorkflowRuntime {
   getDraftScope(): string
   getDraftKey(workflow: ComfyWorkflow): string
   getDraft(path: string): WorkflowDraft | null
-  saveDraft(workflow: ComfyWorkflow, state: ComfyWorkflowJSON): void
+  saveDraft(workflow: ComfyWorkflow, state: ComfyWorkflowJSON): boolean
   removeDraft(path: string): void
   markDraftUsed(path: string): void
   isDraftPersistenceEnabled(): boolean
@@ -602,12 +602,17 @@ export class ComfyWorkflow extends UserFile {
     this.isModified = !runtime.graphEqual(savedState, tracker.activeState)
     if (draftScope === runtime.getDraftScope()) {
       const postSaveDraftKey = runtime.getDraftKey(this)
-      if (preSaveDraftKey !== postSaveDraftKey) {
-        runtime.removeDraft(preSaveDraftKey)
+      if (!this.isModified) {
+        runtime.removeDraft(postSaveDraftKey)
+        if (preSaveDraftKey !== postSaveDraftKey) {
+          runtime.removeDraft(preSaveDraftKey)
+        }
+      } else if (runtime.isDraftPersistenceEnabled()) {
+        const saved = runtime.saveDraft(this, tracker.activeState)
+        if (saved && preSaveDraftKey !== postSaveDraftKey) {
+          runtime.removeDraft(preSaveDraftKey)
+        }
       }
-      if (!this.isModified) runtime.removeDraft(postSaveDraftKey)
-      else if (runtime.isDraftPersistenceEnabled())
-        runtime.saveDraft(this, tracker.activeState)
     }
     return savedFile ?? this
   }

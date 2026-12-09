@@ -1016,4 +1016,83 @@ describe('project workflows panel integration', () => {
       ])
     )
   })
+
+  it('keeps discarded and renamed temporary tabs accurate when default-project userdata sync resolves', async () => {
+    await enableProjectsAndSelect()
+    const store = useWorkflowStore()
+
+    const discarded = store.createNewTemporary('discard-me.json', defaultGraph)
+    const renamed = store.createNewTemporary('before-rename.json', defaultGraph)
+    await discarded.load()
+    await renamed.load()
+
+    const pendingUserData =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
+      fromPartial(pendingUserData.promise)
+    )
+
+    const syncPromise = store.syncWorkflows()
+
+    await store.closeWorkflow(discarded)
+    await store.renameWorkflow(renamed, 'workflows/after-rename.json')
+
+    pendingUserData.resolve([
+      { path: 'saved-default.json', modified: 1000, size: 42 }
+    ])
+    await syncPromise
+
+    expect(store.getWorkflowByPath('workflows/discard-me.json')).toBeNull()
+    expect(store.getWorkflowByPath('workflows/before-rename.json')).toBeNull()
+    expect(
+      store.getWorkflowByPath('workflows/after-rename.json')?.instanceId
+    ).toBe(renamed.instanceId)
+    const renamedInstances = store.workflows.filter(
+      (w) => w.instanceId === renamed.instanceId
+    )
+    expect(renamedInstances).toHaveLength(1)
+  })
+
+  it('keeps the pre-save temporary draft when writing the replacement project draft fails on first save', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+
+    const temp = store.createNewTemporary('fail-replace.json', defaultGraph)
+    const loaded = await temp.load()
+    draftStore.saveDraft(
+      temp.path,
+      JSON.stringify(defaultGraph),
+      { name: temp.key, isTemporary: true },
+      { minUpdatedAt: Date.now() + 10_000 }
+    )
+    expect(draftStore.getDraft('workflows/fail-replace.json')).not.toBeNull()
+
+    const pendingCreate = deferred<WorkflowResponse>()
+    vi.mocked(projectWorkflowsApi.create).mockReturnValueOnce(
+      pendingCreate.promise
+    )
+    const saveDraftSpy = vi
+      .spyOn(draftStore, 'saveDraft')
+      .mockReturnValue(false)
+
+    const savePromise = store.saveWorkflow(temp)
+    loaded.changeTracker.activeState = {
+      ...structuredClone(defaultGraph),
+      extra: { editedDuringSave: true }
+    }
+    pendingCreate.resolve(
+      row('wf-fail-replace', 'fail-replace', { latest_version: 1 })
+    )
+    await savePromise
+
+    expect(saveDraftSpy).toHaveBeenCalledWith(
+      'projects/proj-studio/wf-fail-replace',
+      expect.any(String),
+      expect.any(Object),
+      expect.any(Object)
+    )
+    expect(draftStore.getDraft('workflows/fail-replace.json')).not.toBeNull()
+  })
 })

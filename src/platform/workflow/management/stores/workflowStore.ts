@@ -41,6 +41,7 @@ import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useDialogService } from '@/services/dialogService'
@@ -135,7 +136,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           { name: workflow.key, isTemporary: workflow.isTemporary },
           { minUpdatedAt: workflow.lastModified }
         )
-        if (saved) return
+        if (saved) return true
       } catch (error) {
         reportError(error, {
           surface: 'graph',
@@ -143,6 +144,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         })
       }
       showDraftSaveFailedToast()
+      return false
     },
     removeDraft: (path) => useWorkflowDraftStoreV2().removeDraft(path),
     markDraftUsed: (path) => useWorkflowDraftStoreV2().markDraftUsed(path),
@@ -742,14 +744,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     return existingByRemoteId
   }
 
-  const syncProjectWorkflows = async (
-    projectId: string,
-    generation: number
-  ) => {
-    const rows = await projectWorkflowsApi.list()
-    if (generation !== syncGeneration || activeProjectId() !== projectId) return
-
-    const existingByRemoteId = indexProjectWorkflows(projectId)
+  const collectRetainedExternalPaths = (projectId: string): Set<string> => {
     const usedPaths = new Set<string>()
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
@@ -758,54 +753,53 @@ export const useWorkflowStore = defineStore('workflow', () => {
         usedPaths.add(path)
       }
     }
+    return usedPaths
+  }
+
+  const upsertSyncedProjectRow = (
+    row: WorkflowResponse,
+    path: string,
+    projectId: string,
+    existingByRemoteId: Map<string, ComfyWorkflow>
+  ): string => {
+    const existing = existingByRemoteId.get(row.id)
+    if (existing) {
+      updateSyncedProjectWorkflow(existing, row, path, projectId)
+      return existing.instanceId
+    }
+    const workflow = new ComfyWorkflow({
+      path,
+      modified: parseWorkflowTimestamp(row.updated_at),
+      size: 0
+    })
+    setProjectWorkflowMeta(workflow.instanceId, {
+      id: row.id,
+      projectId: row.project_id ?? projectId,
+      latestVersion: row.latest_version
+    })
+    workflowLookup.value[path] = workflow
+    return workflow.instanceId
+  }
+
+  const syncProjectWorkflows = async (
+    projectId: string,
+    generation: number
+  ) => {
+    const rows = await projectWorkflowsApi.list()
+    if (generation !== syncGeneration || activeProjectId() !== projectId) return
+
+    const existingByRemoteId = indexProjectWorkflows(projectId)
+    const usedPaths = collectRetainedExternalPaths(projectId)
     const keptInstanceIds = new Set<string>()
 
     for (const row of rows) {
       const path = allocateUniquePath(row, usedPaths)
-      const existing = existingByRemoteId.get(row.id)
-      if (existing) {
-        keptInstanceIds.add(existing.instanceId)
-        updateSyncedProjectWorkflow(existing, row, path, projectId)
-        continue
-      }
-      const workflow = new ComfyWorkflow({
-        path,
-        modified: parseWorkflowTimestamp(row.updated_at),
-        size: 0
-      })
-      setProjectWorkflowMeta(workflow.instanceId, {
-        id: row.id,
-        projectId: row.project_id ?? projectId,
-        latestVersion: row.latest_version
-      })
-      workflowLookup.value[path] = workflow
-      keptInstanceIds.add(workflow.instanceId)
+      keptInstanceIds.add(
+        upsertSyncedProjectRow(row, path, projectId, existingByRemoteId)
+      )
     }
 
     pruneRemovedProjectWorkflows(keptInstanceIds)
-  }
-
-  const pruneStaleEntriesBeforeUserDataCommit = (
-    reconciled: Record<string, ComfyWorkflow>,
-    snapshotPaths: Set<string>
-  ) => {
-    for (const [path, workflow] of Object.entries(workflowLookup.value)) {
-      if (workflow.isTemporary || isActive(workflow) || workflow.isModified) {
-        continue
-      }
-      if (!getProjectWorkflowMeta(workflow.instanceId)) {
-        if (snapshotPaths.has(path) && !Object.hasOwn(reconciled, path)) {
-          delete workflowLookup.value[path]
-        }
-        continue
-      }
-      openWorkflowPaths.value = openWorkflowPaths.value.filter(
-        (openPath) => openPath !== path
-      )
-      workflow.unload()
-      deleteProjectWorkflowMeta(workflow.instanceId)
-      delete workflowLookup.value[path]
-    }
   }
 
   const updateSyncedUserDataWorkflow = (
@@ -836,28 +830,48 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  const commitReconciledUserDataLookup = (
-    reconciled: Record<string, ComfyWorkflow>,
-    snapshotPaths: Set<string>
-  ) => {
-    pruneStaleEntriesBeforeUserDataCommit(reconciled, snapshotPaths)
-    for (const [path, workflow] of Object.entries(reconciled)) {
-      if (Object.hasOwn(workflowLookup.value, path)) {
-        const occupant = workflowLookup.value[path]
-        if (occupant.isTemporary || toRaw(occupant) === toRaw(workflow)) {
-          continue
-        }
-        if (getProjectWorkflowMeta(occupant.instanceId)) {
-          moveWorkflowPathInStore(occupant, getUnconflictedPath(occupant.path))
-        } else {
-          updateSyncedUserDataWorkflow(occupant, {
-            modified: workflow.lastModified,
-            size: workflow.size
-          })
-          continue
-        }
+  const discardUnretainedWorkflow = (workflow: ComfyWorkflow, path: string) => {
+    openWorkflowPaths.value = openWorkflowPaths.value.filter(
+      (openPath) => openPath !== path
+    )
+    workflow.unload()
+    deleteProjectWorkflowMeta(workflow.instanceId)
+    delete workflowLookup.value[path]
+  }
+
+  const reconcileUserDataFileInLiveLookup = (file: {
+    path: string
+    modified: number
+    size: number
+  }) => {
+    if (Object.hasOwn(workflowLookup.value, file.path)) {
+      const occupant = workflowLookup.value[file.path]
+      if (occupant.isTemporary) return
+      if (!getProjectWorkflowMeta(occupant.instanceId)) {
+        updateSyncedUserDataWorkflow(occupant, file)
+        return
       }
-      workflowLookup.value[path] = workflow
+      if (isActive(occupant) || occupant.isModified) {
+        moveWorkflowPathInStore(occupant, getUnconflictedPath(occupant.path))
+      } else {
+        discardUnretainedWorkflow(occupant, file.path)
+      }
+    }
+    workflowLookup.value[file.path] = new ComfyWorkflow({
+      path: file.path,
+      modified: file.modified,
+      size: file.size
+    })
+  }
+
+  const pruneRemovedUserDataEntries = (filePaths: Set<string>) => {
+    for (const [path, workflow] of Object.entries(workflowLookup.value)) {
+      if (workflow.isTemporary || isActive(workflow) || workflow.isModified) {
+        continue
+      }
+      if (getProjectWorkflowMeta(workflow.instanceId) || !filePaths.has(path)) {
+        discardUnretainedWorkflow(workflow, path)
+      }
     }
   }
 
@@ -866,49 +880,42 @@ export const useWorkflowStore = defineStore('workflow', () => {
     generation: number,
     projectsAvailable: boolean
   ) => {
-    const targetLookup: Record<string, ComfyWorkflow> = projectsAvailable
-      ? Object.fromEntries(
-          Object.entries(workflowLookup.value).filter(
-            ([, workflow]) => !getProjectWorkflowMeta(workflow.instanceId)
+    const fullDir = dir ? 'workflows/' + dir : 'workflows'
+    if (!projectsAvailable) {
+      await syncEntities(
+        fullDir,
+        workflowLookup.value,
+        (file) =>
+          new ComfyWorkflow({
+            path: file.path,
+            modified: file.modified,
+            size: file.size
+          }),
+        updateSyncedUserDataWorkflow,
+        (workflow) => workflow.isTemporary,
+        (workflow, path) => {
+          if (isActive(workflow)) return false
+          openWorkflowPaths.value = openWorkflowPaths.value.filter(
+            (openPath) => openPath !== path
           )
-        )
-      : workflowLookup.value
-    const snapshotPaths = new Set(Object.keys(targetLookup))
-
-    await syncEntities(
-      dir ? 'workflows/' + dir : 'workflows',
-      targetLookup,
-      (file) =>
-        new ComfyWorkflow({
-          path: file.path,
-          modified: file.modified,
-          size: file.size
-        }),
-      updateSyncedUserDataWorkflow,
-      (workflow) => workflow.isTemporary,
-      (workflow, path) => {
-        if (isActive(workflow) || (projectsAvailable && workflow.isModified)) {
-          return false
+          workflow.unload()
+          deleteProjectWorkflowMeta(workflow.instanceId)
+          return true
         }
-        openWorkflowPaths.value = openWorkflowPaths.value.filter(
-          (openPath) => openPath !== path
-        )
-        workflow.unload()
-        deleteProjectWorkflowMeta(workflow.instanceId)
-        return true
-      },
-      projectsAvailable
-        ? () => generation !== syncGeneration || activeProjectId() !== undefined
-        : undefined
-    )
-
-    if (
-      projectsAvailable &&
-      generation === syncGeneration &&
-      activeProjectId() === undefined
-    ) {
-      commitReconciledUserDataLookup(targetLookup, snapshotPaths)
+      )
+      return
     }
+
+    const files = (await api.listUserDataFullInfo(fullDir)).map((file) => ({
+      ...file,
+      path: `${fullDir}/${file.path}`
+    }))
+    if (generation !== syncGeneration || activeProjectId() !== undefined) return
+
+    for (const file of files) {
+      reconcileUserDataFileInLiveLookup(file)
+    }
+    pruneRemovedUserDataEntries(new Set(files.map((file) => file.path)))
   }
 
   const handleSyncWorkflowsError = (
