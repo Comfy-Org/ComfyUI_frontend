@@ -100,7 +100,7 @@ import {
 } from '@/renderer/core/clipboard/mediaClipboard'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { joinedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import { joinedV4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'
 import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
@@ -3209,7 +3209,7 @@ describe('ComfyApp', () => {
   describe('node API handles across loads', () => {
     const DOCUMENT_ID = '11111111-1111-4111-8111-111111111111'
 
-    beforeEach(joinedApi)
+    beforeEach(joinedV4Handles)
 
     function workflowWithFixedIdAndOneNode(): ComfyWorkflowJSON {
       return {
@@ -5403,7 +5403,7 @@ describe('ComfyApp', () => {
 
   describe('node API in the prompt', () => {
     it('builds the prompt with the resolvers packs defined', async () => {
-      const comfy = await joinedApi()
+      const comfy = await joinedV4Handles()
       const packId = registerPublishedTestPack(comfy)
       onTestFinished(
         comfy.defs.define(packId, {
@@ -7244,7 +7244,7 @@ describe('ComfyApp', () => {
   })
 
   describe('the node API queue', () => {
-    beforeEach(joinedApi)
+    beforeEach(joinedV4Handles)
 
     function queueOnTheApp() {
       const workflow = new ComfyWorkflow({
@@ -9242,7 +9242,7 @@ describe('ComfyApp', () => {
       )
       workflowA.changeTracker.activeState = workflowGraphData(workflowAId)
       useWorkflowStore().activeWorkflow = workflowA
-      const comfy = await joinedApi()
+      const comfy = await joinedV4Handles()
       const { defs } = comfy
       const packId = registerPublishedTestPack(comfy)
       onTestFinished(defs.define(packId, { type: 'Pack/Preview' }))

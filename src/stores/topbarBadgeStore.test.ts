@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { publishedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import { v4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 
 import { useTopbarBadgeStore } from './topbarBadgeStore'
@@ -11,7 +11,7 @@ describe('the top bar badges', () => {
       name: 'Legacy.Extension',
       topbarBadges: [{ text: 'BETA' }]
     })
-    const gpu = publishedApi().ui.addTopBarBadge({
+    const gpu = v4Handles().ui.addTopBarBadge({
       id: 'MyPack.gpu',
       text: '40%'
     })

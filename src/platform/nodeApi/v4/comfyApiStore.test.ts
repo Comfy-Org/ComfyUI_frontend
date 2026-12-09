@@ -12,7 +12,7 @@ import { uploadImageExtension } from '@/extensions/core/uploadImage'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 
-import { publishedApi } from './__tests__/publishedApi'
+import { v4Handles } from './__tests__/publishedApi'
 import { registerPublishedTestPack } from './__tests__/testPack'
 import { useComfyApiStore } from './comfyApiStore'
 
@@ -28,28 +28,28 @@ function showOnCanvas(graph: LGraph) {
 
 describe("the app's node API", () => {
   it('publishes the same API however often it is published', () => {
-    const first = publishedApi()
+    const first = v4Handles()
 
-    expect(publishedApi()).toBe(first)
+    expect(v4Handles()).toBe(first)
   })
 
   it('adds nothing to the window', () => {
     const before = Reflect.ownKeys(window)
 
-    publishedApi()
+    v4Handles()
 
     expect(Reflect.ownKeys(window)).toEqual(before)
   })
 
   it('has no graph to show before the app has a canvas', () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
 
     expect(app.canvasOrUndefined).toBeUndefined()
     expect(comfy.graph.id).toBeUndefined()
   })
 
   it('shows packs the graph on the canvas, and the one the canvas switches to', () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const root = new LGraph()
     root.add(new LGraphNode('On screen'))
     const entered = new LGraph()
@@ -66,7 +66,7 @@ describe("the app's node API", () => {
   })
 
   it('tells packs the app is ready when the host says so', () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const listener = vi.fn()
     comfy.onReady(listener)
 
@@ -78,11 +78,11 @@ describe("the app's node API", () => {
   })
 
   it('makes a listener added while the canvas starts up again wait for that startup to be ready', async () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     useComfyApiStore().markReady()
     const listener = vi.fn()
 
-    publishedApi()
+    v4Handles()
     comfy.onReady(listener)
     await Promise.resolve()
 
@@ -94,7 +94,7 @@ describe("the app's node API", () => {
   })
 
   it('retires the handles packs hold when the host begins another document', () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const graph = new LGraph()
     const node = new LGraphNode('Kept')
     graph.add(node)
@@ -109,7 +109,7 @@ describe("the app's node API", () => {
   })
 
   it('retires the handles to nodes an undo removed when the host says it has restored history', () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const graph = new LGraph()
     const stays = new LGraphNode('Stays')
     graph.add(stays)
@@ -133,7 +133,7 @@ describe("the app's node API", () => {
   })
 
   it("passes a pack's edit to the open workflow's change tracker as one transaction", () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const graph = new LGraph()
     const node = new LGraphNode('Before')
     graph.add(node)
@@ -154,7 +154,7 @@ describe("the app's node API", () => {
   })
 
   it('lets a pack extend the node types the host registers', async () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
     const titles: string[] = []
     onTestFinished(
@@ -172,9 +172,9 @@ describe("the app's node API", () => {
   })
 
   it('hears the host register node types however often it is published', async () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
-    publishedApi()
+    v4Handles()
     const extended = vi.fn()
     onTestFinished(comfy.defs.extend(packId, 'HostType', extended))
 
@@ -187,7 +187,7 @@ describe("the app's node API", () => {
   })
 
   it('adds the menu entries packs give a type to the host node menu', async () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
     onTestFinished(
       comfy.defs.extend(packId, 'HostType', (builder) =>
@@ -210,7 +210,7 @@ describe("the app's node API", () => {
 
   it('keeps hearing node types when a user has disabled the hook extension', async () => {
     useExtensionStore().loadDisabledExtensionNames([NODE_TYPE_HOOKS_NAME])
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
     const extended = vi.fn()
     onTestFinished(comfy.defs.extend(packId, 'HostType', extended))
@@ -224,7 +224,7 @@ describe("the app's node API", () => {
   })
 
   it('puts the hooks on the class the host makes when it registers a type again', async () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
     const onRemoved = vi.fn()
     onTestFinished(
@@ -251,7 +251,7 @@ describe("the app's node API", () => {
   })
 
   it('gives apply and get the same definition when a core extension adds an input as the type registers', async () => {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
     useExtensionService().registerExtension(uploadImageExtension)
     const declared = hostNodeDef('ImageLoader', {
@@ -278,7 +278,7 @@ describe("the app's node API", () => {
 
   describe('recording a widget change', () => {
     function trackedWidget(callback: () => void) {
-      const comfy = publishedApi()
+      const comfy = v4Handles()
       const graph = new LGraph()
       const node = new LGraphNode('Node')
       graph.add(node)
@@ -315,7 +315,7 @@ describe("the app's node API", () => {
     })
 
     it('makes widget edits inside a batch one capture of the workflow', () => {
-      const comfy = publishedApi()
+      const comfy = v4Handles()
       const graph = new LGraph()
       const node = new LGraphNode('Node')
       graph.add(node)

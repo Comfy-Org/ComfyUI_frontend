@@ -10,14 +10,14 @@ import { hostNodeDef } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTyp
 import { useLitegraphService } from '@/services/litegraphService'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 
-import { publishedApi } from './__tests__/publishedApi'
+import { v4Handles } from './__tests__/publishedApi'
 import { registerPublishedTestPack } from './__tests__/testPack'
 
 describe('pack menu entries on the host menu path', () => {
   async function menuHost(
     extend: (comfy: Comfy, packId: PackId) => void
   ): Promise<{ canvas: LGraphCanvas; node: LGraphNode }> {
-    const comfy = publishedApi()
+    const comfy = v4Handles()
     const packId = registerPublishedTestPack(comfy)
     extend(comfy, packId)
     await useLitegraphService().registerNodeDef(

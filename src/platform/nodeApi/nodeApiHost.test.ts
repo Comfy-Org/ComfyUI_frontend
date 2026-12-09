@@ -10,7 +10,7 @@ import { createNodeApiHost, useNodeApiHost } from './nodeApiHost'
 import { createPackIdentities } from './packIdentity'
 import { createNodeApiRuntime } from './runtime'
 import type { VersionHost } from './shared/versionHost'
-import { joinedApi, servedApi } from './v4/__tests__/publishedApi'
+import { joinedV4Handles, servedApi } from './v4/__tests__/publishedApi'
 import { moduleUrl, TEST_PACK } from './v4/__tests__/testPack'
 
 function showOnCanvas(graph: LGraph) {
@@ -197,7 +197,7 @@ describe('the node API host', () => {
 describe("the app's node API host", () => {
   it("retires V4's handles when a document begins, and when the host freezes it to load another", async () => {
     const graph = graphWithOneNode()
-    const comfy = await joinedApi()
+    const comfy = await joinedV4Handles()
     const begun = comfy.graph.nodes()[0]
     useNodeApiHost().beginDocument()
     const ended = comfy.graph.nodes()[0]
@@ -209,7 +209,7 @@ describe("the app's node API host", () => {
 
   it('sets aside handles to a node a restore lacks, and retires them when another node takes its id', async () => {
     const graph = graphWithOneNode()
-    const comfy = await joinedApi()
+    const comfy = await joinedV4Handles()
     const node = comfy.graph.nodes()[0]
     const [outgoing] = graph.nodes
     const host = useNodeApiHost()
@@ -238,7 +238,7 @@ describe("the app's node API host", () => {
   })
 
   it('tells V4 a workflow loaded', async () => {
-    const comfy = await joinedApi()
+    const comfy = await joinedV4Handles()
     const heard = vi.fn()
     comfy.onWorkflowLoaded(heard)
 
@@ -247,7 +247,7 @@ describe("the app's node API host", () => {
   })
 
   it("reads a file with V4's importers", async () => {
-    const comfy = await joinedApi()
+    const comfy = await joinedV4Handles()
     onTestFinished(
       comfy.workflow.registerImporter({
         id: 'Current.reader',

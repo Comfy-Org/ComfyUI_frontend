@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { publishedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import { v4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 
 import { useActionBarButtonStore } from './actionBarButtonStore'
@@ -12,7 +12,7 @@ describe('the action bar buttons', () => {
       name: 'Legacy.Extension',
       actionBarButtons: [fromExtension]
     })
-    const added = publishedApi().ui.addActionBarButton({
+    const added = v4Handles().ui.addActionBarButton({
       id: 'MyPack.open',
       icon: 'icon-[lucide--camera]',
       label: 'Open',

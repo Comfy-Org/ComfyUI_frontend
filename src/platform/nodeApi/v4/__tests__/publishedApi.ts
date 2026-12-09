@@ -8,7 +8,8 @@ import type { Comfy } from '@/platform/nodeApi/v4/types'
 
 const NODE_API_LOADER = Symbol.for('comfyui.nodeApi')
 
-export function publishedApi(): Comfy {
+/** V4's internal handles from the store, published; not the `comfy` a pack imports. */
+export function v4Handles(): Comfy {
   const store = useComfyApiStore()
   store.publish()
   return store.comfy
@@ -26,8 +27,8 @@ export function servedApi(): Promise<ServedComfy> {
   return host.load('v4')
 }
 
-/** V4's handles once a pack has imported `/comfy/api/v4.js`, so what the host drives reaches them. */
-export async function joinedApi(): Promise<Comfy> {
+/** V4's internal handles once a pack has imported `/comfy/api/v4.js`, so what the host drives reaches them. */
+export async function joinedV4Handles(): Promise<Comfy> {
   await servedApi()
   return useComfyApiStore().comfy
 }

@@ -11,7 +11,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import type { Comfy, NodeHandle } from '@/platform/nodeApi/v4/types'
-import { publishedApi } from '@/platform/nodeApi/v4/__tests__/publishedApi'
+import { v4Handles } from '@/platform/nodeApi/v4/__tests__/publishedApi'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))
@@ -51,7 +51,7 @@ describe('edits through the real change tracker', () => {
       tracker.reset(fromAny(app.rootGraph.serialize()))
       return true
     })
-    comfy = publishedApi()
+    comfy = v4Handles()
   })
 
   function handleOf(node: LGraphNode): NodeHandle {
