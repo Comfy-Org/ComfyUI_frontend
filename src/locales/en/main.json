@@ -2623,8 +2623,7 @@
   "primitiveCombo": {
     "chooseSource": "Choose options source",
     "clearSource": "Clear source",
-    "corePack": "Comfy Core",
-    "sourceLabel": "source"
+    "corePack": "Comfy Core"
   },
   "painter": {
     "tool": "Tool",

@@ -24,10 +24,8 @@ import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { useApp } from '@/scripts/appInstance'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import {
-  addValueControlWidgets,
-  pinControlFilterLabel
-} from '@/core/graph/widgets/valueControlWidgets'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { t } from '@/i18n'
 import { ComfyWidgets, isValidWidgetType } from '@/scripts/widgets'
 import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
@@ -353,7 +351,7 @@ export class PrimitiveNode extends LGraphNode {
         )
         widget.linkedWidgets = [controls[0]]
         const filter = controls.at(1)
-        if (filter) pinControlFilterLabel(filter)
+        if (filter) filter.label = t('g.options_filter')
       }
       for (const [index, control] of this.widgets?.slice(1).entries() ?? [])
         this._restoreSavedValue(control, index + 1)

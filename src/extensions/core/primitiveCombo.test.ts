@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
-import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
@@ -57,8 +56,13 @@ function comboTarget(
 
 function primitiveCombo(graph: LGraph, source = '') {
   const node = new PrimitiveComboNode('Combo')
-  node.widgets!.find((w) => w.name === 'source')!.value = source
   graph.add(node)
+  const saved = node.serialize()
+  node.configure({
+    ...saved,
+    widgets_values: ['', source, 'fixed', ''],
+    widgets_values_named: undefined
+  })
   return node
 }
 
@@ -122,7 +126,6 @@ describe('PrimitiveCombo', () => {
     expect(value.options.values).toEqual(SCHEDULERS)
 
     target.disconnectInput(0)
-    value.options.values = []
 
     expect(value.options.values).toEqual(SCHEDULERS)
   })
@@ -149,7 +152,7 @@ describe('PrimitiveCombo', () => {
     const node = primitiveCombo(graph, 'MissingPack.choice')
     const value = node.widgets!.find((w) => w.name === 'value')!
     value.value = 'kept'
-    const picker = node.widgets!.find((w) => w.name === 'options_source')!
+    const picker = node.widgets!.find((w) => w.name === 'source')!
 
     expect(value.value).toBe('kept')
     expect(value.hidden).toBe(false)
@@ -162,7 +165,7 @@ describe('PrimitiveCombo', () => {
     seedNodeDef('Upscale', { required: { method: [['bicubic', 'lanczos']] } })
     const graph = new LGraph()
     const node = primitiveCombo(graph)
-    const picker = node.widgets!.find((w) => w.name === 'options_source')!
+    const picker = node.widgets!.find((w) => w.name === 'source')!
 
     expect(comboValues(picker)).toEqual([
       'KSampler.sampler_name',
@@ -267,7 +270,6 @@ describe('PrimitiveCombo', () => {
 
     expect(node.widgets!.filter((w) => w.hidden).map((w) => w.name)).toEqual([
       'value',
-      'source',
       'control_after_generate',
       'control_filter_list',
       'clear_source'
@@ -299,13 +301,24 @@ describe('PrimitiveCombo', () => {
     })
   })
 
-  it('labels its control filter options_filter when control labels refresh', () => {
+  it('labels its control filter options_filter', () => {
     const node = primitiveCombo(new LGraph())
-    const filter = node.widgets!.find((w) => w.name === 'control_filter_list')!
 
-    updateControlWidgetLabel(filter)
+    expect(
+      node.widgets!.find((w) => w.name === 'control_filter_list')!.label
+    ).toBe('options_filter')
+  })
 
-    expect(filter.label).toBe('options_filter')
+  it('keeps a renamed value label when it is linked', () => {
+    seedKSampler()
+    const graph = new LGraph()
+    const node = primitiveCombo(graph, 'KSampler.scheduler')
+    const value = node.widgets!.find((w) => w.name === 'value')!
+    value.label = 'My Scheduler'
+
+    node.connect(0, comboTarget(graph, 'scheduler', SCHEDULERS), 0)
+
+    expect(value.label).toBe('My Scheduler')
   })
 
   it('hides its source select while it is bound and linked', () => {
@@ -313,7 +326,7 @@ describe('PrimitiveCombo', () => {
     const graph = new LGraph()
     const node = primitiveCombo(graph, 'KSampler.scheduler')
     const target = comboTarget(graph, 'scheduler', SCHEDULERS)
-    const picker = node.widgets!.find((w) => w.name === 'options_source')!
+    const picker = node.widgets!.find((w) => w.name === 'source')!
 
     expect(picker.hidden).toBe(false)
 
@@ -326,18 +339,24 @@ describe('PrimitiveCombo', () => {
     expect(picker.hidden).toBe(false)
   })
 
-  it('keeps its source select visible while linked when the source node is not installed', () => {
-    seedKSampler()
-    const graph = new LGraph()
-    const node = primitiveCombo(graph, 'MissingPack.choice')
-    const target = comboTarget(graph, 'scheduler', SCHEDULERS)
-    const picker = node.widgets!.find((w) => w.name === 'options_source')!
+  it.for([
+    { value: 'karras', linked: true },
+    { value: 'kept', linked: false }
+  ])(
+    'links a Combo bound to a node that is not installed only when the target lists its value $value',
+    ({ value, linked }) => {
+      seedKSampler()
+      const graph = new LGraph()
+      const node = primitiveCombo(graph, 'MissingPack.choice')
+      node.widgets!.find((w) => w.name === 'value')!.value = value
+      const target = comboTarget(graph, 'scheduler', SCHEDULERS)
+      const source = node.widgets!.find((w) => w.name === 'source')!
 
-    node.connect(0, target, 0)
-
-    expect(picker.hidden).toBe(false)
-    expect(picker.value).toBe('MissingPack.choice')
-  })
+      expect(node.connect(0, target, 0) !== null).toBe(linked)
+      expect(source.hidden).toBe(false)
+      expect(source.value).toBe('MissingPack.choice')
+    }
+  )
 })
 
 describe(bindableComboInputs, () => {

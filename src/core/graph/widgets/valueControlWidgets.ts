@@ -28,15 +28,6 @@ export function updateControlWidgetLabel(widget: IBaseWidget) {
   }
 }
 
-/** Labels a primitive's combo filter widget `options_filter`, which control label refreshes keep. */
-export function pinControlFilterLabel(widget: IBaseWidget) {
-  Object.defineProperty(widget, 'label', {
-    configurable: true,
-    get: () => t('g.options_filter'),
-    set: () => {}
-  })
-}
-
 const HAS_EXECUTED = Symbol()
 
 /**

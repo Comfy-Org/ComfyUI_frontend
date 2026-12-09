@@ -7,15 +7,12 @@ import type {
   ComboInputSpec,
   ComboInputSpecV2
 } from '@comfyorg/object-info-parser'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { SubgraphOutputNode } from '@comfyorg/graph-model/entityRegistry'
+import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
-import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
-import {
-  addValueControlWidgets,
-  pinControlFilterLabel
-} from '@/core/graph/widgets/valueControlWidgets'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { t } from '@/i18n'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { SubgraphIO } from '@comfyorg/graph-model/serialisation'
@@ -27,10 +24,12 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeInputSlot,
+  INodeOutputSlot,
   ISlotType,
   LLink
 } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
+import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -42,7 +41,6 @@ import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 
 const SOURCE = 'source'
 const VALUE = 'value'
-const PICKER = 'options_source'
 const CLEAR = 'clear_source'
 
 interface ComboSource {
@@ -113,11 +111,25 @@ function firstLinkedWidget(node: LGraphNode) {
   return widget && { target, widget }
 }
 
-function sourceOptions(node: LGraphNode): unknown[] {
-  const spec = boundSpec(node)
-  if (spec) return getComboSpecComboOptions(spec)
+function isLinked(node: LGraphNode): boolean {
+  return !!node.outputs[0]?.links?.length
+}
+
+function linkedOptions(node: LGraphNode): unknown[] {
   const values = firstLinkedWidget(node)?.widget.options.values
   return Array.isArray(values) ? values : []
+}
+
+function sourceOptions(node: LGraphNode): unknown[] {
+  const spec = boundSpec(node)
+  return spec ? getComboSpecComboOptions(spec) : linkedOptions(node)
+}
+
+function requiredOptions(node: PrimitiveComboNode): unknown[] {
+  const spec = boundSpec(node)
+  return spec
+    ? getComboSpecComboOptions(spec)
+    : [...linkedOptions(node), node.valueWidget.value]
 }
 
 function sourceLabel(source?: string | null): string {
@@ -166,181 +178,163 @@ function comboValueSet(widget: IBaseWidget | undefined): Set<unknown> {
 }
 
 function acceptsTarget(
-  node: LGraphNode,
+  node: PrimitiveComboNode,
   target: unknown,
   input: INodeInputSlot | SubgraphIO
 ): boolean {
   const widgetName = 'widget' in input ? input.widget?.name : undefined
   if (!(target instanceof LGraphNode) || !widgetName) return true
-  const source = findWidget(node, SOURCE)?.value
-  if (!parseComboSource(source) && !node.outputs[0]?.links?.length) return true
+  const source = node.sourceWidget.value
+  if (!parseComboSource(source) && !isLinked(node)) return true
   if (source === linkedComboSource(target, widgetName)) return true
   const targetValues = comboValueSet(findWidget(target, widgetName))
-  return sourceOptions(node).every((option) => targetValues.has(option))
+  return requiredOptions(node).every((option) => targetValues.has(option))
 }
 
-function syncPresentation(node: LGraphNode) {
-  const source = findWidget(node, SOURCE)?.value
-  const valueWidget = findWidget(node, VALUE)
-  const parsed = parseComboSource(source)
-  const hasSource = !!parsed
-  const linked = !!node.outputs[0]?.links?.length
-  if (valueWidget) valueWidget.label = parsed?.inputName
-  for (const widget of [valueWidget, ...(valueWidget?.linkedWidgets ?? [])])
-    if (widget) widget.hidden = !hasSource && !linked
-  const picker = findWidget(node, PICKER)
-  if (picker) picker.hidden = linked && boundSpec(node) !== undefined
-  if (picker && typeof source === 'string' && picker.value !== source)
-    picker.value = source
-  const clear = findWidget(node, CLEAR)
-  if (clear) clear.hidden = !source
-  node.setDirtyCanvas(true, true)
-}
-
-function clearSource(node: LGraphNode) {
-  const sourceWidget = findWidget(node, SOURCE)
-  if (!sourceWidget) return
-  node.disconnectOutput(0)
-  sourceWidget.value = ''
-  syncPresentation(node)
-  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-}
-
-function bind(node: LGraphNode, source: string, value: unknown) {
-  const sourceWidget = findWidget(node, SOURCE)
-  const valueWidget = findWidget(node, VALUE)
-  if (!sourceWidget || !valueWidget) return
-  sourceWidget.value = source
-  if (typeof value === 'string' || typeof value === 'number') {
-    valueWidget.value = value
-    valueWidget.callback?.(value)
-  }
-  syncPresentation(node)
-}
-
-function bindToSource(node: LGraphNode, source: unknown) {
-  const parsed = parseComboSource(source)
-  const nodeDef = parsed && useNodeDefStore().getNodeDefByName(parsed.nodeClass)
-  const spec = nodeDef && comboSpec(nodeDef, parsed.inputName)
-  if (!spec || typeof source !== 'string') return
-  bind(node, source, spec[1]?.default ?? getComboSpecComboOptions(spec).at(0))
-  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-}
-
-function bindFromFirstLink(node: LGraphNode) {
-  const source = findWidget(node, SOURCE)
-  if (!source || parseComboSource(source.value)) return
-  const linked = firstLinkedWidget(node)
-  const linkedSource =
-    linked && linkedComboSource(linked.target, linked.widget.name)
-  if (linked && linkedSource) bind(node, linkedSource, linked.widget.value)
-}
-
-function onConnectionsChange(
-  this: LGraphNode,
-  type: ISlotType,
-  _slot: number,
-  connected: boolean
-) {
-  if (type === NodeSlotType.OUTPUT && connected && !useApp().configuringGraph)
-    bindFromFirstLink(this)
-  syncPresentation(this)
-}
-
-function syncPresentationOnWrite(node: LGraphNode, widget: IBaseWidget) {
-  let owner: object | null = Object.getPrototypeOf(widget)
-  let accessor = owner && Object.getOwnPropertyDescriptor(owner, 'value')
-  while (owner && !accessor) {
-    owner = Object.getPrototypeOf(owner)
-    accessor = owner && Object.getOwnPropertyDescriptor(owner, 'value')
-  }
-  const { get, set } = accessor ?? {}
-  if (!get || !set) return
-  Object.defineProperty(widget, 'value', {
-    configurable: true,
-    enumerable: true,
-    get() {
-      return get.call(this)
-    },
-    set(value) {
-      set.call(this, value)
-      syncPresentation(node)
+function valueOptions(node: LGraphNode): IWidgetOptions {
+  return {
+    get values() {
+      return sourceOptions(node)
     }
-  })
-}
-
-function onPrimitiveComboCreated(this: LGraphNode) {
-  const valueWidget = findWidget(this, VALUE)
-  const sourceWidget = findWidget(this, SOURCE)
-  if (!valueWidget || !sourceWidget) return
-
-  Object.defineProperty(valueWidget.options, 'values', {
-    configurable: true,
-    enumerable: true,
-    get: () => sourceOptions(this),
-    set: () => {}
-  })
-  sourceWidget.hidden = true
-  syncPresentationOnWrite(this, sourceWidget)
-  valueWidget.linkedWidgets = addValueControlWidgets(this, valueWidget, 'fixed')
-  const filter = valueWidget.linkedWidgets.at(1)
-  if (filter) pinControlFilterLabel(filter)
-  const picker = this.addWidget(
-    'combo',
-    PICKER,
-    String(sourceWidget.value ?? ''),
-    (source) => bindToSource(this, source),
-    {
-      values: bindableSources,
-      getOptionLabel: sourceLabel,
-      getOptionPath: sourcePath,
-      placeholder: t('primitiveCombo.chooseSource')
-    }
-  )
-  picker.label = t('primitiveCombo.sourceLabel')
-  picker.serialize = false
-  picker.options.serialize = false
-  const clear = this.addWidget('button', CLEAR, CLEAR, () => clearSource(this))
-  clear.label = t('primitiveCombo.clearSource')
-  clear.serialize = false
-  clear.options.serialize = false
-  this.refreshComboInNode = () => syncPresentation(this)
-
-  this.onConfigure = useChainCallback(this.onConfigure, function () {
-    syncPresentation(this)
-  })
-  this.onConnectionsChange = useChainCallback(
-    this.onConnectionsChange,
-    onConnectionsChange
-  )
-  const connectsByType = this.canConnectTo
-  this.canConnectTo = function (target, toSlot, fromSlot) {
-    return (
-      connectsByType.call(this, target, toSlot, fromSlot) &&
-      acceptsTarget(this, target, toSlot)
-    )
   }
-  this.onConnectOutput = function (_slot, _type, input, target) {
-    return acceptsTarget(this, target, input)
-  }
-  syncPresentation(this)
 }
 
 /** A frontend-only Combo whose options come from one node input, recorded in its `source` widget; it writes its value into linked widgets at queue time. */
 export class PrimitiveComboNode extends LGraphNode {
   static override category: string
+  readonly valueWidget: IBaseWidget
+  readonly sourceWidget: IBaseWidget
+  private readonly clearWidget: IBaseWidget
+  private sourceInputLabel?: string
+
   constructor(title: string) {
     super(title)
     this.addOutput('COMBO', 'COMBO')
-    this.addWidget('combo', VALUE, '', () => {}, { values: [] })
-    this.addWidget('text', SOURCE, '', () => {})
     this.serialize_widgets = true
     this.isVirtualNode = true
-    onPrimitiveComboCreated.call(this)
+    this.valueWidget = this.addWidget(
+      'combo',
+      VALUE,
+      '',
+      () => {},
+      valueOptions(this)
+    )
+    this.sourceWidget = this.addWidget(
+      'combo',
+      SOURCE,
+      '',
+      (source) => this.bindToSource(source),
+      {
+        values: bindableSources,
+        getOptionLabel: sourceLabel,
+        getOptionPath: sourcePath,
+        placeholder: t('primitiveCombo.chooseSource')
+      }
+    )
+    const controls = addValueControlWidgets(this, this.valueWidget, 'fixed')
+    this.valueWidget.linkedWidgets = controls
+    const filter = controls.at(1)
+    if (filter) filter.label = t('g.options_filter')
+    this.clearWidget = this.addWidget('button', CLEAR, CLEAR, () =>
+      this.clearSource()
+    )
+    this.clearWidget.label = t('primitiveCombo.clearSource')
+    this.clearWidget.serialize = false
+    this.syncPresentation()
   }
 
   override applyToGraph(extraLinks: LLink[] = []) {
     applyFirstWidgetValueToGraph(this, extraLinks)
+  }
+
+  override canConnectTo(
+    target: NodeLike,
+    toSlot: INodeInputSlot | SubgraphIO,
+    fromSlot: INodeOutputSlot | SubgraphIO
+  ) {
+    return (
+      super.canConnectTo(target, toSlot, fromSlot) &&
+      acceptsTarget(this, target, toSlot)
+    )
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  override onConnectOutput(
+    _slot: number,
+    _type: unknown,
+    input: INodeInputSlot | SubgraphIO,
+    target: number | LGraphNode | SubgraphOutputNode
+  ) {
+    return acceptsTarget(this, target, input)
+  }
+
+  override onConnectionsChange(type: ISlotType) {
+    if (type === NodeSlotType.OUTPUT && !useApp().configuringGraph)
+      this.bindFromFirstLink()
+    this.syncPresentation()
+  }
+
+  override onConfigure() {
+    this.syncPresentation()
+  }
+
+  override refreshComboInNode() {
+    this.syncPresentation()
+  }
+
+  private syncPresentation() {
+    const inputName = parseComboSource(this.sourceWidget.value)?.inputName
+    const linked = isLinked(this)
+    this.syncValueLabel(inputName)
+    for (const widget of [
+      this.valueWidget,
+      ...(this.valueWidget.linkedWidgets ?? [])
+    ])
+      widget.hidden = !inputName && !linked
+    this.sourceWidget.hidden = linked && boundSpec(this) !== undefined
+    this.clearWidget.hidden = !this.sourceWidget.value
+    this.setDirtyCanvas(true, true)
+  }
+
+  private syncValueLabel(inputName: string | undefined) {
+    const { label } = this.valueWidget
+    if (label === undefined || label === this.sourceInputLabel)
+      this.valueWidget.label = inputName
+    this.sourceInputLabel = inputName
+  }
+
+  private bind(source: string, value: unknown) {
+    this.sourceWidget.value = source
+    if (typeof value === 'string' || typeof value === 'number') {
+      this.valueWidget.value = value
+      this.valueWidget.callback?.(value)
+    }
+    this.syncPresentation()
+  }
+
+  private bindToSource(source: unknown) {
+    const parsed = parseComboSource(source)
+    const nodeDef =
+      parsed && useNodeDefStore().getNodeDefByName(parsed.nodeClass)
+    const spec = nodeDef && comboSpec(nodeDef, parsed.inputName)
+    if (!spec || typeof source !== 'string') return
+    this.bind(source, spec[1]?.default ?? getComboSpecComboOptions(spec).at(0))
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  }
+
+  private bindFromFirstLink() {
+    if (parseComboSource(this.sourceWidget.value)) return
+    const linked = firstLinkedWidget(this)
+    const linkedSource =
+      linked && linkedComboSource(linked.target, linked.widget.name)
+    if (linked && linkedSource) this.bind(linkedSource, linked.widget.value)
+  }
+
+  private clearSource() {
+    this.disconnectOutput(0)
+    this.sourceWidget.value = ''
+    this.syncPresentation()
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 }
 
