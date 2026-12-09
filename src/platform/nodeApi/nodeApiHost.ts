@@ -15,8 +15,7 @@ import type { CanvasSource } from './shared/canvasSource'
 import type {
   ImportedWorkflow,
   ServedPack,
-  VersionHost,
-  VersionNotices
+  VersionHost
 } from './shared/versionHost'
 import { VERSION_LIST } from './versionList'
 import type { VersionName } from './versionList'
@@ -104,12 +103,6 @@ export function createNodeApiHost(join: () => Promise<JoinedRuntime>) {
     return loading
   }
 
-  const toJoined =
-    <K extends keyof VersionNotices>(call: K) =>
-    (...args: Parameters<VersionNotices[K]>) => {
-      if (joined) Reflect.apply(joined[call], joined, args)
-    }
-
   const calls = {
     provideCanvas(source: CanvasSource) {
       canvas = source
@@ -132,14 +125,28 @@ export function createNodeApiHost(join: () => Promise<JoinedRuntime>) {
       packs = { served }
       joined?.providePacks(served)
     },
-    endDocument: toJoined('endDocument'),
-    loadEnded: toJoined('loadEnded'),
-    beginDocument: toJoined('beginDocument'),
-    startHistoryRestore: toJoined('startHistoryRestore'),
-    beforeHistoryRestore: toJoined('beforeHistoryRestore'),
-    afterHistoryRestore: toJoined('afterHistoryRestore'),
+    endDocument(graph) {
+      joined?.endDocument(graph)
+    },
+    loadEnded() {
+      joined?.loadEnded()
+    },
+    beginDocument() {
+      joined?.beginDocument()
+    },
+    startHistoryRestore(graph) {
+      joined?.startHistoryRestore(graph)
+    },
+    beforeHistoryRestore(graph, state) {
+      joined?.beforeHistoryRestore(graph, state)
+    },
+    afterHistoryRestore() {
+      joined?.afterHistoryRestore()
+    },
     workflowLoaded: () => joined?.workflowLoaded() ?? false,
-    deliverPreview: toJoined('deliverPreview'),
+    deliverPreview(rootGraph, executionId, blob) {
+      joined?.deliverPreview(rootGraph, executionId, blob)
+    },
     async importWorkflowFile(
       file: File
     ): Promise<ImportedWorkflow | undefined> {
