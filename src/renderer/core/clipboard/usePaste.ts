@@ -147,7 +147,9 @@ async function pasteText(
   }
 
   if (isWorkflow(workflow)) {
-    await useApp().loadGraphData(workflow)
+    await useApp().loadGraphData(workflow, true, true, null, {
+      initiator: 'user'
+    })
   } else {
     if (
       (target instanceof HTMLTextAreaElement && target.type === 'textarea') ||
@@ -185,9 +187,10 @@ export const usePaste = () => {
       return
     }
     const data = cloneDataTransfer(e.clipboardData)
-    const selectedNode = canvas.current_node?.is_selected
-      ? canvas.current_node
-      : undefined
+    const selectedNode =
+      canvas.selectedItems.size === 1 && canvas.current_node?.is_selected
+        ? canvas.current_node
+        : undefined
     const mediaPaste = pasteMediaFile(canvas, data.items, selectedNode)
     if (mediaPaste) {
       await mediaPaste

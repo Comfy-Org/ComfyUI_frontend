@@ -2,20 +2,40 @@ import { describe, expect, it } from 'vitest'
 
 import { DEPLOY_VIDEO_SOURCES } from '@/platform/workflow/deploy/constants'
 import { CUSTOM_DEPLOYMENT_BRIEF } from '@/platform/workspace/customDeploymentBrief'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import {
   openCreateCustomDeploymentDialog,
-  openDeployCustomNodesDialog
+  openDeployCustomNodesDialog,
+  openWorkflowNeedsDeploymentDialog
 } from './openCustomDeploymentDialog'
+
+const WORKFLOW_DIALOG_KEY = 'global-workflow-needs-deployment'
+
+function workflowDialog() {
+  return useDialogStore().dialogStack.find(
+    (entry) => entry.key === WORKFLOW_DIALOG_KEY
+  )
+}
+
+async function returnFocusAfterClosing(
+  entry?: Parameters<typeof openWorkflowNeedsDeploymentDialog>[0]
+) {
+  expect(await openWorkflowNeedsDeploymentDialog(entry)).toBe(true)
+  const returnFocusTo = workflowDialog()?.dialogComponentProps.returnFocusTo
+  useDialogStore().closeDialog({ key: WORKFLOW_DIALOG_KEY })
+  return returnFocusTo
+}
 
 describe('custom deployment dialogs', () => {
   it.for([
     {
       open: openCreateCustomDeploymentDialog,
       key: 'global-create-custom-deployment',
-      title: 'Create a custom deployment',
+      title: 'Create a Custom Build',
       firstPoint: "Use custom nodes and models that aren't on Comfy Cloud",
       platformLabel: 'Create on Platform'
     },
@@ -60,5 +80,49 @@ describe('custom deployment dialogs', () => {
       frameRequest: NEW_DEPLOYMENT_FROM_NODES,
       frameEntry: 'overview_dialog'
     })
+  })
+
+  describe('focus when the workflow deployment dialog closes', () => {
+    it('goes to the issues toast offer when the dialog opened on its own', async () => {
+      const toastButton = document.createElement('button')
+      issuesToastBuildOfferButton.value = toastButton
+
+      const returnFocusTo = await returnFocusAfterClosing()
+
+      expect(returnFocusTo?.()).toBe(toastButton)
+    })
+
+    it('stays with the Platform frame once it is shown', async () => {
+      issuesToastBuildOfferButton.value = document.createElement('button')
+      const returnFocusTo = await returnFocusAfterClosing()
+
+      const frames = usePlatformFrameStore()
+      frames.session = { id: 1 } as typeof frames.session
+
+      expect(returnFocusTo?.()).toBeNull()
+    })
+
+    it('goes back to a text field the user was typing in when it opened', async () => {
+      issuesToastBuildOfferButton.value = document.createElement('button')
+      const prompt = document.createElement('textarea')
+      document.body.append(prompt)
+      prompt.focus()
+
+      const returnFocusTo = await returnFocusAfterClosing()
+
+      expect(returnFocusTo?.()).toBeNull()
+      prompt.remove()
+    })
+
+    it.for(['issues_toast', 'errors_panel'] as const)(
+      'goes back to its opener when opened from %s',
+      async (entry) => {
+        issuesToastBuildOfferButton.value = document.createElement('button')
+
+        const returnFocusTo = await returnFocusAfterClosing(entry)
+
+        expect(returnFocusTo).toBeUndefined()
+      }
+    )
   })
 })

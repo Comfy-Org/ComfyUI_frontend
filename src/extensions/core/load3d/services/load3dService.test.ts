@@ -698,7 +698,7 @@ describe('load3dService', () => {
       expect(state.modelManager.currentModel).toBe(clone)
     })
 
-    it('gives sibling clones independent geometry, material arrays, and texture slots', async () => {
+    it('gives sibling clones their own material arrays while sharing geometry and textures', async () => {
       const geometry = new THREE.BoxGeometry()
       const map = new THREE.Texture()
       const normalMap = new THREE.Texture()
@@ -733,19 +733,18 @@ describe('load3dService', () => {
       assert.instanceOf(firstNormal, THREE.MeshStandardMaterial)
       assert.instanceOf(secondMapped, THREE.MeshStandardMaterial)
       assert.instanceOf(secondNormal, THREE.MeshStandardMaterial)
-      expect(firstMesh.geometry).not.toBe(geometry)
-      expect(secondMesh.geometry).not.toBe(geometry)
-      expect(secondMesh.geometry).not.toBe(firstMesh.geometry)
+      expect(firstMesh.geometry).toBe(geometry)
+      expect(secondMesh.geometry).toBe(geometry)
       expect(firstMapped).not.toBe(materials[0])
       expect(secondMapped).not.toBe(firstMapped)
-      expect(firstMapped.map).not.toBe(map)
-      expect(secondMapped.map).not.toBe(firstMapped.map)
-      expect(firstNormal.normalMap).not.toBe(normalMap)
-      expect(secondNormal.normalMap).not.toBe(firstNormal.normalMap)
+      expect(firstMapped.map).toBe(map)
+      expect(secondMapped.map).toBe(map)
+      expect(firstNormal.normalMap).toBe(normalMap)
+      expect(secondNormal.normalMap).toBe(normalMap)
       expect(secondMaterials).not.toContain(firstMapped)
     })
 
-    it('gives copied line primitives independent geometry and material ownership', async () => {
+    it('gives copied line primitives their own material and shares their geometry', async () => {
       const geometry = new THREE.BufferGeometry()
       const material = new THREE.LineBasicMaterial()
       const sourceModel = new THREE.Group()
@@ -761,7 +760,7 @@ describe('load3dService', () => {
       if (!(line instanceof THREE.LineSegments)) {
         throw new Error('Expected the copied child to be line segments')
       }
-      expect(line.geometry).not.toBe(geometry)
+      expect(line.geometry).toBe(geometry)
       expect(line.material).not.toBe(material)
     })
 

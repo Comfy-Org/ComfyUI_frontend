@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -73,9 +75,19 @@ const mockModel = fromPartial<ComfyModelDef>({
 vi.mock(import('@/composables/useFeatureFlags'))
 type DeploymentModelsFrame = ReturnType<typeof useDeploymentModelsFrame>
 const modelsFrame = vi.hoisted(() => ({
-  deploymentId: undefined as DeploymentModelsFrame['bootDeploymentId']['value'],
-  addModels: vi.fn<DeploymentModelsFrame['addModels']>(() => true)
+  deploymentId: undefined as DeploymentModelsFrame['bootDeploymentId']['value']
 }))
+const showDeploymentUploadDialog = vi.hoisted(() => vi.fn())
+vi.mock(import('@/platform/assets/composables/useModelUpload'), async () => {
+  const { computed } = await import('vue')
+  return {
+    useModelUpload: () => ({
+      isUploadButtonEnabled: computed(() => true),
+      showUploadDialog: vi.fn(),
+      showDeploymentUploadDialog
+    })
+  }
+})
 vi.mock(
   import('@/platform/workspace/platformFrame/useDeploymentModelsFrame'),
   async () => {
@@ -83,7 +95,7 @@ vi.mock(
     return {
       useDeploymentModelsFrame: () => ({
         bootDeploymentId: computed(() => modelsFrame.deploymentId),
-        addModels: modelsFrame.addModels
+        addModels: vi.fn(() => true)
       })
     }
   }
@@ -138,8 +150,22 @@ vi.mock<unknown>(import('./modelLibrary/ElectronDownloadItems.vue'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: {
+    en: {
+      sideToolbar: {
+        modelLibraryTab: { noMatch: 'No models match “{query}”' }
+      },
+      modelSearch: {
+        askAgent: { findAndDownload: 'Ask agent to find and download it' }
+      }
+    }
+  }
 })
+
+const askAgentPort = {
+  canAskAgent: ref(false),
+  askAgentAboutIssues: vi.fn(async () => {})
+}
 
 describe('ModelLibrarySidebarTab', () => {
   beforeEach(() => {
@@ -154,10 +180,62 @@ describe('ModelLibrarySidebarTab', () => {
     return render(ModelLibrarySidebarTab, {
       global: {
         plugins: [i18n],
-        stubs: { teleport: true }
+        stubs: { teleport: true },
+        provide: { [AskAgentPortKey]: askAgentPort }
       }
     })
   }
+
+  describe('asking the agent', () => {
+    async function searchFor(query: string) {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderComponent()
+      await nextTick()
+      await user.type(screen.getByRole('combobox'), query)
+      await vi.advanceTimersByTimeAsync(300)
+      return user
+    }
+    const askRow = () =>
+      screen.queryByRole('button', {
+        name: 'Ask agent to find and download it'
+      })
+
+    it('says nothing matched and offers the agent', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = await searchFor('juggernaut')
+
+      expect(
+        screen.getByText('No models match “juggernaut”')
+      ).toBeInTheDocument()
+      await user.click(askRow()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'model_search',
+          label: 'juggernaut'
+        })
+      )
+    })
+
+    it('offers the agent after matching models', async () => {
+      askAgentPort.canAskAgent.value = true
+      await searchFor('model')
+
+      expect(screen.queryByText(/No models match/)).not.toBeInTheDocument()
+      expect(askRow()).toBeInTheDocument()
+    })
+
+    it('says nothing matched without the agent when it is off', async () => {
+      askAgentPort.canAskAgent.value = false
+      await searchFor('juggernaut')
+
+      expect(
+        screen.getByText('No models match “juggernaut”')
+      ).toBeInTheDocument()
+      expect(askRow()).not.toBeInTheDocument()
+    })
+  })
 
   it('renders search input', () => {
     renderComponent()
@@ -172,7 +250,7 @@ describe('ModelLibrarySidebarTab', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('opens Models alone from the plus on a custom deployment', async () => {
+  it('opens the upload dialog onto the deployment from the plus', async () => {
     modelsFrame.deploymentId = 'dep-1'
     renderComponent()
 
@@ -182,7 +260,7 @@ describe('ModelLibrarySidebarTab', () => {
       })
     )
 
-    expect(modelsFrame.addModels).toHaveBeenCalledOnce()
+    expect(showDeploymentUploadDialog).toHaveBeenCalledOnce()
   })
 
   it.for([
@@ -214,7 +292,7 @@ describe('ModelLibrarySidebarTab', () => {
     beforeEach(() => {
       library.clear()
       vi.spyOn(assetService, 'getWorkspaceLibraryModels').mockImplementation(
-        async (folder) => library.get(folder) ?? []
+        async (folder) => ({ names: library.get(folder) ?? [], blocked: [] })
       )
       modelsFrame.deploymentId = 'dep-1'
       vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = true

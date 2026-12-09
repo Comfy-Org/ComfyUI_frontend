@@ -16,14 +16,37 @@ import {
   zNodeId
 } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkspaceStore } from '@e2e/types/globals'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
+import type { APIRequestContext, Locator } from '@playwright/test'
+import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { ConfirmDialog } from '@e2e/fixtures/components/ConfirmDialog'
+import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
+import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly vueNodes: VueNodeHelpers
+  readonly menu: ComfyMenu
+  readonly workflowUploadInput: Locator
+  readonly url: string
+  readonly apiUrl: string
+  readonly toast: ToastHelper
+  readonly request: APIRequestContext
+  readonly id: string
+  readonly contextMenu: ContextMenu
+  readonly confirmDialog: ConfirmDialog
+  readonly command: CommandHelper
+  waitForAppReady(): Promise<void>
+}
 
 type FolderStructure = {
   [key: string]: FolderStructure | string
 }
 
-type WorkflowOverrides = {
+export type WorkflowOverrides = {
   nodes?: Record<string, Partial<ComfyNode>>
   workflow?: Record<string, unknown>
   fileName?: string
@@ -62,7 +85,7 @@ function workflowWithOverrides(
 }
 
 export class WorkflowHelper {
-  constructor(private readonly comfyPage: ComfyPage) {}
+  constructor(private readonly comfyPage: ComfyPageHost) {}
 
   convertLeafToContent(structure: FolderStructure): FolderStructure {
     const result: FolderStructure = {}
@@ -216,6 +239,67 @@ export class WorkflowHelper {
     }
   }
 
+  async getPersistedWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    const workflowPath = `/api/userdata/${encodeURIComponent(`workflows/${workflowName}.json`)}`
+    const response = await this.comfyPage.request.get(
+      `${this.comfyPage.apiUrl}${workflowPath}`,
+      { headers: { 'Comfy-User': this.comfyPage.id } }
+    )
+    expect(response.ok()).toBe(true)
+    return zComfyWorkflow.parse(await response.json())
+  }
+
+  async saveWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    return this.captureWorkflowSave(workflowName, () =>
+      this.comfyPage.menu.topbar.saveWorkflow(workflowName)
+    )
+  }
+
+  async saveActiveWorkflow(workflowName: string): Promise<ComfyWorkflowJSON> {
+    return this.captureWorkflowSave(workflowName, () =>
+      this.comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Save'])
+    )
+  }
+
+  private async captureWorkflowSave(
+    workflowName: string,
+    save: () => Promise<void>
+  ): Promise<ComfyWorkflowJSON> {
+    const workflowPath = `/api/userdata/${encodeURIComponent(`workflows/${workflowName}.json`)}`
+    const saveResponse = this.comfyPage.page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === workflowPath &&
+        response.request().method() === 'POST'
+    )
+    await save()
+    const response = await saveResponse
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['comfy-user']).toBe(this.comfyPage.id)
+    return zComfyWorkflow.parse(response.request().postDataJSON())
+  }
+
+  async reloadAndOpenPersistedWorkflow(workflowName: string): Promise<void> {
+    await this.reloadAndWaitForApp()
+    const { topbar, workflowsTab } = this.comfyPage.menu
+    if (await topbar.getWorkflowTab(workflowName).isVisible()) {
+      await topbar.closeWorkflowTab(workflowName)
+      await expect(topbar.getWorkflowTab(workflowName)).toHaveCount(0)
+    }
+    await workflowsTab.open()
+    await workflowsTab.getPersistedItem(workflowName).click()
+    await this.waitForWorkflowIdle()
+    await workflowsTab.close()
+  }
+
+  cleanupPersistedWorkflow(workflowName: string): AsyncDisposable {
+    const { request, id, apiUrl } = this.comfyPage
+    const userData = new UserDataHelper(request, id, apiUrl)
+    return {
+      [Symbol.asyncDispose]: () =>
+        userData.delete(`workflows/${workflowName}.json`)
+    }
+  }
+
   async deleteWorkflow(
     workflowName: string,
     whenMissing: 'ignoreMissing' | 'throwIfMissing' = 'ignoreMissing'
@@ -246,6 +330,14 @@ export class WorkflowHelper {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
         .activeWorkflow
       return workflow?.changeTracker.undoQueue.length
+    })
+  }
+
+  async getChangeCount(): Promise<number | undefined> {
+    return this.comfyPage.page.evaluate(() => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      return workflow?.changeTracker.changeCount
     })
   }
 
@@ -337,7 +429,10 @@ export class WorkflowHelper {
   }
 
   async switchToTab(tabName: string): Promise<void> {
-    await this.comfyPage.menu.topbar.getWorkflowTab(tabName).click()
+    const { topbar } = this.comfyPage.menu
+    const tab = topbar.getWorkflowTab(tabName)
+    await tab.click()
+    await expect(tab.and(topbar.getActiveTab())).toBeVisible()
     await this.waitForWorkflowIdle()
   }
 

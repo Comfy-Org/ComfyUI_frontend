@@ -1,15 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import {
-  completeWorkflowLogoutTransition,
-  prepareWorkflowLogoutTransition
-} from '@/platform/workflow/persistence/base/storageIO'
+import { prepareWorkflowLogoutTransition } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import { useSkillDraftStore } from './skillDraftStore'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 
 const PORTRAIT = {
@@ -164,11 +161,11 @@ describe('skillDraftStore', () => {
   it('writes no draft while a sign-out is clearing storage', () => {
     const skills = useSkillPacksStore()
     const drafts = useSkillDraftStore()
-    prepareWorkflowLogoutTransition()
+    const logoutFence = prepareWorkflowLogoutTransition()
     try {
       drafts.setDraft(skills.scope, { kind: 'new' }, PORTRAIT)
     } finally {
-      completeWorkflowLogoutTransition()
+      logoutFence.release()
     }
 
     expect(

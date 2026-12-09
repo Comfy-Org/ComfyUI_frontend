@@ -767,77 +767,13 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
     try {
       cleanup(opId)
 
-      const telemetry = useTelemetry()
-      const now = Date.now()
-      const operationDurationMs = now - operation.operationStartedAt
-      trackLegacyBillingEvent({
-        operation: 'operation',
-        stage: 'succeeded',
-        outcome: 'success',
-        billing_op_id: opId,
-        operation_type: operation.type,
-        tier: operation.tier,
-        cycle: operation.cycle,
-        checkout_type: operation.checkoutType,
-        payment_intent_source: operation.paymentIntentSource,
-        duration_ms: operationDurationMs
-      })
-
-      if (
-        operation.type === 'subscription' &&
-        operation.businessAttemptStartedAt !== undefined
-      ) {
-        const durationMs = now - operation.businessAttemptStartedAt
-        trackLegacyBillingEvent({
-          operation: 'subscription_checkout',
-          stage: 'succeeded',
-          outcome: 'success',
-          tier: operation.tier,
-          cycle: operation.cycle,
-          checkout_type: operation.checkoutType,
-          payment_intent_source: operation.paymentIntentSource,
-          billing_op_id: opId,
-          duration_ms: durationMs
-        })
-        // Also fires the legacy event for providers (Mixpanel, GTM) that don't
-        // implement trackBillingEvent. Gated to actual new/upgraded
-        // subscriptions — a downgrade-to-personal is churn, not a conversion,
-        // and this event drives a GA4 "subscription succeeded" conversion goal.
-        if (!operation.downgradeToPersonal) {
-          telemetry?.trackMonthlySubscriptionSucceeded({
-            tier: operation.tier,
-            cycle: operation.cycle,
-            checkout_type: operation.checkoutType,
-            payment_intent_source: operation.paymentIntentSource,
-            billing_op_id: opId
-          })
-        }
-      } else if (
-        operation.type === 'topup' &&
-        operation.businessAttemptStartedAt !== undefined
-      ) {
-        trackLegacyBillingEvent({
-          operation: 'topup',
-          stage: 'succeeded',
-          outcome: 'success',
-          billing_op_id: opId,
-          payment_intent_source: operation.paymentIntentSource,
-          duration_ms: now - operation.businessAttemptStartedAt
-        })
-      }
-      // Mirrors handleFailure's structure: not gated on businessAttemptStartedAt,
-      // since a downgrade always has its own startedAt for duration_ms below.
-      if (operation.downgradeToPersonal) {
-        trackLegacyBillingEvent({
-          operation: 'downgrade_to_personal',
-          stage: 'succeeded',
-          outcome: 'success',
-          member_removal_count:
-            operation.downgradeToPersonal.memberRemovalCount,
-          member_removal_failures:
-            operation.downgradeToPersonal.memberRemovalFailures,
-          target_tier: operation.downgradeToPersonal.targetTier,
-          duration_ms: now - operation.downgradeToPersonal.startedAt
+      try {
+        trackSuccessTelemetry(opId, operation)
+      } catch (error) {
+        reportError(error, {
+          surface: 'billing',
+          errorType: 'failure_tracking_billing_operation_success_telemetry',
+          context: { billing_op_id: opId }
         })
       }
 
@@ -865,8 +801,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         return
       }
 
-      // A subscription checkout shows its own success step in the pricing dialog,
-      // so leave it open. Top-ups have no such step: close and surface settings.
       if (operation.type === 'topup') {
         useDialogStore().closeDialog({ key: 'top-up-credits' })
         useSettingsDialog().show(isCloud ? 'workspace' : 'credits')
@@ -887,6 +821,75 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
       throw error
     } finally {
       resolveTerminal(opId)
+    }
+  }
+
+  function trackSuccessTelemetry(opId: string, operation: BillingOperation) {
+    const telemetry = useTelemetry()
+    const now = Date.now()
+    const operationDurationMs = now - operation.operationStartedAt
+    trackLegacyBillingEvent({
+      operation: 'operation',
+      stage: 'succeeded',
+      outcome: 'success',
+      billing_op_id: opId,
+      operation_type: operation.type,
+      tier: operation.tier,
+      cycle: operation.cycle,
+      checkout_type: operation.checkoutType,
+      payment_intent_source: operation.paymentIntentSource,
+      duration_ms: operationDurationMs
+    })
+
+    if (
+      operation.type === 'subscription' &&
+      operation.businessAttemptStartedAt !== undefined
+    ) {
+      const durationMs = now - operation.businessAttemptStartedAt
+      trackLegacyBillingEvent({
+        operation: 'subscription_checkout',
+        stage: 'succeeded',
+        outcome: 'success',
+        tier: operation.tier,
+        cycle: operation.cycle,
+        checkout_type: operation.checkoutType,
+        payment_intent_source: operation.paymentIntentSource,
+        billing_op_id: opId,
+        duration_ms: durationMs
+      })
+      if (!operation.downgradeToPersonal) {
+        telemetry?.trackMonthlySubscriptionSucceeded({
+          tier: operation.tier,
+          cycle: operation.cycle,
+          checkout_type: operation.checkoutType,
+          payment_intent_source: operation.paymentIntentSource,
+          billing_op_id: opId
+        })
+      }
+    } else if (
+      operation.type === 'topup' &&
+      operation.businessAttemptStartedAt !== undefined
+    ) {
+      trackLegacyBillingEvent({
+        operation: 'topup',
+        stage: 'succeeded',
+        outcome: 'success',
+        billing_op_id: opId,
+        payment_intent_source: operation.paymentIntentSource,
+        duration_ms: now - operation.businessAttemptStartedAt
+      })
+    }
+    if (operation.downgradeToPersonal) {
+      trackLegacyBillingEvent({
+        operation: 'downgrade_to_personal',
+        stage: 'succeeded',
+        outcome: 'success',
+        member_removal_count: operation.downgradeToPersonal.memberRemovalCount,
+        member_removal_failures:
+          operation.downgradeToPersonal.memberRemovalFailures,
+        target_tier: operation.downgradeToPersonal.targetTier,
+        duration_ms: now - operation.downgradeToPersonal.startedAt
+      })
     }
   }
 

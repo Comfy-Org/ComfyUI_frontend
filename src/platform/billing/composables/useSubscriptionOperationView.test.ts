@@ -12,7 +12,7 @@ import { billingOperation } from '@/platform/billing/composables/billingOperatio
 import { useSubscriptionOperationView } from '@/platform/billing/composables/useSubscriptionRail'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { stubAccountIdentityPort } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 

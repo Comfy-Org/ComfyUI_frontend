@@ -15,7 +15,7 @@ export type CreditsFlyoutPlan = PlanCreditsState & {
 export type CreditsFlyoutState =
   | { kind: 'loading' }
   | { kind: 'unavailable' }
-  | { kind: 'noPlan'; topUpCents: number }
+  | { kind: 'noPlan'; topUpCents: number; pendingChargesCents?: number }
   | CreditsFlyoutPlan
 
 /** Maps the served balance and plan state onto the credits flyout breakdown. */
@@ -27,8 +27,13 @@ export function deriveCreditsFlyout(
   if (card.kind === 'unavailable') return card
   if (card.kind === 'noPlan') {
     const overdrawn = card.availableCents < 0
-    const prepaid = facts.balance?.prepaidBalanceMicros ?? 0
-    return { kind: 'noPlan', topUpCents: overdrawn ? 0 : prepaid }
+    return {
+      kind: 'noPlan',
+      topUpCents: overdrawn ? 0 : (facts.balance?.prepaidBalanceMicros ?? 0),
+      pendingChargesCents: overdrawn
+        ? undefined
+        : facts.balance?.pendingChargesCents
+    }
   }
   return {
     ...card,

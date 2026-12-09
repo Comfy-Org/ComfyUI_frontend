@@ -3,7 +3,7 @@ import { connect } from 'extendable-media-recorder-wav-encoder'
 
 import { uploadTempFile } from '@/services/uploadTempFile'
 
-export interface AudioRecordingError {
+interface AudioRecordingError {
   type: 'permission' | 'not_supported' | 'encoder' | 'recording' | 'unknown'
   message: string
   originalError?: unknown

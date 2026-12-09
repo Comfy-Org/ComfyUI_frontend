@@ -333,7 +333,7 @@ export class VueNodeHelpers {
     const { input } = this.getInputNumberControls(widget)
     await input.fill(value)
     await input.blur()
-    await expect(input).toHaveValue(value)
+    await expect(input).toHaveAttribute('aria-valuenow', String(Number(value)))
   }
 
   /**

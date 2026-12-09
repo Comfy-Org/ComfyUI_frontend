@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import Card from '@comfyorg/design-system/card/Card'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { formatCreditsRangeValue } from '@comfyorg/shared-frontend-utils/nodePricing'
 
@@ -44,25 +45,49 @@ const isEstimable = computed(
 )
 const estimateState = useRunCostEstimate(isEstimable)
 
-const costLine = computed(() => {
+const shownEstimate = computed(() => {
   const state = estimateState.value
-  if (state.status === 'idle') return null
-  if (state.status === 'unavailable')
-    return t('agent.runApproval.estimateUnavailable')
-  const read = state.estimate
-  if (read.pricedCount > 0)
-    return t('agent.runApproval.estimateAtLeast', {
-      credits: formatCreditsRangeValue(read.minUsd, read.maxUsd)
-    })
-  if (read.perUnit.length + read.unpriced.length > 0)
-    return t('agent.runApproval.estimateUnavailable')
-  return null
+  if (state.status !== 'available' || state.estimate.pricedCount === 0)
+    return null
+  return state.estimate
 })
+
+const costLine = computed(() => {
+  const estimate = shownEstimate.value
+  if (!estimate) return null
+  return t('agent.runApproval.estimateAtLeast', {
+    credits: formatCreditsRangeValue(estimate.minUsd, estimate.maxUsd)
+  })
+})
+
+let reportedEstimate = false
+watch(
+  shownEstimate,
+  (estimate) => {
+    if (!estimate || reportedEstimate) return
+    reportedEstimate = true
+    useTelemetry()?.trackAgentRunCostEstimateShown({
+      ask_id: part.askId,
+      workflow_id: part.workflowId ?? null,
+      min_credits: estimate.minCredits,
+      max_credits: estimate.maxCredits,
+      priced_count: estimate.pricedCount,
+      per_unit_count: estimate.perUnit.length,
+      unpriced_count: estimate.unpriced.length,
+      coverage: estimate.coverage,
+      is_lower_bound: estimate.isLowerBound,
+      approximate: estimate.approximate
+    })
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
   <Card
     surface="secondary"
+    data-testid="run-approval-card"
+    :data-cost-estimate="estimateState.status"
     class="flex w-full flex-col gap-2 overflow-hidden p-4 shadow-md"
   >
     <div class="flex min-w-0 flex-col gap-0.5 text-sm/5">
