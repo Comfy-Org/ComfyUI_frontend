@@ -39,6 +39,7 @@ const sizeLabel = computed(() =>
 const menuItems = computed<MenuItem[]>(() => [
   {
     label: t('g.edit'),
+    class: 'cursor-pointer',
     icon: 'icon-[lucide--square-pen]',
     command: () => emit('edit')
   },
@@ -46,6 +47,7 @@ const menuItems = computed<MenuItem[]>(() => [
     ? [
         {
           label: t('agent.discardDraftChanges'),
+          class: 'cursor-pointer',
           icon: 'icon-[lucide--undo-2]',
           command: () => emit('discardDraft')
         }
@@ -54,6 +56,7 @@ const menuItems = computed<MenuItem[]>(() => [
   { separator: true },
   {
     label: t('g.delete'),
+    class: 'cursor-pointer',
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
     command: () => emit('delete')

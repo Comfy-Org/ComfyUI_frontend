@@ -36,6 +36,7 @@ const labelId = useId()
     >
       <TooltipTrigger as-child>
         <MenuItem
+          class="cursor-pointer"
           :aria-label="skill.name"
           :aria-description="skill.description"
           @select="emit('pick', skill)"

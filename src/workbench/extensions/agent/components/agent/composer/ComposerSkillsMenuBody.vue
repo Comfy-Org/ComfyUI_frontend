@@ -57,6 +57,7 @@ const showComfyGroup = computed(
       <MenuItem
         v-for="skill in skills"
         :key="skill.name"
+        class="cursor-pointer"
         :aria-label="skill.name"
         :aria-description="skill.description"
         @select="emit('pick', skill)"
