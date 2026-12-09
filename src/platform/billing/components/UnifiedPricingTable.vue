@@ -361,23 +361,73 @@
         />
         <span>
           {{ signupPaymentTitle }}
-          {{ t('subscription.signupPaymentRecovery.body') }}
+          {{
+            t(
+              isCanceling
+                ? 'subscription.signupPaymentRecovery.waitingForCancellation'
+                : signupRetryUrl
+                  ? 'subscription.signupPaymentRecovery.paymentDeclined'
+                  : recoveryPaymentPage.kind === 'hostedPage' ||
+                      recoveryPaymentPage.kind === 'clientSecretOnly'
+                    ? 'subscription.signupPaymentRecovery.body'
+                    : 'subscription.signupPaymentRecovery.unavailable'
+            )
+          }}
         </span>
         <a
-          :href="CONTACT_SUPPORT_URL"
+          :href="signupSupportUrl"
           target="_blank"
           rel="noopener noreferrer"
           class="font-inter font-bold text-background no-underline hover:opacity-80"
         >
           {{ t('subscription.signupPaymentRecovery.contactSupport') }}
         </a>
+        <a
+          v-if="
+            signupRetryUrl || recoveryPaymentPage.kind === 'clientSecretOnly'
+          "
+          :href="
+            signupRetryUrl ??
+            (recoveryPaymentPage.kind === 'clientSecretOnly'
+              ? recoveryPaymentPage.checkoutUrl
+              : undefined)
+          "
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-inter font-bold text-background no-underline hover:opacity-80"
+          @click="refreshOnVerificationReturn"
+        >
+          {{
+            t(
+              signupRetryUrl
+                ? 'subscription.signupPaymentRecovery.tryAnotherPaymentMethod'
+                : 'subscription.signupPaymentRecovery.completeVerification'
+            )
+          }}
+        </a>
         <button
+          v-else-if="recoveryPaymentPage.kind === 'hostedPage'"
           type="button"
           class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
           :disabled="isOpeningPayment"
           @click="finishPayment"
         >
           {{ t('subscription.signupPaymentRecovery.finishPayment') }}
+        </button>
+        <button
+          v-if="canCancel || isCanceling"
+          type="button"
+          :disabled="isCanceling"
+          class="font-inter font-bold text-background hover:opacity-80"
+          @click="cancelPayment"
+        >
+          {{
+            t(
+              isCanceling
+                ? 'subscription.signupPaymentRecovery.cancelingPayment'
+                : 'subscription.signupPaymentRecovery.cancelPayment'
+            )
+          }}
         </button>
       </div>
       <div
@@ -599,10 +649,6 @@ const authStore = useAuthStore()
 const questionsUrl = computed(() =>
   buildSupportUrl('question', { email: authStore.userEmail })
 )
-const CONTACT_SUPPORT_URL = productLink(
-  'https://comfy.org/contact/',
-  'pricing_table'
-)
 const PRICING_URL = productLink(
   'https://comfy.org/cloud/pricing/',
   'pricing_table'
@@ -731,6 +777,13 @@ const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
 const {
   subscriptionPaymentRecovery,
   recoveryPlanTier,
+  recoveryPaymentPage,
+  supportUrl: signupSupportUrl,
+  retryUrl: signupRetryUrl,
+  canCancel,
+  isCanceling,
+  cancelPayment,
+  refreshOnVerificationReturn,
   isOpeningPayment,
   finishPayment
 } = useSubscriptionPaymentRecovery()

@@ -45,6 +45,7 @@ import {
   challengeToReopen,
   isCancelAsked,
   isCanceling,
+  cancelingOperationId,
   isParked,
   needsConsent,
   railAcceptsPay,
@@ -299,11 +300,28 @@ export function useFullPageCheckout() {
 
   async function reconcileOnce(): Promise<void> {
     const mine = ++generation
+    const cancelId = cancelingOperationId(page.value)
+    const named =
+      cancelId === undefined
+        ? namedSignup.recoverOptions(entry.value)
+        : { operation: { id: cancelId, kind: 'subscription' as const } }
     const recovered = await lifecycle.recover({
       includeSettled: true,
-      ...namedSignup.recoverOptions(entry.value)
+      ...(named.operation && cancelId === undefined
+        ? { preferWorkspacePending: true }
+        : {}),
+      ...named
     })
     if (mine !== generation) return
+    if (
+      named.operation &&
+      recovered.status === 'ok' &&
+      recovered.value === undefined
+    ) {
+      if (cancelId === undefined)
+        dispatch({ type: 'recheckFailed', code: named.operation.id })
+      return
+    }
     dispatch(reconciledEvent(recovered, 'subscription'))
   }
 
@@ -884,12 +902,17 @@ export function useFullPageCheckout() {
     !disposed && answer.status === 'cancel_requested' && asked < CANCEL_ASKS
 
   async function askToCancel(operationId: string) {
-    const answer = await askUntilSettled(operationId, () =>
-      isCanceling(page.value)
-    )
+    const answer = await askOnce(operationId)
     if (disposed) return
-    if (answer.status === 'canceled' || isCanceling(page.value))
-      settleCancel(operationId, answer)
+    if (answer.status !== 'cancel_requested') {
+      if (answer.status === 'canceled' || isCanceling(page.value))
+        settleCancel(operationId, answer)
+      return
+    }
+    while (!disposed && isCanceling(page.value)) {
+      await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
+      if (!disposed && isCanceling(page.value)) await reconcile()
+    }
   }
 
   /**

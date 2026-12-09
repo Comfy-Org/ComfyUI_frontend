@@ -67,6 +67,7 @@ export type InlineOutcome =
   | {
       readonly kind: 'declined'
       readonly reason?: PaymentReasonKey
+      readonly replacePaymentMethod?: true
       readonly operationId?: string
     }
   | { readonly kind: 'processing_error'; readonly operationId?: string }
@@ -540,6 +541,15 @@ function cancelOf(page: CheckoutPage): PaymentCancel | undefined {
 export const isCanceling = (page: CheckoutPage) =>
   cancelOf(page) === 'canceling'
 
+/** The exact operation whose cancel the customer requested. */
+export function cancelingOperationId(page: CheckoutPage): string | undefined {
+  if (!isCanceling(page)) return undefined
+  if (page.kind === 'waiting') return page.operation.id
+  return page.kind === 'capture' && page.attempt.kind === 'sent'
+    ? page.attempt.operation?.id
+    : undefined
+}
+
 /** The customer asked to cancel the payment, whatever the server answered. */
 export const isCancelAsked = (page: CheckoutPage) =>
   cancelOf(page) !== undefined
@@ -834,8 +844,13 @@ function reduceAttempt(page: CheckoutPage, event: AttemptEvent): CheckoutPage {
 export function isParked(operation: BillingOperationState): boolean {
   return (
     operation.phase === 'pending' &&
+    operation.actionUrl === undefined &&
+    operation.cancelable !== true &&
     (operation.serverPhase === 'awaiting_payment_method' ||
-      operation.authenticationState === 'failed_retryable')
+      operation.authenticationState === 'failed_retryable') &&
+    (operation.kind !== 'subscription' ||
+      operation.declineReason === undefined ||
+      operation.challenge?.status === 'failed')
   )
 }
 
@@ -853,6 +868,7 @@ function isInFlight(
 function nothingPending(page: CheckoutPage): CheckoutPage {
   switch (page.kind) {
     case 'waiting':
+      return isCanceling(page) ? page : RESOLVING
     case 'unconfirmed':
       return RESOLVING
     case 'capture':
@@ -913,7 +929,10 @@ export function awaitingServer(page: CheckoutPage): boolean {
 
 /** The server parked the operation for a human and cannot say whether money moved. */
 const outcomeUnknown = (operation: BillingOperationState) =>
-  operation.phase === 'reconciliation_needed'
+  operation.phase === 'reconciliation_needed' ||
+  (operation.phase === 'failed' &&
+    operation.kind === 'subscription' &&
+    operation.recoveryAction === 'contact_support')
 
 type Watching = Extract<CheckoutPage, { kind: 'waiting' | 'unconfirmed' }>
 
@@ -962,8 +981,19 @@ function followed(
   outcome: OperationOutcome | undefined,
   bound: boolean
 ): CheckoutPage {
-  if (isCanceledHere(page, operation) || heldForCancel(page, outcome))
-    return page
+  if (isCanceledHere(page, operation)) return page
+  const cancelId = cancelingOperationId(page)
+  if (
+    cancelId !== undefined &&
+    operation.phase === 'failed' &&
+    operation.id === cancelId
+  ) {
+    if (outcomeUnknown(operation)) return unconfirmed(operation)
+    if (outcome?.kind === 'declined' && outcome.replacePaymentMethod)
+      return { kind: 'resolving', outcome }
+    return canceled(page, cancelId)
+  }
+  if (heldForCancel(page, outcome)) return page
   if (page.kind === 'terminal') return withSettled(page, operation)
   if (page.kind === 'resolving') return arrivedOn(page, operation, outcome)
   if (page.kind === 'capture')
@@ -1005,9 +1035,9 @@ function arrivedOn(
     return operation.awaitedHere
       ? { kind: 'terminal', operation, attribution: 'returned' }
       : { ...page, settled: operation }
-  if (outcome !== undefined) return { kind: 'resolving', outcome }
   if (isInFlight(operation)) return { kind: 'waiting', operation }
   if (outcomeUnknown(operation)) return unconfirmed(operation)
+  if (outcome !== undefined) return { kind: 'resolving', outcome }
   return page
 }
 
@@ -1031,7 +1061,7 @@ function watched(
       attribution: operation.awaitedHere ? 'returned' : attributionOf(page)
     }
   if (outcomeUnknown(operation)) return unconfirmed(operation, page)
-  if (outcome !== undefined)
+  if (outcome !== undefined && !isInFlight(operation))
     return ownsVerdict(page, operation)
       ? { kind: 'resolving', outcome }
       : RESOLVING
@@ -1133,10 +1163,9 @@ function waitingInCapture(
   outcome: OperationOutcome | undefined
 ): CheckoutPage {
   if (showsVerdict(page, operation, outcome)) return page
-  if (outcome !== undefined && operation.awaitedHere)
+  if (outcome !== undefined && operation.awaitedHere && !isInFlight(operation))
     return { kind: 'resolving', outcome }
-  if (!isInFlight(operation) || outcome !== undefined)
-    return nothingPending(page)
+  if (!isInFlight(operation)) return nothingPending(page)
   return {
     kind: 'waiting',
     operation,
@@ -1183,7 +1212,7 @@ function followedOwn(
   outcome: OperationOutcome | undefined
 ): CheckoutPage {
   if (operation.phase !== 'pending') return page
-  return outcome === undefined
+  return outcome === undefined || isInFlight(operation)
     ? { ...page, attempt: { ...attempt, operation } }
     : { ...page, attempt: IDLE, outcome }
 }
@@ -1208,7 +1237,7 @@ function isChallengePending(operation: PendingBillingOperation): boolean {
  */
 export type SubmitPhase =
   | { readonly kind: 'capture' }
-  | { readonly kind: 'unknown' }
+  | { readonly kind: 'unknown'; readonly operationId?: string }
   | { readonly kind: 'processing' }
   | {
       readonly kind: 'challenge'
@@ -1258,13 +1287,22 @@ function phaseOver(
   cancel: PaymentCancel | undefined
 ): SubmitPhase {
   if (cancel === 'PAYMENT_IN_FLIGHT') return { kind: 'processing' }
-  if (isChallengePending(operation))
+  if (
+    isChallengePending(operation) ||
+    operation.actionUrl !== undefined ||
+    operation.cancelable === true ||
+    cancel === 'canceling'
+  )
     return {
       kind: 'challenge',
       operation,
       ...cancelOfferOf(operation, cancel)
     }
-  return isProcessing(operation) ? { kind: 'processing' } : { kind: 'unknown' }
+  if (isProcessing(operation)) return { kind: 'processing' }
+  return operation.kind === 'subscription' &&
+    operation.declineReason !== undefined
+    ? { kind: 'unknown', operationId: operation.id }
+    : { kind: 'unknown' }
 }
 
 const CANCEL_OFFER: Readonly<
@@ -1278,12 +1316,14 @@ function cancelOfferOf(
   operation: PendingBillingOperation,
   cancel: Exclude<PaymentCancel, 'PAYMENT_IN_FLIGHT'> | undefined
 ): { readonly cancel?: CancelOffer } {
+  if (cancel === 'canceling') return { cancel: 'canceling' }
   if (
     operation.kind !== 'subscription' ||
     operation.challenge?.status === 'in_progress'
   )
     return {}
-  return { cancel: cancel === undefined ? 'offered' : CANCEL_OFFER[cancel] }
+  if (cancel !== undefined) return { cancel: CANCEL_OFFER[cancel] }
+  return operation.cancelable === true ? { cancel: 'offered' } : {}
 }
 
 /** Past the bank's challenge on the server's word, so it can no longer be called back. */
@@ -1330,6 +1370,7 @@ export function abandonedChallengeOf(
 ): string | undefined {
   return operation?.phase === 'pending' &&
     operation.kind === 'subscription' &&
+    operation.cancelable === true &&
     operation.challenge?.status === 'failed'
     ? operation.id
     : undefined

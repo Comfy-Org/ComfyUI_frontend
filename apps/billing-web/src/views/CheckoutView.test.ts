@@ -825,6 +825,8 @@ describe('CheckoutView', () => {
 
     await vi.waitFor(() =>
       expect(fake.recover).toHaveBeenCalledWith({
+        includeSettled: true,
+        preferWorkspacePending: true,
         operation: { id: 'op_signup', kind: 'subscription' }
       })
     )

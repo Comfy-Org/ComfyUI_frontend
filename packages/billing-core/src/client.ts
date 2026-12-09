@@ -575,6 +575,18 @@ export function createBillingApi({
         handleAxiosError(err, 'getBillingEvents')
       }
     },
+    async cancelBillingOp(opId: string): Promise<void> {
+      const auth = await requestAuth()
+      try {
+        await client.post(
+          resolveUrl(`/billing/ops/${encodeURIComponent(opId)}/cancel`),
+          undefined,
+          { ...auth, timeout: 30_000 }
+        )
+      } catch (err) {
+        handleAxiosError(err, 'cancelBillingOp')
+      }
+    },
     async getBillingOpStatus(opId: string): Promise<BillingOpStatusResponse> {
       const auth = await requestAuth()
       try {

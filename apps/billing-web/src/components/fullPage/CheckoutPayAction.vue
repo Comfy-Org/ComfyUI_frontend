@@ -10,7 +10,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { InlineOutcome, SubmitPhase } from '@/checkout/checkoutPage'
 import { isChallengeReopenable } from '@/checkout/checkoutPage'
 import { unbrokenDate } from '@/checkout/longDate'
-import { supportLinkFor } from '@/checkout/payVerdict'
+import { supportLinkFor, supportLinkWithCode } from '@/checkout/payVerdict'
 import { termsCopy } from '@/checkout/termsCopy'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
 import CancelPaymentControl from '@/components/fullPage/CancelPaymentControl.vue'
@@ -90,7 +90,9 @@ const supportLink = computed(() =>
   ('operationId' in outcome ||
     (outcome.kind === 'processing_error' && 'code' in outcome))
     ? supportLinkFor(outcome)
-    : undefined
+    : phase?.kind === 'unknown' && phase.operationId
+      ? supportLinkWithCode(phase.operationId)
+      : undefined
 )
 
 /** Pay without the tick submits nothing and hands the click back to the consent. */
@@ -184,7 +186,14 @@ const PRIMARY_BUTTON =
         :class="PRIMARY_BUTTON"
         @click="emit('continueVerification')"
       >
-        {{ t('checkout.fullPage.phase.completeVerification') }}
+        {{
+          t(
+            challenge?.actionUrl &&
+              challenge.authenticationState !== 'requires_action'
+              ? 'checkout.fullPage.phase.finishPayment'
+              : 'checkout.fullPage.phase.completeVerification'
+          )
+        }}
       </button>
       <button
         v-else

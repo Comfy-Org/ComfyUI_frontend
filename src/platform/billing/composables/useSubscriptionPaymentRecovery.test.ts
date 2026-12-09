@@ -306,6 +306,75 @@ describe('useSubscriptionPaymentRecovery', () => {
     )
   })
 
+  it('discards a mismatched operation even when it says it can be canceled', async () => {
+    serveRecovery(true)
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...PENDING_SIGNUP_OPERATION,
+      id: 'different-operation',
+      cancelable: true
+    })
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+    expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+    expect(recovery.canCancel.value).toBe(false)
+    expect(recovery.supportUrl.value).toContain(SIGNUP_OP)
+  })
+
+  it('polls the same cancellation through a missing read and keeps payment locked', async () => {
+    serveRecovery(true)
+    const operation = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
+    vi.mocked(billingApi.getBillingOpStatus)
+      .mockResolvedValueOnce(operation)
+      .mockRejectedValueOnce(new Error('temporarily unavailable'))
+      .mockResolvedValueOnce({ ...operation, cancelable: false })
+      .mockResolvedValueOnce({ ...operation, status: 'failed' })
+    vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+    expect(recovery.canCancel.value).toBe(true)
+
+    vi.useFakeTimers()
+    try {
+      const result = recovery.cancelPayment()
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(recovery.isCanceling.value).toBe(true)
+      expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+      expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
+        SIGNUP_OP
+      )
+
+      await vi.advanceTimersByTimeAsync(1500)
+      await result
+      expect(recovery.isCanceling.value).toBe(false)
+      expect(recovery.canCancel.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('offers checkout for an exact failed operation only with explicit replacement recovery', async () => {
+    serveRecovery(true)
+    serveBillingWebDestination()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-signup' })
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...SECRET_ONLY_SIGNUP_OPERATION,
+      status: 'failed',
+      retryable: true,
+      recovery_action: 'replace_payment_method'
+    })
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+    expect(recovery.retryUrl.value).toContain(SIGNUP_OP)
+    expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+    expect(recovery.canCancel.value).toBe(false)
+  })
+
   it('re-reads plans, status and capabilities when the customer returns from the billing-web verification', async () => {
     const context = serveRecovery(true)
 

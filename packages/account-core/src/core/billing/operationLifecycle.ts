@@ -183,7 +183,9 @@ export interface BillingRecoverOptions {
    * `retainSettledPointer` keeps one.
    */
   readonly includeSettled?: boolean
-  /** Recover this operation instead of whatever the status reports pending. */
+  /** Keep the workspace's current lock ahead of a named historical attempt. */
+  readonly preferWorkspacePending?: boolean
+  /** Recover this operation instead of whatever the status reports pending by default. */
   readonly operation?: {
     readonly id: string
     readonly kind: BillingOperationKind
@@ -1058,6 +1060,7 @@ export function createBillingOperationLifecycle(
 
   async function recover({
     includeSettled = false,
+    preferWorkspacePending = false,
     operation
   }: BillingRecoverOptions = {}): Promise<
     BillingResult<BillingOperationState | undefined>
@@ -1079,7 +1082,9 @@ export function createBillingOperationLifecycle(
 
     return recoverServed(
       status.value.status,
-      named,
+      preferWorkspacePending && pendingFromStatus(status.value.status)
+        ? undefined
+        : named,
       pointer,
       context,
       includeSettled

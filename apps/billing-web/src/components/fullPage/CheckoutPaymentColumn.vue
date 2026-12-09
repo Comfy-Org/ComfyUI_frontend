@@ -216,6 +216,21 @@ const copy = computed<StripePaymentCopy>(() => ({
       </form>
       <div v-else class="flex flex-col gap-3">
         <h3 :class="SECTION_LABEL">{{ t('checkout.paymentMethod') }}</h3>
+        <button
+          v-if="
+            purchase === 'subscribe' &&
+            payContext.outcome?.kind === 'declined' &&
+            payContext.outcome.replacePaymentMethod &&
+            tabbed?.tab === 'saved' &&
+            tabbed.element !== 'failed'
+          "
+          type="button"
+          class="self-start text-sm font-semibold underline"
+          :disabled="tabsLocked"
+          @click="emit('selectTab', 'new')"
+        >
+          {{ t('checkout.fullPage.outcome.tryAnotherPaymentMethod') }}
+        </button>
         <PaymentTabsRail
           v-if="tabbed"
           :rail="tabbed"

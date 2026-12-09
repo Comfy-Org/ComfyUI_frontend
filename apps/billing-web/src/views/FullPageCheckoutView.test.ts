@@ -928,6 +928,46 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
     expect(request).not.toHaveProperty('confirmation_token')
   })
 
+  it('switches from a declined saved payment to a new card and completes signup', async () => {
+    const fake = await renderQuoted({
+      paymentMethods: { status: 'ok', value: [VISA] },
+      subscribe: {
+        status: 'ok',
+        value: {
+          phase: 'failed',
+          operation: {
+            ...failedOperation('card_declined', 'op_radar_decline'),
+            retryable: true,
+            recoveryAction: 'replace_payment_method'
+          }
+        }
+      }
+    })
+
+    await userEvent.click(payButton())
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Try another payment method'
+      })
+    )
+    expect(tab('Add new payment')).toHaveAttribute('aria-selected', 'true')
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+
+    fake.subscribe.mockResolvedValueOnce({
+      status: 'ok',
+      value: { phase: 'succeeded' }
+    })
+    reportPhase({ phase: 'payment_element_ready', element: 'payment' })
+    form.emit('confirm', 'ctoken_new')
+    expect(
+      await screen.findByRole('heading', { name: "You're all set" })
+    ).toBeInTheDocument()
+    expect(fake.subscribe).toHaveBeenCalledTimes(2)
+    expect(fake.subscribe.mock.calls[1][0]).toMatchObject({
+      confirmation_token: 'ctoken_new'
+    })
+  })
+
   it('180-6640: shows a lone saved card as a static row of its brand and last four, and charges it', async () => {
     const fake = await renderQuoted({
       paymentMethods: { status: 'ok', value: [VISA] }
@@ -2409,6 +2449,7 @@ const challengedOperation = (
   status: 'required' | 'in_progress'
 ): PendingBillingOperation => ({
   ...pendingOperation(id),
+  cancelable: true,
   authenticationState: 'requires_action',
   challenge: { clientSecret: 'cs', status }
 })
@@ -2453,6 +2494,21 @@ describe('FullPageCheckoutView payment authentication', () => {
     }
   )
 
+  it('keeps an unfinished signup locked when the exact operation has no cancel claim', async () => {
+    const fake = await payHeld()
+    fake.publishOperation({
+      ...challengedOperation('op_no_cancel_claim', 'required'),
+      cancelable: undefined
+    })
+
+    await waitFor(() => expect(form.locked()).toBe(true))
+    expect(
+      screen.queryByRole('button', { name: 'Cancel payment' })
+    ).not.toBeInTheDocument()
+    expect(fake.subscribe).toHaveBeenCalledOnce()
+    expect(fake.cancelOperation).not.toHaveBeenCalled()
+  })
+
   it('cancels its own challenge once however often Cancel payment is clicked, then frees the form as typed', async () => {
     let answer: (result: CancelOperationResult) => void = () => {}
     const fake = await payReady()
@@ -2478,7 +2534,7 @@ describe('FullPageCheckoutView payment authentication', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('stops asking after a cancel the server never settles, and offers Cancel payment again', async () => {
+  it('keeps checkout locked while the exact cancellation is still settling', async () => {
     const fake = await payReady({
       cancelOperation: { status: 'cancel_requested' }
     })
@@ -2494,11 +2550,9 @@ describe('FullPageCheckoutView payment authentication', () => {
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 30)
     vi.useRealTimers()
 
-    expect(fake.cancelOperation).toHaveBeenCalledTimes(10)
-    expect(
-      await screen.findByRole('button', { name: 'Cancel payment' })
-    ).toBeEnabled()
-    expect(footnote()).toHaveTextContent(PHASE_A)
+    expect(fake.cancelOperation).toHaveBeenCalledExactlyOnceWith('op_3ds')
+    expect(screen.getByRole('button', { name: 'Canceling…' })).toBeDisabled()
+    expect(form.locked()).toBe(true)
   })
 
   it('offers Cancel payment again when the cancel request throws', async () => {

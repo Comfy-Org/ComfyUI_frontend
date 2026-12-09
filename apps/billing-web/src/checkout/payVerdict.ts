@@ -150,6 +150,12 @@ export function operationOutcomeOf(
   return {
     kind: 'declined',
     operationId,
+    ...(operation.kind === 'subscription' &&
+    operation.phase === 'failed' &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+      ? { replacePaymentMethod: true as const }
+      : {}),
     ...(projection.reasonKey === undefined
       ? {}
       : { reason: projection.reasonKey })

@@ -257,6 +257,7 @@ describe('operationOutcomeOf', () => {
       outcome: {
         kind: 'declined',
         reason: 'card_declined',
+        replacePaymentMethod: true,
         operationId: 'op_x'
       }
     },

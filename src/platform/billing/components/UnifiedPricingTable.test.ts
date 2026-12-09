@@ -98,7 +98,12 @@ vi.mock(
         () => mockSignupPaymentRecovery.value
       ),
       recoveryPlanTier: computed(() => mockRecoveryPlanTier.value),
-      recoveryPaymentPage: computed(() => ({ kind: 'loading' })),
+      recoveryPaymentPage: computed(() => ({ kind: 'hostedPage' })),
+      supportUrl: ref('mailto:support@comfy.org?body=Operation%3A%20op-signup'),
+      retryUrl: ref(undefined),
+      canCancel: ref(false),
+      isCanceling: ref(false),
+      cancelPayment: vi.fn(),
       isOpeningPayment: ref(false),
       finishPayment: mockFinishPayment,
       refreshOnVerificationReturn: vi.fn()
@@ -1349,7 +1354,7 @@ describe('UnifiedPricingTable unpaid signup invoice notice', () => {
       screen.getByRole('link', { name: 'Contact support' })
     ).toHaveAttribute(
       'href',
-      'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=pricing_table'
+      'mailto:support@comfy.org?body=Operation%3A%20op-signup'
     )
   })
 

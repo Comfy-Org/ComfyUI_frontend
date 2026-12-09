@@ -3652,6 +3652,12 @@
       "body": "Finish paying to start your plan.",
       "contactSupport": "Contact support",
       "finishPayment": "Finish payment",
+      "completeVerification": "Complete verification",
+      "cancelPayment": "Cancel payment",
+      "cancelingPayment": "Canceling payment…",
+      "waitingForCancellation": "Wait for this payment to finish canceling before trying again.",
+      "paymentDeclined": "Choose a different method to start your plan.",
+      "tryAnotherPaymentMethod": "Try another payment method",
       "unavailable": "We couldn't open the payment page. Try again, or contact support."
     },
     "everythingInPlus": "Everything in {plan}, plus:",

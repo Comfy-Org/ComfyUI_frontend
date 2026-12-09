@@ -1493,6 +1493,7 @@ describe('waitingOn', () => {
 
 const challengedOperation = (id = 'op_3ds'): PendingBillingOperation => ({
   ...pendingOperation(id),
+  cancelable: true,
   authenticationState: 'requires_action'
 })
 const openChallenge = (id = 'op_3ds'): PendingBillingOperation => ({
@@ -2092,7 +2093,7 @@ describe('reduceCheckoutPage through Cancel payment', () => {
         expected: { kind: 'resolving', canceled: 'op_3ds' }
       },
       {
-        name: 'a page that arrived on the challenge holds its verdict while the cancel is unanswered',
+        name: 'an exact terminal unpaid operation releases a page waiting for cancellation',
         events: [
           reconciled(challengedOperation()),
           cancel,
@@ -2101,11 +2102,7 @@ describe('reduceCheckoutPage through Cancel payment', () => {
             notCompleted
           )
         ],
-        expected: {
-          kind: 'waiting',
-          operation: challengedOperation(),
-          cancel: 'canceling'
-        }
+        expected: { kind: 'resolving', canceled: 'op_3ds' }
       },
       {
         name: 'a fresh form after a cancel opens with no card for the canceled operation',

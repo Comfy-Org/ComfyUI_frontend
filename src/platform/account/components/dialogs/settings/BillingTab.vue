@@ -23,6 +23,9 @@
     >
       <template #action="{ action: shown, href, label, variant }">
         <Button
+          v-if="
+            !signupPayment.retryUrl.value && !signupPayment.isCanceling.value
+          "
           v-bind="planNotStartedButton(shown, href)"
           :variant
           size="md"
@@ -32,6 +35,43 @@
         >
           {{ label }}
           <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
+        </Button>
+      </template>
+      <template #additional-actions>
+        <Button
+          v-if="signupPayment.retryUrl.value"
+          as="a"
+          :href="signupPayment.retryUrl.value"
+          target="_blank"
+          rel="noopener"
+          @click="signupPayment.refreshOnVerificationReturn"
+        >
+          {{ t('subscription.signupPaymentRecovery.tryAnotherPaymentMethod') }}
+        </Button>
+        <Button
+          v-if="
+            signupPayment.canCancel.value || signupPayment.isCanceling.value
+          "
+          :disabled="signupPayment.isCanceling.value"
+          @click="signupPayment.cancelPayment"
+        >
+          {{
+            t(
+              signupPayment.isCanceling.value
+                ? 'subscription.signupPaymentRecovery.cancelingPayment'
+                : 'subscription.signupPaymentRecovery.cancelPayment'
+            )
+          }}
+        </Button>
+        <Button
+          v-else-if="
+            signupPayment.recoveryPaymentPage.value.kind === 'unavailable' &&
+            !signupPayment.retryUrl.value
+          "
+          as="a"
+          :href="signupPayment.supportUrl.value"
+        >
+          {{ t('subscription.signupPaymentRecovery.contactSupport') }}
         </Button>
       </template>
     </BillingBanner>
@@ -301,7 +341,7 @@ const {
 } = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
 const planCreditNote = useTopUpPlanCreditCopy()
 const creditsCardCopy = useCreditsCardCopy()
