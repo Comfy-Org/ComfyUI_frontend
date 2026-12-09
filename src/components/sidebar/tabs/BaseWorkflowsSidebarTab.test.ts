@@ -557,5 +557,40 @@ describe('BaseWorkflowsSidebarTab', () => {
       setSelectedProjectId('proj-other')
       expect(openOptions.isCurrent()).toBe(false)
     })
+
+    it('allows opening a retained project-A workflow from search results while in project B and cancels only on a later switch', async () => {
+      setSelectedProjectId('proj-brand')
+      const workflow = createMockWorkflow(
+        'workflows/retained-search.json',
+        'inst-retained-search'
+      )
+      setProjectWorkflowMeta('inst-retained-search', {
+        id: 'wf-studio-search',
+        projectId: 'proj-studio',
+        latestVersion: 1
+      })
+      Object.assign(useWorkflowStore(), {
+        workflows: [workflow],
+        openWorkflows: [workflow]
+      })
+      vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
+
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'retained-search')
+      await nextTick()
+
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow
+      )
+      assert.exists(leafNode)
+      await leafNode.handleClick?.(new MouseEvent('click'))
+
+      const openOptions = vi.mocked(useWorkflowService().openWorkflow).mock
+        .calls[0]?.[1]
+      assert.exists(openOptions?.isCurrent)
+      expect(openOptions.isCurrent()).toBe(true)
+      setSelectedProjectId('proj-other')
+      expect(openOptions.isCurrent()).toBe(false)
+    })
   })
 })

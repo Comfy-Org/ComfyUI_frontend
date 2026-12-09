@@ -946,4 +946,39 @@ describe('project workflows panel integration', () => {
     store.activeWorkflow = loaded
     expect(checkpointWorkflowRecovery()).toBe(false)
   })
+
+  it('preserves a temporary workflow created and edited while default-project userdata sync is pending', async () => {
+    await enableProjectsAndSelect()
+    const store = useWorkflowStore()
+
+    const pendingUserData =
+      deferred<Array<{ path: string; modified: number; size: number }>>()
+    vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
+      fromPartial(pendingUserData.promise)
+    )
+
+    const syncPromise = store.syncWorkflows()
+
+    const temp = store.createNewTemporary('Unsaved Workflow.json', defaultGraph)
+    const loadedTemp = await temp.load()
+    loadedTemp.isModified = true
+    store.openWorkflowsInBackground({ right: [temp.path] })
+    store.activeWorkflow = loadedTemp
+
+    pendingUserData.resolve([
+      { path: 'saved-default.json', modified: 1000, size: 42 }
+    ])
+    await syncPromise
+
+    expect(store.getWorkflowByPath(temp.path)?.instanceId).toBe(temp.instanceId)
+    expect(store.openWorkflows.map((w) => w.instanceId)).toContain(
+      temp.instanceId
+    )
+    expect(store.modifiedWorkflows.map((w) => w.instanceId)).toContain(
+      temp.instanceId
+    )
+    expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
+      'workflows/saved-default.json'
+    ])
+  })
 })

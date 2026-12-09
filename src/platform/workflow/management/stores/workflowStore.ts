@@ -786,14 +786,19 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   const pruneStaleEntriesBeforeUserDataCommit = (
-    reconciled: Record<string, ComfyWorkflow>
+    reconciled: Record<string, ComfyWorkflow>,
+    snapshotPaths: Set<string>
   ) => {
     for (const [path, workflow] of Object.entries(workflowLookup.value)) {
-      if (!getProjectWorkflowMeta(workflow.instanceId)) {
-        if (!Object.hasOwn(reconciled, path)) delete workflowLookup.value[path]
+      if (workflow.isTemporary || isActive(workflow) || workflow.isModified) {
         continue
       }
-      if (isActive(workflow) || workflow.isModified) continue
+      if (!getProjectWorkflowMeta(workflow.instanceId)) {
+        if (snapshotPaths.has(path) && !Object.hasOwn(reconciled, path)) {
+          delete workflowLookup.value[path]
+        }
+        continue
+      }
       openWorkflowPaths.value = openWorkflowPaths.value.filter(
         (openPath) => openPath !== path
       )
@@ -804,12 +809,14 @@ export const useWorkflowStore = defineStore('workflow', () => {
   }
 
   const commitReconciledUserDataLookup = (
-    reconciled: Record<string, ComfyWorkflow>
+    reconciled: Record<string, ComfyWorkflow>,
+    snapshotPaths: Set<string>
   ) => {
-    pruneStaleEntriesBeforeUserDataCommit(reconciled)
+    pruneStaleEntriesBeforeUserDataCommit(reconciled, snapshotPaths)
     for (const [path, workflow] of Object.entries(reconciled)) {
       if (Object.hasOwn(workflowLookup.value, path)) {
         const occupant = workflowLookup.value[path]
+        if (occupant.isTemporary) continue
         if (
           toRaw(occupant) !== toRaw(workflow) &&
           getProjectWorkflowMeta(occupant.instanceId)
@@ -833,6 +840,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
           )
         )
       : workflowLookup.value
+    const snapshotPaths = new Set(Object.keys(targetLookup))
 
     await syncEntities(
       dir ? 'workflows/' + dir : 'workflows',
@@ -889,7 +897,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       generation === syncGeneration &&
       activeProjectId() === undefined
     ) {
-      commitReconciledUserDataLookup(targetLookup)
+      commitReconciledUserDataLookup(targetLookup, snapshotPaths)
     }
   }
 

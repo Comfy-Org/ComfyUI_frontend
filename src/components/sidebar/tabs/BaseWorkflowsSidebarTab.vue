@@ -384,8 +384,13 @@ const openSidebarWorkflow = async (
     await workflowService.openWorkflow(workflow, { initiator: 'user' })
     return
   }
-  const expectedProjectId =
-    type === WorkflowTreeType.Open ? currentProjectId() : projectMeta.projectId
+  const isAlreadyOpen =
+    type === WorkflowTreeType.Open ||
+    workflowStore.isOpen(workflow) ||
+    workflowStore.openWorkflows.some((open) => open.path === workflow.path)
+  const expectedProjectId = isAlreadyOpen
+    ? currentProjectId()
+    : projectMeta.projectId
   try {
     await workflowService.openWorkflow(workflow, {
       initiator: 'user',
