@@ -768,11 +768,11 @@ describe('Floating Links / Reroutes', () => {
     expect(graph.reroutes.values().next().value!.floating).not.toBeUndefined()
   })
 
-  for (const { firstEndpointName, removeOriginFirst } of [
-    { firstEndpointName: 'target', removeOriginFirst: false },
-    { firstEndpointName: 'origin', removeOriginFirst: true }
-  ]) {
-    test(`removes a rerouted floating chain after the ${firstEndpointName} endpoint is removed first`, ({
+  for (const { removedFirst, removedLast } of [
+    { removedFirst: 'target_id', removedLast: 'origin_id' },
+    { removedFirst: 'origin_id', removedLast: 'target_id' }
+  ] as const) {
+    test(`removes a rerouted floating chain after ${removedFirst} is removed first`, ({
       expect,
       linkedNodesGraph
     }) => {
@@ -781,36 +781,29 @@ describe('Floating Links / Reroutes', () => {
       assert(connectedLink)
       const reroute = graph.createReroute([0, 0], connectedLink)
       assert(reroute)
-      const originId = connectedLink.origin_id
-      const targetId = connectedLink.target_id
-      const firstEndpoint = graph.getNodeById(
-        removeOriginFirst ? originId : targetId
-      )
+      const remainingId = connectedLink[removedLast]
+      const firstEndpoint = graph.getNodeById(connectedLink[removedFirst])
       assert(firstEndpoint)
+      const expectedFloating = {
+        [removedFirst]: UNASSIGNED_NODE_ID,
+        [removedLast]: remainingId,
+        parentId: reroute.id
+      }
 
       graph.remove(firstEndpoint)
 
       const [floatingLink] = graph.floatingLinks.values()
-      expect(floatingLink).toMatchObject({
-        origin_id: removeOriginFirst ? UNASSIGNED_NODE_ID : originId,
-        target_id: removeOriginFirst ? targetId : UNASSIGNED_NODE_ID,
-        parentId: reroute.id
-      })
+      expect(floatingLink).toMatchObject(expectedFloating)
       expect(graph.reroutes.get(reroute.id)?.floatingLinkIds).toEqual(
         new Set([floatingLink.id])
       )
 
-      const serialised = graph.asSerialisable()
-      const restored = new LGraph(serialised)
-      const remainingEndpoint = restored.getNodeById(
-        removeOriginFirst ? targetId : originId
-      )
+      const restored = new LGraph(graph.asSerialisable())
+      const remainingEndpoint = restored.getNodeById(remainingId)
       assert(remainingEndpoint)
-      expect(restored.floatingLinks.get(floatingLink.id)).toMatchObject({
-        origin_id: removeOriginFirst ? UNASSIGNED_NODE_ID : originId,
-        target_id: removeOriginFirst ? targetId : UNASSIGNED_NODE_ID,
-        parentId: reroute.id
-      })
+      expect(restored.floatingLinks.get(floatingLink.id)).toMatchObject(
+        expectedFloating
+      )
 
       restored.remove(remainingEndpoint)
 
