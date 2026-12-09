@@ -22,6 +22,11 @@ import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/work
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
+  clearUnrecoveredDraftPaths,
+  isUnrecoveredDraftPath,
+  markUnrecoveredDraftPaths
+} from '@/platform/workspace/projects/projectSwitchState'
+import {
   clearProjectWorkflowMeta,
   projectWorkflowDraftKey
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
@@ -1094,5 +1099,122 @@ describe('project workflows panel integration', () => {
       expect.any(Object)
     )
     expect(draftStore.getDraft('workflows/fail-replace.json')).not.toBeNull()
+  })
+
+  it('preserves an unrecovered draft while writing in-flight edits to the new project key on first save of a marked holding tab', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const scope = draftStore.getScope()
+
+    const holding = store.createNewTemporary(
+      'Unsaved Workflow.json',
+      defaultGraph
+    )
+    const loaded = await holding.load()
+    const originalDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalDraft: true }
+    }
+    draftStore.saveDraft(
+      holding.path,
+      JSON.stringify(originalDraft),
+      { name: holding.key, isTemporary: true },
+      { minUpdatedAt: Date.now() + 10_000 }
+    )
+    markUnrecoveredDraftPaths(scope, [holding.path])
+
+    try {
+      const pendingCreate = deferred<WorkflowResponse>()
+      vi.mocked(projectWorkflowsApi.create).mockReturnValueOnce(
+        pendingCreate.promise
+      )
+
+      const savePromise = store.saveWorkflow(holding)
+      loaded.changeTracker.activeState = {
+        ...structuredClone(defaultGraph),
+        extra: { editedDuringSave: true }
+      }
+      pendingCreate.resolve(
+        row('wf-holding-saved', 'Unsaved Workflow', { latest_version: 1 })
+      )
+      await savePromise
+
+      const newDraftKey = projectWorkflowDraftKey(holding)
+      expect(newDraftKey).toBe('projects/proj-studio/wf-holding-saved')
+      expect(
+        JSON.parse(draftStore.getDraft(holding.path)?.data ?? '{}')
+      ).toEqual(originalDraft)
+      expect(
+        JSON.parse(draftStore.getDraft(newDraftKey)?.data ?? '{}').extra
+      ).toEqual({ editedDuringSave: true })
+      expect(isUnrecoveredDraftPath(scope, holding.path)).toBe(true)
+      expect(isUnrecoveredDraftPath(scope, newDraftKey)).toBe(false)
+    } finally {
+      clearUnrecoveredDraftPaths(scope)
+    }
+  })
+
+  it('keeps the previous draft key during post-save cleanup when the replacement write is skipped by an unrecovered-draft guard', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const scope = draftStore.getScope()
+
+    const temp = store.createNewTemporary('guarded-skip.json', defaultGraph)
+    const loaded = await temp.load()
+    const preSaveDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { preSave: true }
+    }
+    const targetDraftKey = 'projects/proj-studio/wf-guarded-skip'
+    const originalTargetDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTarget: true }
+    }
+    draftStore.saveDraft(
+      temp.path,
+      JSON.stringify(preSaveDraft),
+      { name: temp.key, isTemporary: true },
+      { minUpdatedAt: Date.now() + 10_000 }
+    )
+    draftStore.saveDraft(
+      targetDraftKey,
+      JSON.stringify(originalTargetDraft),
+      { name: 'guarded-skip.json', isTemporary: false },
+      { minUpdatedAt: Date.now() + 10_000 }
+    )
+    markUnrecoveredDraftPaths(scope, [targetDraftKey])
+
+    try {
+      const saveDraftSpy = vi.spyOn(draftStore, 'saveDraft')
+      saveDraftSpy.mockClear()
+      const pendingCreate = deferred<WorkflowResponse>()
+      vi.mocked(projectWorkflowsApi.create).mockReturnValueOnce(
+        pendingCreate.promise
+      )
+
+      const savePromise = store.saveWorkflow(temp)
+      loaded.changeTracker.activeState = {
+        ...structuredClone(defaultGraph),
+        extra: { editedDuringSave: true }
+      }
+      pendingCreate.resolve(
+        row('wf-guarded-skip', 'guarded-skip', { latest_version: 1 })
+      )
+      await savePromise
+
+      expect(saveDraftSpy).not.toHaveBeenCalled()
+      expect(JSON.parse(draftStore.getDraft(temp.path)?.data ?? '{}')).toEqual(
+        preSaveDraft
+      )
+      expect(
+        JSON.parse(draftStore.getDraft(targetDraftKey)?.data ?? '{}')
+      ).toEqual(originalTargetDraft)
+    } finally {
+      clearUnrecoveredDraftPaths(scope)
+    }
   })
 })

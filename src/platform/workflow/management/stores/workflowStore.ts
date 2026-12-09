@@ -136,12 +136,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     saveDraft(workflow, state) {
       const draftStore = useWorkflowDraftStoreV2()
       const draftKey = projectWorkflowDraftKey(workflow)
-      const scope = draftStore.getScope()
-      if (
-        isUnrecoveredDraftPath(scope, workflow.path) ||
-        isUnrecoveredDraftPath(scope, draftKey)
-      ) {
-        return true
+      if (isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
+        return false
       }
       try {
         const saved = draftStore.saveDraft(
@@ -160,7 +156,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       showDraftSaveFailedToast()
       return false
     },
-    removeDraft: (path) => useWorkflowDraftStoreV2().removeDraft(path),
+    removeDraft(path) {
+      const draftStore = useWorkflowDraftStoreV2()
+      if (isUnrecoveredDraftPath(draftStore.getScope(), path)) return
+      draftStore.removeDraft(path)
+    },
     markDraftUsed: (path) => useWorkflowDraftStoreV2().markDraftUsed(path),
     isDraftPersistenceEnabled: () =>
       useSettingStore().get('Comfy.Workflow.Persist'),
@@ -409,7 +409,6 @@ export const useWorkflowStore = defineStore('workflow', () => {
     activeWorkflow.value = loadedWorkflow
     if (!isProjectSwitching()) {
       const scope = useWorkflowDraftStoreV2().getScope()
-      clearUnrecoveredDraftPath(scope, loadedWorkflow.path)
       clearUnrecoveredDraftPath(scope, projectWorkflowDraftKey(loadedWorkflow))
     }
     useApp().canvas.bg_tint = loadedWorkflow.tintCanvasBg
@@ -545,7 +544,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
       (path) => path !== workflow.path
     )
     if (!options.keepDraft) {
-      useWorkflowDraftStoreV2().removeDraft(projectWorkflowDraftKey(workflow))
+      const draftStore = useWorkflowDraftStoreV2()
+      const draftKey = projectWorkflowDraftKey(workflow)
+      if (!isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
+        draftStore.removeDraft(draftKey)
+      }
     }
     if (workflow.isTemporary) {
       forgetNodeHistories(workflow)
@@ -1071,7 +1074,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
       }
 
       const newDraftKey = projectWorkflowDraftKey(workflow)
-      if (oldDraftKey !== newDraftKey) {
+      if (
+        oldDraftKey !== newDraftKey &&
+        !isUnrecoveredDraftPath(draftStore.getScope(), oldDraftKey)
+      ) {
         draftStore.moveDraft(oldDraftKey, newDraftKey, workflow.key)
       }
 

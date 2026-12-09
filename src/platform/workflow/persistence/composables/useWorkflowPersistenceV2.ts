@@ -124,20 +124,15 @@ export function useWorkflowPersistenceV2() {
     }
   })
 
-  function persistenceCacheKey(workflowPath: string): string {
-    return `${draftStore.getScope()}:${workflowPath}`
+  function persistenceCacheKey(draftKey: string): string {
+    return `${draftStore.getScope()}:${draftKey}`
   }
 
   function shouldBackOffPersistence(
-    workflowPath: string,
     draftKey: string,
     cacheKey: string
   ): boolean {
-    const scope = draftStore.getScope()
-    if (
-      isUnrecoveredDraftPath(scope, workflowPath) ||
-      isUnrecoveredDraftPath(scope, draftKey)
-    ) {
+    if (isUnrecoveredDraftPath(draftStore.getScope(), draftKey)) {
       return true
     }
     const retryAfter = persistenceRetryAfterByPath.get(cacheKey)
@@ -168,8 +163,8 @@ export function useWorkflowPersistenceV2() {
 
     const workflowPath = activeWorkflow.path
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
-    const cacheKey = persistenceCacheKey(workflowPath)
-    if (shouldBackOffPersistence(workflowPath, draftKey, cacheKey)) return
+    const cacheKey = persistenceCacheKey(draftKey)
+    if (shouldBackOffPersistence(draftKey, cacheKey)) return
 
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState

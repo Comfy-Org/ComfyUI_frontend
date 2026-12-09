@@ -216,6 +216,13 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     persistTabStrip(stripToSave)
   }
 
+  function draftKeysForPaths(paths: Iterable<string>): string[] {
+    return Array.from(paths, (path) => {
+      const workflow = workflowStore.getWorkflowByPath(path)
+      return workflow ? projectWorkflowDraftKey(workflow) : path
+    })
+  }
+
   async function finalizeTargetRestore(
     toId: string,
     opened: boolean,
@@ -232,7 +239,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         pendingRestores.set(toId, merged)
         tabStrips.set(toId, merged)
         persistTabStrip(merged)
-        markUnrecoveredDraftPaths(scope, failedPaths)
+        markUnrecoveredDraftPaths(scope, draftKeysForPaths(failedPaths))
         return
       }
       pendingRestores.delete(toId)
@@ -244,7 +251,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       pendingRestores.set(toId, remappedStrip)
       tabStrips.set(toId, remappedStrip)
       persistTabStrip(remappedStrip)
-      markUnrecoveredDraftPaths(scope, remappedStrip.paths)
+      markUnrecoveredDraftPaths(scope, draftKeysForPaths(remappedStrip.paths))
       return
     }
     pendingRestores.delete(toId)
@@ -256,11 +263,8 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     discardedDrafts: ReadonlyMap<string, string>
   ): void {
     const scope = draftStore.getScope()
-    for (const [path, draftKey] of discardedDrafts) {
-      if (
-        !isUnrecoveredDraftPath(scope, path) &&
-        !isUnrecoveredDraftPath(scope, draftKey)
-      ) {
+    for (const draftKey of discardedDrafts.values()) {
+      if (!isUnrecoveredDraftPath(scope, draftKey)) {
         draftStore.removeDraft(draftKey)
       }
     }

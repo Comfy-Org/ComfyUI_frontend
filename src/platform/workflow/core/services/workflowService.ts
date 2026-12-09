@@ -330,11 +330,7 @@ export const useWorkflowService = () => {
     if (!activeState) return
 
     const draftKey = projectWorkflowDraftKey(activeWorkflow)
-    const scope = workflowDraftStore.getScope()
-    if (
-      isUnrecoveredDraftPath(scope, activeWorkflow.path) ||
-      isUnrecoveredDraftPath(scope, draftKey)
-    ) {
+    if (isUnrecoveredDraftPath(workflowDraftStore.getScope(), draftKey)) {
       return
     }
     const savedState = activeWorkflow.changeTracker?.initialState
@@ -1124,7 +1120,12 @@ export const useWorkflowService = () => {
       await (options.keepDraft
         ? workflowStore.closeWorkflow(workflow, { keepDraft: true })
         : workflowStore.closeWorkflow(workflow))
-      if (!options.keepDraft) workflowDraftStore.removeDraft(closingDraftKey)
+      if (
+        !options.keepDraft &&
+        !isUnrecoveredDraftPath(workflowDraftStore.getScope(), closingDraftKey)
+      ) {
+        workflowDraftStore.removeDraft(closingDraftKey)
+      }
       useNodeOutputStore().discardPreviewsForWorkflow(closingPath)
       return true
     } finally {

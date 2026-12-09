@@ -59,11 +59,7 @@ export function checkpointWorkflowRecovery(): boolean {
       return { workflow, data: graph ? JSON.stringify(graph) : null }
     })
     const activeDraftKey = projectWorkflowDraftKey(active)
-    const scope = draftStore.getScope()
-    if (
-      isUnrecoveredDraftPath(scope, active.path) ||
-      isUnrecoveredDraftPath(scope, activeDraftKey)
-    ) {
+    if (isUnrecoveredDraftPath(draftStore.getScope(), activeDraftKey)) {
       return false
     }
     const current = snapshots.find(
