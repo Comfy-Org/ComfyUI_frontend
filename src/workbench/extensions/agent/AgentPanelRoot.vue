@@ -6,10 +6,14 @@ import {
   entryPointAskDistribution,
   entryPointAskKey
 } from '@/workbench/extensions/agent/utils/agentEntryPoints'
-import { commitPendingCanvasPlacement } from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
+import {
+  commitPendingCanvasPlacement,
+  createPanelPlacementCommit
+} from '@/workbench/extensions/agent/utils/commitPendingCanvasPlacement'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
+import { resolveProactiveGreetingCopyLocale } from './utils/proactiveGreetingCopy'
 
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
 import { until, useClipboard, useEventListener } from '@vueuse/core'
@@ -61,6 +65,7 @@ import {
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
@@ -99,6 +104,14 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
+import {
+  requiresHostProactiveGreetingAdmission,
+  supportsHostProactiveGreeting
+} from '@/platform/telemetry/hostProactiveGreeting'
+import {
+  enrollHostProactiveGreeting,
+  trackHostProactiveGreetingMessage
+} from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
@@ -265,7 +278,7 @@ const { proactiveAssignment } = defineProps<{
   proactiveAssignment?: AgentGreetingAssignment
 }>()
 
-const { t } = useI18n()
+const { t, locale, te } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
 const errorReportToAttach = shallowRef<{
@@ -1194,21 +1207,47 @@ function trackWorkflowOpenFailure(
 
 const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
+function rootNodeCount(content: Record<string, unknown>): number | null {
+  const { nodes } = content
+  return Array.isArray(nodes) ? nodes.length : null
+}
+
+function liveCanvasNodeCount(
+  target: ComfyWorkflow | null | undefined
+): number | null {
+  const active = workflowStore.activeWorkflow
+  if (!target || target.path !== active?.path || !useApp().isGraphReady)
+    return null
+  return useApp().rootGraphOrUndefined?.nodes.length ?? null
+}
+
+const emptiedByEditTabIds = new Set<string>()
+const localRemovalTabIds = new Set<string>()
+
 function reportDispatchedSend(
   clientMessageId: string | undefined,
-  workflowId: string | null
+  workflowId: string | null,
+  draft: DraftSnapshot | undefined
 ): void {
   if (clientMessageId === undefined) return
   const metadata = pendingTelemetry.get(clientMessageId)
   if (!metadata) return
   pendingTelemetry.delete(clientMessageId)
-  useTelemetry()?.trackAgentMessageSent({
+  const target = workflowId === null ? null : boundOrOpenWorkflowFor(workflowId)
+  const cleared = !!target && emptiedByEditTabIds.has(target.instanceId)
+  emptiedByEditTabIds.clear()
+  const dispatchedMetadata = {
     ...metadata,
     workflow_id: workflowId,
     canvas_stale_cause: canvasMissedDocumentFrames(workflowId ?? undefined)
       ? crdtStatus.value.canvasStaleCause
-      : null
-  })
+      : null,
+    canvas_node_count: draft ? rootNodeCount(draft.content) : null,
+    canvas_live_node_count: liveCanvasNodeCount(target),
+    canvas_cleared_since_last_send: cleared
+  }
+  if (!trackHostProactiveGreetingMessage(dispatchedMetadata))
+    useTelemetry()?.trackAgentMessageSent(dispatchedMetadata)
 }
 
 function registerAgentRunJobOwner(event: AgentWsEvent): void {
@@ -1654,9 +1693,23 @@ useEventListener(
   api,
   'graphChanged',
   (event: CustomEvent<ComfyWorkflowJSON>) => {
-    if (isBoundWorkflowActive.value)
-      boundCanvasNodeCount.value = event.detail.nodes?.length ?? 0
+    const count = event.detail.nodes?.length ?? 0
+    const tabId = workflowStore.activeWorkflow?.instanceId
+    if (tabId !== undefined) {
+      if (count > 0) emptiedByEditTabIds.delete(tabId)
+      else if (localRemovalTabIds.has(tabId)) emptiedByEditTabIds.add(tabId)
+    }
+    if (isBoundWorkflowActive.value) boundCanvasNodeCount.value = count
   }
+)
+onBeforeUnmount(
+  onGraphIntent((event) => {
+    if (event.type !== 'remove_node' && event.type !== 'clear') return
+    const tabId = workflowStore.activeWorkflow?.instanceId
+    if (tabId === undefined) return
+    if (event.source === 'local') localRemovalTabIds.add(tabId)
+    else localRemovalTabIds.delete(tabId)
+  })
 )
 
 const greetingCanvasHasNodes = ref(false)
@@ -1675,15 +1728,26 @@ useEventListener(
   }
 )
 const proactive = useProactiveGreeting({
-  assignment: () => (isCloud ? proactiveAssignment : undefined),
+  assignment: () =>
+    !requiresHostProactiveGreetingAdmission() || supportsHostProactiveGreeting()
+      ? proactiveAssignment
+      : undefined,
   identity: () => ({
-    userId: authStore.userId ?? null,
+    userId: resolvedUserInfo.value?.id ?? null,
     workspaceId: teamWorkspaceStore.activeWorkspaceId ?? null
   }),
+  requireLocalInstallation: !isCloud,
   active: () =>
     agentPanelStore.isOpen && agentPanelStore.view.screen === 'chat',
   canvas: () => (greetingCanvasHasNodes.value ? 'workflow' : 'empty'),
-  getUsageStatus: (options) => rest.getUsageStatus(options)
+  copyLocale: (greeting) =>
+    resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),
+  getUsageStatus: (options) => rest.getUsageStatus(options),
+  onEnrolled: (metadata, signal) =>
+    requiresHostProactiveGreetingAdmission()
+      ? enrollHostProactiveGreeting(metadata, signal)
+      : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata, signal) ??
+        false)
 })
 
 const completedTurnClaimedCanvasContent = ref(false)
@@ -2880,7 +2944,13 @@ function recordSendTelemetry(
     input_method: meta.inputMethod,
     starter_prompt_id: meta.starterPrompt?.id ?? null,
     starter_prompt_click_id: meta.starterPrompt?.clickId ?? null,
-    canvas_stale_cause: null
+    canvas_stale_cause: null,
+    canvas_node_count: null,
+    canvas_live_node_count: null,
+    canvas_cleared_since_last_send: false,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   })
 }
 
@@ -2917,7 +2987,6 @@ async function sendTurn(
   isCurrent: () => boolean = () => true,
   stagedTarget?: ComfyWorkflow
 ): Promise<DraftSendOutcome> {
-  commitCanvasPlacement()
   const submissionId = composerStore.gateHold?.id
   try {
     if (
@@ -2941,6 +3010,7 @@ async function sendTurn(
       stagedTarget
     )
     if (selection === null) return 'withdrawn'
+    commitCanvasPlacementForSend()
     const { selectionWorkflow, sentNodes } = selection
     recordSendChatVersion(
       meta.clientMessageId,
@@ -3154,7 +3224,13 @@ function buildRetryMetadata(
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
     starter_prompt_click_id: starter ? starter.clickId : null,
-    canvas_stale_cause: null
+    canvas_stale_cause: null,
+    canvas_node_count: null,
+    canvas_live_node_count: null,
+    canvas_cleared_since_last_send: false,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   }
 }
 
@@ -4022,6 +4098,22 @@ function commitCanvasPlacement(): void {
   commitPendingCanvasPlacement(canvasStore.canvas)
 }
 
+const panelPlacementCommit = createPanelPlacementCommit(
+  () => canvasStore.canvas
+)
+
+function commitCanvasPlacementForSend(): void {
+  try {
+    commitCanvasPlacement()
+  } catch (error) {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_committing_canvas_placement_on_send',
+      level: 'warning'
+    })
+  }
+}
+
 function onPanelDragEnter(event: DragEvent): void {
   if (hostFenced.value) return
   if (!isAttachableDrag(event)) return
@@ -4147,8 +4239,8 @@ watch(
   <div
     id="agent-panel-root"
     class="agent-scope relative size-full"
-    @pointerdown.capture="commitCanvasPlacement"
-    @focusin="commitCanvasPlacement"
+    @pointerdown.capture="panelPlacementCommit.onPointerDown"
+    @focusin="panelPlacementCommit.onFocusIn"
     @dragenter="onPanelDragEnter"
     @dragleave="onPanelDragLeave"
     @dragover="onPanelDragOver"

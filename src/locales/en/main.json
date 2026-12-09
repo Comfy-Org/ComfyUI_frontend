@@ -793,7 +793,7 @@
     "Duplicate": "Duplicate",
     "Paste": "Paste",
     "Node Info": "Node Info",
-    "Adjust Size": "Adjust Size",
+    "Fit Height": "Fit Height",
     "Minimize Node": "Minimize Node",
     "Expand Node": "Expand Node",
     "Shape": "Shape",
@@ -1303,6 +1303,12 @@
     "removeFromBookmarks": "Remove from Bookmarks"
   },
   "templateWorkflows": {
+    "catalogNotice": {
+      "bundled": "Can't reach the template catalog. Showing the templates that came with ComfyUI.",
+      "cache": "Can't reach the template catalog. Showing templates from {date}.",
+      "cacheUndated": "Can't reach the template catalog. Showing previously saved templates.",
+      "retry": "Retry"
+    },
     "preparingMedia": "Preparing example media...",
     "title": "Get Started with a Template",
     "loadingMore": "Loading more templates...",
@@ -3177,6 +3183,15 @@
     "declinedDetail": "The ComfyUI desktop app was not connected to your account. Start signing in again from the desktop app if you meant to approve it.",
     "continueToCloud": "Continue to Comfy Cloud instead"
   },
+  "workspaceSignIn": {
+    "chooseAccount": "Choose a Cloud account",
+    "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
+    "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
+    "reload": "Reload Cloud",
+    "continueWithAccount": "Continue as {email}",
+    "continueWithApiKey": "Continue with your saved API key",
+    "signIn": "Sign in with your Workspace account"
+  },
   "validation": {
     "invalidEmail": "Invalid email address",
     "required": "Required",
@@ -4089,6 +4104,11 @@
           "title": "Your plan"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "When Projects turns on for this workspace, only owners and workspace admins will see the credit balance and workspace spend. Members keep their own usage. Nothing to do on your end.",
+        "dismiss": "Dismiss",
+        "title": "Members will stop seeing the credit balance"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "Your credits are being added. You won't be charged again.",
@@ -4243,7 +4263,7 @@
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
         "makeWorkspaceAdmin": "Make Workspace admin",
-        "removeWorkspaceAdmin": "Remove Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4368,7 +4388,7 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
@@ -4382,7 +4402,7 @@
       "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
-      "error": "Failed to update Workspace admin"
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4457,7 +4477,13 @@
     }
   },
   "projects": {
-    "newProject": "Project",
+    "newProject": "New project",
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
+    },
     "create": {
       "title": "Create project",
       "submit": "Create project",
@@ -4472,6 +4498,7 @@
       "workspace": "Workspace",
       "name": "Name",
       "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
       "description": "Description",
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
@@ -4482,6 +4509,8 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
@@ -4516,7 +4545,18 @@
       "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
       "plansUnavailable": "The plans could not be opened. Try again.",
       "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
+      "contentNotPublishable": "Content in a project cannot be published. Switch to the default project to publish.",
       "unknown": "Something went wrong. Try again."
+    },
+    "switcher": {
+      "label": "Switch project, current project: {name}",
+      "defaultName": "Project",
+      "defaultBadge": "Default",
+      "searchPlaceholder": "Search projects",
+      "noResults": "No projects match “{query}”.",
+      "escHint": "ESC",
+      "disabledReason": "Switching project…",
+      "manageProject": "Manage project"
     },
     "copy": {
       "menuItem": "Copy to project…",
@@ -4537,6 +4577,10 @@
       "noProjects": "No projects available",
       "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
       "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
+    },
+    "deleteWorkflow": {
+      "restoreNotice": "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      "confirm": "Delete workflow"
     }
   },
   "teamWorkspacesDialog": {
@@ -5924,7 +5968,7 @@
     "resetAllParameters": "Reset all parameters",
     "missingNodePacks": {
       "title": "Missing Node Packs",
-      "unsupportedTitle": "Unsupported Node Packs",
+      "unsupportedTitle": "Missing node packs",
       "ossManagerDisabledHint": "To install missing nodes, first run {pipCmd} in your Python environment to install Node Manager, then restart ComfyUI with the {flag} flag.",
       "installAll": "Install All",
       "unknownPack": "Unknown pack",
@@ -6813,6 +6857,15 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "agent": {
+    "compare": {
+      "before": "Before",
+      "after": "After",
+      "divider": "Before and after divider for {name}",
+      "inspect": "Inspect before and after",
+      "openResult": "Open result: {name}",
+      "lightboxTitle": "Before and after: {name}",
+      "lightboxDescription": "Scroll or pinch to zoom, drag to pan, and drag the divider to compare."
+    },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",
     "openVideo": "Open video: {name}",

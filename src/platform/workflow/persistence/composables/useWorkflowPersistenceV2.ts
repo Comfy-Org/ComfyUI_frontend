@@ -42,6 +42,7 @@ import {
   registerWorkflowPersistence
 } from '@/platform/workflow/persistence/base/storageIO'
 import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftSaveFailureToast'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
 import { useWorkflowTabState } from './useWorkflowTabState'
@@ -155,8 +156,9 @@ export function useWorkflowPersistenceV2() {
 
     if (workflowJson === lastSavedJsonByPath.value[workflowPath]) return
 
+    const draftKey = projectWorkflowDraftKey(activeWorkflow)
     const saved = draftStore.saveDraft(
-      workflowPath,
+      draftKey,
       workflowJson,
       { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
       {
@@ -176,7 +178,7 @@ export function useWorkflowPersistenceV2() {
     lastSavedJsonByPath.value[workflowPath] = workflowJson
 
     if (!activeWorkflow.isTemporary && !activeWorkflow.isModified) {
-      draftStore.removeDraft(workflowPath)
+      draftStore.removeDraft(draftKey)
     }
   }
 
