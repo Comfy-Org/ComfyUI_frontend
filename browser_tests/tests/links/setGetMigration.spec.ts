@@ -27,7 +27,7 @@ for (const { renderer, tag } of [
   test(
     `converts KJNodes and Easy-Use Set/Get nodes to named links and back with one undo in ${renderer}`,
     { tag },
-    async ({ comfyPage, linkVisibility }) => {
+    async ({ comfyPage, namedOutputs }) => {
       await comfyPage.workflow.loadWorkflow('links/kjnodes_set_get')
       await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(0)
 
@@ -88,14 +88,14 @@ for (const { renderer, tag } of [
           })
           .toEqual({ root: ['Get_missing'], subgraph: [] })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(positive, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(positive, 'clip'))
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
             presentation: named
           })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(passthrough, 'clip'), {
+          .poll(() => namedOutputs.getLinkInto(passthrough, 'clip'), {
             message: 'a link from the Set node output stays visible'
           })
           .toEqual({
@@ -104,7 +104,7 @@ for (const { renderer, tag } of [
             presentation: undefined
           })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(subgraphNode, 'CLIP'), {
+          .poll(() => namedOutputs.getLinkInto(subgraphNode, 'CLIP'), {
             message: 'the subgraph reads the name through a promoted input'
           })
           .toEqual({
@@ -114,7 +114,7 @@ for (const { renderer, tag } of [
           })
         await softExpect.poll(innerClipOrigin).toBe('-10')
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(vaeDecode, 'vae'), {
+          .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'), {
             message: 'an Easy-Use pair converts the same way'
           })
           .toEqual({
@@ -141,24 +141,24 @@ for (const { renderer, tag } of [
           subgraph: ['Get_CLIP']
         })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(positive, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(positive, 'clip'))
           .toEqual({
             originId: String(getter),
             originSlot: 0,
             presentation: undefined
           })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(passthrough, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(passthrough, 'clip'))
           .toEqual({
             originId: String(setter),
             originSlot: 0,
             presentation: undefined
           })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(subgraphNode, 'CLIP'))
+          .poll(() => namedOutputs.getLinkInto(subgraphNode, 'CLIP'))
           .toBeUndefined()
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(vaeDecode, 'vae'))
+          .poll(() => namedOutputs.getLinkInto(vaeDecode, 'vae'))
           .toEqual({
             originId: String(easyGetter),
             originSlot: 0,
@@ -172,7 +172,7 @@ for (const { renderer, tag } of [
           .poll(setGetNodes)
           .toEqual({ root: ['Get_missing'], subgraph: [] })
         await softExpect
-          .poll(() => linkVisibility.getLinkInto(positive, 'clip'))
+          .poll(() => namedOutputs.getLinkInto(positive, 'clip'))
           .toEqual({
             originId: String(loader),
             originSlot: clipSlot,
