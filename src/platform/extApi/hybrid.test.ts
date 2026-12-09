@@ -48,7 +48,6 @@ import type {
   PackId,
   WidgetId
 } from './types'
-import { createExtApiVersionHost } from './versionHost'
 
 interface MutableNode {
   id: NodeId
@@ -983,7 +982,7 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(desktopChrome.topBarBadges).toHaveLength(0)
   })
 
-  it('Ben Corpus Hardening (H2-H6): doubleClick, single-undo widget normalizer, protected core type colors, deprecated virtual bridge, and Q21 version host', async () => {
+  it('runs a double-click rule, a single-undo widget normalizer, protected core type colors and the deprecated virtual bridge', async () => {
     const state = createHybridTestHost()
     const runtime = createExtensionRuntime(state.host)
     await runtime.activatePack(
@@ -993,7 +992,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
 
     const doc = runtime.getActiveDocumentReader()!
 
-    // Single-undo pre-commit widget normalizer (530 -> snapped to 512 inside 1 undo step)
     const stepsBefore = state.getUndoSteps()
     doc.edit((tx) => tx.node('n:res' as NodeId).widgets({ width: 530 }), {
       coalesceKey: 'res-drag'
@@ -1002,16 +1000,14 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(state.getUndoSteps() - stepsBefore).toBe(1)
     expect(state.coalesceKeys.at(-1)).toBe('res-drag')
 
-    // Double-click notification toggles collapsed state cleanly
     expect(doc.getNode('n:res' as NodeId)?.collapsed).toBe(false)
     runtime.registries.dispatchNodeDoubleClick(doc, 'n:res' as NodeId)
     expect(doc.getNode('n:res' as NodeId)?.collapsed).toBe(true)
 
-    // Custom type color works; overriding built-in core 'IMAGE' is refused
     expect(runtime.registries.getCustomTypeColor('MYPACK_BUS')).toBe('#f59e0b')
     await runtime.activatePack('bad-color-pack', (ctx) => {
       ctx.defs.setTypeColor('IMAGE', '#ff00ff')
-      ctx.defs.setTypeColor('MYPACK_BUS', '#000000') // already owned!
+      ctx.defs.setTypeColor('MYPACK_BUS', '#000000')
     })
     expect(runtime.registries.getCustomTypeColor('IMAGE')).toBeUndefined()
     expect(runtime.registries.getCustomTypeColor('MYPACK_BUS')).toBe('#f59e0b')
@@ -1019,7 +1015,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       state.failures.filter((f) => f.area.startsWith('defs.setTypeColor'))
     ).toHaveLength(2)
 
-    // Deprecated legacy virtual resolver emits deprecation telemetry & resolves synchronously
     expect(state.deprecations).toHaveLength(1)
     expect(state.deprecations[0].feature).toBe(
       'queue.registerLegacyVirtualResolver'
@@ -1029,7 +1024,6 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
       runtime.promptPipeline.resolveLegacyVirtualNode(doc, setNode)
     ).toEqual({ omitFromPrompt: true, overrides: {} })
 
-    // Runtime guard: persistent component refused by EphemeralPresentWriter
     const persistedToken = defineComponent('test:persisted', {
       target: 'node',
       persist: true,
@@ -1048,19 +1042,5 @@ describe('Proposal H (Sweet-Spot Hybrid B + D + C + Ben Hardening)', () => {
     expect(
       writer.setComponent('n:res' as NodeId, persistedToken as never, 'nope')
     ).toBe(false)
-
-    // Ben Q21: version-neutral host dispatcher fans out in oldest-first order
-    const calls: string[] = []
-    const versionHost = createExtApiVersionHost()
-    versionHost.registerVersion({
-      version: 'v1',
-      onNodeDoubleClicked: () => calls.push('v1')
-    })
-    versionHost.registerVersion({
-      version: 'v2',
-      onNodeDoubleClicked: () => calls.push('v2')
-    })
-    versionHost.notifyNodeDoubleClicked(state.docUid, 'n:res' as NodeId)
-    expect(calls).toEqual(['v1', 'v2'])
   })
 })

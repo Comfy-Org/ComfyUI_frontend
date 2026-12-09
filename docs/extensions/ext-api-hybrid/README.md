@@ -277,7 +277,7 @@ When Priya runs a workflow on ComfyUI Cloud—or an API client submits a saved w
 
 ## Versioning & Host Seam (Why v2 Won't Break v1)
 
-Under the hood, host call sites talk to one version-neutral dispatcher (`createExtApiVersionHost()` in `src/platform/extApi/versionHost.ts`) that fans out lifecycle and canvas notifications across published API versions oldest-first. When ComfyUI ships `v2` in the future, `v1` extensions keep running untouched without editing `v1` code or scattering version checks through the editor.
+Under the hood, host call sites talk to one version-neutral dispatcher (`useNodeApiHost()` in `src/platform/nodeApi/nodeApiHost.ts`) that fans out lifecycle and canvas notifications across published API versions oldest-first. When ComfyUI ships `v2` in the future, `v1` extensions keep running untouched without editing `v1` code or scattering version checks through the editor.
 
 ---
 
