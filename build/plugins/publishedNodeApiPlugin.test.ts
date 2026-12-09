@@ -54,7 +54,7 @@ async function builtModule() {
   )
 }
 
-async function servedModule() {
+async function developmentServer() {
   const server = await createServer({
     configFile: false,
     root: REPOSITORY_ROOT,
@@ -63,6 +63,11 @@ async function servedModule() {
     server: { middlewareMode: true, ws: false }
   })
   onTestFinished(() => server.close())
+  return server
+}
+
+async function servedModule() {
+  const server = await developmentServer()
   return (await server.transformRequest('/comfy/api/v4.js'))?.code
 }
 
@@ -104,6 +109,14 @@ describe.for([
       TypeError
     )
   })
+})
+
+it('serves no module for a version name it does not list', async () => {
+  const server = await developmentServer()
+
+  const resolved = await server.pluginContainer.resolveId('/comfy/api/v5.js')
+
+  expect(resolved?.id ?? '').not.toContain('comfy-node-api')
 })
 
 describe.for([

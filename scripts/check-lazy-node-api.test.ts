@@ -37,6 +37,16 @@ describe('eagerRuntimeChunks', () => {
     }
   )
 
+  it('ends its walk on chunks that import each other', () => {
+    const chunks = new Map([
+      ['host.js', `${HOST}import"./a.js"`],
+      ['a.js', `import"./host.js";import"./runtime.js"`],
+      ['runtime.js', `defineStore("comfyApiV4")`]
+    ])
+
+    expect(eagerRuntimeChunks(chunks)).toEqual(['runtime.js'])
+  })
+
   it('fails a build where no chunk installs the loader', () => {
     expect(eagerRuntimeChunks(new Map([['app.js', '']]))).toEqual([
       'no chunk installs the node API loader'
