@@ -155,7 +155,7 @@ describe('GPUBrushRenderer', () => {
       expect(device.createComputePipeline).toHaveBeenCalledTimes(1)
     })
 
-    it('uses maximum blending for accumulated stroke coverage', () => {
+    it('builds up overlapping stroke samples with source-over blending', () => {
       const accumulatePipeline = vi.mocked(device.createRenderPipeline).mock
         .calls[1][0]
       const blend = Array.from(accumulatePipeline.fragment?.targets ?? [])[0]
@@ -164,13 +164,13 @@ describe('GPUBrushRenderer', () => {
       expect(blend).toEqual({
         color: {
           srcFactor: 'one',
-          dstFactor: 'one',
-          operation: 'max'
+          dstFactor: 'one-minus-src-alpha',
+          operation: 'add'
         },
         alpha: {
           srcFactor: 'one',
-          dstFactor: 'one',
-          operation: 'max'
+          dstFactor: 'one-minus-src-alpha',
+          operation: 'add'
         }
       })
     })

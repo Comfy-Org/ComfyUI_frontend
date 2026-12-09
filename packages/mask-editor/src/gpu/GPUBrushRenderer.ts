@@ -29,7 +29,7 @@ export class GPUBrushRenderer {
 
   // Pipelines
   private renderPipeline: GPURenderPipeline // Standard alpha blending pipeline
-  private accumulatePipeline: GPURenderPipeline // Maximum coverage pipeline for stroke accumulation
+  private accumulatePipeline: GPURenderPipeline
   private blitPipeline: GPURenderPipeline
   private compositePipeline: GPURenderPipeline // Composite pipeline that applies opacity
   private compositePipelinePreview: GPURenderPipeline // Pipeline for rendering to the preview canvas
@@ -67,7 +67,6 @@ export class GPUBrushRenderer {
   ) {
     this.device = device
 
-    // --- 1. Initialize Buffers ---
     this.quadVertexBuffer = device.createBuffer({
       size: QUAD_VERTS.byteLength,
       usage: GPUBufferUsage.VERTEX,
@@ -94,11 +93,9 @@ export class GPUBrushRenderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
     })
 
-    // --- 2. Brush Shader (Drawing) ---
     const brushModuleV = device.createShaderModule({ code: brushVertex })
     const brushModuleF = device.createShaderModule({ code: brushFragment })
 
-    // Create explicit bind group layouts
     this.uniformBindGroupLayout = device.createBindGroupLayout({
       entries: [
         {
@@ -114,7 +111,7 @@ export class GPUBrushRenderer {
         {
           binding: 0,
           visibility: GPUShaderStage.FRAGMENT,
-          texture: {} // default is float, 2d
+          texture: {}
         }
       ]
     })
@@ -128,7 +125,6 @@ export class GPUBrushRenderer {
       bindGroupLayouts: [this.uniformBindGroupLayout]
     })
 
-    // Standard Render Pipeline (Alpha Blend)
     this.renderPipeline = device.createRenderPipeline({
       layout: renderPipelineLayout,
       vertex: {
@@ -138,15 +134,15 @@ export class GPUBrushRenderer {
           {
             arrayStride: 8,
             stepMode: 'vertex',
-            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] // Quad vertex attributes
+            attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }]
           },
           {
             arrayStride: 16,
             stepMode: 'instance',
             attributes: [
-              { shaderLocation: 1, offset: 0, format: 'float32x2' }, // Instance attributes: position
-              { shaderLocation: 2, offset: 8, format: 'float32' }, // size
-              { shaderLocation: 3, offset: 12, format: 'float32' } // pressure
+              { shaderLocation: 1, offset: 0, format: 'float32x2' },
+              { shaderLocation: 2, offset: 8, format: 'float32' },
+              { shaderLocation: 3, offset: 12, format: 'float32' }
             ]
           }
         ]
@@ -175,7 +171,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // Keep the highest coverage reached by each stroke sample.
     this.accumulatePipeline = device.createRenderPipeline({
       layout: renderPipelineLayout,
       vertex: {
@@ -207,13 +202,13 @@ export class GPUBrushRenderer {
             blend: {
               color: {
                 srcFactor: 'one',
-                dstFactor: 'one',
-                operation: 'max'
+                dstFactor: 'one-minus-src-alpha',
+                operation: 'add'
               },
               alpha: {
                 srcFactor: 'one',
-                dstFactor: 'one',
-                operation: 'max'
+                dstFactor: 'one-minus-src-alpha',
+                operation: 'add'
               }
             }
           }
@@ -222,7 +217,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 3. Blit Pipeline (For Preview) ---
     const blitPipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [this.textureBindGroupLayout]
     })
@@ -238,7 +232,7 @@ export class GPUBrushRenderer {
         entryPoint: 'fs',
         targets: [
           {
-            format: presentationFormat, // Use the presentation format
+            format: presentationFormat,
             blend: {
               color: {
                 srcFactor: 'one',
@@ -257,8 +251,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 4. Composite Pipeline ---
-
     const compositePipelineLayout = device.createPipelineLayout({
       bindGroupLayouts: [
         this.textureBindGroupLayout,
@@ -266,7 +258,6 @@ export class GPUBrushRenderer {
       ]
     })
 
-    // Standard composite pipeline for offscreen textures
     this.compositePipeline = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -297,7 +288,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // Composite pipeline for the preview canvas
     this.compositePipelinePreview = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -328,8 +318,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 5. Erase Pipeline (Destination Out) ---
-    // Standard erase pipeline for offscreen textures
     this.erasePipeline = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -345,12 +333,12 @@ export class GPUBrushRenderer {
             blend: {
               color: {
                 srcFactor: 'zero',
-                dstFactor: 'one-minus-src-alpha', // dst * (1 - src_alpha)
+                dstFactor: 'one-minus-src-alpha',
                 operation: 'add'
               },
               alpha: {
                 srcFactor: 'zero',
-                dstFactor: 'one-minus-src-alpha', // dst_alpha * (1 - src_alpha)
+                dstFactor: 'one-minus-src-alpha',
                 operation: 'add'
               }
             }
@@ -360,7 +348,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // Erase pipeline for the preview canvas
     this.erasePipelinePreview = device.createRenderPipeline({
       layout: compositePipelineLayout,
       vertex: {
@@ -391,7 +378,6 @@ export class GPUBrushRenderer {
       primitive: { topology: 'triangle-list' }
     })
 
-    // --- 6. Readback Pipeline (Compute) ---
     this.readbackPipeline = device.createComputePipeline({
       layout: 'auto',
       compute: {
