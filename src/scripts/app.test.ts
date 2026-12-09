@@ -75,7 +75,6 @@ import {
   setCanvasVisible
 } from '@/utils/__tests__/canvasTestUtils'
 import { useCompatibilityOfferStore } from '@/platform/workflowErrors/nodeReplacement/compatibilityOfferStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import {
   COMPATIBLE_SLIDER,
   registerCompatibleSlider
@@ -7756,7 +7755,7 @@ describe('ComfyApp', () => {
       ])
     })
 
-    it('reveals compatible replacements that arrive after the workflow loaded, once', async () => {
+    it('owes one reveal for compatible replacements that arrive after the workflow loaded', async () => {
       const settings = useSettingStore().settingValues
       settings['Comfy.NodeReplacement.Enabled'] = true
       settings['Comfy.VueNodes.Enabled'] = true
@@ -7774,7 +7773,6 @@ describe('ComfyApp', () => {
       )
       useWorkflowStore().activeWorkflow = workflow
       const offer = useCompatibilityOfferStore()
-      const reveals = useErrorsTabRequestStore()
       offer.offer()
       const replacementStore = useNodeReplacementStore()
       vi.spyOn(replacementStore, 'load').mockImplementation(async () => {
@@ -7782,11 +7780,12 @@ describe('ComfyApp', () => {
       })
       const featureFlagsHandler = installFeatureFlagsHandler()
 
-      expect(reveals.revealRequests).toBe(0)
+      expect(offer.revealPending).toBe(false)
       await featureFlagsHandler(new CustomEvent('feature_flags'))
-      expect(reveals.revealRequests).toBe(1)
+      expect(offer.revealPending).toBe(true)
+      offer.markRevealed()
       await featureFlagsHandler(new CustomEvent('feature_flags'))
-      expect(reveals.revealRequests).toBe(1)
+      expect(offer.revealPending).toBe(false)
       expect(offer.nodes).toHaveLength(1)
     })
   })

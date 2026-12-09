@@ -2,17 +2,13 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 
 /**
- * Requests other surfaces make of the errors tab: reveal it, focus one node's
- * errors, or open error groups' details.
+ * Requests other surfaces make of the errors tab: focus one node's errors,
+ * or open the details of specific error groups. The errors tab consumes and
+ * clears each request.
  */
 export const useErrorsTabRequestStore = defineStore('errorsTabRequest', () => {
   const focusedNodeId = ref<string | null>(null)
   const detailsRequest = shallowRef<readonly string[] | null>(null)
-  const revealRequests = ref(0)
-
-  function requestReveal() {
-    revealRequests.value++
-  }
 
   function focusNode(graphNodeId: string) {
     focusedNodeId.value = graphNodeId
@@ -36,8 +32,6 @@ export const useErrorsTabRequestStore = defineStore('errorsTabRequest', () => {
   }
 
   return {
-    revealRequests,
-    requestReveal,
     focusedNodeId,
     detailsRequest,
     focusNode,
