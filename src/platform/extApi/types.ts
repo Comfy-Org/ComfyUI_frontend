@@ -1013,6 +1013,80 @@ export interface ExtSchema<T = unknown> {
 
 export type InferSchema<S> = S extends ExtSchema<infer T> ? T : never
 
+export interface StringSchemaOptions extends SettingSchemaMeta {
+  readonly default?: string
+  readonly minLength?: number
+  readonly maxLength?: number
+}
+
+export interface NumberSchemaOptions extends SettingSchemaMeta {
+  readonly default?: number
+  readonly int?: boolean
+}
+
+export interface BooleanSchemaOptions extends SettingSchemaMeta {
+  readonly default?: boolean
+}
+
+export interface EnumSchemaOptions<V extends string> extends SettingSchemaMeta {
+  readonly default?: V
+}
+
+type OptionalKeys<Shape extends Record<string, ExtSchema>> = {
+  [K in keyof Shape]: undefined extends InferSchema<Shape[K]> ? K : never
+}[keyof Shape]
+
+type RequiredKeys<Shape extends Record<string, ExtSchema>> = Exclude<
+  keyof Shape,
+  OptionalKeys<Shape>
+>
+
+/** What an object schema of `Shape` parses to; a member whose schema allows `undefined` is optional. */
+export type ShapeOutput<Shape extends Record<string, ExtSchema>> = {
+  readonly [K in RequiredKeys<Shape>]: InferSchema<Shape[K]>
+} & {
+  readonly [K in OptionalKeys<Shape>]?: Exclude<
+    InferSchema<Shape[K]>,
+    undefined
+  >
+}
+
+/** How `comfy.defineComponent` stores a component and checks its value. */
+export interface DefineComponentOptions<
+  T,
+  Target extends ComponentTarget,
+  Persist extends boolean
+> {
+  readonly target: Target
+  readonly persist?: Persist
+  readonly schema: ExternalSchema<T>
+  readonly migrateLegacy?: (
+    legacy: Readonly<Record<string, unknown>>
+  ) => T | undefined
+}
+
+/** The schema builder `comfy.t`. */
+export interface SchemaBuilder {
+  string(options?: StringSchemaOptions): ExtSchema<string>
+  number(options?: NumberSchemaOptions): ExtSchema<number>
+  boolean(options?: BooleanSchemaOptions): ExtSchema<boolean>
+  enum<const Values extends readonly [string, ...string[]]>(
+    values: Values,
+    options?: EnumSchemaOptions<Values[number]>
+  ): ExtSchema<Values[number]>
+  literal<const V extends string | number | boolean>(value: V): ExtSchema<V>
+  array<Item>(
+    itemSchema: ExtSchema<Item>,
+    options?: { readonly default?: readonly Item[] }
+  ): ExtSchema<readonly Item[]>
+  object<Shape extends Record<string, ExtSchema>>(
+    shape: Shape
+  ): ExtSchema<ShapeOutput<Shape>>
+  optional<T>(inner: ExtSchema<T>): ExtSchema<T | undefined>
+  nullable<T>(inner: ExtSchema<T>): ExtSchema<T | null>
+  custom<T>(parse: (raw: unknown) => T | undefined): ExtSchema<T>
+}
+
 /** Duck-typed Standard Schema v1 (`~standard.validate`) or Zod-style `{ safeParse }`. */
 export type ExternalSchema<T = unknown> =
   | ExtSchema<T>
@@ -1329,3 +1403,86 @@ export interface PromptPipelineAbort {
   readonly stage: PromptTransformStage
   readonly cause: unknown
 }
+
+/** What `/comfy/api/v4.js` exports as `comfy`: one frozen object for the life of the module. */
+export interface Comfy {
+  /** Whether this API is stable; `false` until the flagship packs port and pass QA. */
+  readonly STABLE: typeof STABLE
+  /** The frozen version of this API, `[4, 0, 0]` at 4.0.0. */
+  getApiVersion(): ApiVersion
+  /** Whether this API is at least `version`, written `'v4.0.1'` or `'4.0.1'`; any other text gives `undefined`, reported once. */
+  isApiVersionAtLeast(version: string): boolean | undefined
+  /** Whether this API ships the additive feature `name`; an unknown name gives `false`. */
+  hasFeature(name: string): boolean
+  /** The context of the pack whose module `meta` is, one per served pack folder; it never throws, and a refused module gets a context whose signal is already aborted. */
+  registerPack(meta: { readonly url: string }): ComfyExtensionContext
+  /** Builds schemas that type and check settings, storage, components and node widgets. */
+  readonly t: SchemaBuilder
+  /** A setting token, for `ctx.settings.register`. */
+  defineSetting<T extends string | number | boolean>(
+    id: string,
+    schema: ExtSchema<T> & { readonly defaultValue?: T },
+    extra?: {
+      readonly name?: string
+      readonly tooltip?: string
+      readonly category?: readonly string[]
+    }
+  ): SettingToken<T>
+  /** A command token, for `ctx.commands.register` and `ctx.menus.addAction`. */
+  defineCommand(
+    id: string,
+    options: {
+      readonly label: string
+      readonly keybinding?: string
+      readonly scope?: 'global' | 'canvas'
+    }
+  ): CommandToken
+  /** A token for one file under the pack's storage folder, read and written through `ctx.storage`. */
+  defineStorage<T>(
+    path: string,
+    schema: ExternalSchema<T>,
+    options: { readonly default: T }
+  ): StorageToken<T>
+  /** A node type's widgets, typed, for `ctx.present.forNode` and the other node rules. */
+  defineNodeSpec<
+    const TType extends string,
+    TWidgets extends Record<string, ExtSchema>
+  >(
+    type: TType,
+    spec: {
+      readonly widgets: TWidgets
+      readonly inputs?: readonly string[]
+      readonly outputs?: readonly string[]
+    }
+  ): NodeSpec<TWidgets, TType>
+  /** A component token: data a pack keeps on a node, group or document, checked by one schema. */
+  defineComponent<
+    T = JsonValue,
+    Target extends ComponentTarget = 'node',
+    Persist extends boolean = true
+  >(
+    key: string,
+    options: DefineComponentOptions<T, Target, Persist>
+  ): ComponentToken<T, Target, Persist>
+  /** What a prompt transform returns to stop the prompt, with the reason shown to the user. */
+  abortPrompt(reason: string): PromptAbortSignal
+  readonly documents: ComfyDocuments
+  readonly nodes: ComfyNodes
+  readonly widgets: ComfyWidgets
+  readonly slots: ComfySlots
+  readonly links: ComfyLinks
+  readonly groups: ComfyGroups
+}
+
+/** Calls about one document, named by its `DocumentUid`; none in this preview. */
+export interface ComfyDocuments {}
+/** Calls about one node, named by its `NodeId`, from any module; none in this preview. */
+export interface ComfyNodes {}
+/** Calls about one widget, named by its `WidgetId`, from any module; none in this preview. */
+export interface ComfyWidgets {}
+/** Calls about one slot, named by its `SlotId`, from any module; none in this preview. */
+export interface ComfySlots {}
+/** Calls that make or break a link, from any module; none in this preview. */
+export interface ComfyLinks {}
+/** Calls about one group, named by its `GroupId`, from any module; none in this preview. */
+export interface ComfyGroups {}

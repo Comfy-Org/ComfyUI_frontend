@@ -8,7 +8,7 @@ import {
   defineStorage
 } from '@/platform/extApi/tokens'
 import { STABLE } from '@/platform/extApi/types'
-import type { Comfy } from '@/platform/extApi/comfy'
+import type { Comfy } from '@/platform/extApi/types'
 import type { NodeApiRuntime } from '@/platform/nodeApi/runtime'
 import { versionMembers } from '@/platform/nodeApi/versionMembers'
 

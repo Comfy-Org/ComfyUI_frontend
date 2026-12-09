@@ -1,5 +1,4 @@
-import type { Comfy } from '@/platform/extApi/comfy'
-import type { ApiVersion } from '@/platform/extApi/types'
+import type { ApiVersion, Comfy } from '@/platform/extApi/types'
 
 import { invalidArgumentText } from './shared/invalidArgument'
 import { reportWarning } from './shared/reportWarning'

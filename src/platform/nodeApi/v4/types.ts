@@ -1,4 +1,4 @@
-export type ApiVersion = readonly [major: number, minor: number, patch: number]
+type ApiVersion = readonly [major: number, minor: number, patch: number]
 
 /** Ends one registration. Safe to call more than once. */
 export type Unsubscribe = () => void
@@ -403,8 +403,7 @@ export interface SlotSnapshot {
   readonly isConnected: boolean
 }
 
-/** One slot of a node. Undo and redo rebuild slots, so a handle does not outlive them. */
-export interface SlotHandle {
+interface SlotHandle {
   /** Stays the same for as long as the slot does. */
   readonly id: string
   /** True once the slot is gone; every other read is then `undefined`. */
@@ -505,14 +504,13 @@ export interface DefRegistry {
   defineWidgetType(type: string, def: WidgetTypeDef): Unsubscribe
 }
 
-export interface NodeColor {
+interface NodeColor {
   readonly color: string
   readonly bgColor: string
   readonly groupColor: string
 }
 
-/** The types an extension applies to: a type name, or a list of at least one. A pattern, a test, a category or `'*'` is refused. */
-export type DefSelector = string | readonly string[]
+type DefSelector = string | readonly string[]
 
 /**
  * Extends one node type. Its methods throw a `TypeError` once the callback
@@ -757,12 +755,12 @@ export interface NodeDefinition {
   readonly resolve?: Resolver
 }
 
-export interface NodeDefinitionSlot {
+interface NodeDefinitionSlot {
   readonly name: string
   readonly type: string
 }
 
-export interface NodeDefinitionOutput extends NodeDefinitionSlot {
+interface NodeDefinitionOutput extends NodeDefinitionSlot {
   /** How the host draws the output's dot; `'default'` is its own choice. A load keeps it. */
   readonly shape?: SlotShape
 }
@@ -928,8 +926,7 @@ export interface WidgetOptions {
   readonly showItemNavigators?: boolean
 }
 
-/** What a mounted or canvas widget holds. `null` is held as `''`, as the host holds a missing value. */
-export type MountedData = WidgetValue
+type MountedData = WidgetValue
 
 /** A widget whose element the pack fills with its own tools. */
 export interface MountDef {
@@ -989,7 +986,7 @@ export interface CanvasDef {
   readonly sendToPrompt?: boolean
 }
 
-export interface CanvasHandle {
+interface CanvasHandle {
   readonly widget: WidgetHandle
   /** Draws the canvas again now. Does nothing before it is mounted or after it is released. */
   redraw(): void
@@ -1145,7 +1142,7 @@ export interface WorkflowImporter {
     | Promise<WorkflowImportResult | null | undefined>
 }
 
-export interface RunOptions {
+interface RunOptions {
   /** Run only these nodes and what feeds them: live handles of the open document, at least one. */
   readonly nodes?: readonly NodeHandle[]
 }
@@ -1623,8 +1620,7 @@ export interface LocalizationHandle {
   registerCatalog(locale: string, catalog: LocalizationCatalog): void
 }
 
-/** A message, or a group of them by key. `null` leaves the key to the fallback locale. */
-export type LocalizationMessage =
+type LocalizationMessage =
   | string
   | null
   | { readonly [key: string]: LocalizationMessage }
@@ -1646,8 +1642,7 @@ export interface SystemMonitorSnapshot {
   readonly accelerators: readonly SystemMonitorAccelerator[]
 }
 
-/** Bytes. */
-export interface SystemMonitorMemory {
+interface SystemMonitorMemory {
   readonly total: number
   readonly available: number
 }

@@ -1,6 +1,6 @@
 import { onTestFinished } from 'vitest'
 
-import type { Comfy as ServedComfy } from '@/platform/extApi/comfy'
+import type { Comfy as ServedComfy } from '@/platform/extApi/types'
 import { getSharedExtensionRuntime } from '@/platform/extApi/loader'
 import { useNodeApiHost } from '@/platform/nodeApi/nodeApiHost'
 import { useComfyApiStore } from '@/platform/nodeApi/v4/comfyApiStore'

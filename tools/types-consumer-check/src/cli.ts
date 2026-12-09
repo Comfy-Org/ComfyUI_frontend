@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -8,6 +9,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import ts from 'typescript'
+
+import { featureNames, surfaceChanges, surfaceOf } from './surface'
 
 const bundle = resolve('dist/index.d.ts')
 const declarations = readFileSync(bundle, 'utf8')
@@ -62,8 +65,17 @@ export type CurveValue = ICurveWidget['value']
 export type WidgetPointer = Parameters<NonNullable<IBaseWidget['onPointerDown']>>[0]
 export type PointerDrag = WidgetPointer['onDrag']
 export type PointerReset = WidgetPointer['reset']
-export type NodeApiIsTyped = Check<0 extends 1 & NonNullable<Window['comfy_v4']> ? false : true>
-export const nodeApiVersion: v4.ApiVersion | undefined = window.comfy_v4?.getApiVersion()
+export type NodeApiIsTyped = Check<0 extends 1 & v4.Comfy ? false : true>
+`
+
+const nodeApiConsumer = `
+import { comfy } from '/comfy/api/v4.js'
+import type { v4 } from '@comfyorg/comfyui-frontend-types'
+
+export const version: v4.ApiVersion = comfy.getApiVersion()
+export const ctx: v4.ComfyExtensionContext = comfy.registerPack(import.meta)
+export const packId: v4.PackId = ctx.pack.id
+export const refused: boolean = ctx.signal.aborted
 `
 
 const graphConsumer = `
@@ -125,20 +137,24 @@ export const workflow: ComfyWorkflowJSON = {
 }
 `
 
-const guideDirectory = resolve('docs/extensions/node-api-v4')
-const nodeApiModuleFile = 'comfy-api-v4.d.ts'
-const guideExamples = readdirSync(guideDirectory)
-  .filter((file) => file.endsWith('.md'))
-  .flatMap((file) =>
-    [
-      ...readFileSync(join(guideDirectory, file), 'utf8').matchAll(
-        /^```ts(?: (\S+))?\n([\s\S]*?)^```$/gm
-      )
-    ].map((example, index) => ({
-      name: example.at(1) ?? `${file.replace(/\.md$/, '')}-${index}.ts`,
-      source: example[2]
-    }))
+const apiDirectory = resolve('dist/api')
+const surfaceDirectory = resolve('tools/types-consumer-check/surface')
+const updateSurface = process.argv.includes('--update-surface')
+const versionNames = readdirSync(apiDirectory)
+  .filter((file) => file.endsWith('.d.ts'))
+  .map((file) => file.slice(0, -'.d.ts'.length))
+
+function featuresOf(name: string): Set<string> {
+  const file = resolve(`src/platform/nodeApi/${name}/features.ts`)
+  if (!existsSync(file)) return new Set()
+  return featureNames(
+    ts.createSourceFile(
+      file,
+      readFileSync(file, 'utf8'),
+      ts.ScriptTarget.ESNext
+    )
   )
+}
 
 function format(diagnostics: readonly ts.Diagnostic[]) {
   return ts.formatDiagnostics(diagnostics, {
@@ -152,15 +168,12 @@ const root = mkdtempSync(join(tmpdir(), 'frontend-types-consumer-'))
 try {
   const consumerFile = join(root, 'consumer.ts')
   const graphConsumerFile = join(root, 'graph-consumer.ts')
+  const nodeApiConsumerFile = join(root, 'node-api-consumer.ts')
   writeFileSync(consumerFile, consumer)
   writeFileSync(graphConsumerFile, graphConsumer)
-  const exampleFiles = guideExamples.map(({ name, source }) => {
-    const exampleFile = join(root, name)
-    writeFileSync(exampleFile, source)
-    return exampleFile
-  })
+  writeFileSync(nodeApiConsumerFile, nodeApiConsumer)
   const program = ts.createProgram(
-    [consumerFile, graphConsumerFile, ...exampleFiles],
+    [consumerFile, graphConsumerFile, nodeApiConsumerFile],
     {
       strict: true,
       noEmit: true,
@@ -172,7 +185,7 @@ try {
       types: [],
       paths: {
         '@comfyorg/comfyui-frontend-types': [bundle],
-        '/comfy/api/v4.js': [join(root, nodeApiModuleFile)],
+        '/comfy/api/*.js': [join(apiDirectory, '*.d.ts')],
         '@comfyorg/graph-model/*': [
           resolve('packages/graph-model/dist-types/*')
         ],
@@ -191,6 +204,32 @@ try {
     )
     .map((alias) => alias.name.text)
   const diagnostics = ts.getPreEmitDiagnostics(program)
+  const changes = versionNames.flatMap((name) => {
+    const served = program.getSourceFile(join(apiDirectory, `${name}.d.ts`))
+    const comfy =
+      served &&
+      checker
+        .getSymbolAtLocation(served)
+        ?.exports?.get(ts.escapeLeadingUnderscores('comfy'))
+    if (!comfy) return [`${name}: dist/api/${name}.d.ts exports no comfy`]
+    const surface = surfaceOf(
+      checker,
+      checker.getTypeOfSymbol(comfy),
+      'Comfy',
+      bundle
+    )
+    const baselineFile = join(surfaceDirectory, `${name}.txt`)
+    if (updateSurface) {
+      writeFileSync(baselineFile, `${surface.join('\n')}\n`)
+      return []
+    }
+    const baseline = readFileSync(baselineFile, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+    return surfaceChanges(baseline, surface, featuresOf(name)).map(
+      (change) => `${name}: ${change}`
+    )
+  })
 
   if (diagnostics.length) process.stderr.write(format(diagnostics))
   if (unresolved.length) {
@@ -203,7 +242,17 @@ try {
       `Published types reference private declarations: ${privateImports.join(', ')}\n`
     )
   }
-  if (diagnostics.length || unresolved.length || privateImports.length)
+  if (changes.length) {
+    process.stderr.write(
+      `The node API surface changed without a listed feature:\n${changes.join('\n')}\n`
+    )
+  }
+  if (
+    diagnostics.length ||
+    unresolved.length ||
+    privateImports.length ||
+    changes.length
+  )
     process.exitCode = 1
   else {
     process.stdout.write(`Published types resolve for consumers: ${bundle}\n`)

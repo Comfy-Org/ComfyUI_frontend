@@ -1,7 +1,7 @@
 import { once } from 'es-toolkit'
 import { defineStore } from 'pinia'
 
-import type { Comfy } from '@/platform/extApi/comfy'
+import type { Comfy } from '@/platform/extApi/types'
 import {
   extPromptStages,
   notifyExtQueueAfterRun,

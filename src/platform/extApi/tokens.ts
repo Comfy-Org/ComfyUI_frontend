@@ -1,29 +1,13 @@
 import { parseWithSchema } from './schema'
 import type {
-  CommandToken,
+  Comfy,
   ComponentTarget,
   ComponentToken,
+  DefineComponentOptions,
   ExtSchema,
-  ExternalSchema,
   JsonValue,
-  NodeSpec,
-  SettingDefinition,
-  SettingToken,
-  StorageToken
+  SettingDefinition
 } from './types'
-
-export interface DefineComponentOptions<
-  T,
-  Target extends ComponentTarget,
-  Persist extends boolean
-> {
-  readonly target: Target
-  readonly persist?: Persist
-  readonly schema: ExternalSchema<T>
-  readonly migrateLegacy?: (
-    legacy: Readonly<Record<string, unknown>>
-  ) => T | undefined
-}
 
 /** Declares a strongly typed component token backed by a single schema. */
 export function defineComponent<
@@ -45,22 +29,14 @@ export function defineComponent<
   })
 }
 
-export function defineCommand(
-  id: string,
-  options: {
-    readonly label: string
-    readonly keybinding?: string
-    readonly scope?: 'global' | 'canvas'
-  }
-): CommandToken {
-  return Object.freeze({
+export const defineCommand: Comfy['defineCommand'] = (id, options) =>
+  Object.freeze({
     __tokenKind: 'CommandToken',
     id,
     label: options.label,
     keybinding: options.keybinding,
     scope: options.scope
   })
-}
 
 function resolveSettingDefault<T extends string | number | boolean>(
   schema: ExtSchema<T>
@@ -98,15 +74,7 @@ function resolveSettingAttrs(
   return { min: meta.min, max: meta.max, step: meta.step }
 }
 
-export function defineSetting<T extends string | number | boolean>(
-  id: string,
-  schema: ExtSchema<T> & { readonly defaultValue?: T },
-  extra?: {
-    readonly name?: string
-    readonly tooltip?: string
-    readonly category?: readonly string[]
-  }
-): SettingToken<T> {
+export const defineSetting: Comfy['defineSetting'] = (id, schema, extra) => {
   const meta = schema.meta
   const defaultValue = resolveSettingDefault(schema)
   const definition: SettingDefinition = {
@@ -129,36 +97,20 @@ export function defineSetting<T extends string | number | boolean>(
   })
 }
 
-export function defineStorage<T>(
-  path: string,
-  schema: ExternalSchema<T>,
-  options: { readonly default: T }
-): StorageToken<T> {
-  return Object.freeze({
+export const defineStorage: Comfy['defineStorage'] = (path, schema, options) =>
+  Object.freeze({
     __tokenKind: 'StorageToken',
     path,
     defaultValue: options.default,
     schema,
     parse: (raw: unknown) => parseWithSchema(schema, raw)
   })
-}
 
-export function defineNodeSpec<
-  const TType extends string,
-  TWidgets extends Record<string, ExtSchema>
->(
-  type: TType,
-  spec: {
-    readonly widgets: TWidgets
-    readonly inputs?: readonly string[]
-    readonly outputs?: readonly string[]
-  }
-): NodeSpec<TWidgets, TType> {
-  return Object.freeze({
+export const defineNodeSpec: Comfy['defineNodeSpec'] = (type, spec) =>
+  Object.freeze({
     __tokenKind: 'NodeSpec',
     type,
     widgets: spec.widgets,
     inputs: spec.inputs,
     outputs: spec.outputs
   })
-}

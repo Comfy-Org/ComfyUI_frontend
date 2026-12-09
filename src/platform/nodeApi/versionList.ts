@@ -1,4 +1,4 @@
-import type { Comfy } from '@/platform/extApi/comfy'
+import type { Comfy } from '@/platform/extApi/types'
 
 import type { NodeApiRuntime } from './runtime'
 import type { VERSION_NAMES } from './versionNames'

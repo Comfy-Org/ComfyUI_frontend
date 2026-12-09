@@ -1,9 +1,13 @@
 import type {
+  BooleanSchemaOptions,
+  EnumSchemaOptions,
   ExtSchema,
   ExternalSchema,
-  InferSchema,
   JsonValue,
-  SettingSchemaMeta
+  NumberSchemaOptions,
+  SchemaBuilder,
+  ShapeOutput,
+  StringSchemaOptions
 } from './types'
 
 function isPlainObjectProto(value: object): boolean {
@@ -106,25 +110,6 @@ export function parseWithSchema<T>(
   return toFrozenSavable(result as T)
 }
 
-interface StringSchemaOptions extends SettingSchemaMeta {
-  readonly default?: string
-  readonly minLength?: number
-  readonly maxLength?: number
-}
-
-interface NumberSchemaOptions extends SettingSchemaMeta {
-  readonly default?: number
-  readonly int?: boolean
-}
-
-interface BooleanSchemaOptions extends SettingSchemaMeta {
-  readonly default?: boolean
-}
-
-interface EnumSchemaOptions<V extends string> extends SettingSchemaMeta {
-  readonly default?: V
-}
-
 function isWithinNumberBounds(
   raw: number,
   options?: NumberSchemaOptions
@@ -143,26 +128,8 @@ function isValidNumberValue(
   return isWithinNumberBounds(raw, options)
 }
 
-type OptionalKeys<Shape extends Record<string, ExtSchema>> = {
-  [K in keyof Shape]: undefined extends InferSchema<Shape[K]> ? K : never
-}[keyof Shape]
-
-type RequiredKeys<Shape extends Record<string, ExtSchema>> = Exclude<
-  keyof Shape,
-  OptionalKeys<Shape>
->
-
-type ShapeOutput<Shape extends Record<string, ExtSchema>> = {
-  readonly [K in RequiredKeys<Shape>]: InferSchema<Shape[K]>
-} & {
-  readonly [K in OptionalKeys<Shape>]?: Exclude<
-    InferSchema<Shape[K]>,
-    undefined
-  >
-}
-
 /** Zero-dependency progressive schema builder (`t.*`) for Proposal H. */
-export const t = {
+export const t: SchemaBuilder = {
   string(options?: StringSchemaOptions): ExtSchema<string> {
     return {
       kind: 'string',
