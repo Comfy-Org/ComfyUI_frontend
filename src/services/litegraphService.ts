@@ -78,6 +78,7 @@ import {
   pasteFromClipspace
 } from '@/scripts/clipspace'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
@@ -809,6 +810,9 @@ export const useLitegraphService = () => {
     // because `registerNodeType` will overwrite the assignments.
     node.category = nodeDef.category
     node.title = nodeDef.display_name || nodeDef.name
+    const nodeDefStore = useNodeDefStore()
+    if (!nodeDefStore.getNodeDefByName(nodeDef.name))
+      nodeDefStore.addNodeDef(nodeDef)
 
     // Set skip_list for dev-only nodes based on current DevMode setting
     // This ensures nodes registered after initial load respect the current setting

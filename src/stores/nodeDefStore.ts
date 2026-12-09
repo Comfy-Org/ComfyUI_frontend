@@ -149,6 +149,12 @@ export interface DynamicComboSelection {
 
 const TOP_NODE_DEF_LIMIT = 64
 
+function toNodeDefImpl(nodeDef: ComfyNodeDefV1): ComfyNodeDefImpl {
+  return nodeDef instanceof ComfyNodeDefImpl
+    ? nodeDef
+    : new ComfyNodeDefImpl(nodeDef)
+}
+
 export const useNodeDefStore = defineStore('nodeDef', () => {
   const settingStore = useSettingStore()
 
@@ -223,19 +229,13 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     const newNodeDefsByName: Record<string, ComfyNodeDefImpl> = {}
 
     for (const nodeDef of nodeDefs) {
-      const nodeDefImpl =
-        nodeDef instanceof ComfyNodeDefImpl
-          ? nodeDef
-          : new ComfyNodeDefImpl(nodeDef)
-
-      newNodeDefsByName[nodeDef.name] = nodeDefImpl
+      newNodeDefsByName[nodeDef.name] = toNodeDefImpl(nodeDef)
     }
 
     nodeDefsByName.value = newNodeDefsByName
   }
   function addNodeDef(nodeDef: ComfyNodeDefV1) {
-    const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
-    nodeDefsByName.value[nodeDef.name] = nodeDefImpl
+    nodeDefsByName.value[nodeDef.name] = toNodeDefImpl(nodeDef)
   }
   function removeNodeDef(nodeName: string) {
     delete nodeDefsByName.value[nodeName]
