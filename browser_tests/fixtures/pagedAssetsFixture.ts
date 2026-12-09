@@ -48,6 +48,11 @@ function pageFor(url: URL): { response: ListAssetsResponse; start: number } {
   }
 }
 
+function isGeneratedGridQuery(url: URL) {
+  const tags = url.searchParams.get('tags_any')?.split(',') ?? []
+  return tags.includes('output') && !tags.includes('input')
+}
+
 export interface PagedAssets {
   /**
    * How deep into the list the backend has been asked to go, as the largest
@@ -79,8 +84,9 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
       const pattern = /\/api\/assets(?:\?.*)?$/
 
       await page.route(pattern, (route) => {
-        const { response, start } = pageFor(new URL(route.request().url()))
-        starts.push(start)
+        const url = new URL(route.request().url())
+        const { response, start } = pageFor(url)
+        if (isGeneratedGridQuery(url)) starts.push(start)
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
