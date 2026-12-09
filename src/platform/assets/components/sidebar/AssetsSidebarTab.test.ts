@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import {
   fireEvent,
@@ -9,11 +10,17 @@ import {
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { PROJECT_ITEM_NOT_FOUND_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'
@@ -90,6 +97,8 @@ vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))
 
 vi.mock(import('@/services/hdrViewerService'))
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const i18n = createI18n({
   legacy: false,
@@ -98,6 +107,14 @@ const i18n = createI18n({
     en: {
       assetBrowser: { jobId: 'Job ID' },
       g: { copyJobId: 'Copy Job ID' },
+      projects: {
+        assetsVisibilityNotice:
+          'Admins can see uploaded and generated files in this project.',
+        assetOpenError: "Couldn't open this item",
+        errors: {
+          unknown: 'Something went wrong. Try again.'
+        }
+      },
       sideToolbar: {
         backToAssets: 'Back to all assets',
         closeSidebar: 'Close sidebar',
@@ -411,5 +428,268 @@ describe('AssetsSidebarTab tab panel', () => {
       'tabindex',
       '0'
     )
+  })
+})
+
+describe('AssetsSidebarTab project assets', () => {
+  async function selectNonDefaultProject() {
+    vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    return projectsStore
+  }
+
+  async function selectDefaultProject() {
+    vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-default')
+    return projectsStore
+  }
+
+  it('shows the visibility notice without a dismiss button for a non-default project', async () => {
+    await selectNonDefaultProject()
+    renderTab()
+
+    const notice = screen.getByRole('note')
+    expect(notice).toHaveTextContent(
+      'Admins can see uploaded and generated files in this project.'
+    )
+    expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('hides the visibility notice for the default project', async () => {
+    await selectDefaultProject()
+    renderTab()
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('keeps notice hidden and asset open unchanged when projects are unavailable', async () => {
+    const fetchSpy = vi.spyOn(api, 'fetchApi')
+    useAssetsStore().outputAssets.items = [
+      { ...folderAsset, id: 'clip', name: 'clip.mp4' }
+    ]
+    renderTab()
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('shows the item not found dialog when opening an asset returns 404 in a non-default project', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'missing-asset',
+        name: 'missing.png',
+        user_metadata: { assetId: 'missing-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/missing-asset')
+    )
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(true)
+    expect(toastError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+  })
+
+  it('reports the error and shows an error toast without opening preview or not-found dialog when lookup returns 500', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    vi.spyOn(api, 'fetchApi').mockResolvedValueOnce(
+      new Response(null, { status: 500 })
+    )
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'server-error-asset',
+        name: 'broken.png',
+        user_metadata: { assetId: 'server-error-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'assets',
+        errorType: 'error_loading_project_asset',
+        context: { status: 500 }
+      })
+    )
+    expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
+      description: 'Something went wrong. Try again.'
+    })
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('reports the error and shows an error toast without opening preview or not-found dialog on network failure', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    const networkError = new TypeError('Failed to fetch')
+    vi.spyOn(api, 'fetchApi').mockRejectedValueOnce(networkError)
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'network-error-asset',
+        name: 'offline.png',
+        user_metadata: { assetId: 'network-error-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(networkError, {
+        surface: 'assets',
+        errorType: 'error_loading_project_asset'
+      })
+    )
+    expect(toastError).toHaveBeenCalledWith("Couldn't open this item", {
+      description: 'Something went wrong. Try again.'
+    })
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('does not open preview, report an error, or show a toast when the asset lookup is aborted', async () => {
+    await selectNonDefaultProject()
+    const toastError = vi.spyOn(useToast(), 'error')
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'aborted-asset',
+        name: 'aborted.png',
+        user_metadata: { assetId: 'aborted-asset' }
+      }
+    ]
+    renderTab()
+    vi.mocked(reportError).mockClear()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/aborted-asset')
+    )
+    expect(reportError).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBe('')
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('opens the lightbox normally when the single-asset lookup succeeds in a non-default project', async () => {
+    await selectNonDefaultProject()
+    const fetchSpy = vi
+      .spyOn(api, 'fetchApi')
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        id: 'present-asset',
+        name: 'present.png',
+        user_metadata: { assetId: 'present-asset' }
+      }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith('/assets/present-asset')
+    )
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+    expect(
+      useDialogStore().dialogStack.some(
+        ({ key }) => key === PROJECT_ITEM_NOT_FOUND_DIALOG_KEY
+      )
+    ).toBe(false)
+  })
+
+  it('does not intercept asset open with a lookup in the default project', async () => {
+    await selectDefaultProject()
+    const fetchSpy = vi.spyOn(api, 'fetchApi')
+    useAssetsStore().outputAssets.items = [
+      { ...folderAsset, id: 'default-asset', name: 'default.png' }
+    ]
+    renderTab()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
+  })
+
+  it('renders assets created by another user returned by the server without client-side owner filtering', async () => {
+    onTestFinished(() =>
+      localStorage.removeItem('Comfy.Assets.Sidebar.ViewMode')
+    )
+    await selectNonDefaultProject()
+    useAssetsStore().outputAssets.items = [
+      {
+        id: 'own-asset',
+        name: 'own-output.png',
+        created_at: '2026-01-02T00:00:00Z',
+        updated_at: '2026-01-02T00:00:00Z',
+        project_id: 'proj-studio',
+        tags: ['output'],
+        user_metadata: { created_by: 'u-alice' }
+      },
+      {
+        id: 'teammate-asset',
+        name: 'teammate-output.png',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        project_id: 'proj-studio',
+        tags: ['output'],
+        user_metadata: { created_by: 'u-bob' }
+      }
+    ]
+    renderTab({ realList: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'List view' }))
+
+    expect(await screen.findByText('own-output.png')).toBeVisible()
+    expect(await screen.findByText('teammate-output.png')).toBeVisible()
   })
 })
