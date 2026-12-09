@@ -3,6 +3,7 @@ import {
   comfyExpect as expect
 } from '@e2e/fixtures/ComfyPage'
 import {
+  mockCompatibilityReplacements,
   mockDeprecatedNodeReplacements,
   mockDynamicInputReplacements,
   mockNodeReplacements,
@@ -15,6 +16,7 @@ import {
 import {
   getDeprecatedNodesGroup,
   getSwapNodesGroup,
+  registerCompatibleSliders,
   setupNodeReplacement
 } from '@e2e/fixtures/helpers/NodeReplacementHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -267,6 +269,58 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       expect(prompt['5']).toMatchObject({
         class_type: 'ControlNetLoader',
         inputs: { control_net_name: 't2iadapter_model.safetensors' }
+      })
+    })
+  })
+
+  test.describe('Compatible replacements', { tag: '@vue-nodes' }, () => {
+    test.beforeEach(async ({ comfyPage }) => {
+      await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+      await registerCompatibleSliders(comfyPage)
+      await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
+    })
+
+    test('Swaps one node to its compatible replacement and back from the Repair menu', async ({
+      comfyPage
+    }) => {
+      async function savedNodes() {
+        return (await comfyPage.workflow.getExportedWorkflow()).nodes.map(
+          ({ id, type, widgets_values }) => ({ id, type, widgets_values })
+        )
+      }
+
+      await test.step('Use the compatible replacement for the first slider', async () => {
+        const { header } =
+          await comfyPage.vueNodes.getFixtureByTitle(/^E2E_Slider$/)
+        await comfyPage.contextMenu.openFor(header)
+        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
+        await comfyPage.contextMenu.clickMenuItemExact(
+          'Use Compatible Replacement'
+        )
+        await expect.poll(savedNodes).toEqual([
+          { id: 1, type: 'E2E_Slider (Compat)', widgets_values: [0.25] },
+          { id: 2, type: 'E2E_Slider', widgets_values: [0.75] }
+        ])
+      })
+
+      await test.step('Use the original node again', async () => {
+        const { header } = await comfyPage.vueNodes.getFixtureByTitle(
+          'E2E_Slider (Compat)'
+        )
+        await comfyPage.contextMenu.openFor(header)
+        await comfyPage.contextMenu.clickMenuItemExact('Use Original Node')
+        await expect.poll(savedNodes).toEqual([
+          { id: 1, type: 'E2E_Slider', widgets_values: [0.25] },
+          { id: 2, type: 'E2E_Slider', widgets_values: [0.75] }
+        ])
+      })
+
+      await test.step('Undo takes back only the restore', async () => {
+        await comfyPage.keyboard.undo()
+        await expect.poll(savedNodes).toEqual([
+          { id: 1, type: 'E2E_Slider (Compat)', widgets_values: [0.25] },
+          { id: 2, type: 'E2E_Slider', widgets_values: [0.75] }
+        ])
       })
     })
   })
