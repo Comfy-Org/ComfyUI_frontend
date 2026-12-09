@@ -24,6 +24,13 @@ import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
+import {
+  clearPreservedQuery,
+  mergePreservedQueryIntoQuery
+} from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import {
@@ -113,6 +120,8 @@ describe('WorkspaceAuthGate', () => {
     )
   })
 
+  afterEach(() => clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE))
+
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
@@ -143,6 +152,7 @@ describe('WorkspaceAuthGate', () => {
     })
     vi.mocked(useTeamWorkspaceStore().switchWorkspace).mockResolvedValue(false)
     const router = createTestRouter()
+    installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
     await router.push('/?workspace=unavailable&workspace_open=1')
     mountComponent(router)
 
@@ -156,6 +166,12 @@ describe('WorkspaceAuthGate', () => {
     await userEvent.click(screen.getByRole('button', { name: /My workspace/ }))
     expect(await screen.findByTestId('slot-content')).toBeInTheDocument()
     expect(router.currentRoute.value.query).toEqual({})
+    expect(
+      mergePreservedQueryIntoQuery(
+        PRESERVED_QUERY_NAMESPACES.WORKSPACE,
+        router.currentRoute.value.query
+      )
+    ).toBeUndefined()
   })
 
   describe('non-cloud builds', () => {

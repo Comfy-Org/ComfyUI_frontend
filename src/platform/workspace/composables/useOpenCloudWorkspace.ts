@@ -4,6 +4,9 @@ import {
 } from '@comfyorg/account-core/workspaceLink'
 import { useRoute, useRouter } from 'vue-router'
 
+import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+
 import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -21,6 +24,7 @@ export function useOpenCloudWorkspace() {
     delete query[OPEN_CLOUD_PARAM]
     delete query[WORKSPACE_LINK_PARAM]
     await router.replace({ query })
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKSPACE)
   }
 
   async function resolveWorkspaceOpen(): Promise<
