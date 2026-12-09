@@ -16,6 +16,7 @@ import {
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import {
+  applyRecoveryMarks,
   clearAllUnrecoveredDraftPaths,
   clearUnrecoveredDraftPaths,
   isUnrecoveredDraftPath,
@@ -169,18 +170,23 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     remappedStrip: TabStrip
     failedDraftKeys: Set<string>
     deferredDraftKeys: Set<string>
+    recoveredDraftKeys: Set<string>
   }> {
     const { restoredPaths, failedPaths } = restoreTemporaryWorkflowsFromDrafts(
       targetStrip.paths,
       { skipExistingPath: holding.path }
     )
-    const { remappedStrip, failedDraftKeys, deferredDraftKeys } =
-      reconcileRememberedDraftKeys(
-        targetStrip,
-        restoredPaths,
-        failedPaths,
-        holding.path
-      )
+    const {
+      remappedStrip,
+      failedDraftKeys,
+      deferredDraftKeys,
+      recoveredDraftKeys
+    } = reconcileRememberedDraftKeys(
+      targetStrip,
+      restoredPaths,
+      failedPaths,
+      holding.path
+    )
     const isRestorableCandidate = (path: string) =>
       path !== holding.path &&
       !failedPaths.has(path) &&
@@ -198,7 +204,8 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         opened: false,
         remappedStrip,
         failedDraftKeys,
-        deferredDraftKeys
+        deferredDraftKeys,
+        recoveredDraftKeys
       }
     }
     const firstIndex = restorable.indexOf(first.path)
@@ -210,7 +217,13 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
           }
         : { left: restorable }
     )
-    return { opened: true, remappedStrip, failedDraftKeys, deferredDraftKeys }
+    return {
+      opened: true,
+      remappedStrip,
+      failedDraftKeys,
+      deferredDraftKeys,
+      recoveredDraftKeys
+    }
   }
 
   async function closeLeavingTabs(
@@ -249,6 +262,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     remappedStrip: TabStrip,
     failedDraftKeys: ReadonlySet<string>,
     deferredDraftKeys: ReadonlySet<string>,
+    recoveredDraftKeys: ReadonlySet<string>,
     holding: ComfyWorkflow
   ): Promise<void> {
     const scope = draftStore.getScope()
@@ -260,7 +274,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
         pendingRestores.set(toId, merged)
         tabStrips.set(toId, merged)
         persistTabStrip(merged)
-        markUnrecoveredDraftPaths(scope, failedDraftKeys)
+        applyRecoveryMarks(scope, recoveredDraftKeys, failedDraftKeys)
         return
       }
       pendingRestores.delete(toId)
@@ -311,14 +325,20 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       await nextTick()
       await workflowStore.syncWorkflows()
       const targetStrip = tabStrips.get(toId) ?? readPersistedTabStrip()
-      const { opened, remappedStrip, failedDraftKeys, deferredDraftKeys } =
-        await openTabStrip(targetStrip, holding)
+      const {
+        opened,
+        remappedStrip,
+        failedDraftKeys,
+        deferredDraftKeys,
+        recoveredDraftKeys
+      } = await openTabStrip(targetStrip, holding)
       await finalizeTargetRestore(
         toId,
         opened,
         remappedStrip,
         failedDraftKeys,
         deferredDraftKeys,
+        recoveredDraftKeys,
         holding
       )
       return true

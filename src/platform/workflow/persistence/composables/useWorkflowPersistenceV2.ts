@@ -24,10 +24,9 @@ import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
 import {
-  clearUnrecoveredDraftPaths,
+  applyRecoveryMarks,
   isProjectSwitching,
-  isUnrecoveredDraftPath,
-  markUnrecoveredDraftPaths
+  isUnrecoveredDraftPath
 } from '@/platform/workspace/projects/projectSwitchState'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -531,17 +530,17 @@ export function useWorkflowPersistenceV2() {
     failedPaths: ReadonlySet<string>
   ): void {
     if (!storedDraftKeys) return
-    const { failedDraftKeys } = reconcileRememberedDraftKeys(
-      { paths, activePath, draftKeys: storedDraftKeys },
-      restoredPaths,
-      failedPaths
+    const { failedDraftKeys, recoveredDraftKeys } =
+      reconcileRememberedDraftKeys(
+        { paths, activePath, draftKeys: storedDraftKeys },
+        restoredPaths,
+        failedPaths
+      )
+    applyRecoveryMarks(
+      draftStore.getScope(),
+      recoveredDraftKeys,
+      failedDraftKeys
     )
-    const scope = draftStore.getScope()
-    if (failedDraftKeys.size > 0) {
-      markUnrecoveredDraftPaths(scope, failedDraftKeys)
-    } else {
-      clearUnrecoveredDraftPaths(scope)
-    }
   }
 
   function persistStartupDraftKeys(

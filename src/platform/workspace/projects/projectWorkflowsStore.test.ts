@@ -26,6 +26,7 @@ import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/compos
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
@@ -52,6 +53,9 @@ import { defaultGraph } from '@/scripts/defaultGraph'
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'), {
+  spy: true
+})
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
   spy: true
 })
@@ -2031,6 +2035,403 @@ describe('project workflows panel integration', () => {
       expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
     } finally {
       hostApp.unmount()
+    }
+  })
+
+  it('clears the mark for a previously failed temporary on full retry so subsequent edits autosave', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-retry-a-recovers'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const pathA = 'workflows/Unsaved Workflow.json'
+    const pathB = 'workflows/Temp B.json'
+    const draftA = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'draft-a' }
+    }
+    const draftB = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'draft-b' }
+    }
+    const editedA = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'edited-a-after-retry' }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    const graphChangedHandlers: Array<() => void> = []
+    const apiEvents: EventTarget = api
+    vi.spyOn(apiEvents, 'addEventListener').mockImplementation(
+      (type, listener) => {
+        if (type === 'graphChanged' && typeof listener === 'function') {
+          graphChangedHandlers.push(() => listener(new Event('graphChanged')))
+        }
+      }
+    )
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(pathA, JSON.stringify(draftA), {
+      name: 'Unsaved Workflow.json',
+      isTemporary: true
+    })
+    draftStore.saveDraft(pathB, JSON.stringify(draftB), {
+      name: 'Temp B.json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([pathA, pathB], 0, {
+      [pathA]: pathA,
+      [pathB]: pathB
+    })
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    const PersistenceHost = defineComponent({
+      setup() {
+        useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    const tryMoveSpy = vi
+      .spyOn(draftStore, 'tryMoveDraft')
+      .mockReturnValueOnce(false)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+      expect(tryMoveSpy).toHaveBeenCalledOnce()
+      expect(isUnrecoveredDraftPath(studioScope, pathA)).toBe(true)
+      expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(false)
+
+      vi.mocked(confirmUnsavedWorkBeforeSwitch)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(true)
+      expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      const active = store.activeWorkflow
+      assert.exists(active)
+      expect(isUnrecoveredDraftPath(studioScope, pathA)).toBe(false)
+      expect(isUnrecoveredDraftPath(studioScope, active.path)).toBe(false)
+
+      active.changeTracker.activeState = editedA
+      active.isModified = true
+      currentSerializedGraph = editedA
+
+      for (const handler of graphChangedHandlers) handler()
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(
+        JSON.parse(draftStore.getDraft(active.path)?.data ?? '{}').extra
+      ).toEqual({ marker: 'edited-a-after-retry' })
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('clears the recovered temporary mark while keeping a newly failed sibling marked on partial retry', async () => {
+    await enableProjectsAndSelect()
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-partial-retry-a-ok-b-fail'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const projectSwitch = useProjectSwitchStore()
+    const tabState = useWorkflowTabState()
+
+    const pathA = 'workflows/Unsaved Workflow.json'
+    const pathB = 'workflows/Temp B.json'
+    const draftA = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'draft-a' }
+    }
+    const draftB = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'draft-b-protected' }
+    }
+    const editedA = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'edited-a-on-partial-retry' }
+    }
+    const editedB = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'should-not-overwrite-b' }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    const graphChangedHandlers: Array<() => void> = []
+    const apiEvents: EventTarget = api
+    vi.spyOn(apiEvents, 'addEventListener').mockImplementation(
+      (type, listener) => {
+        if (type === 'graphChanged' && typeof listener === 'function') {
+          graphChangedHandlers.push(() => listener(new Event('graphChanged')))
+        }
+      }
+    )
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    let studioRows: WorkflowResponse[] = []
+    vi.mocked(projectWorkflowsApi.list).mockImplementation(
+      async () => studioRows
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        const blank = store.createTemporary(
+          'Unsaved Workflow.json',
+          defaultGraph
+        )
+        await store.openWorkflow(blank)
+        return true
+      }
+    )
+
+    setSelectedProjectId('proj-studio')
+    const studioScope = draftStore.getScope()
+    draftStore.saveDraft(pathA, JSON.stringify(draftA), {
+      name: 'Unsaved Workflow.json',
+      isTemporary: true
+    })
+    draftStore.saveDraft(pathB, JSON.stringify(draftB), {
+      name: 'Temp B.json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([pathA, pathB], 0, {
+      [pathA]: pathA,
+      [pathB]: pathB
+    })
+    setSelectedProjectId(undefined)
+
+    const defaultTab = store.createNewTemporary(
+      'default-tab.json',
+      defaultGraph
+    )
+    await store.openWorkflow(defaultTab)
+
+    const PersistenceHost = defineComponent({
+      setup() {
+        useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    const tryMoveSpy = vi
+      .spyOn(draftStore, 'tryMoveDraft')
+      .mockReturnValueOnce(false)
+
+    try {
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+      expect(tryMoveSpy).toHaveBeenCalledOnce()
+      expect(isUnrecoveredDraftPath(studioScope, pathA)).toBe(true)
+      expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(false)
+
+      vi.mocked(confirmUnsavedWorkBeforeSwitch)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(true)
+      expect(await projectSwitch.switchTo('proj-default')).toBe(true)
+
+      studioRows = [row('wf-occupies-b', 'Temp B', { latest_version: 1 })]
+      expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
+
+      const activeA = store.activeWorkflow
+      assert.exists(activeA)
+      expect(isUnrecoveredDraftPath(studioScope, pathA)).toBe(false)
+      expect(isUnrecoveredDraftPath(studioScope, activeA.path)).toBe(false)
+      expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(true)
+
+      activeA.changeTracker.activeState = editedA
+      activeA.isModified = true
+      currentSerializedGraph = editedA
+      for (const handler of graphChangedHandlers) handler()
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(
+        JSON.parse(draftStore.getDraft(activeA.path)?.data ?? '{}').extra
+      ).toEqual({ marker: 'edited-a-on-partial-retry' })
+
+      vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
+        row('wf-occupies-b', 'Temp B Moved', { latest_version: 1 })
+      )
+      const occupantB = store.getWorkflowByPath(pathB)
+      assert.exists(occupantB)
+      await store.renameWorkflow(occupantB, 'workflows/Temp B Moved.json')
+
+      const reusedB = store.createNewTemporary('Temp B.json', defaultGraph)
+      reusedB.lastModified = Date.now() + 60_000
+      const loadedReusedB = await store.openWorkflow(reusedB)
+      loadedReusedB.changeTracker.activeState = editedB
+      loadedReusedB.isModified = true
+      currentSerializedGraph = editedB
+
+      for (const handler of graphChangedHandlers) handler()
+      window.dispatchEvent(new Event('pagehide'))
+      expect(checkpointWorkflowRecovery()).toBe(false)
+
+      expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(true)
+      expect(
+        JSON.parse(draftStore.getDraft(pathB)?.data ?? '{}').extra
+      ).toEqual({ marker: 'draft-b-protected' })
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('clears a previously marked temporary on cached reopen without relying on markDraftUsed', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-cached-reopen-unmarks'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const tabState = useWorkflowTabState()
+    const studioScope = draftStore.getScope()
+
+    const pathA = 'workflows/Temp A.json'
+    const pathB = 'workflows/Temp B.json'
+    const draftA = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'cached-a' }
+    }
+    const draftB = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'draft-b' }
+    }
+    const editedA = {
+      ...structuredClone(defaultGraph),
+      extra: { marker: 'edited-cached-a' }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    const graphChangedHandlers: Array<() => void> = []
+    const apiEvents: EventTarget = api
+    vi.spyOn(apiEvents, 'addEventListener').mockImplementation(
+      (type, listener) => {
+        if (type === 'graphChanged' && typeof listener === 'function') {
+          graphChangedHandlers.push(() => listener(new Event('graphChanged')))
+        }
+      }
+    )
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-occupies-b', 'Temp B', { latest_version: 1 })
+    ])
+
+    const preloadedA = store.createNewTemporary('Temp A.json', draftA)
+    await preloadedA.load()
+    draftStore.saveDraft(pathA, JSON.stringify(draftA), {
+      name: 'Temp A.json',
+      isTemporary: true
+    })
+    draftStore.saveDraft(pathB, JSON.stringify(draftB), {
+      name: 'Temp B.json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([pathA, pathB], 0, {
+      [pathA]: pathA,
+      [pathB]: pathB
+    })
+    markUnrecoveredDraftPaths(studioScope, [pathA])
+
+    const markDraftUsedSpy = vi.spyOn(draftStore, 'markDraftUsed')
+    markDraftUsedSpy.mockClear()
+
+    let persistence!: ReturnType<typeof useWorkflowPersistenceV2>
+    const PersistenceHost = defineComponent({
+      setup() {
+        persistence = useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    try {
+      await persistence.restoreWorkflowTabsState()
+      await nextTick()
+
+      expect(markDraftUsedSpy).not.toHaveBeenCalled()
+      expect(isUnrecoveredDraftPath(studioScope, pathA)).toBe(false)
+      expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(true)
+
+      const active = store.activeWorkflow
+      assert.exists(active)
+      active.changeTracker.activeState = editedA
+      active.isModified = true
+      currentSerializedGraph = editedA
+
+      for (const handler of graphChangedHandlers) handler()
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(
+        JSON.parse(draftStore.getDraft(pathA)?.data ?? '{}').extra
+      ).toEqual({ marker: 'edited-cached-a' })
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
     }
   })
 })

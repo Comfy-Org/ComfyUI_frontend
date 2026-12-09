@@ -34,3 +34,15 @@ export function clearAllUnrecoveredDraftPaths(): void {
 export function isUnrecoveredDraftPath(scope: string, path: string): boolean {
   return unrecoveredDraftPaths.has(`${scope}:${path}`)
 }
+
+/** Clears marks for judged keys that recovered and marks those that failed. */
+export function applyRecoveryMarks(
+  scope: string,
+  judgedKeys: Iterable<string>,
+  failedKeys: ReadonlySet<string>
+): void {
+  for (const key of judgedKeys) {
+    if (!failedKeys.has(key)) clearUnrecoveredDraftPath(scope, key)
+  }
+  markUnrecoveredDraftPaths(scope, failedKeys)
+}

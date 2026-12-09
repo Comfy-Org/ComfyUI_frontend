@@ -330,15 +330,18 @@ export function reconcileRememberedDraftKeys(
   remappedStrip: RememberedTabStrip
   failedDraftKeys: Set<string>
   deferredDraftKeys: Set<string>
+  recoveredDraftKeys: Set<string>
 } {
   const resolvePath = (path: string) => restoredPaths.get(path) ?? path
   const remappedPaths: string[] = []
   const remappedDraftKeys: Record<string, string> = {}
   const failedDraftKeys = new Set<string>()
   const deferredDraftKeys = new Set<string>()
+  const recoveredDraftKeys = new Set<string>()
   for (const originalPath of paths) {
     const resolvedPath = resolvePath(originalPath)
     remappedPaths.push(resolvedPath)
+    const remembered = draftKeys?.[originalPath]
     const draftKey = resolveEntryDraftKey(
       originalPath,
       resolvedPath,
@@ -351,7 +354,7 @@ export function reconcileRememberedDraftKeys(
       originalPath,
       resolvedPath,
       draftKey,
-      draftKeys?.[originalPath],
+      remembered,
       restoredPaths,
       failedPaths,
       holdingPath
@@ -360,7 +363,13 @@ export function reconcileRememberedDraftKeys(
       remappedDraftKeys[resolvedPath] = draftKey
     }
     deferredDraftKeys.add(draftKey)
-    if (unrecovered) failedDraftKeys.add(draftKey)
+    if (unrecovered) {
+      failedDraftKeys.add(draftKey)
+    } else {
+      recoveredDraftKeys.add(draftKey)
+      recoveredDraftKeys.add(originalPath)
+      if (remembered) recoveredDraftKeys.add(remembered)
+    }
   }
   collectOrphanRememberedDraftKeys(
     paths,
@@ -376,7 +385,12 @@ export function reconcileRememberedDraftKeys(
       ? { draftKeys: remappedDraftKeys }
       : {})
   }
-  return { remappedStrip, failedDraftKeys, deferredDraftKeys }
+  return {
+    remappedStrip,
+    failedDraftKeys,
+    deferredDraftKeys,
+    recoveredDraftKeys
+  }
 }
 
 /** Carries over still-unrecovered remembered draft keys when persisting open tab paths. */
