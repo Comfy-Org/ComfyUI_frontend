@@ -1227,6 +1227,78 @@ describe('workflowDraftStoreV2', () => {
         originalUpdatedAt
       )
     })
+
+    it('preserves main rename semantics even when another tab wrote the destination to localStorage', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const storedIndex = JSON.parse(localStorage.getItem(indexKey)!)
+      const otherKey = StorageKeys.draftKey('workflows/new.json')
+      storedIndex.order.push(otherKey)
+      storedIndex.entries[otherKey] = {
+        path: 'workflows/new.json',
+        name: 'new',
+        isTemporary: true,
+        updatedAt: Date.now()
+      }
+      localStorage.setItem(indexKey, JSON.stringify(storedIndex))
+
+      store.moveDraft('workflows/old.json', 'workflows/new.json', 'new')
+
+      expect(store.getDraft('workflows/old.json')).toBeNull()
+      expect(store.getDraft('workflows/new.json')?.data).toBe('{"data":"mine"}')
+    })
+  })
+
+  describe('tryMoveDraft', () => {
+    it('refuses to move when another tab wrote the destination to localStorage', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const storedIndex = JSON.parse(localStorage.getItem(indexKey)!)
+      const otherKey = StorageKeys.draftKey('workflows/new.json')
+      storedIndex.order.push(otherKey)
+      storedIndex.entries[otherKey] = {
+        path: 'workflows/new.json',
+        name: 'new',
+        isTemporary: true,
+        updatedAt: Date.now()
+      }
+      localStorage.setItem(indexKey, JSON.stringify(storedIndex))
+
+      expect(
+        store.tryMoveDraft('workflows/old.json', 'workflows/new.json', 'new')
+      ).toBe(false)
+      expect(store.getDraft('workflows/old.json')?.data).toBe('{"data":"mine"}')
+    })
+
+    it('rolls back the cached index when persisting the move fails', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const realSetItem = localStorage.setItem.bind(localStorage)
+      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if (key === indexKey) {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        }
+        realSetItem(key, value)
+      })
+
+      expect(
+        store.tryMoveDraft('workflows/old.json', 'workflows/new.json', 'new')
+      ).toBe(false)
+      expect(store.getDraft('workflows/old.json')?.data).toBe('{"data":"mine"}')
+      expect(store.getDraft('workflows/new.json')).toBeNull()
+    })
   })
 
   describe('getMostRecentPath', () => {

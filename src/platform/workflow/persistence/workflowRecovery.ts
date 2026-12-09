@@ -127,7 +127,7 @@ function restoreRemappedTemporaryDraft(
     restored.lastModified = draft.updatedAt
     return restored.path
   }
-  if (draftStore.moveDraft(path, restored.path, restored.key)) {
+  if (draftStore.tryMoveDraft(path, restored.path, restored.key)) {
     restored.lastModified = draft.updatedAt
     return restored.path
   }

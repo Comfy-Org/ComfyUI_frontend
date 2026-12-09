@@ -406,16 +406,28 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     }
   }
 
-  function moveDraft(oldPath: string, newPath: string, name: string): boolean {
+  /**
+   * Moves a draft from one path to another (rename).
+   */
+  function moveDraft(oldPath: string, newPath: string, name: string): void {
     const workspaceId = currentWorkspaceId()
-    const stored = readIndex(workspaceId)
-    if (
-      oldPath !== newPath &&
-      stored &&
-      getEntryByPath(stored, newPath) !== null
-    ) {
-      return false
+    const index = ownedIndex(workspaceId, oldPath)
+    movePendingLineage(workspaceId, index, oldPath, newPath)
+    const result = moveEntry(index, oldPath, newPath, name)
+
+    if (result) {
+      persistIndex(result.index)
+      reportedQuotaByDraft.delete(lineageKey(workspaceId, result.oldKey))
     }
+  }
+
+  function tryMoveDraft(
+    oldPath: string,
+    newPath: string,
+    name: string
+  ): boolean {
+    const workspaceId = currentWorkspaceId()
+    if (oldPath !== newPath && hasDraft(newPath)) return false
     const index = ownedIndex(workspaceId, oldPath)
     const result = moveEntry(index, oldPath, newPath, name)
     if (!result) return false
@@ -613,6 +625,7 @@ export const useWorkflowDraftStoreV2 = defineStore('workflowDraftV2', () => {
     saveDraft,
     removeDraft,
     moveDraft,
+    tryMoveDraft,
     hasDraft,
     markDraftUsed,
     getDraft,

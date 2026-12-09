@@ -31,11 +31,13 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     )
     const draftStore = useWorkflowDraftStoreV2()
     const moveSpy = vi.spyOn(draftStore, 'moveDraft')
+    const tryMoveSpy = vi.spyOn(draftStore, 'tryMoveDraft')
 
     const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH])
 
     expect(result.get(STORED_PATH)).toBe(REMAPPED_PATH)
     expect(moveSpy).not.toHaveBeenCalled()
+    expect(tryMoveSpy).not.toHaveBeenCalled()
     expect(draftStore.getDraft(STORED_PATH)?.data).toBe(DRAFT_DATA)
     expect(draftStore.getDraft(REMAPPED_PATH)).toBeNull()
   })
@@ -148,7 +150,7 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     expect(draftStore.getDraft(STORED_PATH)).toBeNull()
   })
 
-  it('keeps the original draft and unregisters the created workflow when moveDraft fails', () => {
+  it('keeps the original draft and unregisters the created workflow when tryMoveDraft fails', () => {
     const draftStore = useWorkflowDraftStoreV2()
     const workflowStore = useWorkflowStore()
     const created = fromPartial<ComfyWorkflow>({
@@ -161,7 +163,7 @@ describe('restoreTemporaryWorkflowsFromDrafts', () => {
     )
     vi.mocked(workflowStore.createTemporary).mockReturnValue(created)
     vi.mocked(workflowStore.isOpen).mockReturnValue(false)
-    vi.spyOn(draftStore, 'moveDraft').mockReturnValue(false)
+    vi.spyOn(draftStore, 'tryMoveDraft').mockReturnValue(false)
 
     const result = restoreTemporaryWorkflowsFromDrafts([STORED_PATH], {
       skipExistingPath: STORED_PATH
