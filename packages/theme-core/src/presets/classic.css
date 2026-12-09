@@ -65,6 +65,18 @@
       font-size: 12px;
     }
 
+    [data-part='menu-filter-field'] {
+      display: block;
+      height: auto;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    [data-part='menu-filter-icon'] {
+      display: none;
+    }
+
     [data-part='menu-filter'] {
       width: calc(100% - 10px);
       height: auto;
