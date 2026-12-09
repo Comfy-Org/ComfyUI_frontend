@@ -8,7 +8,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getActivePinia } from 'pinia'
-import { createApp, defineComponent } from 'vue'
+import { createApp, defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -21,6 +21,7 @@ import {
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
@@ -1770,6 +1771,266 @@ describe('project workflows panel integration', () => {
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('restores pending draft protection on startup via restoreWorkflowTabsState when a saved workflow occupies the remembered filename', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-startup-simon'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const tabState = useWorkflowTabState()
+    const studioScope = draftStore.getScope()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTempDraft: true }
+    }
+    const newTempEdit = {
+      ...structuredClone(defaultGraph),
+      extra: { overwrittenAfterReload: true }
+    }
+
+    let currentSerializedGraph = structuredClone(defaultGraph)
+    const graphChangedHandlers: Array<() => void> = []
+    const apiEvents: EventTarget = api
+    vi.spyOn(apiEvents, 'addEventListener').mockImplementation(
+      (type, listener) => {
+        if (type === 'graphChanged' && typeof listener === 'function') {
+          graphChangedHandlers.push(() => listener(new Event('graphChanged')))
+        }
+      }
+    )
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => currentSerializedGraph })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    ])
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'wf-saved-occupant-v1',
+      version: 1,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph)
+    })
+    vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
+      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 })
+    )
+
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+
+    let persistence!: ReturnType<typeof useWorkflowPersistenceV2>
+    const PersistenceHost = defineComponent({
+      setup() {
+        persistence = useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    try {
+      await persistence.restoreWorkflowTabsState()
+      await nextTick()
+
+      const occupant = store.getWorkflowByPath(tempPath)
+      assert.exists(occupant)
+      expect(projectWorkflowDraftKey(occupant)).toBe(
+        'projects/proj-studio/wf-saved-occupant'
+      )
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+
+      await store.renameWorkflow(occupant, 'workflows/Moved Saved.json')
+      await nextTick()
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+
+      const reusedTemp = store.createNewTemporary(
+        'Unsaved Workflow (1).json',
+        defaultGraph
+      )
+      reusedTemp.lastModified = Date.now() + 60_000
+      const loadedReused = await store.openWorkflow(reusedTemp)
+      await nextTick()
+      loadedReused.changeTracker.activeState = newTempEdit
+      loadedReused.isModified = true
+      currentSerializedGraph = newTempEdit
+
+      for (const handler of graphChangedHandlers) handler()
+      window.dispatchEvent(new Event('pagehide'))
+      expect(checkpointWorkflowRecovery()).toBe(false)
+
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
+      expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
+      expect(
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+      ).toEqual({ originalTempDraft: true })
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('clears the unrecovered mark and drops remembered draftKeys on startup when the original temporary draft is recovered', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-startup-recovered'
+    const draftStore = useWorkflowDraftStoreV2()
+    const store = useWorkflowStore()
+    const tabState = useWorkflowTabState()
+    const studioScope = draftStore.getScope()
+
+    const tempPath = 'workflows/Unsaved Workflow (1).json'
+    const originalTempDraft = {
+      ...structuredClone(defaultGraph),
+      extra: { originalTempDraft: true }
+    }
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        return true
+      }
+    )
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValue([])
+
+    draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
+      name: 'Unsaved Workflow (1).json',
+      isTemporary: true
+    })
+    tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
+    markUnrecoveredDraftPaths(studioScope, [tempPath])
+
+    let persistence!: ReturnType<typeof useWorkflowPersistenceV2>
+    const PersistenceHost = defineComponent({
+      setup() {
+        persistence = useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    try {
+      await persistence.restoreWorkflowTabsState()
+      await nextTick()
+
+      expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
+      expect(store.activeWorkflow?.path).toBe(tempPath)
+      expect(store.activeWorkflow?.activeState.extra).toEqual({
+        originalTempDraft: true
+      })
+      expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
+    } finally {
+      hostApp.unmount()
+      clearUnrecoveredDraftPaths(studioScope)
+    }
+  })
+
+  it('writes the exact main open-paths pointer shape without draftKeys when Projects is off', async () => {
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    api.initialClientId = 'client-flag-off-pointer'
+    const store = useWorkflowStore()
+    const tabState = useWorkflowTabState()
+    const path = 'workflows/flag-off.json'
+
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+    )
+    vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
+      fromPartial({ read_only: false })
+    )
+    vi.spyOn(app, 'loadGraphData').mockImplementation(
+      async (_graphData, _clean, _restoreView, workflow) => {
+        if (typeof workflow === 'object' && workflow !== null) {
+          await store.openWorkflow(workflow)
+          return true
+        }
+        return true
+      }
+    )
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
+      { path: 'flag-off.json', modified: 1000, size: 42 }
+    ])
+    vi.mocked(api.getUserData).mockResolvedValue(
+      new Response(JSON.stringify(defaultGraph), { status: 200 })
+    )
+
+    tabState.setOpenPaths([path], 0)
+
+    let persistence!: ReturnType<typeof useWorkflowPersistenceV2>
+    const PersistenceHost = defineComponent({
+      setup() {
+        persistence = useWorkflowPersistenceV2()
+        return () => null
+      }
+    })
+    const hostApp = createApp(PersistenceHost)
+    const activePinia = getActivePinia()
+    if (activePinia) hostApp.use(activePinia)
+    hostApp.use(i18n)
+    hostApp.mount(document.createElement('div'))
+
+    try {
+      await persistence.restoreWorkflowTabsState()
+      await nextTick()
+
+      const another = store.createNewTemporary('extra.json', defaultGraph)
+      await store.openWorkflow(another)
+      await nextTick()
+
+      expect(useProjectsStore().available).toBe(false)
+      expect(
+        sessionStorage.getItem(StorageKeys.openPaths(api.initialClientId))
+      ).toBe(
+        JSON.stringify({
+          workspaceId: 'personal',
+          paths: [path, another.path],
+          activeIndex: 1
+        })
+      )
+      expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
+    } finally {
+      hostApp.unmount()
     }
   })
 })

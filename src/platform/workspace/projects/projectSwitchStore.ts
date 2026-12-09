@@ -8,7 +8,11 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import { restoreTemporaryWorkflowsFromDrafts } from '@/platform/workflow/persistence/workflowRecovery'
+import type { RememberedTabStrip } from '@/platform/workflow/persistence/workflowRecovery'
+import {
+  reconcileRememberedDraftKeys,
+  restoreTemporaryWorkflowsFromDrafts
+} from '@/platform/workflow/persistence/workflowRecovery'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import {
@@ -23,11 +27,7 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
 
-interface TabStrip {
-  paths: string[]
-  activePath?: string
-  draftKeys?: Record<string, string>
-}
+type TabStrip = RememberedTabStrip
 
 function currentCanvas(): LGraphCanvas | undefined {
   return useApp().canvas
@@ -161,120 +161,6 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     }
   }
 
-  function resolveEntryDraftKey(
-    originalPath: string,
-    resolvedPath: string,
-    targetDraftKeys: Record<string, string> | undefined,
-    restoredPaths: ReadonlyMap<string, string>,
-    failedPaths: ReadonlySet<string>,
-    holdingPath: string
-  ): string {
-    if (failedPaths.has(originalPath)) return originalPath
-    if (restoredPaths.has(originalPath)) return resolvedPath
-    const remembered = targetDraftKeys?.[originalPath]
-    if (remembered) return remembered
-    if (resolvedPath !== holdingPath) {
-      const workflow = workflowStore.getWorkflowByPath(resolvedPath)
-      if (workflow) return projectWorkflowDraftKey(workflow)
-    }
-    return resolvedPath
-  }
-
-  function isEntryRecovered(
-    originalPath: string,
-    resolvedPath: string,
-    rememberedDraftKey: string | undefined,
-    restoredPaths: ReadonlyMap<string, string>,
-    failedPaths: ReadonlySet<string>,
-    holdingPath: string
-  ): boolean {
-    if (failedPaths.has(originalPath) || resolvedPath === holdingPath) {
-      return false
-    }
-    const occupant = workflowStore.getWorkflowByPath(resolvedPath)
-    if (!occupant) return false
-    if (restoredPaths.has(originalPath) || rememberedDraftKey === undefined) {
-      return true
-    }
-    return projectWorkflowDraftKey(occupant) === rememberedDraftKey
-  }
-
-  function isUnrecoveredEntry(
-    originalPath: string,
-    resolvedPath: string,
-    draftKey: string,
-    rememberedDraftKey: string | undefined,
-    restoredPaths: ReadonlyMap<string, string>,
-    failedPaths: ReadonlySet<string>,
-    holdingPath: string
-  ): boolean {
-    if (failedPaths.has(originalPath)) return true
-    if (
-      isEntryRecovered(
-        originalPath,
-        resolvedPath,
-        rememberedDraftKey,
-        restoredPaths,
-        failedPaths,
-        holdingPath
-      )
-    ) {
-      return false
-    }
-    return draftStore.getDraft(draftKey) !== null
-  }
-
-  function buildRemappedStrip(
-    { paths, activePath, draftKeys }: TabStrip,
-    restoredPaths: ReadonlyMap<string, string>,
-    failedPaths: ReadonlySet<string>,
-    holdingPath: string
-  ): {
-    remappedStrip: TabStrip
-    failedDraftKeys: Set<string>
-    deferredDraftKeys: Set<string>
-  } {
-    const resolvePath = (path: string) => restoredPaths.get(path) ?? path
-    const remappedPaths: string[] = []
-    const remappedDraftKeys: Record<string, string> = {}
-    const failedDraftKeys = new Set<string>()
-    const deferredDraftKeys = new Set<string>()
-    for (const originalPath of paths) {
-      const resolvedPath = resolvePath(originalPath)
-      remappedPaths.push(resolvedPath)
-      const draftKey = resolveEntryDraftKey(
-        originalPath,
-        resolvedPath,
-        draftKeys,
-        restoredPaths,
-        failedPaths,
-        holdingPath
-      )
-      const unrecovered = isUnrecoveredEntry(
-        originalPath,
-        resolvedPath,
-        draftKey,
-        draftKeys?.[originalPath],
-        restoredPaths,
-        failedPaths,
-        holdingPath
-      )
-      if (!remappedDraftKeys[resolvedPath] || unrecovered) {
-        remappedDraftKeys[resolvedPath] = draftKey
-      }
-      deferredDraftKeys.add(draftKey)
-      if (unrecovered) failedDraftKeys.add(draftKey)
-    }
-    const remappedStrip: TabStrip = {
-      paths: remappedPaths,
-      activePath: activePath ? resolvePath(activePath) : undefined,
-      ...(Object.keys(remappedDraftKeys).length > 0
-        ? { draftKeys: remappedDraftKeys }
-        : {})
-    }
-    return { remappedStrip, failedDraftKeys, deferredDraftKeys }
-  }
-
   async function openTabStrip(
     targetStrip: TabStrip,
     holding: ComfyWorkflow
@@ -289,7 +175,12 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       { skipExistingPath: holding.path }
     )
     const { remappedStrip, failedDraftKeys, deferredDraftKeys } =
-      buildRemappedStrip(targetStrip, restoredPaths, failedPaths, holding.path)
+      reconcileRememberedDraftKeys(
+        targetStrip,
+        restoredPaths,
+        failedPaths,
+        holding.path
+      )
     const isRestorableCandidate = (path: string) =>
       path !== holding.path &&
       !failedPaths.has(path) &&

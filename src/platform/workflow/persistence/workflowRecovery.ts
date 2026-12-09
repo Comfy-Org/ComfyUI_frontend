@@ -79,13 +79,18 @@ export function checkpointWorkflowRecovery(): boolean {
     )
       return false
 
-    tabState.setOpenPaths(paths, activeIndex)
+    const preservedDraftKeys = preservePendingDraftKeys(
+      paths,
+      tabState.getOpenPathDraftKeys()
+    )
+    tabState.setOpenPaths(paths, activeIndex, preservedDraftKeys)
     const expected = { paths, activeIndex }
     if (
       !isEqual(tabState.getOpenPaths(), expected) ||
       !isEqual(readOpenPaths(null, getWorkflowPersistenceScope()), {
         workspaceId: getWorkflowPersistenceScope(),
-        ...expected
+        ...expected,
+        ...(preservedDraftKeys ? { draftKeys: preservedDraftKeys } : {})
       })
     )
       return false
@@ -224,4 +229,177 @@ export function restoreTemporaryWorkflowsFromDrafts(
   }
 
   return { restoredPaths, failedPaths }
+}
+
+export interface RememberedTabStrip {
+  paths: string[]
+  activePath?: string
+  draftKeys?: Record<string, string>
+}
+
+function resolveEntryDraftKey(
+  originalPath: string,
+  resolvedPath: string,
+  targetDraftKeys: Record<string, string> | undefined,
+  restoredPaths: ReadonlyMap<string, string>,
+  failedPaths: ReadonlySet<string>,
+  holdingPath?: string
+): string {
+  if (failedPaths.has(originalPath)) return originalPath
+  if (restoredPaths.has(originalPath)) return resolvedPath
+  const remembered = targetDraftKeys?.[originalPath]
+  if (remembered) return remembered
+  if (resolvedPath !== holdingPath) {
+    const workflow = useWorkflowStore().getWorkflowByPath(resolvedPath)
+    if (workflow) return projectWorkflowDraftKey(workflow)
+  }
+  return resolvedPath
+}
+
+function isEntryRecovered(
+  originalPath: string,
+  resolvedPath: string,
+  rememberedDraftKey: string | undefined,
+  restoredPaths: ReadonlyMap<string, string>,
+  failedPaths: ReadonlySet<string>,
+  holdingPath?: string
+): boolean {
+  if (failedPaths.has(originalPath) || resolvedPath === holdingPath) {
+    return false
+  }
+  const occupant = useWorkflowStore().getWorkflowByPath(resolvedPath)
+  if (!occupant) return false
+  if (restoredPaths.has(originalPath) || rememberedDraftKey === undefined) {
+    return true
+  }
+  return projectWorkflowDraftKey(occupant) === rememberedDraftKey
+}
+
+function isUnrecoveredEntry(
+  originalPath: string,
+  resolvedPath: string,
+  draftKey: string,
+  rememberedDraftKey: string | undefined,
+  restoredPaths: ReadonlyMap<string, string>,
+  failedPaths: ReadonlySet<string>,
+  holdingPath?: string
+): boolean {
+  if (failedPaths.has(originalPath)) return true
+  if (
+    isEntryRecovered(
+      originalPath,
+      resolvedPath,
+      rememberedDraftKey,
+      restoredPaths,
+      failedPaths,
+      holdingPath
+    )
+  ) {
+    return false
+  }
+  return useWorkflowDraftStoreV2().getDraft(draftKey) !== null
+}
+
+function collectOrphanRememberedDraftKeys(
+  paths: readonly string[],
+  draftKeys: Record<string, string> | undefined,
+  remappedDraftKeys: Record<string, string>,
+  failedDraftKeys: Set<string>,
+  deferredDraftKeys: Set<string>
+): void {
+  if (!draftKeys) return
+  const draftStore = useWorkflowDraftStoreV2()
+  for (const [originalPath, draftKey] of Object.entries(draftKeys)) {
+    if (paths.includes(originalPath)) continue
+    if (draftStore.getDraft(draftKey) === null) continue
+    if (!remappedDraftKeys[originalPath]) {
+      remappedDraftKeys[originalPath] = draftKey
+    }
+    failedDraftKeys.add(draftKey)
+    deferredDraftKeys.add(draftKey)
+  }
+}
+
+/** Reconciles remembered draft keys against recovered workflows and reports unrecovered keys. */
+export function reconcileRememberedDraftKeys(
+  { paths, activePath, draftKeys }: RememberedTabStrip,
+  restoredPaths: ReadonlyMap<string, string>,
+  failedPaths: ReadonlySet<string>,
+  holdingPath?: string
+): {
+  remappedStrip: RememberedTabStrip
+  failedDraftKeys: Set<string>
+  deferredDraftKeys: Set<string>
+} {
+  const resolvePath = (path: string) => restoredPaths.get(path) ?? path
+  const remappedPaths: string[] = []
+  const remappedDraftKeys: Record<string, string> = {}
+  const failedDraftKeys = new Set<string>()
+  const deferredDraftKeys = new Set<string>()
+  for (const originalPath of paths) {
+    const resolvedPath = resolvePath(originalPath)
+    remappedPaths.push(resolvedPath)
+    const draftKey = resolveEntryDraftKey(
+      originalPath,
+      resolvedPath,
+      draftKeys,
+      restoredPaths,
+      failedPaths,
+      holdingPath
+    )
+    const unrecovered = isUnrecoveredEntry(
+      originalPath,
+      resolvedPath,
+      draftKey,
+      draftKeys?.[originalPath],
+      restoredPaths,
+      failedPaths,
+      holdingPath
+    )
+    if (!remappedDraftKeys[resolvedPath] || unrecovered) {
+      remappedDraftKeys[resolvedPath] = draftKey
+    }
+    deferredDraftKeys.add(draftKey)
+    if (unrecovered) failedDraftKeys.add(draftKey)
+  }
+  collectOrphanRememberedDraftKeys(
+    paths,
+    draftKeys,
+    remappedDraftKeys,
+    failedDraftKeys,
+    deferredDraftKeys
+  )
+  const remappedStrip: RememberedTabStrip = {
+    paths: remappedPaths,
+    activePath: activePath ? resolvePath(activePath) : undefined,
+    ...(Object.keys(remappedDraftKeys).length > 0
+      ? { draftKeys: remappedDraftKeys }
+      : {})
+  }
+  return { remappedStrip, failedDraftKeys, deferredDraftKeys }
+}
+
+/** Carries over still-unrecovered remembered draft keys when persisting open tab paths. */
+export function preservePendingDraftKeys(
+  paths: readonly string[],
+  existingDraftKeys: Record<string, string> | undefined
+): Record<string, string> | undefined {
+  if (!existingDraftKeys) return undefined
+  const draftStore = useWorkflowDraftStoreV2()
+  const workflowStore = useWorkflowStore()
+  const scope = draftStore.getScope()
+  const preserved: Record<string, string> = {}
+  for (const [path, draftKey] of Object.entries(existingDraftKeys)) {
+    if (draftStore.getDraft(draftKey) === null) continue
+    if (isUnrecoveredDraftPath(scope, draftKey)) {
+      preserved[path] = draftKey
+      continue
+    }
+    if (!paths.includes(path)) continue
+    const occupant = workflowStore.getWorkflowByPath(path)
+    if (!occupant || projectWorkflowDraftKey(occupant) !== draftKey) {
+      preserved[path] = draftKey
+    }
+  }
+  return Object.keys(preserved).length > 0 ? preserved : undefined
 }

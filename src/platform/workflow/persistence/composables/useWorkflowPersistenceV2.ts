@@ -24,8 +24,10 @@ import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkedWorkflowUrlLoader } from '@/platform/workflow/management/composables/useLinkedWorkflowUrlLoader'
 import {
+  clearUnrecoveredDraftPaths,
   isProjectSwitching,
-  isUnrecoveredDraftPath
+  isUnrecoveredDraftPath,
+  markUnrecoveredDraftPaths
 } from '@/platform/workspace/projects/projectSwitchState'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -49,7 +51,11 @@ import { showDraftSaveFailedToast } from '@/platform/workflow/persistence/draftS
 import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { createDraftEvictionPolicy } from '@/platform/workflow/persistence/draftEvictionPolicy'
-import { restoreTemporaryWorkflowsFromDrafts } from '@/platform/workflow/persistence/workflowRecovery'
+import {
+  preservePendingDraftKeys,
+  reconcileRememberedDraftKeys,
+  restoreTemporaryWorkflowsFromDrafts
+} from '@/platform/workflow/persistence/workflowRecovery'
 import { useWorkflowTabState } from './useWorkflowTabState'
 import { useSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useTemplateUrlLoader } from '@/platform/workflow/templates/composables/useTemplateUrlLoader'
@@ -341,7 +347,9 @@ export function useWorkflowPersistenceV2() {
     if (!blank?.isTemporary || blank.isModified) return
 
     debouncedPersist.cancel()
-    draftStore.removeDraft(blank.path)
+    if (!isUnrecoveredDraftPath(draftStore.getScope(), blank.path)) {
+      draftStore.removeDraft(blank.path)
+    }
     delete lastSavedJsonByPath.value[persistenceCacheKey(blank.path)]
     tabState.clearActivePathPointer()
   }
@@ -495,7 +503,11 @@ export function useWorkflowPersistenceV2() {
       tabStateRestored &&
       !isProjectSwitching()
     ) {
-      tabState.setOpenPaths(paths, activeIndex)
+      const preservedDraftKeys = preservePendingDraftKeys(
+        paths,
+        tabState.getOpenPathDraftKeys()
+      )
+      tabState.setOpenPaths(paths, activeIndex, preservedDraftKeys)
     }
   })
 
@@ -509,6 +521,39 @@ export function useWorkflowPersistenceV2() {
     } finally {
       workflowStore.markTabsRestored()
     }
+  }
+
+  function reconcileStartupDraftKeys(
+    paths: string[],
+    activePath: string | undefined,
+    storedDraftKeys: Record<string, string> | undefined,
+    restoredPaths: ReadonlyMap<string, string>,
+    failedPaths: ReadonlySet<string>
+  ): void {
+    if (!storedDraftKeys) return
+    const { failedDraftKeys } = reconcileRememberedDraftKeys(
+      { paths, activePath, draftKeys: storedDraftKeys },
+      restoredPaths,
+      failedPaths
+    )
+    const scope = draftStore.getScope()
+    if (failedDraftKeys.size > 0) {
+      markUnrecoveredDraftPaths(scope, failedDraftKeys)
+    } else {
+      clearUnrecoveredDraftPaths(scope)
+    }
+  }
+
+  function persistStartupDraftKeys(
+    storedDraftKeys: Record<string, string> | undefined
+  ): void {
+    if (!storedDraftKeys) return
+    const { paths, activeIndex } = restoreState.value
+    tabState.setOpenPaths(
+      paths,
+      activeIndex,
+      preservePendingDraftKeys(paths, storedDraftKeys)
+    )
   }
 
   const restoreSavedTabs = async () => {
@@ -537,8 +582,16 @@ export function useWorkflowPersistenceV2() {
     }
     const { paths: storedWorkflows, activeIndex: storedActiveIndex } =
       restorableTabState
-
-    restoreTemporaryWorkflowsFromDrafts(storedWorkflows)
+    const storedDraftKeys = tabState.getOpenPathDraftKeys()
+    const { restoredPaths, failedPaths } =
+      restoreTemporaryWorkflowsFromDrafts(storedWorkflows)
+    reconcileStartupDraftKeys(
+      storedWorkflows,
+      storedWorkflows[storedActiveIndex],
+      storedDraftKeys,
+      restoredPaths,
+      failedPaths
+    )
 
     workflowStore.openWorkflowsInBackground({
       left: storedWorkflows.slice(0, storedActiveIndex),
@@ -555,6 +608,7 @@ export function useWorkflowPersistenceV2() {
     if (workflow) {
       await useWorkflowService().openWorkflow(workflow)
     }
+    persistStartupDraftKeys(storedDraftKeys)
   }
 
   return {
