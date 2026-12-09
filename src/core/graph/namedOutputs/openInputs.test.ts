@@ -143,14 +143,17 @@ describe('Connect to Open Inputs', () => {
     ])
   })
 
-  it('keeps connecting the remaining inputs after a node throws on one', () => {
+  it('reports one failure per action and keeps connecting after nodes refuse by throwing', () => {
     const graph = new LGraph()
     const loader = createTestNode(graph, [], ['VAE'], 'Load VAE')
     const failure = new Error('extension bug')
-    const throwing = createTestNode(graph, ['VAE'], [], 'Throwing Encode')
-    throwing.onConnectInput = () => {
-      throw failure
-    }
+    const throwing = [1, 2].map((n) => {
+      const node = createTestNode(graph, ['VAE'], [], `Throwing Encode ${n}`)
+      node.onConnectInput = () => {
+        throw failure
+      }
+      return node
+    })
     const encode = createTestNode(graph, ['VAE'], [], 'Encode')
     const events: string[] = []
 
@@ -158,17 +161,34 @@ describe('Connect to Open Inputs', () => {
 
     expect(events).toEqual(['before', 'after'])
     expect(feeds(graph, encode, 0)).toEqual({ from: loader.id })
-    expect(feeds(graph, throwing, 0)).toBeUndefined()
+    expect(throwing.map((node) => feeds(graph, node, 0))).toEqual([
+      undefined,
+      undefined
+    ])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       surface: 'graph',
-      errorType: 'failure_connecting_open_input'
+      errorType: 'failure_connecting_open_input',
+      context: { failures: 2, offered: 3 }
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        title: 'Connected 1 of 2 open inputs. The other nodes refused the link.'
+        title: 'Connected 1 of 3 open inputs. The other nodes refused the link.'
       })
     ])
+  })
+
+  it('counts a getter as connected when a node throws after accepting the link', () => {
+    const { graph, loader, encode } = encodeGraph()
+    setOutputName(createHost(), graph, { node: loader, slot: 0 }, 'vae')
+    encode.onConnectionsChange = () => {
+      throw new Error('extension bug')
+    }
+
+    openInputsOption(graph, loader)?.action?.()
+
+    expect(feeds(graph, encode, 1)).toEqual({ from: loader.id, getter: 'vae' })
+    expect(useToast().toasts).toEqual([])
   })
 
   it('shows no warning when every open input connects', () => {
