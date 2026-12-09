@@ -354,8 +354,7 @@ const autoTopUpSection = computed(() =>
     autoTopUpEnabled: capabilities.autoTopUpEnabled.value,
     canViewAutoTopUpCard: capabilities.canViewAutoTopUpCard.value,
     canViewAutoTopUpMemberNotice:
-      capabilities.canViewAutoTopUpMemberNotice.value,
-    canViewWorkspaceUsage: capabilities.canViewWorkspaceUsage.value
+      capabilities.canViewAutoTopUpMemberNotice.value
   })
 )
 const {

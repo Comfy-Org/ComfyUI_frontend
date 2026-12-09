@@ -102,6 +102,7 @@
         <Button
           variant="textonly"
           size="icon"
+          :disabled
           :aria-label="$t('projects.members.remove', { name: member.name })"
           @click="remove(member.id)"
         >
@@ -233,6 +234,7 @@ function setRole(id: string, value: string | number | undefined) {
 }
 
 function remove(id: string) {
+  if (disabled) return
   members.value = members.value.filter((member) => member.user_id !== id)
 }
 </script>

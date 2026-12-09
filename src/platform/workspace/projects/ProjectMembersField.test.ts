@@ -69,13 +69,19 @@ function renderField(disabled: boolean) {
 }
 
 describe('ProjectMembersField', () => {
-  it('ignores a late pick and role change while disabled', async () => {
+  it('ignores a late pick, role change, and remove while disabled', async () => {
     const { emitted, user } = renderField(true)
 
+    const removeButton = screen.getByRole('button', {
+      name: 'projects.members.remove'
+    })
+    expect(removeButton).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'late pick' }))
     await user.click(
       screen.getByRole('button', { name: 'late role projects.members.roleFor' })
     )
+    removeButton.removeAttribute('disabled')
+    await user.click(removeButton)
 
     expect(emitted()['update:modelValue']).toBeUndefined()
   })

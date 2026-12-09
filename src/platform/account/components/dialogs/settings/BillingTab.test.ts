@@ -2333,7 +2333,7 @@ describe('BillingTab', () => {
         canManageSubscription: false,
         canOpenPlans: false,
         canViewAutoTopUp: false,
-        canViewAutoTopUpMemberNotice: true,
+        canViewAutoTopUpMemberNotice: false,
         autoTopUpEnabled: true
       })
 
