@@ -210,6 +210,32 @@ describe('portValue', () => {
     })
   })
 
+  it('derives through two chained hosts of one subgraph definition', () => {
+    const rootGraph = createTestRootGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph,
+      inputs: [{ name: 'image', type: 'IMAGE' }],
+      outputs: [{ name: 'image', type: 'IMAGE' }]
+    })
+    const invert = addImageConsumer(subgraph, 'ImageInvert')
+    invert.addOutput('IMAGE', 'IMAGE')
+    subgraph.inputNode.slots[0].connect(invert.inputs[0], invert)
+    subgraph.outputNode.slots[0].connect(invert.outputs[0], invert)
+    const source = addImageSource(rootGraph)
+    const [first, second] = [0, 1].map(() => {
+      const host = createTestSubgraphNode(subgraph)
+      rootGraph.add(host)
+      return host
+    })
+    const consumer = addImageConsumer(rootGraph)
+    source.connect(0, first, 0)
+    first.connect(0, second, 0)
+    second.connect(0, consumer, 0)
+    stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
+
+    expect(consumerImageUrls(consumer)).toEqual(['/view?filename=cat.png'])
+  })
+
   it('prefers a node’s executed result over its derived preview', () => {
     const { source, filter, consumer } = filterChain('ImageInvert')
     stubExecutedImages(

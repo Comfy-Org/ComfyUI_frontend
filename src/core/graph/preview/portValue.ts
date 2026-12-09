@@ -1,6 +1,5 @@
 import type { PortRef } from '@/core/graph/preview/portRef'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { sourceOf } from '@/core/graph/preview/portRef'
+import { portKey, sourceOf } from '@/core/graph/preview/portRef'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -17,10 +16,11 @@ function widgetValue({ instance }: PortRef, name: string): unknown {
 
 function derive(
   output: PortRef,
-  visiting: ReadonlySet<LGraphNode>
+  visiting: ReadonlySet<string>
 ): PreviewValue | undefined {
   const { node } = output.instance
-  if (visiting.has(node)) return undefined
+  const key = portKey(output)
+  if (visiting.has(key)) return undefined
 
   const executed = useNodeOutputStore().getNodeImageUrls(node)
   if (executed?.length) return { kind: 'image', urls: executed }
@@ -28,7 +28,7 @@ function derive(
   const preview = previewFunctionFor(node.type, output.slot)
   if (!preview) return undefined
 
-  const inner = new Set(visiting).add(node)
+  const inner = new Set(visiting).add(key)
   return preview({
     input(name) {
       const slot = node.findInputSlot(name)

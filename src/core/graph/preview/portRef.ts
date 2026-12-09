@@ -125,11 +125,14 @@ function resolveOutput(port: PortRef, type: ISlotType): OutputResolution {
   return 'source'
 }
 
+/** A port's identity: its instance path and slot. */
+export function portKey({ instance, slot }: PortRef): string {
+  const path = [...instance.hosts, instance.node].map((node) => node.id)
+  return `${path.join(':')}:${slot}`
+}
+
 function stepKey({ kind, port }: Step): string {
-  const path = [...port.instance.hosts, port.instance.node]
-    .map((node) => node.id)
-    .join(':')
-  return `${kind}:${path}:${port.slot}`
+  return `${kind}:${portKey(port)}`
 }
 
 /** The output that supplies `input`, following subgraphs, bypass, and virtual nodes as execution does. */
