@@ -54,11 +54,10 @@ function isSameSlot(a: SlotRef, b: SlotRef): boolean {
   return a.node === b.node && a.slot === b.slot
 }
 
-function sameTypeNames(graph: NameGraph, output: SlotRef) {
-  const type = String(output.node.outputs[output.slot]?.type)
+function otherNames(graph: NameGraph, output: SlotRef) {
   return graph.nodes.flatMap((node) =>
-    node.outputs.flatMap((candidate, slot) =>
-      isSameSlot({ node, slot }, output) || String(candidate.type) !== type
+    node.outputs.flatMap((_, slot) =>
+      isSameSlot({ node, slot }, output)
         ? []
         : storedNames(graph, { node, slot }).map((stored) => ({
             node,
@@ -67,6 +66,17 @@ function sameTypeNames(graph: NameGraph, output: SlotRef) {
           }))
     )
   )
+}
+
+function isSameType(a: SlotRef, b: SlotRef): boolean {
+  return (
+    String(a.node.outputs[a.slot]?.type) ===
+    String(b.node.outputs[b.slot]?.type)
+  )
+}
+
+function sameTypeNames(graph: NameGraph, output: SlotRef) {
+  return otherNames(graph, output).filter((named) => isSameType(named, output))
 }
 
 function writeNames(
@@ -81,28 +91,55 @@ function writeNames(
   )
 }
 
-function addName(
-  graph: NameGraph,
-  output: SlotRef,
-  label: string,
-  name = label
-): void {
+function addName(graph: NameGraph, output: SlotRef, label: string): string {
   const own = storedNames(graph, output)
   if (
     !canHoldOutputName(output.node) ||
     own.some((stored) => stored.label === label)
   )
-    return
+    return label
   const taken = new Set(
-    [...sameTypeNames(graph, output), ...own].map(({ name }) => name)
+    [...otherNames(graph, output), ...own].map(({ label }) => label)
   )
-  writeNames(graph, output, [
-    ...own,
-    {
-      name: taken.has(name) ? uniqueName(label, (c) => taken.has(c)) : name,
-      label
-    }
-  ])
+  const base = label.replace(/#\d+$/, '')
+  const unique = taken.has(label)
+    ? uniqueName(
+        base,
+        (candidate) => candidate === base || taken.has(candidate)
+      )
+    : label
+  writeNames(graph, output, [...own, { name: unique, label: unique }])
+  return unique
+}
+
+function relabelGetters(
+  graph: LGraph,
+  output: SlotRef,
+  from: string,
+  to: string
+): void {
+  if (from === to) return
+  const scope = graphScopeOf(graph)
+  const store = useLinkPresentationStore()
+  for (const link of getters(graph, { ...output, label: from }))
+    store.patch(scope, link.id, { label: to })
+}
+
+function claimName(graph: LGraph, output: SlotRef, label: string): string {
+  const unique = addName(graph, output, label)
+  relabelGetters(graph, output, label, unique)
+  return unique
+}
+
+const claimedLabels = new WeakMap<LGraphNode, Map<string, string>>()
+
+/** The name a getter labelled `label` shows once `claimOutputNames` renamed its output's names, as a pasted getter of a pasted setter. */
+export function claimedLabel(
+  node: LGraphNode,
+  slot: number,
+  label: string
+): string {
+  return claimedLabels.get(node)?.get(`${slot}:${label}`) ?? label
 }
 
 function removeName(graph: NameGraph, output: SlotRef, label: string): void {
@@ -138,14 +175,16 @@ export function followOutputMoves(
   }
 }
 
-/** Gives a node's output names new identities where another output of the same type in the graph holds theirs. */
-export function claimOutputNames(graph: NameGraph, node: LGraphNode): void {
+/** Renames a node's output names that another output in the graph already holds to the first free `name#n`, relabelling their getters. */
+export function claimOutputNames(graph: LGraph, node: LGraphNode): void {
+  const renamed = new Map<string, string>()
   for (const slot of node.outputs.keys()) {
     const names = storedNames(graph, { node, slot })
     writeNames(graph, { node, slot }, [])
-    for (const { label, name } of names)
-      addName(graph, { node, slot }, label, name)
+    for (const { label } of names)
+      renamed.set(`${slot}:${label}`, claimName(graph, { node, slot }, label))
   }
+  claimedLabels.set(node, renamed)
 }
 
 function labelOf(presentation: Readonly<LinkPresentation> | undefined) {
@@ -212,7 +251,7 @@ export function getSetterCandidateNames(
 function moveOutputName(graph: LGraph, from: NamedSlot, to: SlotRef): void {
   if (isSameSlot(from, to) || !canHoldOutputName(to.node)) return
   removeName(graph, from, from.label)
-  addName(graph, to, from.label)
+  claimName(graph, to, from.label)
 }
 
 /** Gives an output the name shown by a getter now leaving it, as when converting a setter into a subgraph moves its getters onto the subgraph node. */
@@ -222,7 +261,7 @@ export function inheritOutputName(
   output: SlotRef
 ): void {
   const label = labelOf(presentation)
-  if (label) addName(graph, output, label)
+  if (label) claimName(graph, output, label)
 }
 
 /** In a workflow that has never named an output, names each labelled hidden link's output after its label, so links labelled before output names existed load as getters. */
@@ -274,6 +313,7 @@ function connectGetter(
   label: string
 ): void {
   if (!canHoldOutputName(output.node) || !canHoldOutputName(input.node)) return
+  const name = label && claimName(graph, output, label)
   const link = output.node.connectSlots(
     output.node.outputs[output.slot],
     input.node,
@@ -283,9 +323,8 @@ function connectGetter(
   if (!link) return
   useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
     hidden: true,
-    label: label || undefined
+    label: name || undefined
   })
-  if (label) addName(graph, output, label)
 }
 
 /** The name a getter from `output` shows when none is picked: its first name, else its slot's label. */
@@ -344,6 +383,7 @@ function adoptUnlabelledLinks(graph: LGraph, output: SlotRef, label: string) {
 /**
  * Adds a name to an output as one undo step; its unlabelled hidden links become getters of it.
  * Taking a name another output of the same type holds rebinds it: that output's getters move here and it loses the name.
+ * A name an output of another type holds is taken as the first free `name#n`.
  */
 export function setOutputName(
   host: LinkMutationHost,
@@ -355,11 +395,14 @@ export function setOutputName(
   if (!label || !canHoldOutputName(output.node)) return
   mutateLink(host, () => {
     const holder = sameTypeNames(graph, output).find(
-      ({ name }) => name === label
+      (named) => named.label === label
     )
     if (holder) rebind(graph, holder, output)
-    else addName(graph, output, label)
-    adoptUnlabelledLinks(graph, output, holder?.label ?? label)
+    adoptUnlabelledLinks(
+      graph,
+      output,
+      holder?.label ?? claimName(graph, output, label)
+    )
   })
 }
 
@@ -412,7 +455,7 @@ export function renameNamedLinks(
         !getters(graph, { ...output, label: previous }).length
       )
         removeName(graph, output, previous)
-      if (label) addName(graph, output, label)
+      if (label) claimName(graph, output, label)
     }
   })
 }
@@ -441,8 +484,7 @@ export function convertOutputsToNamedLinks(
   if (!outputs.length) return false
   mutateLink(host, () => {
     const newlyHidden = outputs.flatMap(({ links, ...output }) => {
-      const label = defaultOutputLabel(graph, output)
-      addName(graph, output, label)
+      const label = claimName(graph, output, defaultOutputLabel(graph, output))
       return links.flatMap((link) => {
         const wasHidden = store.getPresentation(scope, link.id)?.hidden
         store.patch(scope, link.id, { hidden: true, label })
