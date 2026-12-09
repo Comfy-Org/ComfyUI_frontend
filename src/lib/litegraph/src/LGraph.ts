@@ -3170,13 +3170,16 @@ export class LGraph
           )
         }
 
-        const created = createConfiguredNodes(this, nodesData)
-        const endpointsFollowed = followRemintedLinkEndpoints(
-          this,
-          addedLinkIds,
-          created.remintedIds
-        )
-        configureCreatedNodes(this, created.nodeDataMap)
+        const { created, endpointsFollowed } = layoutStore.transact(() => {
+          const created = createConfiguredNodes(this, nodesData)
+          const endpointsFollowed = followRemintedLinkEndpoints(
+            this,
+            addedLinkIds,
+            created.remintedIds
+          )
+          configureCreatedNodes(this, created.nodeDataMap)
+          return { created, endpointsFollowed }
+        })
         restoreFloatingLinks(this, data.floatingLinks, created.remintedIds)
         realignInputLinkSlots(this, created.realignmentDataMap.entries())
         dropUnusedReroutes(this)

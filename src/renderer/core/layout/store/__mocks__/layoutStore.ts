@@ -30,5 +30,6 @@ export const layoutStore = fromPartial<typeof RealLayoutStore>({
   contentSizeOf: vi.fn(() => undefined),
   derivedSlotAnchorOf: vi.fn(() => undefined),
   setDerivedSlotAnchors: vi.fn(),
+  transact: vi.fn((fn) => fn()),
   updateNodeSlotOffsets: vi.fn()
 })

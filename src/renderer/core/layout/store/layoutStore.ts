@@ -785,6 +785,11 @@ class LayoutStoreImpl {
     for (const change of appliedChanges) this.finalizeOperation(change)
   }
 
+  /** Runs `fn` in one Yjs transaction, so layout observers fire once after it returns. */
+  transact<T>(fn: () => T): T {
+    return this.ydoc.transact(fn, this.currentActor)
+  }
+
   /** Stamps this session's actor on operations that carry none. */
   private stampActor(operation: LayoutOperation): LayoutOperation {
     return operation.actor === undefined
