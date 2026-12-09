@@ -180,7 +180,7 @@ onMounted(async () => {
         <Textarea
           :id="bodyId"
           v-model="form.body"
-          class="min-h-40 flex-1 resize-none font-mono"
+          class="min-h-24 flex-1 resize-none font-mono"
           :placeholder="t('agent.skillInstructionsPlaceholder')"
           :disabled="loading"
           :aria-invalid="!!errors.body || undefined"

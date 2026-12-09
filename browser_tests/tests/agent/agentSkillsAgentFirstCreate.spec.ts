@@ -162,6 +162,9 @@ test.describe(
         await expect(alert).toContainText(enMessages.agent.skillLimitTitle)
         await expect(alert).toContainText(BUDGET_409_MESSAGE)
         await expect(alert).toContainText(enMessages.agent.skillLimitHint)
+        await expect(
+          agentPanel.root.getByText('42 bytes', { exact: true })
+        ).toBeInViewport()
         await expect(instructions).toHaveValue(
           'Keep the horizon level and use warm light.'
         )
