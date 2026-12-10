@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { buildSnapshotHtml, shadowCss } from './capture-share-snapshot'
+import {
+  buildSnapshotHtml,
+  removalCommand,
+  shadowCss
+} from './capture-share-snapshot'
 
 type CapturedDocument = Parameters<typeof buildSnapshotHtml>[0]
 
@@ -61,5 +65,59 @@ describe('buildSnapshotHtml', () => {
     expect(html.match(/<\/style>/g)).toHaveLength(2)
     expect(html).toContain('<\\/style><script>')
     expect(html).toContain('style="font-family:&quot;Inter&quot;"')
+  })
+})
+
+describe('removalCommand', () => {
+  function refusalOf(argv: string[]): string {
+    const stderr = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true)
+    vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit ${code}`)
+    })
+    expect(() => removalCommand(argv)).toThrow('exit 2')
+    return String(stderr.mock.calls[0]?.[0])
+  }
+
+  it('deletes both saved copies of the share from the bucket', () => {
+    expect(
+      removalCommand([
+        '--share',
+        'abcdef123456',
+        '--remove',
+        'gs://example-bucket'
+      ])
+    ).toEqual([
+      'storage',
+      'rm',
+      'gs://example-bucket/snapshots/abcdef123456/desktop.html',
+      'gs://example-bucket/snapshots/abcdef123456/phone.html'
+    ])
+  })
+
+  it('leaves a capture run alone', () => {
+    expect(
+      removalCommand([
+        '--share',
+        'abcdef123456',
+        '--base-url',
+        'https://cloud.example.com',
+        '--out',
+        'out'
+      ])
+    ).toBeUndefined()
+  })
+
+  it('refuses a share id that could reach another folder', () => {
+    expect(
+      refusalOf(['--share', '../abcdef', '--remove', 'gs://example-bucket'])
+    ).toContain('--share must be a share id')
+  })
+
+  it('refuses a bucket that is not a gs:// bucket', () => {
+    expect(
+      refusalOf(['--share', 'abcdef123456', '--remove', 'example-bucket/x'])
+    ).toContain('--remove must be a bucket')
   })
 })

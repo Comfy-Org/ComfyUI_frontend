@@ -26,7 +26,8 @@ gcloud storage, as text/html.
 its cookies and site data for <Cloud URL> cleared.
 
 --remove deletes both files from gs://<frontend bucket>/snapshots/<share id>/.
-Run it when the share is unpublished or taken off the signed-out list.
+Run it when the share is unlisted, deleted or taken off the signed-out list:
+the bucket keeps serving both files at their address until they are removed.
 `
 
 const SHARE_ID = /^[0-9a-f]{12}$/
@@ -621,22 +622,24 @@ async function upload(path: string, bucket: string, shareId: string) {
   process.stdout.write(`uploaded ${target}\n`)
 }
 
-async function removeSnapshots({ shareId, bucket }: Removal) {
+export function removalCommand(argv: string[]): string[] | undefined {
+  const flags = readFlags(argv)
+  if (flags.remove === undefined) return undefined
+  const { shareId, bucket } = parseRemoval({ ...flags, remove: flags.remove })
   const folder = `${bucket}/snapshots/${shareId}`
-  await execFileAsync('gcloud', [
-    'storage',
-    'rm',
-    `${folder}/desktop.html`,
-    `${folder}/phone.html`
-  ])
-  process.stdout.write(`removed ${folder}/desktop.html and phone.html\n`)
+  return ['storage', 'rm', `${folder}/desktop.html`, `${folder}/phone.html`]
+}
+
+async function removeSnapshots(command: string[]) {
+  await execFileAsync('gcloud', command)
+  process.stdout.write(`removed ${command.slice(2).join(' and ')}\n`)
 }
 
 async function main() {
-  const flags = readFlags(process.argv.slice(2))
-  if (flags.remove !== undefined)
-    return removeSnapshots(parseRemoval({ ...flags, remove: flags.remove }))
-  const options = parseOptions(flags)
+  const argv = process.argv.slice(2)
+  const removal = removalCommand(argv)
+  if (removal) return removeSnapshots(removal)
+  const options = parseOptions(readFlags(argv))
   await mkdir(options.outDir, { recursive: true })
   const browser = options.profile
     ? undefined
