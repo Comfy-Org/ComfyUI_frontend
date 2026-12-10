@@ -1,6 +1,6 @@
 import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -101,6 +101,23 @@ beforeEach(async () => {
   vi.mocked(useTeamWorkspaceStore().fetchMembers).mockResolvedValue([])
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
+
+function memberSearch() {
+  return screen.getByRole('combobox', {
+    name: 'projects.members.searchLabel'
+  })
+}
+
+function chipRemoveButtons() {
+  return screen.queryAllByRole('button', { name: 'projects.members.remove' })
+}
+
+function addedMemberEmails() {
+  return screen
+    .getAllByRole('listitem')
+    .slice(1)
+    .map((row) => within(row).getAllByText(/@/)[0].textContent.trim())
+}
 
 async function pickMember(
   user: ReturnType<typeof userEvent.setup>,
@@ -206,10 +223,72 @@ describe('ProjectFormDialogContent create', () => {
     expect(projectsApi.create).toHaveBeenCalledTimes(20)
   })
 
-  it('shows the plain non-dismissible owners outputs line in the members section', () => {
+  it('shows the owners outputs note as a banner in the members section', () => {
     renderForm()
 
-    expect(screen.getByText('projects.members.ownersSeeOutputs')).toBeVisible()
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'projects.members.ownersSeeOutputs'
+    )
+  })
+
+  it('hides the owners note on close and moves focus to the member field', async () => {
+    const { user } = renderForm()
+
+    await user.click(within(screen.getByRole('note')).getByRole('button'))
+
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    expect(memberSearch()).toHaveFocus()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('opens the member list on click before anything is typed', async () => {
+    const { user } = renderForm()
+
+    await user.click(memberSearch())
+
+    expect(
+      await screen.findByRole('option', { name: /Ben Ortiz/ })
+    ).toBeVisible()
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toBeVisible()
+  })
+
+  it('toggles a check on a member and keeps the list open', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    const ben = await screen.findByRole('option', { name: /Ben Ortiz/ })
+
+    await user.click(ben)
+    expect(ben).toHaveAttribute('aria-selected', 'true')
+    expect(chipRemoveButtons()).toHaveLength(1)
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toBeVisible()
+
+    await user.click(ben)
+    expect(ben).toHaveAttribute('aria-selected', 'false')
+    expect(chipRemoveButtons()).toHaveLength(0)
+  })
+
+  it('invites every checked member as Editor at once', async () => {
+    const { user } = renderForm()
+    await user.click(memberSearch())
+    await user.click(await screen.findByRole('option', { name: /Ben Ortiz/ }))
+    await user.click(screen.getByRole('option', { name: /Cara Singh/ }))
+    await user.click(
+      screen.getByRole('button', { name: 'projects.members.invite' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          members: [
+            { user_id: 'u-ben', role: projectRoles.editor },
+            { user_id: 'u-cara', role: projectRoles.editor }
+          ]
+        })
+      )
+    )
   })
 
   it('stages selected members as removable chips and adds them on Invite', async () => {
@@ -223,7 +302,7 @@ describe('ProjectFormDialogContent create', () => {
     await pickMember(user, 'cara', /Cara Singh/)
 
     expect(invite).toBeEnabled()
-    expect(screen.queryByText('ben@example.com')).not.toBeInTheDocument()
+    expect(addedMemberEmails()).toEqual([])
 
     const removeButtons = screen.getAllByRole('button', {
       name: 'projects.members.remove'
@@ -234,8 +313,7 @@ describe('ProjectFormDialogContent create', () => {
     await user.click(invite)
 
     expect(invite).toBeDisabled()
-    expect(screen.getByText('cara.singh@example.com')).toBeVisible()
-    expect(screen.queryByText('ben@example.com')).not.toBeInTheDocument()
+    expect(addedMemberEmails()).toEqual(['cara.singh@example.com'])
   })
 
   it('creates with the typed name, an invited member and own machines only', async () => {

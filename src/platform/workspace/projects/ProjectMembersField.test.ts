@@ -26,7 +26,7 @@ const SearchAutocomplete = defineComponent({
   props: { disabled: Boolean },
   emits: ['select'],
   setup(_, { emit, expose }) {
-    expose({ focus: () => {} })
+    expose({ focus: () => {}, close: () => {} })
     return () =>
       h('button', { onClick: () => emit('select', candidate) }, 'late pick')
   }
@@ -119,7 +119,7 @@ const Picker = defineComponent({
   emits: ['select'],
   setup(_, { emit, expose, slots }) {
     const input = ref<HTMLInputElement>()
-    expose({ focus: () => input.value?.focus() })
+    expose({ focus: () => input.value?.focus(), close: () => {} })
     return () =>
       h('div', [
         slots.leading?.(),
