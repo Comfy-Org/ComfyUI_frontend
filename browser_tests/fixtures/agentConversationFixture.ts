@@ -49,9 +49,9 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import type {
   AgentConversation,
   AgentConversationTurn,
-  RecordedGraphOperation,
   RecordedWsEvent
 } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import {
   agentHumanAddBlueprint,
@@ -350,7 +350,7 @@ export class AgentConversationHarness {
     ).filter((type) => !this.displayNames.has(type))
     if (unregistered.length > 0)
       throw new Error(
-        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/README.md, "Replay coverage for agent bug fixes")`
+        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/fixtures/data/agent/README.md, "Replaying")`
       )
 
     await loadSeedIntoActiveTab(this.page, this.conversation.workflow.seed)
@@ -912,6 +912,21 @@ export class AgentConversationHarness {
     await expect
       .poll(() => this.subscribeCount(workflowId))
       .toBeGreaterThanOrEqual(subscribes + 1)
+  }
+
+  /**
+   * Announces several new empty workflows back-to-back, as the agent does
+   * when it moves on before the first tab has opened.
+   */
+  announceEmptyWorkflows(
+    workflows: readonly { workflowId: string; name: string }[]
+  ): void {
+    for (const { workflowId } of workflows) this.addEmptyWorkflow(workflowId)
+    for (const { workflowId, name } of workflows)
+      this.hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: workflowId, name }
+      })
   }
 
   resumeWorkflowSubscribe(workflowId: string): void {

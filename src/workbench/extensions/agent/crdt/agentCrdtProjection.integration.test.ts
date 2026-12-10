@@ -214,7 +214,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       name: 'live agent frame',
       actor: 'agent:test:turn-1',
       catchUp: false,
-      expected: [680, 20]
+      expected: [20, 230]
     },
     {
       name: 'agent catch-up frame',
@@ -523,7 +523,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     ]).toEqual([-20, -20])
     expect([...group.size]).toEqual([300, 200])
   })
-  it('places a connected insertion with a new frame beside the existing hull', () => {
+  it('moves a connected insertion with a new frame as one block', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])
     note.setSize([200, 100])
@@ -584,7 +584,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     )
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(inserted && group, 'the insertion reached the canvas')
-    expect([...group.pos]).toEqual([8280, 0])
+    expect([...group.pos]).toEqual([0, 210])
     expect(note.getInputLink(0)?.origin_id).toBe(inserted.id)
     expect([
       group.pos[0] - inserted.pos[0],
@@ -861,7 +861,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       (node) => node !== source && node !== note
     )
     assert(inserted, 'the insertion reached the canvas')
-    expect([...inserted.pos]).toEqual([680, 20])
+    expect([...inserted.pos]).toEqual([10, 230])
   })
   it('moves a new node clear of an existing node that moved since the last frame', () => {
     const { graph, source, note } = buildLiveGraph()
@@ -1144,7 +1144,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
           workflow: {
             nodes: [],
             groups: [
-              { id: 1, title: 'Inserted group', bounding: [150, 0, 100, 300] }
+              {
+                id: 1,
+                title: 'Inserted group',
+                bounding: [150, -200, 100, 300]
+              }
             ]
           }
         }),
@@ -1153,9 +1157,11 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
+    const gutter = 80
+    const groupHeight = 300
     expect([...group.pos]).toEqual([
-      680,
-      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT
+      150,
+      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT - gutter - groupHeight
     ])
   })
   it('places a group-only insertion clear of the groups already on the canvas', () => {
@@ -1188,6 +1194,6 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
-    expect([...group.pos]).toEqual([380, 10])
+    expect([...group.pos]).toEqual([0, 290])
   })
 })
