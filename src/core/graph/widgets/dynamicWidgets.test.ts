@@ -309,13 +309,9 @@ describe('Autogrow', () => {
     graph.unpackSubgraph(host, { skipMissingNodes: true })
 
     const unpacked = graph.nodes.find((n) => n.type === inner.type)!
-    expect(unpacked.inputs.map((input) => input.link != null)).toStrictEqual([
-      false,
-      true,
-      true,
-      true,
-      false
-    ])
+    expect(
+      unpacked.inputs.map((_, slot) => unpacked.isInputConnected(slot))
+    ).toStrictEqual([false, true, true, true, false])
     LiteGraph.unregisterNodeType('test/autogrow-unpack')
   })
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
