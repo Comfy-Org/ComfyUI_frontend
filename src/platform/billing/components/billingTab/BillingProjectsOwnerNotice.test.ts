@@ -1,7 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -27,17 +27,18 @@ const i18n = createI18n({
   fallbackWarn: false
 })
 
-const canView = ref(false)
-
-function mountNotice() {
-  return render(BillingProjectsOwnerNotice, {
-    global: { plugins: [i18n] }
-  })
-}
-
-beforeEach(() => {
+function mountNotice({
+  canView: initialCanView = false,
+  dismissed = false
+}: { canView?: boolean; dismissed?: boolean } = {}) {
   localStorage.clear()
-  canView.value = false
+  if (dismissed) {
+    localStorage.setItem(
+      projectsOwnerNoticeDismissedKey('ws-team', undefined),
+      'true'
+    )
+  }
+  const canView = ref(initialCanView)
   useProjectsStore().available = false
   useAuthStore()
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
@@ -46,12 +47,16 @@ beforeEach(() => {
       receiveServerFact('can_view_projects_owner_notice', canView.value)
     )
   })
-})
+  render(BillingProjectsOwnerNotice, {
+    global: { plugins: [i18n] }
+  })
+  return { canView }
+}
 
 describe('BillingProjectsOwnerNotice telemetry', () => {
   it('fires projects:owner_notice_viewed once when the notice becomes visible', async () => {
     const user = userEvent.setup()
-    mountNotice()
+    const { canView } = mountNotice()
     expect(useTelemetry()!.trackProjectsEvent).not.toHaveBeenCalled()
 
     canView.value = true
@@ -72,8 +77,7 @@ describe('BillingProjectsOwnerNotice telemetry', () => {
   })
 
   it('does not fire when canViewProjectsOwnerNotice is false', () => {
-    canView.value = false
-    mountNotice()
+    mountNotice({ canView: false })
 
     expect(
       screen.queryByTestId('billing-projects-owner-notice')
@@ -82,12 +86,7 @@ describe('BillingProjectsOwnerNotice telemetry', () => {
   })
 
   it('does not fire when the notice was already dismissed', () => {
-    localStorage.setItem(
-      projectsOwnerNoticeDismissedKey('ws-team', undefined),
-      'true'
-    )
-    canView.value = true
-    mountNotice()
+    mountNotice({ canView: true, dismissed: true })
 
     expect(
       screen.queryByTestId('billing-projects-owner-notice')
