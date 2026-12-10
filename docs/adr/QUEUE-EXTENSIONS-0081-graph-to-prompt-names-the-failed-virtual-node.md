@@ -57,7 +57,9 @@ validation errors, so the Run command does not add a toast. When the overlay
 does not open (the errors tab is off, or the user has switched workflows), the
 rejection reaches the Run command's toast as before. `app.queuePrompt` keeps
 its overloads: resolving `false` for a run that was not queued is what it
-already does when backend validation fails.
+already does when backend validation fails. When the graph was reloaded in
+place after the node failed, the node may no longer exist, so nothing is
+marked and the queue reports the workflow change instead.
 
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
 keeps the marking. Every wrapper in the acceptance pack set forwards them.

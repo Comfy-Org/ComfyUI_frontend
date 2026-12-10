@@ -3913,6 +3913,42 @@ describe('ComfyApp', () => {
         expect(useToast().toasts).toEqual([])
       })
 
+      it('reports the workflow change instead of marking a node that failed before its graph was reloaded in place', async () => {
+        const graph = new LGraph()
+        const node = addPresetText(graph, new Error('missing preset'))
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch (error) {
+            beginGraphLoad(graph)
+            graph.remove(node)
+            endGraphLoad(graph)
+            throw error
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await app.queuePrompt(0)
+
+        expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(false)
+        expect(useToast().toasts).toEqual([
+          expect.objectContaining({
+            kind: 'warning',
+            title: t('toastMessages.batchStoppedOnWorkflowChange', {
+              queued: 0,
+              requested: 1
+            })
+          })
+        ])
+      })
+
       it('marks a core primitive whose target widget throws and rejects with the same error', async () => {
         const graph = new LGraph()
         const target = new LGraphNode('Target')
