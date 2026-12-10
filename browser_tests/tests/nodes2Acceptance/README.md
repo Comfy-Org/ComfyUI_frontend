@@ -160,6 +160,7 @@ Each flag is a measurement against Litegraph:
 - **Drawing clipped**: a canvas widget draws outside the strip Nodes 2.0 gives it.
 - **Content cut off**: a widget row extends past the node's edge.
 - **Node drawing missing**: the pack's node draw hook paints on Litegraph, and Nodes 2.0 never calls it and shows nothing similar there. A hook shared by most node types (the app's preview background, or a pack wrapper such as WD14-Tagger's status tag on every type) counts as the node's own only if calling it draws something, as it does when it wraps the node's own hook.
+- **Error**: a page error Nodes 2.0 raises that Litegraph does not, while the node is placed, measured, probed or removed. Each node is removed, and the survey waits until it is gone from the graph and the page, before the next node's errors are collected.
 - **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0. A click counts as changing something when it changes the node's widget values, properties, mode, title or slots, opens a popup, menu, dialog or page, or repaints at least 20 pixels of the node itself. Pixels outside the node are not compared, so a live display just outside the node, such as the Crystools CPU and RAM bars, cannot count as a response; the saved screenshots keep a 16 px margin.
 
 ## Changing the tests

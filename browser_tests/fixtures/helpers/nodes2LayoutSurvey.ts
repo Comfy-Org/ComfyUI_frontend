@@ -17,6 +17,7 @@ import {
   differingPixels,
   probeEachTarget,
   responseClip,
+  surveyUntilRemoved,
   timed,
   unavailableProbe,
   viewportClip
@@ -952,6 +953,22 @@ export async function probeNode(
   }
 }
 
+async function removeSurveyNodes(comfyPage: ComfyPage) {
+  await comfyPage.page.evaluate(() => {
+    const graph = window.app!.graph
+    const lastNodeId = graph.state.lastNodeId
+    graph.clear()
+    graph.state.lastNodeId = lastNodeId
+  })
+  await comfyPage.page.waitForFunction(
+    () =>
+      window.app!.graph.nodes.length === 0 &&
+      !document.querySelector('[data-node-id], .dom-widget'),
+    undefined,
+    { timeout: SETTLE_TIMEOUT_MS }
+  )
+}
+
 function collectPageErrors(page: Page, errors: string[]) {
   function collect(error: Error) {
     errors.push(error.message.split('\n')[0].slice(0, 200))
@@ -984,33 +1001,33 @@ async function collectSurveyType(
   classic?: NodeMeasure
 ) {
   const errors: string[] = []
-  const stopCollecting = collectPageErrors(comfyPage.page, errors)
   const notes = recordingNotes()
   const { elapsedMs, settleCapped } = notes
   let measure: NodeMeasure = { ...NOT_RENDERED }
   let probes: ProbeOutcome[] = []
-  try {
-    const id = await placeSurveyNode(comfyPage, type, notes)
-    if (id !== null)
-      measure = await timed(elapsedMs, 'measure', () =>
-        measureSurveyNode(comfyPage, id, imagePath, [], classic)
-      )
-    probes = await timed(elapsedMs, 'probes', () =>
-      probeEachTarget(targetsFor(measure), errors, (target, index) =>
-        probeNode(
-          comfyPage,
-          type,
-          target,
-          probeImagePath(imagePath, index),
-          notes
+  await surveyUntilRemoved(
+    errors,
+    () => collectPageErrors(comfyPage.page, errors),
+    async () => {
+      const id = await placeSurveyNode(comfyPage, type, notes)
+      if (id !== null)
+        measure = await timed(elapsedMs, 'measure', () =>
+          measureSurveyNode(comfyPage, id, imagePath, [], classic)
+        )
+      probes = await timed(elapsedMs, 'probes', () =>
+        probeEachTarget(targetsFor(measure), errors, (target, index) =>
+          probeNode(
+            comfyPage,
+            type,
+            target,
+            probeImagePath(imagePath, index),
+            notes
+          )
         )
       )
-    )
-  } catch (error) {
-    errors.push(String(error))
-  } finally {
-    stopCollecting()
-  }
+    },
+    () => removeSurveyNodes(comfyPage)
+  )
   return {
     measure: {
       ...measure,

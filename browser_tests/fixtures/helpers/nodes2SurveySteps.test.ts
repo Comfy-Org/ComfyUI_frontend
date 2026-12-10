@@ -5,6 +5,7 @@ import {
   differingPixels,
   probeEachTarget,
   responseClip,
+  surveyUntilRemoved,
   timed
 } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import type {
@@ -158,5 +159,60 @@ describe('responseClip', () => {
     expect(
       responseClip({ x: -20, y: 140, width: 100, height: 60 }, viewport)
     ).toEqual({ x: 0, y: 140, width: 80, height: 20 })
+  })
+})
+
+describe('surveyUntilRemoved', () => {
+  function page() {
+    const listeners = new Set<(message: string) => void>()
+    return {
+      raise: (message: string) => {
+        for (const listener of listeners) listener(message)
+      },
+      collectInto: (errors: string[]) => () => {
+        const collect = (message: string) => errors.push(message)
+        listeners.add(collect)
+        return () => listeners.delete(collect)
+      }
+    }
+  }
+
+  it('keeps the errors a node raises while it is removed, and none raised for the next node', async () => {
+    const { raise, collectInto } = page()
+    const first: string[] = []
+    const second: string[] = []
+
+    await surveyUntilRemoved(
+      first,
+      collectInto(first),
+      async () => raise('first node measured'),
+      async () => raise('first node torn down')
+    )
+    await surveyUntilRemoved(
+      second,
+      collectInto(second),
+      async () => raise('second node measured'),
+      async () => {}
+    )
+
+    expect(first).toEqual(['first node measured', 'first node torn down'])
+    expect(second).toEqual(['second node measured'])
+  })
+
+  it('removes the node and records the error when the survey throws', async () => {
+    const errors: string[] = []
+    const removeNode = vi.fn(async () => {})
+
+    await surveyUntilRemoved(
+      errors,
+      () => () => {},
+      async () => {
+        throw new Error('placement failed')
+      },
+      removeNode
+    )
+
+    expect(removeNode).toHaveBeenCalledOnce()
+    expect(errors).toEqual(['Error: placement failed'])
   })
 })

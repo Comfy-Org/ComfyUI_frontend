@@ -94,3 +94,28 @@ export async function probeEachTarget(
   }
   return probes
 }
+
+/**
+ * Surveys one node with page errors collected, and stops collecting only
+ * once the node is removed: errors its teardown raises are its own, and the
+ * next node starts collecting with no earlier node left on the page.
+ */
+export async function surveyUntilRemoved(
+  errors: string[],
+  startCollecting: () => () => void,
+  survey: () => Promise<void>,
+  removeNode: () => Promise<void>
+) {
+  const stopCollecting = startCollecting()
+  try {
+    try {
+      await survey()
+    } finally {
+      await removeNode()
+    }
+  } catch (error) {
+    errors.push(String(error))
+  } finally {
+    stopCollecting()
+  }
+}

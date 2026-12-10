@@ -172,7 +172,7 @@ test.describe(
         () => []
       )
 
-      await expect(comfyPage.vueNodes.nodes).toHaveCount(1)
+      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
       expect([classic[0].measure.rendered, nodes2[0].measure.rendered]).toEqual(
         [true, true]
       )
