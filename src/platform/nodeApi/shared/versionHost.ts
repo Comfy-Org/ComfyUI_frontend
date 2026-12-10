@@ -26,7 +26,7 @@ export type ImportedWorkflow =
   | { readonly workflow: object | string }
   | { readonly prompt: object | string }
 
-export interface VersionNotices {
+export interface VersionHost {
   /** Gives the version the canvas, before it is published. */
   provideCanvas(source: CanvasSource): void
   /** Puts the version's window slot in place at the start of each startup of the canvas, before extensions load. */
@@ -50,9 +50,6 @@ export interface VersionNotices {
   workflowLoaded(): boolean
   /** Gives a preview the server sent for the node with `executionId` to packs. */
   deliverPreview(rootGraph: LGraph, executionId: string, blob: Blob): void
-}
-
-export interface VersionHost extends VersionNotices {
   /** What `queuePrompt` tells the queue. */
   readonly queue: QueueHost
   /** What a pack's importer reads from a file the host found no workflow in, if any. */
