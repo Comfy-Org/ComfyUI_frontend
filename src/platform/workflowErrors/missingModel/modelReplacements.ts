@@ -35,7 +35,7 @@ function parseModelPath(path: string): ModelPath {
   const extension = dot > 0 ? fileName.slice(dot) : ''
   const stemKey = stem
     .replace(QUANTIZATION_TAG, ' ')
-    .split(/[^a-z0-9.]+/)
+    .split(/[^\p{L}\p{N}.]+/u)
     .map((part) => part.replace(/^\.+|\.+$/g, ''))
     .filter(Boolean)
     .join('_')

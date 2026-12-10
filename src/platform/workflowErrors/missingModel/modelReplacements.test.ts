@@ -189,6 +189,13 @@ describe('findAutomaticReplacement', () => {
       expected: 'flux1-dev-bf16.safetensors'
     },
     {
+      case: 'nothing when only non-Latin letters tell the models apart',
+      mode: 'Alternative quantization',
+      missing: '猫-v1-fp8.safetensors',
+      options: ['狗-v1-bf16.safetensors'],
+      expected: undefined
+    },
+    {
       case: 'nothing when two quantization variants match',
       mode: 'Alternative quantization',
       missing: 'flux1-dev-fp8.safetensors',
