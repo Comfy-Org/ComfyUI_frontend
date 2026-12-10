@@ -1,5 +1,6 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
 import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -35,15 +36,11 @@ export function useAssetEditorActions() {
   const litegraphService = useLitegraphService()
   const nodeDefStore = useNodeDefStore()
 
-  function setLoaderFile(
-    node: LGraphNode,
-    widgetName: string,
-    asset: AssetItem
-  ) {
+  function annotatedLoaderPath(asset: AssetItem) {
     const assetType = isGeneratedTempOutput(asset)
       ? 'temp'
       : getAssetType(asset, 'input')
-    const annotated = createAnnotatedPath({
+    return createAnnotatedPath({
       filename: getAssetStoredFilename(
         asset,
         asset.hash ?? getStoredOutputIdentity(asset)?.hash
@@ -51,6 +48,14 @@ export function useAssetEditorActions() {
       subfolder: getOutputSubfolder(asset) ?? '',
       type: isResultItemType(assetType) ? assetType : undefined
     })
+  }
+
+  function setLoaderFile(
+    node: LGraphNode,
+    widgetName: string,
+    asset: AssetItem
+  ) {
+    const annotated = annotatedLoaderPath(asset)
     const widget = node.widgets?.find((w) => w.name === widgetName)
     if (widget) {
       widget.value = annotated
@@ -108,11 +113,15 @@ export function useAssetEditorActions() {
     const node = findSelectedLoader(asset)
     if (!node) return { kind: 'noTarget', nodeType } as const
 
-    const widget = node.widgets?.find((w) => w.name === widgetName)
-    const previous = widget?.value
-    setLoaderFile(node, widgetName, asset)
-    if (widget)
-      node.onWidgetChanged?.(widget.name, widget.value, previous, widget)
+    try {
+      setNodeWidgetValue(node, widgetName, annotatedLoaderPath(asset))
+    } catch (error) {
+      reportError(error, {
+        surface: 'assets',
+        errorType: 'error_notifying_loader_file_change'
+      })
+    }
+    node.graph?.setDirtyCanvas(true, true)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     return { kind: 'success', nodeType } as const
   }
