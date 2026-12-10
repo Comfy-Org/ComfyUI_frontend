@@ -18,6 +18,7 @@ function createOutputAsset(id: string, jobId: string, name: string): Asset {
     mime_type: 'image/png',
     tags: ['output'],
     job_id: jobId,
+    can_modify: true,
     created_at: '2026-08-29T00:00:00Z',
     updated_at: '2026-08-29T00:00:00Z'
   }
