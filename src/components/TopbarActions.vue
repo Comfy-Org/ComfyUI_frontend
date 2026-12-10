@@ -88,7 +88,9 @@ const showLoginButton = computed(
   () => !isSignedIn.value && isProfileInTopbar.value
 )
 const comfyAgentNotReady = computed(() =>
-  agentPanelStore.enabled || agentPanelStore.comfyAgent?.state === 'ready'
+  agentPanelStore.enabled ||
+  agentPanelStore.onCustomDeployment ||
+  agentPanelStore.comfyAgent?.state === 'ready'
     ? undefined
     : agentPanelStore.comfyAgent
 )

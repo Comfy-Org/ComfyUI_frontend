@@ -682,6 +682,36 @@ describe('PostHogTelemetryProvider', () => {
       ])
     })
 
+    it('captures the new-tab start screen events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      const context = { has_recents: false }
+      provider.trackNewTabScreenShown({ ...context, is_return: false })
+      provider.trackNewTabAction({
+        action: 'search_result',
+        section: 'templates',
+        position: 2,
+        ...context
+      })
+
+      expect(hoisted.mockCapture.mock.calls).toEqual([
+        [
+          TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
+          { ...context, is_return: false }
+        ],
+        [
+          TelemetryEvents.NEW_TAB_ACTION,
+          {
+            action: 'search_result',
+            section: 'templates',
+            position: 2,
+            ...context
+          }
+        ]
+      ])
+    })
+
     it('captures the agent message with its thread, workflow and origin', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -2031,6 +2061,32 @@ describe('PostHogTelemetryProvider', () => {
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
         TelemetryEvents.USER_LOGGED_IN,
         {}
+      )
+    })
+
+    it('captures compare slider events and their metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' })
+      provider.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' })
+      provider.trackAgentCompareInspected({
+        kind: 'edit',
+        surface: 'chat',
+        max_zoom_bucket: '2-4'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_SHOWN,
+        { kind: 'upscale', surface: 'chat' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_DRAGGED,
+        { kind: 'edit', surface: 'chat' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.AGENT_COMPARE_INSPECTED,
+        { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' }
       )
     })
 

@@ -52,6 +52,7 @@ import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDialogService } from '@/services/dialogService'
 import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
@@ -142,6 +143,7 @@ const subgraphNodeRegistrations = new WeakMap<
 const missingSubgraphTargetReports = new WeakMap<LGraph, Set<string>>()
 const MAX_MISSING_SUBGRAPH_TARGET_REPORTS_PER_GRAPH = 25
 const subgraphConstructionContexts: SubgraphConstructionContext[] = []
+const latestNodeRegistrations = new Map<string, symbol>()
 
 function shouldReportMissingSubgraphTarget(
   rootGraph: LGraph,
@@ -618,7 +620,7 @@ export const useLitegraphService = () => {
         addOutputs(this, registration.nodeDef.outputs)
         setInitialSize(this)
         this.serialize_widgets = true
-        void extensionService.invokeExtensionsAsync('nodeCreated', this)
+        extensionService.invokeNodeCreated(this)
       }
 
       protected override createPromotedHostWidget(
@@ -716,6 +718,8 @@ export const useLitegraphService = () => {
   }
 
   async function registerNodeDef(nodeId: string, nodeDefV1: ComfyNodeDefV1) {
+    const registration = Symbol(nodeId)
+    latestNodeRegistrations.set(nodeId, registration)
     const node = class ComfyNode extends LGraphNode {
       static comfyClass: string
       static override title: string
@@ -736,7 +740,7 @@ export const useLitegraphService = () => {
           this.bgcolor = LGraphCanvas.node_colors.yellow.bgcolor
         }
 
-        void extensionService.invokeExtensionsAsync('nodeCreated', this)
+        extensionService.invokeNodeCreated(this)
       }
 
       /**
@@ -801,6 +805,8 @@ export const useLitegraphService = () => {
       node,
       nodeDefV1 // Receives V1 NodeDef, and potentially make modifications to it
     )
+
+    if (latestNodeRegistrations.get(nodeId) !== registration) return
 
     const nodeDef = new ComfyNodeDefImpl(nodeDefV1)
     node.nodeData = nodeDef
@@ -1029,6 +1035,7 @@ export const useLitegraphService = () => {
     options: CreateNodeOptions = {},
     addOptions?: GraphAddOptions
   ): LGraphNode | null {
+    if (isProjectSwitching()) return null
     options.pos ??= getCanvasCenter()
 
     if (isBlueprintType(nodeDef.name)) {
