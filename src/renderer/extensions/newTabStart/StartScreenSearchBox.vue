@@ -133,8 +133,8 @@ const KEY_ACTIONS: Record<string, () => void> = {
   ArrowUp: () => emit('move', -1)
 }
 
-function updateQuery(value: string | number): void {
-  const text = String(value)
+function updateQuery(value: string | number | undefined): void {
+  const text = String(value ?? '')
   query.value = text
   emit('searchInput', text)
 }

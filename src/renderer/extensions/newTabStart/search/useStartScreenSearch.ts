@@ -114,7 +114,7 @@ export function useStartScreenSearch(
     }
   })
 
-  const popular = computed(() =>
+  const popular = computed<TemplateInfo[]>(() =>
     resolveCuratedTemplates(
       {
         getTemplateByName: (name) => {

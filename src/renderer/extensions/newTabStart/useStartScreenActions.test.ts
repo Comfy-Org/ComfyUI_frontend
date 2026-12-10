@@ -51,7 +51,16 @@ vi.mock(
     })
   })
 )
-vi.mock(
+vi.mock<{
+  useTemplateWorkflows: () => Pick<
+    TemplateWorkflows,
+    | 'loadWorkflowTemplate'
+    | 'prepareWorkflowTemplate'
+    | 'openPreparedWorkflowTemplate'
+    | 'discardPreparedWorkflowTemplate'
+    | 'loadingTemplateId'
+  >
+}>(
   import('@/platform/workflow/templates/composables/useTemplateWorkflows'),
   () => ({
     useTemplateWorkflows: () => ({
