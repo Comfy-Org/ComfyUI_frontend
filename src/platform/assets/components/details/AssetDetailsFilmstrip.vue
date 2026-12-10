@@ -103,6 +103,7 @@ import {
   getAssetInlineMediaUrl,
   resolveMediaSrc
 } from '@/platform/assets/utils/assetUrlUtil'
+import { parseUrl } from '@/utils/urlSafety'
 
 const {
   assets,
@@ -232,8 +233,9 @@ function watchVideoThumbs() {
 type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }
 
 function isPictureUrl(url: string) {
-  const { pathname, searchParams } = new URL(url, location.href)
-  const name = searchParams.get('filename') ?? pathname
+  const parsed = parseUrl(url, location.href)
+  if (!parsed) return false
+  const name = parsed.searchParams.get('filename') ?? parsed.pathname
   return getMediaTypeFromFilename(name) === 'image'
 }
 
@@ -263,18 +265,15 @@ const thumbnails = computed(() =>
     const thumbnail = thumbnailOf(item)
     const loadsInView =
       getMediaTypeFromFilename(item.name) === 'video' &&
-      thumbnail.kind !== 'image'
+      thumbnail.kind !== 'image' &&
+      !failedIds.value.has(item.id)
     return { item, thumbnail, videoId: loadsInView ? item.id : undefined }
   })
 )
 
-function forgetAssetsThatAreNoLongerVideos() {
+function forgetAssetsThatNoLongerLoadInView() {
   const listedIds = new Set(assets.map((asset) => asset.id))
-  const videoIds = new Set(
-    assets
-      .filter((asset) => getMediaTypeFromFilename(asset.name) === 'video')
-      .map((asset) => asset.id)
-  )
+  const videoIds = new Set(thumbnails.value.map(({ videoId }) => videoId))
   for (const ids of [liveVideoIds.value, inViewIds]) {
     ;[...ids].filter((id) => !videoIds.has(id)).forEach((id) => ids.delete(id))
   }
@@ -290,7 +289,7 @@ watch(
       thumbnails.value.map(({ item, videoId }) => [item.id, !!videoId])
     ),
   () => {
-    forgetAssetsThatAreNoLongerVideos()
+    forgetAssetsThatNoLongerLoadInView()
     watchVideoThumbs()
   },
   { flush: 'post' }

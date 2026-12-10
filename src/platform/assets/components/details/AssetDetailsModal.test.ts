@@ -318,12 +318,13 @@ describe('AssetDetailsModal', () => {
         }
       }
     )
-    function thumbOf(name: string) {
-      const target = within(
-        screen.getByRole('list', { name: 'Assets in this list' })
-      )
+    function itemOf(name: string) {
+      return within(screen.getByRole('list', { name: 'Assets in this list' }))
         .getAllByRole('listitem')
         .find((item) => within(item).queryByRole('button', { name }))
+    }
+    function thumbOf(name: string) {
+      const target = itemOf(name)
       expect(watched).toContain(target)
       return target
     }
@@ -339,6 +340,7 @@ describe('AssetDetailsModal', () => {
       )
     }
     return {
+      isWatched: (name: string) => watched.has(itemOf(name)!),
       bringIntoView: (...names: string[]) => move(names, true),
       scrollAway: (...names: string[]) => move(names, false)
     }
@@ -419,8 +421,8 @@ describe('AssetDetailsModal', () => {
     return within(filmstripThumb(name)).queryByTestId('asset-file-tile')
   }
 
-  it('goes back to the tile for good when a video fails to load', async () => {
-    const { bringIntoView, scrollAway } = watchNearView()
+  it('goes back to the tile for good, and stops watching, when a video fails to load', async () => {
+    const { bringIntoView, isWatched } = watchNearView()
     await renderModal(image)
     bringIntoView('clip.mp4')
 
@@ -429,10 +431,9 @@ describe('AssetDetailsModal', () => {
         'asset-details-thumb-video'
       )
     )
-    scrollAway('clip.mp4')
-    bringIntoView('clip.mp4')
     await nextTick()
 
+    expect(isWatched('clip.mp4')).toBe(false)
     expect(videoFrame('clip.mp4')).toBeNull()
     expect(loadingMark('clip.mp4')).toBeNull()
     expect(videoTile('clip.mp4')).toHaveAttribute('data-kind', 'video')
@@ -451,6 +452,38 @@ describe('AssetDetailsModal', () => {
         'asset-details-thumb-image'
       )
     ).toHaveAttribute('src', '/thumb/poster.webp')
+  })
+
+  it('draws a tile for a video whose thumbnail address cannot be read, and still draws the others', async () => {
+    const { bringIntoView } = watchNearView()
+    const broken = asset('broken.mp4', { thumbnail_url: 'https://' })
+    await renderModal(image, [image, broken, video])
+
+    bringIntoView('clip.mp4')
+
+    expect(videoTile('broken.mp4')).toHaveAttribute('data-kind', 'video')
+    expect(
+      await within(filmstripThumb('clip.mp4')).findByTestId(
+        'asset-details-thumb-video'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('waits for view again when a loaded video gains and then loses a picture thumbnail', async () => {
+    const { bringIntoView } = watchNearView()
+    const { rerender } = await renderModal(image)
+    bringIntoView('clip.mp4')
+    await within(filmstripThumb('clip.mp4')).findByTestId(
+      'asset-details-thumb-video'
+    )
+
+    await rerender({
+      assets: [image, { ...video, thumbnail_url: '/thumb/clip.webp' }]
+    })
+    await rerender({ assets: [image, video] })
+
+    expect(videoFrame('clip.mp4')).toBeNull()
+    expect(videoTile('clip.mp4')).toHaveAttribute('data-kind', 'video')
   })
 
   async function loadingVideo() {
