@@ -128,6 +128,11 @@ export const themeSchema = z
     ['node-widget-disabled']: z.string(),
     warning: z.string(),
     success: z.string(),
+    ['chart-1']: z.string(),
+    ['chart-2']: z.string(),
+    ['chart-3']: z.string(),
+    ['chart-4']: z.string(),
+    ['chart-5']: z.string(),
     ['shadow-color']: z.string()
   })
   .partial()

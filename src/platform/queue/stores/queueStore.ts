@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
-import { isEqual } from 'es-toolkit'
+import { isEqual, sortBy } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -119,7 +120,9 @@ export const useQueueStore = defineStore('queue', () => {
           ...queue.Pending.map((j) => j.id)
         ])
         executionStore.recordJobIdsAtLoad(activeJobIds)
-        executionStore.reconcileInitializingJobs(activeJobIds)
+        executionStore.reconcileInitializingJobs(
+          new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id))
+        )
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
       } else {
         logFetchFailure('Failed to fetch queue:', queueResult.reason)
@@ -133,17 +136,27 @@ export const useQueueStore = defineStore('queue', () => {
         const existingByJobId = new Map(
           currentHistory.map((impl) => [impl.jobId, impl])
         )
+        const hasHistoryJobChanged = (
+          existing: TaskItemImpl,
+          job: JobListItem
+        ): boolean => {
+          if (existing.outputsCount !== (job.outputs_count ?? undefined)) {
+            return true
+          }
+          if (
+            existing.previewableOutputsCount !==
+            (job.previewable_outputs_count ?? undefined)
+          ) {
+            return true
+          }
+          if (existing.job.can_cancel !== job.can_cancel) return true
+          if (existing.job.can_delete !== job.can_delete) return true
+          return !isEqual(existing.job.deployment, job.deployment)
+        }
         const nextHistoryTasks = sortedHistory.map((job) => {
           const existing = existingByJobId.get(job.id)
           if (!existing) return new TaskItemImpl(job)
-          if (
-            existing.outputsCount !== (job.outputs_count ?? undefined) ||
-            existing.previewableOutputsCount !==
-              (job.previewable_outputs_count ?? undefined) ||
-            !isEqual(existing.job.deployment, job.deployment)
-          ) {
-            return new TaskItemImpl(job)
-          }
+          if (hasHistoryJobChanged(existing, job)) return new TaskItemImpl(job)
           return existing
         })
         const isHistoryUnchanged =

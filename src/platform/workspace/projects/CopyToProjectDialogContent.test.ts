@@ -12,6 +12,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import CopyToProjectDialogContent from '@/platform/workspace/projects/CopyToProjectDialogContent.vue'
+import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
@@ -22,6 +23,9 @@ vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
   spy: true
 })
+vi.mock(import('@/platform/workspace/projects/openCopiedWorkflow'), () => ({
+  openCopiedWorkflow: vi.fn()
+}))
 vi.mock(import('@/platform/workspace/projects/workflowCopyApi'), () => ({
   workflowCopyApi: { findMirror: vi.fn(), fork: vi.fn() }
 }))
@@ -60,6 +64,7 @@ function copyButton() {
 
 beforeEach(() => {
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+  vi.mocked(openCopiedWorkflow).mockResolvedValue(true)
   vi.mocked(workflowCopyApi.findMirror).mockResolvedValue(mirror)
   vi.mocked(workflowCopyApi.fork).mockResolvedValue({ ...mirror, id: 'wf-2' })
 })
@@ -80,12 +85,40 @@ describe('CopyToProjectDialogContent', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         title: 'projects.copy.copied',
-        description: 'projects.copy.copiedDescription'
+        description: 'projects.copy.copiedDescription',
+        actions: [
+          expect.objectContaining({
+            label: 'projects.copy.openCopy',
+            onClick: expect.any(Function)
+          })
+        ]
       })
     ])
+    expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
+    expect(openCopiedWorkflow).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
       key: 'copy-to-project'
     })
+  })
+
+  it('opens the copied workflow in the destination project when the toast action is clicked', async () => {
+    const { user } = await renderDialog()
+
+    await user.click(copyButton())
+
+    await waitFor(() => expect(useToast().toasts).toHaveLength(1))
+    const [copiedToast] = useToast().toasts
+    expect(openCopiedWorkflow).not.toHaveBeenCalled()
+
+    copiedToast.actions[0].onClick()
+
+    await waitFor(() =>
+      expect(openCopiedWorkflow).toHaveBeenCalledWith(
+        'proj-studio',
+        { ...mirror, id: 'wf-2' },
+        copiedToast.id
+      )
+    )
   })
 
   it('offers nothing and cannot copy without a project to add workflows to', async () => {
