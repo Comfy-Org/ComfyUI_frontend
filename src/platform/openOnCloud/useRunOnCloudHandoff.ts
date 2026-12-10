@@ -174,5 +174,5 @@ export function useRunOnCloudHandoff(
     }
   }
 
-  return { prepareBrief, copyBrief, openBriefIn }
+  return { needsSave, saveActiveWorkflow, prepareBrief, copyBrief, openBriefIn }
 }
