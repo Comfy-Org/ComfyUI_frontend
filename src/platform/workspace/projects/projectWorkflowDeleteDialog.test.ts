@@ -225,6 +225,45 @@ describe('project workflow delete confirmation dialog', () => {
     expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
   })
 
+  it('keeps showing the 30-day restore line when a rename response omits delete_restorable', async () => {
+    const user = userEvent.setup()
+    mountDialogHost()
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-hero', 'hero-banner', true)
+    ])
+    vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
+      row('wf-hero', 'renamed-banner')
+    )
+
+    const workflowStore = useWorkflowStore()
+    await workflowStore.syncWorkflows()
+    const workflow = workflowStore.persistedWorkflows[0]
+    await workflowStore.renameWorkflow(
+      workflow,
+      'workflows/renamed-banner.json'
+    )
+
+    const cancelPromise = useWorkflowService().deleteWorkflow(workflow)
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete workflow?'
+    })
+
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent(
+      'renamed-banner'
+    )
+    expect(
+      within(dialog).getByText(
+        "You can contact support to restore it within 30 days. After that, it's permanently deleted."
+      )
+    ).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await cancelPromise).toBe(false)
+    expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
+  })
+
   it('keeps the existing delete confirm dialog in the default project', async () => {
     const user = userEvent.setup()
     mountDialogHost()

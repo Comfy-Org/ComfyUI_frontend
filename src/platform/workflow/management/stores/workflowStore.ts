@@ -199,7 +199,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       )
       setProjectWorkflowMeta(workflow.instanceId, {
         ...meta,
-        delete_restorable: details.delete_restorable,
+        delete_restorable: details.delete_restorable ?? meta.delete_restorable,
         latestVersion: Math.max(details.latest_version, versionContent.version),
         loadedVersion: versionContent.version
       })
@@ -259,7 +259,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
       const current = getProjectWorkflowMeta(workflow.instanceId) ?? meta
       setProjectWorkflowMeta(workflow.instanceId, {
         ...current,
-        delete_restorable: updated.delete_restorable,
+        delete_restorable:
+          updated.delete_restorable ?? current.delete_restorable,
         latestVersion: Math.max(current.latestVersion, updated.latest_version)
       })
       return {
@@ -732,7 +733,8 @@ export const useWorkflowStore = defineStore('workflow', () => {
     setProjectWorkflowMeta(existing.instanceId, {
       id: row.id,
       projectId: row.project_id ?? projectId,
-      delete_restorable: row.delete_restorable,
+      delete_restorable:
+        row.delete_restorable ?? previousMeta?.delete_restorable,
       latestVersion: row.latest_version,
       loadedVersion: previousMeta?.loadedVersion
     })
