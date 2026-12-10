@@ -168,6 +168,8 @@ function stepThroughVirtualNode(
         )
       : undefined
   }
+  if (node.inputs.length === 0)
+    return { node, hosts, name: node.outputs[index].name }
   return linkInto(node, index)
     ? typedSourceOf(inputNamed(node, hosts, index), type)
     : undefined

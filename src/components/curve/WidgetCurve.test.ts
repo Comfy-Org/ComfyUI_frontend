@@ -67,14 +67,24 @@ function makeWidget({ disabled = false } = {}): WidgetId {
   })
 }
 
-function makeLinkableWidget(upstream: CurveData) {
+const curveSources = {
+  curveEditor: { type: 'CurveEditor', output: 'curve', widget: 'curve' },
+  legacyPrimitive: { type: 'PrimitiveNode', output: 'CURVE', widget: 'value' }
+}
+
+function makeLinkableWidget(
+  upstream: CurveData,
+  sourceKind: keyof typeof curveSources = 'curveEditor'
+) {
   const graph = new LGraph()
   vi.mocked(app).rootGraph = graph
-  const source = new LGraphNode('CurveEditor')
-  source.type = 'CurveEditor'
-  source.addOutput('curve', 'CURVE')
+  const { type, output, widget } = curveSources[sourceKind]
+  const source = new LGraphNode(type)
+  source.type = type
+  source.isVirtualNode = sourceKind === 'legacyPrimitive'
+  source.addOutput(output, 'CURVE')
   graph.add(source)
-  useWidgetValueStore().registerWidget(widgetId(graph.id, source.id, 'curve'), {
+  useWidgetValueStore().registerWidget(widgetId(graph.id, source.id, widget), {
     type: 'curve',
     value: upstream,
     options: {}
@@ -273,7 +283,10 @@ describe('WidgetCurve', () => {
   })
 
   describe('Disabled state + upstream', () => {
-    it('shows the curve published by the linked Curve Editor output', () => {
+    it.for([
+      ['a Curve Editor output', 'curveEditor'],
+      ['a legacy Primitive node', 'legacyPrimitive']
+    ] as const)('shows the curve published by %s', ([, sourceKind]) => {
       const upstream: CurveData = {
         points: [
           [0, 0],
@@ -282,7 +295,7 @@ describe('WidgetCurve', () => {
         ],
         interpolation: 'linear'
       }
-      const linkable = makeLinkableWidget(upstream)
+      const linkable = makeLinkableWidget(upstream, sourceKind)
       linkable.link()
       renderWidget(linkable.widgetId)
       const parsed = JSON.parse(
