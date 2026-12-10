@@ -85,6 +85,14 @@ describe('readAccountDeletionEligibility', () => {
       'a malformed body',
       'account_deletion_eligibility_malformed',
       () => get.mockResolvedValue(ok({ blockers: 'x' }))
+    ],
+    [
+      'a blocker the generated contract does not list',
+      'account_deletion_eligibility_malformed',
+      () =>
+        get.mockResolvedValue(
+          ok({ can_delete_account: false, blockers: ['new_reason'] })
+        )
     ]
   ] as const)('reports %s as unavailable', async ([, errorType, arrange]) => {
     arrange()
@@ -128,7 +136,8 @@ describe('requestAccountDeletion', () => {
         code: 'ACCOUNT_DELETION_BLOCKED',
         message: 'x',
         can_delete_account: false,
-        blockers: ['team_workspace_owner']
+        blockers: ['team_workspace_owner'],
+        denied_reasons: { can_delete_account: 'team_workspace_owner' }
       },
       { status: 'blocked', blockers: ['team_workspace_owner'] }
     ],

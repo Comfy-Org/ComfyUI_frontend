@@ -14,6 +14,7 @@ import {
   requestAccountDeletion
 } from '@/platform/account/deletion/accountDeletionApi'
 import type {
+  AccountDeletionBlocker,
   DeletionRequestOutcome,
   EligibilityRead
 } from '@/platform/account/deletion/accountDeletionApi'
@@ -63,7 +64,7 @@ const i18n = createI18n({
 
 function eligibility(
   canDelete: boolean,
-  blockers: string[] = []
+  blockers: AccountDeletionBlocker[] = []
 ): EligibilityRead {
   return {
     ok: true,
@@ -127,7 +128,7 @@ describe('DeleteAccountDialogContent', () => {
       eligibility(false, [
         'billing_active',
         'team_workspace_owner',
-        'new_reason'
+        'self_serve_unavailable'
       ])
     )
 

@@ -1,5 +1,10 @@
 import axios from 'axios'
 
+import type { AccountDeletionBlocker } from '@comfyorg/ingest-types'
+import {
+  zAccountDeletionBlockedError,
+  zAccountDeletionEligibility
+} from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { errorResponseFromBody } from '@/platform/remote/comfyui/errors'
@@ -12,13 +17,7 @@ import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { ServerFact } from '@/platform/serverFacts/serverFact'
 
-interface AccountDeletionFactsBody {
-  can_delete_account: boolean
-  blockers: string[]
-}
-
-/** A blocker key from ingest; the dialog renders each one and never derives it. */
-export type AccountDeletionBlocker = string
+export type { AccountDeletionBlocker }
 
 export type EligibilityRead =
   | {
@@ -37,15 +36,6 @@ export type DeletionRequestOutcome =
 
 const RECENT_SIGN_IN_REQUIRED = 'RECENT_SIGN_IN_REQUIRED'
 const EMAIL_MISMATCH = 'EMAIL_MISMATCH'
-const ACCOUNT_DELETION_BLOCKED = 'ACCOUNT_DELETION_BLOCKED'
-
-function isFactsBody(data: unknown): data is AccountDeletionFactsBody {
-  if (typeof data !== 'object' || data === null) return false
-  const body = data as Record<string, unknown>
-  if (typeof body.can_delete_account !== 'boolean') return false
-  if (!Array.isArray(body.blockers)) return false
-  return body.blockers.every((b) => typeof b === 'string')
-}
 
 function withoutRequest(err: unknown, message: string): unknown {
   return axios.isAxiosError(err) ? new Error(message) : err
@@ -57,7 +47,8 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
       ingestApiUrl('/user/deletion'),
       await requestAuth()
     )
-    if (!isFactsBody(response.data)) {
+    const facts = zAccountDeletionEligibility.safeParse(response.data)
+    if (!facts.success) {
       reportError(new Error('Malformed account deletion eligibility'), {
         surface: 'auth',
         errorType: 'account_deletion_eligibility_malformed'
@@ -68,9 +59,9 @@ export async function readAccountDeletionEligibility(): Promise<EligibilityRead>
       ok: true,
       canDelete: receiveServerFact(
         'can_delete_account',
-        response.data.can_delete_account
+        facts.data.can_delete_account
       ),
-      blockers: response.data.blockers
+      blockers: facts.data.blockers
     }
   } catch (err) {
     reportError(withoutRequest(err, 'Account deletion eligibility failed'), {
@@ -108,8 +99,9 @@ export async function requestAccountDeletion(
       return { status: 'recent_sign_in_required' }
     }
     if (code === EMAIL_MISMATCH) return { status: 'email_mismatch' }
-    if (code === ACCOUNT_DELETION_BLOCKED && isFactsBody(data)) {
-      return { status: 'blocked', blockers: data.blockers }
+    const blocked = zAccountDeletionBlockedError.safeParse(data)
+    if (blocked.success) {
+      return { status: 'blocked', blockers: blocked.data.blockers }
     }
     reportError(new Error('Account deletion request failed'), {
       surface: 'auth',

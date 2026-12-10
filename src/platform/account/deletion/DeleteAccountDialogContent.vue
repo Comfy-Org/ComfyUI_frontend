@@ -107,10 +107,12 @@ type DialogState =
   | { kind: 'blocked'; blockers: AccountDeletionBlocker[] }
   | { kind: 'ready' }
 
-const BLOCKER_KEYS: Readonly<Record<string, string>> = {
+const BLOCKER_KEYS: Readonly<Record<AccountDeletionBlocker, string>> = {
   billing_active: 'auth.deleteAccount.blockers.billing_active',
   team_workspace_owner: 'auth.deleteAccount.blockers.team_workspace_owner',
-  managed_by_organization: 'auth.deleteAccount.blockers.managed_by_organization'
+  managed_by_organization:
+    'auth.deleteAccount.blockers.managed_by_organization',
+  self_serve_unavailable: 'auth.deleteAccount.blockers.self_serve_unavailable'
 }
 
 const { t } = useI18n()
@@ -134,7 +136,7 @@ const canSubmit = computed(
 )
 
 function blockerText(blocker: AccountDeletionBlocker): string {
-  return t(BLOCKER_KEYS[blocker] ?? 'auth.deleteAccount.blockers.unknown')
+  return t(BLOCKER_KEYS[blocker])
 }
 
 onMounted(async () => {
