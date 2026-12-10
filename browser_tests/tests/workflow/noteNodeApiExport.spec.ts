@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON
+import {
+  zComfyApiWorkflow,
+  zComfyWorkflow
 } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyPageFixture as test,
@@ -27,19 +27,26 @@ test.describe('Note Node API Export', { tag: '@node' }, () => {
     await comfyPage.settings.setSetting('Comfy.DevMode', true)
     await comfyPage.workflow.loadWorkflow('nodes/note_with_ksampler')
 
-    const apiWorkflow = (await readDownload(comfyPage, async () => {
-      await comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Export (API)'])
-      await comfyPage.menu.topbar.getSaveDialog().fill('note_api')
-      await comfyPage.page.keyboard.press('Enter')
-    })) as ComfyApiWorkflow
+    const apiWorkflow = zComfyApiWorkflow.parse(
+      await readDownload(comfyPage, async () => {
+        await comfyPage.menu.topbar.triggerTopbarCommand([
+          'File',
+          'Export (API)'
+        ])
+        await comfyPage.menu.topbar.getSaveDialog().fill('note_api')
+        await comfyPage.page.keyboard.press('Enter')
+      })
+    )
     expect(
       Object.entries(apiWorkflow).map(([id, node]) => [id, node.class_type]),
       'API export must contain only the executable node'
     ).toStrictEqual([['1', 'KSampler']])
 
-    const workflow = (await readDownload(comfyPage, () =>
-      comfyPage.menu.topbar.exportWorkflow('note_workflow')
-    )) as ComfyWorkflowJSON
+    const workflow = zComfyWorkflow.parse(
+      await readDownload(comfyPage, () =>
+        comfyPage.menu.topbar.exportWorkflow('note_workflow')
+      )
+    )
     const exportedTypes = workflow.nodes.map((node) => node.type)
     expect(exportedTypes).toHaveLength(3)
     expect(
