@@ -48,10 +48,11 @@ function inputInterface(spec: unknown): unknown {
   return [
     isCombo ? 'COMBO' : type,
     interfaceOf(
-      omit(
-        isPlainObject(options) ? options : {},
-        isCombo ? ['default', 'options'] : ['default']
-      )
+      omit(isPlainObject(options) ? options : {}, [
+        'default',
+        'widgetType',
+        ...(isCombo ? ['options'] : [])
+      ])
     )
   ]
 }
