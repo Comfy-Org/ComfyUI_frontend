@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -38,6 +39,8 @@ import { seedRequiredInputMissingNodeError } from '@/utils/__tests__/executionEr
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(
   import('@/platform/workflowErrors/missingModel/releaseModelOptions'),
@@ -1839,6 +1842,12 @@ describe('realtime verification staleness guards', () => {
     expect(
       useMissingModelStore().missingModelCandidates?.map((c) => c.name)
     ).toEqual(['absent.safetensors'])
+    expect(reportError).toHaveBeenCalledWith(
+      new Error('extension serialize failed'),
+      expect.objectContaining({
+        errorType: 'failure_capturing_rewritten_model_values'
+      })
+    )
   })
 
   it('skips adding verified media when node is deleted before verification resolved', async () => {
