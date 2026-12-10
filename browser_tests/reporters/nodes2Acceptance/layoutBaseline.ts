@@ -7,6 +7,7 @@ import {
   couldDetect,
   layoutFindings
 } from '@e2e/reporters/nodes2Acceptance/layout'
+import type { WontFix } from '@e2e/reporters/nodes2Acceptance/requirements'
 
 export interface BaselineEntry {
   pack: string
@@ -15,7 +16,7 @@ export interface BaselineEntry {
   status: 'broken' | 'by-design'
   summary: string
   ticket?: string | null
-  punted?: string
+  punted?: WontFix
   causes?: string[]
 }
 
@@ -62,7 +63,9 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
     FINDING_KINDS.has(entry.kind) &&
     (entry.status === 'broken' || entry.status === 'by-design') &&
     typeof entry.summary === 'string' &&
-    (entry.punted === undefined || typeof entry.punted === 'string') &&
+    (entry.punted === undefined ||
+      (typeof entry.punted === 'string' &&
+        entry.punted.startsWith("WON'T FIX: "))) &&
     (entry.causes === undefined ||
       (Array.isArray(entry.causes) &&
         entry.causes.every((code) => typeof code === 'string')))

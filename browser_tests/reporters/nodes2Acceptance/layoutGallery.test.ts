@@ -191,6 +191,19 @@ describe('readBaseline', () => {
       readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] })
     ).toThrow('Invalid baseline entries')
   })
+
+  it('rejects a skip that is not a decision not to fix', () => {
+    expect(
+      readBaseline({
+        entries: [entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })]
+      })
+    ).toEqual([entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })])
+    expect(() =>
+      readBaseline({
+        entries: [{ ...entry(), punted: 'fixed by the upstream patch' }]
+      })
+    ).toThrow('Invalid baseline entries')
+  })
 })
 
 describe('surveyTotals', () => {

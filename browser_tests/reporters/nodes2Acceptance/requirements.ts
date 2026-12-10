@@ -6,6 +6,9 @@ export interface TestRef {
 
 export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
 
+/** A decision not to fix: "WON'T FIX: <reason> (<who decided>, <date>)". */
+export type WontFix = `WON'T FIX: ${string}`
+
 export interface Requirement {
   group: string
   text: string
@@ -15,7 +18,7 @@ export interface Requirement {
   priority?: Priority
   ticket?: string
   notGating?: string
-  punted?: string
+  punted?: WontFix
   nodeTypes?: string[]
   causes?: string[]
 }

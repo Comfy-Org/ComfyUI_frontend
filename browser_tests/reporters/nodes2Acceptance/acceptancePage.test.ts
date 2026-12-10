@@ -102,7 +102,11 @@ describe('acceptanceItems', () => {
         section(PACKS, [
           row('pass', { text: 'fixed', priority: 'NICE' }),
           row('fail', { text: 'broken', priority: 'NICE' }),
-          row('fail', { text: 'accepted', priority: 'NICE', punted: 'Minor' })
+          row('fail', {
+            text: 'accepted',
+            priority: 'NICE',
+            punted: "WON'T FIX: minor"
+          })
         ])
       ])
     ).toEqual([
@@ -118,7 +122,7 @@ describe('acceptanceItems', () => {
     [
       'accepted as only slightly different',
       true,
-      broken({ punted: 'Minor' }),
+      broken({ punted: "WON'T FIX: minor" }),
       'SKIP',
       false
     ]
