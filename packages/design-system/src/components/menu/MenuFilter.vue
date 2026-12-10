@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { DropdownMenuFilter } from 'reka-ui'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 
 import type { MenuItem, MenuItemFilter } from './types'
@@ -33,6 +33,11 @@ const rows = computed(() =>
 )
 watch(results, () => virtualizer.value.scrollToOffset(0))
 
+const field = useTemplateRef('field')
+onMounted(() => {
+  field.value?.querySelector('input')?.focus({ preventScroll: true })
+})
+
 function measure(row: Element | ComponentPublicInstance | null) {
   if (row instanceof Element) virtualizer.value.measureElement(row)
 }
@@ -40,6 +45,7 @@ function measure(row: Element | ComponentPublicInstance | null) {
 
 <template>
   <div
+    ref="field"
     data-part="menu-filter-field"
     class="-mx-1 -mt-1 mb-1 flex h-9 items-center gap-2 border-b px-3"
   >
