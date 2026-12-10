@@ -576,6 +576,28 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     await load()
   }
 
+  async function resolvePendingReloadProject(
+    workspaceId: string
+  ): Promise<boolean> {
+    for (let attempt = 0; ; attempt++) {
+      const outcome =
+        attempt === 0
+          ? await projectsStore.ensureLoaded()
+          : await projectsStore.load()
+      if (workspaceStore.workspaceId !== workspaceId) return false
+      if (outcome === 'loaded' || outcome === 'not_available') return true
+      if (!hasPendingDeploymentSwitchProject()) return true
+      if (attempt >= DEPLOYMENT_LISTING_RETRY_DELAYS_MS.length) {
+        dispatch({ type: 'loadFailed' })
+        return false
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, DEPLOYMENT_LISTING_RETRY_DELAYS_MS[attempt])
+      )
+      if (workspaceStore.workspaceId !== workspaceId) return false
+    }
+  }
+
   /**
    * The page's first load, started at boot so the editor learns which
    * deployment it booted on; later calls wait on that same load. It retries
@@ -583,11 +605,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
    * and reports only the last one.
    */
   function loadOnce(): Promise<void> {
-    if (!firstLoad && workspaceStore.workspaceId) {
+    const id = workspaceStore.workspaceId
+    if (!firstLoad && id) {
       firstLoad = hasPendingDeploymentSwitchProject()
-        ? projectsStore
-            .ensureLoaded()
-            .then(() => loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS))
+        ? resolvePendingReloadProject(id).then((ready) =>
+            ready ? loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS) : undefined
+          )
         : loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS)
     }
     return firstLoad ?? Promise.resolve()

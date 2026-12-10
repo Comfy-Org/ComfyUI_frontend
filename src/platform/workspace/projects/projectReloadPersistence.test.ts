@@ -193,4 +193,72 @@ describe('project selection persistence across deployment-switch reload', () => 
       'X-Comfy-Project-ID': studioProject.id
     })
   })
+
+  it('keeps the saved project marker and retries /projects before booting /deployments on transient failure', async () => {
+    vi.useFakeTimers()
+    try {
+      const studioProject = listProjectsByRole.owner.projects[1]
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+
+      const listProjectsSpy = vi
+        .spyOn(projectsApi, 'list')
+        .mockRejectedValueOnce(new Error('temporary outage'))
+        .mockResolvedValueOnce(listProjectsByRole.owner)
+      const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+        data: LISTING
+      })
+
+      const loading = useDeploymentPickStore().loadOnce()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(hasPendingDeploymentSwitchProject()).toBe(true)
+      expect(getSpy).not.toHaveBeenCalled()
+
+      await vi.runAllTimersAsync()
+      await loading
+
+      expect(listProjectsSpy).toHaveBeenCalledTimes(2)
+      expect(currentProjectId()).toBe(studioProject.id)
+      expect(hasPendingDeploymentSwitchProject()).toBe(false)
+      const deploymentsCall = getSpy.mock.calls.find(([url]) =>
+        url.includes('/workspaces/ws-1/deployments')
+      )
+      expect(deploymentsCall?.[1]?.headers).toMatchObject({
+        'X-Comfy-Project-ID': studioProject.id
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('defers boot /deployments and keeps the marker when /projects fails across all retries', async () => {
+    vi.useFakeTimers()
+    try {
+      const studioProject = listProjectsByRole.owner.projects[1]
+      reloadForDeploymentSwitch(() => {}, {
+        workspaceId: 'ws-1',
+        projectId: studioProject.id
+      })
+      resetFreshSession('ws-1')
+
+      vi.spyOn(projectsApi, 'list').mockRejectedValue(new Error('503'))
+      const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+        data: LISTING
+      })
+
+      const loading = useDeploymentPickStore().loadOnce()
+      await vi.runAllTimersAsync()
+      await loading
+
+      expect(hasPendingDeploymentSwitchProject()).toBe(true)
+      expect(getSpy).not.toHaveBeenCalled()
+      expect(useDeploymentPickStore().bootDeployment).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
