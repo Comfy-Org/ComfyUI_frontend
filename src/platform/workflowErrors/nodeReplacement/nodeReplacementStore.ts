@@ -119,7 +119,10 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
       replacements.value = await fetchNodeReplacements()
       isLoaded.value = true
     } catch (error) {
-      console.error('Failed to load node replacements:', error)
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'failure_fetching_node_replacements'
+      })
     }
   }
 
