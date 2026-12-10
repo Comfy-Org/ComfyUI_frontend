@@ -356,6 +356,42 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBeNull()
   })
 
+  it.for([403, 404])(
+    'clears awaitingProjectListing and leaves Run unblocked in the hidden/refused state when the new project listing returns %i',
+    async (status) => {
+      await setupProjects([defaultProject, projectA, projectB])
+      useProjectsStore().select(projectA.id)
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+        builds_visible: true,
+        items: [DEP_A],
+        picked_deployment_id: DEP_A.deployment_id,
+        pick_source: 'browser'
+      } satisfies WorkspaceDeploymentList)
+      const store = useDeploymentPickStore()
+      store.switcherMounts = 1
+      await store.load()
+
+      const previousPick = snapshotDeploymentPick(projectA.id)
+      useProjectsStore().select(projectB.id)
+      vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
+        new WorkspaceApiError('Refused', status)
+      )
+
+      await reconcileProjectDeploymentOnSwitch(
+        'ws-1',
+        projectB.id,
+        previousPick
+      )
+
+      expect(store.isVisible).toBe(false)
+      expect(store.listingRefused).toBe(true)
+      expect(store.awaitingProjectListing).toBe(false)
+      expect(store.noPickReason).toBeNull()
+      expect(useUnreadyDeploymentRun().unreadyReason.value).toBeNull()
+      expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    }
+  )
+
   it('refreshes the listing when picking a deployment returns 422 deployment_not_permitted', async () => {
     await setupProjects([defaultProject, projectB])
     useProjectsStore().select(projectB.id)

@@ -391,8 +391,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       awaitingProjectListing.value = false
       noteListing(event.gonePickedDeploymentId)
     }
-    if (event.type === 'loadRefused' && bootDeployment.value === undefined) {
-      bootDeployment.value = null
+    if (event.type === 'loadRefused') {
+      awaitingProjectListing.value = false
+      if (bootDeployment.value === undefined) bootDeployment.value = null
     }
     rememberBootTarget(workspaceId)
     return true
