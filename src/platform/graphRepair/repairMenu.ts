@@ -35,8 +35,8 @@ export function getNodeRepairItems(
     : [node]
   return compact([
     coreEquivalentRepair(nodes),
-    packSwapRepair(nodes, 'compatibility'),
-    packSwapRepair(nodes, 'restore'),
+    packSwapRepair(nodes, 'useCompatibleReplacement'),
+    packSwapRepair(nodes, 'useOriginalNode'),
     nodeRerouteRepair(graph, nodes)
   ])
 }

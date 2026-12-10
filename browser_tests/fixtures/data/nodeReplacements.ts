@@ -11,17 +11,6 @@ export const mockCompatibilityReplacements: NodeReplacementResponse = {
       old_pack: 'e2e-sliders',
       kind: 'compatibility'
     }
-  ],
-  'E2E_Slider (Compat)': [
-    {
-      new_node_id: 'E2E_Slider',
-      old_node_id: 'E2E_Slider (Compat)',
-      old_widget_ids: null,
-      input_mapping: null,
-      output_mapping: null,
-      old_pack: 'comfycompatibilitynodes',
-      kind: 'restore'
-    }
   ]
 }
 
