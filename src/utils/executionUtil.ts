@@ -11,26 +11,11 @@ import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { GraphToPromptOptions } from '@/types/comfy'
 
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
-
-/** The virtual node whose `applyToGraph` did not complete. */
-export interface FailedVirtualNode {
-  id: NodeId | ExecutionId
-  type: string
-}
-
-/** Options for {@link graphToPrompt}. */
-export interface GraphToPromptOptions {
-  /**
-   * Called when a virtual node's `applyToGraph` throws; the error still
-   * propagates unchanged.
-   */
-  onVirtualNodeFailure?: (node: FailedVirtualNode) => void
-}
 
 type ExportedWidgetValueWrapper = {
   __type__?: unknown

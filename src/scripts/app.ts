@@ -166,6 +166,7 @@ import type {
   ComfyWidgetConstructor,
   CustomComfyWidgetConstructor,
   LoadGraphDataOptions,
+  GraphToPromptOptions,
   NodeDefsFetch,
   QueuePromptOptions
 } from '@/types/comfy'
@@ -173,7 +174,6 @@ import type { ExtensionManager } from '@/types/extensionTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
-import type { GraphToPromptOptions } from '@/utils/executionUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'

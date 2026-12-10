@@ -81,7 +81,11 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
+import type {
+  ComfyApp,
+  FailedVirtualNode,
+  QueuePromptOptions
+} from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
@@ -89,7 +93,6 @@ import {
   getExecutionIdByNode,
   isExecutionPathActive
 } from '@/utils/graphTraversalUtil'
-import type { FailedVirtualNode } from '@/utils/executionUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 interface PromptBuild {
