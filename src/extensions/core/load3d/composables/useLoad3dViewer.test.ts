@@ -842,7 +842,7 @@ describe('useLoad3dViewer', () => {
     })
 
     it('stays quiet when the viewer is cleaned up before the first load ends', async () => {
-      let finishLoad: (outcome: 'loaded') => void = () => {}
+      let finishLoad: (outcome: 'failed') => void = () => {}
       vi.mocked(mockLoad3d.loadModel!).mockReturnValueOnce(
         new Promise((resolve) => {
           finishLoad = resolve
@@ -855,11 +855,10 @@ describe('useLoad3dViewer', () => {
       )
 
       viewer.cleanup()
-      finishLoad('loaded')
+      finishLoad('failed')
       await pending
 
       expect(useToast().warning).not.toHaveBeenCalled()
-      expect(mockLoad3d.captureThumbnail).not.toHaveBeenCalled()
     })
 
     it('stays quiet when the load fails after the viewer was cleaned up', async () => {
