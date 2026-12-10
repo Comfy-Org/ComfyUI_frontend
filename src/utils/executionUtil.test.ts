@@ -196,3 +196,32 @@ describe('graphToPrompt _meta pack identity', () => {
     }
   )
 })
+
+describe('graphToPrompt virtual node failure', () => {
+  it('reports the failed virtual node by id and type, and rejects with its error', async () => {
+    const graph = new LGraph()
+    const thrown = new Error('preset missing')
+    class FailingVirtualNode extends LGraphNode {
+      override isVirtualNode = true
+      override applyToGraph() {
+        throw thrown
+      }
+    }
+    const node = new FailingVirtualNode('Preset Text')
+    node.type = 'PresetText|pysssss'
+    graph.add(node)
+    const failures: unknown[] = []
+
+    await expect(
+      graphToPrompt(graph, {
+        onVirtualNodeFailure(failed) {
+          failures.push(failed)
+        }
+      })
+    ).rejects.toBe(thrown)
+
+    expect(failures).toStrictEqual([
+      { id: node.id, type: 'PresetText|pysssss' }
+    ])
+  })
+})
