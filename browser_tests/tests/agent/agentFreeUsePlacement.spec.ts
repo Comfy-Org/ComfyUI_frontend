@@ -40,7 +40,7 @@ test.describe(
   },
   () => {
     test('keeps the selected near-composer notice without reading the retired flag', async ({
-      hostTelemetry,
+      hostTelemetryWithoutBuildStamp,
       page
     }) => {
       await bootAgentApp(page, true, {
@@ -56,7 +56,7 @@ test.describe(
       await expect(notice).toBeVisible()
       await expect(notice).toHaveAttribute('data-placement', 'near-composer')
       expect(
-        hostTelemetry.filter(
+        hostTelemetryWithoutBuildStamp.filter(
           ({ event }) => event === 'app:agent_free_use_exposure'
         )
       ).toEqual([])
