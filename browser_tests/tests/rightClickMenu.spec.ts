@@ -258,6 +258,30 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
       .toBe(1)
   })
 
+  test('Adds the only search match on Enter', async ({ comfyPage }) => {
+    const { page } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await expect(
+      addNodeMenu.getByRole('searchbox', { name: 'Search Nodes' })
+    ).toBeFocused()
+    await page.keyboard.type('vae encode tiled')
+    await expect(addNodeMenu.getByRole('menuitem')).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await comfyPage.contextMenu.waitForHidden()
+
+    await expect
+      .poll(
+        async () =>
+          (await comfyPage.nodeOps.getNodeRefsByType('VAEEncodeTiled')).length
+      )
+      .toBe(1)
+  })
+
   test('Reaches every match of a broad search from the keyboard', async ({
     comfyPage
   }) => {

@@ -34,9 +34,25 @@ const rows = computed(() =>
 watch(results, () => virtualizer.value.scrollToOffset(0))
 
 const field = useTemplateRef('field')
+function filterInput() {
+  return field.value?.querySelector('input')
+}
 onMounted(() => {
-  field.value?.querySelector('input')?.focus({ preventScroll: true })
+  filterInput()?.focus({ preventScroll: true })
 })
+
+function highlightThroughRekaArrowNavigation() {
+  filterInput()?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown' })
+  )
+}
+watch(
+  () => (results.value?.length === 1 ? rows.value[0]?.item : undefined),
+  (onlyResult) => {
+    if (onlyResult) highlightThroughRekaArrowNavigation()
+  },
+  { flush: 'post' }
+)
 
 function measure(row: Element | ComponentPublicInstance | null) {
   if (row instanceof Element) virtualizer.value.measureElement(row)
