@@ -293,12 +293,18 @@ function reportUserGraphActivation(
   }
 }
 
+interface GraphLoadResult {
+  loaded: LoadedComfyWorkflow | boolean | undefined
+  failed?: true
+  surfaceWarnings?: () => Promise<void>
+}
+
 function describeWorkflowLoad(
-  loaded: LoadedComfyWorkflow | boolean | undefined,
+  { loaded, failed }: GraphLoadResult,
   targetGraph: LGraph | null
 ): WorkflowLoadContext {
+  if (failed || loaded === undefined) return { outcome: 'failed' }
   if (loaded === false) return { outcome: 'skipped' }
-  if (loaded === undefined) return { outcome: 'failed' }
   const graph = loaded instanceof ComfyWorkflow ? loaded.graph : targetGraph
   if (!graph) return { outcome: 'loaded' }
   let nodeCount = graph.nodes.length
@@ -1415,7 +1421,7 @@ export class ComfyApp implements IComfyApp {
             ),
           (result) =>
             describeWorkflowLoad(
-              result.loaded,
+              result,
               workflow instanceof ComfyWorkflow
                 ? workflow.graph
                 : this.rootGraph
@@ -1446,10 +1452,7 @@ export class ComfyApp implements IComfyApp {
     restore_view: boolean,
     workflow: string | null | ComfyWorkflow,
     options: LoadGraphDataOptions & GraphActivationOptions
-  ): Promise<{
-    loaded: LoadedComfyWorkflow | boolean | undefined
-    surfaceWarnings?: () => Promise<void>
-  }> {
+  ): Promise<GraphLoadResult> {
     if (options.isCurrent?.() === false || options.isReady?.() === false)
       return { loaded: false }
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
@@ -1668,7 +1671,7 @@ export class ComfyApp implements IComfyApp {
           'workflow-load',
           workflowNavigationId
         )
-        return { loaded: false }
+        return { loaded: false, failed: true }
       }
 
       const cancelReplacedLoad = () =>
@@ -1759,7 +1762,7 @@ export class ComfyApp implements IComfyApp {
           restoreContentsBeforeReload()
           if (clean) graphsAwaitingNodeTypes.add(graph)
           await this.reportGraphLoadFailure(error)
-          return { loaded: false }
+          return { loaded: false, failed: true }
         }
         const snapTo = LiteGraph.alwaysSnapToGrid
           ? graph.getSnapToGridSize()
