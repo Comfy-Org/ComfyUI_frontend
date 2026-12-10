@@ -27,6 +27,7 @@ test.describe(
       })
 
       await test.step('add a node through canvas search', async () => {
+        await comfyPage.newTabStart.dismiss()
         await comfyPage.searchBoxV2.addNodeAndGetId('KSampler', {
           position: { x: 400, y: 300 }
         })

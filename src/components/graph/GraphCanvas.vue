@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="projectSwitch.isSwitching">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -113,13 +113,16 @@
           !isBuilderMode &&
           !canvasStore.isPickingNodes
         "
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <GraphCanvasMenu
         v-if="canvasMenuEnabled && !isBuilderMode"
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
+      <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
 </template>
@@ -132,6 +135,7 @@ let activeStartup: symbol | undefined
 import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -148,6 +152,8 @@ import {
   isMiddleButtonHeld,
   isMiddlePointerInput
 } from '@/base/pointerUtils'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
@@ -173,6 +179,7 @@ import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vu
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
@@ -278,6 +285,13 @@ const openSubgraph = computed(() =>
   isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useStartScreenChrome('bottom')
+const NewTabStartScreen = defineAsyncComponent(
+  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue')
+)
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
 const toast = useToast()
@@ -293,6 +307,7 @@ const betaMenuEnabled = computed(
   () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
 )
 const projectsStore = useProjectsStore()
+const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
 )

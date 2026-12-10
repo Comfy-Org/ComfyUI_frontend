@@ -3,7 +3,10 @@
     <div class="min-w-0 flex-1 px-2 text-[14px] font-normal">
       <span>{{ headerTitle }}</span>
     </div>
-    <div class="inline-flex h-6 items-center gap-2 text-[12px] leading-none">
+    <div
+      v-if="canCancelQueue()"
+      class="inline-flex h-6 items-center gap-2 text-[12px] leading-none"
+    >
       <span :class="{ 'opacity-50': queuedCount === 0 }">{{
         t('sideToolbar.queueProgressOverlay.clearQueueTooltip')
       }}</span>
@@ -27,6 +30,7 @@ import { useI18n } from 'vue-i18n'
 
 import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 defineProps<{
   headerTitle: string
@@ -39,4 +43,5 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { canCancelQueue } = useProjectPermissions()
 </script>

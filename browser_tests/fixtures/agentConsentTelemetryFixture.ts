@@ -34,7 +34,8 @@ const test = mergeTests(agentConsentTest, hostTelemetryFixture)
 export const agentConsentTelemetryTest = test.extend<{
   consentTelemetry: CapturedTelemetryEvent[]
 }>({
-  consentTelemetry: async ({ hostTelemetry }, use) => use(hostTelemetry),
+  consentTelemetry: async ({ hostTelemetryWithoutBuildStamp }, use) =>
+    use(hostTelemetryWithoutBuildStamp),
   page: async ({ page }, use) => {
     // Layered over the fixture's own `/api/features`, which the later route
     // wins. Keep the authenticated allowlist grant from the base fixture: that
