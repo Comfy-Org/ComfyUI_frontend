@@ -3052,19 +3052,14 @@ describe('swapping a node with a combo', () => {
     expect(target.widgets?.[0].options.values).toEqual(['a.mp4'])
   })
 
-  it('finishes a pack swap when the node’s combo list reads its graph', () => {
-    const { graph, source, target } = setUpComboSwap(comboPackSwap, (node) => {
-      if (!node.graph) throw new TypeError('The node has no graph')
-      return node.graph.nodes.map(({ id }) => String(id))
-    })
-    const onAdded = vi.fn()
-    target.onAdded = onAdded
+  it('reads no combo list a pack computes', () => {
+    const values = vi.fn(() => ['a.mp4'])
+    const { graph, source, target } = setUpComboSwap(comboPackSwap, values)
 
     swapInstalled(source)
 
     expect(graph.getNodeById(source.id)).toBe(target)
-    expect(onAdded).toHaveBeenCalledOnce()
-    expect(reportError).not.toHaveBeenCalled()
+    expect(values).not.toHaveBeenCalled()
   })
 
   it('finishes a pack swap when the node’s widget value reads its graph', () => {
