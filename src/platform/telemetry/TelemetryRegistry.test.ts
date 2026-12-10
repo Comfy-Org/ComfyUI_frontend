@@ -909,6 +909,28 @@ describe('TelemetryRegistry', () => {
           registry.trackAgentPaywallShown(paywallShownMetadata)
       },
       {
+        method: 'trackAgentCompareShown',
+        expected: { kind: 'upscale', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareShown({ kind: 'upscale', surface: 'chat' })
+      },
+      {
+        method: 'trackAgentCompareDragged',
+        expected: { kind: 'edit', surface: 'chat' },
+        invoke: (registry) =>
+          registry.trackAgentCompareDragged({ kind: 'edit', surface: 'chat' })
+      },
+      {
+        method: 'trackAgentCompareInspected',
+        expected: { kind: 'edit', surface: 'chat', max_zoom_bucket: '2-4' },
+        invoke: (registry) =>
+          registry.trackAgentCompareInspected({
+            kind: 'edit',
+            surface: 'chat',
+            max_zoom_bucket: '2-4'
+          })
+      },
+      {
         method: 'trackAgentPaywallCtaClicked',
         expected: { ...paywallCtaMetadata },
         invoke: (registry) =>
@@ -956,5 +978,29 @@ describe('TelemetryRegistry', () => {
         }
       }
     )
+  })
+
+  describe('first-run screen dispatch', () => {
+    it('dispatches a first-run screen dismissal to every registered provider', () => {
+      const a: TelemetryProvider = { trackFirstRunScreenDismissed: vi.fn() }
+      const b: TelemetryProvider = { trackFirstRunScreenDismissed: vi.fn() }
+      const registry = new TelemetryRegistry()
+      registry.registerProvider(a)
+      registry.registerProvider(b)
+
+      registry.trackFirstRunScreenDismissed({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+
+      expect(a.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+      expect(b.trackFirstRunScreenDismissed).toHaveBeenCalledExactlyOnceWith({
+        method: 'start_blank',
+        visible_duration_ms: 1200
+      })
+    })
   })
 })

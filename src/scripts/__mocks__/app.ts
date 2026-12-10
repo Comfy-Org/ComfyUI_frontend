@@ -5,6 +5,7 @@ import { shallowRef } from 'vue'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
   ComfyApp as RealComfyApp
@@ -88,6 +89,8 @@ const actions = vi.mockObject<
     | 'graphToPrompt'
     | 'handleFile'
     | 'hasPendingCamera'
+    | 'isApiJson'
+    | 'loadApiJson'
     | 'loadGraphData'
     | 'openClipspace'
     | 'queuePrompt'
@@ -105,6 +108,8 @@ const actions = vi.mockObject<
     async loadGraphData() {
       return false
     },
+    isApiJson: (_data): _data is ComfyApiWorkflow => false,
+    async loadApiJson() {},
     async queuePrompt() {
       return false
     },

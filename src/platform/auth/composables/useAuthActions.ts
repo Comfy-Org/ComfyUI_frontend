@@ -14,6 +14,7 @@ import type {
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -190,9 +191,16 @@ export const useAuthActions = () => {
     reportAuthFlowError('password_reset')
   )
 
+  async function signInAfterHandoff<T>(signIn: () => Promise<T>) {
+    if ((await cancelWorkspaceSignInHandoff()) !== false) return signIn()
+    toast.warning(t('g.warning'), {
+      description: t('workspaceSignIn.reloadDetail')
+    })
+  }
+
   const signInWithGoogle = async (options?: SocialSignInOptions) =>
     await wrapWithErrorHandlingAsync(
-      async () => await authStore.loginWithGoogle(options),
+      () => signInAfterHandoff(() => authStore.loginWithGoogle(options)),
       reportAuthFlowError(
         options?.isNewUser ? 'google_sign_up' : 'google_sign_in'
       )
@@ -200,7 +208,7 @@ export const useAuthActions = () => {
 
   const signInWithGithub = async (options?: SocialSignInOptions) =>
     await wrapWithErrorHandlingAsync(
-      async () => await authStore.loginWithGithub(options),
+      () => signInAfterHandoff(() => authStore.loginWithGithub(options)),
       reportAuthFlowError(
         options?.isNewUser ? 'github_sign_up' : 'github_sign_in'
       )
@@ -208,14 +216,16 @@ export const useAuthActions = () => {
 
   const signInWithEmail = wrapWithErrorHandlingAsync(
     async (email: string, password: string) => {
-      return await authStore.login(email, password)
+      return signInAfterHandoff(() => authStore.login(email, password))
     },
     reportAuthFlowError('email_sign_in')
   )
 
   const signUpWithEmail = wrapWithErrorHandlingAsync(
     async (email: string, password: string, turnstileToken?: string) => {
-      return await authStore.register(email, password, turnstileToken)
+      return signInAfterHandoff(() =>
+        authStore.register(email, password, turnstileToken)
+      )
     },
     reportAuthFlowError('email_sign_up')
   )
