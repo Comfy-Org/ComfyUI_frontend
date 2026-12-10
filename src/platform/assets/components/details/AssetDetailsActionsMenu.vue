@@ -39,7 +39,6 @@ const {
 const emit = defineEmits<{
   delete: [asset: AssetItem]
   openWorkflow: []
-  /** An action changed the canvas, which the modal covers. */
   leave: []
 }>()
 

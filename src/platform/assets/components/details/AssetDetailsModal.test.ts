@@ -129,7 +129,6 @@ async function renderModal(
       }
     }
   })
-  // The dialog's portal mounts its content one tick after the dialog opens.
   if (open) await screen.findByRole('dialog')
   return { onClose, onStep, onSelect, onOpenControls, onLoadMore, rerender }
 }
