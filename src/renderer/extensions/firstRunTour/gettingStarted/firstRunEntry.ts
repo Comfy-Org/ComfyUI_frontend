@@ -34,11 +34,11 @@ type UserDismissMethod = Extract<
 
 type FirstRunScreenState =
   | { phase: 'released' }
-  | { phase: 'visible' }
+  | { phase: 'visible'; shownAt: number }
   | { phase: 'handoff'; handoffs: ReadonlySet<symbol> }
 
 type FirstRunScreenEvent =
-  | { type: 'shown' }
+  | { type: 'shown'; shownAt: number }
   | { type: 'dismissed'; method: UserDismissMethod }
   | { type: 'released' }
   | { type: 'handoffStarted'; ownership: symbol }
@@ -62,7 +62,7 @@ function transitionFirstRunScreen(
 ): FirstRunScreenState {
   switch (event.type) {
     case 'shown':
-      return { phase: 'visible' }
+      return { phase: 'visible', shownAt: event.shownAt }
     case 'dismissed':
       return state.phase === 'visible' ? { phase: 'released' } : state
     case 'released':
@@ -97,19 +97,14 @@ export const useFirstRunEntry = createSharedComposable(() => {
     () => firstRunScreen.value.phase !== 'released'
   )
 
-  let gettingStartedShownAt: number | null = null
-
   function dispatchFirstRunScreen(event: FirstRunScreenEvent): void {
     const before = firstRunScreen.value
     const after = transitionFirstRunScreen(before, event)
     firstRunScreen.value = after
-    if (event.type === 'shown') gettingStartedShownAt = Date.now()
     if (before.phase !== 'visible' || after.phase === 'visible') return
-    const shownAt = gettingStartedShownAt
-    gettingStartedShownAt = null
     useTelemetry()?.trackFirstRunScreenDismissed({
       method: closeMethod(event),
-      visible_duration_ms: shownAt === null ? null : Date.now() - shownAt
+      visible_duration_ms: Date.now() - before.shownAt
     })
   }
 
@@ -194,7 +189,7 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
 
     if (decision === 'getting-started') {
-      dispatchFirstRunScreen({ type: 'shown' })
+      dispatchFirstRunScreen({ type: 'shown', shownAt: Date.now() })
       consumeFirstRunReplayRequest(authStore.userId)
       return
     }
