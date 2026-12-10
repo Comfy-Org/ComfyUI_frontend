@@ -832,14 +832,17 @@ async function loadDeferredLinkedTemplate(
     !disposed &&
     !hasNewerWorkflowLink() &&
     startupRoute.query.workflowId === workflowLink
-  const destination = await settleLinkedTemplateDestination(isCurrent)
+  const isReady = () =>
+    isCurrent() &&
+    workspaceRunEntry.hasLinkedTemplateNavigation &&
+    isStartupGraphCurrent(startupWorkflow)
+  const destination = await settleLinkedTemplateDestination(isReady)
   if (disposed) return
   if (destination.reloading) {
     if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
     return
   }
 
-  const isReady = () => isCurrent() && isStartupGraphCurrent(startupWorkflow)
   if (!isReady()) {
     return {
       ...destination,

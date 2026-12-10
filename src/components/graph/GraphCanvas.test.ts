@@ -1291,6 +1291,65 @@ describe('deployment model options at startup', () => {
     }
   )
 
+  it('cancels a deferred reload after leaving and returning to the fallback tab', async () => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=standard&template=linked'
+      )
+    )
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasLinkedTemplateNavigation',
+      'get'
+    ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
+    vi.spyOn(workspaceRunEntry, 'trackStartupWorkflow').mockImplementation(
+      entry.trackStartupWorkflow
+    )
+    vi.spyOn(workspaceRunEntry, 'leaveWorkflow').mockImplementation(
+      entry.leaveWorkflow
+    )
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+
+    const workflows = useWorkflowStore()
+    const graph = new LGraph()
+    vi.mocked(app.setup).mockImplementationOnce(async () => {
+      setRootGraph(graph)
+      workflows.activeWorkflow = fromPartial({ instanceId: 'fallback' })
+    })
+    vi.mocked(hasDeploymentLink).mockReturnValue(true)
+    vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
+      new Promise<void>(() => {})
+    )
+    const reload = vi.fn()
+    let finishPick = () => {}
+    const picked = new Promise<void>((resolve) => {
+      finishPick = resolve
+    })
+    mocks.runEarlyUrlActionTargets.mockImplementationOnce(
+      async (isCurrent: () => boolean) => {
+        await picked
+        if (!isCurrent()) return false
+        reload()
+        return true
+      }
+    )
+
+    const onReady = vi.fn()
+    await mountGraphCanvas({}, undefined, { onReady })
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    expect(onReady).toHaveBeenCalledOnce()
+
+    const fallback = workflows.activeWorkflow
+    workflows.activeWorkflow = fromPartial({ instanceId: 'another' })
+    workflows.activeWorkflow = fallback
+    finishPick()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it('keeps a linked template when a deployment selection times out after discovery', async () => {
     vi.spyOn(
       workspaceRunEntry,

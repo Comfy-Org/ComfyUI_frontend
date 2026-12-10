@@ -235,15 +235,21 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
   })
 
-  it('keeps retry destinations through workspace handling and the final URL cleanup', async () => {
+  it('keeps the deployment destination and linked folder through retry cleanup', async () => {
     await router.replace({
       query: {
         workspace: 'workspace-b',
         deployment: 'dep-1',
         template: 'linked',
+        workflows: 'build',
         assets: '1'
       }
     })
+    capturePreservedQuery(
+      PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
+      { workflows: 'build' },
+      ['workflows']
+    )
     mocks.loadDeployment.mockImplementationOnce(async () => {
       mocks.hasRetryableDeploymentLink.mockReturnValue(true)
       return false
@@ -255,8 +261,12 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({
       workspace: 'workspace-b',
       deployment: 'dep-1',
-      template: 'linked'
+      template: 'linked',
+      workflows: 'build'
     })
+    expect(
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+    ).toBe('build')
   })
 
   // Most loaders fire their cleanup replace without waiting for it, so with two

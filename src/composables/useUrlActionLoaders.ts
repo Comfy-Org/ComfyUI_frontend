@@ -138,6 +138,12 @@ function sweptWorkflowLinkParams(
     : []
 }
 
+const DEPLOYMENT_RETRY_PARAMS = new Set([
+  'workspace',
+  'deployment',
+  'workflows'
+])
+
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
@@ -146,19 +152,17 @@ function sweepStep(
   return {
     failureMessage: 'Failed to clear handled deep-link params from the URL:',
     run: async () => {
-      clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
+      const retryingDeployment = hasRetryableDeploymentLink()
+      if (!retryingDeployment)
+        clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
       forgetPaymentLinkWorkspace()
       const { query: currentQuery, hash } = router.currentRoute.value
       const query = { ...currentQuery }
-      const keepDeploymentDestination = hasRetryableDeploymentLink()
       const params = [
         ...HANDLED_PARAMS.filter(
           (param) =>
             param in query &&
-            !(
-              keepDeploymentDestination &&
-              (param === 'workspace' || param === 'deployment')
-            )
+            !(retryingDeployment && DEPLOYMENT_RETRY_PARAMS.has(param))
         ),
         ...sweptWorkflowLinkParams(loader, query)
       ]
