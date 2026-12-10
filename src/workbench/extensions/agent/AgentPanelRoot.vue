@@ -26,6 +26,7 @@ import {
   provide,
   ref,
   shallowRef,
+  toRaw,
   useTemplateRef,
   watch
 } from 'vue'
@@ -63,7 +64,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { AGENT_ATTACH_ACCEPT } from './utils/attachableFiles'
+import { AGENT_ATTACH_ACCEPT, isFileDrag } from './utils/attachableFiles'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 // The composition root injects the renderer-owned layout port; follower core
@@ -2633,6 +2634,27 @@ watch(
   { immediate: true }
 )
 
+function sendPendingPrompt(): void {
+  const pending = agentPanelStore.pendingSendPrompt
+  if (!pending) return
+  agentPanelStore.pendingSendPrompt = null
+  if (pending.tab && toRaw(workflowStore.activeWorkflow) !== toRaw(pending.tab))
+    return
+  showBlankChatForVisibleWorkflow()
+  void nextTick(() =>
+    handleComposerSend(
+      pending.text,
+      pending.attachments ?? [],
+      pending.workflowReferences
+    )
+  )
+}
+watch(
+  [() => agentPanelStore.pendingSendPrompt, () => workflowStore.activeWorkflow],
+  sendPendingPrompt
+)
+onMounted(() => void nextTick(sendPendingPrompt))
+
 watch(() => canvasStore.currentGraph, canvasStore.stopNodePicking, {
   flush: 'sync'
 })
@@ -2757,9 +2779,7 @@ function isAssetDrag(event: DragEvent): boolean {
 }
 
 function isAttachableDrag(event: DragEvent): boolean {
-  return (
-    (event.dataTransfer?.types ?? []).includes('Files') || isAssetDrag(event)
-  )
+  return isFileDrag(event) || isAssetDrag(event)
 }
 
 function clearAssetDrag(): void {
