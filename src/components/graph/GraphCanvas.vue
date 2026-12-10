@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate">
+  <div class="absolute inset-0 isolate" :inert="projectSwitch.isSwitching">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -22,7 +22,6 @@
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
-        :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -63,11 +62,16 @@
   <LiteGraphCanvasSplitterOverlay v-if="comfyAppReady">
     <template v-if="showUI" #workflow-tabs>
       <div
-        v-if="workflowTabsPosition === 'Topbar'"
-        data-testid="topbar-workflow-tabs"
+        v-if="showTopbarRow"
+        :data-testid="
+          workflowTabsPosition === 'Topbar'
+            ? 'topbar-workflow-tabs'
+            : 'topbar-project-switcher'
+        "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
-        <WorkflowTabs />
+        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
     </template>
     <template #side-toolbar>
@@ -109,13 +113,16 @@
           !isBuilderMode &&
           !canvasStore.isPickingNodes
         "
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <GraphCanvasMenu
         v-if="canvasMenuEnabled && !isBuilderMode"
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
+      <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
 </template>
@@ -128,6 +135,7 @@ let activeStartup: symbol | undefined
 import { until, useEventListener, whenever } from '@vueuse/core'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -144,6 +152,8 @@ import {
   isMiddleButtonHeld,
   isMiddlePointerInput
 } from '@/base/pointerUtils'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
@@ -168,6 +178,9 @@ import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useA
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
@@ -276,6 +289,13 @@ const openSubgraph = computed(() =>
   isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useStartScreenChrome('bottom')
+const NewTabStartScreen = defineAsyncComponent(
+  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue')
+)
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
 const toast = useToast()
@@ -290,8 +310,15 @@ const { isReady: isSettingsReady, error: settingsError } =
 const betaMenuEnabled = computed(
   () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
 )
+const projectsStore = useProjectsStore()
+const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+)
+const showTopbarRow = computed(
+  () =>
+    workflowTabsPosition.value === 'Topbar' ||
+    (projectsStore.available && Boolean(projectsStore.selectedProject))
 )
 const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
@@ -384,7 +411,7 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const viewportPreviewNode = useViewportPreview({
+useViewportPreview({
   canvasElement: () => canvasRef.value,
   enabled: () =>
     shouldRenderVueNodes.value &&

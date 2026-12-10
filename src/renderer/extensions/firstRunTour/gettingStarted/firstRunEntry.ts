@@ -14,12 +14,15 @@ import {
 } from '@/platform/onboarding/onboardingReplay'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useNewUserService } from '@/services/useNewUserService'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'
 
@@ -144,16 +147,20 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
   }
 
-  async function showFirstRunScreen(outcome: StartupOutcome) {
-    const decision = decideFirstRun()
-
+  function skipsFirstRun(
+    outcome: StartupOutcome,
+    decision: FirstRunDecision
+  ): boolean {
     const isReplay =
       isFirstRunReplayRequested(authStore.userId) &&
       decision === 'getting-started'
-    if (!isReplay) {
-      if (outcome === 'restored') return
-      if (settingStore.get('Comfy.TutorialCompleted')) return
-    }
+    if (isReplay) return false
+    return outcome === 'restored' || settingStore.get('Comfy.TutorialCompleted')
+  }
+
+  async function showFirstRunScreen(outcome: StartupOutcome) {
+    const decision = decideFirstRun()
+    if (skipsFirstRun(outcome, decision)) return
     if (!isCloud) localFirstRun.value = true
 
     if (outcome === 'url-intent') {
@@ -167,8 +174,11 @@ export const useFirstRunEntry = createSharedComposable(() => {
       return
     }
 
+    const workflowStore = useWorkflowStore()
+    const startupTab = workflowStore.activeWorkflow
     if (decision === 'complete') await markTutorialCompleted()
-    await useCommandStore().execute('Comfy.BrowseTemplates')
+    if (workflowStore.activeWorkflow === startupTab)
+      useNewTabStartStore().offer(startupTab)
   }
 
   async function handleUrlWorkflow(
@@ -218,6 +228,11 @@ export const useFirstRunEntry = createSharedComposable(() => {
   }
 
   async function markTutorialCompleted() {
+    if (
+      useProjectsStore().available &&
+      !useProjectPermissions().can('project.queue', 'write_own')
+    )
+      return
     try {
       await settingStore.set('Comfy.TutorialCompleted', true)
     } catch (error) {
