@@ -2,6 +2,8 @@
   <ComboboxRoot
     ref="comboboxRef"
     v-model:open="isOpen"
+    :model-value="selectedKeys"
+    :multiple="selectedKeys !== undefined"
     ignore-filter
     :reset-search-term-on-blur="false"
     :reset-search-term-on-select="false"
@@ -91,13 +93,14 @@
         <ComboboxItem
           v-for="(suggestion, index) in suggestions"
           :key="suggestionKey(suggestion, index)"
-          :value="suggestionValue(suggestion)"
+          :value="suggestionValue(suggestion, index)"
           :data-suggestion-index="index"
           :aria-label="suggestionLabel(suggestion)"
           :class="
             cn(
               'cursor-pointer rounded-sm px-3 py-2 text-sm outline-none',
-              'data-highlighted:bg-accent'
+              'data-highlighted:bg-accent',
+              selectedKeys && 'flex items-center gap-2'
             )
           "
           @select.prevent="onSelectSuggestion(suggestion)"
@@ -105,6 +108,12 @@
           <slot name="suggestion" :suggestion>
             {{ suggestionLabel(suggestion) }}
           </slot>
+          <ComboboxItemIndicator
+            v-if="selectedKeys"
+            class="ml-auto flex shrink-0"
+          >
+            <i class="icon-[lucide--check]" aria-hidden="true" />
+          </ComboboxItemIndicator>
         </ComboboxItem>
       </ComboboxContent>
     </ComboboxPortal>
@@ -120,6 +129,7 @@ import {
   ComboboxContent,
   ComboboxInput,
   ComboboxItem,
+  ComboboxItemIndicator,
   ComboboxRoot,
   ComboboxPortal
 } from 'reka-ui'
@@ -147,6 +157,7 @@ const {
   suggestions = [],
   optionLabel,
   optionKey,
+  selectedKeys,
   class: className,
   anchorClass,
   contentStyle
@@ -165,6 +176,7 @@ const {
   suggestions?: T[]
   optionLabel?: keyof T & string
   optionKey?: keyof T & string
+  selectedKeys?: string[]
   class?: HTMLAttributes['class']
   anchorClass?: HTMLAttributes['class']
   contentStyle?: StyleValue
@@ -192,7 +204,11 @@ function open() {
   isOpen.value = true
 }
 
-defineExpose({ focus, open })
+function close() {
+  isOpen.value = false
+}
+
+defineExpose({ focus, open, close })
 
 function clearSearch() {
   modelValue.value = ''
@@ -216,13 +232,17 @@ function suggestionKey(item: T, index: number): string {
   return `${suggestionLabel(item)}-${index}`
 }
 
-function suggestionValue(item: T): string {
-  return suggestionLabel(item)
+function suggestionValue(item: T, index: number): string {
+  return selectedKeys ? suggestionKey(item, index) : suggestionLabel(item)
+}
+
+function isInputFocused() {
+  return document.activeElement === inputRef.value?.$el
 }
 
 function onSelectSuggestion(item: T) {
   if (updateModelOnSelect) modelValue.value = suggestionLabel(item)
-  isOpen.value = false
+  if (!selectedKeys) isOpen.value = false
   emit('select', item)
 }
 
@@ -246,7 +266,9 @@ function onEnterKey(e: KeyboardEvent) {
 watch(
   () => suggestions,
   async (items) => {
-    isOpen.value = items.length > 0 && (openOnFocus || !!modelValue.value)
+    isOpen.value =
+      items.length > 0 &&
+      (!!modelValue.value || (openOnFocus && isInputFocused()))
     if (isOpen.value) {
       await nextTick()
       comboboxRef.value?.highlightFirstItem?.()

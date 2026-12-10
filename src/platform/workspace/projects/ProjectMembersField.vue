@@ -17,9 +17,11 @@
         :suggestions="disabled ? [] : matches"
         option-label="name"
         option-key="id"
+        :selected-keys="pendingIds"
+        open-on-focus
         :update-model-on-select="false"
         :disabled
-        @select="pick"
+        @select="toggle"
       >
         <template #leading>
           <div
@@ -177,10 +179,7 @@ const pendingMembers = computed(() =>
 
 const matches = computed(() => {
   const needle = query.value.trim().toLowerCase()
-  const taken = new Set([
-    ...members.value.map((member) => member.user_id),
-    ...pendingIds.value
-  ])
+  const taken = new Set(members.value.map((member) => member.user_id))
   return candidates.filter(
     ({ id, name, email }) =>
       !taken.has(id) &&
@@ -189,14 +188,21 @@ const matches = computed(() => {
   )
 })
 
-function pick(candidate: { id: string }) {
+function toggle(candidate: { id: string }) {
   if (disabled) return
-  if (!pendingIds.value.includes(candidate.id)) {
-    pendingIds.value = [...pendingIds.value, candidate.id]
-  }
+  pendingIds.value = pendingIds.value.includes(candidate.id)
+    ? pendingIds.value.filter((id) => id !== candidate.id)
+    : [...pendingIds.value, candidate.id]
   query.value = ''
   search.value?.focus()
 }
+
+function focusPicker() {
+  search.value?.focus()
+  search.value?.close()
+}
+
+defineExpose({ focus: focusPicker })
 
 function findInField(selector: string) {
   return root.value?.querySelector<HTMLElement>(selector) ?? null
@@ -218,7 +224,7 @@ async function focusAfterRemoval(nextSelector: string | undefined) {
   await nextTick()
   const next = nextSelector ? findInField(nextSelector) : null
   if (next) next.focus()
-  else search.value?.focus()
+  else focusPicker()
 }
 
 function removePending(id: string, event: Event) {
@@ -236,7 +242,7 @@ async function revealInvited(id: string) {
   await nextTick()
   const row = findInField(memberRowSelector(id))
   row?.scrollIntoView({ block: 'nearest' })
-  if (matches.value.length > 0) search.value?.focus()
+  if (matches.value.length > 0) focusPicker()
   else row?.querySelector<HTMLElement>('[data-member-role]')?.focus()
 }
 
