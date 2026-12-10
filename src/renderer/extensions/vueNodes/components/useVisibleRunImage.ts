@@ -215,11 +215,10 @@ export function useVisibleRunImage() {
     candidate: PendingImage,
     entry: IntersectionObserverEntry
   ) {
-    // During ghost placement graph nodes still paint while inert hides them
-    // from hit testing. Retry when placement clears the inert attribute.
-    const hitTestBlocked =
-      isModalOpen(dialogs.dialogStack.length) ||
+    const ghostPlacing =
       document.querySelector('.lg-node[data-ghost], .lg-node[inert]') !== null
+    const hitTestBlocked =
+      ghostPlacing || isModalOpen(dialogs.dialogStack.length)
     if (
       hitTestBlocked ||
       !element.checkVisibility({

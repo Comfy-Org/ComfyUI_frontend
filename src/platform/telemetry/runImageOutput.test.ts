@@ -115,6 +115,35 @@ describe('Run to visible persisted image', () => {
     }
   )
 
+  it('excludes a skipped SaveImage when acknowledgement arrives after the deadline', () => {
+    const { emit, tracker, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    vi.advanceTimersByTime(50)
+    tracker.recordSubmissionSkips('skipped', {
+      '7': { dependent_outputs: ['1'] }
+    })
+    vi.advanceTimersByTime(120_000)
+    attempt.accept('skipped')
+
+    expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('uses visibility recorded before the deadline when acknowledgement arrives after it', () => {
+    const { emit, tracker, attempt } = setup()
+    const output = { ...image }
+    attempt.beginSubmission(['1'])
+    tracker.recordCachedNodes('late', [])
+    tracker.recordOutput('late', 1, { images: [output] })
+    vi.advanceTimersByTime(40)
+    tracker.observeVisibleImage(output)
+    vi.advanceTimersByTime(120_000)
+    attempt.accept('late')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible', duration_ms: 40 })
+    )
+  })
+
   it('stops watching an expired output even while another submission waits', () => {
     const { tracker, attempt } = setup()
     const output = { ...image }

@@ -23,7 +23,11 @@ type AttemptState =
   | { kind: 'queued' }
   | { kind: 'submittingWithoutImage' }
   | { kind: 'submitting'; at: number; saveImageNodeIds: readonly string[] }
-  | { kind: 'submissionExpired'; saveImageNodeIds: readonly string[] }
+  | {
+      kind: 'submissionExpired'
+      at: number
+      saveImageNodeIds: readonly string[]
+    }
   | {
       kind: 'accepted'
       promptId: string
@@ -93,6 +97,7 @@ export function createRunImageOutputTracker() {
   >()
   const trackingListeners = new Set<(finishedPrompt?: string) => void>()
   let pendingSubmissions = 0
+  let pendingAcknowledgements = 0
 
   function observe(promptId: string, event: ObservationEvent): void {
     const attempt = accepted.get(promptId)
@@ -114,7 +119,7 @@ export function createRunImageOutputTracker() {
   }
 
   function recordSubmissionSkips(promptId: string, nodeErrors: unknown): void {
-    if (!pendingSubmissions || accepted.has(promptId)) return
+    if (!pendingAcknowledgements || accepted.has(promptId)) return
     const previous = earlySkips.get(promptId)
     if (!previous && earlySkips.size >= MAX_EARLY_OUTCOMES) return
     const nodes = skippedOutputIds(nodeErrors)
@@ -131,14 +136,12 @@ export function createRunImageOutputTracker() {
     promptId: string,
     requested: readonly string[],
     nodeErrors: unknown,
-    submittedAt: number | undefined
+    submittedAt: number
   ): readonly string[] {
     const responseSkips = skippedOutputIds(nodeErrors)
     const buffered = earlySkips.get(promptId)
     const socketSkips =
-      buffered && submittedAt !== undefined && buffered.at >= submittedAt
-        ? buffered
-        : undefined
+      buffered && buffered.at >= submittedAt ? buffered : undefined
     if (!responseSkips || (socketSkips && !socketSkips.nodes)) return []
     return requested.filter(
       (id) => !responseSkips.has(id) && !socketSkips?.nodes?.has(id)
@@ -182,19 +185,17 @@ export function createRunImageOutputTracker() {
     }
 
     function releaseSubmission() {
-      pendingSubmissions--
-      if (pendingSubmissions) return
+      if (state.kind === 'submitting') pendingSubmissions--
+      pendingAcknowledgements--
+      if (pendingAcknowledgements) return
       early.clear()
       earlySkips.clear()
     }
 
     function expireSubmission() {
       if (state.kind !== 'submitting') return
-      state = {
-        kind: 'submissionExpired',
-        saveImageNodeIds: state.saveImageNodeIds
-      }
-      releaseSubmission()
+      state = { ...state, kind: 'submissionExpired' }
+      pendingSubmissions--
       notifyTrackingChanged()
     }
 
@@ -205,7 +206,8 @@ export function createRunImageOutputTracker() {
       if (state.kind === 'resolved') return
       const finishedPrompt =
         state.kind === 'accepted' ? state.promptId : undefined
-      if (state.kind === 'submitting') releaseSubmission()
+      if (state.kind === 'submitting' || state.kind === 'submissionExpired')
+        releaseSubmission()
       if (state.kind === 'accepted') {
         accepted.delete(state.promptId)
         cachedNodes.delete(state.promptId)
@@ -271,17 +273,15 @@ export function createRunImageOutputTracker() {
           state = { kind: 'submittingWithoutImage' }
           return
         }
-        const remaining = DEADLINE_MS - (performance.now() - startedAt)
+        const at = performance.now()
+        const remaining = DEADLINE_MS - (at - startedAt)
+        pendingAcknowledgements++
         if (remaining <= 0) {
-          state = { kind: 'submissionExpired', saveImageNodeIds }
+          state = { kind: 'submissionExpired', at, saveImageNodeIds }
           return
         }
         pendingSubmissions++
-        state = {
-          kind: 'submitting',
-          at: performance.now(),
-          saveImageNodeIds
-        }
+        state = { kind: 'submitting', at, saveImageNodeIds }
         timer = window.setTimeout(expireSubmission, remaining)
       },
       accept(promptId, nodeErrors) {
@@ -298,16 +298,14 @@ export function createRunImageOutputTracker() {
           promptId,
           state.saveImageNodeIds,
           nodeErrors,
-          state.kind === 'submitting' ? state.at : undefined
+          state.at
         )
-        let observed: Observation[] = []
-        if (state.kind === 'submitting') {
-          const submittedAt = state.at
-          observed = (early.get(promptId) ?? []).filter(
-            ({ at }) => at >= submittedAt
-          )
-          releaseSubmission()
-        }
+        const submittedAt = state.at
+        const deadline = startedAt + DEADLINE_MS
+        const observed = (early.get(promptId) ?? []).filter(
+          ({ at }) => at >= submittedAt && at < deadline
+        )
+        releaseSubmission()
         early.delete(promptId)
         earlySkips.delete(promptId)
         window.clearTimeout(timer)
