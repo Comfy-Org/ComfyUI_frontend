@@ -1,6 +1,6 @@
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -173,8 +173,12 @@ describe('ProjectMembersField focus', () => {
       screen.getByRole('button', { name: 'projects.members.invite' })
     )
 
+    const benRow = screen
+      .getAllByRole('listitem')
+      .find((row) => within(row).queryByText('Ben Ortiz'))
     expect(screen.getByLabelText('picker')).toHaveFocus()
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
+    expect(scrollIntoView.mock.contexts).toEqual([benRow])
   })
 
   it('focuses the new row role select when no one is left to invite', async () => {
