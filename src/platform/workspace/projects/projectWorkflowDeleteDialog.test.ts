@@ -2,12 +2,10 @@ import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import enMessages from '@/locales/en/main.json'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -21,7 +19,6 @@ import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
 
 vi.mock(import('@/scripts/api'))
-vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
   spy: true
@@ -38,7 +35,7 @@ const i18n = createI18n({
 function row(
   id: string,
   name: string,
-  createdBy = 'u-alice'
+  deleteRestorable?: boolean
 ): WorkflowResponse {
   return {
     id,
@@ -46,8 +43,11 @@ function row(
     latest_version: 1,
     project_id: 'proj-studio',
     created_at: '2026-01-01T00:00:00Z',
-    created_by: createdBy,
-    updated_at: '2026-01-01T00:00:00Z'
+    created_by: 'u-alice',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...(deleteRestorable !== undefined
+      ? { delete_restorable: deleteRestorable }
+      : {})
   }
 }
 
@@ -69,9 +69,6 @@ function mountDialogHost() {
 beforeEach(() => {
   clearProjectWorkflowMeta()
   setSelectedProjectId(undefined)
-  Object.assign(useCurrentUser(), {
-    resolvedUserInfo: computed(() => ({ id: 'u-alice' }))
-  })
   useWorkflowStore().provideChangeTracker(ChangeTracker)
   useSettingStore().settingValues['Comfy.Workflow.ConfirmDelete'] = true
   vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
@@ -91,12 +88,12 @@ afterEach(() => {
 })
 
 describe('project workflow delete confirmation dialog', () => {
-  it("shows the 30-day restore confirm dialog with workflow name when deleting someone else's workflow in a non-default project", async () => {
+  it('shows the 30-day restore confirm dialog with workflow name when delete_restorable is true', async () => {
     const user = userEvent.setup()
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-hero', 'hero-banner', 'u-bob')
+      row('wf-hero', 'hero-banner', true)
     ])
 
     const workflowStore = useWorkflowStore()
@@ -154,12 +151,12 @@ describe('project workflow delete confirmation dialog', () => {
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-hero')
   })
 
-  it('omits the 30-day restore line when deleting your own workflow in a non-default project', async () => {
+  it('omits the 30-day restore line when delete_restorable is false', async () => {
     const user = userEvent.setup()
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-own', 'own-banner', 'u-alice')
+      row('wf-own', 'own-banner', false)
     ])
 
     const workflowStore = useWorkflowStore()
@@ -192,12 +189,12 @@ describe('project workflow delete confirmation dialog', () => {
     expect(projectWorkflowsApi.remove).toHaveBeenCalledWith('wf-own')
   })
 
-  it('omits the 30-day restore line when the workflow creator is unknown', async () => {
+  it('omits the 30-day restore line when delete_restorable is absent', async () => {
     const user = userEvent.setup()
     mountDialogHost()
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-unknown', 'mystery-banner', '')
+      row('wf-unknown', 'mystery-banner')
     ])
 
     const workflowStore = useWorkflowStore()
