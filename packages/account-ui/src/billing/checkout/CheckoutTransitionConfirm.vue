@@ -17,12 +17,12 @@
         <CheckoutTitle
           class="m-0 flex-1 text-center text-xl font-semibold text-foreground lg:text-2xl"
         >
-          {{ showRecoveredVerification ? copy.confirmPayment : confirmTitle }}
+          {{ confirmTitle }}
         </CheckoutTitle>
         <div class="size-8 shrink-0" aria-hidden="true" />
       </div>
       <CheckoutReactivationBanner
-        v-if="isReactivating && !showRecoveredVerification"
+        v-if="showReactivationBanner"
         v-model:confirmed="reactivationConfirmed"
         :title="bannerTitle"
         :segments="bannerSegments"
@@ -33,14 +33,11 @@
         "
       />
 
-      <p
-        v-if="showRecoveredVerification"
-        role="status"
-        class="m-0 text-sm text-muted-foreground"
-      >
-        {{ copy.pendingVerificationDetail }}
-      </p>
-      <slot v-else-if="summaryReplaced" name="summary" />
+      <slot v-if="replaceSummary" name="summary">
+        <p role="status" class="m-0 text-sm text-muted-foreground">
+          {{ copy.pendingVerificationDetail }}
+        </p>
+      </slot>
       <template v-else>
         <CheckoutTransitionSummary
           :plan-name="plan.name"
@@ -223,6 +220,9 @@ const verificationUrl = computed(() =>
 const showRecoveredVerification = computed(
   () => recoveredVerification && Boolean(verificationUrl.value)
 )
+const replaceSummary = computed(
+  () => summaryReplaced || showRecoveredVerification.value
+)
 const verificationRecoveryActive = computed(() =>
   isVerificationRecoveryActive(recoveryState.value)
 )
@@ -262,6 +262,10 @@ const cancelAt = computed(() => previewData.cancel_at)
 
 const isReactivating = computed(
   () => reactivationVariant.value !== null && !!cancelAt.value
+)
+
+const showReactivationBanner = computed(
+  () => isReactivating.value && !showRecoveredVerification.value
 )
 
 const chargeCents = computed(
@@ -415,7 +419,11 @@ const bannerValues = computed(() => ({
 }))
 
 const confirmTitle = computed(() =>
-  isImmediate.value ? copy.confirmUpgradeTitle : copy.confirmChangeTitle
+  showRecoveredVerification.value
+    ? copy.confirmPayment
+    : isImmediate.value
+      ? copy.confirmUpgradeTitle
+      : copy.confirmChangeTitle
 )
 const confirmCta = computed(() => {
   // Gated on isReactivating, like the banner and the emitted consent, so the
