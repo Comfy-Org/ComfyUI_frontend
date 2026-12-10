@@ -635,39 +635,30 @@ describe('useNodeReplacement', () => {
       expect(added).toEqual([swapped])
     })
 
-    it('swaps and reports a stand-in onAdded that throws', () => {
-      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
-        target.onAdded = () => {
-          throw new Error('onAdded failed')
-        }
-      })
-
-      swap()
-
-      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
-      expect(reportError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'onAdded failed' }),
-        expect.objectContaining({
-          errorType: 'failure_notifying_replacement_node_added'
+    it.for<{ hook: 'onAdded' | 'onConfigure'; errorType: string }>([
+      {
+        hook: 'onAdded',
+        errorType: 'failure_notifying_replacement_node_added'
+      },
+      { hook: 'onConfigure', errorType: 'failure_configuring_pack_swap' }
+    ])(
+      'swaps and reports a stand-in $hook that throws',
+      ({ hook, errorType }) => {
+        const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+          target[hook] = () => {
+            throw new Error(`${hook} failed`)
+          }
         })
-      )
-    })
 
-    it('swaps and reports a stand-in configure that throws', () => {
-      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
-        target.onConfigure = () => {
-          throw new Error('configure failed')
-        }
-      })
+        swap()
 
-      swap()
-
-      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
-      expect(reportError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'configure failed' }),
-        expect.objectContaining({ errorType: 'failure_configuring_pack_swap' })
-      )
-    })
+        expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
+        expect(reportError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: `${hook} failed` }),
+          expect.objectContaining({ errorType })
+        )
+      }
+    )
 
     it('keeps a link on the second of two outputs that share a name', () => {
       const { graph, source, swap } = setUpCompatibilitySwap(
