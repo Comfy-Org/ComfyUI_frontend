@@ -9,12 +9,12 @@ Proposed
 ## Context
 
 While a prompt is built, `graphToPrompt` calls `applyToGraph` on every virtual
-node. Core primitives, the core custom combo node and pack nodes such as
-Custom-Scripts' Preset Text run code there, and some of them throw to stop the
-queue. Preset Text throws "Preset text '…' not found. Please fix this and queue
-again." The error reaches the queue as a prompt-build failure, but nothing
-marks the node that threw. The user gets a toast that names no node. On
-classic the pack also draws a red mark on its own widget.
+node. Core primitives and pack nodes such as Custom-Scripts' Preset Text run
+code there, and some of them throw to stop the queue. Preset Text throws
+"Preset text '…' not found. Please fix this and queue again." The error reaches
+the queue as a prompt-build failure, but nothing marks the node that threw.
+The user gets a toast that names no node. On classic the pack also draws a red
+mark on its own widget.
 
 Queue submission calls `app.graphToPrompt`, not the function in
 `src/utils/executionUtil.ts`. Packs wrap `app.graphToPrompt` to add metadata,
