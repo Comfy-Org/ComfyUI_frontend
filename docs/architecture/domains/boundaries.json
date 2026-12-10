@@ -1411,6 +1411,7 @@
           "src/services/nodeOrganizationService.ts",
           "src/services/nodeOrganizationService.test.ts",
           "src/services/nodeSearchService.ts",
+          "src/services/nodeSearchService.ranking.test.ts",
           "src/services/nodeSearchService.test.ts",
           "src/stores/nodeBookmarkStore.ts",
           "src/stores/nodeBookmarkStore.test.ts",
