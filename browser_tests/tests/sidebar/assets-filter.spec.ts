@@ -291,11 +291,6 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
     await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
   })
 
-  // Known bug: the 3D card stays unmounted after the filter that hid it is
-  // cleared. Kept separate from the case above so that case still guards the
-  // image, video, and audio restoration; this case asserts only the 3D card.
-  // Remove `test.fail` once #11635 is fixed, and move the 3D assertions into
-  // the case above.
   test('Unchecking the active filter restores the 3D preview card', async ({
     comfyPage
   }) => {
@@ -303,8 +298,6 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
       true,
       'https://github.com/Comfy-Org/ComfyUI_frontend/issues/11635: the 3D preview card stays unmounted after its filter is cleared'
     )
-    // The 3D wait below runs to its full timeout while the bug exists, so give
-    // the case room to fail on that assertion rather than on the test budget.
     test.slow()
 
     const tab = comfyPage.menu.assetsTab
