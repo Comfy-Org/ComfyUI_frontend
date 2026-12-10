@@ -7,7 +7,7 @@ type Store = ReturnType<typeof useNodeReplacementStore>
 
 const swaps = {
   useCompatibleReplacement: (store: Store, node: LGraphNode) =>
-    store.getInstalledPackSwap(node, 'compatibility'),
+    store.getInstalledPackSwap(node),
   useOriginalNode: (store: Store, node: LGraphNode) =>
     store.getInstalledOriginal(node)
 }

@@ -579,9 +579,9 @@ describe('pack swaps', () => {
   it('offers the compatible replacement for the installed pack’s node on Nodes 2.0', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
     const store = createPackSwapStore()
-    expect(
-      store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
-    ).toEqual(compatibility)
+    expect(store.getInstalledPackSwap(installPackSwapFixture())).toEqual(
+      compatibility
+    )
   })
 
   it.for([
@@ -624,9 +624,7 @@ describe('pack swaps', () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
       const store = createPackSwapStore()
       const node = installPackSwapFixture()
-      const offer = computed(() =>
-        store.getInstalledPackSwap(node, 'compatibility')
-      )
+      const offer = computed(() => store.getInstalledPackSwap(node))
       expect(offer.value).toEqual(compatibility)
 
       LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
@@ -648,9 +646,7 @@ describe('pack swaps', () => {
       loaderDefs({ required: { video: [['a.mp4', 'b.mp4']] } })
     )
 
-    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
-      loaderSwap
-    )
+    expect(store.getInstalledPackSwap(node)).toEqual(loaderSwap)
   })
 
   it.for<{
@@ -708,9 +704,7 @@ describe('pack swaps', () => {
         { required: target }
       )
 
-      expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
-        expected
-      )
+      expect(store.getInstalledPackSwap(node)).toEqual(expected)
     }
   )
 
@@ -723,15 +717,11 @@ describe('pack swaps', () => {
     new LGraph().add(node)
     const video = node.widgets?.find((widget) => widget.name === 'video')
     assert(video && isComboWidget(video), 'VideoLoader has no video combo')
-    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
-      loaderSwap
-    )
+    expect(store.getInstalledPackSwap(node)).toEqual(loaderSwap)
 
     addToComboValues(video, 'uploaded.mp4')
 
-    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(
-      loaderSwap
-    )
+    expect(store.getInstalledPackSwap(node)).toEqual(loaderSwap)
   })
 
   function installStandInFixture(
@@ -751,7 +741,7 @@ describe('pack swaps', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
     const store = createPackSwapStore()
     const standIn = installStandInFixture()
-    expect(store.getInstalledPackSwap(standIn, 'compatibility')).toBeNull()
+    expect(store.getInstalledPackSwap(standIn)).toBeNull()
     expect(store.getInstalledOriginal(standIn)).toEqual(original)
   })
 
@@ -810,7 +800,10 @@ describe('pack swaps', () => {
       case: 'the entry names no pack',
       entry: { ...compatibility, old_pack: undefined }
     },
-    { case: 'the entry is for the other direction', kind: 'restore' as const },
+    {
+      case: 'the entry is not a compatibility entry',
+      entry: { ...compatibility, kind: 'equivalent' as const }
+    },
     { case: 'the replacement is not registered', registerTarget: false },
     {
       case: 'the replacement’s inputs differ',
@@ -843,7 +836,6 @@ describe('pack swaps', () => {
   ])(
     'offers nothing when $case',
     ({
-      kind = 'compatibility' as const,
       entry = compatibility,
       nodes2 = true,
       replacementsOn = true,
@@ -856,7 +848,7 @@ describe('pack swaps', () => {
         replacementsOn
       const node = installPackSwapFixture(fixture)
       prepare?.(node)
-      expect(store.getInstalledPackSwap(node, kind)).toBeNull()
+      expect(store.getInstalledPackSwap(node)).toBeNull()
     }
   )
 
@@ -869,22 +861,17 @@ describe('pack swaps', () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
       const store = createPackSwapStore({ mxSlider: [first, second] })
       expect(store.getReplacementFor('mxSlider')).toEqual(deprecated)
-      expect(
-        store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
-      ).toEqual(compatibility)
+      expect(store.getInstalledPackSwap(installPackSwapFixture())).toEqual(
+        compatibility
+      )
     }
   )
 
-  it.for(['compatibility', 'restore'] as const)(
-    'never offers a %s entry as the replacement for a missing node',
-    (kind) => {
-      const store = createPackSwapStore({
-        mxSlider: [{ ...compatibility, kind }]
-      })
-      expect(store.getReplacementFor('mxSlider')).toBeNull()
-      expect(store.hasReplacement('mxSlider')).toBe(false)
-    }
-  )
+  it('never offers a compatibility entry as the replacement for a missing node', () => {
+    const store = createPackSwapStore()
+    expect(store.getReplacementFor('mxSlider')).toBeNull()
+    expect(store.hasReplacement('mxSlider')).toBe(false)
+  })
 
   it("offers an entry of the backend's default unknown kind for a missing node", () => {
     const unknown = { ...deprecated, kind: 'unknown' as const }

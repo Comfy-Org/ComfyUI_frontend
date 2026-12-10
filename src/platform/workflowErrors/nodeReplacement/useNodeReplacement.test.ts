@@ -466,7 +466,7 @@ describe('useNodeReplacement', () => {
       vi.mocked(LiteGraph.createNode).mockReturnValue(target)
       function swap() {
         return useNodeReplacement().replaceInstalledNodes([source], (node) =>
-          store.getInstalledPackSwap(node, 'compatibility')
+          store.getInstalledPackSwap(node)
         )
       }
       return { graph, source, swap }
@@ -2712,7 +2712,7 @@ function setUpComboSwap(
 
 function swapInstalled(source: LGraphNode) {
   useNodeReplacement().replaceInstalledNodes([source], (node) =>
-    useNodeReplacementStore().getInstalledPackSwap(node, 'compatibility')
+    useNodeReplacementStore().getInstalledPackSwap(node)
   )
 }
 
