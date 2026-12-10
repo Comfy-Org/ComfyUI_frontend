@@ -22,6 +22,7 @@ import type {
 } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ExecutedWsMessage,
+  ExecutingWsMessage,
   ExecutionCachedWsMessage,
   ExecutionErrorWsMessage,
   ExecutionInterruptedWsMessage,
@@ -572,6 +573,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.addEventListener('execution_interrupted', handleExecutionInterrupted)
     api.addEventListener('execution_success', handleExecutionSuccess)
     api.addEventListener('executed', handleExecuted)
+    api.addEventListener('executing_with_metadata', handleExecuting)
     api.addEventListener('progress', handleProgress)
     api.addEventListener('progress_state', handleProgressState)
     api.addEventListener('status', handleStatus)
@@ -585,6 +587,7 @@ export const useExecutionStore = defineStore('execution', () => {
     api.removeEventListener('execution_interrupted', handleExecutionInterrupted)
     api.removeEventListener('execution_success', handleExecutionSuccess)
     api.removeEventListener('executed', handleExecuted)
+    api.removeEventListener('executing_with_metadata', handleExecuting)
     api.removeEventListener('progress', handleProgress)
     api.removeEventListener('progress_state', handleProgressState)
     api.removeEventListener('status', handleStatus)
@@ -991,6 +994,27 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
+  function handleExecuting(e: CustomEvent<ExecutingWsMessage>) {
+    const { prompt_id: jobId, workflow_id: workflowId, node } = e.detail
+    if (!jobId) return
+
+    if (node === null) {
+      cancelPendingProgressUpdates(jobId)
+    } else {
+      rememberStampedWorkflowId(jobId, workflowId)
+      pendingProgressByJob.delete(jobId)
+      if (pendingProgressByJob.size === 0) progressCoalescer.cancel()
+    }
+
+    clearScalarProgress(jobId)
+  }
+
+  function clearScalarProgress(jobId: JobId) {
+    if (!Object.hasOwn(progressByJob.value, jobId)) return
+    const { [jobId]: _, ...rest } = progressByJob.value
+    progressByJob.value = rest
+  }
+
   const pendingProgressByJob = new Map<JobId, ProgressWsMessage>()
   const progressCoalescer = createRafCoalescer<null>(() => {
     const updates = [...pendingProgressByJob.values()]
@@ -1311,10 +1335,7 @@ export const useExecutionStore = defineStore('execution', () => {
     const progress = { ...nodeProgressStatesByJob.value }
     delete progress[jobId]
     nodeProgressStatesByJob.value = progress
-    if (jobId in progressByJob.value) {
-      const { [jobId]: _, ...rest } = progressByJob.value
-      progressByJob.value = rest
-    }
+    clearScalarProgress(jobId)
     runningStartOrderByJob.delete(jobId)
     useJobPreviewStore().clearPreview(jobId)
     jobIdToWorkflow.delete(jobId)
