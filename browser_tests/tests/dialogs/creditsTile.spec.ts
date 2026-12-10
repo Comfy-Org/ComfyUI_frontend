@@ -8,6 +8,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { CloudAuthHelper } from '@e2e/fixtures/helpers/CloudAuthHelper'
+import { preselectCloudUser } from '@e2e/fixtures/utils/cloudBootMocks'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import {
@@ -162,9 +163,7 @@ async function openSettings(page: Page) {
   const auth = new CloudAuthHelper(page)
   await auth.mockAuth()
 
-  await page.addInitScript(() => {
-    localStorage.setItem('Comfy.userId', 'test-user-e2e')
-  })
+  await preselectCloudUser(page)
 
   await page.goto(APP_URL)
   await page.waitForFunction(() => !!window.app?.extensionManager, null, {
@@ -325,15 +324,20 @@ test.describe('Credits tile (Plan & Credits)', { tag: '@cloud' }, () => {
     await expect(content.getByText('Used after monthly runs out')).toBeVisible()
 
     await expect(
-      content.getByRole('button', { name: 'Add credits' })
+      content.getByRole('button', { name: 'Add credits' }),
+      'a personal owner has permission to top up'
     ).toBeVisible()
 
-    await page.setViewportSize({ width: 360, height: 800 })
-    await expect(content.getByText('10,550 used')).toBeHidden()
-    await expect(content.getByText('remaining', { exact: true })).toBeHidden()
-    await expect(content.getByText('Used after monthly runs out')).toBeHidden()
-    await expect(content.getByText('10,550 left of 21,100')).toBeHidden()
-    await expect(content.getByText('11K left of 21K')).toBeVisible()
+    await test.step('a narrow container (DES-247) drops the used/remaining labels and the subtitle and compacts the monthly summary', async () => {
+      await page.setViewportSize({ width: 360, height: 800 })
+      await expect(content.getByText('10,550 used')).toBeHidden()
+      await expect(content.getByText('remaining', { exact: true })).toBeHidden()
+      await expect(
+        content.getByText('Used after monthly runs out')
+      ).toBeHidden()
+      await expect(content.getByText('10,550 left of 21,100')).toBeHidden()
+      await expect(content.getByText('11K left of 21K')).toBeVisible()
+    })
   })
 
   test('renders the depleted-credit empty states', async ({ page }) => {

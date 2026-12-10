@@ -28,7 +28,7 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const PROVIDER_PORTAL_URL = 'https://billing.example/portal'
 
-const PLAN_CATALOG = {
+const SIX_ROW_CATALOG_SO_REACTIVATE_CAN_NAME_THE_RESUMED_PLAN = {
   current_plan_slug: 'pro-monthly',
   plans: (
     [
@@ -112,7 +112,9 @@ async function mockCloudBoot(page: Page): Promise<LifecycleRoutes> {
     )
   )
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute(PLAN_CATALOG))
+    r.fulfill(
+      jsonRoute(SIX_ROW_CATALOG_SO_REACTIVATE_CAN_NAME_THE_RESUMED_PLAN)
+    )
   )
   await page.route('**/api/billing/capabilities', (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
@@ -241,7 +243,7 @@ async function openedUrls(page: Page): Promise<string[]> {
   return recorded ? recorded.split(' ') : []
 }
 
-function idempotencyKey(request: Request): string | undefined {
+function sdkOnlyIdempotencyKey(request: Request): string | undefined {
   return request.headers()['idempotency-key']
 }
 
@@ -263,9 +265,9 @@ test.describe(
         await expect.poll(() => routes.resubscribeRequests.length).toBe(1)
         const [issued] = routes.resubscribeRequests
         expect(billingClient(issued)).toBe('sdk')
-        expect(idempotencyKey(issued)).toBeTruthy()
+        expect(sdkOnlyIdempotencyKey(issued)).toBeTruthy()
         expect(issued.postDataJSON()).toMatchObject({
-          idempotency_key: idempotencyKey(issued)
+          idempotency_key: sdkOnlyIdempotencyKey(issued)
         })
       })
 
@@ -283,9 +285,9 @@ test.describe(
         await expect.poll(() => routes.resubscribeRequests.length).toBe(2)
         const [sdkAttempt, legacyAttempt] = routes.resubscribeRequests
         expect(billingClient(sdkAttempt)).toBe('sdk')
-        expect(idempotencyKey(sdkAttempt)).toBeTruthy()
+        expect(sdkOnlyIdempotencyKey(sdkAttempt)).toBeTruthy()
         expect(billingClient(legacyAttempt)).toBe('legacy')
-        expect(idempotencyKey(legacyAttempt)).toBeUndefined()
+        expect(sdkOnlyIdempotencyKey(legacyAttempt)).toBeUndefined()
       })
     })
 
@@ -303,7 +305,10 @@ test.describe(
         await expect.poll(() => routes.portalRequests.length).toBe(1)
         const [issued] = routes.portalRequests
         expect(billingClient(issued)).toBe('sdk')
-        expect(idempotencyKey(issued)).toBeUndefined()
+        expect(
+          sdkOnlyIdempotencyKey(issued),
+          'openPaymentPortal is a plain POST outside the operation lifecycle, so it carries no key on either rail'
+        ).toBeUndefined()
         await expect.poll(() => openedUrls(page)).toContain(PROVIDER_PORTAL_URL)
       })
 
@@ -341,7 +346,10 @@ test.describe(
             "Couldn't open the billing page. Allow pop-ups for this site and try again."
           )
         ).toBeVisible()
-        expect(routes.portalRequests).toHaveLength(0)
+        expect(
+          routes.portalRequests,
+          'the portal tab is reserved before any session is minted, so a refused reservation asks neither transport'
+        ).toHaveLength(0)
       })
     })
   }

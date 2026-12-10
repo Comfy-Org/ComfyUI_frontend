@@ -17,13 +17,15 @@ interface JobSpec {
   durationSec: number
 }
 
-const SPECS: JobSpec[] = [
+const JOBS_WITH_MISALIGNED_SORT_AXES: JobSpec[] = [
   { id: 'job-001', filename: 'apple.png', createTime: 1000, durationSec: 5 },
   { id: 'job-002', filename: 'Zebra.png', createTime: 2000, durationSec: 10 },
   { id: 'job-003', filename: 'Banana.png', createTime: 3000, durationSec: 3 }
 ]
 
-const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
+const REPRESENTATIVE_CREATED_AFTER_EXTRA_MS = 1
+
+const CLOUD_ASSETS: Asset[] = JOBS_WITH_MISALIGNED_SORT_AXES.flatMap((spec) => {
   const jobId = JOB_UUIDS[spec.id]
   return [
     {
@@ -46,14 +48,18 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
       tags: ['output'],
       can_modify: true,
       preview_url: `/api/view?filename=${spec.filename}&type=output`,
-      created_at: new Date(spec.createTime + 1).toISOString(),
-      updated_at: new Date(spec.createTime + 1).toISOString(),
+      created_at: new Date(
+        spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS
+      ).toISOString(),
+      updated_at: new Date(
+        spec.createTime + REPRESENTATIVE_CREATED_AFTER_EXTRA_MS
+      ).toISOString(),
       user_metadata: { executionTimeInSeconds: spec.durationSec }
     }
   ]
 })
 
-const NAME_BY_ID: Record<string, string> = {
+const CARD_BASENAME_BY_JOB_ID: Record<string, string> = {
   'job-001': 'apple',
   'job-002': 'Zebra',
   'job-003': 'Banana'
@@ -61,7 +67,7 @@ const NAME_BY_ID: Record<string, string> = {
 
 async function expectAssetOrder(items: Locator, jobIds: string[]) {
   for (const [index, jobId] of jobIds.entries()) {
-    await expect(items.nth(index)).toContainText(NAME_BY_ID[jobId])
+    await expect(items.nth(index)).toContainText(CARD_BASENAME_BY_JOB_ID[jobId])
   }
 }
 
@@ -111,7 +117,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
 
@@ -128,24 +134,36 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
-    await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-003'])
-    await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-002'])
-    await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-001'])
+    await expect(tab.assetCards.nth(0)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-003']
+    )
+    await expect(tab.assetCards.nth(1)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-002']
+    )
+    await expect(tab.assetCards.nth(2)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-001']
+    )
   })
 
   test('"Oldest first" reverses the order', async ({ comfyPage }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
     await tab.sortOldestFirst.click()
 
-    await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-001'])
-    await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-002'])
-    await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-003'])
+    await expect(tab.assetCards.nth(0)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-001']
+    )
+    await expect(tab.assetCards.nth(1)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-002']
+    )
+    await expect(tab.assetCards.nth(2)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-003']
+    )
   })
 
   test('Name sorting orders output stacks in both grid and list views', async ({
@@ -153,17 +171,19 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
     await expect(
       comfyPage.page.getByRole('button', { name: 'See more outputs' })
-    ).toHaveCount(SPECS.length)
+    ).toHaveCount(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
     await tab.sortAToZ.click()
     await expectAssetOrder(tab.assetCards, ['job-001', 'job-003', 'job-002'])
 
     await tab.listViewOption.click()
-    await expect(tab.listViewItems).toHaveCount(SPECS.length)
+    await expect(tab.listViewItems).toHaveCount(
+      JOBS_WITH_MISALIGNED_SORT_AXES.length
+    )
     await expectAssetOrder(tab.listViewItems, ['job-001', 'job-003', 'job-002'])
 
     await tab.sortZToA.click()
@@ -178,14 +198,20 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
     await tab.sortLongestFirst.click()
 
-    await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-002'])
-    await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-001'])
-    await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-003'])
+    await expect(tab.assetCards.nth(0)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-002']
+    )
+    await expect(tab.assetCards.nth(1)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-001']
+    )
+    await expect(tab.assetCards.nth(2)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-003']
+    )
   })
 
   test('"Fastest first" puts the quickest job at the top', async ({
@@ -193,14 +219,20 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
     await tab.sortFastestFirst.click()
 
-    await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-003'])
-    await expect(tab.assetCards.nth(1)).toContainText(NAME_BY_ID['job-001'])
-    await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-002'])
+    await expect(tab.assetCards.nth(0)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-003']
+    )
+    await expect(tab.assetCards.nth(1)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-001']
+    )
+    await expect(tab.assetCards.nth(2)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-002']
+    )
   })
 
   test('Sort persists when the search input is edited', async ({
@@ -208,7 +240,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
-    await tab.waitForAssets(SPECS.length)
+    await tab.waitForAssets(JOBS_WITH_MISALIGNED_SORT_AXES.length)
 
     await tab.openSettingsMenu()
     await tab.sortOldestFirst.click()
@@ -216,7 +248,11 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
     await tab.searchInput.fill('png')
     await tab.searchInput.fill('')
 
-    await expect(tab.assetCards.nth(0)).toContainText(NAME_BY_ID['job-001'])
-    await expect(tab.assetCards.nth(2)).toContainText(NAME_BY_ID['job-003'])
+    await expect(tab.assetCards.nth(0)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-001']
+    )
+    await expect(tab.assetCards.nth(2)).toContainText(
+      CARD_BASENAME_BY_JOB_ID['job-003']
+    )
   })
 })

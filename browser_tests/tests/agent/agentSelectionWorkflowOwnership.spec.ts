@@ -18,11 +18,11 @@ test.use({
   nodeDefinitions: { ColorBalance: referenceNode }
 })
 
-const PORTRAIT_CLOUD_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
+const FIXTURE_FIRST_SAVED_PORTRAIT_ID = 'a81718a4-02ae-41e6-ae85-000000000001'
 const TURN_ACCEPTED: AgentTurnAccepted = {
   message_id: '0f7f0e9a-3c9a-4d0e-9a1b-2c6f5f4e8d11',
   thread_id: 'b1d6a0b7-8a1d-4a27-8a2f-6c9d1a4b7e03',
-  workflow_id: PORTRAIT_CLOUD_ID
+  workflow_id: FIXTURE_FIRST_SAVED_PORTRAIT_ID
 }
 
 test(
@@ -83,8 +83,8 @@ test(
     await expect.poll(() => turns.length).toBe(1)
     expect(turns[0].selection).toEqual({
       node_ids: ['12'],
-      workflow_id: PORTRAIT_CLOUD_ID
+      workflow_id: FIXTURE_FIRST_SAVED_PORTRAIT_ID
     })
-    expect(turns[0].workflow_id).toBe(PORTRAIT_CLOUD_ID)
+    expect(turns[0].workflow_id).toBe(FIXTURE_FIRST_SAVED_PORTRAIT_ID)
   }
 )

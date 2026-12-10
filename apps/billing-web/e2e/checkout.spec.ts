@@ -76,7 +76,10 @@ test('submitting payment carries the idempotency key and plan, and settles as su
     (request) => request.path === '/billing/subscribe'
   )
   expect(subscribe?.idempotencyKey).toBeTruthy()
-  expect(subscribe?.body).toMatchObject({
+  expect(
+    subscribe?.body,
+    'the exact token the fake createConfirmationToken resolved reached the server, not just some value'
+  ).toMatchObject({
     plan_slug: 'pro_monthly',
     confirmation_token: 'ctok_e2e_fake'
   })
@@ -116,7 +119,10 @@ test('a scheduled plan change confirms against the saved payment method, no card
   expect(subscribe?.body).toMatchObject({ plan_slug: 'pro_monthly' })
   expect(subscribe?.body).not.toHaveProperty('confirmation_token')
 
-  expect(await page.evaluate('window.__e2eFakeStripe')).toBeUndefined()
+  expect(
+    await page.evaluate('window.__e2eFakeStripe'),
+    'the fake installs only once the app requests js.stripe.com, so its absence proves Stripe.js never loaded'
+  ).toBeUndefined()
 })
 
 test('a reactivating upgrade taller than the frame scrolls to its confirm', async ({
@@ -249,9 +255,10 @@ test('a 3DS challenge is driven by the fake and settles as success', async ({
 
   expect(await fakeStripeCalls(page, 'confirmationTokens')).toBe(1)
   expect(await fakeStripeCalls(page, 'nextActions')).toBe(1)
-  expect(await fakeStripeNextActionCalls(page)).toEqual([
-    { clientSecret: 'seti_e2e_secret' }
-  ])
+  expect(
+    await fakeStripeNextActionCalls(page),
+    "the poll's own client secret drove Stripe's handleNextAction, not a stale one"
+  ).toEqual([{ clientSecret: 'seti_e2e_secret' }])
   expect(polls).toBeGreaterThanOrEqual(2)
 })
 
@@ -353,14 +360,16 @@ test('reloading on the result page while pending recovers it and shows the settl
     page.getByRole('region', { name: 'Payment complete' })
   ).toHaveCount(0)
 
-  cloud.scenario.status = {
-    ...cloud.scenario.status,
-    pending_billing_op_id: undefined,
-    pending_billing_op_type: undefined
-  }
-  cloud.scenario.operations.op_pending = succeededOperation('op_pending')
+  await test.step('the server settles in the background and stops reporting it pending, so the reload routes through the tab pointer, not the status endpoint', async () => {
+    cloud.scenario.status = {
+      ...cloud.scenario.status,
+      pending_billing_op_id: undefined,
+      pending_billing_op_type: undefined
+    }
+    cloud.scenario.operations.op_pending = succeededOperation('op_pending')
 
-  await page.reload()
+    await page.reload()
+  })
 
   await expect(
     page.getByRole('region', { name: 'Payment complete' })

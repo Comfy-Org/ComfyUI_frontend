@@ -73,7 +73,7 @@ const SECOND_SESSION_BALANCE = {
 } satisfies BillingBalanceResponse
 const SECOND_SESSION_TOTAL = '6,330'
 
-const PENDING_TOPUP = {
+const PENDING_TOPUP_WITHOUT_ACTION_URL_SO_POLLS_BACK_OFF_FROM_1S = {
   id: PENDING_OPERATION_ID,
   status: 'pending',
   started_at: '2026-09-20T00:00:00Z'
@@ -135,7 +135,9 @@ async function bootWithRailsOn(
         if (pollHoldMs > 0) {
           await new Promise((resolve) => setTimeout(resolve, pollHoldMs))
         }
-        await route.fulfill(jsonRoute(PENDING_TOPUP))
+        await route.fulfill(
+          jsonRoute(PENDING_TOPUP_WITHOUT_ACTION_URL_SO_POLLS_BACK_OFF_FROM_1S)
+        )
       } finally {
         pollsInFlight--
       }
@@ -177,7 +179,10 @@ async function openPlanAndCredits(page: Page): Promise<Locator> {
 }
 
 async function expectStatusRendered(content: Locator) {
-  await expect(content.getByText('Renews on Feb 20, 2099')).toBeVisible()
+  await expect(
+    content.getByText('Renews on Feb 20, 2099'),
+    'status has rendered, so any status-driven "0" would have rendered too'
+  ).toBeVisible()
 }
 
 async function recordTotalCreditStates(page: Page) {

@@ -22,10 +22,10 @@ const MIXED_ASSETS: Asset[] = (['images', 'video', 'audio', '3D'] as const).map(
   }
 )
 
-const imageCardName = 'output_images-001'
-const videoCardName = 'output_video-002'
-const audioCardName = 'output_audio-003'
-const threeDCardName = 'output_3D-004'
+const imageCardBasename = 'output_images-001'
+const videoCardBasename = 'output_video-002'
+const audioCardBasename = 'output_audio-003'
+const threeDCardBasename = 'output_3D-004'
 
 function makeAssetsResponse(assets: Asset[]): ListAssetsResponse {
   return { assets, total: assets.length, has_more: false }
@@ -137,10 +137,10 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
     await tab.toggleMediaTypeFilter('image')
 
     await expect(tab.assetCards).toHaveCount(1)
-    await expect(tab.getAssetCardByName(imageCardName)).toBeVisible()
-    await expect(tab.getAssetCardByName(videoCardName)).toHaveCount(0)
-    await expect(tab.getAssetCardByName(audioCardName)).toHaveCount(0)
-    await expect(tab.getAssetCardByName(threeDCardName)).toHaveCount(0)
+    await expect(tab.getAssetCardByName(imageCardBasename)).toBeVisible()
+    await expect(tab.getAssetCardByName(videoCardBasename)).toHaveCount(0)
+    await expect(tab.getAssetCardByName(audioCardBasename)).toHaveCount(0)
+    await expect(tab.getAssetCardByName(threeDCardBasename)).toHaveCount(0)
   })
 
   test('Applied filters survive sidebar remounts', async ({ comfyPage }) => {
@@ -237,20 +237,20 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
     await tab.closeFilterMenu()
 
     await expect(tab.assetCards).toHaveCount(1)
-    await expect(tab.getAssetCardByName(imageCardName)).toBeVisible()
+    await expect(tab.getAssetCardByName(imageCardBasename)).toBeVisible()
     await expect(tab.removeFilterButton('Image')).toBeVisible()
     await expect(tab.removeFilterButton('Past 7 days')).toBeVisible()
 
     await tab.removeFilterButton('Image').click()
 
     await expect(tab.assetCards).toHaveCount(2)
-    await expect(tab.getAssetCardByName(imageCardName)).toBeVisible()
-    await expect(tab.getAssetCardByName(videoCardName)).toBeVisible()
+    await expect(tab.getAssetCardByName(imageCardBasename)).toBeVisible()
+    await expect(tab.getAssetCardByName(videoCardBasename)).toBeVisible()
     await expect(tab.removeFilterButton('Image')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Clear all' }).click()
 
-    await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
+    await expect(tab.getAssetCardByName(audioCardBasename)).toBeVisible()
     await expect(tab.removeFilterButton('Past 7 days')).toHaveCount(0)
   })
 
@@ -267,10 +267,10 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
 
     await tab.toggleMediaTypeFilter('image')
 
-    await expect(tab.getAssetCardByName(imageCardName)).toBeVisible({
+    await expect(tab.getAssetCardByName(imageCardBasename)).toBeVisible({
       timeout: 10_000
     })
-    await expect(tab.getAssetCardByName(videoCardName)).toBeVisible()
-    await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
+    await expect(tab.getAssetCardByName(videoCardBasename)).toBeVisible()
+    await expect(tab.getAssetCardByName(audioCardBasename)).toBeVisible()
   })
 })

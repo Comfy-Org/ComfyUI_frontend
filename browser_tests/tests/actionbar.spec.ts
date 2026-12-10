@@ -115,18 +115,21 @@ webSocketTest.describe(
           1
         )
 
-        const deferredPromptRequests =
-          await comfyPage.actionbar.collectPromptRequestsDuring(
-            async () => {
-              triggerStatus(1)
-              triggerStatus(0)
-            },
-            {
-              minRequests: 1,
-              maxRequests: 2,
-              timeout: 2000
-            }
-          )
+        const deferredPromptRequests = await webSocketTest.step(
+          'a queue status update re-runs auto-queue with the deferred changes',
+          () =>
+            comfyPage.actionbar.collectPromptRequestsDuring(
+              async () => {
+                triggerStatus(1)
+                triggerStatus(0)
+              },
+              {
+                minRequests: 1,
+                maxRequests: 2,
+                timeout: 2000
+              }
+            )
+        )
 
         expect(
           deferredPromptRequests,

@@ -381,7 +381,10 @@ test.describe('Hosted billing checkout handoff', { tag: '@cloud' }, () => {
         carriesReadableJourney: true
       })
     expect(previewRequests).toHaveLength(0)
-    await expect(pricingDialog(page)).toHaveCount(0)
+    await expect(
+      pricingDialog(page),
+      'the click handler pushes the dialog frame synchronously, so its absence now is settled, not a race'
+    ).toHaveCount(0)
   })
 
   test('falls back to the embedded confirm step when the checkout tab is blocked', async ({

@@ -48,7 +48,8 @@ test(
     expect(promptHistory.requests[0].attachments).toEqual([BARE_DIGEST])
     await expect(panel.getByTestId('reply-image-preview')).toHaveCount(1)
     await expect(
-      panel.getByRole('img', { name: 'Beach photo.png', exact: true })
+      panel.getByRole('img', { name: 'Beach photo.png', exact: true }),
+      'the dropped name labels the live attachment before persistence is involved'
     ).toBeVisible()
 
     const reopened = await reopenAfterReload(panel, page)
@@ -56,7 +57,10 @@ test(
     const preview = reopened.getByTestId('reply-image-preview')
     await expect(preview).toHaveCount(1, { timeout: 10_000 })
     await expect(preview).toHaveJSProperty('naturalWidth', 64)
-    await expect(reopened.locator('figcaption')).toHaveCount(0)
+    await expect(
+      reopened.locator('figcaption'),
+      'no compact grey fallback tile, the only figcaption the panel renders'
+    ).toHaveCount(0)
     await testInfo.attach('extensionless-ref-after-reload.png', {
       body: await reopened.screenshot(),
       contentType: 'image/png'
@@ -91,7 +95,10 @@ test(
     await expect(reopened.getByTestId('reply-image-preview')).toHaveCount(1, {
       timeout: 10_000
     })
-    await expect(reopened.locator('figcaption')).toHaveCount(0)
+    await expect(
+      reopened.locator('figcaption'),
+      'no compact grey fallback tile, the only figcaption the panel renders'
+    ).toHaveCount(0)
   }
 )
 
@@ -132,7 +139,7 @@ test(
 )
 
 test(
-  'resumes a thread left mid-turn once, with its attachment',
+  'returning to a thread left mid-turn shows its user row once, with its attachment, and still live',
   { tag: ['@cloud', '@agent', '@ui'] },
   async ({ page, promptHistory }) => {
     const serverTurnId = 'e2e-server-turn'

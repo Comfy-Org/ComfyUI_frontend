@@ -114,7 +114,7 @@ function readPromptWidget(comfyPage: ComfyPage) {
 }
 
 test.describe(
-  'Flux2ImageNode prompt across generations',
+  'Flux2ImageNode prompt across generations (PM-1303 / PM-1310)',
   { tag: ['@vue-nodes', '@widget', '@node'] },
   () => {
     test.beforeEach(async ({ comfyPage }) => {

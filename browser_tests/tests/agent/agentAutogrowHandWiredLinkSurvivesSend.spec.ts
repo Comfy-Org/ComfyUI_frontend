@@ -75,14 +75,24 @@ test.describe(
       await sendSecondTurnAndReconnectFirstSlot(autogrowHandWiredLink)
 
       await expect
-        .poll(readImageInputs, { timeout: SETTLE_TIMEOUT })
+        .poll(readImageInputs, {
+          timeout: SETTLE_TIMEOUT,
+          message:
+            'the hand-wired second slot keeps its own name and link after the agent reconnects the first slot'
+        })
         .toEqual(expectedImageInputs)
 
       const serialized = await page.evaluate(
         async () => (await window.app!.graphToPrompt()).workflow
       )
-      expect(linksOnAutogrowNode(serialized)).toEqual(expectedLinks)
-      expect(linkOriginsById(serialized).has(SEED_LINK_ID)).toBe(false)
+      expect(
+        linksOnAutogrowNode(serialized),
+        'exactly these links in slot order; a duplicate, stale or extra link fails'
+      ).toEqual(expectedLinks)
+      expect(
+        linkOriginsById(serialized).has(SEED_LINK_ID),
+        'the displaced seed link is gone from the link table, not merely unreferenced'
+      ).toBe(false)
     })
   }
 )

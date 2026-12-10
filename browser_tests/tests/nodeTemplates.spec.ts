@@ -142,7 +142,7 @@ test.describe('Node Templates', { tag: ['@canvas'] }, () => {
     }
   })
 
-  test.describe('Dialog import/export', () => {
+  test.describe('Dialog import/export, renderer-independent so outside the Vue/Litegraph matrix', () => {
     test('Export downloads a JSON file containing the saved template', async ({
       comfyPage,
       nodeTemplates

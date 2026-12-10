@@ -21,7 +21,7 @@ async function fitViewToNodes(comfyPage: ComfyPage): Promise<void> {
 }
 
 test.describe(
-  'Subgraph node resize preservation',
+  'Subgraph node resize preservation (FE-853)',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('Promoting a widget preserves a user-resized subgraph node', async ({
@@ -152,7 +152,7 @@ test.describe(
 )
 
 test.describe(
-  'Subgraph node resize preservation — nested subgraphs',
+  'Subgraph node resize preservation — nested subgraphs (FE-853)',
   { tag: ['@subgraph', '@widget', '@vue-nodes'] },
   () => {
     test('Demoting a nested promotion does not shrink a user-resized outer host', async ({
@@ -168,15 +168,23 @@ test.describe(
 
       const nodePos = await outerHost.getPosition()
       const nodeSize = await outerHost.getSize()
-      await comfyPage.nodeOps.resizeNode(nodePos, nodeSize, 1.4, 1.4)
+      const scaleKeepingEnterButtonInViewport = 1.4
+      await comfyPage.nodeOps.resizeNode(
+        nodePos,
+        nodeSize,
+        scaleKeepingEnterButtonInViewport,
+        scaleKeepingEnterButtonInViewport
+      )
       const resizedSize = await outerHost.getSize()
       expect(resizedSize.width).toBeGreaterThan(nodeSize.width)
       expect(resizedSize.height).toBeGreaterThan(nodeSize.height)
 
-      await comfyPage.vueNodes.enterSubgraph(String(outerHost.id))
-      const sub1Instance = comfyPage.vueNodes.getNodeLocator('6')
-      await comfyPage.subgraph.unpromoteWidget(sub1Instance, 'value_1')
-      await comfyPage.subgraph.exitViaBreadcrumb()
+      await test.step('demote the nested value_1 promotion from its own node, since the panel toggle is disabled for nested promotions', async () => {
+        await comfyPage.vueNodes.enterSubgraph(String(outerHost.id))
+        const sub1Instance = comfyPage.vueNodes.getNodeLocator('6')
+        await comfyPage.subgraph.unpromoteWidget(sub1Instance, 'value_1')
+        await comfyPage.subgraph.exitViaBreadcrumb()
+      })
 
       await expect
         .poll(async () => (await outerHost.getSize()).width)

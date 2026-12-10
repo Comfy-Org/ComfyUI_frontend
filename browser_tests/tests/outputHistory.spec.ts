@@ -14,7 +14,15 @@ const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 const SAVE_IMAGE_NODE = '9'
 const KSAMPLER_NODE = '3'
-const ALL_NODE_IDS = ['4', '6', '7', '5', KSAMPLER_NODE, '8', SAVE_IMAGE_NODE]
+const DEFAULT_WORKFLOW_NODE_IDS = [
+  '4',
+  '6',
+  '7',
+  '5',
+  KSAMPLER_NODE,
+  '8',
+  SAVE_IMAGE_NODE
+]
 
 async function startExecution(
   comfyPage: ComfyPage,
@@ -432,7 +440,9 @@ test.describe('Output History', { tag: '@ui' }, () => {
 
     exec.executed(jobId, KSAMPLER_NODE, {})
 
-    const oneNodePercent = Math.round((1 / ALL_NODE_IDS.length) * 100)
+    const oneNodePercent = Math.round(
+      (1 / DEFAULT_WORKFLOW_NODE_IDS.length) * 100
+    )
     const pct = new RegExp(`width:\\s*${oneNodePercent}%`)
     await expect(headerOverallProgress).toHaveAttribute('style', pct)
     await expect(itemOverallProgress).toHaveAttribute('style', pct)
@@ -442,7 +452,9 @@ test.describe('Output History', { tag: '@ui' }, () => {
     await expect(headerNodeProgress).toHaveAttribute('style', /width:\s*100%/)
     await expect(itemNodeProgress).toHaveAttribute('style', /width:\s*100%/)
 
-    const remainingNodes = ALL_NODE_IDS.filter((id) => id !== KSAMPLER_NODE)
+    const remainingNodes = DEFAULT_WORKFLOW_NODE_IDS.filter(
+      (id) => id !== KSAMPLER_NODE
+    )
     for (const nodeId of remainingNodes) {
       exec.executing(jobId, nodeId)
       exec.executed(jobId, nodeId, {})

@@ -340,7 +340,10 @@ test.describe('Workflows sidebar', () => {
 
     await comfyPage.menu.workflowsTab.switchToWorkflow('missing_nodes')
 
-    await expect(errorOverlay).toBeHidden()
+    await expect(
+      errorOverlay,
+      'switching back restores silently: no overlay, but the errors tab keeps the missing nodes'
+    ).toBeHidden()
 
     await openErrorsTab(comfyPage)
     await expect(

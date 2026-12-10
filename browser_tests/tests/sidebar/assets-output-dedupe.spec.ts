@@ -97,14 +97,19 @@ test.describe(
       await expect(tab.backToAssetsButton).toBeVisible()
 
       await expect
-        .poll(() =>
-          tab.assetCards
-            .getByRole('button', { name: / - image asset$/ })
-            .evaluateAll((nodes) =>
-              nodes
-                .map((el) => el.getAttribute('aria-label') ?? '')
-                .sort((left, right) => left.localeCompare(right))
-            )
+        .poll(
+          () =>
+            tab.assetCards
+              .getByRole('button', { name: / - image asset$/ })
+              .evaluateAll((nodes) =>
+                nodes
+                  .map((el) => el.getAttribute('aria-label') ?? '')
+                  .sort((left, right) => left.localeCompare(right))
+              ),
+          {
+            message:
+              "duplicate composite keys collide in VirtualGrid's keyed v-for and render one asset twice"
+          }
         )
         .toEqual([
           'cover_00001_.png - image asset',

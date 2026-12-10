@@ -87,7 +87,10 @@ test.describe('Partner nodes run gate (local, signed out)', () => {
     await comfyPage.nextFrame()
 
     const queueAttempts = await page.evaluate(() => window.__promptQueueings)
-    expect(queueAttempts).toBe(0)
+    expect(
+      queueAttempts,
+      'promptQueueing fires synchronously after the partner gate, so a count of 0 means no queue attempt was made, not one still in flight'
+    ).toBe(0)
   })
 })
 

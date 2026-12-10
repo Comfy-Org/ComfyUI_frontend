@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -16,18 +18,20 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
+async function openBackgroundImageSettingInAppearance(
+  comfyPage: ComfyPage
+): Promise<Locator> {
+  await comfyPage.page.keyboard.press('Control+,')
+  await comfyPage.page.locator('text=Appearance').click()
+  return comfyPage.page.locator('#Comfy\\.Canvas\\.BackgroundImage')
+}
+
 test.describe('Background Image Upload', () => {
   test('should show background image upload component in settings', async ({
     comfyPage
   }) => {
-    await comfyPage.page.keyboard.press('Control+,')
-
-    const appearanceOption = comfyPage.page.locator('text=Appearance')
-    await appearanceOption.click()
-
-    const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
-    )
+    const backgroundImageSetting =
+      await openBackgroundImageSettingInAppearance(comfyPage)
     await expect(backgroundImageSetting).toBeVisible()
 
     const urlInput = backgroundImageSetting.getByRole('textbox')
@@ -49,14 +53,8 @@ test.describe('Background Image Upload', () => {
   test('should upload image file and set as background', async ({
     comfyPage
   }) => {
-    await comfyPage.page.keyboard.press('Control+,')
-
-    const appearanceOption = comfyPage.page.locator('text=Appearance')
-    await appearanceOption.click()
-
-    const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
-    )
+    const backgroundImageSetting =
+      await openBackgroundImageSettingInAppearance(comfyPage)
     const uploadButton = backgroundImageSetting.getByRole('button', {
       name: /upload/i
     })
@@ -86,14 +84,8 @@ test.describe('Background Image Upload', () => {
   }) => {
     const testImageUrl = 'https://example.com/test-image.png'
 
-    await comfyPage.page.keyboard.press('Control+,')
-
-    const appearanceOption = comfyPage.page.locator('text=Appearance')
-    await appearanceOption.click()
-
-    const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
-    )
+    const backgroundImageSetting =
+      await openBackgroundImageSettingInAppearance(comfyPage)
     const urlInput = backgroundImageSetting.getByRole('textbox')
     await urlInput.fill(testImageUrl)
 
@@ -120,14 +112,8 @@ test.describe('Background Image Upload', () => {
       testImageUrl
     )
 
-    await comfyPage.page.keyboard.press('Control+,')
-
-    const appearanceOption = comfyPage.page.locator('text=Appearance')
-    await appearanceOption.click()
-
-    const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
-    )
+    const backgroundImageSetting =
+      await openBackgroundImageSettingInAppearance(comfyPage)
     const urlInput = backgroundImageSetting.getByRole('textbox')
     await expect(urlInput).toHaveValue(testImageUrl)
 
@@ -151,14 +137,8 @@ test.describe('Background Image Upload', () => {
   test('should show tooltip on upload and clear buttons', async ({
     comfyPage
   }) => {
-    await comfyPage.page.keyboard.press('Control+,')
-
-    const appearanceOption = comfyPage.page.locator('text=Appearance')
-    await appearanceOption.click()
-
-    const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
-    )
+    const backgroundImageSetting =
+      await openBackgroundImageSettingInAppearance(comfyPage)
     const uploadButton = backgroundImageSetting.getByRole('button', {
       name: /upload/i
     })
@@ -186,14 +166,8 @@ test.describe('Background Image Upload', () => {
   test('should maintain reactive updates between URL input and clear button state', async ({
     comfyPage
   }) => {
-    await comfyPage.page.keyboard.press('Control+,')
-
-    const appearanceOption = comfyPage.page.locator('text=Appearance')
-    await appearanceOption.click()
-
-    const backgroundImageSetting = comfyPage.page.locator(
-      '#Comfy\\.Canvas\\.BackgroundImage'
-    )
+    const backgroundImageSetting =
+      await openBackgroundImageSettingInAppearance(comfyPage)
     const urlInput = backgroundImageSetting.getByRole('textbox')
     const clearButton = backgroundImageSetting.getByRole('button', {
       name: /clear/i

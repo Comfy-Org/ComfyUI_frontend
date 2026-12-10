@@ -28,7 +28,10 @@ test(
 
       await comfyPage.command.executeCommand('Comfy.Canvas.FitView')
       const vaeDecode = await comfyPage.vueNodes.getFixtureByTitle('VAE Decode')
-      await expect(vaeDecode.header).toBeInViewport({ ratio: 1 })
+      await expect(
+        vaeDecode.header,
+        'VAE Decode starts past the right edge of the canvas; without fit view its title click misses'
+      ).toBeInViewport({ ratio: 1 })
 
       await comfyPage.vueNodes.selectNodes(['3', '8'])
       await expect

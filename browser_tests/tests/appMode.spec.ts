@@ -237,10 +237,16 @@ test.describe('App mode usage', () => {
     await expect(appActions).toBeVisible()
 
     await expect
-      .poll(async () => {
-        const box = await appActions.boundingBox()
-        return box ? Math.abs(box.x - graphBox!.x) : Infinity
-      })
+      .poll(
+        async () => {
+          const box = await appActions.boundingBox()
+          return box ? Math.abs(box.x - graphBox!.x) : Infinity
+        },
+        {
+          message:
+            'the toggle segments morph as the mode flips; the control settles at its graph-mode x'
+        }
+      )
       .toBeLessThanOrEqual(1)
   })
 

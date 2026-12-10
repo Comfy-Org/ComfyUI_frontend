@@ -18,8 +18,8 @@ const PLAIN_WIDTH_INPUT = 0
 const PLAIN_BATCH_SIZE_INPUT = 2
 const PLAIN_TEXT_INPUT = 0
 const ENDPOINT_TOLERANCE_PX = 2
-const EMPTY_CANVAS_POSITION = { x: 640, y: 690 }
-const SECOND_EMPTY_CANVAS_POSITION = { x: 900, y: 690 }
+const EMPTY_CANVAS_CLICK_TO_CAPTURE_CHANGE = { x: 640, y: 690 }
+const EMPTY_CANVAS_POSITION_OUTSIDE_DOUBLE_CLICK_RANGE = { x: 900, y: 690 }
 
 async function centerOf(locator: Locator) {
   const box = await locator.boundingBox()
@@ -193,7 +193,9 @@ test.describe(
           )
           .toBeLessThanOrEqual(ENDPOINT_TOLERANCE_PX)
 
-        await comfyPage.canvas.click({ position: EMPTY_CANVAS_POSITION })
+        await comfyPage.canvas.click({
+          position: EMPTY_CANVAS_CLICK_TO_CAPTURE_CHANGE
+        })
         await comfyPage.keyboard.undo()
         await expect
           .poll(() => isInputConnected(comfyPage, targetId, targetInput))
@@ -204,7 +206,9 @@ test.describe(
             .getByLabel(slotName, { exact: true })
         ).toBeVisible()
 
-        await comfyPage.canvas.click({ position: SECOND_EMPTY_CANVAS_POSITION })
+        await comfyPage.canvas.click({
+          position: EMPTY_CANVAS_POSITION_OUTSIDE_DOUBLE_CLICK_RANGE
+        })
         await comfyPage.keyboard.redo()
         await expect
           .poll(() => isInputConnected(comfyPage, targetId, targetInput))

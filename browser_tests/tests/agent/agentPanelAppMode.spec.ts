@@ -43,7 +43,9 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
       '0px'
     )
 
-    await comfyPage.appMode.toggleAppMode()
+    await test.step('enter app mode, where the docked panel re-hosts under LinearView', () =>
+      comfyPage.appMode.toggleAppMode())
+
     await expect(agentPanel.root).toHaveCount(1)
     await expect(agentPanel.root).toBeVisible()
     await expect.poll(activeWorkflowPath).toBe(selectedWorkflowPath)
@@ -52,7 +54,9 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
       '1px'
     )
 
-    await comfyPage.appMode.toggleAppMode()
+    await test.step('return to graph mode, where the docked panel re-hosts under GraphCanvas', () =>
+      comfyPage.appMode.toggleAppMode())
+
     await expect(agentPanel.root).toHaveCount(1)
     await expect(agentPanel.root).toBeVisible()
     await expect.poll(activeWorkflowPath).toBe(selectedWorkflowPath)

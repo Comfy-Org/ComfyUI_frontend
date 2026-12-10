@@ -17,6 +17,8 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 
 const PROMPT_ROUTE_PATTERN = /\/api\/prompt$/
+const PREVIEW_IMAGE_WITH_METADATA = 4
+const PREVIEW_FRAME_HEADER_BYTES = 8
 
 type CloudExecutionErrorFrame = {
   type: 'execution_error'
@@ -150,17 +152,23 @@ export class ExecutionHelper {
     })
     const metadataBytes = new TextEncoder().encode(metadata)
 
-    const png = Buffer.from(
+    const redPixelPng = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg==',
       'base64'
     )
 
-    const buf = new ArrayBuffer(8 + metadataBytes.length + png.length)
+    const buf = new ArrayBuffer(
+      PREVIEW_FRAME_HEADER_BYTES + metadataBytes.length + redPixelPng.length
+    )
     const view = new DataView(buf)
-    view.setUint32(0, 4)
+    view.setUint32(0, PREVIEW_IMAGE_WITH_METADATA)
     view.setUint32(4, metadataBytes.length)
-    new Uint8Array(buf, 8, metadataBytes.length).set(metadataBytes)
-    new Uint8Array(buf, 8 + metadataBytes.length).set(png)
+    new Uint8Array(buf, PREVIEW_FRAME_HEADER_BYTES, metadataBytes.length).set(
+      metadataBytes
+    )
+    new Uint8Array(buf, PREVIEW_FRAME_HEADER_BYTES + metadataBytes.length).set(
+      redPixelPng
+    )
 
     this.requireWs().send(Buffer.from(buf))
   }

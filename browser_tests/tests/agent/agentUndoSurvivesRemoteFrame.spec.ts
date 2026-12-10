@@ -34,7 +34,8 @@ test.describe(
           ).toBeVisible()
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.some((outcome) => outcome.outcome === 'applied')
+            outcomes.some((outcome) => outcome.outcome === 'applied'),
+            'the host applied the add, not merely judged it; a refused add would make the later checks pass for free'
           ).toBe(true)
           await expect
             .poll(() => agentConversation.hostNodeIds())
@@ -56,7 +57,10 @@ test.describe(
           'next remote frame landed'
         )
         await agentConversation.attachEvidence(testInfo, 'after-remote-frame')
-        expect(agentConversation.hostNodeIds()).not.toContain(nodeId)
+        expect(
+          agentConversation.hostNodeIds(),
+          'resurrection starts in the document, so check it as well as the canvas'
+        ).not.toContain(nodeId)
         await expect(
           agentConversation.vueNodes.getNodeLocator(nodeId)
         ).toHaveCount(0)

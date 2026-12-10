@@ -145,7 +145,10 @@ test.describe(
           nodeId: String(SOURCE_NODE_ID),
           filename: OUTPUT_FILENAME
         })
-        expect(execution.submittedPrompts()).toHaveLength(0)
+        expect(
+          execution.submittedPrompts(),
+          'the browser never posted this job; it is listed because the queue reported it'
+        ).toHaveLength(0)
       })
 
       await execution.mockJobDetail(
@@ -169,7 +172,8 @@ test.describe(
           await expect(
             harness.vueNodes
               .getNodeByTitle(node.title)
-              .and(harness.vueNodes.getNodeLocator(String(node.id)))
+              .and(harness.vueNodes.getNodeLocator(String(node.id))),
+            'matched by title as well as id: the seed reuses these ids, so only the job graph can supply the title'
           ).toBeVisible()
       })
     })

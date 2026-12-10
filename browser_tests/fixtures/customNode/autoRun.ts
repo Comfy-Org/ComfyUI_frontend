@@ -126,13 +126,13 @@ export function planAutoRuns(
   defs: Record<string, RawNodeDef & { output_node?: boolean }>,
   packNodeKeys: string[]
 ): AutoRunVerdict[] {
-  const synthTypes = new Set(
+  const typesWithRegisteredProducer = new Set(
     Object.entries(SYNTH_PRODUCERS)
       .filter(([, producer]) => producer.nodeType in defs)
       .map(([type]) => type)
   )
   return packNodeKeys.map((key) =>
-    classifyAutoRunnable(key, defs[key], synthTypes)
+    classifyAutoRunnable(key, defs[key], typesWithRegisteredProducer)
   )
 }
 

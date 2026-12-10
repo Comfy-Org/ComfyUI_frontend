@@ -21,7 +21,7 @@ const FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_metadata.webm', parser: 'ebml (webm)' }
 ] as const
 
-const NAN_FIXTURES: readonly MetadataFixture[] = [
+const PYTHON_NAN_API_PROMPT_FIXTURES: readonly MetadataFixture[] = [
   { fileName: 'with_nan_metadata.json', parser: 'json' },
   { fileName: 'with_nan_metadata.png', parser: 'png' },
   { fileName: 'with_nan_metadata.avif', parser: 'avif' },
@@ -65,7 +65,7 @@ test.describe(
       })
     }
 
-    for (const { fileName, parser } of NAN_FIXTURES) {
+    for (const { fileName, parser } of PYTHON_NAN_API_PROMPT_FIXTURES) {
       test(`loads Python JSON prompt with NaN/Infinity from ${fileName} (${parser})`, async ({
         comfyPage
       }) => {

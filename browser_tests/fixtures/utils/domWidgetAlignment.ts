@@ -46,7 +46,7 @@ function maxRectDeviation(a: ClientRect, b: ClientRect): number {
   )
 }
 
-function predictClientRect(
+function reprojectUnmovedRect(
   previousClientRect: ClientRect,
   previousTransform: CanvasTransform,
   currentTransform: CanvasTransform
@@ -102,7 +102,7 @@ export async function expectDomWidgetAlignedAfterTransformChange(
     .poll(
       async () => {
         const after = await snapshotDomWidget(page, widgetLocator)
-        const expectedRect = predictClientRect(
+        const expectedRect = reprojectUnmovedRect(
           before.clientRect,
           before.transform,
           after.transform

@@ -67,8 +67,14 @@ test.describe(
               })
             }
           ])
-        expect(agentConsentWrites).toHaveLength(0)
-        await expect(agentPanel.root).toBeVisible()
+        expect(
+          agentConsentWrites,
+          'a dismissal is not a consent decision, so nothing is saved'
+        ).toHaveLength(0)
+        await expect(
+          agentPanel.root,
+          'the panel opened independently of consent and stays open after the dismissal'
+        ).toBeVisible()
       })
 
       await test.step('One outcome per impression, not one per close path', async () => {

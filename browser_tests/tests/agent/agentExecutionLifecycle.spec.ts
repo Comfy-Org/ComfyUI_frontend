@@ -61,7 +61,10 @@ test.describe(
       await expect(page.getByTestId(TestIds.dialogs.errorDialog)).toContainText(
         failureMessage
       )
-      await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveCount(0)
+      await expect(
+        harness.outputImage(SOURCE_NODE_ID),
+        'no output: the same locator and node the completed case proves matches a real output'
+      ).toHaveCount(0)
     })
 
     test('a stalled server-side run stays visibly running with no terminal state', async ({
@@ -76,7 +79,10 @@ test.describe(
       await expect(
         harness.targetNode.getByTestId('node-state-outline-overlay')
       ).toBeVisible()
-      await expect(harness.outputImage(SOURCE_NODE_ID)).toHaveCount(0)
+      await expect(
+        harness.outputImage(SOURCE_NODE_ID),
+        'no terminal output: a run that quietly finished would put one on this node'
+      ).toHaveCount(0)
       await expect(page.getByTestId(TestIds.dialogs.errorDialog)).toHaveCount(0)
     })
   }

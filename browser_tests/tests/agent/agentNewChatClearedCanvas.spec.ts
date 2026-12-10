@@ -80,7 +80,11 @@ test.describe(
         await canvas.press('Delete')
         await expect(nodeTitles).toHaveCount(0)
         await expect
-          .poll(deletedNodeIds, { timeout: 15_000 })
+          .poll(deletedNodeIds, {
+            timeout: 15_000,
+            message:
+              'every deletion reaches the document as a human op while the chat is still bound'
+          })
           .toEqual(canvasNodeIds)
         expect(agentConversation.hostNodeIds()).toEqual([])
       })
@@ -130,7 +134,10 @@ test.describe(
         await expect(
           agentConversation.vueNodes.getNodeLocator(String(MARKER_NODE_ID))
         ).toBeVisible()
-        await expect(nodeTitles).toHaveCount(1)
+        await expect(
+          nodeTitles,
+          'the empty document brings nothing back on catch-up, so the host-added marker is the only node'
+        ).toHaveCount(1)
       })
     })
   }

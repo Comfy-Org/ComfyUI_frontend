@@ -37,7 +37,7 @@ const nodeDef: ComfyNodeDef = {
   output_name: ['LATENT']
 }
 
-const catalog: WidgetCatalog = {
+const catalogWithOnlyValueWidgets: WidgetCatalog = {
   types: { [NODE_TYPE]: { widget_order: ['seed', 'steps'] } }
 }
 
@@ -65,7 +65,7 @@ const seed: WorkflowJSON = {
 }
 
 const rigConfig = {
-  catalog,
+  catalog: catalogWithOnlyValueWidgets,
   messageId: MESSAGE_ID,
   nodeDefs: { [NODE_TYPE]: nodeDef },
   samplerNodeId: NODE_ID,
@@ -94,7 +94,7 @@ test.describe(
           .toBe(FIRST_PROGRESS_TEXT)
       })
 
-      await test.step('leave the live flag present but undefined', async () => {
+      await test.step('leave the live flag present but undefined while the store keeps its registered serialize: false', async () => {
         await rig.clearLiveSerializeFlag(NODE_ID, PREVIEW_WIDGET)
       })
 
@@ -102,7 +102,10 @@ test.describe(
         await rig.streamProgressText(NODE_ID, LATER_PROGRESS_TEXT)
 
         await expect
-          .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET))
+          .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET), {
+            message:
+              'the widget really was written, so the test exercises the command site'
+          })
           .toBe(LATER_PROGRESS_TEXT)
       })
 

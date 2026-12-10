@@ -310,11 +310,10 @@ export class ComfyPage {
   async waitForAppReady() {
     const readyFuseMs = 300_000
     try {
-      await this.page.waitForFunction(
-        () => window.app?.extensionManager,
-        null,
-        { timeout: readyFuseMs }
-      )
+      const graphViewMounted = () => window.app?.extensionManager
+      await this.page.waitForFunction(graphViewMounted, null, {
+        timeout: readyFuseMs
+      })
       const loadingOverlay = this.page.getByTestId(TestIds.app.loadingOverlay)
       await loadingOverlay.waitFor({
         state: 'attached',

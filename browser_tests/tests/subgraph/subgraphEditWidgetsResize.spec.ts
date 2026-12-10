@@ -66,14 +66,21 @@ test.describe(
       await comfyPage.subgraph.exitViaBreadcrumb()
 
       await expect
-        .poll(() =>
-          comfyPage.subgraph.getPromotedWidgetOrder(String(nodeRef.id))
+        .poll(
+          () => comfyPage.subgraph.getPromotedWidgetOrder(String(nodeRef.id)),
+          {
+            message:
+              'steps must be promoted, or the size assertions pass without exercising the bug'
+          }
         )
         .toContain('steps')
 
       const sizeAfter = await nodeRef.getSize()
       expect(sizeAfter.width).toBeCloseTo(size.width, 0)
-      expect(sizeAfter.height).toBeGreaterThanOrEqual(size.height)
+      expect(
+        sizeAfter.height,
+        'a promoted widget may raise the minimum height; only shrinking below the user size is a regression'
+      ).toBeGreaterThanOrEqual(size.height)
     })
   }
 )
