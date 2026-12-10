@@ -95,7 +95,11 @@ already ignored those replacements with Vue nodes. HTML item labels render as te
 Callbacks that call `getFirstEvent()` or `close()` on the parent menu receive
 none. Extensions that find Add Node by its `onMenuAdd` callback no longer find
 it; they match its `content` instead, and the item keeps any `disabled` flag
-they set. Browser tests that drive these menus query menu roles instead of
+they set. Replacing `onMenuAdd` now changes only the Add Node entry of the
+native link-release menu. The canvas Align and group Color items declare their
+submenus, so the menus no longer call `onGroupAlign` or `onMenuNodeColors`;
+both stay for extensions that call them. `LGraphNode.onMenuNodeOutputs` and
+`onNodeOutputAdd` are removed: only the deleted output submenu called them. Browser tests that drive these menus query menu roles instead of
 native classes.
 
 Extensions migrate as follows. Add items through the `getCanvasMenuItems` and
