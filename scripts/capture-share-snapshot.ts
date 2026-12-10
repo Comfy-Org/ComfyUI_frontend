@@ -78,11 +78,9 @@ interface Removal {
   bucket: string
 }
 
-interface ShotClip {
-  x: number
-  y: number
-  width: number
-  height: number
+interface Shot {
+  clip: { x: number; y: number; width: number; height: number }
+  scale: 'css' | 'device'
 }
 
 interface CapturedDocument {
@@ -95,7 +93,7 @@ interface CapturedDocument {
   bodyStyle: string
   view: { offset: [number, number]; scale: number }
   viewport: [number, number]
-  shots: ShotClip[]
+  shots: Shot[]
 }
 
 function refuse(message: string): never {
@@ -272,7 +270,7 @@ function captureDocument(): CapturedDocument {
   const media = 'canvas, textarea, input, select, img, video'
   const live = document.body.querySelectorAll(media)
   const copies = clone.querySelectorAll(media)
-  const shots: ShotClip[] = []
+  const shots: Shot[] = []
 
   const drawnAsImage = (
     element: HTMLImageElement | HTMLVideoElement,
@@ -335,10 +333,28 @@ function captureDocument(): CapturedDocument {
     image.removeAttribute('src')
     image.removeAttribute('srcset')
     if (image !== copy) copy.replaceWith(image)
+    if (getComputedStyle(element).visibility === 'hidden') return
     const rect = element.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
+    const left = Math.max(rect.left, 0)
+    const top = Math.max(rect.top, 0)
+    const right = Math.min(rect.right, window.innerWidth)
+    const bottom = Math.min(rect.bottom, window.innerHeight)
+    if (right <= left || bottom <= top) return
+    const whole = right - left === rect.width && bottom - top === rect.height
+    if (!whole) {
+      image.style.objectFit = 'none'
+      image.style.objectPosition = `${left - rect.left}px ${top - rect.top}px`
+    }
     image.setAttribute('data-share-snapshot-shot', String(shots.length))
-    shots.push({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+    shots.push({
+      clip: {
+        x: left + window.scrollX,
+        y: top + window.scrollY,
+        width: right - left,
+        height: bottom - top
+      },
+      scale: whole ? 'device' : 'css'
+    })
   }
 
   const copyImage = (element: HTMLImageElement, copy: Element) => {
@@ -539,8 +555,13 @@ async function withShots(
   captured: CapturedDocument
 ): Promise<CapturedDocument> {
   let html = captured.html
-  for (const [index, clip] of captured.shots.entries()) {
-    const shot = await page.screenshot({ clip, type: 'jpeg', quality: 85 })
+  for (const [index, { clip, scale }] of captured.shots.entries()) {
+    const shot = await page.screenshot({
+      clip,
+      scale,
+      type: 'jpeg',
+      quality: 85
+    })
     html = html.replace(
       ` data-share-snapshot-shot="${index}"`,
       ` src="data:image/jpeg;base64,${shot.toString('base64')}"`

@@ -163,13 +163,14 @@
         var shareId = params.get('share') || ''
         if (params.get('preview') !== '1') return
         if (!/^[0-9a-f]{12}$/.test(shareId)) return
+        var deadline = new AbortController()
+        setTimeout(function () {
+          deadline.abort()
+        }, 10000)
         var admission = fetch('/api/signed_out/shares/' + shareId, {
           credentials: 'omit',
           priority: 'high',
-          signal:
-            typeof AbortSignal.timeout === 'function'
-              ? AbortSignal.timeout(10000)
-              : undefined
+          signal: deadline.signal
         })
         var served = {
           status: 'loading',
