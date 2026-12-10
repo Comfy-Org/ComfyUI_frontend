@@ -29,6 +29,8 @@ import {
 } from './catalogIds'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
+import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
+
 import type { CatalogParams } from './catalogI18n'
 
 // Runtime errors can share generic exception labels, so targeted cataloging
@@ -471,6 +473,13 @@ export function resolveRuntimeCatalogMatch(
   for (const rule of RUNTIME_MATCH_RULES) {
     if (rule.matches(info, message)) return rule.resolve(info, message)
   }
+
+  const localCatalogId = resolveLocalRuntimeCatalogId(
+    info.exceptionType,
+    message
+  )
+  if (localCatalogId)
+    return catalogMatchWithMessageFallback(localCatalogId, message)
 
   return undefined
 }

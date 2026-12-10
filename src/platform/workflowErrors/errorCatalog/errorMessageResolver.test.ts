@@ -1749,10 +1749,7 @@ describe('errorMessageResolver', () => {
       resolveRunErrorMessage({
         kind: 'execution',
         nodeDisplayName: 'KSampler',
-        error: executionError(
-          'RuntimeError',
-          'mat1 and mat2 shapes cannot be multiplied'
-        )
+        error: executionError('RuntimeError', 'Seed must be odd')
       })
     ).toEqual({
       catalogId: 'execution_failed',
@@ -1762,6 +1759,22 @@ describe('errorMessageResolver', () => {
       toastTitle: 'KSampler failed',
       toastMessage:
         'This node threw an error during execution. Check its inputs or try a different configuration.'
+    })
+  })
+
+  it('resolves a local ComfyUI error to its catalog copy and keeps the raw text', () => {
+    const message =
+      'mat1 and mat2 shapes cannot be multiplied (512x2560 and 7680x3072)'
+    expect(
+      resolveRunErrorMessage({
+        kind: 'execution',
+        nodeDisplayName: 'KSampler',
+        error: executionError('RuntimeError', message)
+      })
+    ).toMatchObject({
+      catalogId: 'tensor_shape_mismatch',
+      displayTitle: "Models don't match",
+      displayDetails: message
     })
   })
 
