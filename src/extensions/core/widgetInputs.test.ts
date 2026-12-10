@@ -96,7 +96,8 @@ describe('PrimitiveNode', () => {
     primitive: InstanceType<typeof PrimitiveNode>,
     target: LGraphNode,
     values: ISerialisedNode['widgets_values'],
-    named?: ISerialisedNode['widgets_values_named']
+    named?: ISerialisedNode['widgets_values_named'],
+    options?: Parameters<LGraphNode['configure']>[1]
   ) {
     vi.mocked(app).configuringGraph = true
     primitive.connect(0, target, 0)
@@ -105,7 +106,8 @@ describe('PrimitiveNode', () => {
         widgets_values: values,
         widgets_values_named: named,
         outputs: [{ type: 'INT' }]
-      })
+      }),
+      options
     )
     vi.mocked(app).configuringGraph = false
     primitive.onAfterGraphConfigured()
@@ -178,17 +180,46 @@ describe('PrimitiveNode', () => {
     expect(primitive.widgets?.[0].value).toBe(value)
   })
 
-  it('restores named main and control values when enabled', () => {
-    LiteGraph.namedValuesRestore = true
+  it.for([
+    { global: true, options: undefined },
+    { global: false, options: { restoreNamed: true } }
+  ])(
+    'restores named main and control values with $global and $options',
+    ({ global, options }) => {
+      LiteGraph.namedValuesRestore = global
+      const { primitive, target } = intFixture()
+
+      restoreIntPrimitive(
+        primitive,
+        target,
+        [222, 'randomize'],
+        {
+          value: 333,
+          control_after_generate: 'fixed'
+        },
+        options
+      )
+
+      expect(primitive.widgets?.[0].value).toBe(333)
+      expect(primitive.widgets?.[1].value).toBe('fixed')
+    }
+  )
+
+  it('restores mounted primitive values by name on opt-in', () => {
     const { primitive, target } = intFixture()
+    primitive.connect(0, target, 0)
 
-    restoreIntPrimitive(primitive, target, [222, 'randomize'], {
-      value: 333,
-      control_after_generate: 'fixed'
-    })
+    primitive.configure(
+      {
+        ...primitive.serialize(),
+        widgets_values: [222, 'randomize'],
+        widgets_values_named: { value: 333, control_after_generate: 'fixed' }
+      },
+      { restoreNamed: true }
+    )
 
-    expect(primitive.widgets?.[0].value).toBe(333)
-    expect(primitive.widgets?.[1].value).toBe('fixed')
+    expect(primitive.widgets?.map(({ value }) => value)).toEqual([333, 'fixed'])
+    expect(LiteGraph.namedValuesRestore).toBe(false)
   })
 
   it('does not apply a serialized value left over from an unresolved output type', () => {

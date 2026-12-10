@@ -548,10 +548,11 @@ describe('SubgraphNode Synchronization', () => {
     { global: false, options: undefined, expected: 17 },
     { global: false, options: { restoreNamed: true }, expected: 83 },
     { global: true, options: undefined, expected: 83 },
-    { global: true, options: { restoreNamed: false }, expected: 83 }
+    { global: true, options: { restoreNamed: false }, expected: 83 },
+    { global: false, options: undefined, fallbackNames: ['seed'], expected: 83 }
   ])(
-    'restores promoted values with global=$global and options=$options',
-    ({ global, options, expected }) => {
+    'restores promoted values with global=$global, options=$options and fallback=$fallbackNames',
+    ({ global, options, fallbackNames, expected }) => {
       const original = LiteGraph.namedValuesRestore
       onTestFinished(() => {
         LiteGraph.namedValuesRestore = original
@@ -566,7 +567,20 @@ describe('SubgraphNode Synchronization', () => {
       interior.addWidget('number', 'value', 0, () => {})
       subgraph.add(interior)
       subgraph.inputNode.slots[0].connect(input, interior)
-      const host = createTestSubgraphNode(subgraph)
+      class Host extends SubgraphNode {
+        static override nodeData = {
+          name: 'Host',
+          fallbackWidgetsValuesNames: fallbackNames
+        }
+      }
+      const host = new Host(
+        subgraph.rootGraph,
+        subgraph,
+        fromPartial<ExportedSubgraphInstance>({
+          id: 2,
+          type: subgraph.id
+        })
+      )
 
       host.configure(
         {
