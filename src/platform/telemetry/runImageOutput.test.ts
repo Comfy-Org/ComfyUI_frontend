@@ -263,6 +263,27 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it('does not assign a cancellation time to either of two clears before acknowledgement', async () => {
+    const { emit, tracker, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    const { lookup, confirmClear } = pendingClearStatus()
+
+    vi.advanceTimersByTime(25)
+    tracker.reconcileQueueClear(lookup)
+    vi.advanceTimersByTime(50)
+    tracker.reconcileQueueClear(lookup)
+    attempt.accept('cleared')
+    confirmClear('cancelled')
+    await vi.advanceTimersByTimeAsync(120_000)
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        outcome: 'queue_status_unknown',
+        duration_ms: 120_000
+      })
+    )
+  })
+
   it('stops watching previews at the deadline while an ambiguous clear is checked', async () => {
     const output = { ...image }
     const emit = vi.fn()

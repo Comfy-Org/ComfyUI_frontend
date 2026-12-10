@@ -12,7 +12,10 @@ const MAX_EARLY_PROMPTS = 32
 type ExecutionFailure = 'execution_failed' | 'cancelled'
 type QueueClearStatus = 'cancelled' | 'ambiguous_missing' | undefined
 type ReadClearStatus = (promptId: string) => Promise<QueueClearStatus>
-type CheckClearedPrompt = (promptId: string) => void
+type QueueClear = {
+  at: number | null
+  readStatus: ReadClearStatus
+}
 type ObservationEvent =
   | { outcome: 'image_visible'; nodeId: string }
   | { outcome: 'cache_recorded'; nodes: ReadonlySet<string> }
@@ -22,7 +25,7 @@ type AcceptedAttempt = {
   hasOutput: (nodeId: string) => boolean
   settle: (observation: Observation) => void
   skip: (nodes: ReadonlySet<string> | undefined) => void
-  checkClear: (at: number, readStatus: ReadClearStatus) => Promise<void>
+  checkClear: (clear: QueueClear) => Promise<void>
 }
 type PendingSubmission = {
   kind: 'submitting'
@@ -110,18 +113,15 @@ export function createRunImageOutputTracker() {
   const evictedSkipPrompts = new Set<string>()
   let latestUnidentifiedSkipLossAt = -Infinity
   const pendingAcknowledgements = new Set<
-    (at: number, check: CheckClearedPrompt) => void
+    (at: number, readStatus: ReadClearStatus) => void
   >()
 
   function reconcileQueueClear(readStatus: ReadClearStatus): void {
     const at = performance.now()
-    const check = (promptId: string) => {
-      void accepted.get(promptId)?.checkClear(at, readStatus)
-    }
-
     for (const rememberClear of pendingAcknowledgements)
-      rememberClear(at, check)
-    for (const promptId of accepted.keys()) check(promptId)
+      rememberClear(at, readStatus)
+    for (const attempt of accepted.values())
+      void attempt.checkClear({ at, readStatus })
   }
 
   function admitEarlyObservation(promptId: string, observation: Observation) {
@@ -246,7 +246,7 @@ export function createRunImageOutputTracker() {
     let missingAfterClear = false
     let clearChecksInFlight = 0
     let deadlineReached = false
-    let checkAfterClear: CheckClearedPrompt | undefined
+    let clearBeforeAcknowledgement: QueueClear | undefined
     let timer: number | undefined
 
     function emitStart() {
@@ -275,8 +275,12 @@ export function createRunImageOutputTracker() {
       latestUnidentifiedSkipLossAt = -Infinity
     }
 
-    function rememberClear(at: number, check: CheckClearedPrompt) {
-      if (at < deadlineAt) checkAfterClear = check
+    function rememberClear(at: number, readStatus: ReadClearStatus) {
+      if (at >= deadlineAt) return
+      clearBeforeAcknowledgement = {
+        at: clearBeforeAcknowledgement ? null : at,
+        readStatus
+      }
     }
 
     function expireSubmission() {
@@ -365,14 +369,21 @@ export function createRunImageOutputTracker() {
       )
     }
 
-    function applyClearStatus(status: QueueClearStatus, at: number) {
+    function applyClearStatus(status: QueueClearStatus, at: number | null) {
       if (state.kind !== 'accepted' || executionCompleted) return
-      if (status === 'cancelled') resolve('cancelled', at)
+      if (status === 'cancelled') {
+        if (at === null) resolve('queue_status_unknown', deadlineAt)
+        else resolve('cancelled', at)
+      }
       if (status === 'ambiguous_missing') missingAfterClear = true
     }
 
-    async function checkClear(at: number, readStatus: ReadClearStatus) {
-      if (state.kind !== 'accepted' || executionCompleted || at >= deadlineAt)
+    async function checkClear({ at, readStatus }: QueueClear) {
+      if (
+        state.kind !== 'accepted' ||
+        executionCompleted ||
+        (at !== null && at >= deadlineAt)
+      )
         return
       clearChecksInFlight++
       try {
@@ -387,8 +398,7 @@ export function createRunImageOutputTracker() {
     function registerAcceptance(
       promptId: string,
       saveImageNodeIds: readonly string[],
-      observed: Observation[],
-      checkAfterClear: CheckClearedPrompt | undefined
+      observed: Observation[]
     ) {
       state = { kind: 'accepted', promptId, saveImageNodeIds }
       accepted.set(promptId, {
@@ -404,7 +414,8 @@ export function createRunImageOutputTracker() {
       if (!isCloudRun) emitStart()
       for (const observation of observed) settleObservation(observation)
       if (!accepted.has(promptId)) return
-      checkAfterClear?.(promptId)
+      if (clearBeforeAcknowledgement)
+        void checkClear(clearBeforeAcknowledgement)
       const expire = () => {
         deadlineReached = true
         notifyTrackingChanged(promptId)
@@ -465,12 +476,7 @@ export function createRunImageOutputTracker() {
         evictedSkipPrompts.delete(promptId)
         window.clearTimeout(timer)
         if (!saveImageNodeIds.length) return closeAttempt(promptId)
-        registerAcceptance(
-          promptId,
-          saveImageNodeIds,
-          observed,
-          checkAfterClear
-        )
+        registerAcceptance(promptId, saveImageNodeIds, observed)
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')
