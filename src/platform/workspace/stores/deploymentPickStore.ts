@@ -197,6 +197,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const listingRefused = shallowRef(false)
   const needsPickAfterSwitch = shallowRef(false)
   const pickNotPermitted = shallowRef(false)
+  const awaitingProjectListing = shallowRef(false)
   const isDefaultProject = computed(
     () =>
       projectsStore.available &&
@@ -214,6 +215,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       (projectsStore.selectedProject?.shared_cloud_allowed ?? true)
   )
   const noPickReason = computed<NoPickReason | null>(() => {
+    if (projectsStore.available && awaitingProjectListing.value) {
+      return 'needsPick'
+    }
     if (!isNonDefaultProject.value || !isVisible.value) return null
     return resolveNoPickReason({
       sharedCloudAllowed: sharedCloudAllowed.value,
@@ -378,7 +382,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     lastApplied = request
     dispatch(event)
     listingRefused.value = event.type === 'loadRefused'
-    if (event.type === 'loaded') noteListing(event.gonePickedDeploymentId)
+    if (event.type === 'loaded') {
+      awaitingProjectListing.value = false
+      noteListing(event.gonePickedDeploymentId)
+    }
     if (event.type === 'loadRefused' && bootDeployment.value === undefined) {
       bootDeployment.value = null
     }
@@ -509,6 +516,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       sawPickGone.value = false
       needsPickAfterSwitch.value = false
       pickNotPermitted.value = false
+      awaitingProjectListing.value = false
       listingRefused.value = false
       lastApplied = latestRequest
       firstLoad = null
@@ -543,12 +551,16 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   }
 
   async function reloadForProjectSwitch(): Promise<void> {
+    if (!projectsStore.available) return
+    dispatch({ type: 'workspaceChanged' })
     heldStatuses.value = new Map()
     clearHoldTimers(heldStatuses.value)
     forgettingGonePick?.abort()
     sawPickGone.value = false
     needsPickAfterSwitch.value = false
     pickNotPermitted.value = false
+    awaitingProjectListing.value = true
+    lastApplied = latestRequest
     await load()
   }
 
@@ -809,6 +821,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     isNonDefaultProject,
     sharedCloudAllowed,
     noPickReason,
+    awaitingProjectListing,
     bootDeployment,
     changeSinceBoot,
     unsupportedPackFor,

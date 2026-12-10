@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { Project } from '@comfyorg/ingest-types'
@@ -11,6 +11,7 @@ import type {
 } from '@/platform/workspace/api/workspaceApi'
 
 import enMessages from '@/locales/en/main.json'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -20,6 +21,7 @@ import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import ProjectDeploymentPickDialogContent from '@/platform/workspace/components/dialogs/ProjectDeploymentPickDialogContent.vue'
 import ProjectDeploymentUnavailableDialogContent from '@/platform/workspace/components/dialogs/ProjectDeploymentUnavailableDialogContent.vue'
 import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDeploymentPickAtBoot'
+import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   reconcileProjectDeploymentOnSwitch,
@@ -34,6 +36,12 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/workspace/showProjectDeploymentDialogs'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true,
+  isDesktop: false,
+  isNightly: false
+}))
 
 const i18n = createI18n({
   legacy: false,
@@ -103,6 +111,9 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
   beforeEach(() => {
     sessionStorage.clear()
     setSelectedProjectId(undefined)
+    vi.mocked(useCurrentUser).mockReturnValue({
+      isApiKeyLogin: computed(() => false)
+    } as ReturnType<typeof useCurrentUser>)
     Object.defineProperty(window, 'location', {
       value: { reload: vi.fn(), origin: 'http://localhost' },
       writable: true,
@@ -297,6 +308,52 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
     expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
     expect(useDeploymentPickStore().noPickReason).toBeNull()
+  })
+
+  it('drops the previous project listing and keeps Run blocked when the new project listing returns 503, then recovers on a later load', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+    await store.load()
+    expect(store.pickedDeploymentId).toBe(DEP_A.deployment_id)
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
+      new WorkspaceApiError('Service unavailable', 503)
+    )
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, previousPick)
+
+    expect(store.isVisible).toBe(false)
+    expect(store.deployments).toEqual([])
+    expect(store.pickedDeploymentId).toBeNull()
+    expect(store.pickedDeployment).toBeNull()
+    expect(store.noPickReason).toBe('needsPick')
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B],
+      picked_deployment_id: DEP_B.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+
+    await store.load()
+
+    expect(store.isVisible).toBe(true)
+    expect(store.deployments).toEqual([DEP_B])
+    expect(store.pickedDeploymentId).toBe(DEP_B.deployment_id)
+    expect(store.noPickReason).toBeNull()
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBeNull()
   })
 
   it('refreshes the listing when picking a deployment returns 422 deployment_not_permitted', async () => {

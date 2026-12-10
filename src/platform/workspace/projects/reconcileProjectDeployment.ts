@@ -55,7 +55,13 @@ export async function reconcileProjectDeploymentOnSwitch(
   const workspaceStore = useTeamWorkspaceStore()
   const deploymentPickStore = useDeploymentPickStore()
 
-  if (!projectsStore.available || !deploymentPickStore.isVisible) return
+  if (
+    !projectsStore.available ||
+    (!deploymentPickStore.isVisible &&
+      !deploymentPickStore.awaitingProjectListing)
+  ) {
+    return
+  }
 
   await deploymentPickStore.reloadForProjectSwitch()
 
