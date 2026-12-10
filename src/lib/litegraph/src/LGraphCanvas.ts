@@ -7948,7 +7948,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (slot.output && slot.output.type == LiteGraph.EVENT)
         options.title = 'Event'
     } else {
-      menu_info = this.getCanvasMenuOptions()
       if (!this.graph) throw new NullGraphError()
 
       const { reroute, linkSegment, link, stack, group } =
@@ -7969,6 +7968,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         })
         return
       }
+      if (link) {
+        this.showLinkMenu(linkSegment ?? link, event, link)
+        return
+      }
+      menu_info = this.getCanvasMenuOptions()
       if (reroute) {
         menu_info.unshift(
           {
@@ -7981,10 +7985,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           },
           null
         )
-      }
-      if (link) {
-        this.showLinkMenu(linkSegment ?? link, event, link)
-        return
       }
       if (group) {
         menu_info.push(null, {
