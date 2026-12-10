@@ -392,7 +392,7 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
 
     expect(can('project.workflow', 'write_own')).toBe(false)
     expect(canIn('proj-writable', 'project.workflow', 'write_own')).toBe(true)
-    expect(canIn('proj-unknown', 'project.workflow', 'write_own')).toBe(true)
+    expect(canIn('proj-unknown', 'project.workflow', 'write_own')).toBe(false)
     expect(
       canWriteWorkflow({ instanceId: 'wf-from-writable', isPersisted: true })
     ).toBe(true)
@@ -485,6 +485,39 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         isTemporary: false
       })
     ).toBe(true)
+  })
+
+  it('returns false when projects are available but the project or its permissions are missing', async () => {
+    const response: ListProjectsResponse = {
+      ...listProjectsByRole.owner,
+      projects: []
+    }
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+    const store = useProjectsStore()
+    await store.load()
+    const {
+      can,
+      canIn,
+      canWriteWorkflow,
+      canDuplicateWorkflow,
+      canCancelQueue
+    } = useProjectPermissions()
+
+    expect(store.available).toBe(true)
+    expect(can('project.queue', 'write_own')).toBe(false)
+    expect(can('project.workflow', 'write_own')).toBe(false)
+    expect(canIn('proj-missing', 'project.workflow', 'write_own')).toBe(false)
+    expect(
+      canWriteWorkflow({ instanceId: 'wf-persisted', isPersisted: true })
+    ).toBe(false)
+    expect(
+      canDuplicateWorkflow({
+        instanceId: 'wf-any',
+        isModified: false,
+        isTemporary: false
+      })
+    ).toBe(false)
+    expect(canCancelQueue()).toBe(false)
   })
 
   it('returns true for canDuplicateWorkflow when projects are unavailable', async () => {

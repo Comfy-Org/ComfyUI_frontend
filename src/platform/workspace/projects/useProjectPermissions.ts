@@ -46,7 +46,7 @@ export function satisfiesProjectPermission(
   return granted.scope !== 'own'
 }
 
-/** Reactive permission checks for the selected project or a workflow's recorded project; defaults to true when no project permissions are loaded. */
+/** Reactive permission checks for the selected project or a workflow's recorded project; returns true when Projects is unavailable and fails closed when permissions are missing. */
 export function useProjectPermissions() {
   const projectsStore = useProjectsStore()
 
@@ -60,7 +60,8 @@ export function useProjectPermissions() {
     resource: ProjectPermissionResource,
     required: ProjectPermissionLevel
   ): boolean {
-    if (!permissions.value) return true
+    if (!projectsStore.available) return true
+    if (!permissions.value) return false
     return satisfiesProjectPermission(permissions.value[resource], required)
   }
 
@@ -72,7 +73,7 @@ export function useProjectPermissions() {
     if (!projectsStore.available) return true
     if (projectId === undefined) return can(resource, required)
     const project = projectsStore.projects.find(({ id }) => id === projectId)
-    if (!project) return true
+    if (!project?.permissions) return false
     return satisfiesProjectPermission(project.permissions[resource], required)
   }
 
@@ -89,7 +90,7 @@ export function useProjectPermissions() {
       )
       return defaultProject
         ? canIn(defaultProject.id, 'project.workflow', 'write_own')
-        : true
+        : false
     }
     return can('project.workflow', 'write_own')
   }
