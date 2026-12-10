@@ -29,17 +29,6 @@
           :draggable="false"
           @error="markFailed(item)"
         />
-        <video
-          v-else-if="thumbnail.kind === 'video'"
-          :src="thumbnail.src"
-          preload="metadata"
-          muted
-          playsinline
-          tabindex="-1"
-          data-testid="asset-details-thumb-video"
-          class="pointer-events-none size-full object-cover"
-          @error="markFailed(item)"
-        />
         <AssetFileTile
           v-else
           :name="item.name"
@@ -93,10 +82,7 @@ import { useI18n } from 'vue-i18n'
 
 import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
-import {
-  getAssetInlineMediaUrl,
-  resolveMediaSrc
-} from '@/platform/assets/utils/assetUrlUtil'
+import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 
 const {
   assets,
@@ -121,8 +107,6 @@ const retryLabel = computed(() =>
       : 'assetDetails.loadMoreLookFurther'
   )
 )
-
-const VIDEO_POSTER_TIME = '#t=0.1'
 
 const strip = useTemplateRef('strip')
 const currentId = computed(() => assets[index]?.id)
@@ -165,16 +149,13 @@ function markFailed(asset: AssetItem) {
   failedIds.value.add(asset.id)
 }
 
-type Thumbnail = { kind: 'image' | 'video'; src: string } | { kind: 'tile' }
+type Thumbnail = { kind: 'image'; src: string } | { kind: 'tile' }
 
 function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
-  const mediaType = getMediaTypeFromFilename(asset.name)
+  if (getMediaTypeFromFilename(asset.name) !== 'image') return { kind: 'tile' }
   const src = resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
-  if (mediaType === 'image' && src) return { kind: 'image', src }
-  if (mediaType !== 'video') return { kind: 'tile' }
-  const videoSrc = src || getAssetInlineMediaUrl(asset)
-  return { kind: 'video', src: `${videoSrc}${VIDEO_POSTER_TIME}` }
+  return src ? { kind: 'image', src } : { kind: 'tile' }
 }
 
 const thumbnails = computed(() =>

@@ -286,19 +286,8 @@ describe('AssetDetailsModal', () => {
     ).getByRole('button', { name })
   }
 
-  it('shows a frame of each video in the filmstrip', async () => {
-    await renderModal(image)
-
-    const frame = within(filmstripThumb('clip.mp4')).getByTestId(
-      'asset-details-thumb-video'
-    )
-
-    expect(frame).toHaveAttribute('src', '/thumb/clip.mp4#t=0.1')
-    expect(frame).toHaveAttribute('preload', 'metadata')
-    expect(frame).toHaveProperty('muted', true)
-  })
-
   it.for([
+    { name: 'clip.mp4', kind: 'video' },
     { name: 'voice.flac', kind: 'audio' },
     { name: 'notes.txt', kind: 'doc' }
   ])('draws $name as a $kind tile in the filmstrip', async ({ name, kind }) => {
