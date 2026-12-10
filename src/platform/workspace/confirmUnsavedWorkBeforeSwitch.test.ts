@@ -90,6 +90,26 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     )
   })
 
+  it('uses the project-switch copy without a hint when switching projects', async () => {
+    useSettingStore().$patch({
+      settingValues: { 'Comfy.Workflow.Persist': true }
+    })
+
+    await confirmUnsavedWorkBeforeSwitch('Studio', { project: true })
+
+    expect(showUnsavedWorkDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Save your workflows before switching?',
+        message: "These workflows have changes that aren't saved yet.",
+        secondaryMessage: 'Open tabs stay with each project.',
+        itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
+        hint: undefined,
+        denyLabel: 'Switch without saving',
+        confirmLabel: 'Save and switch'
+      })
+    )
+  })
+
   it.for([
     { choice: 'Cancel', answer: null, goesOn: false, saved: [] },
     {

@@ -12,6 +12,7 @@ const DEFAULT_PROJECT: Project = {
   name: 'Default',
   is_default: true,
   writable: true,
+  can_cancel_runs: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
   permissions: {

@@ -7,6 +7,10 @@ import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import {
+  clearUnrecoveredDraftPaths,
+  markUnrecoveredDraftPaths
+} from '@/platform/workspace/projects/projectSwitchState'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
 import {
@@ -6300,6 +6304,26 @@ describe('useWorkflowService', () => {
         'Modified saved workflow lost its edits before saving',
         expect.anything()
       )
+    })
+
+    it('does not overwrite an unrecovered draft when switching away to another blank', async () => {
+      enableDrafts()
+      const draftStore = useWorkflowDraftStoreV2()
+      vi.mocked(draftStore.getScope).mockReturnValue('personal~proj-studio')
+      const holding = await workflowStore
+        .createTemporary('Unsaved Workflow.json')
+        .load()
+      workflowStore.activeWorkflow = holding
+      markUnrecoveredDraftPaths('personal~proj-studio', [holding.path])
+      onTestFinished(() => clearUnrecoveredDraftPaths('personal~proj-studio'))
+      vi.mocked(draftStore.saveDraft).mockClear()
+      vi.mocked(draftStore.removeDraft).mockClear()
+
+      const otherBlank = workflowStore.createTemporary('Other Blank.json')
+      expect(await service.openWorkflow(otherBlank)).toBe(true)
+
+      expect(draftStore.saveDraft).not.toHaveBeenCalled()
+      expect(draftStore.removeDraft).not.toHaveBeenCalled()
     })
   })
 })

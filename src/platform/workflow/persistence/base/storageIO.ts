@@ -539,13 +539,21 @@ function isValidActivePathPointer(value: unknown): value is ActivePathPointer {
   return hasWorkspaceId(obj) && typeof obj.path === 'string'
 }
 
+function isValidDraftKeys(value: unknown): value is Record<string, string> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false
+  }
+  return Object.values(value).every((entry) => typeof entry === 'string')
+}
+
 function isValidOpenPathsPointer(value: unknown): value is OpenPathsPointer {
   if (typeof value !== 'object' || value === null) return false
   const obj = value as Record<string, unknown>
   return (
     hasWorkspaceId(obj) &&
     Array.isArray(obj.paths) &&
-    typeof obj.activeIndex === 'number'
+    typeof obj.activeIndex === 'number' &&
+    (obj.draftKeys === undefined || isValidDraftKeys(obj.draftKeys))
   )
 }
 

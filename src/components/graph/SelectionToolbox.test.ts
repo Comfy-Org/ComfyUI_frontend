@@ -38,7 +38,8 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => {
     registerExtensionNow: vi.fn(),
     invokeExtensions: vi.fn(() => []),
     invokeExtensionsAsync: vi.fn(async () => []),
-    invokeStartupHook: vi.fn(async () => [])
+    invokeStartupHook: vi.fn(async () => []),
+    invokeNodeCreated: vi.fn()
   }
   return { useExtensionService: () => service }
 })
