@@ -504,14 +504,41 @@ describe('outputPreview', () => {
     expect(urlsThrough(second)).toEqual(['/view?filename=second.png'])
   })
 
-  it('prefers a node’s executed result over its derived preview', () => {
-    const { source, filter, consumer } = filterChain('ImageInvert')
+  it('keeps deriving a crop after it has run, so region edits still show', () => {
+    const { graph, source, filter, consumer } = filterChain('ImageCropV2')
     stubExecutedImages(
       new Map([
         [source, ['/view?filename=cat.png']],
-        [filter, ['/view?filename=inverted.png']]
+        [filter, ['/view?filename=cropped.png']]
       ])
     )
+    const regionId = widgetId(graph.id, filter.id, 'crop_region')
+    const store = useWidgetValueStore()
+    store.registerWidget(regionId, {
+      type: 'imagecrop',
+      value: { x: 0, y: 0, width: 120, height: 80 },
+      options: {}
+    })
+    const preview = () => {
+      const output = sourceOf(imageInput(consumer))
+      return output && outputPreview(output)
+    }
+
+    expect(preview()).toMatchObject({ params: { width: 120, height: 80 } })
+
+    store.setValue(regionId, { x: 0, y: 0, width: 200, height: 150 })
+
+    expect(preview()).toEqual({
+      kind: 'filter',
+      filter: 'crop',
+      params: { x: 0, y: 0, width: 200, height: 150 },
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+    })
+  })
+
+  it('shows a filter’s executed result while its input has no preview', () => {
+    const { filter, consumer } = filterChain('ImageInvert')
+    stubExecutedImages(new Map([[filter, ['/view?filename=inverted.png']]]))
 
     expect(consumerImageUrls(consumer)).toEqual(['/view?filename=inverted.png'])
   })
