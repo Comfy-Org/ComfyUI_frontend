@@ -15,12 +15,17 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
+let runButtonReady: Promise<void> | null = null
+
 vi.mock(
   import('@/components/actionbar/ComfyRunButton/ComfyRunButton.vue'),
   async () => {
     const { defineComponent } = await import('vue')
     return {
       default: defineComponent({
+        async setup() {
+          if (runButtonReady) await runButtonReady
+        },
         template: '<button type="button">Run</button><span />'
       })
     }
@@ -255,5 +260,57 @@ describe('ComfyActionbar project permissions', () => {
     const panel = rendered.getByTestId('actionbar-panel')
     expect(panel.style.left).toBe('240px')
     expect(panel.style.top).toBe('180px')
+  })
+
+  it('applies saved floating position when queue permission flips true -> false before Suspense resolves, and re-applies on false -> true', async () => {
+    let resolveRunButton!: () => void
+    runButtonReady = new Promise<void>((resolve) => {
+      resolveRunButton = resolve
+    })
+    let panelWidth = 200
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
+      () => panelWidth
+    )
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40)
+    localStorage.setItem('Comfy.MenuPosition.Docked', 'false')
+    localStorage.setItem(
+      'Comfy.MenuPosition.Floating',
+      JSON.stringify({ x: window.innerWidth - 200, y: 180 })
+    )
+    onTestFinished(() => {
+      runButtonReady = null
+      setSelectedProjectId(undefined)
+      localStorage.clear()
+      vi.restoreAllMocks()
+    })
+
+    const { dockedProgressContainer, rendered } = renderActionbar(false)
+    onTestFinished(() => dockedProgressContainer.remove())
+    await nextTick()
+
+    const panel = rendered.getByTestId('actionbar-panel')
+    expect(panel.style.left).toBe('0px')
+
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.viewer
+    )
+    const store = useProjectsStore()
+    await store.load()
+    store.select('proj-studio')
+    await vi.waitFor(() => {
+      expect(rendered.queryByText('Run')).toBeNull()
+      expect(panel.style.left).toBe(`${window.innerWidth - 200}px`)
+      expect(panel.style.top).toBe('180px')
+    })
+
+    panelWidth = 360
+    runButtonReady = null
+    resolveRunButton()
+    store.select('proj-default')
+    await rendered.findByText('Run')
+    await vi.waitFor(() => {
+      expect(panel.style.left).toBe(`${window.innerWidth - 360}px`)
+      expect(panel.style.top).toBe('180px')
+    })
   })
 })

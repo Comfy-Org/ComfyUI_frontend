@@ -42,7 +42,7 @@
           :can-set-budgets="canSetBudgets"
         />
         <div
-          v-if="can('project.queue', 'write_own')"
+          v-if="canQueue"
           v-coachmark="FIRST_RUN_COACH_IDS.runButton"
           class="inline-flex"
         >
@@ -78,7 +78,7 @@ import {
   watchDebounced
 } from '@vueuse/core'
 import { clamp } from 'es-toolkit/compat'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import PartnerNodesRunCaption from '@/platform/auth/partnerNode/PartnerNodesRunCaption.vue'
@@ -119,6 +119,7 @@ const settingStore = useSettingStore()
 const onTeamPlan = useTeamOrEnterprisePlan()
 const { canSetBudgets } = useBillingCapabilities()
 const { can } = useProjectPermissions()
+const canQueue = computed(() => can('project.queue', 'write_own'))
 useDeploymentStartStore().onBudgetRefused(showServedBudgetRefusal)
 const { t } = useI18n()
 
@@ -191,11 +192,15 @@ async function comfyRunButtonResolved() {
   setInitialPosition()
 }
 
-onMounted(() => {
-  if (!can('project.queue', 'write_own')) {
-    void nextTick(setInitialPosition)
-  }
-})
+watch(
+  canQueue,
+  (allowed, previous) => {
+    if (!allowed || previous !== undefined) {
+      void nextTick(setInitialPosition)
+    }
+  },
+  { immediate: true }
+)
 
 watch(visible, async (newVisible) => {
   if (newVisible) {

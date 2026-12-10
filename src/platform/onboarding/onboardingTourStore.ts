@@ -10,12 +10,14 @@ import type {
   OnboardingTourStepStage
 } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 import { targetMounted, waitForTarget } from './coachmarkRegistry'
 import {
   ENTRY_PATHS,
   TOUR_SEEN_SETTING,
+  isRunCoachStep,
   registerTourHolds,
   resolveSteps,
   tourDefinition,
@@ -63,6 +65,10 @@ async function resolveDefinition(
 export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const settingStore = useSettingStore()
   const telemetry = useTelemetry()
+  const { can } = useProjectPermissions()
+
+  const isStepApplicable = (candidate: CoachStep): boolean =>
+    !isRunCoachStep(candidate) || can('project.queue', 'write_own')
 
   const state = shallowRef<TourState>(IDLE)
   const lastEnding = shallowRef<TourEnding | null>(null)
@@ -175,6 +181,14 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     const current = state.value
     if (!isRunning(current)) return
     const nextStep = current.steps[idx]
+    if (!isStepApplicable(nextStep)) {
+      if (idx < current.steps.length - 1) {
+        void showStep(idx + 1)
+      } else {
+        finish('completed')
+      }
+      return
+    }
 
     stepController?.abort()
     const controller = new AbortController()
@@ -246,7 +260,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   })
 
   watch(lostTarget, (lost) => {
-    if (lost) abandonStep(lost)
+    if (!lost) return
+    if (!isStepApplicable(lost)) {
+      next()
+      return
+    }
+    abandonStep(lost)
   })
 
   function openSidebarTab(tabId: string) {
@@ -376,7 +395,10 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     if (!dispatch({ type: 'requested', tour: entryPath, run })) return false
     lastEnding.value = null
     const built = await resolveDefinition(definition)
-    const resolved = resolveSteps(built.steps, targetMounted)
+    const resolved = resolveSteps(
+      built.steps.filter(isStepApplicable),
+      targetMounted
+    )
     if (!resolved.length) {
       dispatch({ type: 'resolvedEmpty', run })
       reportNotStarted(entryPath, built.reason ?? 'no_steps')

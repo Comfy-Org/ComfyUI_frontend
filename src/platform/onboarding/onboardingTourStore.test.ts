@@ -14,6 +14,10 @@ import type {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 
@@ -22,7 +26,12 @@ import {
   registerCoachmark,
   unregisterCoachmark
 } from './coachmarkRegistry'
-import { TOUR_SEEN_SETTING, tourDefinition } from './onboardingTours'
+import {
+  FIRST_RUN_COACH_IDS,
+  TOUR_SEEN_SETTING,
+  registerTour,
+  tourDefinition
+} from './onboardingTours'
 import type { CoachId, CoachStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
 
@@ -1008,6 +1017,137 @@ describe('onboardingTourStore', () => {
       expect(
         trackOnboardingTour.mock.calls.filter(([stage]) => stage === 'skipped')
       ).toHaveLength(0)
+    })
+  })
+
+  describe('project queue permissions', () => {
+    it('skips the appMode run step for a viewer so the tour completes without an error toast and is marked seen', async () => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        registerAppModeTargets(['inputs-list', 'outputs', 'assets-panel'])
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+
+        const visited: string[] = []
+        while (store.step) {
+          visited.push(store.step.name)
+          store.next()
+          await nextTick()
+        }
+
+        expect(visited).toEqual(['landing', 'inputs', 'outputs', 'assets'])
+        expect(useToast().toasts).toHaveLength(0)
+        expect(store.lastEnding).toEqual({
+          tour: 'appMode',
+          outcome: 'completed'
+        })
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('skips the firstRun run step for a viewer so the tour completes without an error toast and is marked seen', async () => {
+      const previousFirstRun = tourDefinition('firstRun')
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        mountTarget(FIRST_RUN_COACH_IDS.prompt)
+        mountTarget(FIRST_RUN_COACH_IDS.sink)
+        registerTour('firstRun', [
+          {
+            kind: 'spotlight',
+            name: 'prompt.t2i',
+            coachId: FIRST_RUN_COACH_IDS.prompt,
+            placement: 'auto',
+            deferTarget: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'run',
+            coachId: FIRST_RUN_COACH_IDS.runButton,
+            placement: 'bottom',
+            deferTarget: true,
+            selfAdvancing: true
+          },
+          {
+            kind: 'spotlight',
+            name: 'result.image',
+            coachId: FIRST_RUN_COACH_IDS.sink,
+            placement: 'auto',
+            deferTarget: true
+          }
+        ])
+
+        const store = mountStore()
+        expect(await store.startTour('firstRun')).toBe(true)
+        await nextTick()
+
+        const visited: string[] = []
+        while (store.step) {
+          visited.push(store.step.name)
+          store.next()
+          await nextTick()
+        }
+
+        expect(visited).toEqual(['prompt.t2i', 'result.image'])
+        expect(useToast().toasts).toHaveLength(0)
+        expect(store.lastEnding).toEqual({
+          tour: 'firstRun',
+          outcome: 'completed'
+        })
+        expect(seenTours()).toContain('firstRun')
+      } finally {
+        if (previousFirstRun) registerTour('firstRun', previousFirstRun)
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('keeps the run step for a member who can queue', async () => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.editor
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        registerAppModeTargets()
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+
+        const visited: string[] = []
+        while (store.step) {
+          visited.push(store.step.name)
+          store.next()
+          await nextTick()
+        }
+
+        expect(visited).toEqual([
+          'landing',
+          'inputs',
+          'run',
+          'outputs',
+          'assets'
+        ])
+        expect(useToast().toasts).toHaveLength(0)
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
     })
   })
 })
