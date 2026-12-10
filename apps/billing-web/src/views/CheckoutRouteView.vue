@@ -29,7 +29,10 @@ void awaitCheckoutUiVariant().then((variant) => {
     :key="fullPageKey"
   />
   <EntryErrorView v-else-if="state.phase === 'settled' && unreadableLink" />
-  <CheckoutView v-else-if="state.phase === 'settled'" />
+  <CheckoutView
+    v-else-if="state.phase === 'settled'"
+    :key="billedWorkspace()"
+  />
   <main
     v-else
     class="fixed inset-0 overflow-auto bg-charcoal-950 px-4 py-6 font-inter sm:px-6 sm:py-10"

@@ -1,3 +1,5 @@
+import { withTimeout } from 'es-toolkit/promise'
+
 import type {
   PlanNotStartedBanner,
   RecoveryPaymentPage
@@ -55,10 +57,14 @@ type WorkspaceId = ReturnType<typeof useWorkspaceIdentity>['activeWorkspaceId']
 const cancelingOperations = shallowReactive(new Map<string, Cancellation>())
 const cancelKey = (workspaceId: WorkspaceId, id: string) =>
   JSON.stringify([workspaceId, id])
-let paymentReadGeneration = 0
 const latestCancellationRead = shallowReactive(
   new Map<string | null | undefined, BillingOperation>()
 )
+
+function lastCancellationRead(id: string, workspaceId: WorkspaceId) {
+  const read = latestCancellationRead.get(workspaceId)
+  return read?.id === id ? read : undefined
+}
 
 let pendingPaymentRefresh: {
   readonly source: RecoverySource
@@ -378,13 +384,15 @@ export function useSubscriptionPaymentRecovery(
     const workspaceId = workspace.activeWorkspaceId
     const key = cancelKey(workspaceId, id)
     const signal = scope.signal
-    paymentReadGeneration++
     const posting: Cancellation = { phase: 'posting' }
     cancelingOperations.set(key, posting)
-    const request = await requestCancellation(id, signal)
+    const request = await postCancellation(id, signal)
     if (cancelingOperations.get(key) !== posting) return
-    if (signal.aborted) {
-      cancelingOperations.set(key, { phase: 'unresolved', request })
+    if (signal.aborted || request === undefined) {
+      cancelingOperations.set(key, {
+        phase: 'unresolved',
+        request: request ?? 'unanswered'
+      })
       return
     }
     await reconcileCancellation(
@@ -395,11 +403,30 @@ export function useSubscriptionPaymentRecovery(
     )
   }
 
+  async function postCancellation(id: string, owner: AbortSignal) {
+    const request = new AbortController()
+    const abort = () => request.abort()
+    if (owner.aborted) return
+    owner.addEventListener('abort', abort, { once: true })
+    try {
+      return await withTimeout(
+        () => requestCancellation(id, request.signal),
+        CANCEL_RECONCILE_TIMEOUT_MS
+      )
+    } catch {
+      return undefined
+    } finally {
+      request.abort()
+      owner.removeEventListener('abort', abort)
+    }
+  }
+
   async function requestCancellation(id: string, signal: AbortSignal) {
     try {
-      await billingApi.cancelBillingOp(id)
+      await billingApi.cancelBillingOp(id, signal)
       return 'accepted'
     } catch (error) {
+      if (signal.aborted) return 'unanswered'
       if (
         error instanceof WorkspaceApiError &&
         error.status !== undefined &&
@@ -407,22 +434,20 @@ export function useSubscriptionPaymentRecovery(
         error.status < 500 &&
         (error.code === 'NOT_CANCELABLE' || error.code === 'PAYMENT_IN_FLIGHT')
       ) {
-        if (!signal.aborted)
-          toast.warning(
-            t(
-              error.code === 'PAYMENT_IN_FLIGHT'
-                ? 'billingOperation.cancelPaymentInFlight'
-                : 'billingOperation.cancelPaymentNotCancelable'
-            )
+        toast.warning(
+          t(
+            error.code === 'PAYMENT_IN_FLIGHT'
+              ? 'billingOperation.cancelPaymentInFlight'
+              : 'billingOperation.cancelPaymentNotCancelable'
           )
+        )
         return 'refused'
       }
       reportError(error, {
         surface: 'billing',
         errorType: 'error_canceling_signup_payment'
       })
-      if (!signal.aborted)
-        toast.error(t('billingOperation.cancelPaymentFailed'))
+      toast.error(t('billingOperation.cancelPaymentFailed'))
       return 'unanswered'
     }
   }
@@ -461,7 +486,7 @@ export function useSubscriptionPaymentRecovery(
     const recovery = subscriptionPaymentRecovery.value
     if (!recovery || isOpeningPayment.value || cancellation.value) return
     const workspaceId = workspace.activeWorkspaceId
-    const generation = paymentReadGeneration
+    const lastRead = lastCancellationRead(recovery.billing_op_id, workspaceId)
     const tab = reserveBillingTab()
     if (!tab) {
       toast.warning(t('g.warning'), {
@@ -475,7 +500,8 @@ export function useSubscriptionPaymentRecovery(
         recovery.billing_op_id
       )
       if (
-        paymentReadGeneration !== generation ||
+        lastRead !==
+          lastCancellationRead(recovery.billing_op_id, workspaceId) ||
         !canOpenPayment(recovery.billing_op_id, workspaceId)
       ) {
         tab.close()
@@ -525,11 +551,15 @@ export function useSubscriptionPaymentRecovery(
         await recheckCancellation(false)
         return
       }
-      const generation = paymentReadGeneration
+      const lastRead = lastCancellationRead(opId, workspaceId)
       try {
         const operation = await billingApi.getBillingOpStatus(opId)
         if (readState.stale || !isServedRecovery(opId)) return
-        if (generation !== paymentReadGeneration) return
+        if (
+          cancelingOperations.has(cancelKey(workspaceId, opId)) ||
+          lastRead !== lastCancellationRead(opId, workspaceId)
+        )
+          return
         if (!acceptExactRead(opId, workspaceId, operation)) {
           operationRead.value = { kind: 'failed' }
           return

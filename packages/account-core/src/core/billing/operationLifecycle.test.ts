@@ -920,6 +920,32 @@ describe('createBillingOperationLifecycle', () => {
       })
     })
 
+    it('updates a tracked payment from a newer pending exact read', async () => {
+      const { lifecycle } = harness({
+        embedded: true,
+        status: statusSnapshot({
+          pending_billing_op_id: 'op-cancel',
+          pending_billing_op_type: 'subscription'
+        }),
+        answers: [
+          httpOk(opStatus({ id: 'op-cancel', cancelable: true })),
+          httpOk(opStatus({ id: 'op-cancel', cancelable: false }))
+        ]
+      })
+      await lifecycle.recover()
+      await flush()
+
+      const exact = await lifecycle.recover({
+        operation: { id: 'op-cancel', kind: 'subscription' },
+        includeSettled: true
+      })
+
+      expect(exact).toMatchObject({
+        status: 'ok',
+        value: { id: 'op-cancel', phase: 'pending', cancelable: false }
+      })
+    })
+
     it('settles a tracked pending payment when its exact read fails terminally', async () => {
       const { lifecycle } = harness({
         embedded: true,

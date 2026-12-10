@@ -53,6 +53,18 @@ const reconciling: PayVerdict = {
 }
 
 describe('payVerdictOf', () => {
+  it('uses the support action when the server says a failed signup needs help', () => {
+    const operation = {
+      ...failedOperation('card_declined'),
+      recoveryAction: 'contact_support'
+    } as const
+
+    expect(payVerdictOf(settledAs(operation))).toEqual({
+      kind: 'needsSupport',
+      operation
+    })
+  })
+
   it.for<{
     name: string
     result: SubscriptionCommandResult

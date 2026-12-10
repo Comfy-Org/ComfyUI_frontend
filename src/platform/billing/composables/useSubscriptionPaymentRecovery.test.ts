@@ -368,7 +368,8 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(recovery.isCanceling.value).toBe(true)
       expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
-        SIGNUP_OP
+        SIGNUP_OP,
+        expect.any(AbortSignal)
       )
 
       await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs)
@@ -424,40 +425,51 @@ describe('useSubscriptionPaymentRecovery', () => {
       await billingSurface.recheckCancellation()
       expect(billingSurface.canRecheckCancellation.value).toBe(false)
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
-        SIGNUP_OP
+        SIGNUP_OP,
+        expect.any(AbortSignal)
       )
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('lets the user recheck when a cancellation read hangs past the elapsed deadline', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'ws-cancel-hung-read'
-    })
-    serveRecovery(true)
-    vi.mocked(billingApi.getBillingOpStatus)
-      .mockResolvedValueOnce({ ...PENDING_SIGNUP_OPERATION, cancelable: true })
-      .mockReturnValue(new Promise(() => {}))
-    vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
-    const scope = effectScope()
-    onTestFinished(() => scope.stop())
-    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
-    await nextTick()
+  it.for(['request', 'read'] as const)(
+    'lets the user recheck when a cancellation %s hangs past the deadline',
+    async (hangs) => {
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: 'ws-cancel-hung-' + hangs
+      })
+      serveRecovery(true)
+      vi.mocked(billingApi.getBillingOpStatus)
+        .mockResolvedValueOnce({
+          ...PENDING_SIGNUP_OPERATION,
+          cancelable: true
+        })
+        .mockReturnValue(new Promise(() => {}))
+      vi.mocked(billingApi.cancelBillingOp).mockReturnValue(
+        hangs === 'request' ? new Promise(() => {}) : Promise.resolve(undefined)
+      )
+      const scope = effectScope()
+      onTestFinished(() => scope.stop())
+      const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+      await nextTick()
 
-    vi.useFakeTimers()
-    try {
-      const cancel = recovery.cancelPayment()
-      await vi.advanceTimersByTimeAsync(30_000)
-      await cancel
+      vi.useFakeTimers()
+      try {
+        const cancel = recovery.cancelPayment()
+        await vi.advanceTimersByTimeAsync(30_000)
+        await cancel
 
-      expect(recovery.isCanceling.value).toBe(false)
-      expect(recovery.canRecheckCancellation.value).toBe(true)
-      expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
-    } finally {
-      vi.useRealTimers()
+        const signal = vi.mocked(billingApi.cancelBillingOp).mock.calls[0]?.[1]
+        expect(signal?.aborted).toBe(true)
+        expect(recovery.isCanceling.value).toBe(false)
+        expect(recovery.canRecheckCancellation.value).toBe(true)
+        expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it('allows another cancel after the poll limit if the exact payment is still cancelable', async () => {
     Object.assign(useTeamWorkspaceStore(), {
@@ -484,7 +496,8 @@ describe('useSubscriptionPaymentRecovery', () => {
       expect(recovery.canRecheckCancellation.value).toBe(false)
       expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
-        SIGNUP_OP
+        SIGNUP_OP,
+        expect.any(AbortSignal)
       )
     } finally {
       vi.useRealTimers()
@@ -682,7 +695,8 @@ describe('useSubscriptionPaymentRecovery', () => {
       await recovery.recheckCancellation()
       expect(recovery.retryUrl.value).toContain(`operation=${SIGNUP_OP}`)
       expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
-        SIGNUP_OP
+        SIGNUP_OP,
+        expect.any(AbortSignal)
       )
     } finally {
       vi.useRealTimers()

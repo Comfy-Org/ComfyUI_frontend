@@ -13,6 +13,7 @@ import type { AccountCredential } from '@comfyorg/account-core/session'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
 
+import { awaitCheckoutUiVariant } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
 import type { FakeBillingClientOptions } from '@/test/fakeBillingClient'
@@ -29,6 +30,7 @@ import {
 } from '@/test/fakeBillingClient'
 import { trackedBillingEvents } from '@/test/trackedBillingEvents'
 import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
+import CheckoutRouteView from '@/views/CheckoutRouteView.vue'
 import CheckoutView from '@/views/CheckoutView.vue'
 
 const ENTRY_QUERY = 'product=comfyui&return_to=comfyui_workspace'
@@ -36,6 +38,7 @@ const ENTRY_QUERY_PATH = `/v1/checkout?${ENTRY_QUERY}`
 const CHECKOUT_PATH = `${ENTRY_QUERY_PATH}&plan=creator_monthly`
 
 vi.mock(import('@datadog/browser-rum'))
+vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 /** The values this view and its surface read; a test-family key stands in for a deployment's. */
 vi.mock<unknown>(import('@/config/env'), () => ({
@@ -177,7 +180,8 @@ async function renderCheckout(
   path = CHECKOUT_PATH,
   options: FakeBillingClientOptions = {},
   /** Published before mount, the way a lifecycle that already holds one would. */
-  live?: BillingOperationState
+  live?: BillingOperationState,
+  throughRoute = false
 ) {
   recordBillingEntry(parseBillingEntry(path))
   const router = createRouter({
@@ -191,7 +195,7 @@ async function renderCheckout(
   if (live !== undefined) fake.publishOperation(live)
   await router.push(path)
   await router.isReady()
-  render(CheckoutView, {
+  render(throughRoute ? CheckoutRouteView : CheckoutView, {
     global: {
       plugins: [createBillingI18n(), router],
       provide: {
@@ -212,6 +216,7 @@ function stubNavigation() {
 
 describe('CheckoutView', () => {
   beforeEach(() => {
+    vi.mocked(awaitCheckoutUiVariant).mockResolvedValue('embedded')
     workspace.session = undefined
     workspace.bound = undefined
     formProps.mounted = false
@@ -354,29 +359,31 @@ describe('CheckoutView', () => {
   it('clears cancellation feedback after switching the billed workspace', async () => {
     workspace.bound = 'ws-previous'
     const message = "We couldn't cancel this payment. Please try again."
-    await renderCheckout(
+    const fake = await renderCheckout(
       CHECKOUT_PATH,
       { cancelOperation: { status: 'error', code: 'REQUEST_FAILED' } },
       {
         ...serverPhasePendingOperation('awaiting_payment_method'),
         cancelable: true,
         declineReason: 'card_declined'
-      }
+      },
+      true
     )
     await userEvent.click(
       await screen.findByRole('button', { name: 'Cancel payment' })
     )
     expect(await screen.findByText(message)).toBeInTheDocument()
 
+    vi.spyOn(fake.client.lifecycle, 'getSnapshot').mockReturnValue([])
     workspace.bound = 'ws-new'
-    await nextTick()
+    await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
 
     expect(screen.queryByText(message)).not.toBeInTheDocument()
   })
 
   it('clears the replacement action after switching the billed workspace', async () => {
     workspace.bound = 'ws-previous'
-    const fake = await renderCheckout()
+    const fake = await renderCheckout(CHECKOUT_PATH, {}, undefined, true)
     await screen.findByRole('button', { name: 'Pay and subscribe' })
     fake.publishOperation({
       ...failedOperation('card_declined'),
@@ -385,8 +392,9 @@ describe('CheckoutView', () => {
     const action = { name: 'Try another payment method' }
     expect(await screen.findByRole('button', action)).toBeInTheDocument()
 
+    vi.spyOn(fake.client.lifecycle, 'getSnapshot').mockReturnValue([])
     workspace.bound = 'ws-new'
-    await nextTick()
+    await waitFor(() => expect(fake.recover).toHaveBeenCalledTimes(2))
 
     expect(screen.queryByRole('button', action)).not.toBeInTheDocument()
   })

@@ -859,9 +859,14 @@ export function useFullPageCheckout() {
   }
 
   /** A Pay the server refused for an operation already under way re-reads it, never a decline (rule 18). */
-  async function settle(verdict: PayVerdict, arrival: PlannedEntry) {
+  async function settle(
+    verdict: ReturnType<typeof payVerdictOf>,
+    arrival: PlannedEntry
+  ) {
     if (verdict.kind === 'settled') {
       dispatch({ type: 'paySettled' })
+    } else if (verdict.kind === 'needsSupport') {
+      dispatch({ type: 'operationChanged', operation: verdict.operation })
     } else if (verdict.kind === 'outcome') {
       if (verdict.outcome.kind === 'reconciling') {
         dispatch({ type: 'payRejectedAsPending' })
@@ -977,9 +982,7 @@ export function useFullPageCheckout() {
   watch(checkout.operation, (operation) => {
     if (
       release &&
-      (operation?.id !== release.operationId ||
-        operation.phase === 'failed' ||
-        operation.phase === 'succeeded')
+      (operation?.id !== release.operationId || operation.phase !== 'pending')
     )
       release = undefined
     const operationId = abandonedChallengeOf(operation)

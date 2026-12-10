@@ -1986,6 +1986,23 @@ describe('reduceCheckoutPage through Cancel payment', () => {
     code: 'NOT_CANCELABLE' | 'PAYMENT_IN_FLIGHT'
   ): CheckoutPageEvent => ({ type: 'cancelRefused', code })
 
+  it('keeps Pay locked while an accepted cancellation is still pending', () => {
+    const payment: PendingBillingOperation = {
+      ...pendingOperation(),
+      serverPhase: 'awaiting_payment_method',
+      cancelable: true
+    }
+    const settling = { ...payment, cancelable: false }
+    const page = replay([reconciled(payment), cancel, reconciled(settling)])
+
+    expect(page).toMatchObject({
+      kind: 'waiting',
+      operation: settling,
+      cancel: 'canceling'
+    })
+    expect(railAcceptsPay(page)).toBe(false)
+  })
+
   it.for<{ name: string; events: CheckoutPageEvent[]; expected: CheckoutPage }>(
     [
       {

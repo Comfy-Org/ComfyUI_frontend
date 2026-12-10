@@ -575,13 +575,18 @@ export function createBillingApi({
         handleAxiosError(err, 'getBillingEvents')
       }
     },
-    async cancelBillingOp(opId: string): Promise<void> {
+    async cancelBillingOp(opId: string, signal?: AbortSignal): Promise<void> {
       const auth = await requestAuth()
+      if (signal?.aborted)
+        throw new DOMException(
+          'The cancellation request was aborted',
+          'AbortError'
+        )
       try {
         await client.post(
           resolveUrl(`/billing/ops/${encodeURIComponent(opId)}/cancel`),
           undefined,
-          { ...auth, timeout: 30_000 }
+          { ...auth, timeout: 30_000, ...(signal && { signal }) }
         )
       } catch (err) {
         handleAxiosError(err, 'cancelBillingOp')

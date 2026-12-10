@@ -136,7 +136,9 @@ const paymentAction = computed(() =>
     : undefined
 )
 const challenge = computed(() => paymentAction.value?.operation)
-const cancel = computed(() => paymentAction.value?.cancel)
+const cancel = computed(() =>
+  phase?.kind === 'processing' ? phase.cancel : paymentAction.value?.cancel
+)
 
 const canceling = computed(() => cancel.value === 'canceling')
 

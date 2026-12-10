@@ -1031,6 +1031,7 @@ export function createBillingOperationLifecycle(
     context: BillingScopeContext,
     includeSettled: boolean
   ): Promise<BillingResult<BillingOperationState | undefined>> {
+    const before = operations.get(named.id)?.state
     const read = await readOperation(named.id)
     if (!isLive(context) || commandsBegun !== named.commandsAtStart)
       return SUPERSEDED
@@ -1062,6 +1063,11 @@ export function createBillingOperationLifecycle(
       },
       includeSettled
     )
+    // Keep a newer observation if the lifecycle updated this operation while
+    // its exact pending status was being read.
+    if (before?.phase === 'pending' && record.state === before) {
+      dispatch(record, { type: 'status_polled', status: read.value.data })
+    }
     return { status: 'ok', value: record.state }
   }
 

@@ -164,9 +164,7 @@ async function quotePlan(
 
 const namedSignup = createNamedSignup()
 
-const namedRecovery = ref<'checking' | 'failed' | 'done'>(
-  entry.value?.operationId === undefined ? 'done' : 'checking'
-)
+const namedRecovery = ref<'checking' | 'failed' | 'done'>('checking')
 
 const awaitingRecoveredOperation = ref<string>()
 
@@ -198,18 +196,17 @@ function applySignupRecovery(
 
 let recoveryGeneration = 0
 
-async function recoverSignup(preferEntry = false) {
+async function recoverSignup() {
   const generation = ++recoveryGeneration
   const workspace = billedWorkspace()
   const namedId = entry.value?.operationId
-  const namedEntry = namedSignup.recoverOptions(entry.value)
   const uncertainId = uncertainCancellationId.value
   const recoveryId = awaitingRecoveredOperation.value ?? uncertainId
   const named =
-    recoveryId === undefined || (preferEntry && namedEntry.operation)
-      ? namedEntry
+    recoveryId === undefined
+      ? namedSignup.recoverOptions(entry.value)
       : { operation: { id: recoveryId, kind: 'subscription' as const } }
-  if (named.operation !== undefined) namedRecovery.value = 'checking'
+  namedRecovery.value = 'checking'
   const result = await lifecycle
     .recover(
       named.operation === undefined
@@ -224,10 +221,7 @@ async function recoverSignup(preferEntry = false) {
   )
     return
   if (result.status === 'ok') applySignupRecovery(result.value, uncertainId)
-  namedRecovery.value =
-    named.operation !== undefined && result.status === 'error'
-      ? 'failed'
-      : 'done'
+  namedRecovery.value = result.status === 'error' ? 'failed' : 'done'
 }
 
 onMounted(() => {
@@ -237,7 +231,12 @@ onMounted(() => {
 
 watch(
   () => entry.value?.operationId,
-  () => void recoverSignup(true)
+  () => {
+    awaitingRecoveredOperation.value = undefined
+    resolveUncertainCancellation(uncertainCancellationId.value)
+    replacementOperationId.value = undefined
+    void recoverSignup()
+  }
 )
 
 // The route record is shared, so arriving with a different plan (or, for a
@@ -261,13 +260,7 @@ watch(
   }
 )
 
-watch(preview, (quoted) => {
-  if (
-    quoted &&
-    !isNewSubscription.value &&
-    pendingOperation.value?.declineReason
-  )
-    checkout.reset()
+watch(preview, () => {
   submitFailure.value = undefined
 })
 
@@ -406,8 +399,9 @@ const authenticationError = computed(() =>
 const canReuseParkedCheckout = computed(
   () =>
     parkedCheckoutRecovery.value &&
-    !pendingOperation.value?.declineReason &&
-    !actionUrl.value
+    !actionUrl.value &&
+    (!pendingOperation.value?.declineReason ||
+      (Boolean(preview.value) && !isNewSubscription.value))
 )
 
 const operationHoldsConfirm = computed(() => {
@@ -443,25 +437,10 @@ const uncertainCancellationId = ref<string>()
 const replacementOperationId = ref<string>()
 const CANCEL_READS = 10
 let cancelGeneration = 0
+let disposed = false
 
-watch(billedWorkspace, () => {
-  cancelingOperationId.value = undefined
-  cancelPaymentError.value = undefined
-  uncertainCancellationId.value = undefined
-  replacementOperationId.value = undefined
-  awaitingRecoveredOperation.value = undefined
-  quoteIsCurrent.value = false
-  latestQuoteCall++
-  resetQuote()
-  checkout.reset()
-  void quotePlan(planSlug.value, teamCreditStopId.value)
-  if (entry.value?.operationId !== undefined) void recoverSignup(true)
-  else {
-    recoveryGeneration++
-    namedRecovery.value = 'done'
-  }
-})
 onScopeDispose(() => {
+  disposed = true
   recoveryGeneration++
   cancelingOperationId.value = undefined
 })
@@ -598,7 +577,6 @@ watch(checkout.operation, (operation) => {
     case 'pending':
       if (!operation.declineReason) break
       submitFailure.value = declineDetail(operation.declineReason)
-      if (preview.value && !isNewSubscription.value) checkout.reset()
   }
 })
 
@@ -845,6 +823,7 @@ async function pay(choice: PaymentChoice) {
   const methodType = methodTypeOf(choice)
   journey.methodSelected(selectedRailOf(choice), methodType)
   const press = journey.submitted()
+  const workspace = billedWorkspace()
   payingOnOwnSite.value = paysOnOwnSite(methodType)
   namedSignup.replaced(entry.value)
   let result: SubscriptionCommandResult
@@ -866,7 +845,8 @@ async function pay(choice: PaymentChoice) {
     payingOnOwnSite.value = false
     journey.submitSettled(press)
   }
-  if (result.status === 'ok') return
+  if (disposed || billedWorkspace() !== workspace || result.status === 'ok')
+    return
   if (
     result.code === 'REACTIVATION_CONFIRMATION_REQUIRED' ||
     result.code === 'QUOTE_STALE'
