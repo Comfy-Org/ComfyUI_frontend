@@ -85,19 +85,15 @@ type FailedVirtualNode = Parameters<
 
 function queueHookFailure(
   node: FailedVirtualNode,
-  error: unknown
+  error?: unknown
 ): Record<string, NodeError> {
+  const message =
+    error === undefined ? '' : (getErrorMessage(error) ?? String(error))
   return {
     [String(node.id)]: {
       class_type: node.type,
       dependent_outputs: [],
-      errors: [
-        {
-          type: 'queue_hook_failed',
-          message: getErrorMessage(error) ?? String(error),
-          details: ''
-        }
-      ]
+      errors: [{ type: 'queue_hook_failed', message, details: message }]
     }
   }
 }
@@ -480,6 +476,11 @@ export class QueueSubmission {
               })
               throw error
             })
+          if (failedVirtualNode)
+            executionErrorStore.recordNodeErrors(
+              queueHookFailure(failedVirtualNode),
+              queuedRunErrorKey
+            )
           if (
             hasQueueingGraphReloadedInPlace(
               queueingGraph,

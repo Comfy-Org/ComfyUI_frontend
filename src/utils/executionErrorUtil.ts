@@ -251,7 +251,8 @@ export const INPUT_LEVEL_VALIDATION_ERROR_TYPES = new Set([
 export const NODE_LEVEL_VALIDATION_ERROR_TYPES = new Set([
   'PARTNER_NODE_DISABLED',
   'exception_during_validation',
-  'dependency_cycle'
+  'dependency_cycle',
+  'queue_hook_failed'
 ])
 
 /** Decodes the `[type, { min, max, ... }]` tuple the backend attaches to range errors. */
