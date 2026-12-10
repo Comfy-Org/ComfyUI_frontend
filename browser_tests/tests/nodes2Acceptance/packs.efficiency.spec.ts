@@ -2,7 +2,6 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
-import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
 import {
   PACK_RENDERERS,
   PACK_TAGS,
@@ -36,13 +35,6 @@ for (const renderer of PACK_RENDERERS) {
     `efficiency-nodes-comfyui on ${renderer.name}`,
     { tag: [...PACK_TAGS, '@node', ...renderer.tags] },
     () => {
-      test.use({
-        initialSettings: {
-          ...NODES2_ACCEPTANCE_SETTINGS,
-          'pysssss.ImageFeed.SaveNodeOnly': true
-        }
-      })
-
       test.beforeEach(async ({ comfyPage }) => {
         await expectPackLoaded(comfyPage, 'efficiency-nodes-comfyui')
         await keepMixlabOffNodeDrawHooks(comfyPage)
