@@ -233,10 +233,12 @@ describe('openPlatformWithWorkflow', () => {
 
   it("puts the click's hand-off id on the wizard link", () => {
     openWorkflow()
-    const { wizard } = openedWindow()
+    const { wizard, close } = openedWindow()
     const open = vi.spyOn(window, 'open').mockReturnValue(wizard)
 
     openPlatformWithWorkflow('deploy-setup-card', 'journey-1')
+    close()
+    vi.advanceTimersByTime(1000)
 
     expect(
       new URL(String(open.mock.calls[0][0])).searchParams.get('correlation_id')
