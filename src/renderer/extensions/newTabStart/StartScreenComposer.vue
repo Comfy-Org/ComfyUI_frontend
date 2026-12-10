@@ -11,9 +11,7 @@
     <Composer
       ref="composerRef"
       :framed="false"
-      :input-class="
-        hasContent ? COMPOSER_TEXT_INSET_FILLED : COMPOSER_TEXT_INSET
-      "
+      :input-class="hasContent ? 'pt-0.5' : 'pl-7 pt-0.5'"
       can-attach
       has-workflow-target
       :available-workflows="workflowResolver.availableWorkflowReferences.value"
@@ -73,11 +71,7 @@ import {
   isFileDrag
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 
-import { isPlainEscape } from './startScreenEscape'
-import {
-  COMPOSER_TEXT_INSET,
-  COMPOSER_TEXT_INSET_FILLED
-} from './startScreenStyles'
+import { isPlainEscape } from './startScreenShared'
 
 const { uploadScope, draftKey } = defineProps<{
   uploadScope: string

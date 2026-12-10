@@ -13,15 +13,16 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { useAgentAttachments } from '@/workbench/extensions/agent/composables/agent/useAgentAttachments'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
 import NewTabStartScreen from './NewTabStartScreen.vue'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
 
+const mockDismiss = vi.hoisted(() => vi.fn())
+
 vi.mock(import('./useStartScreenVisibility'), () => ({
   useStartScreenVisibility: vi.fn()
 }))
-
-const mockDismiss = vi.hoisted(() => vi.fn())
 
 vi.mock(import('./useStartScreenActions'), () => ({
   useStartScreenActions: () => ({
@@ -41,11 +42,6 @@ vi.mock(import('./useStartScreenActions'), () => ({
     openFile: vi.fn(async () => undefined),
     openTemplate: vi.fn(async () => undefined)
   })
-}))
-
-vi.mock(import('./useStartScreenArea'), () => ({
-  useStartScreenArea: () =>
-    computed(() => ({ top: '0px', left: '0px', width: '0px', height: '0px' }))
 }))
 
 vi.mock(import('./search/recentWorkflows'), () => ({
@@ -75,15 +71,6 @@ vi.mock(import('./useStartScreenTracking'), () => ({
     closed: vi.fn(),
     action: vi.fn(),
     searchInput: vi.fn()
-  })
-}))
-
-vi.mock(import('./useStartScreenComposerDraft'), () => ({
-  useStartScreenComposerDraft: () => ({
-    draftKeyFor: () => 'blank:tab',
-    bindToTab: vi.fn(),
-    carryText: vi.fn(),
-    draftText: () => ''
   })
 }))
 
@@ -147,7 +134,7 @@ function mountStartScreen(initialVisible = true) {
     }
   })
 
-  return { visible, canvasEl, onCanvasWheel, addFiles, ...view }
+  return { visible, tab, canvasEl, onCanvasWheel, addFiles, ...view }
 }
 
 function dispatchWheel(target: EventTarget): WheelEvent {
@@ -162,7 +149,7 @@ function dispatchWheel(target: EventTarget): WheelEvent {
 
 function dispatchDrag(
   target: EventTarget,
-  type: 'dragstart' | 'dragenter' | 'dragleave' | 'dragover' | 'drop',
+  type: 'dragstart' | 'dragenter' | 'dragleave' | 'dragover' | 'drop' | 'dragend',
   data: {
     files?: File[]
     types?: string[]
@@ -184,19 +171,28 @@ function dispatchDrag(
 }
 
 describe('NewTabStartScreen wheel isolation', () => {
-  it('swallows canvas wheel events while visible and releases them once hidden', async () => {
-    const { visible, canvasEl, onCanvasWheel } = mountStartScreen(true)
+  it('swallows canvas wheel events while visible and releases them on hide or unmount', async () => {
+    const { visible, canvasEl, onCanvasWheel, unmount } =
+      mountStartScreen(false)
 
-    const blocked = dispatchWheel(canvasEl)
-    expect(blocked.defaultPrevented).toBe(true)
-    expect(onCanvasWheel).not.toHaveBeenCalled()
+    expect(dispatchWheel(canvasEl).defaultPrevented).toBe(false)
+    expect(onCanvasWheel).toHaveBeenCalledTimes(1)
+
+    visible.value = true
+    await nextTick()
+    expect(dispatchWheel(canvasEl).defaultPrevented).toBe(true)
+    expect(onCanvasWheel).toHaveBeenCalledTimes(1)
 
     visible.value = false
     await nextTick()
+    expect(dispatchWheel(canvasEl).defaultPrevented).toBe(false)
+    expect(onCanvasWheel).toHaveBeenCalledTimes(2)
 
-    const allowed = dispatchWheel(canvasEl)
-    expect(allowed.defaultPrevented).toBe(false)
-    expect(onCanvasWheel).toHaveBeenCalledTimes(1)
+    visible.value = true
+    await nextTick()
+    unmount()
+    expect(dispatchWheel(canvasEl).defaultPrevented).toBe(false)
+    expect(onCanvasWheel).toHaveBeenCalledTimes(3)
   })
 
   it('leaves wheel events on scrollable start-screen content untouched', () => {
@@ -212,7 +208,7 @@ describe('NewTabStartScreen wheel isolation', () => {
   })
 })
 
-describe('NewTabStartScreen file drop behavior', () => {
+describe('NewTabStartScreen file drop and composer behavior', () => {
   it('shows no hint and leaves file drops unhandled when the composer is closed', async () => {
     const { addFiles } = mountStartScreen(true)
     const searchBox = screen.getByTestId('new-tab-start-search-box')
@@ -261,7 +257,7 @@ describe('NewTabStartScreen file drop behavior', () => {
     }
   )
 
-  it('keeps only the open composer interactive during file drags and passes through non-file drags', async () => {
+  it('tracks file and non-file drags across window boundaries and clears on leave or end', async () => {
     mountStartScreen(true)
     await userEvent.click(screen.getByTestId('new-tab-start-ask-agent'))
     const composer = await screen.findByTestId('new-tab-start-composer')
@@ -276,15 +272,52 @@ describe('NewTabStartScreen file drop behavior', () => {
     expect(root).toHaveAttribute('data-dragging', 'true')
     expect(root).toHaveAttribute('data-dragging-files', 'true')
 
+    dispatchDrag(window, 'dragleave', {
+      relatedTarget: document.body,
+      types: ['Files']
+    })
+    await nextTick()
+    expect(root).toHaveAttribute('data-dragging-files', 'true')
+
     dispatchDrag(window, 'dragleave')
     dispatchDrag(window, 'dragstart', { types: [MIME_ASSET_INFO] })
     await nextTick()
     expect(root).toHaveAttribute('data-dragging', 'true')
     expect(root).not.toHaveAttribute('data-dragging-files')
+
+    dispatchDrag(window, 'dragend')
+    await nextTick()
+    expect(root).not.toHaveAttribute('data-dragging')
   })
 
-  it('offers an empty workflow under Start from scratch and dismisses on click', async () => {
-    mountStartScreen(true)
+  it('binds the composer draft per tab and carries typed search text into it', async () => {
+    const { tab } = mountStartScreen(true)
+    const composerStore = useAgentComposerStore()
+
+    await userEvent.type(
+      screen.getByTestId('new-tab-start-search'),
+      'a knitted octopus'
+    )
+    await userEvent.click(screen.getByTestId('new-tab-start-ask-agent'))
+
+    expect(composerStore.trackDraftThread).toHaveBeenCalledWith(null, tab.path)
+    expect(composerStore.draft).toBe('a knitted octopus')
+
+    const second = new ComfyWorkflow({
+      path: 'workflows/Unsaved Workflow (2).json',
+      modified: 0,
+      size: -1
+    })
+    useWorkflowStore().attachWorkflow(second, 1)
+    useWorkflowStore().activeWorkflow = second as LoadedComfyWorkflow
+    await nextTick()
+    await userEvent.click(screen.getByTestId('new-tab-start-ask-agent'))
+    expect(composerStore.draft).toBe('')
+  })
+
+  it('offers an empty workflow under Start from scratch and marks a leaving screen inert', async () => {
+    const { visible } = mountStartScreen(true)
+    const root = screen.getByTestId('new-tab-start')
     const row = screen.getByRole('button', { name: /Empty workflow/ })
 
     expect(
@@ -292,7 +325,10 @@ describe('NewTabStartScreen file drop behavior', () => {
     ).toBeVisible()
     expect(row).toHaveTextContent('Double-click anywhere to add a node')
     await userEvent.click(row)
-
     expect(mockDismiss).toHaveBeenCalledOnce()
+
+    visible.value = false
+    await nextTick()
+    expect(root.inert).toBe(true)
   })
 })

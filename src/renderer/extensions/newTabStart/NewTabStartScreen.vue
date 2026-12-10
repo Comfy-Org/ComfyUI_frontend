@@ -4,8 +4,8 @@
       v-if="visible"
       ref="rootRef"
       class="group/screen pointer-events-none fixed z-2 flex flex-col"
-      :data-dragging="isDragging || undefined"
-      :data-dragging-files="isDraggingFiles || undefined"
+      :data-dragging="dragKind !== 'idle' || undefined"
+      :data-dragging-files="dragKind === 'files' || undefined"
       :style="area"
       role="region"
       :aria-label="t('newTabStart.screenLabel')"
@@ -114,27 +114,25 @@ import {
   useEventListener,
   useFocusWithin
 } from '@vueuse/core'
-import {
-  computed,
-  nextTick,
-  onUnmounted,
-  ref,
-  useTemplateRef,
-  watch
-} from 'vue'
+import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { NewTabAction } from '@comfyorg/telemetry/types'
 import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isModalOpen } from '@/utils/modalUtil'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { draftKeyForOrigin } from '@/workbench/extensions/agent/composables/agent/useAgentChatDrafts'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
-
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { isFileDrag } from '@/workbench/extensions/agent/utils/attachableFiles'
 
 import StartScreenChips from './StartScreenChips.vue'
 import StartScreenRecentList from './StartScreenRecentList.vue'
@@ -145,34 +143,62 @@ import type { RecentRow } from './search/recentWorkflows'
 import { useRecentWorkflows } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { resultsAnnouncement, sameTarget } from './search/startScreenResults'
-import { resultOptionId } from './startScreenIds'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
-import { isPlainEscape, startScreenEscape } from './startScreenEscape'
-import { releaseLeavingScreen, startScreenExitClasses } from './startScreenExit'
 import {
   START_SCREEN_TEST_ID,
   onStartScreenSearchFocusRequest,
   useStartScreenSearchHint
 } from './startScreenSearchShortcut'
-import { useStartScreenShown } from './startScreenShell'
 import {
   SECTION_LABEL,
   START_SCREEN_COLUMN,
-  START_SCREEN_INTERACTIVE
-} from './startScreenStyles'
-import { useBlockCanvasWheel } from './useBlockCanvasWheel'
-import { useDragInProgress } from './useDragInProgress'
+  START_SCREEN_INTERACTIVE,
+  isPlainEscape,
+  resultOptionId,
+  startScreenEscape,
+  useStartScreenArea
+} from './startScreenShared'
+import { useStartScreenShown } from './startScreenShell'
 import { useStartScreenActions } from './useStartScreenActions'
-import { useStartScreenArea } from './useStartScreenArea'
-import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
 import { useStartScreenTracking } from './useStartScreenTracking'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
+
+const EXIT_ANIMATED = {
+  leaveActiveClass:
+    'transition duration-200 ease-out motion-reduce:transition-none',
+  leaveToClass: '-translate-y-2 scale-98 opacity-0'
+}
+const EXIT_INSTANT = { leaveActiveClass: '', leaveToClass: '' }
 
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
 const workflowStore = useWorkflowStore()
+const composerStore = useAgentComposerStore()
+const conversationStore = useAgentConversationStore()
+const promptQueueStore = useAgentPromptQueueStore()
 const { visible } = useStartScreenVisibility()
-useBlockCanvasWheel(visible, () => canvasStore.canvas?.canvas)
+
+function onCanvasWheel(event: WheelEvent): void {
+  const element = canvasStore.canvas?.canvas
+  if (!element || event.target !== element) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+watch(
+  visible,
+  (isActive, _, onCleanup) => {
+    if (!isActive) return
+    document.addEventListener('wheel', onCanvasWheel, {
+      capture: true,
+      passive: false
+    })
+    onCleanup(() =>
+      document.removeEventListener('wheel', onCanvasWheel, { capture: true })
+    )
+  },
+  { immediate: true, flush: 'sync' }
+)
+
 const {
   canAskAgent,
   isOpeningAgent,
@@ -211,7 +237,26 @@ const activeOptionId = computed(() => {
   return index >= 0 ? resultOptionId(index) : undefined
 })
 
-const { isDragging, isDraggingFiles } = useDragInProgress()
+const dragKind = ref<'idle' | 'other' | 'files'>('idle')
+const startDrag = (event: DragEvent) => {
+  dragKind.value = isFileDrag(event) ? 'files' : 'other'
+}
+const endDrag = () => {
+  dragKind.value = 'idle'
+}
+useEventListener(window, 'dragstart', startDrag, { capture: true })
+useEventListener(window, 'dragenter', startDrag, { capture: true })
+useEventListener(window, 'dragend', endDrag, { capture: true })
+useEventListener(window, 'drop', endDrag, { capture: true })
+useEventListener(
+  window,
+  'dragleave',
+  (event: DragEvent) => {
+    if (!event.relatedTarget) endDrag()
+  },
+  { capture: true }
+)
+
 const isListOpen = ref(false)
 const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const searchRef = useTemplateRef<HTMLElement>('searchRef')
@@ -261,6 +306,7 @@ watch(
   },
   { immediate: true }
 )
+onUnmounted(() => markStartScreen(screenId, false))
 
 async function trackShownOnceRecentsLoad(): Promise<void> {
   const tab = workflowStore.activeWorkflow
@@ -274,13 +320,9 @@ function track<T>(action: NewTabAction, run: () => T): T {
   return run()
 }
 
-function positionOf<T>(list: readonly T[], item: T): number {
-  return list.indexOf(item) + 1
-}
-
 async function openRecentFromList(row: RecentRow): Promise<void> {
   tracking.action('recent', {
-    position: positionOf(recentRows.value, row),
+    position: recentRows.value.indexOf(row) + 1,
     is_open_tab: row.open
   })
   await openRecentRow(row)
@@ -288,7 +330,7 @@ async function openRecentFromList(row: RecentRow): Promise<void> {
 
 async function openPopularTemplate(template: TemplateInfo): Promise<void> {
   tracking.action('popular_template', {
-    position: positionOf(popular.value, template)
+    position: popular.value.indexOf(template) + 1
   })
   await openTemplate(template)
 }
@@ -303,21 +345,23 @@ function trackSearchPick(target: StartScreenTarget): void {
     target.kind === 'recent'
       ? {
           section: 'recent',
-          position: positionOf(results.value.recent, target.row),
+          position: results.value.recent.indexOf(target.row) + 1,
           is_open_tab: target.row.open
         }
       : {
           section: 'templates',
-          position: positionOf(results.value.templates, target.template)
+          position: results.value.templates.indexOf(target.template) + 1
         }
   )
 }
-onUnmounted(() => markStartScreen(screenId, false))
 
 const switchingTab = ref(false)
 const exitClasses = computed(() =>
-  startScreenExitClasses(switchingTab.value ? 'instant' : 'animated')
+  switchingTab.value ? EXIT_INSTANT : EXIT_ANIMATED
 )
+function releaseLeavingScreen(el: Element): void {
+  if (el instanceof HTMLElement) el.inert = true
+}
 
 async function openRecentRow(row: RecentRow): Promise<void> {
   switchingTab.value = row.open
@@ -348,20 +392,29 @@ async function seeAllWorkflows(): Promise<void> {
   await useCommandStore().execute('Workspace.ToggleSidebarTab.workflows')
 }
 
-const composerDraft = useStartScreenComposerDraft()
+function draftKeyFor(tab: ComfyWorkflow): string {
+  return draftKeyForOrigin({
+    kind: 'blank',
+    blankChatId: conversationStore.blankChatIdForTab(tab.instanceId)
+  })
+}
 const uploadScope = computed(
   () => `new-tab-start:${workflowStore.activeWorkflow?.instanceId ?? ''}`
 )
 const composerDraftKey = computed(() => {
   const tab = workflowStore.activeWorkflow
-  return tab ? composerDraft.draftKeyFor(tab) : ''
+  return tab ? draftKeyFor(tab) : ''
 })
 
 function enterComposer(): void {
   const tab = workflowStore.activeWorkflow
   if (!visible.value || !tab) return
-  composerDraft.bindToTab(tab)
-  composerDraft.carryText(query.value)
+  const key = draftKeyFor(tab)
+  promptQueueStore.activateQueue(key)
+  composerStore.activateDraft(key)
+  composerStore.trackDraftThread(null, tab.path)
+  if (query.value.trim() && query.value !== composerStore.draft)
+    composerStore.setText(query.value)
   composing.value = true
 }
 
@@ -379,7 +432,7 @@ function toggleComposer(): void {
 }
 
 function exitComposer(): void {
-  query.value = composerDraft.draftText().replace(/\s*\n\s*/g, ' ')
+  query.value = composerStore.draft.replace(/\s*\n\s*/g, ' ')
   composing.value = false
   tracking.searchInput(query.value)
   void nextTick(() => searchBoxRef.value?.focus())

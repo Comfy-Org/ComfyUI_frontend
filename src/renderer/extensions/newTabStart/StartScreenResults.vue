@@ -130,8 +130,13 @@ import type {
   StartScreenTarget
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
-import { RESULTS_LISTBOX_ID, resultOptionId } from './startScreenIds'
-import { MENU_GROUP_LABEL, SECTION_LABEL } from './startScreenStyles'
+import {
+  RESULTS_LISTBOX_ID,
+  SECTION_LABEL,
+  resultOptionId
+} from './startScreenShared'
+
+const MENU_GROUP_LABEL = 'm-0 text-xs font-normal text-muted-foreground'
 
 const AGENT: StartScreenTarget = { kind: 'agent' }
 const RECENT_LABEL_ID = 'new-tab-start-results-recent'

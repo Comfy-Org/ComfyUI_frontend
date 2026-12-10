@@ -32,7 +32,7 @@
         <InputGroupInput
           ref="inputRef"
           :model-value="query"
-          :class="cn('text-sm', SEARCH_TEXT_INSET)"
+          class="pl-10 text-sm"
           :placeholder="t('newTabStart.searchPlaceholder')"
           :aria-label="t('newTabStart.searchLabel')"
           autocomplete="off"
@@ -90,9 +90,7 @@ import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentP
 
 import StartScreenComposer from './StartScreenComposer.vue'
 import StartScreenGrow from './StartScreenGrow.vue'
-import { isPlainEscape } from './startScreenEscape'
-import { RESULTS_LISTBOX_ID } from './startScreenIds'
-import { SEARCH_TEXT_INSET } from './startScreenStyles'
+import { RESULTS_LISTBOX_ID, isPlainEscape } from './startScreenShared'
 
 const {
   composing = false,

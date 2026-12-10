@@ -62,7 +62,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
 import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 
-import { START_SCREEN_COLUMN } from './startScreenStyles'
+import { START_SCREEN_COLUMN } from './startScreenShared'
 
 const { composing = false, showAsk = true } = defineProps<{
   composing?: boolean

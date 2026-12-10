@@ -78,7 +78,7 @@ import StartScreenResultRow from './StartScreenResultRow.vue'
 import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
 import type { RecentRow } from './search/recentWorkflows'
 import { recentLabel, workflowFolder } from './search/recentWorkflows'
-import { SECTION_LABEL, START_SCREEN_INTERACTIVE } from './startScreenStyles'
+import { SECTION_LABEL, START_SCREEN_INTERACTIVE } from './startScreenShared'
 
 const RECENT_ROWS = 15
 
