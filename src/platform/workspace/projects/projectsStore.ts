@@ -9,6 +9,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { takeDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchReload'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import {
   currentProjectId,
@@ -37,6 +38,7 @@ export const useProjectsStore = defineStore('projects', () => {
   const quota = shallowRef<ProjectQuota | null>(null)
   const available = ref(false)
   let latestRequest = 0
+  let inFlightLoad: Promise<void> | null = null
   let unavailableFor: string | null = null
   let recoveringProjectId: string | null = null
 
@@ -53,6 +55,7 @@ export const useProjectsStore = defineStore('projects', () => {
     () => workspaceStore.activeWorkspaceId,
     () => {
       latestRequest++
+      inFlightLoad = null
       unavailableFor = null
       reset()
     },
@@ -85,33 +88,62 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   })
 
-  async function load(): Promise<void> {
-    const workspaceId = workspaceStore.activeWorkspaceId
-    if (workspaceId && workspaceId === unavailableFor) return
-    const request = ++latestRequest
-    try {
-      const response = await projectsApi.list()
-      if (request !== latestRequest) return
-      projects.value = response.projects
-      projectsInUse.value = response.projects_in_use
-      quota.value = response.quota
-      available.value = true
-      if (!response.projects.some(({ id }) => id === currentProjectId())) {
-        setSelectedProjectId(undefined)
-      }
-    } catch (cause) {
-      if (projectFailureFrom(cause).kind === 'not_available') {
-        if (request === latestRequest) {
-          reset()
-          unavailableFor = workspaceId
-        }
-        return
-      }
-      reportError(cause, {
-        errorType: 'failure_loading_projects',
-        surface: 'workspace'
-      })
+  function restoreProjectAfterReload(
+    workspaceId: string | null,
+    loadedProjects: readonly Project[]
+  ): boolean {
+    const saved = takeDeploymentSwitchProject()
+    if (!saved || !workspaceId || saved.workspaceId !== workspaceId) {
+      return false
     }
+    const target = loadedProjects.find(
+      ({ id, is_default }) => id === saved.projectId && !is_default
+    )
+    if (!target) return false
+    setSelectedProjectId(target.id)
+    return true
+  }
+
+  function load(): Promise<void> {
+    const workspaceId = workspaceStore.activeWorkspaceId
+    if (workspaceId && workspaceId === unavailableFor) return Promise.resolve()
+    const request = ++latestRequest
+    const promise = (async () => {
+      try {
+        const response = await projectsApi.list()
+        if (request !== latestRequest) return
+        projects.value = response.projects
+        projectsInUse.value = response.projects_in_use
+        quota.value = response.quota
+        available.value = true
+        if (restoreProjectAfterReload(workspaceId, response.projects)) return
+        if (!response.projects.some(({ id }) => id === currentProjectId())) {
+          setSelectedProjectId(undefined)
+        }
+      } catch (cause) {
+        if (projectFailureFrom(cause).kind === 'not_available') {
+          if (request === latestRequest) {
+            takeDeploymentSwitchProject()
+            reset()
+            unavailableFor = workspaceId
+          }
+          return
+        }
+        reportError(cause, {
+          errorType: 'failure_loading_projects',
+          surface: 'workspace'
+        })
+      } finally {
+        if (request === latestRequest) inFlightLoad = null
+      }
+    })()
+    inFlightLoad = promise
+    return promise
+  }
+
+  function ensureLoaded(): Promise<void> {
+    if (available.value) return Promise.resolve()
+    return inFlightLoad ?? load()
   }
 
   async function settle(
@@ -179,6 +211,7 @@ export const useProjectsStore = defineStore('projects', () => {
     createEntry,
     selectedProject,
     load,
+    ensureLoaded,
     select,
     create,
     update

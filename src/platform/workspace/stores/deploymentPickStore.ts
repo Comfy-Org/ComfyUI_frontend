@@ -32,7 +32,10 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
-import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
+import {
+  hasPendingDeploymentSwitchProject,
+  reloadForDeploymentSwitch
+} from '@/platform/workspace/deploymentSwitchReload'
 import type {
   HeldStatuses,
   LearnedStatus
@@ -419,10 +422,16 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function reloadOnto(workspaceId: string, deploymentId: string | null) {
     setDeploymentHint(workspaceId, deploymentId)
+    const project =
+      projectsStore.available &&
+      projectsStore.selectedProject &&
+      !projectsStore.selectedProject.is_default
+        ? { workspaceId, projectId: projectsStore.selectedProject.id }
+        : null
     reloadForDeploymentSwitch(() => {
       dispatch({ type: 'switchFailed' })
       void load()
-    })
+    }, project)
   }
 
   function keepPickGone(gonePickedDeploymentId: string | null) {
@@ -551,7 +560,11 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
    */
   function loadOnce(): Promise<void> {
     if (!firstLoad && workspaceStore.workspaceId) {
-      firstLoad = loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS)
+      firstLoad = hasPendingDeploymentSwitchProject()
+        ? projectsStore
+            .ensureLoaded()
+            .then(() => loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS))
+        : loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS)
     }
     return firstLoad ?? Promise.resolve()
   }

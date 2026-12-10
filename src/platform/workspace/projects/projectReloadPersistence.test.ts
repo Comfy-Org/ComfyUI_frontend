@@ -1,0 +1,157 @@
+import { getActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
+
+import {
+  ingestApiClient,
+  setIngestApiAuth
+} from '@/platform/remote/ingest/ingestApi'
+import {
+  currentProjectId,
+  setSelectedProjectId
+} from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  hasPendingDeploymentSwitchProject,
+  reloadForDeploymentSwitch
+} from '@/platform/workspace/deploymentSwitchReload'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+setIngestApiAuth({
+  getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+  getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
+  attachRetryInterceptor: () => {}
+})
+
+const DEPLOYMENT = {
+  deployment_id: 'dep-studio-1',
+  deployment_name: 'staging',
+  release_id: 'r-1',
+  build_id: 'b-1',
+  build_name: 'Studio Build',
+  release_version: 1,
+  status: 'ready' as const,
+  can_start: false,
+  created_at: '2026-10-01T00:00:00Z'
+}
+
+const LISTING: WorkspaceDeploymentList = {
+  builds_visible: true,
+  items: [DEPLOYMENT],
+  picked_deployment_id: DEPLOYMENT.deployment_id,
+  pick_source: 'browser'
+}
+
+function resetFreshSession(workspaceId: string) {
+  setSelectedProjectId(undefined)
+  for (const store of [useDeploymentPickStore(), useProjectsStore()]) {
+    store.$dispose()
+    delete getActivePinia()?.state.value[store.$id]
+  }
+  Object.assign(useTeamWorkspaceStore(), {
+    workspaceId,
+    activeWorkspaceId: workspaceId
+  })
+}
+
+describe('project selection persistence across deployment-switch reload', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+    setSelectedProjectId(undefined)
+    Object.defineProperty(window, 'location', {
+      value: { reload: vi.fn(), origin: 'http://localhost' },
+      writable: true,
+      configurable: true
+    })
+    Object.assign(useTeamWorkspaceStore(), {
+      workspaceId: 'ws-1',
+      activeWorkspaceId: 'ws-1'
+    })
+  })
+
+  it('restores the non-default project after reload and sends X-Comfy-Project-ID on the boot deployments request', async () => {
+    const studioProject = listProjectsByRole.owner.projects[1]
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: LISTING
+    })
+    const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
+      data: undefined
+    })
+
+    await useProjectsStore().load()
+    useProjectsStore().select(studioProject.id)
+    await useDeploymentPickStore().load()
+
+    await useDeploymentPickStore().pickTarget(DEPLOYMENT.deployment_id)
+
+    expect(putSpy).toHaveBeenCalledOnce()
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+
+    resetFreshSession('ws-1')
+    getSpy.mockClear()
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+
+    await useDeploymentPickStore().loadOnce()
+
+    expect(currentProjectId()).toBe(studioProject.id)
+    expect(useProjectsStore().selectedProject?.id).toBe(studioProject.id)
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+    const deploymentsCall = getSpy.mock.calls.find(([url]) =>
+      url.includes('/workspaces/ws-1/deployments')
+    )
+    expect(deploymentsCall).toBeDefined()
+    expect(deploymentsCall?.[1]?.headers).toMatchObject({
+      'X-Comfy-Project-ID': studioProject.id
+    })
+  })
+
+  it('ignores and clears a saved project belonging to another workspace', async () => {
+    const studioProject = listProjectsByRole.owner.projects[1]
+    reloadForDeploymentSwitch(() => {}, {
+      workspaceId: 'ws-other',
+      projectId: studioProject.id
+    })
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+
+    resetFreshSession('ws-1')
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+
+    await useProjectsStore().load()
+
+    expect(currentProjectId()).toBeUndefined()
+    expect(useProjectsStore().selectedProject?.is_default).toBe(true)
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+  })
+
+  it('ignores and clears a saved project id not in the loaded project list', async () => {
+    reloadForDeploymentSwitch(() => {}, {
+      workspaceId: 'ws-1',
+      projectId: 'proj-deleted'
+    })
+
+    resetFreshSession('ws-1')
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+
+    await useProjectsStore().load()
+
+    expect(currentProjectId()).toBeUndefined()
+    expect(useProjectsStore().selectedProject?.is_default).toBe(true)
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+  })
+
+  it('writes no project selection to sessionStorage when Projects is off', async () => {
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
+    vi.spyOn(ingestApiClient, 'put').mockResolvedValue({ data: undefined })
+
+    await useDeploymentPickStore().load()
+    await useDeploymentPickStore().pickTarget(DEPLOYMENT.deployment_id)
+
+    expect(useProjectsStore().available).toBe(false)
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+  })
+})
