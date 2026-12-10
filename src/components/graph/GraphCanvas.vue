@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute inset-0 isolate" :inert="isFullPageSidebarOpen">
+  <div class="absolute inset-0 isolate" :inert="projectSwitch.isSwitching">
     <canvas
       id="graph-canvas"
       ref="canvasRef"
@@ -85,9 +85,6 @@
       >
         <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
       </div>
-    </template>
-    <template v-if="betaMenuEnabled" #side-bar-full-page>
-      <ExtensionSlot v-if="activeSidebarTab" :extension="activeSidebarTab" />
     </template>
     <template v-if="showUI && !isBuilderMode" #topmenu>
       <TopMenuSection />
@@ -176,6 +173,7 @@ import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vu
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
@@ -237,7 +235,6 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useAppMode } from '@/composables/useAppMode'
-import { useFullPageSidebarVisible } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
@@ -297,6 +294,7 @@ const betaMenuEnabled = computed(
   () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
 )
 const projectsStore = useProjectsStore()
+const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
   settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
 )
@@ -317,7 +315,6 @@ const selectionToolboxEnabled = computed(
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
-const isFullPageSidebarOpen = useFullPageSidebarVisible()
 const showUI = computed(
   () => !workspaceStore.focusMode && betaMenuEnabled.value
 )

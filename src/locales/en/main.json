@@ -1023,7 +1023,6 @@
     "nodes": "Nodes",
     "workflows": "Workflows",
     "templates": "Templates",
-    "projects": "Projects",
     "assets": "Assets",
     "mediaAssets": {
       "title": "Media Assets",
@@ -1064,7 +1063,6 @@
       "queue": "Queue",
       "nodes": "Nodes",
       "models": "Models",
-      "projects": "Projects",
       "assets": "Assets",
       "workflows": "Work­flows",
       "templates": "Tem­plates",
@@ -3152,7 +3150,32 @@
       "signupBlocked": "We couldn't create your account right now. Please try again later. If this keeps happening, email support{'@'}comfy.org."
     },
     "deleteAccount": {
-      "contactSupport": "To delete your account, please contact {email}"
+      "contactSupport": "To delete your account, please contact {email}",
+      "button": "Delete account",
+      "title": "Delete your account?",
+      "removesIntro": "Deleting your Comfy account removes it from Comfy Cloud and the Comfy Registry. It removes:",
+      "removesSignIn": "Your sign-in and profile",
+      "removesContent": "The uploads and generated outputs in your personal workspace",
+      "removesApiKeys": "Your API keys",
+      "removesCredits": "Any unused credits",
+      "publishedNote": "Workflows you published stay up without your name on them.",
+      "workflowsNote": "We keep the contents of workflows you saved, without their names or your name.",
+      "teamNote": "Workflows and files you made in team workspaces stay with the team, without your name.",
+      "keptNote": "We keep the billing and tax records the law requires.",
+      "irreversible": "You can't undo this.",
+      "confirmLabel": "Type {email} to confirm",
+      "emailMismatch": "That email doesn't match your account.",
+      "blockedIntro": "Before you can delete your account:",
+      "blockers": {
+        "billing_active": "Cancel your paid plan and wait for it to end. If a payment is pending or failed, settle it first.",
+        "team_workspace_owner": "Delete the team workspaces you own.",
+        "managed_by_organization": "Your company manages this account through single sign-on. Contact support{'@'}comfy.org to delete it.",
+        "self_serve_unavailable": "Contact support{'@'}comfy.org to finish deleting your account."
+      },
+      "loadFailed": "We couldn't check whether your account can be deleted. Try again later.",
+      "failed": "We couldn't delete your account",
+      "deletedTitle": "Your account is being deleted",
+      "deletedMessage": "We signed you out and started deleting your data. You can't sign in to this account again."
     },
     "reauthRequired": {
       "title": "Re-authentication Required",
@@ -3184,6 +3207,15 @@
     "declinedSummary": "Desktop sign-in cancelled",
     "declinedDetail": "The ComfyUI desktop app was not connected to your account. Start signing in again from the desktop app if you meant to approve it.",
     "continueToCloud": "Continue to Comfy Cloud instead"
+  },
+  "workspaceSignIn": {
+    "chooseAccount": "Choose a Cloud account",
+    "failedDetail": "Cloud couldn't confirm your Comfy Workspace account.",
+    "reloadDetail": "Workspace sign-in took too long. Reload Cloud to choose an account safely.",
+    "reload": "Reload Cloud",
+    "continueWithAccount": "Continue as {email}",
+    "continueWithApiKey": "Continue with your saved API key",
+    "signIn": "Sign in with your Workspace account"
   },
   "validation": {
     "invalidEmail": "Invalid email address",
@@ -4256,7 +4288,7 @@
         "cancelInvite": "Cancel invite",
         "changeRole": "Change role",
         "makeWorkspaceAdmin": "Make Workspace admin",
-        "removeWorkspaceAdmin": "Remove Workspace admin",
+        "removeWorkspaceAdmin": "Remove workspace admin",
         "setCreditLimit": "Set credit limit",
         "removeMember": "Remove member"
       },
@@ -4381,7 +4413,7 @@
       "promotePermissionRoles": "Promote members and demote eligible owners.",
       "promoteConfirm": "Make owner",
       "demoteTitle": "Demote {name} to member?",
-      "demoteMessage": "They'll lose admin access.",
+      "demoteMessage": "They'll lose owner access.",
       "demoteConfirm": "Demote to member",
       "success": "Role updated",
       "error": "Failed to update role"
@@ -4395,7 +4427,7 @@
       "revokeConfirm": "Remove workspace admin",
       "grantSuccess": "Workspace admin added",
       "revokeSuccess": "Workspace admin removed",
-      "error": "Failed to update Workspace admin"
+      "error": "Failed to update workspace admin"
     },
     "revokeInviteDialog": {
       "title": "Uninvite this person?",
@@ -4470,14 +4502,12 @@
     }
   },
   "projects": {
-    "title": "Projects",
     "newProject": "New project",
-    "defaultName": "Project",
-    "defaultBadge": "Default",
-    "list": {
-      "name": "Name",
-      "created": "Created",
-      "empty": "No projects yet"
+    "assetsVisibilityNotice": "Admins can see uploaded and generated files in this project.",
+    "assetOpenError": "Couldn't open this item",
+    "notFound": {
+      "itemTitle": "Item not found",
+      "itemMessage": "This item may have been deleted or isn't available to you."
     },
     "create": {
       "title": "Create project",
@@ -4493,6 +4523,7 @@
       "workspace": "Workspace",
       "name": "Name",
       "namePlaceholder": "Untitled",
+      "untitledDefault": "Untitled {number}",
       "description": "Description",
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
@@ -4503,6 +4534,8 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
+      "invite": "Invite",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
@@ -4547,7 +4580,12 @@
       "searchPlaceholder": "Search projects",
       "noResults": "No projects match “{query}”.",
       "escHint": "ESC",
-      "disabledReason": "Switching project…"
+      "disabledReason": "Switching project…",
+      "manageProject": "Manage project",
+      "unsaved": {
+        "message": "These workflows have changes that aren't saved yet.",
+        "tabsStayWithProject": "Open tabs stay with each project."
+      }
     },
     "copy": {
       "menuItem": "Copy to project…",
@@ -4564,10 +4602,15 @@
       "shareLinks": "share links",
       "copied": "Copied to {project}",
       "copiedDescription": "{name} is now in {project}. The original is unchanged.",
+      "openCopy": "Open copy",
       "search": "Search projects",
       "noProjects": "No projects available",
       "noProjectsMessage": "You can copy a workflow into a project where you're a Builder or Project admin. You aren't in any project yet.",
       "notSynced": "This workflow isn't saved to your account yet. Save it, then try again."
+    },
+    "deleteWorkflow": {
+      "restoreNotice": "You can contact support to restore it within 30 days. After that, it's permanently deleted.",
+      "confirm": "Delete workflow"
     }
   },
   "teamWorkspacesDialog": {
@@ -5327,6 +5370,7 @@
     "missingModelImportUnknownType": "another model type",
     "missingModelImportWillReplace": "This import will replace {model} in:",
     "modelAssociatedWithLink": "The model associated with the link you provided:",
+    "modelAvailableInAllProjects": "Available in all projects in this workspace",
     "modelName": "Model Name",
     "modelNamePlaceholder": "Enter a name for this model",
     "modelTypeNotAddable": "This model type can't be added to the canvas from the Model Library. Add a node that loads it, then choose the model there.",
@@ -5438,6 +5482,31 @@
       "findSimilar": "ask agent to find a similar one",
       "findAndDownload": "ask agent to find and download it"
     }
+  },
+  "assetDetails": {
+    "assetDetails": "Asset details",
+    "controls": "Controls",
+    "createdOn": "Created {date}",
+    "dateCreated": "Date created",
+    "details": "Details",
+    "duration": "Duration",
+    "fileFacts": "File facts",
+    "filmstrip": "Assets in this list",
+    "fit": "Fit",
+    "fps": "{fps} fps",
+    "frameRate": "Frame rate",
+    "frames": "Frames",
+    "kind": {
+      "audio": "Audio",
+      "file": "File",
+      "image": "Image",
+      "model": "3D model",
+      "text": "Text",
+      "video": "Video"
+    },
+    "savedIn": "Saved in",
+    "zoom": "Zoom",
+    "zoomLevel": "Zoom: {level}"
   },
   "nodeOutputsExport": {
     "title": "Download Assets",

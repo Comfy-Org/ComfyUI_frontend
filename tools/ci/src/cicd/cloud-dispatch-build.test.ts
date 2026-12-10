@@ -37,7 +37,7 @@ describe('cloud build dispatch payload', () => {
         }
       }
     },
-    { branch: 'cloud/1.59', labels: [], expected: { should_dispatch: false } },
+    { branch: 'core/1.59', labels: [], expected: { should_dispatch: false } },
     { branch: 'feature/fix', labels: [], expected: { should_dispatch: false } },
     {
       branch: 'feature/fix',

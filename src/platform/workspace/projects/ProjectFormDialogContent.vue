@@ -62,6 +62,9 @@
 
       <div v-if="!project" class="flex flex-col gap-2">
         <span class="font-semibold">{{ $t('projects.form.members') }}</span>
+        <p class="m-0 text-sm text-muted-foreground">
+          {{ $t('projects.members.ownersSeeOutputs') }}
+        </p>
         <ProjectMembersField
           v-model="members"
           :disabled="saving"
@@ -137,7 +140,12 @@ import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
 import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
+import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  MAX_UNTITLED_ATTEMPTS,
+  nextUntitledNumber
+} from '@/platform/workspace/projects/untitledProjectName'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -242,8 +250,8 @@ const canSubmit = computed(
   () =>
     !isBlocked.value &&
     !saving.value &&
-    name.value.trim() !== '' &&
-    (project === undefined || Object.keys(changes.value).length > 0)
+    (project === undefined ||
+      (name.value.trim() !== '' && Object.keys(changes.value).length > 0))
 )
 
 const runOnOptions = computed(() => [
@@ -301,30 +309,61 @@ function onNameEnter(event: KeyboardEvent) {
   if (!event.isComposing && event.keyCode !== IME_KEY_CODE) void submit()
 }
 
+function createPayload(projectName: string) {
+  return {
+    name: projectName,
+    description: description.value.trim(),
+    shared_cloud_allowed: runOn.value === SHARED,
+    members: members.value.filter(
+      ({ user_id }) => user_id !== currentUserId.value
+    )
+  }
+}
+
+async function createWithUntitledFallback(): Promise<ProjectOutcome> {
+  const formatUntitled = (number: number) =>
+    t('projects.form.untitledDefault', { number })
+  const taken = new Set(projectsStore.projects.map(({ name: title }) => title))
+  let nextNumber = 1
+  let outcome: ProjectOutcome = { ok: false, failure: { kind: 'name_taken' } }
+  for (let attempt = 0; attempt < MAX_UNTITLED_ATTEMPTS; attempt++) {
+    nextNumber = nextUntitledNumber(taken, formatUntitled, nextNumber)
+    const candidateName = formatUntitled(nextNumber)
+    outcome = await projectsStore.create(createPayload(candidateName))
+    if (outcome.ok || outcome.failure.kind !== 'name_taken' || disposed) {
+      return outcome
+    }
+    taken.add(candidateName)
+    nextNumber++
+  }
+  return outcome
+}
+
+function saveProject(): Promise<ProjectOutcome> {
+  if (project) return projectsStore.update(project.id, changes.value)
+  const trimmedName = name.value.trim()
+  return trimmedName === ''
+    ? createWithUntitledFallback()
+    : projectsStore.create(createPayload(trimmedName))
+}
+
+function applyFailure(outcomeFailure: ProjectFailure) {
+  failure.value = outcomeFailure
+  if (outcomeFailure.kind === 'project_frozen') {
+    capabilities.value = FROZEN_CAPABILITIES
+  } else if (outcomeFailure.kind === 'not_workspace_member') {
+    dropDepartedMembers(outcomeFailure.userIds)
+  }
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   failure.value = null
-  const outcome = project
-    ? await projectsStore.update(project.id, changes.value)
-    : await projectsStore.create({
-        name: name.value.trim(),
-        description: description.value.trim(),
-        shared_cloud_allowed: runOn.value === SHARED,
-        members: members.value.filter(
-          ({ user_id }) => user_id !== currentUserId.value
-        )
-      })
+  const outcome = await saveProject()
   saving.value = false
   if (!outcome.ok) {
-    if (disposed) return
-    failure.value = outcome.failure
-    if (outcome.failure.kind === 'project_frozen') {
-      capabilities.value = FROZEN_CAPABILITIES
-    }
-    if (outcome.failure.kind === 'not_workspace_member') {
-      dropDepartedMembers(outcome.failure.userIds)
-    }
+    if (!disposed) applyFailure(outcome.failure)
     return
   }
   onSaved?.(outcome.project)
