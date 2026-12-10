@@ -683,6 +683,20 @@ describe('pack swaps', () => {
       expected: loaderSwap
     },
     {
+      differing: 'the widget an input asks for',
+      source: {
+        color: ['COLOR', { default: '#fff', widgetType: 'MTB_COLOR' }]
+      },
+      target: { color: ['COLOR', { default: '#fff' }] },
+      expected: loaderSwap
+    },
+    {
+      differing: 'the type of an input that asks for the same widget',
+      source: { color: ['COLOR', { widgetType: 'MTB_COLOR' }] },
+      target: { color: ['STRING', { widgetType: 'MTB_COLOR' }] },
+      expected: null
+    },
+    {
       differing: 'whether a combo uploads',
       source: { file: [['a.mp4'], { video_upload: true }] },
       target: { file: [['a.mp4'], {}] },
@@ -695,7 +709,7 @@ describe('pack swaps', () => {
       expected: null
     }
   ])(
-    'compares the installed and compatible inputs apart from combo files and defaults: $differing',
+    'compares the installed and compatible inputs apart from combo files, defaults and widget types: $differing',
     ({ source, target, expected }) => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
       const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
