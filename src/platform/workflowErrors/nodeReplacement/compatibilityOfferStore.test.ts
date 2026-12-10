@@ -1,12 +1,25 @@
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyApp } from '@/scripts/app'
 import { app } from '@/scripts/app'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { addToComboValues } from '@/utils/litegraphUtil'
 
 import {
   COMPATIBLE_SLIDER,
@@ -39,6 +52,54 @@ function loadedGraph({ readOnly = false } = {}) {
     canvas: { graph, state: { readOnly }, selectedItems: new Set() }
   })
   return { graph, sliders, Slider }
+}
+
+function imageLoaderDef(name: string, python_module: string): ComfyNodeDefV1 {
+  return {
+    name,
+    display_name: name,
+    category: 'image',
+    python_module,
+    description: '',
+    input: { required: { image: [['a.png'], {}] } },
+    output: ['IMAGE'],
+    output_is_list: [false],
+    output_name: ['IMAGE'],
+    output_node: false
+  }
+}
+
+async function loadedImageLoader() {
+  const original = imageLoaderDef('PackLoader', 'custom_nodes.comfyui-somepack')
+  const standIn = imageLoaderDef(
+    'PackLoader (Compat)',
+    'custom_nodes.ComfyCompatibilityNodes'
+  )
+  for (const def of [original, standIn]) {
+    await useLitegraphService().registerNodeDef(def.name, def)
+    onTestFinished(() => {
+      delete LiteGraph.registered_node_types[def.name]
+    })
+  }
+  useNodeDefStore().updateNodeDefs([original, standIn])
+  useNodeReplacementStore().replacements = {
+    PackLoader: [
+      {
+        ...COMPATIBLE_SLIDER,
+        old_node_id: 'PackLoader',
+        new_node_id: 'PackLoader (Compat)',
+        old_pack: 'comfyui-somepack'
+      }
+    ]
+  }
+  const graph = new LGraph()
+  const node = LiteGraph.createNode('PackLoader')
+  assert(node, 'PackLoader was not created')
+  graph.add(node)
+  Object.assign(app, { rootGraph: graph, rootGraphOrUndefined: graph })
+  const image = node.widgets?.find((widget) => widget.name === 'image')
+  assert(image && isComboWidget(image), 'PackLoader has no image combo')
+  return { graph, node, image }
 }
 
 function types(graph: LGraph) {
@@ -232,6 +293,17 @@ describe('useCompatibilityOfferStore', () => {
 
     expect(offer.nodes).toEqual([])
     expect(types(graph)).toEqual(['mxSlider', 'mxSlider', 'Other', 'mxSlider'])
+  })
+
+  it('stops listing a node whose combo gains an uploaded file, though it was listed before', async () => {
+    const offer = useCompatibilityOfferStore()
+    const { graph, node, image } = await loadedImageLoader()
+    expect(offer.nodes).toEqual([node])
+
+    addToComboValues(image, 'uploaded.png')
+    graph.incrementVersion()
+
+    expect(offer.nodes).toEqual([])
   })
 
   it('follows the workflow and root graph the app shows', () => {
