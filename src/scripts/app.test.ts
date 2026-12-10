@@ -3466,6 +3466,13 @@ describe('ComfyApp', () => {
         return node
       }
 
+      function failedToQueueToast() {
+        return expect.objectContaining({
+          kind: 'error',
+          title: t('toastMessages.failedToQueue')
+        })
+      }
+
       function swallowBuildErrors() {
         const original = app.graphToPrompt
         Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
@@ -3530,19 +3537,32 @@ describe('ComfyApp', () => {
         })
       })
 
-      it('marks the node without a message and stops the queue when an extension wrapper swallows the error, as Use Everywhere does while queueing', async () => {
-        const graph = new LGraph()
-        const node = addPresetText(graph, new Error('swallowed'))
-        const post = queueThrough(graph)
-        swallowBuildErrors()
+      it.for([
+        { errorsTab: true, reportedIn: 'the errors overlay' },
+        { errorsTab: false, reportedIn: 'a toast' }
+      ])(
+        'marks the node without a message, stops the queue and reports it in $reportedIn when an extension wrapper swallows the error, as Use Everywhere does while queueing',
+        async ({ errorsTab }) => {
+          const graph = new LGraph()
+          const node = addPresetText(graph, new Error('swallowed'))
+          const post = queueThrough(graph)
+          useSettingStore().settingValues[
+            'Comfy.RightSidePanel.ShowErrorsTab'
+          ] = errorsTab
+          swallowBuildErrors()
 
-        await expect(app.queuePrompt(0)).resolves.toBe(false)
+          await expect(app.queuePrompt(0)).resolves.toBe(false)
 
-        expect(post).not.toHaveBeenCalled()
-        expect(useExecutionErrorStore().lastNodeErrors).toEqual({
-          [String(node.id)]: hookFailure('PresetText|pysssss', '')
-        })
-      })
+          expect(post).not.toHaveBeenCalled()
+          expect(useExecutionErrorStore().lastNodeErrors).toEqual({
+            [String(node.id)]: hookFailure('PresetText|pysssss', '')
+          })
+          expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(errorsTab)
+          expect(useToast().toasts).toEqual(
+            errorsTab ? [] : [failedToQueueToast()]
+          )
+        }
+      )
 
       it.for([
         { kind: 'an object without a prototype', thrown: Object.create(null) },
@@ -3662,6 +3682,7 @@ describe('ComfyApp', () => {
             failureReason: 'prompt_build_failed'
           })
         )
+        expect(useToast().toasts).toEqual([failedToQueueToast()])
       })
 
       it('does not open the errors overlay over a workflow the user switched to during the build', async () => {
