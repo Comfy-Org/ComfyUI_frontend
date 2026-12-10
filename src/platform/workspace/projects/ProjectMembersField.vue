@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-3">
+  <div ref="root" class="flex flex-col gap-3">
     <div class="flex items-start gap-2">
       <SearchAutocomplete
         ref="search"
@@ -29,12 +29,13 @@
             <Tag
               v-for="member in pendingMembers"
               :key="member.id"
+              :data-pending-id="member.id"
               :label="member.name"
               removable
               :remove-label="
                 $t('projects.members.remove', { name: member.name })
               "
-              @remove="removePending(member.id)"
+              @remove="removePending(member.id, $event)"
             />
           </div>
         </template>
@@ -75,6 +76,7 @@
       <li
         v-for="member in addedMembers"
         :key="member.id"
+        :data-member-id="member.id"
         class="flex items-center gap-2"
       >
         <MemberIdentity
@@ -90,6 +92,7 @@
           "
           size="md"
           class="w-35 shrink-0"
+          data-member-role
           :disabled
           @update:model-value="setRole(member.id, $event)"
         />
@@ -97,8 +100,10 @@
           variant="textonly"
           size="icon"
           :disabled
+          :tooltip="$t('projects.members.remove', { name: member.name })"
           :aria-label="$t('projects.members.remove', { name: member.name })"
-          @click="remove(member.id)"
+          data-member-remove
+          @click="remove(member.id, $event)"
         >
           <i class="icon-[lucide--x]" aria-hidden="true" />
         </Button>
@@ -109,7 +114,7 @@
 
 <script setup lang="ts">
 import type { ProjectMemberInput } from '@comfyorg/ingest-types'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -142,6 +147,7 @@ const { t } = useI18n()
 
 const query = ref('')
 const search = useTemplateRef('search')
+const root = useTemplateRef<HTMLElement>('root')
 const pendingIds = ref<string[]>([])
 
 const roleOptions = computed(() =>
@@ -192,9 +198,46 @@ function pick(candidate: { id: string }) {
   search.value?.focus()
 }
 
-function removePending(id: string) {
+function findInField(selector: string) {
+  return root.value?.querySelector<HTMLElement>(selector) ?? null
+}
+
+function memberRowSelector(id: string) {
+  return `[data-member-id="${CSS.escape(id)}"]`
+}
+
+function idAfter(ids: string[], id: string) {
+  return ids[ids.indexOf(id) + 1]
+}
+
+function isKeyboardClick(event: Event) {
+  return event instanceof MouseEvent && event.detail === 0
+}
+
+async function focusAfterRemoval(nextSelector: string | undefined) {
+  await nextTick()
+  const next = nextSelector ? findInField(nextSelector) : null
+  if (next) next.focus()
+  else search.value?.focus()
+}
+
+function removePending(id: string, event: Event) {
   if (disabled) return
+  const nextId = idAfter(pendingIds.value, id)
   pendingIds.value = pendingIds.value.filter((pendingId) => pendingId !== id)
+  if (isKeyboardClick(event)) {
+    void focusAfterRemoval(
+      nextId && `[data-pending-id="${CSS.escape(nextId)}"] button`
+    )
+  }
+}
+
+async function revealInvited(id: string) {
+  await nextTick()
+  const row = findInField(memberRowSelector(id))
+  row?.scrollIntoView({ block: 'nearest' })
+  if (matches.value.length > 0) search.value?.focus()
+  else row?.querySelector<HTMLElement>('[data-member-role]')?.focus()
 }
 
 function invitePending() {
@@ -208,6 +251,8 @@ function invitePending() {
   }
   pendingIds.value = []
   query.value = ''
+  const lastAdded = toAdd.at(-1)
+  if (lastAdded) void revealInvited(lastAdded.user_id)
 }
 
 function setRole(id: string, value: string | number | undefined) {
@@ -219,8 +264,17 @@ function setRole(id: string, value: string | number | undefined) {
   )
 }
 
-function remove(id: string) {
+function remove(id: string, event: Event) {
   if (disabled) return
+  const nextId = idAfter(
+    addedMembers.value.map((member) => member.id),
+    id
+  )
   members.value = members.value.filter((member) => member.user_id !== id)
+  if (isKeyboardClick(event)) {
+    void focusAfterRemoval(
+      nextId && `${memberRowSelector(nextId)} [data-member-remove]`
+    )
+  }
 }
 </script>

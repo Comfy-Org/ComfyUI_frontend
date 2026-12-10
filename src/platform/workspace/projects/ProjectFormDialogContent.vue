@@ -1,7 +1,7 @@
 <template>
   <AppDialogPanel
     class="w-150 max-w-full"
-    body-class="flex flex-col gap-5 text-sm"
+    body-class="flex min-h-0 flex-col gap-5 overflow-y-auto text-sm"
     @close="close"
   >
     <template #title>
