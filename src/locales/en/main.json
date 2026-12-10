@@ -4528,19 +4528,18 @@
       "descriptionPlaceholder": "What is this project for?",
       "members": "Members",
       "runOn": "Run on",
-      "runOnShared": "Comfy cloud",
+      "runOnShared": "Comfy Cloud",
       "runOnOwn": "Own machines only"
     },
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
       "invite": "Invite",
-      "ownersSeeOutputs": "Workspace owners can see members' outputs",
+      "ownersSeeOutputs": "Workspace owners can see members' outputs.",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
       "roleFor": "Role for {name}",
-      "inviteRole": "Role for invited members",
       "clearSearch": "Clear search",
       "roles": {
         "admin": "Project admin",
