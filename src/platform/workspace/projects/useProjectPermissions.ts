@@ -123,12 +123,33 @@ export function useProjectPermissions() {
     )
   }
 
+  function canCancelJob(job?: { can_cancel?: boolean } | null): boolean {
+    if (!projectsStore.available) return true
+    if (typeof job?.can_cancel === 'boolean') return job.can_cancel
+    return canCancelQueue()
+  }
+
+  function canDeleteJob(job?: { can_delete?: boolean } | null): boolean {
+    if (!projectsStore.available) return true
+    if (typeof job?.can_delete === 'boolean') return job.can_delete
+    return can('project.queue', 'write_own')
+  }
+
+  function canModifyAsset(asset?: { can_modify?: boolean } | null): boolean {
+    if (!projectsStore.available) return true
+    if (typeof asset?.can_modify === 'boolean') return asset.can_modify
+    return pendingServerFact('BE-28887', can('project.assets', 'write_own'))
+  }
+
   return {
     permissions,
     can,
     canIn,
     canWriteWorkflow,
     canDuplicateWorkflow,
-    canCancelQueue
+    canCancelQueue,
+    canCancelJob,
+    canDeleteJob,
+    canModifyAsset
   }
 }

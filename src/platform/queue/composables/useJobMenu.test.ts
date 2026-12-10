@@ -1111,4 +1111,95 @@ describe('useJobMenu', () => {
       setSelectedProjectId(undefined)
     }
   })
+
+  it.for([
+    [
+      'editor on own running job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'running',
+      { can_cancel: true, can_delete: true },
+      'cancel-job',
+      true
+    ],
+    [
+      'editor on another member running job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'running',
+      { can_cancel: false, can_delete: false },
+      'cancel-job',
+      false
+    ],
+    [
+      'project admin on another member running job',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      'running',
+      { can_cancel: true, can_delete: false },
+      'cancel-job',
+      true
+    ],
+    [
+      'editor on own failed job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'failed',
+      { can_cancel: true, can_delete: true },
+      'delete',
+      true
+    ],
+    [
+      'editor on another member failed job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'failed',
+      { can_cancel: false, can_delete: false },
+      'delete',
+      false
+    ],
+    [
+      'editor on another member cancelled job',
+      listProjectsByRole.editor,
+      'proj-studio',
+      'cancelled',
+      { can_cancel: false, can_delete: false },
+      'delete',
+      false
+    ],
+    [
+      'projects off with can_cancel false',
+      null,
+      null,
+      'running',
+      { can_cancel: false, can_delete: false },
+      'cancel-job',
+      true
+    ]
+  ] as const)(
+    'gates per-job cancel and delete menu items for %s',
+    async ([, response, projectId, state, job, entryKey, expected]) => {
+      try {
+        if (response) {
+          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+          const store = useProjectsStore()
+          await store.load()
+          store.select(projectId)
+        }
+        const { jobMenuEntries } = mountJobMenu()
+
+        setCurrentItem(
+          createJobItem({
+            state,
+            taskRef: { job }
+          })
+        )
+        await nextTick()
+        const entry = jobMenuEntries.value.find((e) => e.key === entryKey)
+        expect(entry?.visible !== false).toBe(expected)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    }
+  )
 })

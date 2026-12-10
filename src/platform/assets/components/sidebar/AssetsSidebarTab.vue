@@ -235,7 +235,7 @@ const Load3dViewerContent = defineAsyncComponent(
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
-const { can } = useProjectPermissions()
+const { can, canModifyAsset } = useProjectPermissions()
 
 const { closable = true } = defineProps<{ closable?: boolean }>()
 
@@ -286,10 +286,16 @@ useDismissableOverlay({
   dismissOnScroll: true
 })
 
-const shouldShowDeleteButton = computed(
+const canDeleteInCurrentTab = computed(
   () =>
     (activeTab.value !== 'input' || flags.assetDeletionEnabled) &&
     can('project.assets', 'write_own')
+)
+
+const shouldShowDeleteButton = computed(
+  () =>
+    canDeleteInCurrentTab.value &&
+    selectedAssets.value.every((asset) => canModifyAsset(asset))
 )
 
 const toast = useToast()
@@ -529,7 +535,8 @@ function handleAssetSelectionToggle(asset: AssetItem) {
 function canDeleteAsset(asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
   return (
-    shouldShowDeleteButton.value &&
+    canDeleteInCurrentTab.value &&
+    canModifyAsset(asset) &&
     (assetType === 'output' || (assetType === 'input' && isCloud))
   )
 }
@@ -568,6 +575,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const canDelete = () => canDeleteAsset(asset)
   const selection = selectedAssets.value
   const isBulk = selection.length > 1 && isSelected(asset.id)
+  const canDeleteBulk = () => selection.every((item) => canDeleteAsset(item))
 
   if (isBulk) {
     contextMenuItems.value = [
@@ -597,12 +605,12 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
       },
       {
         separator: true,
-        visible: canDelete
+        visible: canDeleteBulk
       },
       {
         label: t('mediaAsset.selection.deleteSelectedAll'),
         icon: 'icon-[lucide--trash-2]',
-        visible: canDelete,
+        visible: canDeleteBulk,
         command: () => handleBulkDelete(selection)
       }
     ]

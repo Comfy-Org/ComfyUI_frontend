@@ -10,6 +10,10 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 import { assetService } from '@/platform/assets/services/assetService'
 import type * as DistributionTypes from '@/platform/distribution/types'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import ModelInfoPanel from './ModelInfoPanel.vue'
@@ -540,5 +544,56 @@ describe('ModelInfoPanel', () => {
         screen.getByText('assetBrowser.modelInfo.modelDescription')
       ).toBeInTheDocument()
     })
+  })
+
+  describe('Project permissions', () => {
+    it.for([
+      [
+        'editor on own mutable asset',
+        listProjectsByRole.editor,
+        'proj-studio',
+        true,
+        true
+      ],
+      [
+        'editor on another member mutable asset',
+        listProjectsByRole.editor,
+        'proj-studio',
+        false,
+        false
+      ],
+      [
+        'project admin on another member mutable asset',
+        listProjectsByRole.projectAdmin,
+        'proj-studio',
+        true,
+        true
+      ],
+      ['projects off with can_modify false', null, null, false, true]
+    ] as const)(
+      'gates rename and model-type edit controls for %s',
+      async ([, response, projectId, canModify, expected]) => {
+        try {
+          mockDistribution.isCloud = true
+          if (response) {
+            vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+            const store = useProjectsStore()
+            await store.load()
+            store.select(projectId)
+          }
+          renderPanel(
+            createMockAsset({ is_immutable: false, can_modify: canModify })
+          )
+          const editNameButton = screen.queryByRole('button', {
+            name: 'assetBrowser.modelInfo.editDisplayName'
+          })
+          const modelTypeSelect = screen.queryByRole('combobox')
+          expect(editNameButton !== null).toBe(expected)
+          expect(modelTypeSelect !== null).toBe(expected)
+        } finally {
+          setSelectedProjectId(undefined)
+        }
+      }
+    )
   })
 })

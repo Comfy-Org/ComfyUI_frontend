@@ -69,6 +69,7 @@ import { api } from '@/scripts/api'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
@@ -85,6 +86,7 @@ const emit = defineEmits<{
 
 const { t, n } = useI18n()
 const queueStore = useQueueStore()
+const { canCancelJob } = useProjectPermissions()
 const commandStore = useCommandStore()
 const executionStore = useExecutionStore()
 const assetsStore = useAssetsStore()
@@ -269,14 +271,13 @@ const cancelQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
 
 const interruptAll = wrapWithErrorHandlingAsync(async () => {
   trackFeatureUsed()
-  const tasks = queueStore.runningTasks
+  const tasks = queueStore.runningTasks.filter((task) => canCancelJob(task.job))
   const jobIds = tasks
     .map((task) => task.jobId)
     .filter((id): id is string => typeof id === 'string' && id.length > 0)
 
   if (!jobIds.length) return
 
-  // State-agnostic batch cancel (see api.ts cancelJobs for the runtime-parity caveat).
   await api.cancelJobs(jobIds)
   executionStore.clearInitializationByJobIds(jobIds)
   await queueStore.update()

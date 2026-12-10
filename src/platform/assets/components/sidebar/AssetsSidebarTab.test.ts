@@ -1147,4 +1147,59 @@ describe('AssetsSidebarTab project assets', () => {
       })
     ).toBeNull()
   })
+
+  it.for([
+    [
+      'editor on own asset',
+      listProjectsByRole.editor,
+      'proj-studio',
+      true,
+      true
+    ],
+    [
+      'editor on another member asset',
+      listProjectsByRole.editor,
+      'proj-studio',
+      false,
+      false
+    ],
+    [
+      'project admin on another member asset',
+      listProjectsByRole.projectAdmin,
+      'proj-studio',
+      true,
+      true
+    ],
+    [
+      'default project on own asset',
+      listProjectsByRole.editor,
+      'proj-default',
+      true,
+      true
+    ],
+    ['projects off even with can_modify false', null, null, false, true]
+  ] as const)(
+    'gates single-asset context menu Delete by can_modify for %s',
+    async ([, response, projectId, canModify, expected]) => {
+      if (response) {
+        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select(projectId)
+      }
+      useAssetsStore().outputAssets.items = [
+        { ...folderAsset, can_modify: canModify }
+      ]
+      renderTab()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+
+      const deleteItem = screen.queryByRole('menuitem', {
+        name: 'mediaAsset.actions.delete'
+      })
+      expect(deleteItem !== null).toBe(expected)
+    }
+  )
 })

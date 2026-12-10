@@ -13,6 +13,10 @@ import type {
   JobListItem
 } from '@/platform/queue/presentation/queueDisplay'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 
 import JobAssetsList from './JobAssetsList.vue'
 
@@ -80,6 +84,10 @@ type TestPreviewOutput = {
 type TestTaskRef = {
   workflowId?: string
   previewOutput?: TestPreviewOutput
+  job?: {
+    can_cancel?: boolean
+    can_delete?: boolean
+  }
 }
 
 type TestJobListItem = Omit<JobListItem, 'taskRef'> & {
@@ -606,6 +614,96 @@ describe('JobAssetsList', () => {
           screen.queryByRole('button', { name: 'Resume' })
         ).not.toBeInTheDocument()
         expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      }
+    )
+  })
+
+  describe('project per-job permissions', () => {
+    async function hoverRow(container: Element, jobId: string) {
+      await fireEvent.mouseEnter(
+        container.querySelector(`[data-job-id="${jobId}"]`)!
+      )
+    }
+
+    it.for([
+      [
+        'editor on own running job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'running',
+        { can_cancel: true, can_delete: true },
+        'Cancel',
+        true
+      ],
+      [
+        'editor on another member running job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'running',
+        { can_cancel: false, can_delete: false },
+        'Cancel',
+        false
+      ],
+      [
+        'project admin on another member running job',
+        listProjectsByRole.projectAdmin,
+        'proj-studio',
+        'running',
+        { can_cancel: true, can_delete: false },
+        'Cancel',
+        true
+      ],
+      [
+        'editor on own failed job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'failed',
+        { can_cancel: true, can_delete: true },
+        'Delete',
+        true
+      ],
+      [
+        'editor on another member failed job',
+        listProjectsByRole.editor,
+        'proj-studio',
+        'failed',
+        { can_cancel: false, can_delete: false },
+        'Delete',
+        false
+      ],
+      [
+        'projects off with can_cancel false',
+        null,
+        null,
+        'running',
+        { can_cancel: false, can_delete: false },
+        'Cancel',
+        true
+      ]
+    ] as const)(
+      'gates row action button for %s',
+      async ([, response, projectId, state, jobFlags, label, expected]) => {
+        try {
+          if (response) {
+            vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
+            const store = useProjectsStore()
+            await store.load()
+            store.select(projectId)
+          }
+          const job = buildJob({
+            id: 'perm-job',
+            state,
+            taskRef: { job: jobFlags }
+          })
+          const { container } = renderJobAssetsList({ jobs: [job] })
+
+          await hoverRow(container, job.id)
+
+          const button = screen.queryByRole('button', { name: label })
+          expect(button !== null).toBe(expected)
+        } finally {
+          setSelectedProjectId(undefined)
+        }
       }
     )
   })
