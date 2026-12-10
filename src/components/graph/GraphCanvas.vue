@@ -661,6 +661,26 @@ function captureStartupWorkflow() {
   }
 }
 
+function readBootDeploymentId() {
+  const { bootDeployment } = useDeploymentPickStore()
+  return bootDeployment === null ? null : bootDeployment?.deployment_id
+}
+
+function loadStartupTemplate(hasLinkedTemplateNavigation: boolean) {
+  if (
+    hasLinkedTemplateNavigation &&
+    !workspaceRunEntry.canLoadLinkedTemplate({
+      activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
+      activeDeploymentId: readBootDeploymentId()
+    })
+  )
+    return
+
+  return workflowPersistence.loadTemplateFromUrlIfPresent(
+    hasLinkedTemplateNavigation
+  )
+}
+
 function finishWorkspaceRunEntry(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
@@ -672,15 +692,13 @@ function finishWorkspaceRunEntry(
   const sameWorkflow =
     workflowId === startup.workflowId &&
     graphGeneration === startup.graphGeneration
-  const { bootDeployment } = useDeploymentPickStore()
   const settledWorkspaceEntry = workspaceRunEntry.bind({
     workflowId: sameWorkflow ? workflowId : undefined,
     activeWorkspaceId: startup.workspaceId,
     deploymentConfirmed,
     graphGeneration,
     loadedTemplateId,
-    activeDeploymentId:
-      bootDeployment === null ? null : bootDeployment?.deployment_id
+    activeDeploymentId: readBootDeploymentId()
   })
   if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
 }
@@ -713,8 +731,8 @@ onMounted(async () => {
   comfyApp.vueAppReady = true
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
-  // Keep the template link available to the editor that boots after a switch.
-  const deferTemplateCleanup = workspaceRunEntry.hasLinkedTemplateNavigation
+  const hasLinkedTemplateNavigation =
+    workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplateId: string | undefined
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
@@ -789,10 +807,7 @@ onMounted(async () => {
     await bootstrapTracer.settle('bootstrap/workflow-restore', async () => {
       startupOutcome = await workflowPersistence.initializeWorkflow()
       await workflowPersistence.restoreWorkflowTabsState()
-      urlTemplateId =
-        await workflowPersistence.loadTemplateFromUrlIfPresent(
-          deferTemplateCleanup
-        )
+      urlTemplateId = await loadStartupTemplate(hasLinkedTemplateNavigation)
       if (!workflowStore.activeWorkflow)
         await useWorkflowService().loadDefaultWorkflow()
       await useFirstRunEntry().handleStartupOutcome(startupOutcome)
@@ -809,7 +824,7 @@ onMounted(async () => {
     startupWorkflow,
     deploymentConfirmed,
     urlTemplateId,
-    deferTemplateCleanup
+    hasLinkedTemplateNavigation
   )
 
   const { useReleaseStore } =

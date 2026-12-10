@@ -9,24 +9,33 @@ import type {
 const DEADLINE_MS = 120_000
 const MAX_EARLY_OUTCOMES = 32
 
-type ImageOutcome = Extract<
-  RunImageOutputOutcome,
-  'visible' | 'freshness_unknown'
->
-type ObservedOutcome = ImageOutcome | 'execution_failed' | 'cancelled'
-type Observation = {
-  at: number
-  outcome: ObservedOutcome | 'execution_completed'
+type ExecutionFailure = 'execution_failed' | 'cancelled'
+type ObservationEvent =
+  | { outcome: 'image_visible'; nodeId: string }
+  | { outcome: 'cache_recorded'; nodes: ReadonlySet<string> }
+  | { outcome: ExecutionFailure | 'execution_completed' }
+type Observation = ObservationEvent & { at: number }
+type AcceptedAttempt = {
+  saveImageNodeIds: readonly string[]
+  settle: (observation: Observation) => void
 }
 type AttemptState =
   | { kind: 'queued' }
+  | { kind: 'submittingWithoutImage' }
   | { kind: 'submitting'; at: number; saveImageNodeIds: readonly string[] }
-  | { kind: 'accepted'; promptId: string; saveImageNodeIds: readonly string[] }
+  | {
+      kind: 'accepted'
+      promptId: string
+      saveImageNodeIds: readonly string[]
+    }
   | { kind: 'resolved' }
 
 export interface RunImageOutputAttempt {
-  beginSubmission(saveImageNodeIds?: readonly string[]): void
-  accept(promptId: string | undefined): void
+  beginSubmission(saveImageNodeIds: readonly string[]): void
+  accept(
+    promptId: string | undefined,
+    nodeErrors?: Record<string, unknown>
+  ): void
   rejectSubmission(): void
 }
 
@@ -49,35 +58,64 @@ function isPersistedImage(image: unknown): image is object {
   )
 }
 
+function skippedOutputIds(nodeErrors: Record<string, unknown> = {}) {
+  const ids = new Set<string>()
+  for (const [id, error] of Object.entries(nodeErrors)) {
+    if (
+      !error ||
+      typeof error !== 'object' ||
+      !('dependent_outputs' in error) ||
+      !Array.isArray(error.dependent_outputs)
+    )
+      return
+    ids.add(id)
+    const outputs: readonly unknown[] = error.dependent_outputs
+    for (const output of outputs) {
+      if (typeof output === 'string' || typeof output === 'number')
+        ids.add(String(output))
+    }
+  }
+  return ids
+}
+
 export function createRunImageOutputTracker() {
   const images = new WeakMap<object, { promptId: string; nodeId: string }>()
-  const accepted = new Map<string, (observation: Observation) => void>()
-  const early = new Map<string, Observation>()
-  const cachedNodes = new Map<string, Set<string>>()
-  const freshOutputPrompts = new Set<string>()
+  const accepted = new Map<string, AcceptedAttempt>()
+  const early = new Map<string, Observation[]>()
+  const cachedNodes = new Map<string, ReadonlySet<string>>()
   let pendingSubmissions = 0
 
-  function observe(promptId: string, outcome: Observation['outcome']): void {
-    const observation = { at: performance.now(), outcome }
-    const resolve = accepted.get(promptId)
-    if (resolve) resolve(observation)
-    else if (pendingSubmissions && canRememberEarlyOutcome(promptId)) {
-      early.set(promptId, observation)
+  function observe(promptId: string, event: ObservationEvent): void {
+    const attempt = accepted.get(promptId)
+    if (!attempt && !pendingSubmissions) return
+
+    const observation = { ...event, at: performance.now() }
+    if (attempt) return attempt.settle(observation)
+
+    const observations = early.get(promptId)
+    if (observations) {
+      if (observation.outcome === 'cache_recorded') {
+        if (!observations.some(({ outcome }) => outcome === 'cache_recorded'))
+          observations.push(observation)
+      } else if (observations.length < MAX_EARLY_OUTCOMES)
+        observations.push(observation)
+    } else if (early.size < MAX_EARLY_OUTCOMES) {
+      early.set(promptId, [observation])
     }
   }
 
-  function canRememberEarlyOutcome(promptId: string): boolean {
-    const recorded = early.get(promptId)
-    return recorded
-      ? recorded.outcome === 'execution_completed'
-      : early.size < MAX_EARLY_OUTCOMES
+  function isTrackedOutputNode(promptId: string, nodeId: string): boolean {
+    const attempt = accepted.get(promptId)
+    return attempt
+      ? attempt.saveImageNodeIds.includes(nodeId)
+      : pendingSubmissions > 0
   }
 
   function start(
     executionMode: RunImageOutputMetadata['execution_mode'],
-    emit: (event: RunImageOutputMetadata) => void
+    emit: (event: RunImageOutputMetadata) => void,
+    startedAt = performance.now()
   ): RunImageOutputAttempt {
-    const startedAt = performance.now()
     const cohort = {
       started_at_unix_ms: performance.timeOrigin + startedAt,
       execution_mode: executionMode,
@@ -85,19 +123,22 @@ export function createRunImageOutputTracker() {
       output_kind: 'persisted_image'
     } as const
     let state: AttemptState = { kind: 'queued' }
-    const timer = window.setTimeout(() => resolve('timed_out'), DEADLINE_MS)
-    emit({ ...cohort, phase: 'started', duration_ms: 1 })
+    let executionCompleted = false
+    let timer: number | undefined
+
+    function emitStart() {
+      emit({ ...cohort, phase: 'started', duration_ms: 1 })
+    }
+
+    function closeAttempt() {
+      state = { kind: 'resolved' }
+      window.clearTimeout(timer)
+    }
 
     function releaseSubmission() {
       pendingSubmissions--
       if (pendingSubmissions) return
       early.clear()
-      for (const id of cachedNodes.keys()) {
-        if (!accepted.has(id)) {
-          cachedNodes.delete(id)
-          freshOutputPrompts.delete(id)
-        }
-      }
     }
 
     function resolve(
@@ -105,14 +146,14 @@ export function createRunImageOutputTracker() {
       at = performance.now()
     ): void {
       if (state.kind === 'resolved') return
+      const started = state.kind === 'accepted'
       if (state.kind === 'submitting') releaseSubmission()
       if (state.kind === 'accepted') {
         accepted.delete(state.promptId)
         cachedNodes.delete(state.promptId)
-        freshOutputPrompts.delete(state.promptId)
       }
-      state = { kind: 'resolved' }
-      window.clearTimeout(timer)
+      closeAttempt()
+      if (!started) emitStart()
       const elapsed = at - startedAt
       const timedOut = outcome === 'timed_out' || elapsed >= DEADLINE_MS
       emit({
@@ -123,35 +164,74 @@ export function createRunImageOutputTracker() {
       })
     }
 
-    function settleObservation({ at, outcome }: Observation): void {
-      if (outcome !== 'execution_completed') return resolve(outcome, at)
-      if (state.kind !== 'accepted' || !state.saveImageNodeIds.length) return
+    function settleObservation(observation: Observation): void {
+      if (state.kind !== 'accepted') return
+      const { at, outcome } = observation
+      if (outcome === 'cache_recorded' && !cachedNodes.has(state.promptId))
+        cachedNodes.set(state.promptId, observation.nodes)
       const cached = cachedNodes.get(state.promptId)
+
+      if (outcome === 'image_visible') {
+        const { nodeId } = observation
+        if (state.saveImageNodeIds.includes(nodeId) && !cached?.has(nodeId))
+          resolve(cached ? 'visible' : 'freshness_unknown', at)
+        return
+      }
+
+      if (outcome === 'execution_completed') executionCompleted = true
+      else if (outcome !== 'cache_recorded') return resolve(outcome, at)
+
       if (
+        executionCompleted &&
         cached &&
-        !freshOutputPrompts.has(state.promptId) &&
-        state.saveImageNodeIds.every((node) => cached.has(node))
+        state.saveImageNodeIds.length > 0 &&
+        state.saveImageNodeIds.every((nodeId) => cached.has(nodeId))
       )
         resolve('cache_only', at)
     }
 
     return {
-      beginSubmission(saveImageNodeIds = []) {
+      beginSubmission(saveImageNodeIds) {
         if (state.kind !== 'queued') return
+        if (saveImageNodeIds.length === 0) {
+          state = { kind: 'submittingWithoutImage' }
+          return
+        }
         pendingSubmissions++
-        state = { kind: 'submitting', at: performance.now(), saveImageNodeIds }
+        state = {
+          kind: 'submitting',
+          at: performance.now(),
+          saveImageNodeIds
+        }
       },
-      accept(promptId) {
+      accept(promptId, nodeErrors) {
+        if (state.kind === 'submittingWithoutImage') {
+          if (promptId) closeAttempt()
+          else resolve('submission_failed')
+          return
+        }
         if (state.kind !== 'submitting') return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
-        const { at: submissionAt, saveImageNodeIds } = state
+        const { at: submissionAt } = state
+        const skipped = skippedOutputIds(nodeErrors)
+        const saveImageNodeIds = skipped
+          ? state.saveImageNodeIds.filter((id) => !skipped.has(id))
+          : []
         const observed = early.get(promptId)
         early.delete(promptId)
-        state = { kind: 'accepted', promptId, saveImageNodeIds }
-        accepted.set(promptId, settleObservation)
         releaseSubmission()
-        if (observed && observed.at >= submissionAt) settleObservation(observed)
+        if (!saveImageNodeIds.length) return closeAttempt()
+
+        state = { kind: 'accepted', promptId, saveImageNodeIds }
+        accepted.set(promptId, { saveImageNodeIds, settle: settleObservation })
+        emitStart()
+        for (const observation of observed ?? [])
+          if (observation.at >= submissionAt) settleObservation(observation)
+        if (!accepted.has(promptId)) return
+        const remaining = DEADLINE_MS - (performance.now() - startedAt)
+        if (remaining <= 0) return resolve('timed_out')
+        timer = window.setTimeout(() => resolve('timed_out'), remaining)
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')
@@ -159,38 +239,32 @@ export function createRunImageOutputTracker() {
     }
   }
 
-  function hasEarlyCacheCapacity(): boolean {
-    let pendingFrames = 0
-    for (const promptId of cachedNodes.keys()) {
-      if (accepted.has(promptId)) continue
-      if (++pendingFrames >= MAX_EARLY_OUTCOMES) return false
-    }
-    return true
-  }
-
   function recordCachedNodes(
     promptId: string,
     nodes: readonly (string | number)[]
   ): void {
-    if (cachedNodes.has(promptId)) return
     if (
-      !accepted.has(promptId) &&
-      (!pendingSubmissions || !hasEarlyCacheCapacity())
+      cachedNodes.has(promptId) ||
+      (!accepted.has(promptId) && !pendingSubmissions)
     )
       return
-    cachedNodes.set(promptId, new Set(nodes.map(String)))
+    observe(promptId, {
+      outcome: 'cache_recorded',
+      nodes: new Set(nodes.map(String))
+    })
   }
 
   function recordOutput(
     promptId: string,
     node: string | number,
-    output: unknown,
-    source: 'live' | 'replay' = 'live'
+    output: unknown
   ): void {
-    const cached = cachedNodes.get(promptId)
     const nodeId = String(node)
-    if (cached?.has(nodeId)) return
-    if (!cached && (source !== 'replay' || !accepted.has(promptId))) return
+    if (
+      !isTrackedOutputNode(promptId, nodeId) ||
+      cachedNodes.get(promptId)?.has(nodeId)
+    )
+      return
     if (
       !output ||
       typeof output !== 'object' ||
@@ -201,7 +275,6 @@ export function createRunImageOutputTracker() {
     const outputImages: readonly unknown[] = output.images
     for (const image of outputImages) {
       if (!isPersistedImage(image)) continue
-      if (cached) freshOutputPrompts.add(promptId)
       const raw = toRaw(image)
       if (images.get(raw)?.promptId !== promptId)
         images.set(raw, { promptId, nodeId })
@@ -249,10 +322,10 @@ export function createRunImageOutputTracker() {
   }
 
   function hasTrackedImage(image: ResultItem): boolean {
-    const promptId = images.get(toRaw(image))?.promptId
+    const origin = images.get(toRaw(image))
     return (
-      promptId !== undefined &&
-      (accepted.has(promptId) || pendingSubmissions > 0)
+      origin !== undefined &&
+      isTrackedOutputNode(origin.promptId, origin.nodeId)
     )
   }
 
@@ -270,21 +343,19 @@ export function createRunImageOutputTracker() {
 
   function observeVisibleImage(image: ResultItem): void {
     const origin = images.get(toRaw(image))
-    if (!origin) return
-    const cached = cachedNodes.get(origin.promptId)
-    if (cached?.has(origin.nodeId)) return
-    observe(origin.promptId, cached ? 'visible' : 'freshness_unknown')
+    if (origin)
+      observe(origin.promptId, {
+        outcome: 'image_visible',
+        nodeId: origin.nodeId
+      })
   }
 
   function observeExecutionCompleted(promptId: string): void {
-    observe(promptId, 'execution_completed')
+    observe(promptId, { outcome: 'execution_completed' })
   }
 
-  function observeFailure(
-    promptId: string,
-    outcome: Exclude<ObservedOutcome, ImageOutcome>
-  ): void {
-    observe(promptId, outcome)
+  function observeFailure(promptId: string, outcome: ExecutionFailure): void {
+    observe(promptId, { outcome })
   }
 
   return {

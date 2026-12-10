@@ -1119,19 +1119,36 @@ describe('deployment model options at startup', () => {
     }
   )
 
-  it.for([true, false])(
-    'consumes a linked template only when startup stays on the page (reload: %s)',
-    async (reloading) => {
+  it.for([
+    { bootTarget: 'outgoing', reloading: true, opensTemplate: false },
+    { bootTarget: 'destination', reloading: false, opensTemplate: true }
+  ])(
+    'only opens the linked template in the destination editor ($bootTarget)',
+    async ({ bootTarget, reloading, opensTemplate }) => {
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&deployment=destination&template=linked'
+        )
+      )
       vi.spyOn(
         workspaceRunEntry,
         'hasLinkedTemplateNavigation',
         'get'
       ).mockReturnValue(true)
+      vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
+        entry.canLoadLinkedTemplate
+      )
+      useDeploymentPickStore().bootDeployment = fromPartial({
+        deployment_id: bootTarget
+      })
       mocks.runUrlActionLoaders.mockResolvedValueOnce(reloading)
 
       await mountGraphCanvas()
 
-      expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledWith(true)
+      expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledTimes(
+        opensTemplate ? 1 : 0
+      )
       expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
         reloading ? 0 : 1
       )

@@ -157,16 +157,16 @@ describe('Workspace run entry', () => {
     ).toBeUndefined()
   })
 
-  it('does not attribute a later run if an eligible run precedes editor readiness', () => {
+  it('attributes later Runs on the confirmed workflow after an untagged early Run', () => {
     const entry = createWorkspaceRunEntry()
     entry.capture(launch)
     expect(
       entry.forRun(editor.workflowId, editor.graphGeneration)
     ).toBeUndefined()
     expect(entry.bind(editor)).toBe(true)
-    expect(
-      entry.forRun(editor.workflowId, editor.graphGeneration)
-    ).toBeUndefined()
+    expect(entry.forRun(editor.workflowId, editor.graphGeneration)).toBe(
+      'workspace_web'
+    )
   })
 
   it('forgets the entry after a workflow switch or in-place graph replacement', () => {

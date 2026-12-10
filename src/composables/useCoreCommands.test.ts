@@ -1295,6 +1295,34 @@ describe('useCoreCommands', () => {
       }
     )
 
+    it.for([
+      ['Comfy.QueuePrompt', 0],
+      ['Comfy.QueuePromptFront', -1]
+    ] as const)(
+      '%s preserves the button click time through billing initialization',
+      async ([id, number]) => {
+        mockDistributionState.isCloud = true
+        mockBillingState.initialized = false
+        mockBillingState.routing = 'unknown'
+        const now = vi.spyOn(performance, 'now').mockReturnValue(25)
+        onTestFinished(() => now.mockRestore())
+        mockBillingState.onInitialize = () => {
+          now.mockReturnValue(125)
+          mockBillingState.routing = 'workspace'
+          mockBillingState.initialized = true
+          mockBillingState.canAccessSubscriptionFeatures = true
+        }
+        const metadata = { trigger_source: 'button' }
+
+        await findCmd(id).function(metadata)
+
+        expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 1, {
+          intent: metadata,
+          runImageClickedAt: 25
+        })
+      }
+    )
+
     it('Comfy.QueuePrompt waits for billing to load on Cloud instead of denying a subscribed user', async () => {
       mockDistributionState.isCloud = true
       mockBillingState.canAccessSubscriptionFeatures = false

@@ -27,7 +27,7 @@ interface WorkspaceLaunch {
 }
 
 type Entry =
-  | { kind: 'initial' | 'closed' | 'abandoned' }
+  | { kind: 'initial' | 'closed' }
   | ({ kind: 'pending' } & WorkspaceLaunch)
   | { kind: 'bound'; workflowId: string; graphGeneration: number }
 
@@ -84,13 +84,19 @@ function recordedTarget(state: Record<string, unknown>, key: string) {
   return typeof value === 'string' ? value : null
 }
 
-function matchesLaunchTarget(launch: WorkspaceLaunch, startup: EditorStartup) {
-  const { workspace, deployment, template } = launch
+type LaunchContext = Pick<
+  EditorStartup,
+  'activeWorkspaceId' | 'activeDeploymentId'
+>
+
+function matchesLaunchContext(
+  { workspace, deployment }: WorkspaceLaunch,
+  { activeWorkspaceId, activeDeploymentId }: LaunchContext
+): boolean {
   const deploymentId = deployment === 'standard' ? null : deployment
   return (
-    (workspace === null || startup.activeWorkspaceId === workspace) &&
-    (deployment === null || startup.activeDeploymentId === deploymentId) &&
-    (template === null || startup.loadedTemplateId === template)
+    (workspace === null || activeWorkspaceId === workspace) &&
+    (deployment === null || activeDeploymentId === deploymentId)
   )
 }
 
@@ -108,6 +114,10 @@ export function createWorkspaceRunEntry() {
         launch.template !== null &&
         (launch.workspace !== null || launch.deployment !== null)
       )
+    },
+    canLoadLinkedTemplate(context: LaunchContext): boolean {
+      const launch = entry.value
+      return launch.kind === 'pending' && matchesLaunchContext(launch, context)
     },
     capture(url: URL, history?: EntryHistory): void {
       if (entry.value.kind !== 'initial') return
@@ -129,10 +139,6 @@ export function createWorkspaceRunEntry() {
       entry.value = { kind: 'pending', template, workspace, deployment }
     },
     bind(startup: EditorStartup): boolean {
-      if (entry.value.kind === 'abandoned') {
-        entry.value = { kind: 'closed' }
-        return true
-      }
       const launch = entry.value
       if (launch.kind !== 'pending') return false
       entry.value = { kind: 'closed' }
@@ -140,7 +146,9 @@ export function createWorkspaceRunEntry() {
       if (
         deploymentConfirmed &&
         workflowId &&
-        matchesLaunchTarget(launch, startup)
+        matchesLaunchContext(launch, startup) &&
+        (launch.template === null ||
+          startup.loadedTemplateId === launch.template)
       ) {
         entry.value = { kind: 'bound', workflowId, graphGeneration }
       }
@@ -160,7 +168,6 @@ export function createWorkspaceRunEntry() {
       workflowId: string | undefined,
       graphGeneration: number
     ): 'workspace_web' | undefined {
-      if (entry.value.kind === 'pending') entry.value = { kind: 'abandoned' }
       if (entry.value.kind !== 'bound') return
       const matches =
         entry.value.workflowId === workflowId &&

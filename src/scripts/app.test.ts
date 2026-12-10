@@ -113,6 +113,7 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import * as distribution from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
@@ -3453,6 +3454,160 @@ describe('ComfyApp', () => {
         )
       }
     )
+
+    it('reports cache-only when the top-level SaveImage is cached and a nested SaveImage runs', async () => {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8:1': { class_type: 'SaveImage', inputs: {} }
+        }
+      })
+      const promptId = 'top-level-save-image'
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: promptId })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      runImageOutput.recordCachedNodes(promptId, [topLevel.id])
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome: 'cache_only' })
+      )
+    })
+
+    it('does not track a Run when the server skips its only SaveImage target', async () => {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8': { class_type: 'PreviewImage', inputs: {} }
+        }
+      })
+      const promptId = 'skipped-save-image'
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: {
+          '7': {
+            ...nodeError([validationError('required_input_missing', 'image')]),
+            dependent_outputs: [String(topLevel.id)]
+          }
+        }
+      })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not track an accepted Run when Chat pruning removes every SaveImage', async () => {
+      const graph = new LGraph()
+      function addNode(type: string) {
+        const node = new LGraphNode(type)
+        node.comfyClass = type
+        graph.add(node)
+        return String(node.id)
+      }
+      const chat = addNode('ChatInput')
+      const encode = addNode('CLIPTextEncode')
+      const sample = addNode('KSampler')
+      const decode = addNode('VAEDecode')
+      const save = addNode('SaveImage')
+      const empty = addNode('EmptyImage')
+      const preview = addNode('PreviewImage')
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      useNodeDefStore().updateNodeDefs(
+        ['ChatInput', 'EmptyImage', 'PreviewImage'].map((name) => ({
+          name,
+          display_name: name,
+          category: 'test',
+          python_module:
+            name === 'ChatInput' ? 'comfy_extras.nodes_chat' : 'nodes',
+          description: '',
+          output: [],
+          output_node: name === 'PreviewImage',
+          input: {}
+        }))
+      )
+      const previewPrompt = {
+        [empty]: {
+          class_type: 'EmptyImage',
+          inputs: { width: 64, height: 64, batch_size: 1, color: 0 }
+        },
+        [preview]: {
+          class_type: 'PreviewImage',
+          inputs: { images: [empty, 0] }
+        }
+      }
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [chat]: { class_type: 'ChatInput', inputs: {} },
+          [encode]: {
+            class_type: 'CLIPTextEncode',
+            inputs: { text: [chat, 0] }
+          },
+          [sample]: {
+            class_type: 'KSampler',
+            inputs: { positive: [encode, 0] }
+          },
+          [decode]: {
+            class_type: 'VAEDecode',
+            inputs: { samples: [sample, 0] }
+          },
+          [save]: { class_type: 'SaveImage', inputs: { images: [decode, 0] } },
+          ...previewPrompt
+        }
+      })
+      const promptId = 'preview-only'
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: promptId })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(true)
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        0,
+        expect.objectContaining({ output: previewPrompt }),
+        expect.anything()
+      )
+      runImageOutput.recordCachedNodes(promptId, [])
+      runImageOutput.observeExecutionCompleted(promptId)
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()

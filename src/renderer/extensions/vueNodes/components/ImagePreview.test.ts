@@ -138,13 +138,13 @@ describe('ImagePreview', () => {
     await nextTick()
   }
 
-  it('counts an acknowledged output after a same-source projection refresh and viewport intersection', async () => {
+  it('counts an acknowledged output after a projection refresh and the covering dialog closes', async () => {
     const emit = vi.fn()
     const attempt = runImageOutput.start('cloud', emit)
     const source: ResultItem = { filename: 'render.png', type: 'output' }
     const parsed = outputItem('render.png')
     const projected = { ...parsed }
-    attempt.beginSubmission()
+    attempt.beginSubmission(['1'])
     attempt.accept('tracked-run')
     runImageOutput.recordCachedNodes('tracked-run', [])
     runImageOutput.recordOutput('tracked-run', 1, { images: [source] })
@@ -193,6 +193,17 @@ describe('ImagePreview', () => {
     runImageOutput.projectImage([source], parsed, refreshed)
     await rerender({ items: [refreshed] })
     expect(emit).toHaveBeenCalledTimes(1)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('data-state', 'open')
+    document.body.append(dialog)
+    onTestFinished(() => dialog.remove())
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    const observe = vi.spyOn(NativeObserver.prototype, 'observe')
+    dialog.remove()
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)

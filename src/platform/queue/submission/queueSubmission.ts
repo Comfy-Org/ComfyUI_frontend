@@ -22,7 +22,7 @@ import {
   isGraphLoading
 } from '@/core/graph/graphLoadState'
 import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { t } from '@/i18n'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
@@ -260,6 +260,10 @@ function refusedAfterChatPruning(
   )
 }
 
+function isActiveSaveImage(node: LGraphNode): boolean {
+  return node.comfyClass === 'SaveImage' && node.mode === LGraphEventMode.ALWAYS
+}
+
 function startRunImageOutput(
   batchCount: number,
   options: QueuePromptOptions,
@@ -277,10 +281,7 @@ function startRunImageOutput(
     options.submission ||
     getWorkflowMode(workflow) !== 'graph' ||
     !useSettingStore().get('Comfy.VueNodes.Enabled') ||
-    !graph._nodes.some(
-      (node) =>
-        node.comfyClass === 'SaveImage' && node.mode === LGraphEventMode.ALWAYS
-    )
+    !graph._nodes.some(isActiveSaveImage)
   )
     return
 
@@ -288,11 +289,14 @@ function startRunImageOutput(
     workflow?.instanceId,
     getGraphLoadGeneration(graph)
   )
-  return runImageOutput.start(isCloud ? 'cloud' : 'local', (metadata) =>
-    telemetry.trackRunImageOutput({
-      ...metadata,
-      ...(workspaceTarget && { workspace_target: workspaceTarget })
-    })
+  return runImageOutput.start(
+    isCloud ? 'cloud' : 'local',
+    (metadata) =>
+      telemetry.trackRunImageOutput({
+        ...metadata,
+        ...(workspaceTarget && { workspace_target: workspaceTarget })
+      }),
+    options.runImageClickedAt
   )
 }
 
@@ -576,9 +580,10 @@ export class QueueSubmission {
             api.loadedReleaseId = loadedReleaseId()
             executionErrorStore.recordNodeErrors(null, queuedRunErrorKey)
             imageRun?.beginSubmission(
-              Object.entries(output)
-                .filter(([, node]) => node.class_type === 'SaveImage')
-                .map(([id]) => id)
+              queueingGraph._nodes
+                .filter(isActiveSaveImage)
+                .map((node) => String(node.id))
+                .filter((id) => output[id]?.class_type === 'SaveImage')
             )
             const res = await api.queuePrompt(
               number,
@@ -594,7 +599,7 @@ export class QueueSubmission {
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
-            imageRun?.accept(res.prompt_id)
+            imageRun?.accept(res.prompt_id, res.node_errors)
             activeSubmission?.settle(
               res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
             )

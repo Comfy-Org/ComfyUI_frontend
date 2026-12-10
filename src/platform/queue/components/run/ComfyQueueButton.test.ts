@@ -141,7 +141,7 @@ it('runs normally without Workspace attribution before launch settles', async ()
   expect(entry.bind({ ...startupWorkflow, deploymentConfirmed: true })).toBe(
     true
   )
-  expect(runTarget()).toBeUndefined()
+  expect(runTarget()).toBe('workspace_web')
 })
 
 const missingModelCandidate: MissingModelCandidate = {
