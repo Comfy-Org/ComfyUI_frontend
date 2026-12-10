@@ -21,13 +21,15 @@ vi.mock(import('./useStartScreenVisibility'), () => ({
   useStartScreenVisibility: vi.fn()
 }))
 
+const mockDismiss = vi.hoisted(() => vi.fn())
+
 vi.mock(import('./useStartScreenActions'), () => ({
   useStartScreenActions: () => ({
     canAskAgent: computed(() => true),
     isOpeningAgent: ref(false),
     isAgentPanelOpen: computed(() => false),
     busyTemplateId: computed(() => null),
-    dismiss: vi.fn(),
+    dismiss: mockDismiss,
     askAgent: vi.fn(async () => true),
     openAgentSkills: vi.fn(async () => undefined),
     withAgentConsent: vi.fn(async (onAccept: () => void) => {
@@ -276,5 +278,18 @@ describe('NewTabStartScreen file drop behavior', () => {
     await nextTick()
     expect(root).toHaveAttribute('data-dragging', 'true')
     expect(root).not.toHaveAttribute('data-dragging-files')
+  })
+
+  it('offers an empty workflow under Start from scratch and dismisses on click', async () => {
+    mountStartScreen(true)
+    const row = screen.getByRole('button', { name: /Empty workflow/ })
+
+    expect(
+      screen.getByRole('heading', { name: 'Start from scratch' })
+    ).toBeVisible()
+    expect(row).toHaveTextContent('Double-click anywhere to add a node')
+    await userEvent.click(row)
+
+    expect(mockDismiss).toHaveBeenCalledOnce()
   })
 })

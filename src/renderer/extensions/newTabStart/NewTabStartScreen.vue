@@ -70,10 +70,29 @@
             )
           "
         >
-          <StartScreenFromScratch
-            class="shrink-0"
-            @select="track('empty_workflow', leaveToCanvas)"
-          />
+          <section
+            class="flex w-full shrink-0 flex-col"
+            data-testid="new-tab-start-from-scratch"
+          >
+            <div class="flex items-center pr-2 pb-1.5 pl-1.5">
+              <h2 :class="SECTION_LABEL">
+                {{ t('newTabStart.startFromScratch') }}
+              </h2>
+            </div>
+            <StartScreenResultRow
+              :class="START_SCREEN_INTERACTIVE"
+              :show-enter="false"
+              leading-class="border border-dashed border-border"
+              data-testid="new-tab-start-empty-workflow"
+              @select="track('empty_workflow', leaveToCanvas)"
+            >
+              <template #leading>
+                <i class="icon-[lucide--plus]" />
+              </template>
+              <template #title>{{ t('newTabStart.emptyWorkflow') }}</template>
+              <template #subtitle>{{ t('newTabStart.addNodeHint') }}</template>
+            </StartScreenResultRow>
+          </section>
           <StartScreenRecentList
             :recent="recentRows"
             :popular
@@ -123,8 +142,8 @@ import { templateDistributions } from '@/platform/workflow/templates/utils/templ
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import StartScreenChips from './StartScreenChips.vue'
-import StartScreenFromScratch from './StartScreenFromScratch.vue'
 import StartScreenRecentList from './StartScreenRecentList.vue'
+import StartScreenResultRow from './StartScreenResultRow.vue'
 import StartScreenResults from './StartScreenResults.vue'
 import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import { resultsAnnouncement } from './search/resultsAnnouncement'
@@ -143,6 +162,7 @@ import {
 } from './startScreenSearchShortcut'
 import { useStartScreenShown } from './startScreenShell'
 import {
+  SECTION_LABEL,
   START_SCREEN_COLUMN,
   START_SCREEN_INTERACTIVE
 } from './startScreenStyles'

@@ -25,24 +25,92 @@
       :aria-busy="isPending"
       class="flex min-h-0 flex-col"
     >
-      <StartScreenResultSections
-        v-if="!isPending"
-        :results
-        :active-target
-        :busy-template-id
-        @pick="emit('pick', $event)"
-        @highlight="emit('highlight', $event)"
-      />
+      <div v-if="!isPending" class="flex min-h-0 flex-col overflow-y-auto">
+        <div
+          v-if="results.recent.length"
+          role="group"
+          :aria-labelledby="RECENT_LABEL_ID"
+          class="flex flex-col"
+        >
+          <div
+            :id="RECENT_LABEL_ID"
+            :class="cn(MENU_GROUP_LABEL, 'pt-2 pr-2 pb-1.5 pl-1.5')"
+          >
+            {{ t('newTabStart.recent') }}
+          </div>
+          <StartScreenResultRow
+            v-for="row in results.recent"
+            :key="row.key"
+            :option-id="optionIdFor({ kind: 'recent', row })"
+            :active="isActive({ kind: 'recent', row })"
+            :data-testid="`new-tab-start-recent-${row.name}`"
+            leading-class="bg-secondary"
+            @hover="emit('highlight', { kind: 'recent', row })"
+            @select="emit('pick', { kind: 'recent', row })"
+          >
+            <template #leading>
+              <i class="icon-[comfy--workflow]" />
+            </template>
+            <template #title>{{ row.name }}</template>
+            <template #subtitle>{{ recentLabel(row) }}</template>
+          </StartScreenResultRow>
+        </div>
+        <div
+          v-if="results.templates.length"
+          role="group"
+          :aria-labelledby="TEMPLATES_LABEL_ID"
+          class="flex flex-col"
+        >
+          <div
+            :id="TEMPLATES_LABEL_ID"
+            :class="
+              cn(
+                MENU_GROUP_LABEL,
+                'pr-2 pb-1.5 pl-1.5',
+                results.recent.length ? 'pt-5' : 'pt-2'
+              )
+            "
+          >
+            {{ t('newTabStart.templates') }}
+          </div>
+          <StartScreenTemplateResult
+            v-for="template in results.templates"
+            :key="template.name"
+            :template
+            :option-id="optionIdFor({ kind: 'template', template })"
+            :active="isActive({ kind: 'template', template })"
+            :loading="busyTemplateId === template.name"
+            @hover="emit('highlight', { kind: 'template', template })"
+            @select="emit('pick', { kind: 'template', template })"
+          />
+        </div>
+      </div>
       <template v-if="!isPending && canAskAgent">
         <div class="my-1 h-px shrink-0 bg-border" aria-hidden="true" />
-        <StartScreenAgentRow
-          :query
+        <StartScreenResultRow
+          plain
           :option-id="resultOptionId(results.targets.length - 1)"
-          :active="sameTarget(activeTarget, AGENT)"
+          :active="isActive(AGENT)"
           :busy="isOpeningAgent"
+          data-testid="new-tab-start-ask-agent-row"
           @hover="emit('highlight', AGENT)"
           @select="emit('pick', AGENT)"
-        />
+        >
+          <template #leading>
+            <i class="icon-[lucide--astroid]" />
+          </template>
+          <template #title>
+            <i18n-t
+              keypath="newTabStart.askTheAgentAbout"
+              tag="span"
+              class="text-muted-foreground group-data-active/row:text-foreground"
+            >
+              <template #query>
+                <span class="text-foreground">{{ query }}</span>
+              </template>
+            </i18n-t>
+          </template>
+        </StartScreenResultRow>
       </template>
     </div>
   </div>
@@ -54,17 +122,20 @@ import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import StartScreenAgentRow from './StartScreenAgentRow.vue'
-import StartScreenResultSections from './StartScreenResultSections.vue'
+import StartScreenResultRow from './StartScreenResultRow.vue'
+import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
+import { recentLabel } from './recentLabel'
 import type {
   StartScreenResults,
   StartScreenTarget
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
 import { RESULTS_LISTBOX_ID, resultOptionId } from './startScreenIds'
-import { SECTION_LABEL } from './startScreenStyles'
+import { MENU_GROUP_LABEL, SECTION_LABEL } from './startScreenStyles'
 
 const AGENT: StartScreenTarget = { kind: 'agent' }
+const RECENT_LABEL_ID = 'new-tab-start-results-recent'
+const TEMPLATES_LABEL_ID = 'new-tab-start-results-templates'
 
 const {
   query,
@@ -94,4 +165,14 @@ const { t } = useI18n()
 const hasRows = computed(
   () => results.recent.length > 0 || results.templates.length > 0
 )
+
+function optionIdFor(target: StartScreenTarget): string {
+  return resultOptionId(
+    results.targets.findIndex((candidate) => sameTarget(candidate, target))
+  )
+}
+
+function isActive(target: StartScreenTarget): boolean {
+  return sameTarget(activeTarget, target)
+}
 </script>
