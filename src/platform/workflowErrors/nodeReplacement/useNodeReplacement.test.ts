@@ -2995,4 +2995,22 @@ describe('swapping a node with a combo', () => {
     expect(onAdded).toHaveBeenCalledOnce()
     expect(reportError).not.toHaveBeenCalled()
   })
+
+  it('finishes a pack swap when the node’s widget value reads its graph', () => {
+    const { graph, source, target, file } = setUpComboSwap(comboPackSwap)
+    Object.defineProperty(file, 'value', {
+      get() {
+        if (!source.graph) throw new TypeError('The node has no graph')
+        return 'a.mp4'
+      }
+    })
+    const onAdded = vi.fn()
+    target.onAdded = onAdded
+
+    swapInstalled(source)
+
+    expect(graph.getNodeById(source.id)).toBe(target)
+    expect(onAdded).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalled()
+  })
 })
