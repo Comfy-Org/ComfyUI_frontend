@@ -96,10 +96,10 @@ import {
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 interface PromptBuild {
-  graph: LGraph
-  runErrorKey: string | null
-  startTime: number
-  intent: WorkflowExecutionIntent
+  readonly graph: LGraph
+  readonly runErrorKey: string | null
+  readonly startTime: number
+  readonly intent: WorkflowExecutionIntent
   failure?: { node: FailedVirtualNode; graphLoadGeneration: number }
 }
 
