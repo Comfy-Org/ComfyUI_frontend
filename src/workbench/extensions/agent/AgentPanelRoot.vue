@@ -29,7 +29,6 @@ import {
   useTemplateRef,
   watch
 } from 'vue'
-import { v4 as uuidv4 } from 'uuid'
 import { useI18n } from 'vue-i18n'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
@@ -113,10 +112,7 @@ import {
   useAgentWorkflowOpenNotices
 } from './composables/agent/useAgentWorkflowNavigation'
 import type { AgentWsEvent } from './schemas/agentApiSchema'
-import type {
-  ConversationEntry,
-  PendingSendFailure
-} from './stores/agent/agentConversationStore'
+import type { ConversationEntry } from './stores/agent/agentConversationStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
 import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
 import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
@@ -133,16 +129,13 @@ import {
 } from './composables/agent/useAgentSession'
 
 import { useAgentDraftSubmission } from './composables/agent/useAgentDraftSubmission'
-import { promptSkillCount } from './utils/composerPrompt'
-import { useAgentPromptQueue } from './composables/agent/useAgentPromptQueue'
+import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
 import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
-import { queuedNodesFor } from './stores/agent/promptQueueState'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
 import { useAgentSubmissionPrerequisites } from './composables/agent/useAgentSubmissionPrerequisites'
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import { createAgentRestClient } from './services/agent/agentRestClient'
 import { useAgentChatHistoryCommands } from './composables/agent/useAgentChatHistoryCommands'
-import { draftKeyForOrigin } from './composables/agent/useAgentChatDrafts'
 import { useAgentDraftReconciliation } from './composables/agent/useAgentDraftReconciliation'
 import { useAgentTurnDispatch } from './composables/agent/useAgentTurnDispatch'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
@@ -168,7 +161,6 @@ import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
 import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
 import { useAgentNodeDefinitionRefreshStore } from './stores/agent/agentNodeDefinitionRefreshStore'
 import { agentMessageText } from './utils/agentMessageText'
-import { parseSkillReferenceText } from './utils/skillReferenceText'
 import {
   deriveSessionTitle,
   withCurrentSessionTitle
@@ -1784,124 +1776,30 @@ const {
     )
 })
 
-const promptQueueBusy = computed(
-  () => isHydrating.value || isStreaming.value || isSending.value
-)
-
-const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
-  isBusy: () => promptQueueBusy.value,
-  submitDraft,
-  sendItem: async (item) => {
-    const startGeneration = chatDrafts.draftGeneration.value
-    const clientMessageId = uuidv4()
-    const parsed = parseSkillReferenceText(item.text, item.references)
-    holdPendingSend(
-      clientMessageId,
-      item.attachments.map(({ id }) => id),
-      {
-        tabPath:
-          activeBlankChatTabPath.value ??
-          workflowStore.activeWorkflow?.path ??
-          item.target?.path ??
-          selectedTarget.value?.path,
-        text: item.text,
-        workflowReferences: item.references,
-        expectedText: parsed.text,
-        expectedSkillName: parsed.skillReference?.name,
-        knownTurnIds: conversationStore.knownUserTurnIds()
-      }
-    )
-    try {
-      const outcome = await sendTurn(
-        item.text,
-        item.attachments,
-        (target) => queuedNodesFor(item, target),
-        item.references,
-        {
-          clientMessageId,
-          inputMethod: 'typed',
-          starterPrompt: null,
-          skillCount: promptSkillCount(item.prompt)
-        },
-        undefined,
-        () =>
-          promptQueueStore.runningId === item.id &&
-          chatDrafts.draftGeneration.value === startGeneration
-      )
-      if (
-        outcome === 'withdrawn' &&
-        chatDrafts.draftGeneration.value !== startGeneration
-      )
-        return 'deferred'
-      return outcome === 'sent'
-    } finally {
-      releasePendingSendUnlessHeld(clientMessageId)
+const { handleComposerSend, retryPendingSend: onRetryPendingSend } =
+  useAgentQueuedSend({
+    dispatch: { sendTurn, dispatchRetry },
+    drafts: {
+      chatDrafts,
+      activeBlankChatTabPath,
+      holdPendingSend,
+      releasePendingSendUnlessHeld,
+      transferPendingSend
+    },
+    submitDraft,
+    ensureRetryAllowed,
+    isBusy: () => isHydrating.value || isStreaming.value || isSending.value,
+    currentChatReady,
+    selectedTargetPath: () => selectedTarget.value?.path,
+    savingReferenceFor,
+    deferCapture: () => {
+      canvasStore.stopNodePicking()
+      consumeSelection()
     }
-  },
-  deferCapture: () => {
-    canvasStore.stopNodePicking()
-    consumeSelection()
-  }
-})
-watch(
-  [promptQueueBusy, chatDrafts.draftKey],
-  ([busy, key], [wasBusy, previousKey]) => {
-    if (!busy && (wasBusy || key !== previousKey)) void settleActiveAndPump()
-  }
-)
-void until(currentChatReady)
-  .toBe(true)
-  .then(nextTick)
-  .then(() => {
-    if (promptQueueStore.runningId) void settleActiveAndPump()
   })
 
 function onDeletePendingSend(clientMessageId: string): void {
   discardPendingSend(clientMessageId)
-}
-
-function canRetryPendingFailure(
-  failure: PendingSendFailure | undefined
-): boolean {
-  if (!failure || failure.retryable === false) return false
-  if (failure.kind === 'disowned' || failure.kind === 'target_unavailable')
-    return false
-  if (failure.kind !== 'retry_after') return true
-  return failure.retryAtMs === undefined || failure.retryAtMs <= Date.now()
-}
-
-function retryablePendingSend(clientMessageId: string) {
-  const pending = conversationStore.getPendingSend(clientMessageId)
-  if (!pending || pending.status !== 'failed') return null
-  if (
-    (pending.workspaceId ?? null) !== (workspaceStore.activeWorkspaceId ?? null)
-  )
-    return null
-  if (!canRetryPendingFailure(pending.failure)) return null
-  if (
-    savingReferenceFor(draftKeyForOrigin(pending.origin)) ||
-    conversationStore.isOriginBusy(pending.origin)
-  )
-    return null
-  return pending
-}
-
-async function onRetryPendingSend(clientMessageId: string): Promise<void> {
-  if (!retryablePendingSend(clientMessageId)) return
-  if (!(await ensureRetryAllowed())) return
-
-  const retryClientMessageId = uuidv4()
-  const retried = conversationStore.retryPendingSend(
-    clientMessageId,
-    retryClientMessageId
-  )
-  if (!retried) return
-  transferPendingSend(
-    clientMessageId,
-    retryClientMessageId,
-    retried.origin.kind === 'thread' ? retried.origin.threadId : null
-  )
-  await dispatchRetry(retryClientMessageId, retried)
 }
 
 function matchesNodeAskWorkflow(
