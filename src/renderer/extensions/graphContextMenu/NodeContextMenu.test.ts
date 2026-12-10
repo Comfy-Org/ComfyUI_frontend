@@ -7,6 +7,7 @@ import { createI18n } from 'vue-i18n'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
+  showGraphMenuItems,
   showNodeOptions,
   toggleNodeOptions
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
@@ -265,6 +266,18 @@ describe('NodeContextMenu', () => {
     })
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('shows a litegraph menu under its title', async () => {
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showGraphMenuItems(
+      [{ label: 'Delete' }],
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      'LinkType'
+    )
+
+    expect(await screen.findByRole('menu')).toHaveTextContent(/^LinkType/)
   })
 
   it('stays closed when the control that opened it is clicked again', async () => {

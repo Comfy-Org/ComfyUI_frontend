@@ -96,15 +96,19 @@ export function isNodeOptionsOpen(): boolean {
 interface NodeOptionsInstance {
   toggle: (event: Event) => void
   show: (event: MouseEvent) => void
-  showItems: (items: MenuItem[], event: Event) => void
+  showItems: (items: MenuItem[], event: Event, title?: string) => void
   hide: () => void
   isOpen: Ref<boolean>
 }
 
-/** Shows `items` in the graph's Vue menu at `event`; false when no menu is mounted. */
-export function showGraphMenuItems(items: MenuItem[], event: Event): boolean {
+/** Shows `items` under `title` in the graph's Vue menu at `event`; false when no menu is mounted. */
+export function showGraphMenuItems(
+  items: MenuItem[],
+  event: Event,
+  title?: string
+): boolean {
   if (!nodeOptionsInstance) return false
-  nodeOptionsInstance.showItems(items, event)
+  nodeOptionsInstance.showItems(items, event, title)
   return true
 }
 

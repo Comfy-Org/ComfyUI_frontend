@@ -79,6 +79,7 @@ export const useContextMenuTranslation = () => {
     !!options.event &&
     showGraphMenuItems(
       projectLegacyMenu(withAddNodeSearch(values, options.event), options),
-      options.event
+      options.event,
+      options.title
     )
 }
