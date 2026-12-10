@@ -20,6 +20,7 @@
         :items="media.items"
         :node-id
         :full-resolution
+        :sole-image
         class="flex-auto"
         :style="{ marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px` }"
       />
@@ -41,10 +42,11 @@ import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 
-const { nodeId, media, fullResolution } = defineProps<{
+const { nodeId, media, fullResolution, soleImage } = defineProps<{
   nodeId?: NodeId
   media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
   fullResolution?: boolean
+  soleImage?: boolean
 }>()
 
 const hasMedia = computed(() => media && media.items.length > 0)

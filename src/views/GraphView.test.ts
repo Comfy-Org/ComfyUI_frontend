@@ -567,7 +567,11 @@ describe('GraphView - missing nodes notice', () => {
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
       nodeTypes,
-      expect.any(Function),
+      {
+        markFor: expect.any(Function),
+        failedCheckNodeTypes: expect.any(Function),
+        retryPending: expect.any(Function)
+      },
       'brought_in'
     )
   })
@@ -580,7 +584,11 @@ describe('GraphView - missing nodes notice', () => {
 
     expect(noticeMissingNodes).toHaveBeenCalledWith(
       nodeTypes,
-      expect.any(Function),
+      {
+        markFor: expect.any(Function),
+        failedCheckNodeTypes: expect.any(Function),
+        retryPending: expect.any(Function)
+      },
       'reopened'
     )
   })

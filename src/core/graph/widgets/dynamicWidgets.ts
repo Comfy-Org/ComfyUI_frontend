@@ -608,15 +608,6 @@ export function liveAutogrowGroupOf(
   return undefined
 }
 
-export function autogrowInputRole(
-  node: LGraphNode,
-  input: INodeInputSlot
-): 'group' | 'child' | undefined {
-  if (!hasAutogrowGroups(node) || input.widget) return undefined
-  if (Object.hasOwn(node.comfyDynamic.autogrow, input.name)) return 'group'
-  return liveAutogrowGroupOf(node, input.name) ? 'child' : undefined
-}
-
 export function growAutogrowInput(
   node: LGraphNode,
   name: string

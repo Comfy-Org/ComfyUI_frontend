@@ -39,19 +39,7 @@ vi.mock<unknown>(
   }
 )
 
-vi.mock(import('@/platform/assets/composables/useMediaAssetActions'), () => ({
-  useMediaAssetActions: vi.fn(() => ({
-    downloadAssets: vi.fn(),
-    deleteAssets: vi.fn(async () => false),
-    copyJobId: vi.fn(async () => {}),
-    addWorkflow: vi.fn(async () => {}),
-    addMultipleToWorkflow: vi.fn(async () => {}),
-    openWorkflow: vi.fn(async () => {}),
-    openMultipleWorkflows: vi.fn(async () => {}),
-    exportWorkflow: vi.fn(async () => {}),
-    exportMultipleWorkflows: vi.fn(async () => {})
-  }))
-}))
+vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 vi.mock(import('@/platform/workflow/utils/workflowExtractionUtil'), () => ({
   extractWorkflowFromAsset: vi.fn()

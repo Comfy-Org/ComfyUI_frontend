@@ -58,6 +58,7 @@ function project(
     is_default: false,
     shared_cloud_allowed: true,
     writable: true,
+    can_cancel_runs: extras.my_role !== projectRoles.viewer,
     create_time: NOW,
     update_time: NOW,
     permissions,
@@ -99,23 +100,28 @@ const quotaAtLimit: ProjectQuota = {
   denied_reasons: { can_create: 'limit_reached' }
 }
 
-function defaultProject(from: ProjectPermissions): Project {
+function defaultProject(
+  from: ProjectPermissions,
+  extras: Partial<Project> = {}
+): Project {
   return project(
     'proj-default',
     'Default',
     {
       ...from,
       project: 'read',
+      'project.workflow': 'write_own',
       ...(from['project.members'] === 'write'
         ? { 'project.members': 'read' }
         : {})
     },
-    { is_default: true }
+    { is_default: true, ...extras }
   )
 }
 
 const projectAsRunner = project('proj-studio', 'Studio', runnerPermissions, {
-  my_role: projectRoles.viewer
+  my_role: projectRoles.viewer,
+  can_cancel_runs: false
 })
 
 const projectAsBuilder = project('proj-studio', 'Studio', builderPermissions, {
@@ -137,10 +143,20 @@ const projectAsWorkspaceAdmin = project(
 
 export const projectAsOwner = project('proj-studio', 'Studio', adminPermissions)
 
+const frozenAdminPermissions = {
+  project: 'read',
+  'project.assets': 'read_all',
+  'project.deployments': 'read',
+  'project.members': 'read',
+  'project.queue': 'read_all',
+  'project.usage': 'read_all',
+  'project.workflow': 'read'
+} as const satisfies ProjectPermissions
+
 export const frozenProject = project(
   'proj-frozen',
   'Archived campaign',
-  adminPermissions,
+  frozenAdminPermissions,
   { writable: false, my_role: projectRoles.admin }
 )
 
@@ -192,7 +208,12 @@ const quotaMemberCannotCreate: ProjectQuota = {
 
 function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
   return {
-    projects: [defaultProject(viewed.permissions), viewed],
+    projects: [
+      defaultProject(viewed.permissions, {
+        can_cancel_runs: viewed.can_cancel_runs
+      }),
+      viewed
+    ],
     projects_in_use: true,
     quota
   }

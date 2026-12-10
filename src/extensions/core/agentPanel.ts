@@ -2,7 +2,7 @@ import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -24,6 +24,7 @@ import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent
 import {
   automaticActivationVisitsComplete,
   claimAutomaticActivationVisit,
+  isAutomaticPanelOpensEndedEvent,
   onAutomaticPanelOpensEnded
 } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import {
@@ -188,27 +189,45 @@ export function registerAgentPanelExtension(): void {
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
       const scopesEndedThisPage = new Set<string>()
-      let endedBeforeScopeResolved = false
-      tryOnScopeDispose(
-        onAutomaticPanelOpensEnded(() => {
-          const { scope } = introductionStore
-          if (scope === null) endedBeforeScopeResolved = true
-          else scopesEndedThisPage.add(scope)
-        })
-      )
+      let pendingDismissal: { accountId: string | undefined } | null = null
+      const dismissalAccountId = (): string | undefined =>
+        isAuthInitialized.value ? resolvedUserInfo.value?.id : undefined
+      const resolvedScope = (): string | null =>
+        isAuthInitialized.value ? introductionStore.scope : null
+      const endStartupOfferForThisScope = (): void => {
+        const scope = resolvedScope()
+        if (scope !== null) scopesEndedThisPage.add(scope)
+        else pendingDismissal = { accountId: dismissalAccountId() }
+      }
+      tryOnScopeDispose(onAutomaticPanelOpensEnded(endStartupOfferForThisScope))
+      useEventListener(window, 'storage', (event) => {
+        if (isAutomaticPanelOpensEndedEvent(event))
+          endStartupOfferForThisScope()
+      })
       watch(
-        () => introductionStore.scope,
-        (scope) => {
-          if (scope === null || !endedBeforeScopeResolved) return
-          endedBeforeScopeResolved = false
+        [resolvedScope, dismissalAccountId],
+        ([scope, accountId]) => {
+          if (!pendingDismissal) return
+          if (
+            pendingDismissal.accountId !== undefined &&
+            pendingDismissal.accountId !== accountId
+          ) {
+            pendingDismissal = null
+            return
+          }
+          if (scope === null) {
+            pendingDismissal.accountId = accountId
+            return
+          }
+          pendingDismissal = null
           scopesEndedThisPage.add(scope)
         },
         { flush: 'sync' }
       )
       const startupOfferAnswered = (): boolean => {
-        const { scope } = introductionStore
+        const scope = resolvedScope()
         return scope === null
-          ? endedBeforeScopeResolved
+          ? pendingDismissal !== null
           : scopesEndedThisPage.has(scope)
       }
       whenever(
@@ -474,7 +493,9 @@ function setupFlagGate(
   watch(
     () =>
       [
-        devForcedOn || agentPanelStore.comfyAgent?.state === 'ready',
+        devForcedOn ||
+          (agentPanelStore.comfyAgent?.state === 'ready' &&
+            !agentPanelStore.onCustomDeployment),
         agentPanelStore.comfyAgent
       ] as const,
     ([enabled]) => {

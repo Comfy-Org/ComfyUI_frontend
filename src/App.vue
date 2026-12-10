@@ -39,6 +39,7 @@ import {
   parsePreloadError
 } from '@/utils/preloadErrorUtil'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
+import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 
 provide(AskAgentPortKey, createAskAgentPort())
 const workspaceStore = useWorkspaceStore()
@@ -48,6 +49,7 @@ useApp().extensionManager = Object.assign(workspaceStore, {
 
 const conflictDetection = useConflictDetection()
 useAgentExtensionNotices()
+if (isCloud) useProjectSelectionEffects()
 const isLoading = computed<boolean>(() => workspaceStore.spinner)
 
 watch(

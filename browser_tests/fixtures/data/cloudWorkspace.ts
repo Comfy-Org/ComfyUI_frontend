@@ -55,13 +55,25 @@ export const TEAM_MEMBER_WORKSPACE: WorkspaceWithRole = {
   role: 'member'
 }
 
+const OWNER_MAY_ACT = {
+  can_change_role: true,
+  can_remove: true,
+  can_set_credit_limit: false
+}
+const SELF_ROW = {
+  can_change_role: false,
+  can_remove: false,
+  can_set_credit_limit: false
+}
+
 export const CREATOR: Member = {
   id: 'u-liz',
   name: 'Liz',
   email: 'liz@test.comfy.org',
   joined_at: '2025-01-01T00:00:00Z',
   role: 'owner',
-  is_original_owner: true
+  is_original_owner: true,
+  capabilities: OWNER_MAY_ACT
 }
 
 export const VIEWER: Member = {
@@ -70,7 +82,8 @@ export const VIEWER: Member = {
   email: 'e2e@test.comfy.org',
   joined_at: '2025-01-02T00:00:00Z',
   role: 'owner',
-  is_original_owner: false
+  is_original_owner: false,
+  capabilities: SELF_ROW
 }
 
 export const MEMBER_JANE: Member = {
@@ -79,7 +92,8 @@ export const MEMBER_JANE: Member = {
   email: 'jane@test.comfy.org',
   joined_at: '2025-01-03T00:00:00Z',
   role: 'member',
-  is_original_owner: false
+  is_original_owner: false,
+  capabilities: OWNER_MAY_ACT
 }
 
 export const MEMBER_JOHN: Member = {
@@ -88,7 +102,8 @@ export const MEMBER_JOHN: Member = {
   email: 'john@test.comfy.org',
   joined_at: '2025-01-04T00:00:00Z',
   role: 'member',
-  is_original_owner: false
+  is_original_owner: false,
+  capabilities: OWNER_MAY_ACT
 }
 
 export const DEFAULT_TEAM_MEMBERS: Member[] = [

@@ -13,7 +13,8 @@ const NAMESPACE = PRESERVED_QUERY_NAMESPACES.SETTINGS
 
 const DEEP_LINKABLE_PANELS: Record<string, SettingPanelType> = {
   'plan-credits': 'workspace',
-  members: 'workspace-members'
+  members: 'workspace-members',
+  account: 'user'
 }
 
 export function useSettingsUrlLoader() {

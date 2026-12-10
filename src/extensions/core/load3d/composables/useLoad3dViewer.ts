@@ -459,6 +459,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     containerRef: HTMLElement,
     modelUrl: string
   ) => {
+    let mounted: Load3d | null = null
     try {
       if (load3d) {
         await loadStandaloneModel(modelUrl)
@@ -480,7 +481,9 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       isPreview.value = true
       setupAnimationEvents()
 
-      const outcome = await load3d.loadModel(modelUrl)
+      mounted = load3d
+      const outcome = await mounted.loadModel(modelUrl)
+      if (load3d !== mounted) return
       reportLoadModelOutcome(outcome)
       if (outcome === 'cancelled') return
       restoreStandaloneConfig(modelUrl)
@@ -489,6 +492,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       captureAdapterFlags(load3d)
       persistStandaloneThumbnail(modelUrl)
     } catch (error) {
+      if (mounted && load3d !== mounted) return
       console.error('Error initializing standalone 3D viewer:', error)
       useToast().warning(t('toastMessages.failedToLoadModel'))
     }

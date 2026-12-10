@@ -27,6 +27,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { ComfyWidgets, isValidWidgetType } from '@/scripts/widgets'
 import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 
@@ -504,6 +505,7 @@ function getConfig(this: LGraphNode, widgetName: string) {
   )
 }
 
+/** @deprecated */
 export function convertToInput(
   node: LGraphNode,
   widget: IBaseWidget
@@ -664,7 +666,7 @@ export const widgetInputsExtension: ComfyExtension = {
   },
   registerCustomNodes() {
     LiteGraph.registerNodeType(
-      'PrimitiveNode',
+      FrontendOnlyNodeType.PrimitiveNode,
       Object.assign(PrimitiveNode, {
         title: 'Primitive'
       })

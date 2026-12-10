@@ -172,6 +172,85 @@ describe('GettingStartedScreen', () => {
       ).toHaveLength(CURATED_TEMPLATE_IDS.length)
     })
 
+    it('asks the catalog for popular templates when it has none of the pinned ones', async () => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+      Object.assign(store, { enhancedTemplates: [], catalogTemplateList: [] })
+      vi.mocked(store.loadWorkflowTemplates).mockImplementation(async () => {
+        store.isLoaded = true
+      })
+      vi.mocked(store.resolvePopularTemplates).mockImplementation(async () => {
+        Object.assign(store, {
+          catalogTemplateList: [
+            { name: 'popular-a' },
+            { name: 'popular-b' },
+            { name: 'popular-c' },
+            { name: 'popular-d' },
+            { name: 'popular-e' }
+          ]
+        })
+      })
+
+      await renderScreen()
+
+      expect(
+        await screen.findAllByTestId(/^getting-started-card-popular-/)
+      ).toHaveLength(CURATED_TEMPLATE_IDS.length)
+      expect(store.resolvePopularTemplates).toHaveBeenCalledWith(
+        CURATED_TEMPLATE_IDS.length
+      )
+    })
+
+    it('resolves its cards on open even when the templates were already loaded', async () => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = true
+      Object.assign(store, { enhancedTemplates: [], catalogTemplateList: [] })
+
+      await renderScreen()
+
+      await waitFor(() =>
+        expect(store.resolveTemplatesByName).toHaveBeenCalledOnce()
+      )
+      expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
+      await waitFor(() =>
+        expect(store.resolvePopularTemplates).toHaveBeenCalledWith(
+          CURATED_TEMPLATE_IDS.length
+        )
+      )
+    })
+
+    it('keeps the skeletons while it resolves cards for a loaded catalog that has none yet', async () => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = true
+      Object.assign(store, { enhancedTemplates: [], catalogTemplateList: [] })
+      let finishLookup = () => {}
+      vi.mocked(store.resolveTemplatesByName).mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishLookup = resolve
+        })
+      )
+
+      await renderScreen()
+
+      expect(
+        screen.getAllByTestId(/^getting-started-card-skeleton-/)
+      ).toHaveLength(CURATED_TEMPLATE_IDS.length)
+
+      Object.assign(store, {
+        enhancedTemplates: CURATED_TEMPLATE_IDS.map((name) => ({ name }))
+      })
+      finishLookup()
+
+      expect(
+        await screen.findAllByTestId(
+          new RegExp(`^getting-started-card-${CURATED_TEMPLATE_IDS[0]}$`)
+        )
+      ).toHaveLength(1)
+      expect(
+        screen.queryAllByTestId(/^getting-started-card-skeleton-/)
+      ).toHaveLength(0)
+    })
+
     it('keeps curated templates ahead of the ones it backfills', async () => {
       Object.assign(useWorkflowTemplatesStore(), {
         enhancedTemplates: [

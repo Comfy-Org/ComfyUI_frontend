@@ -6,6 +6,12 @@ export const COMFY_RUM_APPLICATION = {
   site: 'us5.datadoghq.com'
 } as const
 
+export const COMFY_RUM_SESSION_PERSISTENCE: (
+  | 'cookie'
+  | 'local-storage'
+  | 'memory'
+)[] = ['cookie', 'local-storage', 'memory']
+
 export const DEFAULT_POSTHOG_API_HOST = 'https://t.comfy.org'
 
 export const COMFY_POSTHOG_OPTIONS = {

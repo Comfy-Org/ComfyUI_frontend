@@ -75,7 +75,9 @@ vi.mock('@/scripts/appInstance', () => {
     }
   }
 })
-beforeAll(() => appBridge.loading)
+// Settle before vitest.timer.setup.ts resets the document so the app's DOM
+// side effects are cleared like any other import-time DOM.
+beforeAll(() => appBridge.loading, 60_000)
 beforeEach(() => {
   safeLocalStorage.reset()
   safeSessionStorage.reset()

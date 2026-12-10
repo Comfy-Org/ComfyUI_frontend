@@ -1,4 +1,5 @@
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { createUuidv4 } from '@/utils/uuid'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
@@ -10,6 +11,14 @@ const endListeners = new Set<() => void>()
 export function onAutomaticPanelOpensEnded(listener: () => void): () => void {
   endListeners.add(listener)
   return () => endListeners.delete(listener)
+}
+
+export function isAutomaticPanelOpensEndedEvent(event: StorageEvent): boolean {
+  return (
+    event.isTrusted &&
+    event.key === AUTOMATIC_OPENS_ENDED_STORAGE_KEY &&
+    event.newValue !== null
+  )
 }
 
 export function claimAutomaticActivationVisit(): boolean {
@@ -50,7 +59,7 @@ export function endAutomaticActivationVisits(): void {
   if (safeLocalStorage.backend !== 'localStorage') return
   const outcome = safeLocalStorage.write(
     AUTOMATIC_OPENS_ENDED_STORAGE_KEY,
-    'true'
+    createUuidv4()
   )
   if (outcome.result === 'ok' || reportedEndNotSaved) return
   reportedEndNotSaved = true

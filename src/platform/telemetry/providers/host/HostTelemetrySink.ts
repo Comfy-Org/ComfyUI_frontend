@@ -23,12 +23,15 @@ import type {
   AgentGraphProjectionMetadata,
   AgentMessageFeedbackMetadata,
   AgentMessageSentMetadata,
+  ProactiveGreetingEnrolledMetadata,
   AgentNodeTaggedMetadata,
   AgentOnboardingNotShownMetadata,
   AgentSendGatedMetadata,
   AgentTargetUnavailableMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
+  AgentCompareInspectedMetadata,
+  AgentCompareMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
@@ -40,6 +43,7 @@ import type {
   AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -57,6 +61,7 @@ import type {
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
+  ImageLoadFailureMetadata,
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
@@ -99,6 +104,11 @@ import {
   CANCELLATION_STAGE_EVENTS,
   TelemetryEvents
 } from '@comfyorg/telemetry/types'
+import {
+  getHostProactiveGreetingBridge,
+  hostProactiveGreetingProperties,
+  reportHostProactiveGreetingFailure
+} from '@/platform/telemetry/hostProactiveGreeting'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -118,11 +128,9 @@ function isHostTelemetryPrimitive(
 
 function toHostTelemetryProperties(
   properties?: object
-): HostTelemetryProperties {
-  if (!properties) return undefined
-
+): NonNullable<HostTelemetryProperties> {
   const out: NonNullable<HostTelemetryProperties> = {}
-  for (const [key, value] of Object.entries(properties)) {
+  for (const [key, value] of Object.entries(properties ?? {})) {
     if (isHostTelemetryPrimitive(value)) {
       out[key] = value
     } else if (Array.isArray(value) && value.every(isHostTelemetryPrimitive)) {
@@ -130,7 +138,50 @@ function toHostTelemetryProperties(
     }
   }
 
+  out.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  out.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return out
+}
+
+export async function enrollHostProactiveGreeting(
+  metadata: ProactiveGreetingEnrolledMetadata,
+  signal?: AbortSignal
+): Promise<boolean> {
+  const telemetry = getHostProactiveGreetingBridge()
+  if (!telemetry) return false
+  const { canvas_state, copy_locale } = metadata
+  try {
+    const admitted: unknown = await telemetry.enrollProactiveGreeting({
+      ...hostProactiveGreetingProperties(metadata),
+      canvas_state,
+      ...(copy_locale && { copy_locale })
+    })
+    return admitted === true
+  } catch {
+    if (!signal?.aborted) reportHostProactiveGreetingFailure('enroll')
+    return false
+  }
+}
+
+export function trackHostProactiveGreetingMessage(
+  metadata: AgentMessageSentMetadata
+): boolean {
+  const { proactive_greeting: context, ...properties } = metadata
+  if (!context) return false
+  const telemetry = getHostProactiveGreetingBridge()
+  if (!telemetry) return false
+  try {
+    telemetry.capture(
+      TelemetryEvents.AGENT_MESSAGE_SENT,
+      toHostTelemetryProperties({
+        ...properties,
+        ...hostProactiveGreetingProperties(context)
+      })
+    )
+  } catch {
+    reportHostProactiveGreetingFailure('capture')
+  }
+  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
@@ -267,10 +318,6 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.WORKFLOW_IMPORTED, metadata)
   }
 
-  trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
-    this.capture(TelemetryEvents.WORKFLOW_OPENED, metadata)
-  }
-
   trackWorkflowSaved(metadata: WorkflowSavedMetadata): void {
     this.capture(TelemetryEvents.WORKFLOW_SAVED, metadata)
   }
@@ -367,6 +414,18 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
 
+  trackAgentCompareShown(metadata: AgentCompareMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_SHOWN, metadata)
+  }
+
+  trackAgentCompareDragged(metadata: AgentCompareMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_DRAGGED, metadata)
+  }
+
+  trackAgentCompareInspected(metadata: AgentCompareInspectedMetadata): void {
+    this.capture(TelemetryEvents.AGENT_COMPARE_INSPECTED, metadata)
+  }
+
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {
     this.capture(TelemetryEvents.AGENT_PANEL_OPENED, metadata)
   }
@@ -379,6 +438,11 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentReplyMediaLoadFailureMetadata
   ): void {
     this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
+  }
+
+  trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
+    if (metadata.source !== 'lightbox_video') return
+    this.capture(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
 
   trackAgentPanelRenderStalled(
@@ -414,7 +478,15 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentMessageSent(metadata: AgentMessageSentMetadata): void {
-    this.capture(TelemetryEvents.AGENT_MESSAGE_SENT, metadata)
+    if (trackHostProactiveGreetingMessage(metadata)) return
+    const { proactive_greeting: _, ...properties } = metadata
+    this.capture(TelemetryEvents.AGENT_MESSAGE_SENT, properties)
+  }
+
+  trackProactiveGreetingEnrolled(
+    metadata: ProactiveGreetingEnrolledMetadata
+  ): Promise<boolean> {
+    return enrollHostProactiveGreeting(metadata)
   }
 
   trackAgentStarterPromptClicked(
@@ -482,6 +554,12 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
+  }
+
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
   }
 
   trackAgentRunApprovalResolved(

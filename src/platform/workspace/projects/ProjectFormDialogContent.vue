@@ -1,11 +1,13 @@
 <template>
   <AppDialogPanel
-    class="max-w-125"
-    body-class="flex flex-col gap-4 text-sm"
+    class="w-150 max-w-[92vw]"
+    body-class="flex min-h-0 flex-col gap-5 overflow-y-auto text-sm"
     @close="close"
   >
     <template #title>
-      {{ project ? $t('projects.edit.title') : $t('projects.create.title') }}
+      <span class="font-semibold">
+        {{ project ? $t('projects.edit.title') : $t('projects.create.title') }}
+      </span>
     </template>
 
     <ProjectFrozenNotice v-if="isFrozen" />
@@ -21,65 +23,74 @@
       {{ failureMessage }}
     </Message>
 
-    <div v-if="!project" class="flex flex-col gap-1">
-      <span class="font-semibold">{{ $t('projects.form.workspace') }}</span>
-      <span class="text-muted-foreground">{{ workspaceName }}</span>
-    </div>
+    <fieldset
+      :disabled="saving"
+      class="m-0 flex min-w-0 flex-col gap-5 border-0 p-0"
+    >
+      <div v-if="!project" class="flex flex-col gap-1">
+        <span class="font-semibold">{{ $t('projects.form.workspace') }}</span>
+        <span class="text-muted-foreground">{{ workspaceName }}</span>
+      </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="project-name" class="font-semibold">
-        {{ $t('projects.form.name') }}
-      </label>
-      <Input
-        id="project-name"
-        ref="nameInput"
-        v-model="name"
-        :placeholder="$t('projects.form.namePlaceholder')"
-        :maxlength="NAME_MAX_LENGTH"
-        :disabled="!capabilities.can_edit"
-        :aria-invalid="failure?.kind === 'name_taken' || undefined"
-        :aria-describedby="nameErrorShown ? ERROR_ID : undefined"
-        @keydown.enter="onNameEnter"
-      />
-    </div>
+      <div class="flex flex-col gap-2">
+        <label for="project-name" class="font-semibold">
+          {{ $t('projects.form.name') }}
+        </label>
+        <Input
+          id="project-name"
+          ref="nameInput"
+          v-model="name"
+          :placeholder="$t('projects.form.namePlaceholder')"
+          :maxlength="NAME_MAX_LENGTH"
+          :disabled="!capabilities.can_edit"
+          :aria-invalid="failure?.kind === 'name_taken' || undefined"
+          :aria-describedby="nameErrorShown ? ERROR_ID : undefined"
+          @keydown.enter="onNameEnter"
+        />
+      </div>
 
-    <div class="flex flex-col gap-2">
-      <label for="project-description" class="font-semibold">
-        {{ $t('projects.form.description') }}
-      </label>
-      <Textarea
-        id="project-description"
-        v-model="description"
-        :placeholder="$t('projects.form.descriptionPlaceholder')"
-        :maxlength="DESCRIPTION_MAX_LENGTH"
-        :disabled="!capabilities.can_edit"
-      />
-    </div>
+      <div class="flex flex-col gap-2">
+        <label for="project-description" class="font-semibold">
+          {{ $t('projects.form.description') }}
+        </label>
+        <Textarea
+          id="project-description"
+          v-model="description"
+          :placeholder="$t('projects.form.descriptionPlaceholder')"
+          :maxlength="DESCRIPTION_MAX_LENGTH"
+          :disabled="!capabilities.can_edit"
+        />
+      </div>
 
-    <div v-if="!project" class="flex flex-col gap-2">
-      <span class="font-semibold">{{ $t('projects.form.members') }}</span>
-      <ProjectMembersField
-        v-model="members"
-        :candidates
-        :owner-name
-        :owner-email
-      />
-    </div>
+      <div v-if="!project" class="flex flex-col gap-2">
+        <span class="font-semibold">{{ $t('projects.form.members') }}</span>
+        <p class="m-0 text-sm text-muted-foreground">
+          {{ $t('projects.members.ownersSeeOutputs') }}
+        </p>
+        <ProjectMembersField
+          v-model="members"
+          :disabled="saving"
+          :candidates
+          :owner-name
+          :owner-email
+        />
+      </div>
 
-    <div class="flex flex-col gap-2">
-      <span class="font-semibold">{{ $t('projects.form.runOn') }}</span>
-      <SingleSelect
-        :model-value="runOn"
-        :options="runOnOptions"
-        :accessible-label="$t('projects.form.runOn')"
-        :disabled="!capabilities.can_change_run_on"
-        @update:model-value="runOn = $event === OWN ? OWN : SHARED"
-      >
-        <template #icon>
-          <i class="icon-[lucide--cloud]" aria-hidden="true" />
-        </template>
-      </SingleSelect>
-    </div>
+      <div class="flex flex-col gap-2">
+        <span class="font-semibold">{{ $t('projects.form.runOn') }}</span>
+        <SingleSelect
+          :model-value="runOn"
+          :options="runOnOptions"
+          :accessible-label="$t('projects.form.runOn')"
+          :disabled="saving || !capabilities.can_change_run_on"
+          @update:model-value="runOn = $event === OWN ? OWN : SHARED"
+        >
+          <template #icon>
+            <i class="icon-[lucide--cloud]" aria-hidden="true" />
+          </template>
+        </SingleSelect>
+      </div>
+    </fieldset>
 
     <template #footer>
       <Button variant="muted-textonly" @click="close">
@@ -125,13 +136,18 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import ProjectFrozenNotice from '@/platform/workspace/projects/ProjectFrozenNotice.vue'
 import ProjectLimitNotice from '@/platform/workspace/projects/ProjectLimitNotice.vue'
 import ProjectMembersField from '@/platform/workspace/projects/ProjectMembersField.vue'
 import { PROJECT_FORM_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
+import type { ProjectOutcome } from '@/platform/workspace/projects/projectsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  MAX_UNTITLED_ATTEMPTS,
+  nextUntitledNumber
+} from '@/platform/workspace/projects/untitledProjectName'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -236,8 +252,8 @@ const canSubmit = computed(
   () =>
     !isBlocked.value &&
     !saving.value &&
-    name.value.trim() !== '' &&
-    (project === undefined || Object.keys(changes.value).length > 0)
+    (project === undefined ||
+      (name.value.trim() !== '' && Object.keys(changes.value).length > 0))
 )
 
 const runOnOptions = computed(() => [
@@ -295,30 +311,61 @@ function onNameEnter(event: KeyboardEvent) {
   if (!event.isComposing && event.keyCode !== IME_KEY_CODE) void submit()
 }
 
+function createPayload(projectName: string) {
+  return {
+    name: projectName,
+    description: description.value.trim(),
+    shared_cloud_allowed: runOn.value === SHARED,
+    members: members.value.filter(
+      ({ user_id }) => user_id !== currentUserId.value
+    )
+  }
+}
+
+async function createWithUntitledFallback(): Promise<ProjectOutcome> {
+  const formatUntitled = (number: number) =>
+    t('projects.form.untitledDefault', { number })
+  const taken = new Set(projectsStore.projects.map(({ name: title }) => title))
+  let nextNumber = 1
+  let outcome: ProjectOutcome = { ok: false, failure: { kind: 'name_taken' } }
+  for (let attempt = 0; attempt < MAX_UNTITLED_ATTEMPTS; attempt++) {
+    nextNumber = nextUntitledNumber(taken, formatUntitled, nextNumber)
+    const candidateName = formatUntitled(nextNumber)
+    outcome = await projectsStore.create(createPayload(candidateName))
+    if (outcome.ok || outcome.failure.kind !== 'name_taken' || disposed) {
+      return outcome
+    }
+    taken.add(candidateName)
+    nextNumber++
+  }
+  return outcome
+}
+
+function saveProject(): Promise<ProjectOutcome> {
+  if (project) return projectsStore.update(project.id, changes.value)
+  const trimmedName = name.value.trim()
+  return trimmedName === ''
+    ? createWithUntitledFallback()
+    : projectsStore.create(createPayload(trimmedName))
+}
+
+function applyFailure(outcomeFailure: ProjectFailure) {
+  failure.value = outcomeFailure
+  if (outcomeFailure.kind === 'project_frozen') {
+    capabilities.value = FROZEN_CAPABILITIES
+  } else if (outcomeFailure.kind === 'not_workspace_member') {
+    dropDepartedMembers(outcomeFailure.userIds)
+  }
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   failure.value = null
-  const outcome = project
-    ? await projectsStore.update(project.id, changes.value)
-    : await projectsStore.create({
-        name: name.value.trim(),
-        description: description.value.trim(),
-        shared_cloud_allowed: runOn.value === SHARED,
-        members: members.value.filter(
-          ({ user_id }) => user_id !== currentUserId.value
-        )
-      })
+  const outcome = await saveProject()
   saving.value = false
   if (!outcome.ok) {
-    if (disposed) return
-    failure.value = outcome.failure
-    if (outcome.failure.kind === 'project_frozen') {
-      capabilities.value = FROZEN_CAPABILITIES
-    }
-    if (outcome.failure.kind === 'not_workspace_member') {
-      dropDepartedMembers(outcome.failure.userIds)
-    }
+    if (!disposed) applyFailure(outcome.failure)
     return
   }
   onSaved?.(outcome.project)

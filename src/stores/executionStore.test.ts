@@ -417,7 +417,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     store = useExecutionStore()
   })
 
-  it('should remove job IDs not present in active jobs', () => {
+  it('should remove job IDs not present in pending jobs', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2', 'job-3'])
 
     store.reconcileInitializingJobs(new Set(['job-1']))
@@ -425,7 +425,7 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set(['job-1']))
   })
 
-  it('should be a no-op when all initializing IDs are active', () => {
+  it('should be a no-op when all initializing IDs are pending', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set(['job-1', 'job-2', 'job-3']))
@@ -441,7 +441,22 @@ describe('useExecutionStore - reconcileInitializingJobs', () => {
     expect(store.initializingJobIds).toEqual(new Set())
   })
 
-  it('should clear all initializing IDs when no active jobs exist', () => {
+  it('marks a pending job as initializing when it is waiting for a machine', async () => {
+    vi.mocked(api.getJobDetail).mockResolvedValue({
+      id: 'job-9',
+      status: 'pending',
+      create_time: 0,
+      queue_reason: 'capacity'
+    })
+
+    store.reconcileInitializingJobs(new Set(['job-9']))
+
+    await vi.waitFor(() =>
+      expect(store.initializingJobIds.has('job-9')).toBe(true)
+    )
+  })
+
+  it('should clear all initializing IDs when no pending jobs exist', () => {
     store.initializingJobIds = new Set(['job-1', 'job-2'])
 
     store.reconcileInitializingJobs(new Set())
@@ -520,6 +535,43 @@ describe('useExecutionStore - workflowStatus', () => {
     Object.assign(useWorkflowStore(), { openWorkflows: [workflowA, workflowB] })
     store = useExecutionStore()
     store.bindExecutionEvents()
+  })
+
+  it('tracks execution_error with the resolved catalog id', () => {
+    callStoreJob('job-1', workflowA)
+    apiEvents.dispatchEvent(
+      new CustomEvent('execution_error', {
+        detail: {
+          prompt_id: 'job-1',
+          node_id: '3',
+          node_type: 'KSampler',
+          exception_message: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+          exception_type: 'torch.OutOfMemoryError',
+          traceback: []
+        }
+      })
+    )
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith({
+      jobId: 'job-1',
+      nodeId: '3',
+      nodeType: 'KSampler',
+      error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
+      exceptionType: 'torch.OutOfMemoryError',
+      catalogId: 'out_of_memory'
+    })
+  })
+
+  it('tracks unmatched execution_error as execution_failed', () => {
+    callStoreJob('job-1', workflowA)
+    fireExecutionError('job-1')
+
+    expect(useTelemetry()?.trackExecutionError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exceptionType: 'Error',
+        catalogId: 'execution_failed'
+      })
+    )
   })
 
   it('sets running on execution_start when storeJob already ran', () => {
@@ -1893,6 +1945,21 @@ describe('useExecutionStore - RAF batching', () => {
         expect.objectContaining({ value: 7 })
       )
     })
+
+    it('updates progress without a frame while the page is hidden', () => {
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('hidden')
+      try {
+        fireProgress(4, 10)
+
+        expect(store._executingNodeProgress).toEqual(
+          expect.objectContaining({ value: 4, max: 10 })
+        )
+      } finally {
+        visibility.mockRestore()
+      }
+    })
   })
 
   describe('handleProgressState', () => {
@@ -2342,7 +2409,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     apiEvents.dispatchEvent(new CustomEvent(event, { detail }))
   }
 
-  function storeVisibleJob(jobId: string) {
+  function storeVisibleJob(jobId: string, submissionAcceptedAt?: number) {
     const workflow = createQueuedWorkflow()
     useWorkflowStore().activeWorkflow = workflow
     Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
@@ -2354,6 +2421,7 @@ describe('useExecutionStore - WebSocket event handlers', () => {
       nodes: [],
       id: jobId,
       promptOutput: {},
+      submissionAcceptedAt,
       workflow,
       mode: 'graph'
     })
@@ -2362,6 +2430,69 @@ describe('useExecutionStore - WebSocket event handlers', () => {
   beforeEach(() => {
     store = useExecutionStore()
     store.bindExecutionEvents()
+  })
+
+  describe('a run refusal from later in a batch', () => {
+    function refuseRunAt(time: number) {
+      vi.spyOn(performance, 'now').mockReturnValue(time)
+      const errorStore = useExecutionErrorStore()
+      errorStore.recordSubmissionRefusal({
+        type: 'budget_exceeded',
+        message: "You've reached your spending limit in this workspace.",
+        details: ''
+      })
+      errorStore.showErrorOverlay()
+      vi.mocked(performance.now).mockRestore()
+      return errorStore
+    }
+
+    it.for([
+      ['starts', 'execution_start'],
+      ['finishes', 'execution_success']
+    ])('stays on screen when a job queued before it %s', ([, event]) => {
+      storeVisibleJob('job-1', 100)
+      const errorStore = refuseRunAt(200)
+
+      fire('execution_start', { prompt_id: 'job-1', timestamp: 0 })
+      if (event === 'execution_success')
+        fire('execution_success', { prompt_id: 'job-1', timestamp: 0 })
+
+      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
+      expect(errorStore.isErrorOverlayOpen).toBe(true)
+    })
+
+    it("lets a later run clear an earlier run's runtime error that arrived after it was queued", () => {
+      storeVisibleJob('job-a', 100)
+      storeVisibleJob('job-b', 200)
+      const errorStore = useExecutionErrorStore()
+      vi.spyOn(performance, 'now').mockReturnValue(300)
+      fire('execution_error', {
+        prompt_id: 'job-a',
+        node_id: '',
+        node_type: '',
+        exception_message: 'Job has stagnated',
+        exception_type: 'StagnationError',
+        traceback: []
+      })
+      vi.mocked(performance.now).mockRestore()
+      expect(errorStore.lastPromptError?.type).toBe('StagnationError')
+
+      fire('execution_start', { prompt_id: 'job-b', timestamp: 0 })
+
+      expect(errorStore.lastPromptError).toBeNull()
+    })
+
+    it('clears when a job queued after it starts', () => {
+      storeVisibleJob('job-2', 200)
+      const errorStore = refuseRunAt(100)
+      expect(errorStore.lastPromptError?.type).toBe('budget_exceeded')
+      expect(errorStore.isErrorOverlayOpen).toBe(true)
+
+      fire('execution_start', { prompt_id: 'job-2', timestamp: 0 })
+
+      expect(errorStore.lastPromptError).toBeNull()
+      expect(errorStore.isErrorOverlayOpen).toBe(false)
+    })
   })
 
   describe('execution_start', () => {
@@ -2921,38 +3052,11 @@ describe('useExecutionStore - WebSocket event handlers', () => {
     })
   })
 
-  describe('notification', () => {
-    it('marks a job as initializing when text indicates waiting for a machine', () => {
-      fire('notification', {
-        id: 'job-9',
-        value: 'Waiting for a machine to become available'
-      })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(true)
-    })
-
-    it('ignores notifications without an id', () => {
-      fire('notification', {
-        id: '',
-        value: 'Waiting for a machine'
-      })
-
-      expect(store.initializingJobIds.size).toBe(0)
-    })
-
-    it('ignores notifications without the waiting-for-machine sentinel', () => {
-      fire('notification', { id: 'job-9', value: 'Hello' })
-
-      expect(store.initializingJobIds.has('job-9')).toBe(false)
-    })
-  })
-
   describe('unbindExecutionEvents', () => {
     it('removes every listener registered by bindExecutionEvents', async () => {
       const apiModule = await import('@/scripts/api')
 
       const events = [
-        'notification',
         'execution_start',
         'execution_cached',
         'execution_interrupted',

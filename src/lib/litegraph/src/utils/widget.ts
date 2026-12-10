@@ -17,21 +17,6 @@ export function getWidgetStep(options: IWidgetOptions): number {
   return options.step2 || (options.step || 10) * 0.1
 }
 
-export function coerceNumericWidgetValue(value: unknown): number {
-  try {
-    return Number(value)
-  } catch {
-    return Number.NaN
-  }
-}
-
-export function formatNumericWidgetValue(
-  value: unknown,
-  precision = 3
-): string {
-  return coerceNumericWidgetValue(value).toFixed(precision)
-}
-
 function localeNumberSymbols(locale: string) {
   const format = new Intl.NumberFormat(locale)
   const parts = format.formatToParts(-1111111.1)

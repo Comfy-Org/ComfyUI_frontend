@@ -25,8 +25,10 @@ browser restart.
 
 ### Pointer reads (`readActivePath`, `readOpenPaths`)
 
-A read first tries the current client id, then searches by workspace because
-the client id changes after a reload, then falls back to the localStorage
+A read first tries the current client id, then the previous client id's key,
+then searches by workspace because the client id changes after a reload. With
+several valid pointers in one workspace, the previous client's key decides
+which tab is restored. Last, a read falls back to the localStorage
 copy when sessionStorage is empty.
 
 ### Workspace id is read fresh (`getWorkspaceId`, `currentWorkspaceId`)

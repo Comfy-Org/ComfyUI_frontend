@@ -2,6 +2,7 @@ import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { isCloud } from '@/platform/distribution/types'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { resolveOverrideWithRequirements } from '@/utils/featureFlagOverrideRequirements'
 
 const STORAGE_KEY = 'Comfy.FeatureFlagOverride'
 const QUERY_PARAM = 'ff'
@@ -122,8 +123,11 @@ export function getSessionOverride<T>(
   if (!isCloud) return undefined
 
   const overrides = loadSessionOverrides()
-  if (!Object.hasOwn(overrides, flagKey)) return undefined
+  const override = resolveOverrideWithRequirements(flagKey, (key) =>
+    Object.hasOwn(overrides, key) ? overrides[key] : undefined
+  )
+  if (override === undefined) return undefined
   if (!isComfyEmployee()) return undefined
 
-  return overrides[flagKey] as T
+  return override as T
 }

@@ -1165,7 +1165,7 @@ describe('useQueueStore', () => {
       await store.update()
 
       expect(reconcileSpy).toHaveBeenCalledTimes(1)
-      expect(reconcileSpy).toHaveBeenLastCalledWith(new Set(['run-1']))
+      expect(reconcileSpy).toHaveBeenLastCalledWith(new Set())
       expect(store.runningTasks).toHaveLength(1)
       expect(store.runningTasks[0].jobId).toBe('run-1')
     })

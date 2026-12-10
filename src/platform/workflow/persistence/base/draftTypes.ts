@@ -16,6 +16,7 @@ export interface DraftPayloadV2 {
   data: string
   updatedAt: number
   lineage?: DraftLineage
+  protectedFromEviction?: true
 }
 
 export interface DraftLineage {
@@ -32,6 +33,7 @@ export interface OpenPathsPointer {
   workspaceId: string
   paths: string[]
   activeIndex: number
+  draftKeys?: Record<string, string>
 }
 
 export const MAX_DRAFTS = 32

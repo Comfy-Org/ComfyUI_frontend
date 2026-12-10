@@ -71,7 +71,7 @@
 </template>
 <script setup lang="ts" generic="T">
 import { useElementBounding, useElementSize, useWindowSize } from '@vueuse/core'
-import { computed, provide, shallowRef, useTemplateRef } from 'vue'
+import { computed, provide, shallowRef, toValue, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import TreeExplorerTreeNode from '@/components/common/TreeExplorerTreeNode.vue'
@@ -245,7 +245,7 @@ const deleteCommand = async (node: RenderedTreeExplorerNode<T>) => {
 
 const menuItems = computed<MenuItem[]>(() => {
   const node = menuTargetNode.value
-  return [
+  const precedingItems: MenuItem[] = [
     getAddFolderMenuItem(node),
     {
       label: t('g.rename'),
@@ -257,6 +257,18 @@ const menuItems = computed<MenuItem[]>(() => {
       },
       visible: node?.handleRename !== undefined
     },
+    ...extraMenuItems.value
+  ]
+  const hasDelete = node?.handleDelete !== undefined
+  const hasPrecedingVisibleItem = precedingItems.some(
+    (item) => !item.separator && toValue(item.visible) !== false
+  )
+  const items: MenuItem[] = [
+    ...precedingItems,
+    {
+      separator: true,
+      visible: hasDelete && hasPrecedingVisibleItem
+    },
     {
       label: t('g.delete'),
       icon: 'icon-[lucide--trash-2]',
@@ -265,10 +277,10 @@ const menuItems = computed<MenuItem[]>(() => {
           await deleteCommand(node)
         }
       },
-      visible: node?.handleDelete !== undefined
-    },
-    ...extraMenuItems.value
-  ].map((menuItem: MenuItem) =>
+      visible: hasDelete
+    }
+  ]
+  return items.map((menuItem: MenuItem) =>
     menuItem.command
       ? {
           ...menuItem,

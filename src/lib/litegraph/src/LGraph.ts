@@ -127,9 +127,7 @@ import {
 
 import type {
   PanZoom as DragAndScaleState,
-  HasBoundingRect,
-  PointTuple as Point,
-  SizeTuple as Size
+  PointTuple as Point
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { canvasClass } from './canvas/canvasClassAccess'
@@ -188,10 +186,16 @@ import { provideSubgraphGuard } from './subgraph/subgraphTypeGuards'
 import {
   captureUnpackedTargetInput,
   findUnavailableSubgraphNodeType,
+  groupsFraming,
   materializeSubgraphNodes,
-  resolveUnpackedTargetInput
+  resolveUnpackedTargetInput,
+  settleUnpackedContents,
+  unpackedContentOffset
 } from './subgraph/unpackSubgraph'
-import type { UnpackedTargetInput } from './subgraph/unpackSubgraph'
+import type {
+  OnceUnpackedNodesMounted,
+  UnpackedTargetInput
+} from './subgraph/unpackSubgraph'
 import {
   findUnresolvableSubgraphLink,
   findOrphanedSubgraphs,
@@ -441,11 +445,13 @@ export class LGraph
   static serialisedSchemaVersion: typeof GRAPH_SCHEMA_VERSION =
     GRAPH_SCHEMA_VERSION
 
+  /** @internal */
   static proxyWidgetMigrationFlush?: (
     hostNode: SubgraphNode,
     nodeData: ISerialisedNode | undefined
   ) => void
 
+  /** @internal */
   static autoExposePreviewNodes?: (hostNode: SubgraphNode) => void
 
   /** List of LGraph properties that are manually handled by {@link LGraph.configure}. */
@@ -454,6 +460,7 @@ export class LGraph
     'groups',
     'links',
     'state',
+    'last_node_id',
     'reroutes',
     'floatingLinks',
     'id',
@@ -2092,7 +2099,11 @@ export class LGraph
 
   unpackSubgraph(
     subgraphNode: SubgraphNode,
-    options?: { skipMissingNodes?: boolean }
+    options?: {
+      skipMissingNodes?: boolean
+      /** Schedules the placement correction for the contents' rendered sizes. */
+      onceMounted?: OnceUnpackedNodesMounted
+    }
   ): boolean {
     if (!(subgraphNode instanceof SubgraphNode))
       throw new Error('Can only unpack Subgraph Nodes')
@@ -2141,29 +2152,20 @@ export class LGraph
     this.beforeChange()
 
     try {
-      this._unpackSubgraphImpl(subgraphNode)
+      this._unpackSubgraphImpl(subgraphNode, options?.onceMounted)
     } finally {
       this.afterChange()
     }
     return true
   }
 
-  private _unpackSubgraphImpl(subgraphNode: SubgraphNode) {
-    const positionables = [
-      ...subgraphNode.subgraph.nodes,
-      ...subgraphNode.subgraph.reroutes.values(),
-      ...subgraphNode.subgraph.groups
-    ].map((p: { pos: Point; size?: Size }): HasBoundingRect => {
-      return {
-        boundingRect: [p.pos[0], p.pos[1], p.size?.[0] ?? 0, p.size?.[1] ?? 0]
-      }
-    })
-    const bounds = createBounds(positionables) ?? [0, 0, 0, 0]
-    const center = [bounds[0] + bounds[2] / 2, bounds[1] + bounds[3] / 2]
-
-    const toSelect: Positionable[] = []
-    const offsetX = subgraphNode.pos[0] - center[0] + subgraphNode.size[0] / 2
-    const offsetY = subgraphNode.pos[1] - center[1] + subgraphNode.size[1] / 2
+  private _unpackSubgraphImpl(
+    subgraphNode: SubgraphNode,
+    onceMounted?: OnceUnpackedNodesMounted
+  ) {
+    const [offsetX, offsetY] = unpackedContentOffset(subgraphNode)
+    const frames = groupsFraming(this, subgraphNode)
+    const toSelect: (LGraphNode | LGraphGroup | Reroute)[] = []
     const {
       nodeIdMap,
       inputSlots: configuredInputSlots,
@@ -2444,6 +2446,10 @@ export class LGraph
       node.arrange()
     }
 
+    settleUnpackedContents(
+      { graph: this, items: toSelect, frames },
+      onceMounted
+    )
     this.canvasAction((c) => c.selectItems(toSelect))
   }
 
@@ -2640,6 +2646,12 @@ export class LGraph
         const nodesData = data.nodes
 
         copyUnhandledCanonicalFields(this, data)
+        const savedLastNodeId =
+          'last_node_id' in data
+            ? runtimeOptional(data.last_node_id)
+            : undefined
+        if (savedLastNodeId != null)
+          observeNodeId(this.state, toNodeId(savedLastNodeId))
 
         const subgraphs = data.definitions?.subgraphs
         let effectiveNodesData = nodesData

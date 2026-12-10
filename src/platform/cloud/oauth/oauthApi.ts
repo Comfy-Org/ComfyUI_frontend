@@ -8,7 +8,7 @@ import {
   zOAuthConsentVerifiedClient
 } from '@comfyorg/ingest-types/zod'
 
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 export type OAuthWorkspace = OAuthConsentChallengeWorkspace
 

@@ -20,7 +20,8 @@ moved out of code comments when the repository adopted a no-comments policy.
 default bare-Escape binding. The registry lives in `platform/` so a workbench
 feature, such as the agent composer, can win over the default binding without
 `keybindingService` importing from `workbench/`, which the layer rules forbid.
-A handler that claims the event calls `preventDefault` itself.
+A handler claims the event by returning `true`; `keybindingService` then
+prevents the default if the handler has not.
 
 ### Preset snapshots (`presetService`)
 

@@ -162,7 +162,7 @@ function useFirstRunTourControllerInternal() {
   )
 
   watch(
-    () => engine.activeTour === 'firstRun',
+    () => engine.activeTour === 'firstRun' && engine.tourStarted,
     (active) => {
       if (active) return
       const ending = engine.lastEnding
@@ -186,7 +186,9 @@ function useFirstRunTourControllerInternal() {
   }
 
   function releaseTourStart(ownership: symbol): void {
-    if (ownsTourStart(ownership)) tourStart = { phase: 'idle' }
+    if (!ownsTourStart(ownership)) return
+    engine.releaseTour('firstRun')
+    tourStart = { phase: 'idle' }
   }
 
   async function writeRenderer(
@@ -220,14 +222,39 @@ function useFirstRunTourControllerInternal() {
       return
     releaseFirstRunTargets()
     tourWorkflow.value = null
+    engine.releaseTour('firstRun')
     const { restoreRenderer } = currentStart
     if (restoreRenderer && shouldCancel()) return
-    if (restoreRenderer) await writeRenderer(ownership, false, restoreRenderer)
-    releaseTourStart(ownership)
+    try {
+      if (restoreRenderer)
+        await writeRenderer(ownership, false, restoreRenderer)
+    } finally {
+      releaseTourStart(ownership)
+    }
+  }
+
+  async function enableRendererForTourStart(
+    ownership: symbol,
+    restoreRenderer: boolean,
+    shouldCancel: () => boolean
+  ): Promise<void> {
+    let enabled = false
+    try {
+      if (restoreRenderer && !settingStore.get('Comfy.VueNodes.Enabled'))
+        await writeRenderer(ownership, true, restoreRenderer)
+      enabled = true
+    } finally {
+      if (!enabled) await cleanUpFailedTourStart(ownership, shouldCancel)
+    }
   }
 
   function canBeginTour(shouldCancel: () => boolean): boolean {
-    return !shouldCancel() && !engine.activeTour && canvasContextHolds.value
+    const available =
+      !engine.activeTour ||
+      (engine.activeTour === 'firstRun' &&
+        !engine.tourStarted &&
+        tourStart.phase !== 'idle')
+    return !shouldCancel() && available && canvasContextHolds.value
   }
 
   async function claimTourStart(ownership: symbol): Promise<boolean> {
@@ -248,18 +275,11 @@ function useFirstRunTourControllerInternal() {
     return restoreRenderer
   }
 
-  async function claimRendererForTour(ownership: symbol): Promise<boolean> {
-    const restoreRenderer = await claimTourStart(ownership)
-    if (!ownsTourStart(ownership)) return restoreRenderer
-    if (restoreRenderer && !settingStore.get('Comfy.VueNodes.Enabled'))
-      await writeRenderer(ownership, true, restoreRenderer)
-    return restoreRenderer
-  }
-
   async function cancelPendingStart(): Promise<void> {
     const previousStart = tourStart
     if (previousStart.phase === 'idle') return
     const ownership = Symbol('cancelled-first-run-tour-start')
+    engine.releaseTour('firstRun')
     try {
       const restoreRenderer = await claimTourStart(ownership)
       if (
@@ -280,8 +300,24 @@ function useFirstRunTourControllerInternal() {
     const ownership = Symbol('first-run-tour-start')
     if (!canBeginTour(shouldCancel)) return false
 
-    const restoreRenderer = await claimRendererForTour(ownership)
-    if (!ownsTourStart(ownership) || shouldCancel()) return false
+    const restoreRenderer = await claimTourStart(ownership)
+    if (!ownsTourStart(ownership) || shouldCancel()) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      return false
+    }
+
+    const alreadyCommitted =
+      engine.activeTour === 'firstRun' && !engine.tourStarted
+    if (!alreadyCommitted && !engine.commitTour('firstRun')) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      return false
+    }
+
+    await enableRendererForTourStart(ownership, restoreRenderer, shouldCancel)
+    if (!ownsTourStart(ownership) || shouldCancel()) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      return false
+    }
 
     tourStart = { phase: 'previewing', ownership, restoreRenderer }
     tourWorkflow.value = workflowStore.activeWorkflow ?? null
@@ -292,17 +328,24 @@ function useFirstRunTourControllerInternal() {
       () => firstRunTourSteps(templateId, runState),
       tourContextHolds
     )
-    await delay(UNDIMMED_WORKFLOW_PREVIEW_MS)
-    const contextStillHolds = (): boolean => canvasContextHolds.value
-    const started =
-      ownsTourStart(ownership) &&
-      contextStillHolds() &&
-      !shouldCancel() &&
-      (await engine.startTour('firstRun'))
-    if (!started) {
-      await cleanUpFailedTourStart(ownership, shouldCancel)
-    } else releaseTourStart(ownership)
-    return started
+    let settled = false
+    try {
+      await delay(UNDIMMED_WORKFLOW_PREVIEW_MS)
+      const started =
+        ownsTourStart(ownership) &&
+        canvasContextHolds.value &&
+        !shouldCancel() &&
+        (await engine.startTour('firstRun'))
+      if (!started) {
+        await cleanUpFailedTourStart(ownership, shouldCancel)
+      } else {
+        releaseTourStart(ownership)
+      }
+      settled = true
+      return started
+    } finally {
+      if (!settled) await cleanUpFailedTourStart(ownership, shouldCancel)
+    }
   }
 
   return {

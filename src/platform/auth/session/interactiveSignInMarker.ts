@@ -18,11 +18,14 @@ export function clearInteractiveSignIn(): void {
   safeSessionStorage.removeItem(STORAGE_KEY)
 }
 
-export function takeInteractiveSignIn(uid: string): boolean {
+export function takeInteractiveSignIn(
+  uid: string,
+  { keepUntilConfirmed = false }: { keepUntilConfirmed?: boolean } = {}
+): boolean {
   let json: unknown
   try {
     const raw = safeSessionStorage.getItem(STORAGE_KEY)
-    clearInteractiveSignIn()
+    if (!keepUntilConfirmed) clearInteractiveSignIn()
     if (raw === null) return false
     json = JSON.parse(raw)
   } catch {

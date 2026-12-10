@@ -38,8 +38,7 @@ LiteGraph.registered_node_types = {}
 vi.mock(import('@/core/graph/nodeShell/nodeShellState'), { spy: true })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: null },
-  sanitizeNodeName: (name: string) => name.replace(/[&<>"'`=]/g, '')
+  app: { rootGraph: null }
 }))
 
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
