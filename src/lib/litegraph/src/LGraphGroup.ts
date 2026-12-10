@@ -15,6 +15,7 @@ import {
 } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 import { canvasClass } from './canvas/canvasClassAccess'
+import { colorMenuEntries } from './canvas/colorMenuEntries'
 import { GROUP_RESIZE_REACH } from '@comfyorg/graph-model/arrange/cornerResize'
 import { LGraphNode } from './LGraphNode'
 import { strokeShape } from './draw'
@@ -526,7 +527,16 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       {
         content: 'Color',
         has_submenu: true,
-        callback: canvasClass.onMenuNodeColors
+        submenu: {
+          options: colorMenuEntries(canvasClass.node_colors),
+          callback: (choice?: string | IContextMenuValue<string | null>) => {
+            if (typeof choice !== 'object') return
+            this.setColorOption(
+              choice.value ? canvasClass.node_colors[choice.value] : null
+            )
+            this.setDirtyCanvas(true, true)
+          }
+        }
       },
       {
         content: 'Font size',

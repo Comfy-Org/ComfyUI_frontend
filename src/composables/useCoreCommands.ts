@@ -2,7 +2,7 @@ import {
   copyToCanvasClipboard,
   pasteFromCanvasClipboard
 } from '@/core/graph/clipboard/canvasClipboard'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
@@ -34,11 +34,14 @@ import { useQueueCommands } from '@/platform/queue/commands/useQueueCommands'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { openSupportForm } from '@/platform/support/openSupportForm'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import { focusStartScreenSearch } from '@/renderer/extensions/newTabStart/startScreenShell'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -49,7 +52,7 @@ import { renderWorkflowImage } from '@/renderer/core/canvas/workflowImage/render
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useDialogService } from '@/services/dialogService'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -95,6 +98,8 @@ export function useCoreCommands(): ComfyCommand[] {
   const telemetry = useTelemetry()
   const { staticUrls, buildDocsUrl } = useExternalLink()
   const settingStore = useSettingStore()
+  const { can, canWriteWorkflow, canDuplicateWorkflow } =
+    useProjectPermissions()
 
   const bottomPanelStore = useBottomPanelStore()
 
@@ -126,13 +131,23 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'New',
       category: 'essentials' as const,
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const previousWorkflowHadNodes = useApp().rootGraph._nodes.length > 0
-        await workflowService.loadBlankWorkflow({ initiator: 'user' })
+        const loaded = await workflowService.loadBlankWorkflow({
+          initiator: 'user'
+        })
+        if (typeof loaded === 'object') useNewTabStartStore().offer(loaded)
         telemetry?.trackWorkflowCreated({
           workflow_type: 'blank',
           previous_workflow_had_nodes: previousWorkflowHadNodes
         })
       }
+    },
+    {
+      id: 'Comfy.NewTabStart.FocusSearch',
+      icon: 'icon-[lucide--search]',
+      label: 'Focus start screen search',
+      function: focusStartScreenSearch
     },
     {
       id: 'Comfy.OpenWorkflow',
@@ -165,6 +180,7 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'essentials' as const,
       function: async () => {
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
+        if (!canWriteWorkflow(workflow)) return
         await workflowService.saveWorkflow(workflow)
       }
     },
@@ -185,6 +201,7 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save As',
       category: 'essentials' as const,
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
         await workflowService.saveWorkflowAs(workflow)
       }
@@ -197,6 +214,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: async () => {
         const workflow = workflowStore.activeWorkflow
         if (!workflow || !workflow.isPersisted) return
+        if (!canWriteWorkflow(workflow)) return
 
         const newName = await dialogService.prompt({
           title: t('g.rename'),
@@ -741,7 +759,9 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Duplicate Current Workflow',
       versionAdded: '1.6.15',
       function: async () => {
-        await workflowService.duplicateWorkflow(workflowStore.activeWorkflow!, {
+        const workflow = workflowStore.activeWorkflow
+        if (!workflow || !canDuplicateWorkflow(workflow)) return
+        await workflowService.duplicateWorkflow(workflow, {
           initiator: 'user'
         })
       }

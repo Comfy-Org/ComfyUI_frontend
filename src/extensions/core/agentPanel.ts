@@ -2,7 +2,7 @@ import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -493,7 +493,9 @@ function setupFlagGate(
   watch(
     () =>
       [
-        devForcedOn || agentPanelStore.comfyAgent?.state === 'ready',
+        devForcedOn ||
+          (agentPanelStore.comfyAgent?.state === 'ready' &&
+            !agentPanelStore.onCustomDeployment),
         agentPanelStore.comfyAgent
       ] as const,
     ([enabled]) => {

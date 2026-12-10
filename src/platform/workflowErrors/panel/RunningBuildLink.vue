@@ -13,7 +13,7 @@
       :percent="progress.percent"
       :pulse="progress.deploying"
     />
-    <span class="truncate">{{ label }}</span>
+    <span class="truncate" :title="label">{{ label }}</span>
     <span v-if="timeLeft" class="text-muted-foreground">
       {{ timeLeft }}
     </span>
