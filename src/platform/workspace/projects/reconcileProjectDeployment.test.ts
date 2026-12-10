@@ -392,6 +392,36 @@ describe('reconcileProjectDeploymentOnSwitch', () => {
     }
   )
 
+  it('drops the previous listing and keeps Run blocked when the new project listing rejects with a network error', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    const store = useDeploymentPickStore()
+    store.switcherMounts = 1
+    await store.load()
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments).mockRejectedValueOnce(
+      new WorkspaceApiError('Network error')
+    )
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, previousPick)
+
+    expect(store.isVisible).toBe(false)
+    expect(store.listingRefused).toBe(false)
+    expect(store.deployments).toEqual([])
+    expect(store.awaitingProjectListing).toBe(true)
+    expect(store.noPickReason).toBe('needsPick')
+    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+  })
+
   it('refreshes the listing when picking a deployment returns 422 deployment_not_permitted', async () => {
     await setupProjects([defaultProject, projectB])
     useProjectsStore().select(projectB.id)

@@ -261,4 +261,45 @@ describe('project selection persistence across deployment-switch reload', () => 
       vi.useRealTimers()
     }
   })
+
+  it('restores a single-target project at boot without triggering a second pickDeployment call', async () => {
+    const privateProject = {
+      ...listProjectsByRole.owner.projects[1],
+      id: 'proj-single',
+      name: 'Single Target',
+      shared_cloud_allowed: false
+    }
+    const projectsResponse = {
+      ...listProjectsByRole.owner,
+      projects: [listProjectsByRole.owner.projects[0], privateProject]
+    }
+    reloadForDeploymentSwitch(() => {}, {
+      workspaceId: 'ws-1',
+      projectId: privateProject.id
+    })
+    resetFreshSession('ws-1')
+
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(projectsResponse)
+    const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: LISTING
+    })
+    const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
+      data: undefined
+    })
+
+    await useDeploymentPickStore().loadOnce()
+
+    expect(currentProjectId()).toBe(privateProject.id)
+    expect(useDeploymentPickStore().pickedDeploymentId).toBe(
+      DEPLOYMENT.deployment_id
+    )
+    expect(useDeploymentPickStore().noPickReason).toBeNull()
+    expect(putSpy).not.toHaveBeenCalled()
+    const deploymentsCall = getSpy.mock.calls.find(([url]) =>
+      url.includes('/workspaces/ws-1/deployments')
+    )
+    expect(deploymentsCall?.[1]?.headers).toMatchObject({
+      'X-Comfy-Project-ID': privateProject.id
+    })
+  })
 })
