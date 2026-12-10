@@ -13,15 +13,18 @@ type ObservedOutcome = Extract<
   RunImageOutputOutcome,
   'visible' | 'execution_failed' | 'cancelled'
 >
-type Observation = { at: number; outcome: ObservedOutcome }
+type Observation = {
+  at: number
+  outcome: ObservedOutcome | 'execution_completed'
+}
 type AttemptState =
   | { kind: 'queued' }
-  | { kind: 'submitting'; at: number }
-  | { kind: 'accepted'; promptId: string }
+  | { kind: 'submitting'; at: number; saveImageNodeIds: readonly string[] }
+  | { kind: 'accepted'; promptId: string; saveImageNodeIds: readonly string[] }
   | { kind: 'resolved' }
 
 export interface RunImageOutputAttempt {
-  beginSubmission(): void
+  beginSubmission(saveImageNodeIds?: readonly string[]): void
   accept(promptId: string | undefined): void
   rejectSubmission(): void
 }
@@ -37,19 +40,24 @@ export function createRunImageOutputTracker() {
   const images = new WeakMap<ResultItem, string>()
   const accepted = new Map<string, (observation: Observation) => void>()
   const early = new Map<string, Observation>()
+  const cachedNodes = new Map<string, Set<string>>()
+  const freshOutputPrompts = new Set<string>()
   let pendingSubmissions = 0
 
-  function observe(promptId: string, outcome: ObservedOutcome): void {
+  function observe(promptId: string, outcome: Observation['outcome']): void {
     const observation = { at: performance.now(), outcome }
     const resolve = accepted.get(promptId)
     if (resolve) resolve(observation)
-    else if (
-      pendingSubmissions &&
-      !early.has(promptId) &&
-      early.size < MAX_EARLY_OUTCOMES
-    ) {
+    else if (pendingSubmissions && canRememberEarlyOutcome(promptId)) {
       early.set(promptId, observation)
     }
+  }
+
+  function canRememberEarlyOutcome(promptId: string): boolean {
+    const recorded = early.get(promptId)
+    return recorded
+      ? recorded.outcome === 'execution_completed'
+      : early.size < MAX_EARLY_OUTCOMES
   }
 
   function start(
@@ -69,7 +77,14 @@ export function createRunImageOutputTracker() {
 
     function releaseSubmission() {
       pendingSubmissions--
-      if (!pendingSubmissions) early.clear()
+      if (pendingSubmissions) return
+      early.clear()
+      for (const id of cachedNodes.keys()) {
+        if (!accepted.has(id)) {
+          cachedNodes.delete(id)
+          freshOutputPrompts.delete(id)
+        }
+      }
     }
 
     function resolve(
@@ -78,7 +93,11 @@ export function createRunImageOutputTracker() {
     ): void {
       if (state.kind === 'resolved') return
       if (state.kind === 'submitting') releaseSubmission()
-      if (state.kind === 'accepted') accepted.delete(state.promptId)
+      if (state.kind === 'accepted') {
+        accepted.delete(state.promptId)
+        cachedNodes.delete(state.promptId)
+        freshOutputPrompts.delete(state.promptId)
+      }
       state = { kind: 'resolved' }
       window.clearTimeout(timer)
       const elapsed = at - startedAt
@@ -91,24 +110,35 @@ export function createRunImageOutputTracker() {
       })
     }
 
+    function settleObservation({ at, outcome }: Observation): void {
+      if (outcome !== 'execution_completed') return resolve(outcome, at)
+      if (state.kind !== 'accepted' || !state.saveImageNodeIds.length) return
+      const cached = cachedNodes.get(state.promptId)
+      if (
+        cached &&
+        !freshOutputPrompts.has(state.promptId) &&
+        state.saveImageNodeIds.every((node) => cached.has(node))
+      )
+        resolve('cache_only', at)
+    }
+
     return {
-      beginSubmission() {
+      beginSubmission(saveImageNodeIds = []) {
         if (state.kind !== 'queued') return
         pendingSubmissions++
-        state = { kind: 'submitting', at: performance.now() }
+        state = { kind: 'submitting', at: performance.now(), saveImageNodeIds }
       },
       accept(promptId) {
         if (state.kind !== 'submitting') return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
-        const submissionAt = state.at
+        const { at: submissionAt, saveImageNodeIds } = state
         const observed = early.get(promptId)
         early.delete(promptId)
+        state = { kind: 'accepted', promptId, saveImageNodeIds }
+        accepted.set(promptId, settleObservation)
         releaseSubmission()
-        state = { kind: 'accepted', promptId }
-        accepted.set(promptId, ({ at, outcome }) => resolve(outcome, at))
-        if (observed && observed.at >= submissionAt)
-          resolve(observed.outcome, observed.at)
+        if (observed && observed.at >= submissionAt) settleObservation(observed)
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')
@@ -116,11 +146,47 @@ export function createRunImageOutputTracker() {
     }
   }
 
-  function recordOutput(promptId: string, outputImages?: ResultItem[]): void {
-    if (!accepted.has(promptId) && !pendingSubmissions) return
+  function recordCachedNodes(
+    promptId: string,
+    nodes: readonly (string | number)[]
+  ): void {
+    if (
+      !accepted.has(promptId) &&
+      (!pendingSubmissions || cachedNodes.size >= MAX_EARLY_OUTCOMES)
+    )
+      return
+    if (!cachedNodes.has(promptId))
+      cachedNodes.set(promptId, new Set(nodes.map(String)))
+  }
+
+  function recordOutput(
+    promptId: string,
+    node: string | number,
+    outputImages?: ResultItem[]
+  ): void {
+    const cached = cachedNodes.get(promptId)
+    if (!cached || cached.has(String(node))) return
     for (const image of outputImages ?? []) {
-      if (image.type === 'output' && image.filename)
-        images.set(toRaw(image), promptId)
+      if (image.type !== 'output' || !image.filename) continue
+      freshOutputPrompts.add(promptId)
+      images.set(toRaw(image), promptId)
+    }
+  }
+
+  function mirrorImageOrigins(
+    sourceImages: readonly ResultItem[] | undefined,
+    mirrorImages: readonly ResultItem[] | undefined
+  ): void {
+    if (
+      !sourceImages ||
+      !mirrorImages ||
+      (!accepted.size && !pendingSubmissions)
+    )
+      return
+    for (const [index, source] of sourceImages.entries()) {
+      const promptId = images.get(toRaw(source))
+      const mirrored = mirrorImages.at(index)
+      if (promptId && mirrored) images.set(mirrored, promptId)
     }
   }
 
@@ -160,6 +226,10 @@ export function createRunImageOutputTracker() {
     if (promptId) observe(promptId, 'visible')
   }
 
+  function observeExecutionCompleted(promptId: string): void {
+    observe(promptId, 'execution_completed')
+  }
+
   function observeFailure(
     promptId: string,
     outcome: Exclude<ObservedOutcome, 'visible'>
@@ -169,10 +239,13 @@ export function createRunImageOutputTracker() {
 
   return {
     start,
+    recordCachedNodes,
     recordOutput,
+    mirrorImageOrigins,
     projectImage,
     hasTrackedImage,
     observeVisibleImage,
+    observeExecutionCompleted,
     observeFailure
   }
 }

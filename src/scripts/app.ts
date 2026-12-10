@@ -841,8 +841,16 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_cached', ({ detail }) => {
+      runImageOutput.recordCachedNodes(detail.prompt_id, detail.nodes)
+    })
+
     api.addEventListener('executing', () => {
       this.canvas.setDirty(true, false)
+    })
+
+    api.addEventListener('execution_success', ({ detail }) => {
+      runImageOutput.observeExecutionCompleted(detail.prompt_id)
     })
 
     api.addEventListener('execution_interrupted', ({ detail }) => {
@@ -850,6 +858,11 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('executed', ({ detail }) => {
+      runImageOutput.recordOutput(
+        detail.prompt_id,
+        detail.node,
+        detail.output.images
+      )
       const executionStore = useExecutionStore()
       const isActive = executionStore.rememberStampAndCheckOutputOwner(
         detail.prompt_id,
@@ -863,7 +876,6 @@ export class ComfyApp implements IComfyApp {
       if (!executionId) return
 
       if (!isActive) return
-      runImageOutput.recordOutput(detail.prompt_id, detail.output.images)
       useNodeOutputStore().setNodeOutputsByExecutionId(
         executionId,
         detail.output,

@@ -146,7 +146,8 @@ describe('ImagePreview', () => {
     const projected = { ...parsed }
     attempt.beginSubmission()
     attempt.accept('tracked-run')
-    runImageOutput.recordOutput('tracked-run', [source])
+    runImageOutput.recordCachedNodes('tracked-run', [])
+    runImageOutput.recordOutput('tracked-run', 1, [source])
     runImageOutput.projectImage([source], parsed, projected)
 
     const observers: IntersectionObserverCallback[] = []

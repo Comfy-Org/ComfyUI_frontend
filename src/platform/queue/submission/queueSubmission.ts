@@ -562,7 +562,11 @@ export class QueueSubmission {
             api.apiKey = comfyOrgApiKey ?? undefined
             api.loadedReleaseId = loadedReleaseId()
             executionErrorStore.recordNodeErrors(null, queuedRunErrorKey)
-            imageRun?.beginSubmission()
+            imageRun?.beginSubmission(
+              Object.entries(output)
+                .filter(([, node]) => node.class_type === 'SaveImage')
+                .map(([id]) => id)
+            )
             const res = await api.queuePrompt(
               number,
               { ...p, output },

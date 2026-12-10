@@ -44,11 +44,13 @@ describe('Run to visible persisted image', () => {
   it('requires acceptance and a rendered image from the matching attempt, even when visibility precedes acceptance', () => {
     const { emit, tracker, attempt } = setup()
     attempt.beginSubmission()
-    tracker.recordOutput('foreign', [image])
+    tracker.recordCachedNodes('foreign', [])
+    tracker.recordOutput('foreign', 1, [image])
     tracker.observeVisibleImage(image)
     vi.advanceTimersByTime(25)
     const own = { ...image }
-    tracker.recordOutput('own', [own])
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, [own])
     tracker.observeVisibleImage(own)
     expect(emit).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(5)
@@ -64,10 +66,14 @@ describe('Run to visible persisted image', () => {
     const { tracker, emit, attempt } = setup()
     const preview: ResultItem = { ...image, type: 'temp' }
     const stale = { ...image }
-    tracker.recordOutput('own', [stale])
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, [stale])
     attempt.beginSubmission()
     attempt.accept('own')
-    tracker.recordOutput('own', [preview, image])
+    tracker.recordOutput('own', 1, [image])
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, [preview])
+    tracker.observeVisibleImage(image)
     tracker.observeVisibleImage(preview)
     tracker.observeVisibleImage(stale)
     expect(emit).toHaveBeenCalledTimes(1)
@@ -80,13 +86,54 @@ describe('Run to visible persisted image', () => {
     )
   })
 
+  it('preserves fresh ownership across the legacy mirror without qualifying cached output', () => {
+    const { tracker, emit, attempt } = setup()
+    attempt.beginSubmission()
+    attempt.accept('own')
+    tracker.recordCachedNodes('own', [1])
+    tracker.recordOutput('own', 1, [image])
+    const mirror = { ...image }
+    tracker.mirrorImageOrigins([image], [mirror])
+    tracker.observeVisibleImage(mirror)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    const fresh = { ...image }
+    tracker.recordOutput('own', 2, [fresh])
+    tracker.mirrorImageOrigins([fresh], [mirror])
+    tracker.observeVisibleImage(mirror)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
+
+  it.for([
+    { cached: [1], resolves: false },
+    { cached: [1, 2], resolves: true }
+  ])(
+    'requires every submitted SaveImage node to be cached before resolving cache-only ($cached)',
+    ({ cached, resolves }) => {
+      const { tracker, emit, attempt } = setup()
+      attempt.beginSubmission(['1', '2'])
+      attempt.accept('own')
+      tracker.recordCachedNodes('own', cached)
+      expect(emit).toHaveBeenCalledTimes(1)
+      tracker.observeExecutionCompleted('own')
+      expect(emit).toHaveBeenCalledTimes(resolves ? 2 : 1)
+      if (resolves)
+        expect(emit).toHaveBeenLastCalledWith(
+          expect.objectContaining({ outcome: 'cache_only' })
+        )
+    }
+  )
+
   it.for(['execution_failed', 'cancelled'] as const)(
     'settles %s once and ignores later output',
     (outcome) => {
       const { tracker, emit, attempt } = setup()
       attempt.beginSubmission()
       attempt.accept('own')
-      tracker.recordOutput('own', [image])
+      tracker.recordCachedNodes('own', [])
+      tracker.recordOutput('own', 1, [image])
       tracker.observeFailure('own', outcome)
       tracker.observeVisibleImage(image)
       vi.advanceTimersByTime(120_000)
