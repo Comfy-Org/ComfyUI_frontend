@@ -13,10 +13,9 @@ import {
 } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import {
-  hasPendingDeploymentSwitchProject,
-  reloadForDeploymentSwitch
-} from '@/platform/workspace/deploymentSwitchReload'
+import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -153,5 +152,45 @@ describe('project selection persistence across deployment-switch reload', () => 
 
     expect(useProjectsStore().available).toBe(false)
     expect(hasPendingDeploymentSwitchProject()).toBe(false)
+  })
+
+  it('restores the non-default project after reload through switchToDeployment / landWhenAlreadyPicked', async () => {
+    const studioProject = listProjectsByRole.owner.projects[1]
+    const updatedDeployment = { ...DEPLOYMENT, release_id: 'r-2' }
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    const getSpy = vi
+      .spyOn(ingestApiClient, 'get')
+      .mockResolvedValueOnce({ data: LISTING })
+      .mockResolvedValue({
+        data: {
+          ...LISTING,
+          items: [updatedDeployment]
+        }
+      })
+
+    await useProjectsStore().load()
+    useProjectsStore().select(studioProject.id)
+    await useDeploymentPickStore().load()
+    await useDeploymentPickStore().load()
+
+    await switchToDeployment(DEPLOYMENT.deployment_id, 'Studio Build')
+
+    expect(hasPendingDeploymentSwitchProject()).toBe(true)
+
+    resetFreshSession('ws-1')
+    getSpy.mockClear()
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+
+    await useDeploymentPickStore().loadOnce()
+
+    expect(currentProjectId()).toBe(studioProject.id)
+    expect(useProjectsStore().selectedProject?.id).toBe(studioProject.id)
+    expect(hasPendingDeploymentSwitchProject()).toBe(false)
+    const deploymentsCall = getSpy.mock.calls.find(([url]) =>
+      url.includes('/workspaces/ws-1/deployments')
+    )
+    expect(deploymentsCall?.[1]?.headers).toMatchObject({
+      'X-Comfy-Project-ID': studioProject.id
+    })
   })
 })

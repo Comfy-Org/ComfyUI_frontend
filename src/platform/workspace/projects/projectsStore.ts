@@ -9,7 +9,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { takeDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchReload'
+import { takeDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import {
   currentProjectId,

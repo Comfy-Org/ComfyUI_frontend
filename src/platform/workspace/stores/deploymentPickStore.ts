@@ -32,10 +32,8 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
-import {
-  hasPendingDeploymentSwitchProject,
-  reloadForDeploymentSwitch
-} from '@/platform/workspace/deploymentSwitchReload'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import type {
   HeldStatuses,
   LearnedStatus
@@ -432,16 +430,10 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
 
   function reloadOnto(workspaceId: string, deploymentId: string | null) {
     setDeploymentHint(workspaceId, deploymentId)
-    const project =
-      projectsStore.available &&
-      projectsStore.selectedProject &&
-      !projectsStore.selectedProject.is_default
-        ? { workspaceId, projectId: projectsStore.selectedProject.id }
-        : null
     reloadForDeploymentSwitch(() => {
       dispatch({ type: 'switchFailed' })
       void load()
-    }, project)
+    })
   }
 
   function keepPickGone(gonePickedDeploymentId: string | null) {
