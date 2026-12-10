@@ -113,10 +113,15 @@ async function classicPreviewBox(
       const node = window.app!.graph.getNodeById(id)
       if (!node) return { missing: 'the node is gone' }
       const image = node.imgs?.[0]
-      if (!image)
+      if (!image) {
+        const stored = Object.hasOwn(window.app!.nodeOutputs, String(id))
+        const drawHook = Object.hasOwn(node, 'onDrawBackground')
+          ? 'its own'
+          : "its class's"
         return {
-          missing: `the node loaded no image; its images are ${JSON.stringify(node.images ?? null).slice(0, 200)}`
+          missing: `the node loaded no image; its images are ${JSON.stringify(node.images ?? null).slice(0, 200)}; the app holds ${stored ? 'an' : 'no'} output for it; it draws its background with ${drawHook} onDrawBackground`
         }
+      }
       if (!image.src.includes(filename))
         return { missing: `the node shows ${image.src}` }
       if (!image.complete) return { missing: 'the image is still loading' }
