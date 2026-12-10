@@ -1,4 +1,3 @@
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { BillingStatus } from '@comfyorg/ingest-types'
 import { createSharedComposable, useTimestamp } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
@@ -8,7 +7,6 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isWithinEnterpriseEndingNotice } from '@/platform/billing/subscription/constants/tierPricing'
 import { isCloud } from '@/platform/distribution/types'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import type { SubscriptionTier } from '@comfyorg/billing-core'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { usePlanEnded } from '@/platform/billing/composables/usePlanEnded'
 import { isTopUpDeniedPastDue } from '@/platform/billing/composables/usePaymentRecoveryDialog'
@@ -64,13 +62,6 @@ function deriveEnterpriseBanner(
     inputs.isCancelled && isWithinEnterpriseEndingNotice(inputs.endDate, now)
   return withinEndingNotice ? 'ending' : null
 }
-
-const PERSONAL_TIERS: ReadonlySet<SubscriptionTier> = new Set([
-  'STANDARD',
-  'CREATOR',
-  'PRO',
-  'FOUNDERS_EDITION'
-])
 
 // The self-serve plans the billing-control notices speak to. Enterprise and
 // unrecognized tiers have no audience, so they fail closed to no notice.
@@ -159,29 +150,17 @@ export function deriveBillingBanner(
   return audience ? deriveNoticeBanner(inputs, audience) : null
 }
 
-function classifyTier(
-  tier: SubscriptionTier | null | undefined
-): Pick<BillingBannerInputs, 'isEnterprise' | 'isKnownPersonalTier'> {
-  return {
-    isEnterprise: pendingServerFact('BE-25244', tier === 'ENTERPRISE'),
-    isKnownPersonalTier: tier != null && PERSONAL_TIERS.has(tier)
-  }
+function isEndingEnterprise(endingNoticeStartsAt: string | null): boolean {
+  return endingNoticeStartsAt !== null
 }
 
 function readSubscriptionInputs(
   subscription: SubscriptionInfo | null
 ): Pick<
   BillingBannerInputs,
-  | 'isEnterprise'
-  | 'isKnownPersonalTier'
-  | 'isLoaded'
-  | 'hasFunds'
-  | 'isCancelled'
-  | 'endDate'
-  | 'hasScheduledChange'
+  'isLoaded' | 'hasFunds' | 'isCancelled' | 'endDate' | 'hasScheduledChange'
 > {
   return {
-    ...classifyTier(subscription?.tier),
     isLoaded: subscription !== null,
     hasFunds: subscription?.hasFunds ?? null,
     isCancelled: subscription?.isCancelled ?? false,
@@ -191,15 +170,16 @@ function readSubscriptionInputs(
 }
 
 function useBillingBannerInternal() {
-  const {
-    canAccessSubscriptionFeatures,
-    subscription,
-    isTeamPlan,
-    billingStatus
-  } = useBillingContext()
+  const { canAccessSubscriptionFeatures, subscription, billingStatus } =
+    useBillingContext()
   const { permissions } = useBillingUI()
   const { flags } = useFeatureFlags()
-  const { topUpDenial, runDeniedPaymentPastDue } = useBillingCapabilities()
+  const {
+    topUpDenial,
+    runDeniedPaymentPastDue,
+    billingNoticeAudience,
+    endingNoticeStartsAt
+  } = useBillingCapabilities()
 
   const { isPlanEnded, isPlanTerminal } = usePlanEnded()
   const planEndedDismissed = ref(false)
@@ -210,7 +190,9 @@ function useBillingBannerInternal() {
 
   const bannerInputs = computed<BillingBannerInputs>(() => ({
     billingControlEnabled: flags.billingControlEnabled,
-    isTeamPlan: isTeamPlan.value,
+    isTeamPlan: billingNoticeAudience.value === 'team',
+    isKnownPersonalTier: billingNoticeAudience.value === 'personal',
+    isEnterprise: isEndingEnterprise(endingNoticeStartsAt.value),
     billingStatus: billingStatus.value,
     canAccessSubscriptionFeatures: canAccessSubscriptionFeatures.value,
     canManage: permissions.value.canManageSubscription,

@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit'
 import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -23,7 +24,12 @@ export interface AgentPanelOpMinterInputs {
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /** The open tab bound to `workflowId`, if any. Reactive reads are tracked. */
+  tabPathForWorkflow?(workflowId: string): string | undefined
+  showWaitingEdits?(tabPaths: readonly string[]): void
 }
+
+const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
 interface PageOpMinter {
   readonly transport: AgentDocFrameTransport
@@ -52,7 +58,9 @@ export function retainDocOpMinterForPage(
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
-    return { deliverHeldRestores: () => existing.minter?.deliverHeldRestores() }
+    return {
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+    }
   }
   const owner: PageOpMinter = {
     transport,
@@ -95,6 +103,18 @@ export function retainDocOpMinterForPage(
     isPreMintBinding: () => session()?.isPreMintBinding() ?? false,
     docHasSubgraphDefinition: (definitionId: string) =>
       session()?.docHasSubgraphDefinition(definitionId) ?? false,
+    docRoutesInteriorThroughHost: (
+      hostId: NodeId,
+      definitionId: string,
+      interiorNodeId: NodeId | string,
+      interiorLinkIds?: readonly (NodeId | string)[]
+    ) =>
+      session()?.docRoutesInteriorThroughHost(
+        hostId,
+        definitionId,
+        interiorNodeId,
+        interiorLinkIds
+      ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName)
   })
@@ -108,6 +128,24 @@ export function retainDocOpMinterForPage(
         () => pageHeldSession.value?.status.value.connected ?? false
       ],
       () => attached.deliverHeldRestores()
+    )
+    watch(
+      () => {
+        const workflowIds =
+          pageHeldSession.value?.waitingEditWorkflowIds.value ??
+          NO_WAITING_EDITS
+        return [...workflowIds]
+          .flatMap((workflowId) => {
+            const path = owner.inputs.tabPathForWorkflow?.(workflowId)
+            return path === undefined ? [] : [path]
+          })
+          .sort()
+      },
+      (tabPaths, previous: string[] | undefined) => {
+        if (isEqual(previous, tabPaths)) return
+        owner.inputs.showWaitingEdits?.(tabPaths)
+      },
+      { immediate: true }
     )
   })
   return { deliverHeldRestores: () => attached.deliverHeldRestores() }

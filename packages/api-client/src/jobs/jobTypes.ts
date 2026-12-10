@@ -6,7 +6,12 @@
  * Jobs API provides a memory-optimized alternative to history API.
  */
 
-import { zJobEntry, zJobExecutionMetaEntry } from '@comfyorg/ingest-types/zod'
+import {
+  zJobBudgetHold,
+  zJobDetailResponse,
+  zJobEntry,
+  zJobExecutionMetaEntry
+} from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import { resultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
@@ -22,7 +27,8 @@ const zJobStatus = z.enum([
   'in_progress',
   'completed',
   'failed',
-  'cancelled'
+  'cancelled',
+  'held_budget'
 ])
 
 const zPreviewOutput = z
@@ -80,7 +86,8 @@ const zRawJobListItem = z
       zJobEntry.shape.previewable_outputs_count.nullable(),
     execution_error: zExecutionError.nullable().optional(),
     workflow_id: z.string().nullable().optional(),
-    priority: z.number().optional()
+    priority: z.number().optional(),
+    budget_hold: zJobBudgetHold.optional()
   })
   .passthrough()
 
@@ -93,6 +100,9 @@ export const zJobDetail = zRawJobListItem
     workflow: z.unknown().optional(),
     outputs: zTaskOutput.optional(),
     update_time: z.number().optional(),
+    queue_reason: zJobDetailResponse.shape.queue_reason
+      .nullable()
+      .catch(undefined),
     execution_status: z.unknown().optional(),
     execution_meta: z.unknown().optional()
   })

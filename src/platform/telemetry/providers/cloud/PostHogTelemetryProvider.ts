@@ -23,7 +23,7 @@ import {
   DEFAULT_POSTHOG_API_HOST
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
@@ -48,6 +48,8 @@ import type {
   AgentPaywallCtaMetadata,
   AgentPaywallShownMetadata,
   AgentMessageSentMetadata,
+  ProactiveGreetingEnrolledMetadata,
+  ProactiveGreetingTelemetryContext,
   AgentMessageFeedbackMetadata,
   AgentNodeTaggedMetadata,
   AgentOnboardingNotShownMetadata,
@@ -55,13 +57,19 @@ import type {
   AgentTargetUnavailableMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
+  AgentCompareInspectedMetadata,
+  AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
+  AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
+  AgentRunCostEstimateShownMetadata,
   AgentRunModeChangedMetadata,
   AgentSkillSavedMetadata,
   AgentSkillSelectedMetadata,
@@ -74,6 +82,7 @@ import type {
   AssetDownloadMetadata,
   AuthMetadata,
   ImageLoadFailureMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   BeginCheckoutMetadata,
@@ -84,6 +93,7 @@ import type {
   ExecutionErrorMetadata,
   ExecutionSuccessMetadata,
   ExecutionTriggerSource,
+  FirstRunScreenDismissedMetadata,
   ShareFlowMetadata,
   ShareLinkOpenedMetadata,
   HelpCenterClosedMetadata,
@@ -121,6 +131,8 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
   UiButtonClickMetadata,
+  VersionUpdateSurfaceResolvedMetadata,
+  VersionUpdateSurfaceShownMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -141,6 +153,37 @@ import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNorma
 
 const EXECUTION_EVENT_SOURCE = 'web-sdk'
 const MAX_PRE_INIT_QUEUED_EVENTS = 100
+const PROACTIVE_GREETING_FLAG = 'agent-proactive-greeting-v1'
+
+function proactiveGreetingProperties(
+  context: ProactiveGreetingTelemetryContext
+) {
+  return {
+    distinct_id: context.user_id,
+    $user_id: context.user_id,
+    user_id: context.user_id,
+    workspace_id: context.workspace_id,
+    proactive_greeting_attribution: true,
+    $groups: { user_workspace: context.group_key },
+    [`$feature/${PROACTIVE_GREETING_FLAG}`]: context.variant
+  }
+}
+
+function filterProactiveGreetingExposure(
+  event: CaptureResult | null
+): CaptureResult | null {
+  if (!event) return null
+  if (event.properties.proactive_greeting_attribution !== true)
+    delete event.properties[`$feature/${PROACTIVE_GREETING_FLAG}`]
+  if (
+    (event.event === '$feature_flag_called' ||
+      event.event === '$experiment_exposure') &&
+    event.properties.$feature_flag === PROACTIVE_GREETING_FLAG &&
+    event.properties.proactive_greeting_enrollment !== true
+  )
+    return null
+  return event
+}
 
 const IN_APP_SURVEY_EVENTS: Record<InAppSurveyStage, TelemetryEventName> = {
   shown: TelemetryEvents.IN_APP_SURVEY_SHOWN,
@@ -184,6 +227,8 @@ function stampPlatformAxes(event: CaptureResult | null): CaptureResult | null {
   if (!event) return null
   event.properties.client = window.__comfyDesktop2 ? 'desktop' : 'web'
   event.properties.deployment = 'cloud'
+  event.properties.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  event.properties.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return event
 }
 
@@ -229,12 +274,18 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   private didWarnEventQueueFull = false
   private pendingFirstAuthAt = new Map<string, string>()
   private isInitialized = false
+  private proactiveEnrollments = new Set<string>()
   private lastTriggerSource: ExecutionTriggerSource | undefined
   private disabledEvents = new Set<TelemetryEventName>(DEFAULT_DISABLED_EVENTS)
   private desktopEntryAttribution: DesktopEntryAttribution | null = null
   private stopSubscriptionTierWatch: WatchStopHandle | null = null
+  private readonly posthogReady: Promise<void>
 
   constructor() {
+    let resolvePosthogReady!: () => void
+    this.posthogReady = new Promise((resolve) => {
+      resolvePosthogReady = resolve
+    })
     const windowConfig = window.__CONFIG__
     const remoteConfigStore = useRemoteConfigStore()
     watch(
@@ -267,6 +318,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
               before_send: [
                 stampPlatformAxes,
                 stripRetiredStarterPromptFlag,
+                filterProactiveGreetingExposure,
                 createPostHogBeforeSend()
               ]
             })
@@ -276,6 +328,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
             )
             this.registerDesktopEntryProps()
             this.flushEventQueue()
+            resolvePosthogReady()
 
             await whenStoresReady()
             const currentUser = useCurrentUser()
@@ -303,14 +356,17 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
           .catch((error) => {
             console.error('Failed to load PostHog:', error)
             this.isEnabled = false
+            resolvePosthogReady()
           })
       } catch (error) {
         console.error('Failed to initialize PostHog:', error)
         this.isEnabled = false
+        resolvePosthogReady()
       }
     } else {
       console.warn('PostHog API key not provided in runtime config')
       this.isEnabled = false
+      resolvePosthogReady()
     }
   }
 
@@ -329,7 +385,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     }
   }
 
-  private enqueueEvent(event: QueuedEvent): void {
+  private enqueueEvent(event: QueuedEvent): boolean {
     if (this.eventQueue.length >= MAX_PRE_INIT_QUEUED_EVENTS) {
       if (!this.didWarnEventQueueFull) {
         console.warn(
@@ -337,10 +393,11 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
         )
         this.didWarnEventQueueFull = true
       }
-      return
+      return false
     }
 
     this.eventQueue.push(event)
+    return true
   }
 
   private flushPendingFirstAuthAt(): void {
@@ -358,7 +415,9 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
     if (this.isInitialized && this.posthog) {
       try {
-        this.posthog.identify(userId, undefined, { first_auth_at: firstAuthAt })
+        this.posthog.identify(userId, undefined, {
+          first_auth_at: firstAuthAt
+        })
       } catch (error) {
         console.error('Failed to set PostHog first auth timestamp:', error)
       }
@@ -393,21 +452,19 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   private captureRaw(
     eventName: TelemetryEventName,
     properties?: Record<string, unknown>
-  ): void {
-    if (!this.isEnabled) return
-    if (this.disabledEvents.has(eventName)) return
+  ): boolean {
+    if (!this.isEnabled) return false
+    if (this.disabledEvents.has(eventName)) return false
 
     if (this.isInitialized && this.posthog) {
       try {
-        this.posthog.capture(eventName, properties || {})
+        return this.posthog.capture(eventName, properties || {}) !== undefined
       } catch (error) {
         console.error('Failed to track PostHog event:', error)
+        return false
       }
     } else {
-      this.enqueueEvent({
-        eventName,
-        properties
-      })
+      return this.enqueueEvent({ eventName, properties })
     }
   }
 
@@ -518,6 +575,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackSsoEvent(event: SsoTelemetryEvent): void {
     this.trackEvent(event.name, event.properties)
+  }
+
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
   }
 
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
@@ -853,8 +916,28 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
 
+  trackAgentCompareShown(metadata: AgentCompareMetadata): void {
+    this.trackEvent(TelemetryEvents.AGENT_COMPARE_SHOWN, metadata)
+  }
+
+  trackAgentCompareDragged(metadata: AgentCompareMetadata): void {
+    this.trackEvent(TelemetryEvents.AGENT_COMPARE_DRAGGED, metadata)
+  }
+
+  trackAgentCompareInspected(metadata: AgentCompareInspectedMetadata): void {
+    this.trackEvent(TelemetryEvents.AGENT_COMPARE_INSPECTED, metadata)
+  }
+
   trackAgentPanelOpened(metadata: AgentPanelOpenedMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_PANEL_OPENED, metadata)
+  }
+
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.trackEvent(TelemetryEvents.NEW_TAB_SCREEN_SHOWN, metadata)
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.trackEvent(TelemetryEvents.NEW_TAB_ACTION, metadata)
   }
 
   trackAgentPanelRenderStalled(
@@ -923,7 +1006,39 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackAgentMessageSent(metadata: AgentMessageSentMetadata): void {
-    this.trackEvent(TelemetryEvents.AGENT_MESSAGE_SENT, metadata)
+    const { proactive_greeting: context, ...properties } = metadata
+    this.trackEvent(TelemetryEvents.AGENT_MESSAGE_SENT, {
+      ...properties,
+      ...(context && proactiveGreetingProperties(context))
+    })
+  }
+
+  async trackProactiveGreetingEnrolled(
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    await this.posthogReady
+    if (
+      signal?.aborted ||
+      !this.isEnabled ||
+      !this.isInitialized ||
+      !this.posthog ||
+      this.posthog.has_opted_out_capturing() ||
+      this.disabledEvents.has(TelemetryEvents.EXPERIMENT_EXPOSURE)
+    )
+      return false
+    const enrollment = JSON.stringify([metadata.group_key, metadata.variant])
+    if (this.proactiveEnrollments.has(enrollment)) return true
+    const accepted = this.captureRaw(TelemetryEvents.EXPERIMENT_EXPOSURE, {
+      ...proactiveGreetingProperties(metadata),
+      $feature_flag: PROACTIVE_GREETING_FLAG,
+      $feature_flag_response: metadata.variant,
+      proactive_greeting_enrollment: true,
+      canvas_state: metadata.canvas_state,
+      ...(metadata.copy_locale && { copy_locale: metadata.copy_locale })
+    })
+    if (accepted) this.proactiveEnrollments.add(enrollment)
+    return accepted
   }
 
   trackAgentStarterPromptClicked(
@@ -992,6 +1107,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
   }
 
+  trackAgentRunCostEstimateShown(
+    metadata: AgentRunCostEstimateShownMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_RUN_COST_ESTIMATE_SHOWN, metadata)
+  }
+
   trackAgentRunApprovalResolved(
     metadata: AgentRunApprovalResolvedMetadata
   ): void {
@@ -1022,6 +1143,16 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     )
   }
 
+  // fallow-ignore-next-line unused-class-member
+  trackAgentRunApprovalRecoverySkipped(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED,
+      metadata
+    )
+  }
+
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_RUN_MODE_CHANGED, metadata)
   }
@@ -1044,6 +1175,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: AgentOnboardingNotShownMetadata
   ): void {
     this.trackEvent(TelemetryEvents.AGENT_ONBOARDING_NOT_SHOWN, metadata)
+  }
+
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.FIRST_RUN_SCREEN_DISMISSED, metadata)
   }
 
   trackAgentSendGated(metadata: AgentSendGatedMetadata): void {
@@ -1072,6 +1209,18 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackLinkDedupDrop(metadata: LinkDedupDropMetadata): void {
     this.trackEvent(TelemetryEvents.LINK_DEDUP_DROP, metadata)
+  }
+
+  trackVersionUpdateSurfaceShown(
+    metadata: VersionUpdateSurfaceShownMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN, metadata)
+  }
+
+  trackVersionUpdateSurfaceResolved(
+    metadata: VersionUpdateSurfaceResolvedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(

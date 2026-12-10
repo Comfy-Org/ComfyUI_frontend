@@ -1,4 +1,5 @@
 import { TestRunner, assert, vi } from 'vitest'
+import { ref } from 'vue'
 
 import type { api as RealApi } from '@/scripts/api'
 
@@ -61,6 +62,7 @@ const actions = vi.mockObject<
     | 'getNodeDefs'
     | 'getEmbeddings'
     | 'getQueue'
+    | 'getHeldJobs'
     | 'getHistory'
     | 'clearItems'
     | 'deleteItem'
@@ -120,6 +122,7 @@ const actions = vi.mockObject<
     getNodeDefs: async () => ({}),
     getEmbeddings: async () => [],
     getQueue: async () => ({ Running: [], Pending: [] }),
+    getHeldJobs: async () => [],
     getHistory: async () => [],
     clearItems: async () => true,
     deleteItem: async () => true,
@@ -151,6 +154,7 @@ const actions = vi.mockObject<
 
 export const api = {
   ...actions,
+  serverFeatureFlagsSettled: ref(true),
   get socket() {
     return state().socket
   },

@@ -1,6 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -85,6 +86,26 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
         itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
         denyLabel: 'Reload without saving',
         confirmLabel: 'Save and reload'
+      })
+    )
+  })
+
+  it('uses the project-switch copy without a hint when switching projects', async () => {
+    useSettingStore().$patch({
+      settingValues: { 'Comfy.Workflow.Persist': true }
+    })
+
+    await confirmUnsavedWorkBeforeSwitch('Studio', { project: true })
+
+    expect(showUnsavedWorkDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Save your workflows before switching?',
+        message: "These workflows have changes that aren't saved yet.",
+        secondaryMessage: 'Open tabs stay with each project.',
+        itemList: ['workflows/portrait.json', 'workflows/upscale.json'],
+        hint: undefined,
+        denyLabel: 'Switch without saving',
+        confirmLabel: 'Save and switch'
       })
     )
   })
@@ -174,5 +195,66 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
 
     expect(showUnsavedWorkDialog).toHaveBeenCalledTimes(2)
+  })
+
+  it('hides notices while it asks, so the ask is the only thing on screen', async () => {
+    let answer: (save: boolean | null) => void = () => {}
+    vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    )
+
+    const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
+    expect(useToast().isHeld).toBe(true)
+
+    answer(null)
+    await asking
+    expect(useToast().isHeld).toBe(false)
+  })
+
+  it('leaves notices showing when nothing is unsaved', async () => {
+    Object.assign(useWorkflowStore(), { modifiedWorkflows: [] })
+
+    const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
+    expect(useToast().isHeld).toBe(false)
+    await asking
+  })
+
+  it('shows notices again when saving fails', async () => {
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
+    vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
+      new Error('disk full')
+    )
+
+    expect(await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')).toBe(false)
+    expect(useToast().isHeld).toBe(false)
+  })
+
+  it('keeps notices hidden for node picking that started before the ask and outlives it', async () => {
+    useToast().held = true
+
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
+    await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
+
+    expect(useToast().isHeld).toBe(true)
+  })
+
+  it('shows notices once node picking ends during the ask and the ask settles', async () => {
+    useToast().held = true
+    let answer: (save: boolean | null) => void = () => {}
+    vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    )
+
+    const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
+    useToast().held = false
+    expect(useToast().isHeld).toBe(true)
+
+    answer(null)
+    await asking
+    expect(useToast().isHeld).toBe(false)
   })
 })

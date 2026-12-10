@@ -132,6 +132,7 @@ export const TestIds = {
     topMenuActions: 'top-menu-actionbars',
     cloudButton: 'cloud-button',
     freeTierQuota: 'free-tier-quota',
+    freeTierMaxDuration: 'free-tier-max-duration',
     queueInlineProgress: 'queue-inline-progress',
     queueInlineProgressNodeFill: 'queue-inline-progress-node-fill'
   },
@@ -294,6 +295,14 @@ export const TestIds = {
   },
   workflowActions: {
     viewModeToggle: 'view-mode-toggle'
+  },
+  newTabStart: {
+    root: 'new-tab-start',
+    chips: 'new-tab-start-chips',
+    search: 'new-tab-start-search',
+    results: 'new-tab-start-results',
+    emptyWorkflow: 'new-tab-start-empty-workflow',
+    recentList: 'new-tab-start-recent-list'
   },
   templates: {
     content: 'template-workflows-content',

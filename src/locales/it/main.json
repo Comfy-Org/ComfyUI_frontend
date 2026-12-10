@@ -3,6 +3,8 @@
     "dockToTop": "Aggancia in alto",
     "feedback": "Feedback",
     "feedbackTooltip": "Feedback",
+    "freeTierMaxDuration": "Massimo @:subscription.maxDuration.free per esecuzione",
+    "freeTierMaxDurationHint": "Ogni esecuzione si interrompe dopo @:subscription.maxDuration.free e conta comunque come un'esecuzione",
     "freeTierPartner": "I nodi partner richiedono un piano a pagamento",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} esecuzioni rimaste",
     "partnerRunGate": {
@@ -12,6 +14,10 @@
     "shareTooltip": "Condividi workflow"
   },
   "addCreditsDialog": {
+    "amountAboveMax": {
+      "body": "Non è stato addebitato nulla. Scegli un importo inferiore oppure contatta l'assistenza per aumentare il tuo limite.",
+      "title": "Questo importo supera il limite di ricarica del tuo spazio di lavoro."
+    },
     "amountError": {
       "above_max": "La ricarica massima è di {amount}. Aggiungi altro con un'altra ricarica.",
       "below_min": "Il minimo è {amount}.",
@@ -72,6 +78,7 @@
       "body": "Non è stato addebitato nulla. Riprova.",
       "title": "Impossibile aprire il checkout"
     },
+    "choosePlan": "Scegli un piano",
     "close": "Chiudi",
     "continue": "Continua",
     "credits": "{credits} crediti",
@@ -109,11 +116,18 @@
     "opening": "Apertura in corso…",
     "paidAtCheckout": "{amount}, pagati al checkout",
     "planLine": {
-      "ended": "L'acquisto di crediti non riattiva il tuo piano Cloud. Rinnova l'abbonamento per eseguire workflow sul Cloud.",
-      "ended_sales_managed": "L'acquisto di crediti non riattiva il tuo piano Cloud. Contatta il reparto vendite per rinnovarlo.",
-      "free_runs": "L'acquisto di crediti non avvia un piano Cloud. Abbonati per continuare a eseguire workflow una volta esaurite le esecuzioni gratuite.",
-      "no_plan": "L'acquisto di crediti non avvia un piano Cloud. Abbonati per eseguire workflow sul Cloud."
+      "ended": "L'acquisto di crediti non riattiva il tuo piano.",
+      "ended_sales_managed": "L'acquisto di crediti non riattiva il tuo piano. Contatta l'ufficio vendite per rinnovarlo.",
+      "free_runs": "L'acquisto di crediti non avvia un piano. Una volta esaurite le esecuzioni gratuite, per eseguire workflow serve un piano.",
+      "no_plan": "L'acquisto di crediti non avvia un piano."
     },
+    "planTitle": {
+      "ended": "Ti serve un piano Cloud attivo per eseguire workflow su Cloud",
+      "ended_sales_managed": "Ti serve un piano Cloud attivo per eseguire workflow su Cloud",
+      "free_runs": "Ti serve un piano Cloud per continuare a eseguire workflow su Cloud",
+      "no_plan": "Ti serve un piano Cloud per eseguire workflow su Cloud"
+    },
+    "plansOpenFailed": "Impossibile aprire i piani. Riprova.",
     "processing": {
       "body": "Non è necessario pagare di nuovo.",
       "title": "Un pagamento di {amount} è ancora in elaborazione",
@@ -146,6 +160,7 @@
     "addToPrompt": "Aggiungi al prompt",
     "agentCostNotice": "Comfy Agent utilizza i crediti del tuo spazio di lavoro. I costi variano in base al modello e alla richiesta.",
     "agentCostNoticeLabel": "Avviso sui costi dell'agente",
+    "ambiguousWorkflowTarget": "Non è possibile associare questa scheda a un flusso di lavoro cloud univoco. Rinomina i flussi di lavoro o le schede con lo stesso nome, quindi riprova.",
     "askUnavailable": "L'agente è in attesa di un passaggio che questo pannello non può mostrare.",
     "askUser": {
       "answerRejected": "L'agente non ha potuto accettare quella risposta. Modifica le tue scelte o interrompi il turno.",
@@ -185,16 +200,26 @@
     "canvasIsEmptyAfterTurn": "Questo canvas è vuoto: non è stato aggiunto nulla. Non c'è ancora nulla da eseguire, salvare o esportare.",
     "canvasNotReadyForSend": "Il canvas di questa scheda non è ancora pronto, quindi il messaggio non è stato inviato. Riprova tra un momento.",
     "chatOptions": "Opzioni chat",
-    "chooseWorkflow": "Scegli un flusso di lavoro",
     "close": "Chiudi",
     "coachBody": "Descrivi le tue idee, chiedigli di creare ed eseguire workflow. Può vedere la tua area di lavoro e i file.",
     "coachHistoryBody": "Le chat precedenti sono salvate qui. Aprine una per rivederla o continua a lavorare con l'agente.",
     "coachHistoryTitle": "Riprendi da dove avevi lasciato",
-    "coachHoldNotice": "Il tuo messaggio verrà inviato quando terminerai o salterai il tour.",
     "coachProgress": "{current} di {total}",
     "coachTitle": "Conosci il tuo Comfy Agent",
     "coachWorkflowBody": "Ogni scheda del workflow ha le proprie chat. Passando da una scheda all'altra si passa alla chat di quella scheda.",
     "coachWorkflowTitle": "L'agente modifica un workflow alla volta",
+    "comfySkills": "Competenze Comfy",
+    "comfySkillsLoadError": "Impossibile caricare le competenze Comfy. Riprova.",
+    "comfySkillsLoading": "Caricamento delle competenze Comfy…",
+    "compare": {
+      "after": "Dopo",
+      "before": "Prima",
+      "divider": "Divisore prima e dopo per {name}",
+      "inspect": "Esamina prima e dopo",
+      "lightboxDescription": "Scorri o pizzica per ingrandire, trascina per spostarti e trascina il divisore per confrontare.",
+      "lightboxTitle": "Prima e dopo: {name}",
+      "openResult": "Apri risultato: {name}"
+    },
     "consent": {
       "accept": "Inizia a usare Comfy Agent",
       "agreeAndContinue": "Accetta e continua con l'accesso",
@@ -206,6 +231,7 @@
       "errorTitle": "Impossibile avviare Comfy Agent",
       "loadError": "Impossibile caricare la tua preferenza per Agent. Riprova.",
       "loadErrorTitle": "Impossibile caricare le impostazioni dell'agente",
+      "paidBadge": "Funzionalità a pagamento · usa crediti",
       "readDocs": "Leggi la documentazione",
       "reject": "Salta per ora",
       "saveError": "Impossibile salvare la tua preferenza. Riprova.",
@@ -217,6 +243,7 @@
     "copied": "Copiato!",
     "copy": "Copia",
     "copyMarkdown": "Copia come markdown",
+    "copyTable": "Copia tabella",
     "copyUnavailable": "In questa versione è possibile copiare solo la conversazione corrente",
     "creditTransitionNotice": "Hai usato i tuoi crediti gratuiti dell'agente. Le ulteriori attività dell'agente usano i crediti del tuo workspace, che potrebbero includere crediti a pagamento.",
     "creditsUsed": "L'agente ha usato {credits} credito | L'agente ha usato {credits} crediti",
@@ -234,6 +261,7 @@
       "retired": "Questa richiesta non è più aperta qui.",
       "unconfirmed": "Non siamo riusciti a confermare la tua risposta. Controlla il canvas prima di riprovare."
     },
+    "deleteFailed": "Impossibile eliminare la chat",
     "deleteSkillMessage": "Vuoi davvero eliminare \"{name}\"? Questa azione non può essere annullata.",
     "deleteSkillTitle": "Elimina skill",
     "diagnosticReport": {
@@ -272,6 +300,29 @@
     "entryButton": "Agente",
     "entryFailed": "Agente non disponibile",
     "entryFailedReason": "ComfyUI non è riuscito ad avviare l'agente: {reason}",
+    "entryPoints": {
+      "download_failure": {
+        "ask": "Perché questo download non è riuscito? | Perché questi download non sono riusciti?"
+      },
+      "job_failure": {
+        "ask": "Perché non è riuscito?",
+        "label": "Processo non riuscito"
+      },
+      "model_search": {
+        "ask": "Trova questo modello e scaricalo.",
+        "askCloud": "Trova un modello simile che posso usare."
+      },
+      "node_search": {
+        "ask": "Trova il pacchetto di nodi per questo e installalo.",
+        "askCloud": "Trova un'alternativa che posso usare qui."
+      },
+      "template_search": {
+        "ask": "Aiutami a trovare o creare un workflow per questo."
+      },
+      "workflow_issues": {
+        "ask": "Correggi questo problema. | Correggi questi problemi."
+      }
+    },
     "entryStarting": "Avvio dell'agente in corso…",
     "entryStartingReason": "ComfyUI sta avviando l'agente: {reason}",
     "errorContext": {
@@ -279,8 +330,10 @@
       "noOriginWorkflow": "Questi errori non provengono dal workflow aperto, quindi non è stato allegato nulla.",
       "problemCount": "{count} problema | {count} problemi",
       "remove": "Rimuovi il problema allegato",
+      "reportUnavailable": "Non è stato possibile allegare il rapporto completo sull'errore. L'agent riceverà solo il riepilogo dell'errore.",
       "workflowChanged": "Il workflow con questi errori non è più aperto, quindi non è stato allegato nulla."
     },
+    "expandTable": "Espandi tabella",
     "extensionChange": {
       "disabled": "Disattivato il pacchetto di nodi {pack}",
       "enabled": "Attivato il pacchetto di nodi {pack}",
@@ -289,6 +342,7 @@
     },
     "feedbackCaption": "Condividi feedback",
     "firstChatFreeNotice": "Prova gratuitamente la tua prima chat!",
+    "fixIssuesPrompt": "Correggi il problema {count} in questo workflow | Correggi i problemi {count} in questo workflow",
     "focusNode": "Mostra sul canvas",
     "focusNodeLabel": "Mostra {node} sul canvas",
     "followedChatOpenFailed": "Impossibile aprire la chat per {workflowName}.",
@@ -309,12 +363,29 @@
     "latest": "Più recente",
     "loadFailed": "Impossibile caricare il pannello dell'agente.",
     "loadingWorkflowChats": "Caricamento delle chat per {workflowName}",
+    "lowAllowanceNotice": "La tua quota gratuita di Agent è quasi esaurita. La tua prossima richiesta potrebbe interrompersi a metà, a meno che tu non aggiunga crediti.",
+    "lowAllowanceNoticeLabel": "Quota gratuita di Agent quasi esaurita",
+    "lowAllowanceNoticeMember": "La tua quota gratuita di Agent è quasi esaurita. La tua prossima richiesta potrebbe interrompersi a metà.",
     "malformedEvent": "L'agente ha inviato un evento che questo pannello non ha potuto leggere",
     "manageSkills": "Gestisci le skill",
     "maximize": "Massimizza pannello",
     "mention": "Menziona un nodo",
     "minimize": "Riduci pannello",
+    "model": "Modello",
     "modelAuto": "Automatico",
+    "modelGroupModels": "Modelli",
+    "modelGroupRecommended": "Consigliati",
+    "modelOptionDefault": "Predefinito",
+    "modelOptionDefaultDescription": "Consigliato, alta intelligenza",
+    "modelOptionFast": "Veloce",
+    "modelOptionFastDescription": "90% più economico",
+    "modelRunControlTooltip": "Autorizzazioni per modello ed esecuzione",
+    "modelRunModeAsk": "Chiedi prima",
+    "modelRunModeAskDescription": "Approva ogni esecuzione del workflow",
+    "modelRunModeAuto": "Esecuzione automatica",
+    "modelRunModeAutoDescription": "Esegue i workflow senza chiedere",
+    "modelSaveFailed": "Impossibile salvare la selezione del modello. Riprova.",
+    "modelSelectionDisabled": "La selezione del modello non è attualmente disponibile.",
     "newChat": "Nuova chat",
     "newChatTitle": "Senza titolo",
     "noNodesToMention": "Nessun nodo in questo flusso di lavoro",
@@ -323,6 +394,38 @@
     "noSkillsHint": "Aggiungine una per insegnare all'agente una preferenza che continui a ripetere.",
     "noSkillsYet": "Ancora nessuna skill",
     "noWorkflowsToReference": "Nessun workflow disponibile come riferimento",
+    "nodeAsk": {
+      "busy": "Comfy Agent sta ancora lavorando. Invia la tua domanda quando avrà finito.",
+      "button": "Chiedi all'agente",
+      "examplePrompts": "Prompt di esempio",
+      "examples": {
+        "animate": "Anima questo",
+        "buildAround": "Crea un workflow attorno a questo",
+        "combine": "Combina questi elementi in un unico workflow",
+        "describeResult": "Descrivi questo risultato",
+        "editImage": "Modifica questa immagine",
+        "explainGroup": "Spiega questo gruppo",
+        "explainSettings": "Spiega queste impostazioni",
+        "fixError": "Correggi questo errore",
+        "howConnect": "Come si collegano questi elementi?",
+        "improvePrompt": "Migliora questo prompt",
+        "looksOff": "Perché ha un aspetto strano?",
+        "makeSharper": "Rendilo più nitido",
+        "moreCinematic": "Rendilo più cinematografico",
+        "rightModel": "Questo è il modello giusto per me?",
+        "shorten": "Accorcialo",
+        "suggestSettings": "Suggerisci impostazioni migliori",
+        "upscale": "Aumenta la risoluzione di questo",
+        "whatCanIDo": "Cosa posso fare con questo modello?",
+        "whatDoesNode": "Cosa fa questo nodo?",
+        "whatMissing": "Cosa mi manca?",
+        "whyFailing": "Perché non funziona?"
+      },
+      "notSent": "La tua domanda non è stata inviata perché hai già una bozza nella chat.",
+      "placeholder": "Chiedi informazioni sui nodi selezionati",
+      "send": "Invia",
+      "workflowChanged": "Il workflow con questi nodi non è più aperto, quindi non è stato inviato nulla."
+    },
     "nodeSelection": {
       "bannerSubtitle": "Seleziona uno o più nodi da aggiungere come riferimento",
       "bannerTitle": "Menziona nodi dal grafo",
@@ -435,9 +538,10 @@
     "runNoticeExpanded": "L'agente può modificare il tuo workflow. Usa le autorizzazioni di esecuzione nella barra degli strumenti del compositore per stabilire se deve chiedere prima di eseguire.",
     "runPermissions": "Autorizzazioni di esecuzione",
     "runPermissionsDescription": "Scegli quando l'agente necessita del tuo consenso",
+    "savedWorkflowNotReadyForSend": "ComfyUI non è riuscito a identificare questo workflow salvato. Riprova tra un attimo.",
     "savingWorkflow": "Salvataggio del workflow",
+    "scrollableTable": "Tabella scorrevole",
     "selectWorkflowForNodes": "Seleziona prima un workflow",
-    "selectWorkflowToGenerate": "Seleziona un flusso di lavoro in cui generare",
     "send": "Invia",
     "sendBlockedByInvalidAttachments": "Impossibile inviare {count} file. Rimuovili per inviare.",
     "sendBlockedByInvalidVideo": "{name} non è un video valido. Rimuovilo per inviare.",
@@ -508,6 +612,7 @@
       }
     },
     "switchWorkflowForNodes": "Passa a {workflowName} per aggiungere nodi.",
+    "table": "Tabella",
     "takeTour": "Fai il tour",
     "targetNavigationUnavailable": "Questa destinazione del workflow non è più disponibile.",
     "targetWorkflowOpenFailed": "Non è stato possibile aprire il workflow di destinazione.",
@@ -517,6 +622,8 @@
     "title": "Comfy Agent",
     "toolDownloadedModel": "{file} scaricato",
     "toolDownloadingModel": "Download di {file}",
+    "toolDownloadingModelBytes": "Download di {file} ({size})",
+    "toolDownloadingModelPercent": "Download di {file} ({percent}%)",
     "toolFailed": "{tool} non riuscito",
     "toolFailedDownload": "Impossibile scaricare {file}",
     "toolFailedSkill": "Impossibile caricare {skill}",
@@ -530,12 +637,19 @@
     "toolOutcomeUnknown": "{tool} — esito sconosciuto",
     "toolRemovedNodePack": "Rimosso un pacchetto di nodi",
     "toolRemovingNodePack": "Rimozione di un pacchetto di nodi",
+    "toolRunApprovalBlocked": "L'esecuzione del workflow è stata bloccata perché non è stato possibile verificare l'approvazione",
     "toolSavedPreference": "Ha salvato una preferenza",
     "toolSavingPreference": "Salvataggio di una preferenza",
     "toolSwitchedNodePack": "Cambiato un pacchetto di nodi",
     "toolSwitchedTabs": "Ha cambiato scheda",
     "toolSwitchingNodePack": "Cambio di un pacchetto di nodi",
     "toolSwitchingTabs": "Passaggio da una scheda all'altra",
+    "turnWaitBusy": "L'agente è occupato. Avvio a breve…",
+    "turnWaitLimitHeading": "{count} agente sta lavorando. | {count} agenti stanno lavorando.",
+    "turnWaitLimitHeadingFallback": "Tutti i tuoi agenti sono occupati.",
+    "turnWaitLimitNotice": "{heading} Questo si avvia quando termina. | {heading} Questo si avvia quando uno di loro termina.",
+    "turnWaitLimitNoticeFallback": "{heading} Questo si avvia quando uno di loro termina.",
+    "turnWaitStarting": "In attesa di avvio…",
     "typeToSearch": "digita per cercare",
     "unavailableWorkflowReference": "{name} (non disponibile)",
     "unsavedWorkflow": "Non salvato",
@@ -550,7 +664,6 @@
     "workedForMinutes": "Ha lavorato per {minutes}m {seconds}s",
     "workedForSeconds": "Ha lavorato per {seconds} secondi",
     "workedNotConfirmedOnCanvas": "Modifiche non confermate nell'area di lavoro",
-    "workflowEditNotice": "L'agente ora può modificare {workflow}. Funziona su 1 workflow alla volta.",
     "workflowReferenceUnavailableReason": "Questo workflow di riferimento non è più disponibile oppure non hai accesso a esso.",
     "workflowSyncFailedDetail": "Questo workflow è stato creato con una versione del documento incompatibile. La tua tela non è stata modificata.",
     "workflowSyncFailedDetailCatalogMismatch": "Un nodo in questo workflow è cambiato da quando l'agente lo ha visto l'ultima volta. L'area di lavoro non è stata modificata. Il tuo prossimo messaggio invierà la tua area di lavoro affinché l'agente possa ricostruire la propria copia del workflow.",
@@ -558,11 +671,13 @@
     "workflowSyncFailedDetailStaleHost": "Questa pagina è più aggiornata del servizio agent, quindi le modifiche dell'agent non possono ancora essere visualizzate qui. Ricarica la pagina una volta che il servizio avrà terminato l'aggiornamento per vederle.",
     "workflowSyncFailedTitle": "Questo workflow non può essere sincronizzato",
     "workflows": "Workflow",
-    "working": "In corso..."
+    "working": "In corso...",
+    "yourSkills": "Le tue competenze"
   },
   "apiNodesSignInDialog": {
     "message": "I nodi partner vengono eseguiti su servizi di terze parti e usano i crediti del tuo account. Accedi per collegare il tuo account.",
     "partnerNodesInWorkflow": "Nodi partner in questo workflow",
+    "sessionRefreshed": "Il tuo accesso è stato aggiornato. Esegui di nuovo il workflow.",
     "signIn": "Accedi",
     "title": "Accedi per eseguire i nodi partner",
     "tooltip": "I nodi partner vengono eseguiti su servizi di terze parti. Usano crediti, l'unica parte a pagamento di Comfy.",
@@ -584,6 +699,11 @@
     "ariaLabel": {
       "assetCard": "{name} - asset di tipo {type}",
       "loadingAsset": "Caricamento asset"
+    },
+    "askAgent": {
+      "findAndDownload": "Chiedi all'agente di trovarlo e scaricarlo",
+      "findSimilar": "Chiedi all'agente di trovarne uno simile",
+      "orAsk": "Oppure {askAgent}."
     },
     "assetCollection": "Collezione di asset",
     "assets": "Asset",
@@ -653,24 +773,42 @@
     "fileSize": "Dimensione file",
     "fileUpload": {
       "accessDenied": "La sessione corrente non può caricare modelli in questo workspace.",
+      "addToBuild": "Aggiungi invece alla build",
+      "addingToDeployment": "Aggiunta alla distribuzione...",
       "cancelled": "Caricamento annullato.",
+      "checkAgain": "Verifica di nuovo",
+      "checking": "Verifica del file...",
       "choose": "Scegli un file",
+      "deploymentModelsOff": "L'aggiunta di modelli a una distribuzione non è ancora abilitata per questo spazio di lavoro.",
+      "destination": "Carica in",
       "drop": "Oppure trascina qui un file .safetensors",
+      "dropAlone": "Rilascia qui un file .safetensors",
       "failed": "Caricamento non riuscito. Riprova.",
       "featureDisabled": "Il caricamento dei modelli non è attualmente disponibile.",
+      "findInLoader": "Selezionalo dall'elenco di modelli di un caricatore.",
+      "mayBeListed": "Caricamento annullato. Il file potrebbe essere ancora nella distribuzione, da cui puoi rimuoverlo.",
+      "notAddedToDeployment": "{name} non è stato aggiunto a questa distribuzione. Riprova per sostituirlo.",
       "notSafetensors": "È possibile caricare solo file .safetensors.",
       "notStopped": "Non è stato possibile confermare che il caricamento precedente fosse stato interrotto, quindi il file non è stato inviato di nuovo.",
       "planUnavailable": "Non è stato possibile verificare il tuo piano. Riprova.",
       "privateModelsDisabled": "Il tuo piano non include modelli privati.",
       "progress": "{sent} di {total}",
+      "ready": "Pronto",
       "reconnecting": "Riconnessione in corso...",
+      "removingEarlier": "Rimozione del file precedente...",
       "saving": "Salvataggio nella tua libreria...",
       "sessionExpired": "Questo caricamento è scaduto. Riprova per avviare un nuovo caricamento.",
+      "stillAdding": "L'aggiunta alla distribuzione è ancora in corso. Verifica di nuovo tra qualche minuto.",
+      "stillListed": "Impossibile rimuovere il file. È ancora elencato nella distribuzione.",
       "stopping": "Interruzione del caricamento precedente...",
+      "toDeployment": "Questa distribuzione",
+      "toLibrary": "Libreria dello spazio di lavoro",
       "transferEstimate": "{rate}/s · {time} rimanenti",
       "tryAgain": "Riprova",
+      "typesNotLoaded": "Impossibile caricare i tipi di modello.",
       "unsupportedType": "Cloud non può ancora archiviare questo tipo di modello. Scegli un altro tipo.",
       "upload": "Carica",
+      "uploadToLibrary": "Carica nella libreria dell'area di lavoro",
       "uploading": "Caricamento di {name}"
     },
     "filterBy": "Filtra per",
@@ -702,6 +840,7 @@
     "missingModelImportUnknownType": "altro tipo di modello",
     "missingModelImportWillReplace": "Questa importazione sostituirà {model} in:",
     "modelAssociatedWithLink": "Il modello associato al link fornito:",
+    "modelAvailableInAllProjects": "Disponibile in tutti i progetti di questo spazio di lavoro",
     "modelInfo": {
       "addBaseModel": "Aggiungi modello base...",
       "addTag": "Aggiungi tag...",
@@ -819,7 +958,32 @@
       "whitelistInfo": "Informazioni sui siti non in whitelist"
     },
     "deleteAccount": {
-      "contactSupport": "Per eliminare il tuo account, contatta {email}"
+      "blockedIntro": "Prima di poter eliminare il tuo account:",
+      "blockers": {
+        "billing_active": "Annulla il tuo piano a pagamento e attendi che termini. Se un pagamento è in sospeso o non è riuscito, risolvilo prima.",
+        "managed_by_organization": "La tua azienda gestisce questo account tramite l'accesso unico. Contatta support{'@'}comfy.org per eliminarlo.",
+        "self_serve_unavailable": "Contatta support{'@'}comfy.org per completare l'eliminazione del tuo account.",
+        "team_workspace_owner": "Elimina gli spazi di lavoro del team di cui sei proprietario."
+      },
+      "button": "Elimina account",
+      "confirmLabel": "Digita {email} per confermare",
+      "contactSupport": "Per eliminare il tuo account, contatta {email}",
+      "deletedMessage": "Ti abbiamo disconnesso e abbiamo avviato l'eliminazione dei tuoi dati. Non puoi più accedere a questo account.",
+      "deletedTitle": "Il tuo account è in fase di eliminazione",
+      "emailMismatch": "Quell'indirizzo email non corrisponde al tuo account.",
+      "failed": "Non è stato possibile eliminare il tuo account",
+      "irreversible": "Non puoi annullare questa operazione.",
+      "keptNote": "Conserviamo i dati di fatturazione e fiscali richiesti dalla legge.",
+      "loadFailed": "Non è stato possibile verificare se il tuo account può essere eliminato. Riprova più tardi.",
+      "publishedNote": "I workflow che hai pubblicato resteranno disponibili senza il tuo nome.",
+      "removesApiKeys": "Le tue chiavi API",
+      "removesContent": "I caricamenti e gli output generati nel tuo spazio di lavoro personale",
+      "removesCredits": "Eventuali crediti non utilizzati",
+      "removesIntro": "L'eliminazione del tuo account Comfy lo rimuove da Comfy Cloud e dal Registro Comfy. Verranno rimossi:",
+      "removesSignIn": "Il tuo accesso e il tuo profilo",
+      "teamNote": "I workflow e i file che hai creato negli spazi di lavoro del team resteranno al team, senza il tuo nome.",
+      "title": "Eliminare il tuo account?",
+      "workflowsNote": "Conserviamo i contenuti dei workflow che hai salvato, senza i relativi nomi né il tuo nome."
     },
     "desktopHost": {
       "continueInBrowser": "Completa l'accesso nel browser",
@@ -1156,6 +1320,39 @@
     },
     "zoomLabel": "Dimensione dell'inquadratura"
   },
+  "chat": {
+    "assistant": "Assistente",
+    "connectGenerator": "Collega Generate Text.text a Chat.text.",
+    "connectInput": "Collega Chat Input.text a Generate Text.prompt.",
+    "conversation": "Conversazione",
+    "executionFailed": "L'esecuzione della conversazione non è riuscita. Controlla gli errori del workflow per i dettagli.",
+    "generatedImage": "Immagine generata",
+    "historyFailed": "Impossibile caricare la cronologia della conversazione.",
+    "image": "[Immagine]",
+    "keyboardHint": "Invio per inviare · Maiusc+Invio per una nuova riga",
+    "loading": "Caricamento della cronologia in corso…",
+    "message": "Messaggio",
+    "messagePlaceholder": "Messaggio…",
+    "oneTurn": "Un'esecuzione = un turno",
+    "queueFailed": "Il server non ha accettato il workflow.",
+    "queueUnknown": "Impossibile confermare l'esecuzione. Usa Interrompi per verificare prima di riprovare.",
+    "renderingImage": "⏳ Rendering dell'immagine in corso…",
+    "reset": "Reimposta",
+    "resetFailed": "Impossibile reimpostare la conversazione.",
+    "resetMessage": "Questa operazione elimina la cronologia della conversazione e lo stato del modello salvato per {filename}. Anche gli altri workflow che usano questo nome file perderanno tale stato.",
+    "resetTitle": "Eliminare la conversazione salvata?",
+    "resetting": "Reimpostazione in corso…",
+    "resumeFailed": "Impossibile riconnettersi alla conversazione.",
+    "running": "In esecuzione…",
+    "send": "Invia",
+    "sendFailed": "Impossibile inviare il messaggio. Riprova.",
+    "stop": "Interrompi",
+    "stopFailed": "Impossibile interrompere l'esecuzione della conversazione.",
+    "title": "Chat",
+    "useSend": "Usa Invia nel nodo Chat per eseguire questa conversazione.",
+    "you": "Tu",
+    "yourTurn": "Tocca a te"
+  },
   "clipboard": {
     "errorMessage": "Copia negli appunti non riuscita",
     "errorNotSupported": "API degli appunti non supportata dal tuo browser",
@@ -1419,7 +1616,6 @@
     "Add Group For Selected Nodes": "Aggiungi gruppo per i nodi selezionati",
     "Add Node": "Aggiungi nodo",
     "Add Subgraph to Library": "Aggiungi sottografo alla libreria",
-    "Adjust Size": "Regola dimensione",
     "Align Selected To": "Allinea selezionati a",
     "Bottom": "Basso",
     "Bypass": "Bypass",
@@ -1440,7 +1636,10 @@
     "Expand Node": "Espandi nodo",
     "Extensions": "Estensioni",
     "FavoriteWidget": "Aggiungi widget ai preferiti",
+    "Fit Height": "Adatta all'altezza",
+    "Hide Advanced": "Nascondi avanzate",
     "Hide Link": "Nascondi collegamento",
+    "Hide Links": "Nascondi collegamenti",
     "Horizontal": "Orizzontale",
     "Inputs": "Ingressi",
     "Left": "Sinistra",
@@ -1453,6 +1652,7 @@
     "Open in Mask Editor": "Apri nell'editor maschera",
     "Outputs": "Uscite",
     "Paste": "Incolla",
+    "Paste (Clipspace)": "Incolla (Clipspace)",
     "Paste Image": "Incolla immagine",
     "Pin": "Fissa",
     "Properties": "Proprietà",
@@ -1469,8 +1669,8 @@
     "Search": "Cerca",
     "Shape": "Forma",
     "Shapes": "Forme",
-    "Show Downscaled Preview": "Mostra anteprima ridotta",
-    "Show Full Resolution": "Mostra a risoluzione completa",
+    "Show Advanced": "Mostra avanzate",
+    "Show Full Resolution": "Mostra sempre a risoluzione completa",
     "Show Link": "Mostra collegamento",
     "Show Links": "Mostra collegamenti",
     "Title": "Titolo",
@@ -1478,6 +1678,7 @@
     "UnfavoriteWidget": "Rimuovi widget dai preferiti",
     "Unpack Subgraph": "Estrai sottografo",
     "Unpin": "Sblocca",
+    "Use Automatic Preview": "Usa anteprima automatica",
     "Vertical": "Verticale",
     "deprecated": "deprecato",
     "new": "nuovo"
@@ -1539,6 +1740,7 @@
     "topUp": {
       "addMoreCredits": "Aggiungi altri crediti",
       "addMoreCreditsToRun": "Aggiungi altri crediti per eseguire",
+      "amountAboveMax": "Questo importo supera il limite di ricarica del tuo workspace. Non è stato addebitato nulla. Scegli un importo inferiore o contatta l'assistenza per aumentare il limite.",
       "amountToPayLabel": "Importo da pagare in dollari",
       "autoTopUp": {
         "prompt": "Hai pochi crediti? Attiva la ricarica automatica.",
@@ -1585,6 +1787,16 @@
       "paymentProcessingFlyout": "Pagamento in elaborazione. Non devi pagare di nuovo.",
       "paymentProcessingTitle": "Un pagamento di {amount} è ancora in elaborazione",
       "paymentProcessingTitleNoAmount": "Un pagamento è ancora in elaborazione",
+      "planCallout": {
+        "bodyContactSales": "L'acquisto di crediti non riavvia il tuo piano. Contatta il reparto vendite per rinnovarlo.",
+        "bodyEnded": "L'acquisto di crediti non riavvia il tuo piano.",
+        "bodyFreeRuns": "L'acquisto di crediti non avvia un piano. Una volta esaurite le esecuzioni gratuite, per eseguire workflow serve un piano.",
+        "bodyNoPlan": "L'acquisto di crediti non avvia un piano.",
+        "choosePlan": "Scegli un piano",
+        "titleEnded": "Ti serve un piano Cloud attivo per eseguire workflow su Cloud",
+        "titleFreeRuns": "Ti serve un piano Cloud per continuare a eseguire workflow su Cloud",
+        "titleNoPlan": "Ti serve un piano Cloud per eseguire workflow su Cloud"
+      },
       "planRequiredContactSales": "L'acquisto di crediti non riattiva il tuo piano Cloud. Contatta il reparto vendite per rinnovarlo.",
       "planRequiredFreeRuns": "L'acquisto di crediti non avvia un piano Cloud. Abbonati per continuare a eseguire i workflow una volta esaurite le esecuzioni gratuite.",
       "planRequiredResubscribe": "L'acquisto di crediti non riattiva il tuo piano Cloud. Riabbonati per eseguire i workflow su Cloud.",
@@ -1702,6 +1914,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "MODELLO",
     "MODEL_PATCH": "PATCH MODELLO",
+    "MODEL_STATE": "MODEL_STATE",
     "MODEL_TASK_ID": "ID TASK MODELLO",
     "MOGE_GEOMETRY": "GEOMETRIA MOGE",
     "MOGE_MODEL": "MODELLO MOGE",
@@ -1763,7 +1976,7 @@
   },
   "deploymentSwitcher": {
     "comfyCloud": "Comfy Cloud",
-    "compatibleEnvironments": "Ambienti compatibili",
+    "compatibleEnvironments": "Build compatibili",
     "createCustomDeployment": "Crea una build personalizzata",
     "currentTooltip": "In esecuzione su {deployment}",
     "customDeployment": {
@@ -1788,7 +2001,7 @@
     "failedToSetDefault": "Impossibile modificare l'impostazione predefinita dell'area di lavoro",
     "failedToSwitch": "Impossibile effettuare il passaggio",
     "fullLabel": "{build} · {deployment}",
-    "incompatibleEnvironments": "Ambienti incompatibili",
+    "incompatibleEnvironments": "Build incompatibili",
     "labelWithDetail": "{label} · {detail}",
     "landed": "In esecuzione su {deployment}",
     "later": "Più tardi",
@@ -1800,6 +2013,7 @@
     "manageBuilds": "Gestisci build",
     "manageDeploymentsTooltip": "Gestisci le tue build e i relativi deployment sulla Developer Platform.",
     "membersStartOn": "I membri senza una propria selezione iniziano su",
+    "minutesLeft": "~{count} min rimanenti",
     "missingNodes": "Nodo mancante {count} | Nodi mancanti {count}",
     "missingNodesAfterReason": "Non può eseguire questo workflow. Mancano {nodes}.",
     "missingNodesNamed": "{deployment} non può eseguire questo workflow. Mancano {nodes}.",
@@ -1810,6 +2024,8 @@
     "notCheckedAfterReason": "Non è stato possibile verificare se può eseguire questo workflow.",
     "notCheckedNamed": "Non è stato possibile verificare se {deployment} può eseguire questo workflow.",
     "notReadyTooltip": "In esecuzione su {deployment}. Non è pronta, quindi i processi non verranno eseguiti finché non lo sarà.",
+    "openBuildOnPlatform": "Apri {deployment} su Platform",
+    "openShortcut": "Premi O per aprirlo su Platform.",
     "pickFailed": "{deployment} non è riuscito, quindi i job non verranno eseguiti. Avvialo di nuovo oppure seleziona un deployment pronto.",
     "pickGone": "La distribuzione selezionata non esiste più.",
     "pickGoneDetail": "Questo browser ora è in esecuzione su Comfy Cloud. Seleziona di nuovo una distribuzione per usarne una.",
@@ -1850,12 +2066,14 @@
     "startOnPlatformLabel": "Avvia {deployment} sulla Developer Platform",
     "status": {
       "building": "In compilazione",
+      "deploying": "Distribuzione in corso",
       "failed": "Non riuscito",
       "notReady": "Non pronto",
       "provisioning": "Avvio in corso",
       "starting": "Avvio in corso",
       "stopped": "Interrotto",
-      "stopping": "Arresto in corso"
+      "stopping": "Arresto in corso",
+      "updating": "Aggiornamento in corso"
     },
     "stoppedStartTooltip": "In esecuzione su {deployment}. È arrestato, quindi i job non verranno eseguiti. Apri questo menu per avviarlo.",
     "stoppedTooltip": "In esecuzione su {deployment}. È arrestata, quindi i processi non verranno eseguiti finché non verrà avviata sulla Developer Platform.",
@@ -1877,12 +2095,14 @@
       "tabsReturn": "Le schede aperte torneranno dopo il ricaricamento in entrambi i casi.",
       "title": "Salvare i workflow prima di cambiare?"
     },
+    "updatingTo": "Aggiornamento alla v{next}",
+    "updatingVersion": "v{version}, aggiornamento alla v{next}",
     "version": "v{version}",
     "versionChanged": "{deployment} ora esegue la v{version}. Ricarica per usare i suoi nodi.",
     "versionChangedNoVersion": "{deployment} ora esegue una versione diversa. Ricarica per usare i suoi nodi.",
     "workflowNeedsDeployment": {
       "createBody": "Una Build personalizzata aggiunge ciò che manca a Comfy Cloud, così questo workflow funziona senza problemi.",
-      "createCustomBuild": "Crea una Custom Build",
+      "createCustomBuild": "Crea build personalizzata",
       "createTitle": "Crea una Build personalizzata per eseguire questo workflow",
       "missingModels": "{count} modello mancante | {count} modelli mancanti",
       "missingNodes": "{count} nodo mancante | {count} nodi mancanti",
@@ -1970,6 +2190,7 @@
         "toastTitleOne": "Input multimediale mancante"
       },
       "missing_model": {
+        "displayMessageBuild": "Questi modelli non sono presenti in {build}. Aggiungili oppure apri il nodo per sceglierne uno disponibile.",
         "displayMessageCloud": "Importa un modello o apri il nodo per sostituirlo.",
         "displayMessageDeployment": "Questi modelli non sono presenti su {deployment}. Aggiungili alla sua build oppure apri il nodo per sceglierne uno disponibile.",
         "displayMessageOss": "Scarica un modello o apri il nodo per sostituirlo.",
@@ -1987,6 +2208,7 @@
         "toastTitleOneOss": "{modelName} mancante"
       },
       "missing_node": {
+        "displayMessageBuild": "Questi nodi non sono presenti in {build}. Aggiungi i relativi pacchetti oppure sostituiscili.",
         "displayMessageCloud": "I nodi personalizzati richiesti non sono supportati su Cloud. Sostituiscili con nodi supportati.",
         "displayMessageDeployment": "Questi nodi non sono presenti su {deployment}. Aggiungi i relativi pacchetti alla sua build oppure sostituiscili.",
         "displayMessageOss": "Installa i pacchetti mancanti per utilizzare questo workflow.",
@@ -2064,6 +2286,41 @@
         "title": "Accesso richiesto",
         "toastMessage": "Questa esecuzione richiede un accesso non disponibile per l'account corrente.",
         "toastTitle": "Accesso richiesto"
+      },
+      "budget_exceeded": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.unscopedNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_apiKey": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.apiKeyNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_deployment": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.deployment",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.deployment",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_user": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.userNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
+      },
+      "budget_exceeded_workspace": {
+        "itemLabel": "{nodeName}",
+        "message": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "title": "@:queue.heldBudgetUsedUp",
+        "toastMessage": "@:subscription.plansLink.budgetRefused.workspaceNoDate",
+        "toastTitle": "@:queue.heldBudgetUsedUp"
       },
       "content_blocked": {
         "itemLabel": "{nodeName}",
@@ -2393,6 +2650,7 @@
     "defaultTitle": "Si è verificato un errore",
     "executionFailedWhileDisconnected": "L'attività non è riuscita mentre la connessione live non era disponibile.",
     "extensionFileHint": "Questo potrebbe essere dovuto al seguente script",
+    "jobWorkflowUnavailableForAgent": "Impossibile aprire il workflow eseguito da questo processo, quindi l'agente non può esaminarlo.",
     "loadWorkflowTitle": "Caricamento interrotto a causa di un errore durante il ricaricamento dei dati del workflow",
     "noStackTrace": "Nessuna traccia dello stack disponibile",
     "promptExecutionError": "Esecuzione della prompt non riuscita",
@@ -2401,6 +2659,7 @@
   },
   "errorOverlay": {
     "askAgent": "Chiedi all'agente",
+    "checkingBuilds": "Verifica delle build in grado di eseguire questo workflow",
     "createCustomBuild": "Crea una Build personalizzata",
     "missingMedia": "Alcuni nodi non hanno gli input richiesti",
     "missingModels": "{count} modello richiesto mancante | {count} modelli richiesti mancanti",
@@ -2479,6 +2738,7 @@
     "addNode": "Aggiungi un nodo...",
     "addNodeFilterCondition": "Aggiungi condizione filtro nodo",
     "agentCreated": "Creato dall'agente",
+    "agentEditNotSent": "La modifica non ha ancora raggiunto l'Agent",
     "agentExtensionAdded": "Il tuo agente ha aggiunto {name}",
     "agentExtensionDisableFailed": "Impossibile disabilitare l'estensione. Riprova.",
     "agentFinishedUnseen": "L'agente ha risposto",
@@ -3012,6 +3272,7 @@
     "recentReleases": "Versioni recenti"
   },
   "helpCenter": {
+    "askAgent": "Chiedi all'agente",
     "clickToLearnMore": "Clicca per saperne di più →",
     "desktopUserGuide": "Guida utente Desktop",
     "docs": "Documentazione",
@@ -3744,8 +4005,8 @@
     "versionLoadFailed": "Impossibile caricare le versioni. Chiudi questo selettore e riprova."
   },
   "maskEditor": {
-    "activateLayer": "Attiva Livello",
     "applyToWholeImage": "Applica all'intera immagine",
+    "applyToWholeImageHelp": "Seleziona ogni colore corrispondente nell'immagine. Se disattivata, limita la selezione alla regione connessa su cui fai clic.",
     "baseImageLayer": "Livello Immagine Base",
     "baseLayerPreview": "Anteprima livello base",
     "black": "Nero",
@@ -3758,34 +4019,52 @@
     "colorSelectSettings": "Impostazioni Selezione Colore",
     "colorSelector": "Selettore Colore",
     "fillOpacity": "Opacità Riempimento",
+    "fillOpacityHelp": "Quanto intensamente il secchiello di riempimento riempie l'area. Valori inferiori lasciano più visibile l'immagine di base. Fare clic su un'area già completamente mascherata cancella invece la maschera.",
     "hardness": "Durezza",
-    "imageLayer": "Livello Immagine",
-    "invert": "Inverti",
+    "hardnessHelp": "Quanto è netto il bordo del pennello. Il 100% produce un bordo netto; valori inferiori sfumano verso il bordo.",
+    "image": "Immagine",
+    "invertMask": "Inverti maschera",
     "layers": "Livelli",
     "livePreview": "Anteprima Live",
-    "maskBlendingOptions": "Opzioni Fusione Maschera",
+    "livePreviewHelp": "Riapplica l'ultima selezione al punto selezionato quando cambiano Tolleranza, Opacità selezione o Metodo.",
+    "maskBlending": "Miscelazione della maschera",
+    "maskBlendingHelp": "Come viene mostrata la maschera. Nero e bianco colorano l'area mascherata. Negativo inverte la visualizzazione della maschera.",
     "maskLayer": "Livello Maschera",
     "maskOpacity": "Opacità Maschera",
     "maskTolerance": "Tolleranza Maschera",
+    "maskToleranceHelp": "Quanto la maschera di un pixel deve essere vicina alla completa opacità prima di essere considerata un bordo che interrompe la selezione.",
     "method": "Metodo",
+    "methodHelp": "Come vengono confrontati i colori. Semplice usa il colore grezzo. HSL confronta tonalità, saturazione e luminosità. LAB corrisponde al colore percepito.",
+    "methodHsl": "HSL",
+    "methodLab": "LAB",
+    "methodSimple": "Semplice",
     "mirrorHorizontal": "Specchia orizzontalmente",
     "mirrorVertical": "Specchia verticalmente",
     "negative": "Negativo",
     "opacity": "Opacità",
     "openMaskEditor": "Apri nell'Editor Maschera",
     "paintBucketSettings": "Impostazioni Secchiello",
+    "paintBucketToleranceHelp": "Quanto deve essere simile al punto selezionato la copertura della maschera delle aree adiacenti affinché vengano riempite insieme. Valori più alti riempiono un'area più grande.",
     "paintLayer": "Livello Pittura",
     "redo": "Ripristina",
     "resetToDefault": "Ripristina predefiniti",
     "rotateLeft": "Ruota a sinistra",
     "rotateRight": "Ruota a destra",
     "selectionOpacity": "Opacità Selezione",
-    "smoothingPrecision": "Precisione Levigatura",
+    "selectionOpacityHelp": "Quanto intensamente viene dipinta la selezione colore. Valori inferiori lasciano più visibile l'immagine di base.",
     "stepSize": "Dimensione Passo",
+    "stepSizeHelp": "Distanza tra le impronte del pennello. Passi più piccoli rendono il tratto più uniforme; passi più grandi lasciano spazi vuoti.",
     "stopAtMask": "Ferma alla maschera",
+    "stopAtMaskHelp": "Impedisce alla selezione di oltrepassare i bordi della maschera esistente quando selezioni una regione connessa.",
     "thickness": "Spessore",
     "title": "Editor Maschera",
     "tolerance": "Tolleranza",
+    "toleranceHelp": "Quanto può essere diverso un colore adiacente pur rimanendo incluso. Valori più alti riempiono una porzione maggiore dell'immagine.",
+    "toolColorSelect": "Selezione colore",
+    "toolEraser": "Gomma",
+    "toolPaintBucket": "Secchiello di riempimento",
+    "toolPaintPen": "Penna di pittura",
+    "toolPen": "Penna",
     "undo": "Annulla",
     "white": "Bianco"
   },
@@ -4061,6 +4340,12 @@
       "title": "Questo workflow ha nodi mancanti"
     }
   },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "Chiedi all'agente di trovarlo e scaricarlo",
+      "findSimilar": "Chiedi all'agente di trovare un modello simile"
+    }
+  },
   "nightly": {
     "badge": {
       "label": "Versione di anteprima",
@@ -4125,6 +4410,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "Vidu",
+    "Viggle": "Viggle",
     "Wan": "Wan",
     "WaveSpeed": "WaveSpeed",
     "ace": "ace",
@@ -4156,6 +4442,7 @@
     "dancer": "danzatore",
     "debug": "debug",
     "detection": "rilevamento",
+    "direct3d_v3": "direct3d_v3",
     "experimental": "sperimentale",
     "fal": "fal",
     "fibo": "fibo",
@@ -4195,6 +4482,7 @@
     "mochi": "mochi",
     "model": "modello",
     "model specific": "specifico del modello",
+    "model_state": "model_state",
     "moss_image": "moss_image",
     "move": "sposta",
     "multigpu": "multigpu",
@@ -4206,6 +4494,7 @@
     "photomaker": "photomaker",
     "pixart": "pixart",
     "post-processors": "post-processori",
+    "postprocessing": "post-elaborazione",
     "pre-processors": "pre-processori",
     "preprocessors": "preprocessori",
     "primitive": "primitivo",
@@ -4306,6 +4595,16 @@
     "swapNodesTitle": "Scambia nodi",
     "unknownNode": "Sconosciuto",
     "willBeReplacedBy": "Questo nodo sarà sostituito da:"
+  },
+  "nodeSearch": {
+    "askAgent": {
+      "badge": "Agente",
+      "findAlternative": "Chiedi all'agente di trovare un'alternativa",
+      "findAlternativeDescription": "Trova nodi che svolgono lo stesso compito",
+      "findAndInstall": "Chiedi all'agente di trovarlo e installarlo",
+      "findAndInstallDescription": "Trova il pacchetto di nodi e lo installa"
+    },
+    "noMatch": "Nessun nodo corrisponde a “{query}”"
   },
   "nodeTemplates": {
     "enterName": "Inserisci nome",
@@ -4516,7 +4815,8 @@
     "deploySetup": "Distribuisci la tua configurazione su Comfy Cloud",
     "deploySetupDialog": {
       "body": "Distribuisci la tua configurazione locale su Comfy Cloud come Build, quindi usala in ComfyUI o richiamala come API con scalabilità automatica.",
-      "missingNodesBody": "Comfy Cloud non dispone di alcuni nodi usati da questo workflow. Distribuisci la tua configurazione locale su Comfy Cloud come Build, quindi usala in ComfyUI o chiamala come API con scalabilità automatica.",
+      "missingBody": "Una build include nodi personalizzati e modelli, così questo workflow funziona subito.",
+      "missingTitle": "Distribuisci una build per eseguire questo workflow su Comfy Cloud",
       "platformTabBlocked": "Workflow salvato. Fai di nuovo clic su Distribuisci sulla piattaforma per continuare.",
       "pointGpu": "Esegui su potenti GPU cloud",
       "pointNodes": "Porta i tuoi nodi e modelli personalizzati",
@@ -4645,9 +4945,24 @@
   },
   "platformFrame": {
     "buildFailed": "Creazione non riuscita. {deployment} non è stato distribuito.",
+    "buildFailure": {
+      "comfyuiStart": "ComfyUI non si è avviato con questi nodi personalizzati.",
+      "commitMissing": "Un nodo personalizzato è fissato a un commit che non è presente nel suo repository.",
+      "dependencies": "Non è stato possibile installare insieme le dipendenze dei nodi personalizzati.",
+      "download": "Non è stato possibile scaricare un nodo personalizzato o un modello.",
+      "nodeTest": "Un nodo personalizzato non ha superato il test.",
+      "packUnavailable": "Non è stato possibile recuperare {pack}.",
+      "packageIndex": "L'indice dei pacchetti Python non era disponibile. Riprova tra qualche minuto.",
+      "repositoryNotFound": "Non è stato possibile trovare {repository}. Controlla l'indirizzo e verifica che il repository sia pubblico.",
+      "repositoryPrivate": "Il repository GitHub di un nodo personalizzato è mancante o privato.",
+      "stopped": "La build è stata interrotta.",
+      "tooLong": "La build ha richiesto troppo tempo ed è stata interrotta.",
+      "versionNotFound": "{pack} non ha la versione {version}."
+    },
     "buildStep": "Passaggio {step} di {of}",
     "buildTakesMinutes": "L'operazione richiede alcuni minuti. Puoi continuare a lavorare.",
     "building": "Creazione di {deployment}",
+    "buildingBuild": "Creazione di {build}",
     "deployFailed": "Distribuzione non riuscita. {deployment} è stato creato ma non distribuito.",
     "deploying": "Distribuzione di {deployment}",
     "finishingOnPrevious": "Completamento del tuo processo su v{version}. | Completamento di {count} dei tuoi processi su v{version}.",
@@ -4656,7 +4971,7 @@
     "nothingChanged": "Nessuna modifica: {deployment} esegue ancora v{version}.",
     "nothingChangedNoVersion": "Nessuna modifica: {deployment} continua a funzionare come prima.",
     "openOnPlatform": "Apri su Platform",
-    "preinstallTitle": "Preinstalla i modelli per eseguire questo workflow",
+    "preinstallTitle": "Installa i modelli per eseguire questo workflow",
     "readyNew": "{deployment} è pronto",
     "readyUpdate": "{deployment} ora esegue v{version}.",
     "readyUpdateReload": "{deployment} ora esegue v{version}. Ricarica per usare i relativi nodi.",
@@ -4671,6 +4986,7 @@
     "viewDetails": "Visualizza dettagli"
   },
   "profileMenu": {
+    "balanceHiddenFromMembers": "Solo i proprietari e gli amministratori dello spazio di lavoro possono vedere il saldo.",
     "balanceUnavailable": "Impossibile caricare il tuo saldo.",
     "billingSettings": "Impostazioni di fatturazione",
     "credits": "Crediti",
@@ -4688,6 +5004,9 @@
   },
   "progressToast": {
     "allDownloadsCompleted": "Tutti i download completati",
+    "building": "Compilazione",
+    "buildingStep": "Compilazione di {step} su {of}",
+    "deploying": "Distribuzione",
     "downloadingModel": "Download modello...",
     "downloadsFailed": "{count} download non riuscito | {count} download non riusciti",
     "failed": "Non riuscito",
@@ -4698,21 +5017,159 @@
     },
     "finished": "Completato",
     "importingModels": "Importazione modelli",
+    "modelsInBuild": "{name} è nella tua build | {count} modelli sono nella tua build",
     "noImportsInQueue": "Nessun {filter} in coda",
     "pending": "In attesa",
     "progressCount": "{completed} di {total}",
+    "ready": "Pronto",
     "taskUnavailable": "L'attività di download non è più disponibile.",
     "uploadsInLibrary": "{name} è nella tua libreria | {count} modelli sono nella tua libreria"
+  },
+  "projects": {
+    "assetOpenError": "Impossibile aprire questo elemento",
+    "assetsVisibilityNotice": "Gli amministratori possono vedere i file caricati e generati in questo progetto.",
+    "copy": {
+      "copied": "Copiato in {project}",
+      "copiedDescription": "{name} è ora in {project}. L'originale non è stato modificato.",
+      "copiedHeading": "Copiato",
+      "hint": "Sono elencati solo i progetti in cui puoi aggiungere workflow.",
+      "intro": "Copia “{name}” in un progetto. L'originale rimane invariato.",
+      "menuItem": "Copia nel progetto…",
+      "noProjects": "Nessun progetto disponibile",
+      "noProjectsMessage": "Puoi copiare un workflow in un progetto in cui sei Builder o amministratore del progetto. Non fai ancora parte di alcun progetto.",
+      "notCopiedHeading": "Non copiato",
+      "notSynced": "Questo workflow non è ancora salvato nel tuo account. Salvalo, poi riprova.",
+      "openCopy": "Apri copia",
+      "outputs": "output",
+      "project": "Progetto",
+      "runs": "esecuzioni",
+      "search": "Cerca progetti",
+      "selectProject": "Seleziona un progetto",
+      "shareLinks": "link di condivisione",
+      "theWorkflow": "il workflow",
+      "title": "Copia nel progetto"
+    },
+    "create": {
+      "created": "Progetto creato",
+      "submit": "Crea progetto",
+      "title": "Crea progetto"
+    },
+    "deleteWorkflow": {
+      "confirm": "Elimina workflow",
+      "restoreNotice": "Puoi contattare l'assistenza per ripristinarlo entro 30 giorni. Dopodiché verrà eliminato definitivamente."
+    },
+    "edit": {
+      "saved": "Progetto aggiornato",
+      "submit": "Salva",
+      "title": "Modifica progetto"
+    },
+    "errors": {
+      "contentNotPublishable": "I contenuti di un progetto non possono essere pubblicati. Passa al progetto predefinito per pubblicarli.",
+      "invalidRequest": "Controlla i dettagli del progetto e riprova.",
+      "nameTaken": "Esiste già un progetto con questo nome. Scegli un altro nome.",
+      "notFound": "Impossibile trovare questo progetto. Potrebbe essere stato rimosso oppure potresti non avere più accesso.",
+      "notWorkspaceMember": "Queste persone non fanno più parte dello spazio di lavoro e sono state rimosse dall'elenco: {names}. Controlla i membri e riprova.",
+      "notWorkspaceMemberUnknown": "Alcune delle persone selezionate non fanno più parte dello spazio di lavoro. Controlla i membri e riprova.",
+      "permissionDenied": "Non disponi dell'autorizzazione per eseguire questa operazione in questo spazio di lavoro.",
+      "plansUnavailable": "Impossibile aprire i piani. Riprova.",
+      "unknown": "Si è verificato un problema. Riprova."
+    },
+    "form": {
+      "description": "Descrizione",
+      "descriptionPlaceholder": "A cosa serve questo progetto?",
+      "members": "Membri",
+      "name": "Nome",
+      "namePlaceholder": "Senza titolo",
+      "runOn": "Esegui su",
+      "runOnOwn": "Solo macchine proprie",
+      "runOnShared": "Comfy cloud",
+      "untitledDefault": "Senza titolo {number}",
+      "workspace": "Spazio di lavoro"
+    },
+    "frozen": {
+      "manage": "Gestisci il piano",
+      "message": "Puoi visualizzare il tuo lavoro, ma la modifica e l'esecuzione non sono disponibili mentre questo progetto è bloccato.",
+      "title": "Questo progetto è di sola lettura",
+      "workspaceMessage": "Il tuo piano non include più progetti, quindi non puoi crearne altri. Effettua l'upgrade per creare di nuovo progetti.",
+      "workspaceTitle": "I progetti sono di sola lettura"
+    },
+    "limit": {
+      "message": "Il tuo piano include un progetto. Effettua l'upgrade per crearne altri. | Il tuo piano include {count} progetti. Effettua l'upgrade per crearne altri.",
+      "messageNoCount": "Hai raggiunto il limite di progetti del tuo piano. Effettua l'upgrade per crearne altri.",
+      "notNow": "Non ora",
+      "title": "Hai raggiunto il limite di progetti",
+      "upgrade": "Aggiorna il piano"
+    },
+    "members": {
+      "clearSearch": "Cancella ricerca",
+      "invite": "Invita",
+      "inviteRole": "Ruolo per i membri invitati",
+      "noMatches": "Nessun membro corrispondente",
+      "owner": "Proprietario",
+      "ownersSeeOutputs": "I proprietari dello spazio di lavoro possono vedere gli output dei membri",
+      "remove": "Rimuovi {name}",
+      "roleFor": "Ruolo per {name}",
+      "roles": {
+        "admin": "Amministratore del progetto",
+        "editor": "Editor",
+        "viewer": "Visualizzatore"
+      },
+      "searchLabel": "Cerca membri dello spazio di lavoro",
+      "searchPlaceholder": "Invita tramite e-mail"
+    },
+    "newProject": "Nuovo progetto",
+    "notFound": {
+      "itemMessage": "Questo elemento potrebbe essere stato eliminato o non essere disponibile per te.",
+      "itemTitle": "Elemento non trovato"
+    },
+    "switcher": {
+      "defaultBadge": "Predefinito",
+      "defaultName": "Progetto",
+      "disabledReason": "Cambio del progetto…",
+      "escHint": "ESC",
+      "label": "Cambia progetto, progetto corrente: {name}",
+      "manageProject": "Gestisci progetto",
+      "noResults": "Nessun progetto corrisponde a “{query}”.",
+      "searchPlaceholder": "Cerca progetti",
+      "unsaved": {
+        "message": "Questi workflow contengono modifiche non ancora salvate.",
+        "tabsStayWithProject": "Le schede aperte restano associate a ciascun progetto."
+      }
+    }
   },
   "queue": {
     "completedIn": "Completato in {duration}",
     "downloadedOfTotal": "{downloaded} di {total}",
     "downloadingModel": "Download di {name} in corso",
     "downloadingModelOf": "Download di {name} in corso ({index} di {count})",
+    "failedToClearJobs": "Impossibile cancellare i processi. Riprova.",
+    "held": {
+      "cardDescription": "I processi in sospeso non si avviano da soli, nemmeno dopo l'aumento del budget o l'inizio di un nuovo mese. Riprendili quando sei pronto.",
+      "cardDescriptionNoResume": "I processi in sospeso non si avviano da soli. Contatta un proprietario dello spazio di lavoro per riprenderli.",
+      "cardTitle": "{n} processo in sospeso | {n} processi in sospeso",
+      "checkUnavailable": "Non è stato possibile verificare i budget. Riprova tra poco.",
+      "deselectAll": "Deseleziona tutto",
+      "dismiss": "Ignora",
+      "noFreeSlot": "Troppi processi sono in esecuzione contemporaneamente. Riprendi di nuovo quando un processo in esecuzione termina.",
+      "notMoved": "Non è stato possibile riprendere alcuni processi. Riprova tra poco.",
+      "resultResumed": "{n} processo ripreso. | {n} processi ripresi.",
+      "resultStillHeld": "{n} è ancora in attesa. | {n} sono ancora in attesa.",
+      "resume": "Riprendi",
+      "resumeAll": "Riprendi tutto",
+      "resumeFailed": "Impossibile riprendere i processi. Riprova tra poco.",
+      "resumeSelected": "Riprendi selezionati",
+      "select": "Seleziona processo",
+      "selectedCount": "{count} selezionati",
+      "spendDenied": "Questo spazio di lavoro non può spendere crediti al momento. Controlla i crediti e la fatturazione, quindi riprendi di nuovo.",
+      "stillOnHold": "I processi sono ancora in sospeso"
+    },
+    "heldBudgetCheckUnavailable": "In sospeso perché non è stato possibile verificare i budget",
+    "heldBudgetUsedUp": "Budget esaurito",
     "inQueue": "In coda...",
     "initializingAlmostReady": "Inizializzazione - Quasi pronto",
     "jobAddedToQueue": "Lavoro aggiunto alla coda",
     "jobDetails": {
+      "askAgent": "Chiedi all'agente",
       "computeHoursUsed": "Ore di calcolo utilizzate",
       "errorMessage": "Messaggio di errore",
       "estimatedFinishIn": "Fine stimata tra",
@@ -4744,6 +5201,7 @@
     },
     "jobMenu": {
       "addToCurrentWorkflow": "Aggiungi al workflow attuale",
+      "askAgentAboutFailure": "Chiedi all'agente informazioni su questo errore",
       "cancelJob": "Annulla lavoro",
       "copyErrorMessage": "Copia messaggio di errore",
       "copyJobId": "Copia ID lavoro",
@@ -4751,6 +5209,7 @@
       "download": "Scarica",
       "exportWorkflow": "Esporta workflow",
       "inspectAsset": "Ispeziona asset",
+      "noWorkflowData": "Impossibile aprire questo processo come workflow. Riprova tra poco.",
       "openAsWorkflowNewTab": "Apri come workflow in una nuova scheda",
       "openWorkflowNewTab": "Apri workflow in una nuova scheda",
       "removeJob": "Rimuovi lavoro",
@@ -4758,6 +5217,7 @@
     },
     "jobQueueing": "Lavoro in coda",
     "onBuild": "{detail} · {build}",
+    "onHold": "In sospeso",
     "toggleJobHistory": "Mostra/Nascondi cronologia lavori"
   },
   "releaseToast": {
@@ -4771,16 +5231,21 @@
     "addFavorite": "Preferito",
     "addMissingItems": "Aggiungi gli elementi mancanti alla Build",
     "addMissingModelsToBuild": "Aggiungi i modelli mancanti alla build",
+    "addModelsToBuild": "Aggiungi questi modelli a {build}.",
+    "addModelsToDeploymentBuild": "Aggiungi questi modelli alla build di {deployment}.",
+    "addToBuild": "Aggiungi questi elementi a {build}, quindi distribuisci una nuova versione.",
     "addToDeploymentBuild": "Aggiungi questi elementi alla build di {deployment} su Platform, quindi distribuisci una nuova versione.",
     "advancedInputs": "INPUT AVANZATI",
     "askAgent": "Chiedi all'agente",
     "askAgentAbout": "Chiedi all'agente informazioni su {title}",
     "askAgentAboutAll": "Chiedi all'agente informazioni sul problema {count} | Chiedi all'agente informazioni su tutti i {count} problemi",
     "blockedLastRun": "Bloccato nell'ultima esecuzione",
+    "buildingVersion": "Creazione della v{version}",
     "bypass": "Bypass",
     "cloudLacksCustomNodes": "Comfy Cloud non dispone di questi nodi personalizzati",
     "collapse": "Comprimi",
     "color": "Colore nodo",
+    "deployingVersion": "Distribuzione della v{version}",
     "editBuildOnPlatform": "Modifica la build su Platform",
     "editSubgraph": "Modifica subgraph",
     "editTitle": "Modifica titolo",
@@ -4895,7 +5360,7 @@
       "unknownPack": "Pacchetto sconosciuto",
       "unsupportedOnBuild": "Non supportato da questa build: {cause}",
       "unsupportedOnBuildNoCause": "Non supportato da questa build",
-      "unsupportedTitle": "Pacchetti nodo non supportati",
+      "unsupportedTitle": "Pacchetti di nodi mancanti",
       "viewInManager": "Visualizza nel Manager"
     },
     "missingResourcesWarning": "Risorse mancanti",
@@ -5168,6 +5633,7 @@
     "Canvas": "Canvas",
     "Canvas Navigation": "Navigazione Canvas",
     "ColorPalette": "Palette Colori",
+    "Combo Widget": "Widget combinato",
     "Comfy": "Comfy",
     "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
@@ -5348,6 +5814,9 @@
     },
     "modelLibrary": "Libreria modelli",
     "modelLibraryLoadFailed": "Impossibile caricare i modelli. Controlla la connessione al server e usa Aggiorna per riprovare.",
+    "modelLibraryTab": {
+      "noMatch": "Nessun modello corrisponde a “{query}”"
+    },
     "newBlankWorkflow": "Crea un nuovo workflow vuoto",
     "noFilesFound": "Nessun file trovato",
     "noFilesFoundMessage": "Carica file o genera contenuti per visualizzarli qui",
@@ -5357,6 +5826,7 @@
     "nodeLibraryTab": {
       "allNodes": "Tutti i nodi",
       "blueprints": "Blueprint",
+      "bookmarksStillSaving": "I segnalibri sono ancora in fase di salvataggio. Riprova tra poco.",
       "custom": "Personalizzati",
       "essentials": "Essenziali",
       "filterOptions": {
@@ -5475,6 +5945,7 @@
       "status": {
         "agentReplied": "L'agente ha risposto",
         "agentWorking": "Agente al lavoro",
+        "editNotSent": "Modifica non ancora inviata all'agente",
         "runFailed": "Esecuzione non riuscita",
         "runFinished": "Esecuzione completata",
         "unsavedChanges": "Modifiche non salvate",
@@ -5782,12 +6253,57 @@
     "plansLink": {
       "blockedBody": "Il browser ha bloccato la nuova scheda. Apri la pagina dei piani per scegliere un piano.",
       "blockedTitle": "La pagina dei piani non si è aperta",
+      "budgetRefused": {
+        "apiKey": "La chiave API che stai usando ha esaurito il budget per questo mese. Potrà eseguire di nuovo il {resetDate} oppure contatta un proprietario del workspace per aumentarlo.",
+        "apiKeyNoDate": "La chiave API che stai usando ha esaurito il budget per questo mese. Contatta un proprietario del workspace per aumentarlo.",
+        "batchNotRun": "L'esecuzione {n} non è stata eseguita.",
+        "batchQueued": "{queued} di {n} esecuzione in coda. | {queued} di {n} esecuzioni in coda.",
+        "deployment": "Questa distribuzione ha esaurito il budget per questo mese, quindi è in pausa. Contatta un proprietario del workspace per aumentare il budget, quindi avviala di nuovo.",
+        "owner": {
+          "apiKey": "La chiave API che stai utilizzando ha utilizzato il suo budget: {spent} crediti su {limit} questo mese. Aumentalo per eseguire ora oppure attendi fino al {resetDate}.",
+          "cannotRaise": {
+            "apiKey": "La chiave API che stai utilizzando ha utilizzato il suo budget: {spent} crediti su {limit} questo mese. Potrà essere eseguita di nuovo il {resetDate}.",
+            "deployment": "Questa distribuzione ha utilizzato il suo budget: {spent} crediti su {limit} questo mese, quindi è in pausa. Avviala di nuovo il {resetDate}.",
+            "heldApiKey": "La chiave API di questo processo ha utilizzato il suo budget: {spent} crediti su {limit} questo mese. Potrà essere eseguita di nuovo il {resetDate}.",
+            "user": "Hai utilizzato il tuo budget: {spent} crediti su {limit} questo mese. Potrai eseguire di nuovo il {resetDate}.",
+            "workspace": "Questo spazio di lavoro ha utilizzato il suo budget: {spent} crediti su {limit} questo mese. Potrà essere eseguito di nuovo il {resetDate}."
+          },
+          "creditsDontRaiseBudget": "L'acquisto di crediti non aumenta il budget.",
+          "deployment": "Questa distribuzione ha utilizzato il suo budget: {spent} crediti su {limit} questo mese, quindi è in pausa. Aumenta il budget, quindi avvia nuovamente la distribuzione.",
+          "heldApiKey": "La chiave API di questo processo ha utilizzato il suo budget: {spent} crediti su {limit} questo mese. Aumentalo per eseguire ora oppure attendi fino al {resetDate}.",
+          "heldJobTitle": "Questo processo è ancora in attesa",
+          "moreBudgets": "Visualizza {n} altro budget al limite | Visualizza altri {n} budget al limite",
+          "ofLimit": "su {limit} crediti",
+          "raiseBudget": "Aumenta il budget",
+          "scope": {
+            "api_key": "Chiave API",
+            "deployment": "Distribuzione",
+            "member": "Membro",
+            "workspace": "Spazio di lavoro"
+          },
+          "user": "Hai utilizzato il tuo budget: {spent} crediti su {limit} questo mese. Aumentalo per eseguire ora oppure attendi fino al {resetDate}.",
+          "workspace": "Questo spazio di lavoro ha utilizzato il suo budget: {spent} crediti su {limit} questo mese. Aumenta il budget per eseguire ora oppure attendi fino al {resetDate}."
+        },
+        "runningJobsMayStop": "Anche i processi già in esecuzione potrebbero interrompersi se necessitano di ulteriore budget.",
+        "unavailable": {
+          "body": "Non siamo riusciti a controllare i budget al momento. Il problema è da parte nostra, non riguarda il tuo budget.",
+          "tryAgain": "Riprova",
+          "tryAgainIn": "Riprova tra {seconds}s"
+        },
+        "unscopedNoDate": "Un budget in questo workspace è stato esaurito per questo mese. Contatta un proprietario del workspace per aumentarlo.",
+        "user": "Hai esaurito il tuo budget in questo workspace per questo mese. Potrai eseguire di nuovo il {resetDate} oppure contattare un proprietario del workspace per aumentarlo.",
+        "userNoDate": "Hai esaurito il tuo budget in questo workspace per questo mese. Contatta un proprietario del workspace per aumentarlo.",
+        "workspace": "Questo workspace ha esaurito il budget per questo mese. Potrai eseguire di nuovo il {resetDate} oppure contattare un proprietario del workspace per aumentarlo.",
+        "workspaceNoDate": "Questo workspace ha esaurito il budget per questo mese. Contatta un proprietario del workspace per aumentarlo."
+      },
       "checkoutUnfinishedBody": "Apri la pagina Piani per riprovare. Il browser ne ha bloccato l'apertura automatica.",
       "checkoutUnfinishedTitle": "Il tuo checkout non è stato completato",
       "choosePlan": "Scegli un piano",
       "openPlansPage": "Apri la pagina dei piani",
       "runRefusedEnded": "Il tuo piano è terminato. Rinnova l'abbonamento per continuare a eseguire workflow su Cloud.",
       "runRefusedFreeRunsUsed": "Hai utilizzato tutte le {total} esecuzioni gratuite. Abbonati per continuare a eseguire workflow su Cloud.",
+      "runRefusedGoogleSignIn": "Le esecuzioni gratuite su Cloud sono disponibili solo per gli account che hanno effettuato l'accesso con Google. Accedi con Google oppure scegli un piano per eseguire workflow su Cloud.",
+      "runRefusedGoogleSignInTitle": "Le esecuzioni gratuite richiedono l'accesso con Google",
       "runRefusedManualBlock": "Questo spazio di lavoro è stato bloccato. Contatta l'assistenza.",
       "runRefusedNoPlan": "Per eseguire workflow su Cloud è necessario un piano.",
       "runRefusedProjectCap": "Questo progetto ha raggiunto il limite di spesa.",
@@ -5894,6 +6410,12 @@
     "pricingBlurbEnterprise": "discussioni enterprise",
     "pricingBlurbQuestions": "domande",
     "pricingBlurbSeeDetails": "vedi dettagli",
+    "projectChange": {
+      "freezesIntro": "Questo progetto diventerà di sola lettura: | Questi {count} progetti diventeranno di sola lettura:",
+      "freezesOutro": "Potrai comunque visualizzarli, ma non potrai modificare né eseguire nulla. Non verrà eliminato nulla.",
+      "limitBlocked": "Non potrai creare altri progetti finché sarai al limite o oltre il limite del nuovo piano. Non è ancora possibile chiudere o eliminare i progetti. Ogni progetto conta ai fini del limite.",
+      "limitIntro": "Tutti i tuoi progetti resteranno attivi. Nulla verrà congelato o eliminato."
+    },
     "reactivatePlan": "Riprendi l'abbonamento",
     "reactivateToUseCredits": "Riattiva il tuo piano per utilizzare questi crediti",
     "refillsAfterPayment": "Ricarica quando il pagamento va a buon fine",
@@ -6097,6 +6619,13 @@
   },
   "templateWorkflows": {
     "allTemplates": "Tutti i modelli",
+    "askAgentForHelp": "chiedi aiuto all'agente",
+    "catalogNotice": {
+      "bundled": "Impossibile raggiungere il catalogo dei modelli. Vengono mostrati i modelli inclusi con ComfyUI.",
+      "cache": "Impossibile raggiungere il catalogo dei modelli. Vengono mostrati i modelli del {date}.",
+      "cacheUndated": "Impossibile raggiungere il catalogo dei modelli. Vengono mostrati i modelli salvati in precedenza.",
+      "retry": "Riprova"
+    },
     "categories": "Categorie",
     "category": {
       "3D": "3D",
@@ -6122,17 +6651,21 @@
     },
     "clearAllFilters": "Cancella tutti i filtri",
     "detail": {
+      "askAgentAboutFailure": "Chiedi all'agente informazioni su questo errore",
+      "askAgentAboutFailures": "Chiedi all'agente informazioni su questi errori",
       "backToTemplates": "Torna a {category}",
       "breadcrumbLabel": "Navigazione dei modelli",
+      "cancelledShort": "Annullato",
       "cloudUpsellDescription": "Esegui su GPU cloud senza configurazione o download locali.",
       "cloudUpsellTitle": "Esegui questo modello in Comfy Cloud",
       "descriptionLess": "Mostra meno",
       "descriptionMore": "Mostra di più",
       "downloadAssetsAndOpen": "Scarica le risorse e apri",
       "downloadAssetsAndOpenWithSize": "Scarica le risorse e apri ({size})",
-      "downloadCancelled": "Download annullato",
-      "downloadFailed": "Download non riuscito",
-      "downloadFailedHint": "Non è stato possibile completare il download. Usa Riprova per tentare di nuovo.",
+      "downloadCancelledNamed": "Download annullato per {model}",
+      "downloadFailedNamed": "Download non riuscito per {model}",
+      "downloadFailedReason": "Non è stato possibile completare il download.",
+      "downloadFailedStatus": "Download non riuscito",
       "downloadModel": "Scarica modello",
       "downloadModelNamed": "Scarica {model}",
       "downloadPaused": "In pausa",
@@ -6143,6 +6676,7 @@
       "downloaded": "Scaricato",
       "downloading": "Download in corso",
       "downloadingModel": "Download di {model} in corso",
+      "downloadsFailed": "{count} download non riuscito | {count} download non riusciti",
       "getItManually": "Ottienilo manualmente",
       "inputAssets": "Risorse di input",
       "inputMediaTypes": {
@@ -6152,12 +6686,15 @@
       },
       "installed": "Installato",
       "justOpen": "Apri soltanto",
+      "modelDownloads": "Download dei modelli",
       "models": "Modelli",
+      "moreFailureOptions": "Altre opzioni per {model}",
       "open": "Apri",
       "openInCloud": "Apri nel cloud",
       "partnerNodeDescription": "Scegli se eseguire questo workflow localmente o in Comfy Cloud.",
       "partnerNodeTitle": "Questo workflow utilizza nodi partner",
       "requirements": "Requisiti del modello",
+      "retryAllDownloads": "Riprova tutto",
       "retryDownload": "Riprova",
       "retryDownloadNamed": "Riprova a scaricare {model}",
       "unavailable": "Non disponibile",
@@ -6177,6 +6714,7 @@
     "modelFilter": "Filtro modello",
     "modelsSelected": "{count} modelli",
     "noResults": "Nessun modello trovato",
+    "noResultsAskAgent": "Prova altre parole oppure {askAgent}",
     "noResultsHint": "Prova a modificare la ricerca o i filtri",
     "paidTemplate": {
       "badgeLabel": "Partner API",
@@ -6218,6 +6756,7 @@
   "toastMessages": {
     "a1111CoreNodesUnavailable": "Impossibile caricare il workflow perché questa installazione di ComfyUI non ha i nodi core. Verifica che il backend sia stato avviato correttamente.",
     "a1111EmbeddingsUnavailable": "Non è stato possibile caricare gli embedding dal server. Il workflow è stato importato, ma i nomi degli embedding sono stati lasciati come testo normale.",
+    "altDropHint": "Suggerimento: tieni premuto Alt (Opzione su Mac) durante il trascinamento per aggiungere il file come nodo di caricamento anziché aprirne il workflow.",
     "assetDropFailed": "Impossibile caricare la risorsa trascinata",
     "batchStoppedOnWorkflowChange": "Accodati {queued} di {requested}. Operazione interrotta perché hai cambiato workflow, quindi gli altri avrebbero eseguito quello sbagliato.",
     "cannotCreateSubgraph": "Impossibile creare il subgraph",
@@ -6276,7 +6815,6 @@
     "missingMediaVerificationFailed": "Impossibile verificare i contenuti multimediali mancanti. Alcuni input potrebbero non essere visualizzati nella scheda Problemi.",
     "missingModelVerificationFailed": "Impossibile verificare i modelli mancanti. Alcuni modelli potrebbero non essere visualizzati nella scheda Problemi.",
     "modelLoadedSuccessfully": "Modello 3D caricato con successo",
-    "modelTooLargeToPreview": "Il modello è troppo grande per l'anteprima (max {maxSize} MB)",
     "modelsAndCacheCleared": "I modelli e la cache di esecuzione sono stati svuotati.",
     "modelsUnloaded": "I modelli sono stati scaricati.",
     "no3dScene": "Nessuna scena 3D su cui applicare la texture",
@@ -6439,6 +6977,7 @@
     },
     "browseToLockFolder": "Apri una cartella per bloccarla",
     "folderLocked": "Bloccato sulla cartella: {name}",
+    "goToFolder": "Vai alla cartella: {name}",
     "lockFolder": "Blocca cartella: {name}",
     "node2only": "Solo Node 2.0",
     "precisionLimit": "Incremento/decremento disabilitato: il valore supera il limite di precisione di JavaScript (±2^53)",
@@ -6458,11 +6997,6 @@
       "resizeLeftCorner": "Ridimensiona dall'angolo sinistro",
       "resizeRightCorner": "Ridimensiona dall'angolo destro",
       "thumbnailSize": "Dimensioni miniatura",
-      "thumbnailSizes": {
-        "compact": "Compatta",
-        "large": "Grande",
-        "standard": "Standard"
-      },
       "topResult": "Risultato principale: {result}"
     },
     "valueControl": {
@@ -6479,6 +7013,8 @@
       },
       "increment": "Incrementa valore",
       "incrementDesc": "Aggiunge 1 al valore o seleziona l'opzione successiva",
+      "incrementWrap": "Incrementa e torna all'inizio",
+      "incrementWrapDesc": "Seleziona l'opzione successiva, tornando alla prima dopo l'ultima",
       "linkToGlobal": "Collega a",
       "linkToGlobalDesc": "Valore unico collegato all'impostazione di controllo del Valore Globale",
       "linkToGlobalSeed": "Valore Globale",
@@ -6691,8 +7227,10 @@
         "addCredits": "Aggiungi crediti",
         "available": "Disponibili",
         "availableUntil": "Disponibile fino al {date}",
+        "hiddenFromMembers": "Solo i proprietari e gli amministratori dello spazio di lavoro possono vedere il saldo crediti.",
         "inUse": "Attualmente in uso",
         "overdrawn": "Hai usato {count} credito in più di quanti ne avevi. Aggiungi crediti per continuare a eseguire. | Hai usato {count} crediti in più di quanti ne avevi. Aggiungi crediti per continuare a eseguire.",
+        "pendingUsage": "Sottrae già {count} credito dalle esecuzioni recenti | Sottrae già {count} crediti dalle esecuzioni recenti",
         "plan": "Piano",
         "planOfPool": "{remaining} di {total}",
         "planTooltip": "I crediti del piano vengono utilizzati prima dei crediti ricaricati.",
@@ -6768,6 +7306,11 @@
           "title": "Il tuo piano"
         }
       },
+      "projectsOwnerNotice": {
+        "body": "Quando i progetti verranno attivati per questo spazio di lavoro, solo i proprietari e gli amministratori dello spazio di lavoro vedranno il saldo crediti e la spesa dello spazio di lavoro. I membri manterranno il proprio utilizzo. Non devi fare nulla.",
+        "dismiss": "Ignora",
+        "title": "I membri non vedranno più il saldo crediti"
+      },
       "topupCheckout": {
         "creditsApplying": {
           "body": "I tuoi crediti stanno per essere aggiunti. Non ti verrà addebitato nuovamente.",
@@ -6788,7 +7331,7 @@
     },
     "changeRoleDialog": {
       "demoteConfirm": "Retrocedi a membro",
-      "demoteMessage": "Perderà l'accesso da amministratore.",
+      "demoteMessage": "Perderà l'accesso come proprietario.",
       "demoteTitle": "Retrocedere {name} a membro?",
       "error": "Impossibile aggiornare il ruolo",
       "promoteConfirm": "Rendi proprietario",
@@ -6870,7 +7413,9 @@
         "cancelInvite": "Annulla invito",
         "changeRole": "Cambia ruolo",
         "copyInviteLink": "Copia link di invito",
+        "makeWorkspaceAdmin": "Rendi amministratore dello spazio di lavoro",
         "removeMember": "Rimuovi membro",
+        "removeWorkspaceAdmin": "Rimuovi amministratore dello spazio di lavoro",
         "resendInvite": "Invia nuovamente invito",
         "setCreditLimit": "Imposta limite crediti"
       },
@@ -7025,7 +7570,27 @@
         "message": "I dettagli del workspace sono stati salvati.",
         "title": "Workspace aggiornato"
       }
+    },
+    "workspaceAdminDialog": {
+      "error": "Impossibile aggiornare l'amministratore dello spazio di lavoro",
+      "grantConfirm": "Rendi amministratore dello spazio di lavoro",
+      "grantMessage": "Gli amministratori dello spazio di lavoro possono vedere gli output di ogni progetto e creare progetti. Non possono modificare la fatturazione o i ruoli, né intervenire su un proprietario o su un altro amministratore dello spazio di lavoro.",
+      "grantSuccess": "Amministratore dello spazio di lavoro aggiunto",
+      "grantTitle": "Rendere {name} amministratore dello spazio di lavoro?",
+      "revokeConfirm": "Rimuovi amministratore dello spazio di lavoro",
+      "revokeMessage": "Diventerà membro e manterrà l'accesso ai progetti di cui fa parte.",
+      "revokeSuccess": "Amministratore dello spazio di lavoro rimosso",
+      "revokeTitle": "Rimuovere {name} come amministratore dello spazio di lavoro?"
     }
+  },
+  "workspaceSignIn": {
+    "chooseAccount": "Scegli un account Cloud",
+    "continueWithAccount": "Continua come {email}",
+    "continueWithApiKey": "Continua con la chiave API salvata",
+    "failedDetail": "Cloud non ha potuto confermare il tuo account Comfy Workspace.",
+    "reload": "Ricarica Cloud",
+    "reloadDetail": "L'accesso al Workspace ha richiesto troppo tempo. Ricarica Cloud per scegliere un account in sicurezza.",
+    "signIn": "Accedi con il tuo account Workspace"
   },
   "workspaceSwitcher": {
     "cannotCreateWorkspace": "Al momento non puoi creare uno spazio di lavoro con questo account.",
@@ -7040,6 +7605,7 @@
     "personal": "Personale",
     "roleMember": "Membro",
     "roleOwner": "Proprietario",
+    "roleWorkspaceAdmin": "Amministratore dello spazio di lavoro",
     "scopeCaption": "Gli spazi di lavoro influiscono solo sui crediti utilizzati.",
     "scopeTooltip": "Le esecuzioni che usano nodi partner consumano i crediti di questo spazio di lavoro. A differenza di Cloud, ogni spazio di lavoro salva nella consueta cartella di output.",
     "searchPlaceholder": "Cerca spazio di lavoro...",
