@@ -53,6 +53,7 @@ const CONTROLS = [
 
 const EDITABLE =
   'input, textarea, select, [contenteditable=""], [contenteditable="true"]'
+const FOCUS_KEYS = new Set(['Tab', 'Shift', 'Escape'])
 const TAP_SLOP_PX = 10
 const TAP_MS = 600
 const DOUBLE_TAP_MS = 400
@@ -73,6 +74,10 @@ function elementOf(target: EventTarget | null): Element | null {
 
 function isViewControl(element: Element | null): boolean {
   return !element || element.closest(VIEW_CONTROLS) !== null
+}
+
+function isControlOrGraphItem(element: Element | null): boolean {
+  return element?.closest(`${CONTROLS},${GRAPH_ITEMS}`) != null
 }
 
 function looksClickable(element: Element): boolean {
@@ -215,7 +220,28 @@ export function installGuestViewOnly(): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     const element = elementOf(event.target)
     if (isViewControl(element)) return
-    if (element?.closest(EDITABLE) || historyShortcut(event)) block(event)
+    if (
+      element?.closest(EDITABLE) ||
+      historyShortcut(event) ||
+      (isControlOrGraphItem(element) && !FOCUS_KEYS.has(event.key))
+    )
+      block(event)
+  }
+
+  const onKeyUp = (event: KeyboardEvent) => {
+    const element = elementOf(event.target)
+    if (!isViewControl(element) && isControlOrGraphItem(element)) swallow(event)
+  }
+
+  const onClick = (event: MouseEvent) => {
+    const element = elementOf(event.target)
+    if (
+      event.detail === 0 &&
+      !isViewControl(element) &&
+      isControlOrGraphItem(element)
+    )
+      return swallow(event)
+    swallowFollowUp(event)
   }
 
   const onPaste = (event: Event) => {
@@ -231,10 +257,11 @@ export function installGuestViewOnly(): () => void {
     listen('pointerup', onPointerUp),
     listen('mousedown', swallowFollowUp),
     listen('mouseup', swallowFollowUp),
-    listen('click', swallowFollowUp),
+    listen('click', onClick),
     listen('dblclick', swallowFollowUp),
     listen('contextmenu', onContextMenu),
     listen('keydown', onKeyDown),
+    listen('keyup', onKeyUp),
     listen('paste', onPaste),
     listen('dragover', onDragOver),
     listen('drop', block)

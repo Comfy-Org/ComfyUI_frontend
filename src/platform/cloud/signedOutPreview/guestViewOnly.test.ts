@@ -267,6 +267,85 @@ describe('installGuestViewOnly', () => {
       expect(blockForSignUp).toHaveBeenCalledOnce()
     })
 
+    it.for(['Enter', ' '])(
+      'opens the sign-up dialog instead of pressing a widget button with %j',
+      (key) => {
+        setUpScene()
+        const button = element(
+          '<div data-node-id="1"><button data-target>Add</button></div>'
+        )
+        const press = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true
+        })
+
+        expect(reaches(button, press)).toBe(false)
+        expect(press.defaultPrevented).toBe(true)
+        expect(
+          reaches(button, new KeyboardEvent('keyup', { key, bubbles: true }))
+        ).toBe(false)
+        expect(blockForSignUp).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('refuses the click a key press makes on a button outside the view controls', () => {
+      setUpScene()
+      const button = element('<button data-target>Queue</button>')
+
+      expect(
+        reaches(button, new MouseEvent('click', { bubbles: true, detail: 0 }))
+      ).toBe(false)
+    })
+
+    it('opens the sign-up dialog for arrow keys on a focused slider', () => {
+      setUpScene()
+      const slider = element(
+        '<div data-node-id="1"><div role="slider" tabindex="0" data-target></div></div>'
+      )
+
+      expect(
+        reaches(
+          slider,
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+        )
+      ).toBe(false)
+      expect(blockForSignUp).toHaveBeenCalledOnce()
+    })
+
+    it('lets Tab move focus past a widget', () => {
+      setUpScene()
+      const button = element(
+        '<div data-node-id="1"><button data-target>Add</button></div>'
+      )
+
+      expect(
+        reaches(
+          button,
+          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+        )
+      ).toBe(true)
+      expect(blockForSignUp).not.toHaveBeenCalled()
+    })
+
+    it("lets the keyboard press the banner's buttons", () => {
+      setUpScene()
+      const button = element(
+        '<div data-testid="signed-out-preview-banner"><button data-target>Sign in to run</button></div>'
+      )
+
+      expect(
+        reaches(
+          button,
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        )
+      ).toBe(true)
+      expect(
+        reaches(button, new MouseEvent('click', { bubbles: true, detail: 0 }))
+      ).toBe(true)
+      expect(blockForSignUp).not.toHaveBeenCalled()
+    })
+
     it('lets other keys through to the shortcuts', () => {
       setUpScene()
 
