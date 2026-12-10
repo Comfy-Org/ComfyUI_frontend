@@ -1,7 +1,5 @@
 <template>
   <Button
-    :as="href ? 'a' : 'button'"
-    :href
     :tooltip="computedTooltip"
     tooltip-side="right"
     :class="
@@ -77,7 +75,6 @@ const {
   provenanceBadge = '',
   provenanceLabel = '',
   label = '',
-  href,
   isSmall = false
 } = defineProps<{
   icon?: string | Component
@@ -89,7 +86,6 @@ const {
   provenanceBadge?: string
   provenanceLabel?: string
   label?: string
-  href?: string
   isSmall?: boolean
 }>()
 

@@ -6,6 +6,26 @@ import {
 } from '@e2e/fixtures/workflowLinkFixture'
 
 test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
+  test('can navigate to Workspace Home from direct editor entry', async ({
+    page,
+    workflowLink
+  }) => {
+    await workflowLink.mockSignedIn()
+    await workflowLink.open(new URL('/', workflowLink.linkUrl).href)
+    await page.route('https://app.comfy.org/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<h1>Workspace Home</h1>'
+      })
+    )
+
+    await page.getByRole('link', { name: 'Workspace Home' }).click()
+
+    await expect(page).toHaveURL(
+      'https://app.comfy.org/?utm_source=comfy_cloud&utm_medium=product&utm_campaign=workspace_home'
+    )
+  })
+
   test.describe('when Cloud finds the sidebar file', () => {
     test.beforeEach(async ({ workflowLink }) => {
       await workflowLink.mockSignedIn()
@@ -27,6 +47,9 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
         workflowLinkScenario.tabName
       )
       await expect.poll(() => workflowLink.hasLinkInUrl()).toBe(false)
+      await expect(
+        page.getByRole('link', { name: 'Workspace Home' })
+      ).toBeVisible()
 
       await topbar.triggerTopbarCommand(['File', 'Save'])
 

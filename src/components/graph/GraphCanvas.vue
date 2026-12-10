@@ -70,6 +70,7 @@
         "
         class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
       >
+        <WorkspaceHomeLink />
         <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
         <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
       </div>
@@ -172,6 +173,7 @@ import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useA
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
+import WorkspaceHomeLink from '@/components/topbar/WorkspaceHomeLink.vue'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -300,6 +302,7 @@ const workflowTabsPosition = computed(() =>
 )
 const showTopbarRow = computed(
   () =>
+    isCloud ||
     workflowTabsPosition.value === 'Topbar' ||
     (projectsStore.available && Boolean(projectsStore.selectedProject))
 )

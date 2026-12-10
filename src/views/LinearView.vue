@@ -14,6 +14,7 @@ import AppModeToolbar from '@/components/appMode/AppModeToolbar.vue'
 import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
+import WorkspaceHomeLink from '@/components/topbar/WorkspaceHomeLink.vue'
 import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
@@ -140,8 +141,9 @@ function dragDrop(e: DragEvent) {
   <MobileDisplay v-if="mobileDisplay" />
   <div v-else class="absolute flex size-full flex-col">
     <div
-      class="workflow-tabs-container pointer-events-auto h-(--workflow-tabs-height) w-full border-b border-border/50 shadow-md"
+      class="workflow-tabs-container pointer-events-auto flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
     >
+      <WorkspaceHomeLink />
       <WorkflowTabs />
     </div>
     <div class="flex min-h-0 flex-1 bg-secondary">

@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
+  DEPLOYMENT_LISTING,
   JUST_READY_DEPLOYMENT_ID,
   STOPPED_BUILD_DEPLOYMENT_ID,
   STOPPED_BUILD_LISTING,
@@ -15,6 +16,57 @@ import {
   MISSING_PACK_WORKFLOW,
   bootCloudWithBuilds
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+
+comfyPageFixture(
+  'offers Workspace Home after opening a deployment deep link',
+  { tag: '@cloud' },
+  async ({ page }) => {
+    comfyPageFixture.slow()
+    const deploymentId = 'dep-legacy-browser'
+    await bootCloudWithBuilds(
+      page,
+      {
+        builds_visible: true,
+        pick_source: 'browser',
+        items: DEPLOYMENT_LISTING.items
+      },
+      { cloud: { missing_node_types: [] }, deployments: [] }
+    )
+    await page.route(
+      '**/api/workspaces/ws-personal/deployment',
+      async (route) => {
+        await page.route(
+          '**/api/workspaces/ws-personal/deployments',
+          (listing) => listing.fulfill(jsonRoute(DEPLOYMENT_LISTING))
+        )
+        await route.fulfill({ status: 204 })
+      }
+    )
+
+    const url = new URL(page.url())
+    url.searchParams.set('workspace', 'ws-personal')
+    url.searchParams.set('deployment', deploymentId)
+    const pickRequest = page.waitForRequest(
+      (request) =>
+        request.method() === 'PUT' &&
+        new URL(request.url()).pathname ===
+          '/api/workspaces/ws-personal/deployment'
+    )
+    await page.goto(url.href)
+
+    expect((await pickRequest).postDataJSON()).toEqual({
+      deployment_id: deploymentId
+    })
+    await expect(page.getByTestId('deployment-switcher-trigger')).toContainText(
+      'Legacy Browser Studio',
+      { timeout: 45_000 }
+    )
+    await expect(
+      page.getByRole('link', { name: 'Workspace Home' })
+    ).toBeVisible()
+  }
+)
 
 test.describe(
   'Deployment browser compatibility',
