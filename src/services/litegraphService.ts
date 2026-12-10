@@ -43,7 +43,7 @@ import type {
   LGraph,
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
@@ -52,6 +52,7 @@ import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
+import { isProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDialogService } from '@/services/dialogService'
 import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
@@ -1029,6 +1030,7 @@ export const useLitegraphService = () => {
     options: CreateNodeOptions = {},
     addOptions?: GraphAddOptions
   ): LGraphNode | null {
+    if (isProjectSwitching()) return null
     options.pos ??= getCanvasCenter()
 
     if (isBlueprintType(nodeDef.name)) {

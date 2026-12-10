@@ -27,7 +27,8 @@ export function getPreparedSampleInputs(
     data.json,
     getPendingTemplateSampleInputs(inputs, inputAssets),
     {
-      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore')
+      restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore'),
+      inputUrls: data.template?.inputUrls
     }
   )
   return [...files.keys()]

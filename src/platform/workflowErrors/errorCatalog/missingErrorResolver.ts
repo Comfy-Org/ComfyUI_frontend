@@ -451,7 +451,7 @@ export function resolveMissingErrorMessage(
           source.isCloud && !source.deploymentLabel
             ? st(
                 'rightSidePanel.missingNodePacks.unsupportedTitle',
-                'Unsupported Node Packs'
+                'Missing node packs'
               )
             : st('rightSidePanel.missingNodePacks.title', 'Missing Node Packs'),
         displayMessage: resolveMissingNodeDisplayMessage(source),

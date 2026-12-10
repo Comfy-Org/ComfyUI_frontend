@@ -117,10 +117,8 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
-import {
-  isTemplateVisibleForDistributions,
-  templateDistributions
-} from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import StartScreenChips from './StartScreenChips.vue'

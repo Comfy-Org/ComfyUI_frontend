@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 
 import type { AppMode } from '@comfyorg/graph-model/appMode'
+import type { ChangeTracker } from '@/scripts/changeTracker'
 import type {
   ComfyApiWorkflow,
   ComfyNode,
@@ -46,7 +47,7 @@ type FolderStructure = {
   [key: string]: FolderStructure | string
 }
 
-type WorkflowOverrides = {
+export type WorkflowOverrides = {
   nodes?: Record<string, Partial<ComfyNode>>
   workflow?: Record<string, unknown>
   fileName?: string
@@ -191,6 +192,18 @@ export class WorkflowHelper {
     }, updatedSince)
   }
 
+  /** Drops every persisted workflow draft and its index entry. */
+  async clearPersistedDrafts() {
+    await this.comfyPage.page.evaluate(() => {
+      const draftKeys = Object.keys(localStorage).filter(
+        (key) =>
+          key.startsWith('Comfy.Workflow.Draft.v2:') ||
+          key.startsWith('Comfy.Workflow.DraftIndex.v2:')
+      )
+      for (const key of draftKeys) localStorage.removeItem(key)
+    })
+  }
+
   /**
    * Reloads the current page and waits for the app to initialize.
    * Unlike ComfyPage.setup(), this preserves localStorage (drafts) and
@@ -330,6 +343,15 @@ export class WorkflowHelper {
       const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
         .activeWorkflow
       return workflow?.changeTracker.undoQueue.length
+    })
+  }
+
+  async waitForHistorySettled(): Promise<void> {
+    await this.comfyPage.page.waitForFunction(() => {
+      const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+        .activeWorkflow
+      const tracker = workflow?.changeTracker as ChangeTracker | undefined
+      return tracker && !tracker.squashState.isPending.value
     })
   }
 

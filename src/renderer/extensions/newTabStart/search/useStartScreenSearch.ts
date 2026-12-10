@@ -5,10 +5,8 @@ import {
   createTemplateSearchIndex,
   searchTemplates
 } from '@comfyorg/shared-frontend-utils/templateSearch'
-import {
-  isTemplateVisibleForDistributions,
-  templateDistributions
-} from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 

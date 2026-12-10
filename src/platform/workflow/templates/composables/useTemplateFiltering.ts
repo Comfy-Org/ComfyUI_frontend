@@ -26,7 +26,7 @@ import {
   trackSearchQuery,
   useSearchQueryTracking
 } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
@@ -39,29 +39,6 @@ const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
 
 export { isTemplateVisibleForDistributions }
 
-/** The distributions whose templates this build can open. */
-export function templateDistributions(
-  readOs: () => string | undefined
-): TemplateIncludeOnDistributionEnum[] {
-  switch (__DISTRIBUTION__) {
-    case 'cloud':
-      return [TemplateIncludeOnDistributionEnum.Cloud]
-    case 'localhost':
-      return [TemplateIncludeOnDistributionEnum.Local]
-    case 'desktop':
-    default:
-      if (readOs() === 'darwin') {
-        return [
-          TemplateIncludeOnDistributionEnum.Desktop,
-          TemplateIncludeOnDistributionEnum.Mac
-        ]
-      }
-      return [
-        TemplateIncludeOnDistributionEnum.Desktop,
-        TemplateIncludeOnDistributionEnum.Windows
-      ]
-  }
-}
 export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[],
   options: { telemetryMode?: () => LocalTelemetryMode } = {}

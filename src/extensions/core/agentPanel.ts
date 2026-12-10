@@ -7,6 +7,7 @@ import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStor
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type {
   AgentConsentNotOfferedReason,
@@ -490,10 +491,15 @@ function setupFlagGate(
     import.meta.env.MODE === 'development' &&
     import.meta.env.VITE_AGENT_STANDALONE === 'true'
 
+  const deploymentPick = isCloud ? useDeploymentPickStore() : null
+  const onCustomDeployment = () => !!deploymentPick?.bootDeployment
+
   watch(
     () =>
       [
-        devForcedOn || agentPanelStore.comfyAgent?.state === 'ready',
+        devForcedOn ||
+          (agentPanelStore.comfyAgent?.state === 'ready' &&
+            !onCustomDeployment()),
         agentPanelStore.comfyAgent
       ] as const,
     ([enabled]) => {

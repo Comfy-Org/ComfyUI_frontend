@@ -31,6 +31,7 @@ import { createAppRouter } from '@/router'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
 import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { createToastId } from '@/types/toastId'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
@@ -196,6 +197,7 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   if (isCloud) {
     stripPaymentReturnParams()
+    captureSignInHandoff()
     installCloudApiAuth()
   }
   installWorkspaceApiAuth()
