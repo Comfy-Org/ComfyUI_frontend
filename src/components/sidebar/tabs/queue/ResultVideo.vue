@@ -55,10 +55,6 @@ const playsResolvedUrl = computed(
 
 const vhsPreviewFailed = ref(false)
 
-/**
- * Cloud serves `/viewvideo` as a plain alias of `/view` (no re-encode), so the
- * VHS preview there only adds a wrong `video/webm` hint and a second lookup.
- */
 const vhsAdvancedPreviews = computed(() => {
   return (
     !isCloud &&

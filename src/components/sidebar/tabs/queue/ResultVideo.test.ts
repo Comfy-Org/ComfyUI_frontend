@@ -5,6 +5,8 @@ import { createI18n } from 'vue-i18n'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { useTelemetry } from '@comfyorg/telemetry'
 
+import type * as DistributionTypes from '@/platform/distribution/types'
+
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { resetImageFailureProbesForTest } from '@/platform/telemetry/imageFailureDiagnostics'
@@ -14,14 +16,17 @@ import ResultVideo from './ResultVideo.vue'
 vi.mock(import('@comfyorg/telemetry'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
-vi.mock(import('@/platform/distribution/types'), () => ({
-  get isCloud() {
-    return distribution.isCloud
-  },
-  isDesktop: false,
-  isNightly: false,
-  DISTRIBUTION: 'localhost' as const
-}))
+vi.mock(
+  import('@/platform/distribution/types'),
+  (): typeof DistributionTypes => ({
+    get isCloud() {
+      return distribution.isCloud
+    },
+    isDesktop: false,
+    isNightly: false,
+    DISTRIBUTION: 'localhost' as const
+  })
+)
 
 function setVhsAdvancedPreviews(enabled: boolean) {
   const extensionStore = useExtensionStore()
@@ -88,6 +93,13 @@ describe('ResultVideo', () => {
       /^\/api\/view\?filename=clip_00001_\.mp4&/
     )
     expect(source.getAttribute('type')).toBe('video/mp4')
+  })
+
+  it('plays the resolved url of a Cloud output that carries one', () => {
+    distribution.isCloud = true
+    setVhsAdvancedPreviews(true)
+
+    expect(renderVideo(agentOutput).getAttribute('src')).toBe(agentOutput.url)
   })
 
   it('plays the resolved url of an item that carries one', () => {
