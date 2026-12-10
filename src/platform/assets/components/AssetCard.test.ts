@@ -7,10 +7,6 @@ import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import AssetCard from '@/platform/assets/components/AssetCard.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
@@ -218,44 +214,21 @@ describe('AssetCard', () => {
   })
 
   it.for([
-    ['viewer in project', listProjectsByRole.viewer, 'proj-studio', false],
-    ['editor in project', listProjectsByRole.editor, 'proj-studio', true],
-    [
-      'project_admin in project',
-      listProjectsByRole.projectAdmin,
-      'proj-studio',
-      true
-    ],
-    [
-      'workspace_admin in project',
-      listProjectsByRole.workspaceAdmin,
-      'proj-studio',
-      true
-    ],
-    ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
-    [
-      'viewer in default project',
-      listProjectsByRole.viewer,
-      'proj-default',
-      true
-    ],
-    ['projects off', null, null, true]
+    ['can_modify true overrides immutable', true, true, true],
+    ['can_modify false hides options', false, false, false],
+    ['can_modify absent falls back to mutable', undefined, false, true],
+    ['can_modify absent falls back to immutable', undefined, true, false]
   ] as const)(
-    'gates delete menu trigger by project.assets permission for %s',
-    async ([, response, projectId, expected]) => {
-      try {
-        if (response) {
-          vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(response)
-          const store = useProjectsStore()
-          await store.load()
-          store.select(projectId)
-        }
-        renderCard(createDisplayAsset({ is_immutable: false }))
-        const more = screen.queryByRole('button', { name: 'g.more' })
-        expect(more !== null).toBe(expected)
-      } finally {
-        setSelectedProjectId(undefined)
-      }
+    'gates delete menu trigger by asset.can_modify with is_immutable fallback (%s)',
+    ([, canModify, isImmutable, expected]) => {
+      renderCard(
+        createDisplayAsset({
+          is_immutable: isImmutable,
+          can_modify: canModify
+        })
+      )
+      const more = screen.queryByRole('button', { name: 'g.more' })
+      expect(more !== null).toBe(expected)
     }
   )
 })

@@ -14,6 +14,8 @@ import {
 } from '@/platform/onboarding/onboardingReplay'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
@@ -218,6 +220,11 @@ export const useFirstRunEntry = createSharedComposable(() => {
   }
 
   async function markTutorialCompleted() {
+    if (
+      useProjectsStore().available &&
+      !useProjectPermissions().can('project.queue', 'write_own')
+    )
+      return
     try {
       await settingStore.set('Comfy.TutorialCompleted', true)
     } catch (error) {

@@ -315,7 +315,11 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ...listProjectsAtLimit,
         projects: [
           listProjectsAtLimit.projects[0],
-          { ...frozenProject, my_role: projectRoles.viewer }
+          {
+            ...frozenProject,
+            my_role: projectRoles.viewer,
+            can_cancel_runs: false
+          }
         ]
       },
       frozenProject.id,
@@ -327,7 +331,11 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ...listProjectsAtLimit,
         projects: [
           listProjectsAtLimit.projects[0],
-          { ...frozenProject, my_role: projectRoles.editor }
+          {
+            ...frozenProject,
+            my_role: projectRoles.editor,
+            can_cancel_runs: true
+          }
         ]
       },
       frozenProject.id,
@@ -339,20 +347,25 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
         ...listProjectsAtLimit,
         projects: [
           listProjectsAtLimit.projects[0],
-          { ...frozenProject, my_role: undefined }
+          { ...frozenProject, my_role: undefined, can_cancel_runs: true }
         ]
       },
       frozenProject.id,
       true
     ],
-    ['active viewer', listProjectsByRole.viewer, 'proj-studio', false]
+    ['active viewer', listProjectsByRole.viewer, 'proj-studio', false],
+    [
+      'runner with can_cancel_runs false',
+      listProjectsByRole.runner,
+      'proj-studio',
+      false
+    ]
   ])(
-    'gates canCancelQueue for %s',
+    'gates canCancelQueue from Project.can_cancel_runs for %s',
     async ([, response, projectId, expected]) => {
       await loadAndSelect(response, projectId)
-      const { can, canCancelQueue } = useProjectPermissions()
+      const { canCancelQueue } = useProjectPermissions()
 
-      expect(can('project.queue', 'write_own')).toBe(false)
       expect(canCancelQueue()).toBe(expected)
     }
   )

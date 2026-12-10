@@ -1,4 +1,8 @@
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -944,6 +948,36 @@ describe('useFirstRunEntry', () => {
       finishAccountB(false)
       await accountBHandoff
       expect(entry.firstRunHoldsScreen.value).toBe(false)
+    })
+
+    it('does not mark Comfy.TutorialCompleted for a viewer under projects, but still marks it for an editor or projects off', async () => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+
+        const entry = useFirstRunEntry()
+        await entry.handleStartupOutcome('fresh')
+        await entry.dismissGettingStarted()
+
+        expect(useSettingStore().set).not.toHaveBeenCalledWith(
+          'Comfy.TutorialCompleted',
+          true
+        )
+
+        projectsStore.select('proj-default')
+        await entry.dismissGettingStarted()
+
+        expect(useSettingStore().set).toHaveBeenCalledWith(
+          'Comfy.TutorialCompleted',
+          true
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
     })
   })
 })

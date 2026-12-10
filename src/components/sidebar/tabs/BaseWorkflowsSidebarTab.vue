@@ -314,7 +314,7 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
   const duplicate: MenuItem = {
     label: t('g.duplicate'),
     icon: 'icon-[lucide--file-output]',
-    visible: canDuplicateWorkflow(workflow),
+    visible: () => canDuplicateWorkflow(workflow),
     command: () =>
       workflowService.duplicateWorkflow(workflow, { initiator: 'user' })
   }

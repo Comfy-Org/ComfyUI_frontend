@@ -159,8 +159,6 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import AssetBadgeGroup from '@/platform/assets/components/AssetBadgeGroup.vue'
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 import { assetService } from '@/platform/assets/services/assetService'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { getAssetCardTitle } from '@comfyorg/assets-core/metadata'
 import { canCreateNodeForAsset } from '@/platform/assets/integration/resolveModelNodeFromAsset'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -216,13 +214,10 @@ const formattedDate = computed(() =>
 
 const isNewlyImported = computed(() => isDownloadedThisSession(asset.id))
 
-const { can } = useProjectPermissions()
-const showAssetOptions = computed(() =>
-  pendingServerFact(
-    'BE-28874',
-    !(asset.is_immutable ?? true) && can('project.assets', 'write_own')
-  )
-)
+const showAssetOptions = computed(() => {
+  if (typeof asset.can_modify === 'boolean') return asset.can_modify
+  return !(asset.is_immutable ?? true)
+})
 const canUseAsset = computed(
   () => !requireNodeProvider || canCreateNodeForAsset(asset)
 )

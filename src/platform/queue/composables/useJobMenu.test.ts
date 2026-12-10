@@ -1051,17 +1051,17 @@ describe('useJobMenu', () => {
   )
 
   it.for([
-    ['frozen editor', 'editor', true],
-    ['frozen viewer', 'viewer', false]
+    ['frozen editor', 'editor', true, true],
+    ['frozen viewer', 'viewer', false, false]
   ] as const)(
     'gates cancel while hiding delete for a %s',
-    async ([, role, expectedCancelVisible]) => {
+    async ([, role, canCancelRuns, expectedCancelVisible]) => {
       try {
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
           ...listProjectsAtLimit,
           projects: [
             listProjectsAtLimit.projects[0],
-            { ...frozenProject, my_role: role }
+            { ...frozenProject, my_role: role, can_cancel_runs: canCancelRuns }
           ]
         })
         const store = useProjectsStore()
@@ -1089,4 +1089,26 @@ describe('useJobMenu', () => {
       }
     }
   )
+
+  it('hides cancel-job for a runner project with can_cancel_runs false', async () => {
+    try {
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+        listProjectsByRole.runner
+      )
+      const store = useProjectsStore()
+      await store.load()
+      store.select('proj-studio')
+      const { jobMenuEntries } = mountJobMenu()
+
+      setCurrentItem(createJobItem({ state: 'running' }))
+      await nextTick()
+      const cancelEntry = jobMenuEntries.value.find(
+        (entry) => entry.key === 'cancel-job'
+      )
+      expect(cancelEntry).toBeDefined()
+      expect(cancelEntry?.visible !== false).toBe(false)
+    } finally {
+      setSelectedProjectId(undefined)
+    }
+  })
 })

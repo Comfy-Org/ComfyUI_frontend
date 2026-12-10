@@ -234,10 +234,7 @@ const quotaMemberCannotCreate: ProjectQuota = {
 
 function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
   return {
-    projects: [
-      defaultProject({ can_cancel_runs: viewed.can_cancel_runs }),
-      viewed
-    ],
+    projects: [defaultProject(), viewed],
     projects_in_use: true,
     quota
   }

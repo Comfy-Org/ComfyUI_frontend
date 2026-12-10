@@ -34,7 +34,7 @@ function isMenuItemVisible(item: AppMenuItem): boolean {
   return typeof item.visible === 'function' ? item.visible() : item.visible
 }
 
-function isSeparatorVisible(
+export function isSeparatorVisible(
   level: AppMenuItem[],
   separator: AppMenuItem
 ): boolean {
