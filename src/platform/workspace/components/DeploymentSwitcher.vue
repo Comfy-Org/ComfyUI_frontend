@@ -18,22 +18,16 @@
           variant="secondary"
           size="unset"
           :disabled="isSwitching"
-          :tooltip="isOpen ? '' : (buildStatus?.text ?? hoverTooltip)"
+          :tooltip="triggerTooltip"
           tooltip-side="bottom"
           :aria-label="triggerLabel"
           class="group h-8 gap-1 rounded-lg pr-1.5 pl-2 data-[state=open]:bg-accent"
           data-testid="deployment-switcher-trigger"
         >
           <span class="relative flex">
-            <i
-              v-if="hasNoPick"
-              class="icon-[lucide--triangle-alert] text-warning"
-              aria-hidden="true"
-              data-testid="deployment-switcher-warning"
-            />
             <DeploymentStatusIcon
-              v-else
               :tone="currentTone"
+              :warning="hasNoPick"
               icon-class="size-4"
               ring-class="ring-2 ring-secondary group-hover:ring-accent group-data-[state=open]:ring-accent"
             />
@@ -402,6 +396,10 @@ const buildStatus = computed(() => {
   const step = progress ? t('platformFrame.buildStep', progress) : null
   return { stage, step, text: step ? `${stage} ${step}` : stage }
 })
+
+const triggerTooltip = computed(() =>
+  isOpen.value ? '' : (buildStatus.value?.text ?? hoverTooltip.value)
+)
 
 const triggerBuildName = computed(() =>
   hasNoPick.value ? undefined : pickedDeployment.value?.build_name

@@ -1,5 +1,5 @@
 <template>
-  <template v-if="notice || changeSinceBootMessage">
+  <template v-if="hasHeaderBanner">
     <div
       v-if="notice"
       role="status"
@@ -82,15 +82,11 @@
     class="m-0 w-0 min-w-full px-2 py-1.5 text-xs text-pretty text-muted-foreground"
     data-testid="deployment-switcher-empty"
   >
-    {{
-      noPickReason === 'noTargets'
-        ? $t('deploymentSwitcher.projectNoDeployments')
-        : $t('deploymentSwitcher.noDeployments')
-    }}
+    {{ emptyText }}
   </p>
   <MenuSeparator v-else />
   <DeploymentSwitcherDefaultMenu
-    v-if="workspaceDefaultOffered && (deployments.length > 0 || defaultGone)"
+    v-if="showDefaultMenu"
     :disabled="isSwitching"
     :clear-only="!onTeamPlan"
     @set-default="emit('setDefault', $event)"
@@ -253,6 +249,17 @@ const workspaceDefaultOffered = computed(() =>
       )
 )
 
+const showDefaultMenu = computed(
+  () =>
+    workspaceDefaultOffered.value &&
+    (deployments.value.length > 0 || defaultGone.value)
+)
+const emptyText = computed(() =>
+  noPickReason.value === 'noTargets'
+    ? t('deploymentSwitcher.projectNoDeployments')
+    : t('deploymentSwitcher.noDeployments')
+)
+
 type SwitcherNotice = { text: string; showIcon: boolean }
 
 function noPickNotice(reason: string): SwitcherNotice | null {
@@ -296,6 +303,10 @@ const notice = computed<SwitcherNotice | null>(() => {
       : 'deploymentSwitcher.defaultGone'
   return { text: t(defaultKey), showIcon: true }
 })
+
+const hasHeaderBanner = computed(() =>
+  Boolean(notice.value || changeSinceBootMessage.value)
+)
 
 const switchingNote = computed(switchReloadNote)
 
