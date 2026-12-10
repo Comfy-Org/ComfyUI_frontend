@@ -281,7 +281,8 @@ function parseToolCallEntry(
       tool_name: true,
       status: true,
       duration_ms: true,
-      skill: true
+      skill: true,
+      compare_pairs: true
     })
     .safeParse(entry)
   if (!parsed.success) return undefined
@@ -290,7 +291,8 @@ function parseToolCallEntry(
     tool_call_id: toolCallId,
     tool_name: toolName,
     status,
-    duration_ms: rawDuration
+    duration_ms: rawDuration,
+    compare_pairs: comparePairs
   } = parsed.data
   const { skill } = pendingServerFact('BE-20138', parsed.data)
   if (isLiveEntryMissingToolCallId(isLive, toolCallId)) return undefined
@@ -304,7 +306,8 @@ function parseToolCallEntry(
       callId: toolCallId || id,
       name: toolName,
       state,
-      ...toolPartOptionalFields(ok, skill, durationMs)
+      ...toolPartOptionalFields(ok, skill, durationMs),
+      ...(comparePairs ? { comparePairs } : {})
     }
   }
 }
@@ -450,6 +453,7 @@ function applyAssistantRow(
 ): NormalizedAgentTranscript['pending'] {
   const isLive = row.status === 'streaming'
   message.streaming = isLive
+  if (row.workflow_id) message.workflowId = row.workflow_id
   appendAssistantContent(message, row, text, isLive)
 
   if (!isLive) return undefined
@@ -576,6 +580,7 @@ function keepAuthoritativeAsk(
  */
 export function settleLiveMessage(message: AssistantMessage): void {
   message.streaming = false
+  message.waitHint = undefined
   message.parts = message.parts.filter((part) => !isOpenAskPart(part))
   for (const part of message.parts) {
     if (part.type !== 'tool' || part.state !== 'streaming') continue

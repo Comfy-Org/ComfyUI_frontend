@@ -5,6 +5,7 @@ export type GesturePoint = Readonly<Point2D>
 interface ClickRecord {
   readonly position: GesturePoint
   readonly timeStamp: number
+  readonly button: number
 }
 
 export interface GesturePolicy {
@@ -18,6 +19,7 @@ export type GestureState =
       readonly phase: 'pressed'
       readonly origin: GesturePoint
       readonly timeStamp: number
+      readonly button: number
       readonly policy: GesturePolicy
       readonly lastClick: ClickRecord | undefined
     }
@@ -28,6 +30,7 @@ export type GestureEvent =
       type: 'down'
       position: GesturePoint
       timeStamp: number
+      button: number
       policy: GesturePolicy
     }
   | { type: 'move'; position: GesturePoint }
@@ -60,8 +63,8 @@ function within(a: GesturePoint, b: GesturePoint, distance: number): boolean {
 function isDoubleClick(
   state: Extract<GestureState, { phase: 'pressed' }>
 ): boolean {
-  const { lastClick, origin, timeStamp, policy } = state
-  if (!lastClick) return false
+  const { lastClick, origin, timeStamp, button, policy } = state
+  if (lastClick?.button !== button) return false
   const gap = timeStamp - lastClick.timeStamp
   return (
     gap > 0 &&
@@ -85,6 +88,7 @@ function reduceIdle(
           phase: 'pressed',
           origin: event.position,
           timeStamp: event.timeStamp,
+          button: event.button,
           policy: event.policy,
           lastClick: state.lastClick
         },
@@ -124,7 +128,11 @@ function reducePressed(
       return {
         state: {
           phase: 'idle',
-          lastClick: { position: origin, timeStamp: state.timeStamp }
+          lastClick: {
+            position: origin,
+            timeStamp: state.timeStamp,
+            button: state.button
+          }
         },
         effects: ['click']
       }
