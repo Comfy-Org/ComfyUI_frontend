@@ -79,6 +79,14 @@ import {
 import type { GraphToPromptOptions } from '@/utils/executionUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
+/** Extension wrappers of `app.graphToPrompt` can resolve without a prompt. */
+async function buildPrompt(
+  app: ComfyApp,
+  ...args: Parameters<ComfyApp['graphToPrompt']>
+): Promise<Awaited<ReturnType<ComfyApp['graphToPrompt']>> | undefined> {
+  return app.graphToPrompt(...args)
+}
+
 type FailedVirtualNode = Parameters<
   NonNullable<GraphToPromptOptions['onVirtualNodeFailure']>
 >[0]
@@ -96,6 +104,19 @@ function queueHookFailure(
       errors: [{ type: 'queue_hook_failed', message, details: message }]
     }
   }
+}
+
+function surfaceNodeErrors(
+  app: ComfyApp,
+  nodeErrors: Record<string, NodeError>,
+  key: string | null
+) {
+  const executionErrorStore = useExecutionErrorStore()
+  executionErrorStore.recordNodeErrors(nodeErrors, key)
+  if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
+    executionErrorStore.showErrorOverlay()
+  }
+  app.canvas.draw(true, true)
 }
 
 function ordinaryRunWithoutChat(
@@ -448,39 +469,34 @@ export class QueueSubmission {
           const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
-          let failedVirtualNode: FailedVirtualNode | undefined
-          const p = await this.app
-            .graphToPrompt(queueingGraph, {
-              onVirtualNodeFailure: (node: FailedVirtualNode) => {
-                failedVirtualNode = node
-              }
+          const failedVirtualNodes: FailedVirtualNode[] = []
+          const p = await buildPrompt(this.app, queueingGraph, {
+            onVirtualNodeFailure: (node: FailedVirtualNode) => {
+              failedVirtualNodes.push(node)
+            }
+          }).catch((error: unknown) => {
+            const failedVirtualNode = failedVirtualNodes.at(-1)
+            if (failedVirtualNode)
+              surfaceNodeErrors(
+                this.app,
+                queueHookFailure(failedVirtualNode, error),
+                queuedRunErrorKey
+              )
+            telemetry?.trackExecutionOutcome({
+              startTime,
+              endTime: performance.now(),
+              success: false,
+              failureReason: 'prompt_build_failed',
+              ...workflowExecutionIntent
             })
-            .catch((error: unknown) => {
-              if (failedVirtualNode)
-                executionErrorStore.recordNodeErrors(
-                  queueHookFailure(failedVirtualNode, error),
-                  queuedRunErrorKey
-                )
-              telemetry?.trackExecutionOutcome({
-                startTime,
-                endTime: performance.now(),
-                success: false,
-                failureReason: 'prompt_build_failed',
-                ...workflowExecutionIntent
-              })
-              reportError(error, {
-                surface: 'graph',
-                errorType: 'error_building_prompt',
-                fingerprint: promptBuildErrorFingerprint(error),
-                logToConsole: false
-              })
-              throw error
+            reportError(error, {
+              surface: 'graph',
+              errorType: 'error_building_prompt',
+              fingerprint: promptBuildErrorFingerprint(error),
+              logToConsole: false
             })
-          if (failedVirtualNode)
-            executionErrorStore.recordNodeErrors(
-              queueHookFailure(failedVirtualNode),
-              queuedRunErrorKey
-            )
+            throw error
+          })
           if (
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
@@ -488,6 +504,24 @@ export class QueueSubmission {
             )
           ) {
             stoppedOnWorkflowChange = true
+            break
+          }
+          if (!p) {
+            const failedVirtualNode = failedVirtualNodes.at(-1)
+            if (failedVirtualNode)
+              surfaceNodeErrors(
+                this.app,
+                queueHookFailure(failedVirtualNode),
+                queuedRunErrorKey
+              )
+            telemetry?.trackExecutionOutcome({
+              startTime,
+              endTime: performance.now(),
+              success: false,
+              failureReason: 'prompt_build_failed',
+              ...workflowExecutionIntent
+            })
+            queueResultOverride = false
             break
           }
           let workflowContext: WorkflowExecutionContext | undefined
