@@ -138,7 +138,7 @@ describe('ImagePreview', () => {
     await nextTick()
   }
 
-  it('counts an acknowledged output after a projection refresh and the covering dialog closes', async () => {
+  it('counts an acknowledged output after a projection refresh and preview obstructions clear', async () => {
     const emit = vi.fn()
     const attempt = runImageOutput.start('cloud', emit)
     const source: ResultItem = { filename: 'render.png', type: 'output' }
@@ -175,6 +175,12 @@ describe('ImagePreview', () => {
     vi.spyOn(image, 'complete', 'get').mockReturnValue(true)
     vi.spyOn(image, 'currentSrc', 'get').mockReturnValue(image.src)
     vi.spyOn(image, 'decode').mockResolvedValue()
+    const coveringNode = document.createElement('div')
+    document.body.append(coveringNode)
+    onTestFinished(() => coveringNode.remove())
+    vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
+      coveringNode.isConnected ? coveringNode : image.parentElement
+    )
 
     await fireEvent.load(image)
     expect(emit).toHaveBeenCalledTimes(1)
@@ -183,6 +189,7 @@ describe('ImagePreview', () => {
       const entry = Object.assign(new IntersectionObserverEntry(), {
         target: image,
         isIntersecting,
+        boundingClientRect: new DOMRect(0, 0, 32, 32),
         intersectionRect: new DOMRect(0, 0, 32, 32)
       })
       for (const callback of observers) callback([entry], observer)
@@ -203,6 +210,12 @@ describe('ImagePreview', () => {
 
     const observe = vi.spyOn(NativeObserver.prototype, 'observe')
     dialog.remove()
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
+    coveringNode.remove()
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     notify(true)

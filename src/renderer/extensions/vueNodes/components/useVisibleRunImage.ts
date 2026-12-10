@@ -14,22 +14,60 @@ type PendingImage = {
   src: string
 }
 
+function hasExposedSample(
+  image: HTMLImageElement,
+  {
+    boundingClientRect: bounds,
+    intersectionRect: clip
+  }: IntersectionObserverEntry
+): boolean {
+  const scale = Math.min(
+    bounds.width / image.naturalWidth,
+    bounds.height / image.naturalHeight
+  )
+  const width = image.naturalWidth * scale
+  const height = image.naturalHeight * scale
+  const imageLeft = bounds.left + (bounds.width - width) / 2
+  const imageTop = bounds.top + (bounds.height - height) / 2
+  const left = Math.max(clip.left, imageLeft)
+  const top = Math.max(clip.top, imageTop)
+  const right = Math.min(clip.right, imageLeft + width)
+  const bottom = Math.min(clip.bottom, imageTop + height)
+  if (right <= left || bottom <= top) return false
+
+  const samples = [
+    [0.5, 0.5],
+    [0.1, 0.1],
+    [0.9, 0.1],
+    [0.1, 0.9],
+    [0.9, 0.9]
+  ] as const
+  const parent = image.parentElement
+  return samples.some(([x, y]) => {
+    const hit = image.ownerDocument.elementFromPoint(
+      left + x * (right - left),
+      top + y * (bottom - top)
+    )
+    return hit !== null && (hit === image || hit === parent)
+  })
+}
+
 export function useVisibleRunImage() {
   const pending = new Map<HTMLImageElement, PendingImage>()
   let observer: IntersectionObserver | undefined
-  let modalObserver: MutationObserver | undefined
+  let visibilityObserver: MutationObserver | undefined
   let disposed = false
   const dialogs = useDialogStore()
 
-  function stopModalObserver() {
-    modalObserver?.disconnect()
-    modalObserver = undefined
+  function stopVisibilityObserver() {
+    visibilityObserver?.disconnect()
+    visibilityObserver = undefined
   }
 
-  function waitForModalClose() {
-    if (modalObserver) return
-    modalObserver = new MutationObserver(reobserveVisiblePreviews)
-    modalObserver.observe(document.body, {
+  function waitForVisibilityChange() {
+    if (visibilityObserver) return
+    visibilityObserver = new MutationObserver(reobserveVisiblePreviews)
+    visibilityObserver.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
@@ -48,7 +86,7 @@ export function useVisibleRunImage() {
   function stop(element: HTMLImageElement) {
     pending.delete(element)
     observer?.unobserve(element)
-    if (!pending.size) stopModalObserver()
+    if (!pending.size) stopVisibilityObserver()
   }
 
   function observeIntersections(entries: IntersectionObserverEntry[]) {
@@ -76,8 +114,11 @@ export function useVisibleRunImage() {
         })
       )
         continue
-      if (isModalOpen(dialogs.dialogStack.length)) {
-        waitForModalClose()
+      if (
+        isModalOpen(dialogs.dialogStack.length) ||
+        !hasExposedSample(element, entry)
+      ) {
+        waitForVisibilityChange()
         continue
       }
       stop(element)
@@ -111,7 +152,7 @@ export function useVisibleRunImage() {
         stop(element)
     }
     if (!pending.size || isModalOpen(dialogs.dialogStack.length)) return
-    stopModalObserver()
+    stopVisibilityObserver()
     if (document.visibilityState !== 'visible') return
     for (const element of pending.keys()) {
       observer?.unobserve(element)
@@ -127,7 +168,7 @@ export function useVisibleRunImage() {
   onScopeDispose(() => {
     disposed = true
     observer?.disconnect()
-    stopModalObserver()
+    stopVisibilityObserver()
     pending.clear()
   })
 
