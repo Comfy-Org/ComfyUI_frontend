@@ -200,9 +200,9 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     const local = getInstalledCoreEquivalent(
       node.type,
       source.python_module,
-      () => serializeForReplacement(node)
+      () => (isBuiltWith(node, source) ? serializeForReplacement(node) : null)
     )
-    if (!local || !isBuiltWith(node, source)) return null
+    if (!local) return null
     return isCoreTarget(local.new_node_id) ? local : null
   }
 
