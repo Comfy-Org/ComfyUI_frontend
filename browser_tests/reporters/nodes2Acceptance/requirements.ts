@@ -914,10 +914,10 @@ const PACKS: Requirement[] = [
   },
   {
     group: 'efficiency-nodes-comfyui',
-    text: "KSampler (Efficient) sampler preview image (with the pack's preview extensions loaded)",
+    text: 'KSampler (Efficient) sampler preview image',
     tests: [
       t(
-        'KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay'
+        'KSampler (Efficient) sampler preview image sits inside the node and follows a pan'
       )
     ]
   },
