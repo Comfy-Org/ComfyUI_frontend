@@ -58,4 +58,17 @@ describe('comfy of /comfy/api/v4.js', () => {
   it('ships no additive feature at 4.0.0', () => {
     expect(comfy().hasFeature('batch_edits')).toBe(false)
   })
+
+  it.for([
+    'registerPack',
+    'getApiVersion',
+    'isApiVersionAtLeast',
+    'hasFeature'
+  ] as const)('throws nothing from %s on a bad argument', (member) => {
+    const api = comfy()
+
+    for (const argument of [undefined, 'text', 1, {}]) {
+      expect(() => Reflect.apply(api[member], api, [argument])).not.toThrow()
+    }
+  })
 })
