@@ -6,24 +6,22 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { i18n } from '@/i18n'
 
 import StartScreenResults from './StartScreenResults.vue'
+import type { RecentRow } from './search/recentWorkflows'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { groupStartScreenResults } from './search/startScreenResults'
-import type { RecentRow } from './search/recentWorkflows'
 
-function template(
+const template = (
   name: string,
   title: string,
   mediaType = 'image'
-): TemplateInfo {
-  return {
-    name,
-    title,
-    description: '',
-    mediaType,
-    mediaSubtype: mediaType === 'audio' ? 'mp3' : 'webp',
-    sourceModule: 'default'
-  }
-}
+): TemplateInfo => ({
+  name,
+  title,
+  description: '',
+  mediaType,
+  mediaSubtype: mediaType === 'audio' ? 'mp3' : 'webp',
+  sourceModule: 'default'
+})
 
 const streetNight: RecentRow = {
   key: 'workflows/street-night.json',
@@ -35,82 +33,50 @@ const streetNight: RecentRow = {
   workflow: {} as RecentRow['workflow']
 }
 
-function renderResults(activeTarget: StartScreenTarget | null = null) {
-  const results = groupStartScreenResults({
-    recent: [streetNight],
-    templates: [template('flux_street', 'Street photo')],
-    canAskAgent: true
-  })
-  const view = render(StartScreenResults, {
+const fluxStreet = template('flux_street', 'Street photo')
+
+function renderResults(
+  activeTarget: StartScreenTarget | null = null,
+  overrides?: {
+    query?: string
+    recent?: RecentRow[]
+    templates?: TemplateInfo[]
+    canAskAgent?: boolean
+  }
+) {
+  const canAskAgent = overrides?.canAskAgent ?? true
+  return render(StartScreenResults, {
     props: {
-      query: 'street',
-      results,
+      query: overrides?.query ?? 'street',
+      results: groupStartScreenResults({
+        recent: overrides?.recent ?? [streetNight],
+        templates: overrides?.templates ?? [fluxStreet],
+        canAskAgent
+      }),
       activeTarget,
-      canAskAgent: true
+      canAskAgent
     },
     global: { plugins: [i18n] }
   })
-  return view
 }
 
 describe('StartScreenResults', () => {
-  it('groups the rows under Recent and Templates, with the agent last', () => {
-    renderResults()
+  it('renders Recent and Templates groups, Open tag, listbox options, Enter badge, and agent row', () => {
+    renderResults({ kind: 'template', template: fluxStreet })
 
     expect(screen.getByRole('group', { name: 'Recent' })).toBeVisible()
     expect(screen.getByRole('group', { name: 'Templates' })).toBeVisible()
-    expect(screen.getByTestId('new-tab-start-ask-agent-row')).toHaveTextContent(
-      'Ask the agent “street”'
-    )
-  })
-
-  it('is a listbox whose rows are options, the highlighted one selected', () => {
-    renderResults({
-      kind: 'template',
-      template: template('flux_street', 'Street photo')
-    })
-
-    const options = within(screen.getByRole('listbox')).getAllByRole('option')
-    expect(options).toHaveLength(3)
-    expect(
-      options.map((option) => option.getAttribute('aria-selected'))
-    ).toEqual(['false', 'true', 'false'])
-  })
-
-  it('shows an audio template on the default template image, not its audio file', () => {
-    render(StartScreenResults, {
-      props: {
-        query: 'ace',
-        results: groupStartScreenResults({
-          recent: [],
-          templates: [template('ace_step', 'ACE-Step', 'audio')],
-          canAskAgent: false
-        }),
-        activeTarget: null
-      },
-      global: { plugins: [i18n] }
-    })
-
-    expect(
-      screen.getByTestId('new-tab-start-audio-thumbnail')
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('presentation')).toBeNull()
-  })
-
-  it('marks a workflow open in another tab as Open', () => {
-    renderResults()
-
     expect(
       screen.getByTestId('new-tab-start-recent-street-night')
     ).toHaveTextContent('Open')
-  })
+    expect(screen.getByTestId('new-tab-start-ask-agent-row')).toHaveTextContent(
+      'Ask the agent “street”'
+    )
 
-  it('shows the Enter badge on the highlighted row only', () => {
-    renderResults({
-      kind: 'template',
-      template: template('flux_street', 'Street photo')
-    })
-
+    const options = within(screen.getByRole('listbox')).getAllByRole('option')
+    expect(
+      options.map((option) => option.getAttribute('aria-selected'))
+    ).toEqual(['false', 'true', 'false'])
     expect(screen.getAllByTestId('new-tab-start-enter-badge')).toHaveLength(1)
     expect(
       within(
@@ -119,19 +85,26 @@ describe('StartScreenResults', () => {
     ).toBeVisible()
   })
 
-  it('does not move the highlight for a pointer that rests over a row', () => {
-    const { emitted } = renderResults()
+  it('shows an audio template on the default template image, not its audio file', () => {
+    renderResults(null, {
+      query: 'ace',
+      recent: [],
+      templates: [template('ace_step', 'ACE-Step', 'audio')],
+      canAskAgent: false
+    })
 
-    screen
-      .getByTestId('new-tab-start-ask-agent-row')
-      .dispatchEvent(new MouseEvent('mouseenter'))
-
-    expect(emitted('highlight')).toBeUndefined()
+    expect(
+      screen.getByTestId('new-tab-start-audio-thumbnail')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('presentation')).toBeNull()
   })
 
-  it('picks the row that is clicked and highlights the row under the pointer', async () => {
+  it('highlights on pointer move, ignores resting mouseenter, and picks on click', async () => {
     const { emitted } = renderResults()
     const agentRow = screen.getByTestId('new-tab-start-ask-agent-row')
+
+    agentRow.dispatchEvent(new MouseEvent('mouseenter'))
+    expect(emitted('highlight')).toBeUndefined()
 
     await userEvent.hover(agentRow)
     await userEvent.click(agentRow)

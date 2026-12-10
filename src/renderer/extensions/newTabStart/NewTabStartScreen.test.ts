@@ -23,7 +23,6 @@ const mockDismiss = vi.hoisted(() => vi.fn())
 vi.mock(import('./useStartScreenVisibility'), () => ({
   useStartScreenVisibility: vi.fn()
 }))
-
 vi.mock(import('./useStartScreenActions'), () => ({
   useStartScreenActions: () => ({
     canAskAgent: computed(() => true),
@@ -33,9 +32,7 @@ vi.mock(import('./useStartScreenActions'), () => ({
     dismiss: mockDismiss,
     askAgent: vi.fn(async () => true),
     openAgentSkills: vi.fn(async () => undefined),
-    withAgentConsent: vi.fn(async (onAccept: () => void) => {
-      onAccept()
-    }),
+    withAgentConsent: vi.fn(async (onAccept: () => void) => onAccept()),
     isAgentConsented: vi.fn(() => true),
     browseTemplates: vi.fn(),
     openRecent: vi.fn(async () => undefined),
@@ -43,16 +40,11 @@ vi.mock(import('./useStartScreenActions'), () => ({
     openTemplate: vi.fn(async () => undefined)
   })
 }))
-
 vi.mock(import('./search/recentWorkflows'), () => ({
-  useRecentWorkflows: () => ({
-    rows: computed(() => []),
-    loaded: ref(true)
-  }),
+  useRecentWorkflows: () => ({ rows: computed(() => []), loaded: ref(true) }),
   recentLabel: () => '',
   workflowFolder: () => undefined
 }))
-
 vi.mock(import('./search/useStartScreenSearch'), () => ({
   useStartScreenSearch: () => ({
     popular: computed(() => []),
@@ -64,7 +56,6 @@ vi.mock(import('./search/useStartScreenSearch'), () => ({
     highlight: vi.fn()
   })
 }))
-
 vi.mock(import('./useStartScreenTracking'), () => ({
   useStartScreenTracking: () => ({
     shown: vi.fn(),
@@ -73,13 +64,13 @@ vi.mock(import('./useStartScreenTracking'), () => ({
     searchInput: vi.fn()
   })
 }))
-
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentAttachments'),
-  () => ({
-    useAgentAttachments: vi.fn()
-  })
+  () => ({ useAgentAttachments: vi.fn() })
 )
+
+const workflowFile = () =>
+  new File(['{}'], 'flow.json', { type: 'application/json' })
 
 function mountStartScreen(initialVisible = true) {
   vi.spyOn(api, 'getSystemStats').mockReturnValue(new Promise(() => {}))
@@ -107,10 +98,8 @@ function mountStartScreen(initialVisible = true) {
   document.body.append(canvasEl)
   const onCanvasWheel = vi.fn()
   canvasEl.addEventListener('wheel', onCanvasWheel, false)
-
   const canvasStore = useCanvasStore()
   canvasStore.canvas = { canvas: canvasEl } as unknown as LGraphCanvas
-
   onTestFinished(() => {
     canvasEl.removeEventListener('wheel', onCanvasWheel, false)
     canvasEl.remove()
@@ -127,13 +116,9 @@ function mountStartScreen(initialVisible = true) {
   const view = render(NewTabStartScreen, {
     global: {
       plugins: [i18n, getActivePinia()!],
-      stubs: {
-        Composer: ComposerStub,
-        Transition: false
-      }
+      stubs: { Composer: ComposerStub, Transition: false }
     }
   })
-
   return { visible, tab, canvasEl, onCanvasWheel, addFiles, ...view }
 }
 
@@ -149,7 +134,13 @@ function dispatchWheel(target: EventTarget): WheelEvent {
 
 function dispatchDrag(
   target: EventTarget,
-  type: 'dragstart' | 'dragenter' | 'dragleave' | 'dragover' | 'drop' | 'dragend',
+  type:
+    | 'dragstart'
+    | 'dragenter'
+    | 'dragleave'
+    | 'dragover'
+    | 'drop'
+    | 'dragend',
   data: {
     files?: File[]
     types?: string[]
@@ -161,17 +152,14 @@ function dispatchDrag(
     value: data.relatedTarget ?? null
   })
   Object.defineProperty(event, 'dataTransfer', {
-    value: {
-      files: data.files ?? [],
-      types: data.types ?? ['Files']
-    }
+    value: { files: data.files ?? [], types: data.types ?? ['Files'] }
   })
   target.dispatchEvent(event)
   return event as DragEvent
 }
 
-describe('NewTabStartScreen wheel isolation', () => {
-  it('swallows canvas wheel events while visible and releases them on hide or unmount', async () => {
+describe('NewTabStartScreen', () => {
+  it('swallows canvas wheel events while visible, releases on hide/unmount, and leaves scroller wheel untouched', async () => {
     const { visible, canvasEl, onCanvasWheel, unmount } =
       mountStartScreen(false)
 
@@ -182,6 +170,12 @@ describe('NewTabStartScreen wheel isolation', () => {
     await nextTick()
     expect(dispatchWheel(canvasEl).defaultPrevented).toBe(true)
     expect(onCanvasWheel).toHaveBeenCalledTimes(1)
+
+    const scroller = screen.getByTestId('new-tab-start-recent-scroller')
+    const onScrollerWheel = vi.fn()
+    scroller.addEventListener('wheel', onScrollerWheel)
+    expect(dispatchWheel(scroller).defaultPrevented).toBe(false)
+    expect(onScrollerWheel).toHaveBeenCalledTimes(1)
 
     visible.value = false
     await nextTick()
@@ -195,30 +189,12 @@ describe('NewTabStartScreen wheel isolation', () => {
     expect(onCanvasWheel).toHaveBeenCalledTimes(3)
   })
 
-  it('leaves wheel events on scrollable start-screen content untouched', () => {
-    mountStartScreen(true)
-
-    const scroller = screen.getByTestId('new-tab-start-recent-scroller')
-    const onScrollerWheel = vi.fn()
-    scroller.addEventListener('wheel', onScrollerWheel)
-
-    const event = dispatchWheel(scroller)
-    expect(event.defaultPrevented).toBe(false)
-    expect(onScrollerWheel).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('NewTabStartScreen file drop and composer behavior', () => {
   it('shows no hint and leaves file drops unhandled when the composer is closed', async () => {
     const { addFiles } = mountStartScreen(true)
     const searchBox = screen.getByTestId('new-tab-start-search-box')
-    const workflow = new File(['{}'], 'flow.json', {
-      type: 'application/json'
-    })
 
     dispatchDrag(searchBox, 'dragenter', { types: ['Files'] })
     await nextTick()
-
     expect(screen.queryByTestId('new-tab-start-composer-drop-hint')).toBeNull()
     expect(screen.getByTestId('new-tab-start')).toHaveAttribute(
       'data-dragging',
@@ -226,32 +202,28 @@ describe('NewTabStartScreen file drop and composer behavior', () => {
     )
     expect(screen.queryByTestId('new-tab-start-composer')).toBeNull()
 
-    const drop = dispatchDrag(searchBox, 'drop', { files: [workflow] })
-    expect(drop.defaultPrevented).toBe(false)
+    expect(
+      dispatchDrag(searchBox, 'drop', { files: [workflowFile()] })
+        .defaultPrevented
+    ).toBe(false)
     expect(addFiles).not.toHaveBeenCalled()
   })
 
   it.for([
-    { label: 'start screen root', testId: 'new-tab-start' },
-    { label: 'chips bar', testId: 'new-tab-start-chips' },
-    { label: 'empty workflow button', testId: 'new-tab-start-empty-workflow' },
-    { label: 'recent list', testId: 'new-tab-start-recent-scroller' }
+    'new-tab-start',
+    'new-tab-start-chips',
+    'new-tab-start-empty-workflow',
+    'new-tab-start-recent-scroller'
   ])(
-    'leaves a drop on the start screen outside the open composer ($label) unhandled',
-    async ({ testId }) => {
+    'leaves a drop on %s outside the open composer unhandled',
+    async (testId) => {
       const { addFiles } = mountStartScreen(true)
       await userEvent.click(screen.getByTestId('new-tab-start-ask-agent'))
-      expect(
-        await screen.findByTestId('new-tab-start-composer')
-      ).toBeInTheDocument()
+      await screen.findByTestId('new-tab-start-composer')
 
-      const workflow = new File(['{}'], 'flow.json', {
-        type: 'application/json'
-      })
       const drop = dispatchDrag(screen.getByTestId(testId), 'drop', {
-        files: [workflow]
+        files: [workflowFile()]
       })
-
       expect(drop.defaultPrevented).toBe(false)
       expect(addFiles).not.toHaveBeenCalled()
     }

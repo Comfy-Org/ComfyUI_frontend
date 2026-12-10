@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import type { Component } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import { i18n } from '@/i18n'
@@ -14,9 +15,7 @@ import StartScreenComposer from './StartScreenComposer.vue'
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(
   import('@/workbench/extensions/agent/services/agent/agentRestClient'),
-  () => ({
-    createAgentRestClient: vi.fn()
-  })
+  () => ({ createAgentRestClient: vi.fn() })
 )
 
 const ComposerStub = defineComponent({
@@ -36,9 +35,7 @@ const ComposerStub = defineComponent({
   }
 })
 
-const telemetry = {
-  trackAgentAttachButtonClicked: vi.fn()
-}
+const telemetry = { trackAgentAttachButtonClicked: vi.fn() }
 
 function dispatchDrag(
   target: Element,
@@ -47,24 +44,18 @@ function dispatchDrag(
 ): DragEvent {
   const event = new Event(type, { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'dataTransfer', {
-    value: {
-      files: data.files ?? [],
-      types: data.types ?? ['Files']
-    }
+    value: { files: data.files ?? [], types: data.types ?? ['Files'] }
   })
   target.dispatchEvent(event)
   return event as DragEvent
 }
 
-function renderComposer() {
+function renderComposer(stub: Component = ComposerStub) {
   const composerStore = useAgentComposerStore()
   composerStore.activateDraft('blank:tab')
   const view = render(StartScreenComposer, {
     props: { uploadScope: 'new-tab-start:tab', draftKey: 'blank:tab' },
-    global: {
-      plugins: [i18n, getActivePinia()!],
-      stubs: { Composer: ComposerStub }
-    }
+    global: { plugins: [i18n, getActivePinia()!], stubs: { Composer: stub } }
   })
   return { composerStore, ...view }
 }
@@ -83,7 +74,7 @@ beforeEach(() => {
 })
 
 describe('StartScreenComposer', () => {
-  it('lets the agent composer send, and passes on the whole draft', async () => {
+  it('lets the agent composer send, and passes on the whole draft', () => {
     const { emitted } = renderComposer()
     const send = screen.getByRole('button', { name: 'Send' })
 
@@ -95,81 +86,70 @@ describe('StartScreenComposer', () => {
     ])
   })
 
-  function pressEscape(init: KeyboardEventInit) {
+  it.for([
+    { case: 'a bare Esc', init: {}, exits: true },
+    { case: 'IME composition', init: { isComposing: true }, exits: false },
+    { case: 'Safari keyCode 229', init: { keyCode: 229 }, exits: false },
+    { case: 'Ctrl+Esc', init: { ctrlKey: true }, exits: false }
+  ])('handles Esc ($case) -> exits=$exits', ({ init, exits }) => {
     const { emitted } = renderComposer()
     screen
       .getByRole('button', { name: 'Send' })
       .dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init })
       )
-    return emitted
-  }
-
-  it('leaves the composer on a bare Esc', () => {
-    expect(pressEscape({})('exit')).toHaveLength(1)
+    expect('exit' in emitted()).toBe(exits)
   })
 
   it.for([
-    { case: 'cancelling an IME candidate', init: { isComposing: true } },
-    { case: 'with Safari composition key code', init: { keyCode: 229 } },
-    { case: 'with Ctrl held', init: { ctrlKey: true } }
-  ])('stays in the composer on Esc $case', ({ init }) => {
-    expect(pressEscape(init)()).not.toHaveProperty('exit')
-  })
+    {
+      name: 'cat.png',
+      body: 'pixels',
+      type: 'image/png',
+      tracksTelemetry: true
+    },
+    {
+      name: 'flow.json',
+      body: '{}',
+      type: 'application/json',
+      tracksTelemetry: true
+    },
+    {
+      name: 'doc.pdf',
+      body: 'pdf',
+      type: 'application/pdf',
+      tracksTelemetry: false
+    }
+  ])(
+    'claims dropped $name and tracks telemetry=$tracksTelemetry',
+    async ({ name, body, type, tracksTelemetry }) => {
+      const { composerStore } = renderComposer()
+      const file = new File([body], name, { type })
 
-  it('attaches dropped files, prevents global handling, and tracks drag_drop telemetry', async () => {
-    const { composerStore } = renderComposer()
-    const composer = screen.getByTestId('new-tab-start-composer')
-    const photo = new File(['pixels'], 'cat.png', { type: 'image/png' })
+      const drop = dispatchDrag(
+        screen.getByTestId('new-tab-start-composer'),
+        'drop',
+        { files: [file] }
+      )
 
-    const drop = dispatchDrag(composer, 'drop', { files: [photo] })
-
-    expect(drop.defaultPrevented).toBe(true)
-    await vi.waitFor(() =>
-      expect(telemetry.trackAgentAttachButtonClicked).toHaveBeenCalledWith({
-        method: 'drag_drop'
-      })
-    )
-    expect(composerStore.attachments.map((item) => item.name)).toContain(
-      'cat.png'
-    )
-  })
-
-  it('attaches a dropped workflow json to the composer instead of leaving it for the graph loader', async () => {
-    const { composerStore } = renderComposer()
-    const composer = screen.getByTestId('new-tab-start-composer')
-    const workflow = new File(['{}'], 'flow.json', {
-      type: 'application/json'
-    })
-
-    const drop = dispatchDrag(composer, 'drop', { files: [workflow] })
-
-    expect(drop.defaultPrevented).toBe(true)
-    await vi.waitFor(() =>
-      expect(telemetry.trackAgentAttachButtonClicked).toHaveBeenCalledWith({
-        method: 'drag_drop'
-      })
-    )
-    expect(composerStore.attachments.map((item) => item.name)).toContain(
-      'flow.json'
-    )
-  })
-
-  it('claims an unsupported file drop without firing attach telemetry', async () => {
-    renderComposer()
-    const composer = screen.getByTestId('new-tab-start-composer')
-    const unsupported = new File(['pdf'], 'doc.pdf', {
-      type: 'application/pdf'
-    })
-
-    const drop = dispatchDrag(composer, 'drop', { files: [unsupported] })
-
-    expect(drop.defaultPrevented).toBe(true)
-    await vi.waitFor(() =>
-      expect(useAgentComposerStore().attachments).toHaveLength(1)
-    )
-    expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
-  })
+      expect(drop.defaultPrevented).toBe(true)
+      if (tracksTelemetry) {
+        await vi.waitFor(() =>
+          expect(telemetry.trackAgentAttachButtonClicked).toHaveBeenCalledWith({
+            method: 'drag_drop'
+          })
+        )
+        expect(composerStore.attachments.map((item) => item.name)).toContain(
+          name
+        )
+      } else {
+        await vi.waitFor(() =>
+          expect(composerStore.attachments).toHaveLength(1)
+        )
+        expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
+      }
+    }
+  )
 
   it('shows drop feedback while a file drag is over the composer and clears it on leave or drop', async () => {
     renderComposer()
@@ -181,9 +161,9 @@ describe('StartScreenComposer', () => {
 
     dispatchDrag(composer, 'dragenter', { types: ['Files'] })
     expect(await screen.findByRole('status')).toHaveTextContent(hintText)
-
-    const dragOver = dispatchDrag(composer, 'dragover', { types: ['Files'] })
-    expect(dragOver.defaultPrevented).toBe(true)
+    expect(
+      dispatchDrag(composer, 'dragover', { types: ['Files'] }).defaultPrevented
+    ).toBe(true)
 
     dispatchDrag(send, 'dragenter', { types: ['Files'] })
     dispatchDrag(send, 'dragleave', { types: ['Files'] })
@@ -195,8 +175,9 @@ describe('StartScreenComposer', () => {
     dispatchDrag(composer, 'dragenter', { types: ['Files'] })
     expect(await screen.findByRole('status')).toHaveTextContent(hintText)
 
-    const photo = new File(['pixels'], 'cat.png', { type: 'image/png' })
-    dispatchDrag(composer, 'drop', { files: [photo] })
+    dispatchDrag(composer, 'drop', {
+      files: [new File(['pixels'], 'cat.png', { type: 'image/png' })]
+    })
     await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 
@@ -211,12 +192,12 @@ describe('StartScreenComposer', () => {
 
       dispatchDrag(composer, 'dragenter', { types })
       expect(screen.queryByRole('status')).toBeNull()
-
-      const dragOver = dispatchDrag(composer, 'dragover', { types })
-      expect(dragOver.defaultPrevented).toBe(false)
-
-      const drop = dispatchDrag(composer, 'drop', { types, files: [] })
-      expect(drop.defaultPrevented).toBe(false)
+      expect(
+        dispatchDrag(composer, 'dragover', { types }).defaultPrevented
+      ).toBe(false)
+      expect(
+        dispatchDrag(composer, 'drop', { types, files: [] }).defaultPrevented
+      ).toBe(false)
       expect(composerStore.attachments).toEqual([])
       expect(telemetry.trackAgentAttachButtonClicked).not.toHaveBeenCalled()
     }
@@ -232,14 +213,7 @@ describe('StartScreenComposer', () => {
           h('div', { 'data-testid': 'inset', class: props.inputClass })
       }
     })
-    useAgentComposerStore().activateDraft('blank:tab')
-    render(StartScreenComposer, {
-      props: { uploadScope: 'new-tab-start:tab', draftKey: 'blank:tab' },
-      global: {
-        plugins: [i18n, getActivePinia()!],
-        stubs: { Composer: InsetStub }
-      }
-    })
+    renderComposer(InsetStub)
     await nextTick()
     expect(screen.getByTestId('inset')).toHaveClass('pl-7')
 

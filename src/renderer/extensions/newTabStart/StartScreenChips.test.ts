@@ -6,17 +6,28 @@ import { i18n } from '@/i18n'
 
 import StartScreenChips from './StartScreenChips.vue'
 
-function renderChips(props: { composing?: boolean; showAsk?: boolean } = {}) {
-  return render(StartScreenChips, { props, global: { plugins: [i18n] } })
-}
+const renderChips = (props: { composing?: boolean; showAsk?: boolean } = {}) =>
+  render(StartScreenChips, { props, global: { plugins: [i18n] } })
 
 describe('StartScreenChips', () => {
-  it('offers the start actions in order', () => {
-    renderChips()
-
+  it('offers the start actions in order, reflects composing/showAsk, and emits picked files', async () => {
+    const { emitted, rerender } = renderChips()
     expect(
       screen.getAllByRole('button').map((button) => button.textContent.trim())
     ).toEqual(['Templates', 'Open a file', 'Ask agent'])
+
+    const file = new File(['{}'], 'flow.json', { type: 'application/json' })
+    await userEvent.upload(screen.getByTestId('new-tab-start-file-input'), file)
+    expect(emitted('openFile')).toEqual([[file]])
+
+    await rerender({ composing: true, showAsk: true })
+    expect(screen.getByRole('button', { name: 'Ask agent' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+
+    await rerender({ composing: false, showAsk: false })
+    expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
   })
 
   it.for([
@@ -30,36 +41,10 @@ describe('StartScreenChips', () => {
     'explains $chip in a tooltip on keyboard focus',
     async ({ chip, hint }) => {
       renderChips()
-
       await userEvent.tab()
       while (document.activeElement?.textContent.trim() !== chip)
         await userEvent.tab()
-
       expect(await screen.findByRole('tooltip')).toHaveTextContent(hint)
     }
   )
-
-  it('hides Ask agent while the agent panel is open', () => {
-    renderChips({ showAsk: false })
-
-    expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
-  })
-
-  it('shows Ask agent as on while composing', () => {
-    renderChips({ composing: true })
-
-    expect(screen.getByRole('button', { name: 'Ask agent' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-  })
-
-  it('passes on the file the user picks', async () => {
-    const { emitted } = renderChips()
-    const file = new File(['{}'], 'flow.json', { type: 'application/json' })
-
-    await userEvent.upload(screen.getByTestId('new-tab-start-file-input'), file)
-
-    expect(emitted('openFile')).toEqual([[file]])
-  })
 })
