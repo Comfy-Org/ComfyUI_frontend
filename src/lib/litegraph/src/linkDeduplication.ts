@@ -194,19 +194,6 @@ function isGroupWidgetChildInput(node: LGraphNode, inputName: string): boolean {
   return node.widgets?.some((widget) => widget.name === groupName) ?? false
 }
 
-/**
- * Autogrow groups renumber their own slots as the graph configures, so their
- * links belong to {@link LGraph.configure}'s final pass rather than to an
- * early realignment, which destroys them. A group is not a widget, and the
- * dotted name alone will not serve — `INodeInputSlot.name` is arbitrary, so an
- * ordinary input may be dotted without belonging to any group — so ownership
- * comes from the registry `applyAutogrow` populates.
- *
- * That registry only covers groups the selected option laid out. Children of
- * an unselected option still reach this filter, because `ComfyNode.configure`
- * appends every serialized input the definition lacks. Realigning those is
- * safe: their group's handler bails on the same missing key.
- */
 function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   const groupName = groupNameOf(inputName)
   if (groupName === undefined) return false
@@ -217,15 +204,7 @@ function isAutogrowGroupInput(node: LGraphNode, inputName: string): boolean {
   )
 }
 
-/**
- * Re-points a node's group widget child links at the slot their name will map
- * to, before the node's group widget values are applied. A saved link arrives
- * on the wrong slot because the definition lays out the default option's
- * children while `target_slot` counts the serialized layout, so applying the
- * widget's value would rebuild those inputs and drop it. Ordinary inputs join
- * the batch so an occupied destination slot is vacated in the same atomic
- * update instead of blocking the move.
- */
+/** Realigns group-widget child links before their widget values are restored. */
 export function realignGroupWidgetChildLinks(
   node: LGraphNode,
   nodeData: Pick<ISerialisedNode, 'id' | 'inputs'>
