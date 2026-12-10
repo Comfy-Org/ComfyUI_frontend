@@ -174,6 +174,30 @@ describe('openCopiedWorkflow', () => {
     ])
   })
 
+  it('does not open a different workflow occupying the same path and keeps the success toast', async () => {
+    await loadProjects()
+    const workflowStore = useWorkflowStore()
+    const samePathDifferentId = workflowStore.createNewTemporary(
+      'portraits/relight.json'
+    )
+    setProjectWorkflowMeta(samePathDifferentId.instanceId, {
+      id: 'wf-different-id',
+      projectId: 'proj-studio',
+      latestVersion: 1
+    })
+    vi.spyOn(useProjectSwitchStore(), 'switchTo').mockResolvedValue(true)
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ id: toastId, kind: 'success' }),
+      expect.objectContaining({ kind: 'error' })
+    ])
+  })
+
   it('does nothing when Projects is unavailable', async () => {
     const switchSpy = vi.spyOn(useProjectSwitchStore(), 'switchTo')
 

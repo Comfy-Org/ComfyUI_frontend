@@ -3151,7 +3151,10 @@ describe('project workflows panel integration', () => {
   it('saves an opened workflow file to userdata when Projects is off', async () => {
     const store = useWorkflowStore()
     const service = useWorkflowService()
-    const importedGraph = structuredClone(defaultGraph)
+    const importedGraph = {
+      ...structuredClone(defaultGraph),
+      extra: { importedMarker: 'from-local-file-projects-off' }
+    }
     const mockGraph = fromPartial<typeof app.rootGraph>({
       id: importedGraph.id,
       extra: {},
@@ -3197,6 +3200,14 @@ describe('project workflows panel integration', () => {
 
     expect(saved).toBe(true)
     expect(api.storeUserData).toHaveBeenCalledOnce()
+    const [storedPath, storedContent] = vi.mocked(api.storeUserData).mock
+      .calls[0]
+    expect(storedPath).toBe('workflows/imported-portrait.json')
+    expect(typeof storedContent).toBe('string')
+    assert(typeof storedContent === 'string')
+    expect(JSON.parse(storedContent)).toMatchObject({
+      extra: { importedMarker: 'from-local-file-projects-off' }
+    })
     expect(projectWorkflowsApi.create).not.toHaveBeenCalled()
   })
 })

@@ -7,20 +7,13 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
-import {
-  getProjectWorkflowMeta,
-  projectWorkflowPath
-} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { ToastId } from '@/types/toastId'
 
 function findCopiedWorkflow(copied: WorkflowResponse) {
-  const workflowStore = useWorkflowStore()
-  return (
-    workflowStore.workflows.find(
-      (workflow) =>
-        getProjectWorkflowMeta(workflow.instanceId)?.id === copied.id
-    ) ?? workflowStore.getWorkflowByPath(projectWorkflowPath(copied))
+  return useWorkflowStore().workflows.find(
+    (workflow) => getProjectWorkflowMeta(workflow.instanceId)?.id === copied.id
   )
 }
 
