@@ -91,7 +91,8 @@ export const graphToPrompt = async (
         innerNode.applyToGraph?.()
         applied = true
       } finally {
-        if (!applied) onVirtualNodeFailure?.(innerNode)
+        if (!applied)
+          onVirtualNodeFailure?.({ id: innerNode.id, type: innerNode.type })
       }
     }
   }
