@@ -141,6 +141,7 @@ for (const renderer of PACK_RENDERERS) {
           )
         }
         const ringBefore = await ringPixels(presetId)
+        expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
         const redBefore = await countColour(comfyPage, area, RED)
 
         const errorsPanel = await queueAndOpenErrors(comfyPage)
@@ -155,7 +156,6 @@ for (const renderer of PACK_RENDERERS) {
           ).toHaveAttribute('data-error', 'error')
           return
         }
-        expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
         await expect
           .poll(async () => (await ringPixels(presetId)) - ringBefore, {
             message: 'error ring around the Preset Text node'
