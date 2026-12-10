@@ -27,31 +27,27 @@
         </header>
 
         <div
-          ref="viewport"
-          :class="viewportClass"
+          class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full"
           data-testid="asset-details-viewer"
-          @wheel="zoom.onWheel"
-          @pointerdown="zoom.onPointerDown"
-          @pointermove="zoom.onPointerMove"
-          @pointerup="zoom.onPointerUp"
-          @pointercancel="zoom.onPointerUp"
-          @dblclick="zoom.onDoubleClick"
         >
-          <template v-if="viewer === 'image'">
-            <span v-if="imageFailed">{{ $t('g.imageFailedToLoad') }}</span>
-            <img
-              v-else
-              :key="shownFile"
-              :src="resultItemUrl(result)"
-              :alt="getAssetDisplayName(asset)"
-              :draggable="false"
-              :class="imageClass"
-              :style="imageStyle"
-              data-testid="asset-details-image"
-              @load="onImageLoad"
-              @error="onImageError"
-            />
-          </template>
+          <AssetDetailsImage
+            v-if="viewer === 'image'"
+            ref="zoomable"
+            :key="shownFile"
+            :src="resultItemUrl(result)"
+            :alt="getAssetDisplayName(asset)"
+          />
+          <AssetDetailsHdrPreview
+            v-else-if="viewer === 'hdr'"
+            ref="zoomable"
+            :key="getAssetViewUrl(asset)"
+            :src="getAssetViewUrl(asset)"
+          />
+          <AssetDetails3dPreview
+            v-else-if="viewer === '3d'"
+            :key="getAssetViewUrl(asset)"
+            :src="getAssetViewUrl(asset)"
+          />
           <component
             :is="resultViewer"
             v-else-if="resultViewer"
@@ -70,12 +66,22 @@
             />
           </div>
           <div ref="tools" class="flex shrink-0 justify-end gap-2">
-            <AssetDetailsToolSlot :shown="zoomable">
+            <AssetDetailsToolSlot :shown="hasControls">
+              <Button
+                variant="secondary"
+                data-testid="asset-details-controls"
+                @click="emit('openControls', asset)"
+              >
+                <i class="icon-[lucide--sliders-horizontal]" />
+                {{ $t('assetDetails.controls') }}
+              </Button>
+            </AssetDetailsToolSlot>
+            <AssetDetailsToolSlot :shown="zoomShown">
               <AssetDetailsZoomMenu
-                :scale="zoom.scale.value"
-                :disabled="!zoom.view.value"
-                @fit="zoom.fit(true)"
-                @zoom-to="zoom.zoomTo($event, undefined, true)"
+                :scale="zoomable?.scale ?? null"
+                :disabled="!zoomable?.zoomReady"
+                @fit="zoomable?.fit()"
+                @zoom-to="zoomable?.zoomTo($event)"
               />
             </AssetDetailsToolSlot>
           </div>
@@ -95,24 +101,32 @@ import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import { cn } from '@comfyorg/tailwind-utils'
 import { useElementSize } from '@vueuse/core'
 import type { Component } from 'vue'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
 
 import ResultAudio from '@/components/sidebar/tabs/queue/ResultAudio.vue'
 import ResultText from '@/components/sidebar/tabs/queue/ResultText.vue'
 import ResultVideo from '@/components/sidebar/tabs/queue/ResultVideo.vue'
 import AssetDetailsFilmstrip from '@/platform/assets/components/details/AssetDetailsFilmstrip.vue'
+import AssetDetailsImage from '@/platform/assets/components/details/AssetDetailsImage.vue'
 import AssetDetailsToolSlot from '@/platform/assets/components/details/AssetDetailsToolSlot.vue'
 import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDetailsZoomMenu.vue'
-import { useImageZoom } from '@/platform/assets/composables/useImageZoom'
+import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
   resolveAssetViewer
 } from '@/platform/assets/utils/assetViewer'
 import { resultItemUrl } from '@/utils/resultItemUrl'
+
+const AssetDetailsHdrPreview = defineAsyncComponent(
+  () =>
+    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue')
+)
+const AssetDetails3dPreview = defineAsyncComponent(
+  () => import('@/platform/assets/components/details/AssetDetails3dPreview.vue')
+)
 
 const OWNS_KEYS =
   'video, audio, input, textarea, select, [role="slider"], [role="menu"]'
@@ -140,31 +154,28 @@ const emit = defineEmits<{
   close: []
   step: [direction: -1 | 1]
   select: [asset: AssetItem]
+  openControls: [asset: AssetItem]
 }>()
 
 const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
 const result = computed(() => assetToResultItem(asset!))
 const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
-
-const viewport = useTemplateRef<HTMLElement>('viewport')
-const naturalSize = ref<{ width: number; height: number } | null>(null)
-const imageFailed = ref(false)
-const imageHasNoSize = ref(false)
-const zoomable = computed(
-  () => viewer.value === 'image' && !imageFailed.value && !imageHasNoSize.value
+const hasControls = computed(
+  () => viewer.value === 'hdr' || viewer.value === '3d'
 )
-const zoom = useImageZoom(viewport, naturalSize, zoomable)
+
+const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
+  'zoomable'
+)
+
+const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
+
+const tools = useTemplateRef<HTMLElement>('tools')
+const { width: toolsWidth } = useElementSize(tools)
 
 const shownFile = computed(() =>
   asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined
 )
-
-watch(shownFile, () => {
-  naturalSize.value = null
-  imageFailed.value = false
-  imageHasNoSize.value = false
-  zoom.reset()
-})
 
 function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
   if (!dialog.contains(focused) || focused?.closest('[inert]')) return false
@@ -175,59 +186,11 @@ watch(
   shownFile,
   (file, previousFile) => {
     if (!file || !previousFile) return
-    const dialog = viewport.value?.closest<HTMLElement>('[role="dialog"]')
+    const dialog = tools.value?.closest<HTMLElement>('[role="dialog"]')
     if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
   },
   { flush: 'post' }
 )
-
-const imageStyle = computed(() => {
-  const view = zoom.view.value
-  const size = naturalSize.value
-  if (!view || !size) return undefined
-  return {
-    width: `${size.width}px`,
-    height: `${size.height}px`,
-    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
-  }
-})
-
-const viewportClass = computed(() =>
-  cn(
-    'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden [&_article]:max-h-full [&_video]:max-h-full [&_video]:max-w-full',
-    zoomable.value && 'touch-none',
-    zoom.canPan.value &&
-      (zoom.dragging.value ? 'cursor-grabbing' : 'cursor-grab')
-  )
-)
-
-const imageClass = computed(() =>
-  imageStyle.value
-    ? cn(
-        'absolute top-0 left-0 max-w-none origin-top-left select-none',
-        zoom.animate.value &&
-          'transition-transform duration-200 ease-out motion-reduce:transition-none'
-      )
-    : 'max-h-full max-w-full object-contain'
-)
-
-const tools = useTemplateRef<HTMLElement>('tools')
-const { width: toolsWidth } = useElementSize(tools)
-
-function isShownImage(target: EventTarget | null): target is HTMLImageElement {
-  return target instanceof HTMLImageElement && target.isConnected
-}
-
-function onImageLoad(event: Event) {
-  if (!isShownImage(event.target)) return
-  const { naturalWidth: width, naturalHeight: height } = event.target
-  if (width > 0 && height > 0) naturalSize.value = { width, height }
-  else imageHasNoSize.value = true
-}
-
-function onImageError(event: Event) {
-  if (isShownImage(event.target)) imageFailed.value = true
-}
 
 function onOpenChange(open: boolean) {
   if (!open) emit('close')
@@ -247,6 +210,6 @@ function onKeydown(event: KeyboardEvent) {
     emit('step', direction)
     return
   }
-  if (zoom.onKey(event.key)) event.preventDefault()
+  if (zoomable.value?.onKey(event.key)) event.preventDefault()
 }
 </script>

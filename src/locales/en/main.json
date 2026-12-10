@@ -5484,6 +5484,7 @@
     }
   },
   "assetDetails": {
+    "controls": "Controls",
     "filmstrip": "Assets in this list",
     "fit": "Fit",
     "zoom": "Zoom",

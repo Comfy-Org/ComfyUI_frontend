@@ -8,6 +8,7 @@ import {
   within
 } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -161,7 +162,9 @@ const mediaLightboxStub = {
 
 const assetDetailsModalStub = {
   props: ['asset'],
-  template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>`
+  emits: ['openControls'],
+  template: `<div data-testid="details-modal-asset">{{ asset?.name }}</div>
+    <button v-if="asset" @click="$emit('openControls', asset)">Controls</button>`
 }
 
 function renderTab({ realTemplate = false, realList = false } = {}) {
@@ -550,8 +553,43 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url').textContent).toBeTruthy()
   })
 
-  it('keeps the HDR viewer for an HDR image when asset management is on', async () => {
+  it('opens an HDR image in the details modal, and its viewer from Controls', async () => {
     enableFlags('assets', 'asset_management')
+
+    await openFirstAsset('sky.exr')
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'sky.exr'
+    )
+    expect(openHdrViewer).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Controls' }))
+
+    expect(openHdrViewer).toHaveBeenCalled()
+  })
+
+  it('keeps the open asset while the list reloads and closes it when the reload comes back empty', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    await openFirstAsset('photo.png')
+
+    outputAssets.isLoading = true
+    outputAssets.items = []
+
+    await nextTick()
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+
+    outputAssets.isLoading = false
+
+    await waitFor(() =>
+      expect(screen.getByTestId('details-modal-asset')).toBeEmptyDOMElement()
+    )
+  })
+
+  it('keeps the HDR viewer for an HDR image when asset management is off', async () => {
+    enableFlags('assets')
 
     await openFirstAsset('sky.exr')
 
