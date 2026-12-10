@@ -96,7 +96,7 @@ describe('CloudWorkspaceAccountView', () => {
     }
   )
 
-  it('offers Desktop-account sign-in and keeps the launch destination', async () => {
+  it('offers another sign-in and keeps the Desktop launch destination', async () => {
     const previousFullPath = encodeURIComponent(
       '/?workspace=team-a&workspace_open=1'
     )
@@ -107,7 +107,7 @@ describe('CloudWorkspaceAccountView', () => {
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: enMessages.workspaceSignIn.signInWithDesktopAccount
+        name: enMessages.workspaceSignIn.signInToAnotherAccount
       })
     )
 

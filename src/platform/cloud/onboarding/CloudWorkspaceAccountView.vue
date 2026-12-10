@@ -36,7 +36,7 @@
       {{
         t(
           desktopLaunch
-            ? 'workspaceSignIn.signInWithDesktopAccount'
+            ? 'workspaceSignIn.signInToAnotherAccount'
             : 'workspaceSignIn.signIn'
         )
       }}
