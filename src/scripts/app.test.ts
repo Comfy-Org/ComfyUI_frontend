@@ -3418,11 +3418,7 @@ describe('ComfyApp', () => {
         }
       }
 
-      it("marks a pack's node with the thrown message and rejects with the same error", async () => {
-        const graph = new LGraph()
-        const thrown = new Error(
-          "Preset text 'portrait' not found. Please fix this and queue again."
-        )
+      function addPresetText(graph: LGraph, thrown: Error) {
         class PresetText extends LGraphNode {
           override isVirtualNode = true
           override applyToGraph() {
@@ -3432,7 +3428,32 @@ describe('ComfyApp', () => {
         const node = new PresetText('Preset Text')
         node.type = 'PresetText|pysssss'
         graph.add(node)
+        return node
+      }
+
+      function swallowBuildErrors() {
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          try {
+            return await Reflect.apply(original, app, args)
+          } catch {
+            return undefined
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+      }
+
+      it("marks a pack's node with the thrown message, opens the errors overlay and rejects with the same error", async () => {
+        const graph = new LGraph()
+        const thrown = new Error(
+          "Preset text 'portrait' not found. Please fix this and queue again."
+        )
+        const node = addPresetText(graph, thrown)
         const post = queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
 
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
@@ -3440,6 +3461,7 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
           [String(node.id)]: hookFailure('PresetText|pysssss', thrown.message)
         })
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
       })
 
       it('marks a core primitive whose target widget throws and rejects with the same error', async () => {
@@ -3471,31 +3493,13 @@ describe('ComfyApp', () => {
         })
       })
 
-      it('marks the node without a message when an extension wrapper swallows the error, as Use Everywhere does while queueing', async () => {
+      it('marks the node without a message and stops the queue when an extension wrapper swallows the error, as Use Everywhere does while queueing', async () => {
         const graph = new LGraph()
-        class PresetText extends LGraphNode {
-          override isVirtualNode = true
-          override applyToGraph() {
-            throw new Error('swallowed')
-          }
-        }
-        const node = new PresetText('Preset Text')
-        node.type = 'PresetText|pysssss'
-        graph.add(node)
+        const node = addPresetText(graph, new Error('swallowed'))
         const post = queueThrough(graph)
-        const original = app.graphToPrompt
-        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
-          try {
-            return await Reflect.apply(original, app, args)
-          } catch {
-            return undefined
-          }
-        })
-        onTestFinished(() => {
-          Reflect.deleteProperty(app, 'graphToPrompt')
-        })
+        swallowBuildErrors()
 
-        await expect(app.queuePrompt(0)).rejects.toThrow(TypeError)
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
 
         expect(post).not.toHaveBeenCalled()
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
