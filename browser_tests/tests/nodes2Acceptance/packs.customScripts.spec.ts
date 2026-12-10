@@ -153,6 +153,9 @@ for (const renderer of PACK_RENDERERS) {
           await expect(
             comfyPage.vueNodes.getNodeLocator(String(presetId))
           ).toHaveAttribute('data-error', 'error')
+          await expect(
+            comfyPage.vueNodes.getNodeLocator(String(encodeId))
+          ).not.toHaveAttribute('data-error', 'error')
           return
         }
         expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
