@@ -252,6 +252,25 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadWorkspace).not.toHaveBeenCalled()
   })
 
+  it('leaves a replacement template destination intact during startup cleanup', async () => {
+    await router.replace({
+      query: { workspace: 'workspace-b', deployment: 'dep-1', template: 'old' }
+    })
+    const replacement = {
+      workspace: 'workspace-c',
+      deployment: 'dep-2',
+      template: 'new'
+    }
+    mocks.loadDeployment.mockImplementationOnce(async () => {
+      await router.replace({ query: replacement })
+      return false
+    })
+
+    await useUrlActionLoaders().runUrlActionLoaders()
+
+    expect(router.currentRoute.value.query).toEqual(replacement)
+  })
+
   it('keeps the deployment destination and linked folder through retry cleanup', async () => {
     await router.replace({
       query: {

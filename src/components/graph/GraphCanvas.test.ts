@@ -271,8 +271,13 @@ async function mountGraphCanvas(
   errorHandler?: (error: unknown) => void,
   {
     settingsReady = true,
-    onReady
-  }: { settingsReady?: boolean; onReady?: () => void } = {}
+    onReady,
+    initialPath = '/'
+  }: {
+    settingsReady?: boolean
+    onReady?: () => void
+    initialPath?: string
+  } = {}
 ) {
   const pinia = getActivePinia()!
   const router = createRouter({
@@ -282,7 +287,7 @@ async function mountGraphCanvas(
       { path: '/user-select', component: { render: () => null } }
     ]
   })
-  await router.push('/')
+  await router.push(initialPath)
   vi.mocked(useReleaseStore().initialize).mockResolvedValue(undefined)
   app.canvas.graph = null
   setRootGraph(undefined)
@@ -1473,6 +1478,9 @@ describe('deployment model options at startup', () => {
       'hasLinkedTemplateNavigation',
       'get'
     ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
+    vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
+      entry.canLoadLinkedTemplate
+    )
     vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
       () => entry.isPending
     )
@@ -1570,6 +1578,84 @@ describe('deployment model options at startup', () => {
 
     expect(mocks.runEarlyUrlActionTargets).not.toHaveBeenCalled()
     expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+  })
+
+  it('clears the retained retry on an in-place reload of its graph', async () => {
+    arrangeDeferredTemplate()
+    timeOutDeploymentSelection()
+
+    await mountAfterDeploymentWait()
+    beginGraphLoad(app.rootGraph)
+    endGraphLoad(app.rootGraph)
+
+    expect(mocks.clearLinkedTemplateRetry).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the newer link when a confirmed-catalog template finishes downloading', async () => {
+    arrangeDeferredTemplate()
+    const store = useDeploymentPickStore()
+    store.bootDeployment = null
+    store.state = fromPartial({
+      phase: 'ready',
+      pickedDeploymentId: null,
+      deployments: [],
+      buildsVisible: true
+    })
+    let completeDownload = () => {}
+    const download = new Promise<void>((resolve) => {
+      completeDownload = resolve
+    })
+    const mayActivate = vi.fn()
+    mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+      async (_defer, options) => {
+        await download
+        const ready = options?.isReady?.() !== false
+        mayActivate(ready)
+        return ready ? { id: 'linked', source: 'default' } : undefined
+      }
+    )
+
+    const router = await mountGraphCanvas({}, undefined, {
+      initialPath: '/?deployment=standard&template=linked'
+    })
+    await router.push('/?deployment=another&template=newer')
+    completeDownload()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mayActivate).toHaveBeenCalledExactlyOnceWith(false)
+    expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
+  })
+
+  it('cancels the deferred template when Back removes the launch query', async () => {
+    arrangeDeferredTemplate()
+    const store = useDeploymentPickStore()
+    mocks.runEarlyUrlActionTargets.mockImplementationOnce(async () => {
+      vi.spyOn(store, 'isVisible', 'get').mockReturnValue(true)
+      vi.spyOn(store, 'pickedDeploymentId', 'get').mockReturnValue(null)
+      return false
+    })
+    let completeDownload = () => {}
+    const download = new Promise<void>((resolve) => {
+      completeDownload = resolve
+    })
+    const mayActivate = vi.fn()
+    mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+      async (_defer, options) => {
+        await download
+        mayActivate(options?.isReady?.() !== false)
+        return undefined
+      }
+    )
+
+    const router = await mountGraphCanvas({}, undefined, {
+      initialPath: '/?deployment=standard&template=linked'
+    })
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_BACKSTOP_MS)
+    await router.replace('/')
+    completeDownload()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mayActivate).toHaveBeenCalledExactlyOnceWith(false)
   })
 
   it('cancels the deferred pick when the launch destination changes', async () => {

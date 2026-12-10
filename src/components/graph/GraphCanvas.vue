@@ -290,15 +290,23 @@ const { isBuilderMode } = useAppMode()
 const canvasStore = useCanvasStore()
 const promptPanelStore = usePromptPanelStore()
 const workflowStore = useWorkflowStore()
-let cancelLinkedTemplateRetry: (() => void) | undefined
+const retainedTemplateRetry =
+  shallowRef<ReturnType<typeof captureStartupWorkflow>>()
 if (isCloud) {
   watch(
     () => workflowStore.activeWorkflow?.instanceId,
     (id) => {
-      if (workspaceRunEntry.leaveWorkflow(id)) {
+      if (workspaceRunEntry.leaveWorkflow(id))
         markWorkspaceRunEntryConsumed(window.history)
-        cancelLinkedTemplateRetry?.()
-      }
+    },
+    { flush: 'sync' }
+  )
+  watch(
+    () =>
+      retainedTemplateRetry.value &&
+      !isStartupGraphCurrent(retainedTemplateRetry.value),
+    (abandoned) => {
+      if (abandoned) discardRetainedTemplateRetry()
     },
     { flush: 'sync' }
   )
@@ -605,6 +613,7 @@ useEventListener(
 const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
 const startupRoute = useRoute()
+const startupTemplateQuery = startupRoute.query
 const {
   runUrlActionLoaders,
   runEarlyUrlActionTargets,
@@ -771,6 +780,17 @@ async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
   }
 }
 
+function isStartupTemplateRouteCurrent() {
+  return (
+    !disposed &&
+    !hasNewerWorkflowLink() &&
+    isLinkedTemplateRouteCurrent() &&
+    ['workflowId', 'template', 'source', 'mode'].every(
+      (param) => startupRoute.query[param] === startupTemplateQuery[param]
+    )
+  )
+}
+
 function loadStartupTemplate(
   hasLinkedTemplateNavigation: boolean,
   deploymentConfirmed: boolean,
@@ -780,6 +800,7 @@ function loadStartupTemplate(
     return workflowPersistence.loadTemplateFromUrlIfPresent(false, activation)
 
   const canActivate = () =>
+    isStartupTemplateRouteCurrent() &&
     isBootCatalogConfirmed() &&
     matchesLinkedTemplateDestination(readBootDeploymentId())
   if (!deploymentConfirmed || !canActivate()) return
@@ -841,11 +862,17 @@ function retainLinkedTemplateRetry(
   )
     return false
 
-  cancelLinkedTemplateRetry = () => {
-    cancelLinkedTemplateRetry = undefined
-    void clearLinkedTemplateRetry()
-  }
+  retainedTemplateRetry.value = startup
   return true
+}
+
+function discardRetainedTemplateRetry() {
+  retainedTemplateRetry.value = undefined
+  if (workspaceRunEntry.isPending) {
+    workspaceRunEntry.close()
+    markWorkspaceRunEntryConsumed(window.history)
+  }
+  void clearLinkedTemplateRetry()
 }
 
 async function preserveLinkedTemplateRetry(
@@ -858,7 +885,7 @@ async function preserveLinkedTemplateRetry(
 
 function closeUnclaimedWorkspaceRunEntry() {
   if (
-    !cancelLinkedTemplateRetry &&
+    !retainedTemplateRetry.value &&
     ownsWorkspaceRunEntry() &&
     workspaceRunEntry.isPending
   )
@@ -888,6 +915,8 @@ async function loadStartupLinks(
     if (canRetry) await preserveLinkedTemplateRetry(startup, reloading)
     if (canRetry || reloading) return sharedStatus
 
+    if (deferTemplateCleanup && !isStartupTemplateRouteCurrent())
+      return sharedStatus
     if (deferTemplateCleanup) await workflowPersistence.clearTemplateUrlIntent()
     attributionStarted = true
     void finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
@@ -910,15 +939,10 @@ async function showReadyEditor() {
 async function loadDeferredLinkedTemplate(
   startupWorkflow: ReturnType<typeof captureStartupWorkflow>
 ) {
-  const workflowLink = startupRoute.query.workflowId
   await showReadyEditor()
   if (disposed) return
 
-  const isCurrent = () =>
-    !disposed &&
-    !hasNewerWorkflowLink() &&
-    startupRoute.query.workflowId === workflowLink &&
-    isLinkedTemplateRouteCurrent()
+  const isCurrent = isStartupTemplateRouteCurrent
   const isReady = () =>
     isCurrent() &&
     workspaceRunEntry.hasLinkedTemplateNavigation &&

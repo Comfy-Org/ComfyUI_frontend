@@ -154,11 +154,13 @@ const LINKED_TEMPLATE_PARAMS = [
 function sweepStep(
   loader: UrlActionLoaders['workflowLinkUrlLoader'],
   router: ReturnType<typeof useRouter>,
-  hasRetryableDeploymentLink: () => boolean
+  hasRetryableDeploymentLink: () => boolean,
+  isStartupRouteCurrent: () => boolean
 ): UrlActionStep {
   return {
     failureMessage: 'Failed to clear handled deep-link params from the URL:',
     run: async () => {
+      if (!isStartupRouteCurrent()) return
       const retryingDeployment = hasRetryableDeploymentLink()
       if (!retryingDeployment)
         clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOWS)
@@ -219,7 +221,8 @@ function buildUrlActionSteps(
   loaders: UrlActionLoaders,
   router: ReturnType<typeof useRouter>,
   activeWorkspaceId: () => string | undefined,
-  hasRetryableDeploymentLink: () => boolean
+  hasRetryableDeploymentLink: () => boolean,
+  isStartupRouteCurrent: () => boolean
 ) {
   const paymentLinkGate = () => ({
     workspaceLinkRefused: isPaymentLinkWorkspaceRefused(activeWorkspaceId())
@@ -290,7 +293,12 @@ function buildUrlActionSteps(
     })
   }
   laterSteps.push(
-    sweepStep(loaders.workflowLinkUrlLoader, router, hasRetryableDeploymentLink)
+    sweepStep(
+      loaders.workflowLinkUrlLoader,
+      router,
+      hasRetryableDeploymentLink,
+      isStartupRouteCurrent
+    )
   )
 
   return {
@@ -396,7 +404,8 @@ export function useUrlActionLoaders() {
         },
         router,
         () => workspaceStore?.activeWorkspace?.id,
-        hasRetryableDeploymentLink
+        hasRetryableDeploymentLink,
+        isLinkedTemplateRouteCurrent
       )
     : { targetSteps: [], remainingSteps: [] }
   let earlyTargetRun: Promise<boolean> | undefined
