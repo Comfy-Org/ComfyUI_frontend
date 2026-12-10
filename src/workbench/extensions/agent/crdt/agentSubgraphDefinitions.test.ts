@@ -733,12 +733,12 @@ describe('docRoutesInteriorThroughHost', () => {
     )
   })
 
-  it('skips a non-map root entry when counting instances', () => {
+  it('refuses a document with a non-map root entry the applier cannot count', () => {
     const { definition, doc } = seedHosts(1)
     doc.getMap<unknown>('nodes').set('30', 'not-a-node')
 
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
-      true
+      false
     )
   })
 

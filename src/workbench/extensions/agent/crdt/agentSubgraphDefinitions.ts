@@ -478,8 +478,8 @@ function definitionInstanceCount(
   if (typeof name === 'string' && name.length > 0) aliases.add(name)
   let instances = 0
   nodes.forEach((node: unknown) => {
-    if (node instanceof Y.Map && aliases.has(plain(node.get('type'))))
-      instances++
+    if (!(node instanceof Y.Map)) instances = Number.POSITIVE_INFINITY
+    else if (aliases.has(plain(node.get('type')))) instances++
   })
   for (const types of interiorTypes.values())
     for (const type of types.values()) if (aliases.has(type)) instances++
