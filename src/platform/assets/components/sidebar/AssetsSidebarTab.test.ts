@@ -1120,4 +1120,31 @@ describe('AssetsSidebarTab project assets', () => {
     expect(await screen.findByText('own-output.png')).toBeVisible()
     expect(await screen.findByText('teammate-output.png')).toBeVisible()
   })
+
+  it('hides the Delete context menu item reactively when project permissions change while the menu is open', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.viewer)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-default')
+    useAssetsStore().outputAssets.items = [folderAsset]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete'
+      })
+    ).toBeVisible()
+
+    projectsStore.select('proj-studio')
+    await nextTick()
+
+    expect(
+      screen.queryByRole('menuitem', {
+        name: 'mediaAsset.actions.delete'
+      })
+    ).toBeNull()
+  })
 })

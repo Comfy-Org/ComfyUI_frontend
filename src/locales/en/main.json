@@ -1354,6 +1354,7 @@
     "runsOnSelected": "{count} Runs On",
     "runsOnFilter": "Runs on",
     "resultsCount": "Showing {count} of {total} templates",
+    "moreTags": "+{count} more: {tags}",
     "paidTemplate": {
       "badgeLabel": "Partner API",
       "title": "Premium template",

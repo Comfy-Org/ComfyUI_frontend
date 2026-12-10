@@ -552,17 +552,12 @@ function createAssetService() {
     return useModelToNodeStore().isModelWidget(nodeType, widgetName)
   }
 
-  /**
-   * Whether widget-embedded asset pickers (canvas + Vue node model widgets) are
-   * enabled on Comfy Cloud without a deployment: MODEL_NODE_MAPPINGS is maintained for
-   * cloud asset tagging. NOT the asset-API gate — that is
-   * useFeatureFlags().flags.assetsEnabled.
-   */
   function isWidgetAssetPickerEnabled(): boolean {
     return (
       isCloud &&
       !useDeploymentPickStore().bootDeployment &&
-      !isSignedOutPreview()
+      !isSignedOutPreview() &&
+      useFeatureFlags().flags.assetsEnabled
     )
   }
 
