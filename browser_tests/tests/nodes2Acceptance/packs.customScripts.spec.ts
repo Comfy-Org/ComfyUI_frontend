@@ -130,9 +130,11 @@ for (const renderer of PACK_RENDERERS) {
         )
         const { presetId, encodeId } =
           await addPresetTextWithMissingPreset(comfyPage)
-        const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
+        async function nodeArea(nodeId: NodeId) {
+          return padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+        }
         async function ringPixels(nodeId: NodeId) {
-          const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+          const node = await nodeArea(nodeId)
           return (
             (await countColour(
               comfyPage,
@@ -142,7 +144,11 @@ for (const renderer of PACK_RENDERERS) {
           )
         }
         const ringBefore = await ringPixels(presetId)
-        const redBefore = await countColour(comfyPage, area, RED)
+        const redBefore = await countColour(
+          comfyPage,
+          await nodeArea(presetId),
+          RED
+        )
 
         const errorsPanel = await queueAndOpenErrors(comfyPage)
         await expect(
@@ -172,7 +178,9 @@ for (const renderer of PACK_RENDERERS) {
         ).toBeLessThan(200)
         await expect
           .poll(
-            async () => (await countColour(comfyPage, area, RED)) - redBefore,
+            async () =>
+              (await countColour(comfyPage, await nodeArea(presetId), RED)) -
+              redBefore,
             { message: "the pack's red mark on the Preset Text node" }
           )
           .toBeGreaterThan(2_400)
