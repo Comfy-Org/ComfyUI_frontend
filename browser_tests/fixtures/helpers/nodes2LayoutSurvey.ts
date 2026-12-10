@@ -193,6 +193,7 @@ export async function placeSurveyNode(
   type: string,
   { onSettleCapped, onElapsed }: PlacementNotes = {}
 ): Promise<NodeId | null> {
+  const creating = performance.now()
   for (const page of comfyPage.page.context().pages())
     if (page !== comfyPage.page) await page.close()
   await comfyPage.page.keyboard.press('Escape')
@@ -200,7 +201,6 @@ export async function placeSurveyNode(
   const viewport = comfyPage.page.viewportSize()!
   await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
   const settleRequests = trackRequests(comfyPage.page)
-  const creating = performance.now()
   try {
     return await addSurveyNode(comfyPage, type)
   } finally {
@@ -966,23 +966,27 @@ async function collectSurveyType(
     errors.push(error.message.split('\n')[0].slice(0, 200))
   comfyPage.page.on('pageerror', collect)
   const settleCapped = new Set<string>()
-  const noteSettleCapped = (urls: string[]) => {
-    for (const url of urls) settleCapped.add(url)
-  }
   const elapsedMs: ElapsedMs = { create: 0, settle: 0, measure: 0, probes: 0 }
   const notes: PlacementNotes = {
-    onSettleCapped: noteSettleCapped,
-    onElapsed: (phase, ms) => (elapsedMs[phase] += ms)
+    onSettleCapped(urls) {
+      for (const url of urls) settleCapped.add(url)
+    },
+    onElapsed(phase, ms) {
+      elapsedMs[phase] += ms
+    }
   }
   let measure: NodeMeasure = { ...NOT_RENDERED }
   const probes: ProbeOutcome[] = []
   try {
     const id = await placeSurveyNode(comfyPage, type, notes)
     const measuring = performance.now()
-    if (id !== null)
-      measure = await measureSurveyNode(comfyPage, id, imagePath, [], classic)
+    try {
+      if (id !== null)
+        measure = await measureSurveyNode(comfyPage, id, imagePath, [], classic)
+    } finally {
+      elapsedMs.measure = performance.now() - measuring
+    }
     const probing = performance.now()
-    elapsedMs.measure = probing - measuring
     for (const [index, target] of targetsFor(measure).entries()) {
       try {
         probes.push(

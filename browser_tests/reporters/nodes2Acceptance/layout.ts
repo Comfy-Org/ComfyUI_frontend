@@ -42,8 +42,9 @@ export interface NodeMeasure {
 }
 
 /**
- * Milliseconds per survey phase. Create and settle add up every placement of
- * the node, the probes' placements included.
+ * Milliseconds per survey phase. Create (clearing the page, adding the node
+ * and awaiting its setup timers) and settle add up every placement of the
+ * node, so they overlap probes, which times the whole probe loop.
  */
 export interface ElapsedMs {
   create: number
