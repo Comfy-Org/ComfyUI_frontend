@@ -13,20 +13,22 @@ import {
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   nodeScreenRect,
+  UPSTREAM_PATCHES_APPLIED,
   padRect,
   showEmptyGraphAtZoomOne
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { countColourInImage } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
+  MISSING_PRESET,
+  addPresetTextWithMissingPreset,
   exportWorkflowPng,
+  queueAndOpenErrors,
   textAreaOf
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.customScripts'
-import { TestIds } from '@e2e/fixtures/selectors'
 
 const MATH_EXPRESSION = 'MathExpression|pysssss'
-const PRESET_TEXT = 'PresetText|pysssss'
-const MISSING_PRESET_MESSAGE =
-  "Preset text 'n2a missing preset' not found. Please fix this and queue again."
+const MISSING_PRESET_MESSAGE = `Preset text '${MISSING_PRESET}' not found. Please fix this and queue again.`
+const PREPARE_FAILED = 'failed while the workflow was being prepared'
 const NODE_ERROR_RED = [238, 0, 0] as const
 const DODGER_BLUE = [30, 144, 255] as const
 const MATH_RESULT = 987654321
@@ -117,37 +119,14 @@ for (const renderer of PACK_RENDERERS) {
         ).toBeVisible()
       })
 
-      test('Preset Text missing its preset at queue time shows the node error and the message in the Errors panel', async ({
+      test('Preset Text missing its preset at queue time shows the node error and an Errors panel entry', async ({
         comfyPage
       }) => {
         await comfyPage.settings.setSetting(
           'Comfy.RightSidePanel.ShowErrorsTab',
           true
         )
-        const presetId = await addPackNode(
-          comfyPage,
-          PRESET_TEXT,
-          [100, 200],
-          [260, 90]
-        )
-        const encodeId = await addPackNode(
-          comfyPage,
-          'CLIPTextEncode',
-          [500, 200],
-          [400, 200]
-        )
-        await comfyPage.page.evaluate(
-          ({ presetId, encodeId }) => {
-            const graph = window.app!.graph
-            const preset = graph.getNodeById(presetId)!
-            const encode = graph.getNodeById(encodeId)!
-            preset.connect(0, encode, encode.findInputSlot('text'))
-            preset.widgets![0].value = 'n2a missing preset'
-            window.app!.canvas.setDirty(true, true)
-          },
-          { presetId, encodeId }
-        )
-        await comfyPage.nextFrame()
+        const presetId = await addPresetTextWithMissingPreset(comfyPage)
         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
         const ringBand = padRect(area, 16)
         const ringPixels = async () =>
@@ -156,14 +135,11 @@ for (const renderer of PACK_RENDERERS) {
         const ringBefore = await ringPixels()
         const redBefore = await countColour(comfyPage, area, RED)
 
-        await comfyPage.command.executeCommand('Comfy.QueuePrompt')
-
-        const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-        await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+        const errorsPanel = await queueAndOpenErrors(comfyPage)
         await expect(
-          comfyPage.page.getByTestId(TestIds.propertiesPanel.root),
-          "the Errors panel shows the pack's message"
-        ).toContainText(MISSING_PRESET_MESSAGE)
+          errorsPanel,
+          'the Errors panel lists the failed Preset Text'
+        ).toContainText(PREPARE_FAILED)
 
         if (comfyPage.isVueNodes) {
           await expect(
@@ -183,6 +159,21 @@ for (const renderer of PACK_RENDERERS) {
           )
           .toBeGreaterThan(2_400)
       })
+
+      if (UPSTREAM_PATCHES_APPLIED)
+        test("Preset Text's missing-preset message reaches the Errors panel when Use Everywhere passes it on", async ({
+          comfyPage
+        }) => {
+          await comfyPage.settings.setSetting(
+            'Comfy.RightSidePanel.ShowErrorsTab',
+            true
+          )
+          await addPresetTextWithMissingPreset(comfyPage)
+
+          await expect(await queueAndOpenErrors(comfyPage)).toContainText(
+            MISSING_PRESET_MESSAGE
+          )
+        })
     }
   )
 }

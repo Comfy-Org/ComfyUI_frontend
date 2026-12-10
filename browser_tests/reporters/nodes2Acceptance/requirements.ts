@@ -543,7 +543,10 @@ const PACKS: Requirement[] = [
       'cosmetic; the queue error still names the missing preset. Nodes 2.0 has no frontend node-warning API yet (FRONT-5113).',
     tests: [
       t(
-        'Preset Text missing its preset at queue time shows the node error and the message in the Errors panel'
+        'Preset Text missing its preset at queue time shows the node error and an Errors panel entry'
+      ),
+      t(
+        "Preset Text's missing-preset message reaches the Errors panel when Use Everywhere passes it on"
       )
     ]
   },
