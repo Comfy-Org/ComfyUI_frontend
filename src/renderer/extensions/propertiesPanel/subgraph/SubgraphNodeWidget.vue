@@ -13,6 +13,7 @@ const {
   isPhysical = false,
   isShown = false,
   toggleDisabled = false,
+  action,
   class: className
 } = defineProps<{
   nodeTitle: string
@@ -21,6 +22,7 @@ const {
   isPhysical?: boolean
   isShown?: boolean
   toggleDisabled?: boolean
+  action?: 'hide' | 'show' | 'expose' | 'remove'
   class?: ClassValue
 }>()
 defineEmits<{ toggleVisibility: [] }>()
@@ -35,8 +37,15 @@ const icon = computed(() =>
       : 'icon-[lucide--eye-off]'
 )
 
+const toggleLabels = {
+  hide: 'rightSidePanel.hideInput',
+  show: 'rightSidePanel.showInput',
+  expose: 'rightSidePanel.exposeInput',
+  remove: 'rightSidePanel.removeInput'
+} as const
+
 const toggleLabel = computed(() =>
-  isShown ? t('rightSidePanel.hideInput') : t('rightSidePanel.showInput')
+  t(toggleLabels[action ?? (isShown ? 'hide' : 'show')])
 )
 </script>
 

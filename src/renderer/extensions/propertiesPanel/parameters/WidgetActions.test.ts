@@ -38,6 +38,7 @@ const i18n = createI18n({
       },
       rightSidePanel: {
         showInput: 'Show input',
+        exposeInput: 'Expose input',
         hideInput: 'Hide input',
         addFavorite: 'Favorite',
         removeFavorite: 'Unfavorite',
@@ -263,7 +264,7 @@ describe('WidgetActions', () => {
     await renderWidgetActions(createMockWidget(), createMockNode())
 
     expect(
-      screen.queryByRole('menuitem', { name: /Show input/ })
+      screen.queryByRole('menuitem', { name: /(Show|Expose) input/ })
     ).not.toBeInTheDocument()
   })
 
@@ -273,7 +274,7 @@ describe('WidgetActions', () => {
     await renderWidgetActions(promotedWidget, host, { host })
 
     expect(
-      screen.queryByRole('menuitem', { name: /Show input/ })
+      screen.queryByRole('menuitem', { name: /(Show|Expose) input/ })
     ).not.toBeInTheDocument()
   })
 
@@ -322,9 +323,6 @@ describe('WidgetActions', () => {
     expect(host.subgraph.inputs).toHaveLength(1)
     expect(host.inputs).toHaveLength(1)
     expect(promotedInputWidgets(host)).toHaveLength(1)
-    expect(
-      useWidgetValueStore().getWidgetVisibility(hostInput.widgetId)?.surfaces
-    ).toEqual({ canvas: 'shown', vueNode: 'shown', panel: 'shown' })
     expect(host.isWidgetVisible(promotedWidget)).toBe(false)
   })
 
@@ -348,7 +346,7 @@ describe('WidgetActions', () => {
     expect(host.isWidgetVisible(promotedWidget)).toBe(true)
   })
 
-  it('promotes an unpromoted interior row when "Show input" is clicked', async () => {
+  it('promotes an unpromoted interior row when "Expose input" is clicked', async () => {
     const subgraph = createTestSubgraph()
     const host = createTestSubgraphNode(subgraph)
     const interiorNode = new LGraphNode('TestNode')
@@ -366,7 +364,7 @@ describe('WidgetActions', () => {
     const { user } = await renderWidgetActions(interiorWidget, interiorNode, {
       host
     })
-    await user.click(screen.getByRole('menuitem', { name: /Show input/ }))
+    await user.click(screen.getByRole('menuitem', { name: /Expose input/ }))
 
     expect(host.inputs).toHaveLength(1)
     expect(host.subgraph.inputs).toHaveLength(1)

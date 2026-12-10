@@ -140,7 +140,5 @@ describe('userHiddenInputs', () => {
 })
 
 function suppressByExtension(id: WidgetId): void {
-  const visibility = useWidgetValueStore().getWidgetVisibility(id)
-  if (!visibility) throw new Error('Expected host widget visibility')
-  visibility.suppression.byExtension = true
+  useWidgetValueStore().updateOptions(id, { hidden: true })
 }

@@ -3,7 +3,17 @@ import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { isRestorableInPanel } from '@/types/widgetVisibility'
+import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+
+/** Whether a promoted input belongs in "Hidden on this node": the user hid it and Show can bring it back. */
+export function isHiddenOnNode(
+  visibility: WidgetVisibilityComponent | undefined
+): boolean {
+  return (
+    visibility?.suppression.byUser === true && isRestorableInPanel(visibility)
+  )
+}
 
 /** Whether Hide input is offered for this promoted input on this instance. */
 export function canHideHostInput(

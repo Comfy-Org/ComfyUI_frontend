@@ -164,7 +164,7 @@ export const TestIds = {
     panel: 'toast-panel'
   },
   subgraphEditor: {
-    hiddenSection: 'subgraph-editor-hidden-section',
+    notExposedSection: 'subgraph-editor-not-exposed-section',
     iconEye: 'icon-eye',
     iconLink: 'icon-link',
     nodeHiddenSection: 'subgraph-editor-node-hidden-section',

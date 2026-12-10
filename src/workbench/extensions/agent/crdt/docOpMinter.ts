@@ -57,10 +57,8 @@ import {
 
 import type { GraphOperation } from './graphOperations'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
-import {
-  omitClientLocalProperties,
-  omitDocumentBookkeeping
-} from './omitDocumentBookkeeping'
+import { omitClientLocalProperties } from '@/utils/clientLocalNodeProperties'
+import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
   SUBSCRIBE_ACK_TIMEOUT_MS

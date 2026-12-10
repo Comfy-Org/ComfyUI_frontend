@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
@@ -200,7 +200,7 @@ describe('SubgraphEditor', () => {
 
     renderEditor()
 
-    const hidden = screen.getByTestId('subgraph-editor-hidden-section')
+    const hidden = screen.getByTestId('subgraph-editor-not-exposed-section')
     await userEvent.click(within(hidden).getByTestId('subgraph-widget-toggle'))
     await nextTick()
 
@@ -233,7 +233,7 @@ describe('SubgraphEditor', () => {
     })
 
     expect(
-      within(screen.getByTestId('subgraph-editor-hidden-section'))
+      within(screen.getByTestId('subgraph-editor-not-exposed-section'))
         .getAllByTestId('subgraph-widget-label')
         .map((element) => element.textContent.trim())
     ).toEqual(['$$preview'])
@@ -451,7 +451,34 @@ describe('SubgraphEditor', () => {
     expect(sectionLabels('subgraph-editor-node-hidden-section')).toEqual([
       'first'
     ])
-    expect(sectionLabels('subgraph-editor-hidden-section')).toEqual(['second'])
+    expect(sectionLabels('subgraph-editor-not-exposed-section')).toEqual([
+      'second'
+    ])
+  })
+
+  it('follows a Hide and Show made outside the editor', async () => {
+    const host = hostWithHiddenAndCandidate()
+    host.showInput('first')
+    renderEditor()
+    expect(sectionLabels('subgraph-editor-shown-section')).toEqual(['first'])
+
+    host.hideInput('first')
+
+    expect(
+      await screen.findByTestId('subgraph-editor-node-hidden-section')
+    ).toBeInTheDocument()
+    expect(sectionLabels('subgraph-editor-node-hidden-section')).toEqual([
+      'first'
+    ])
+
+    host.showInput('first')
+
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId('subgraph-editor-node-hidden-section')
+      ).not.toBeInTheDocument()
+    )
+    expect(sectionLabels('subgraph-editor-shown-section')).toEqual(['first'])
   })
 
   it('"Show all" under Hidden on this node only shows hidden inputs', async () => {
@@ -473,9 +500,9 @@ describe('SubgraphEditor', () => {
     renderEditor()
 
     await userEvent.click(
-      within(screen.getByTestId('subgraph-editor-hidden-section')).getByText(
-        'Expose all'
-      )
+      within(
+        screen.getByTestId('subgraph-editor-not-exposed-section')
+      ).getByText('Expose all')
     )
 
     expect(host.inputs.filter((input) => input.widgetId)).toHaveLength(2)
@@ -553,7 +580,7 @@ describe('SubgraphEditor', () => {
 
     renderEditor()
 
-    const hidden = screen.getByTestId('subgraph-editor-hidden-section')
+    const hidden = screen.getByTestId('subgraph-editor-not-exposed-section')
     await userEvent.click(within(hidden).getByTestId('subgraph-widget-toggle'))
     await nextTick()
 

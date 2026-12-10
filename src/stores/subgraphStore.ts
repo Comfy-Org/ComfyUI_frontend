@@ -32,6 +32,7 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { UserFile, UserFileSaveOptions } from '@/stores/userFileStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { omitClientLocalProperties } from '@/utils/clientLocalNodeProperties'
 
 async function confirmOverwrite(name: string): Promise<boolean | null> {
   return await useDialogService().confirm({
@@ -329,11 +330,6 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     )
     subgraphCache[name] = workflow
   }
-  function withoutInstanceHide<T extends { properties?: object }>(node: T): T {
-    if (!node.properties || !('hiddenInputs' in node.properties)) return node
-    const { hiddenInputs: _instanceOnly, ...properties } = node.properties
-    return { ...node, properties }
-  }
   async function publishSubgraph(providedName?: string) {
     const canvas = canvasStore.getCanvas()
     const subgraphNode = [...canvas.selectedItems][0]
@@ -354,7 +350,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       revision: 0,
       last_node_id: subgraphNode.id,
       last_link_id: 0,
-      nodes: nodes.map(withoutInstanceHide),
+      nodes: nodes.map(omitClientLocalProperties),
       links: [] as never[],
       version: 0.4,
       definitions: { subgraphs }

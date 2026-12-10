@@ -64,13 +64,6 @@ test.describe(
               .filter({ hasText: label })
           })
 
-        await expect(
-          rowIn(shownSection, /^\s*string_a\s*$/).getByTestId(
-            TestIds.subgraphEditor.widgetToggle
-          ),
-          'an input fed by an upstream cable cannot be hidden'
-        ).toBeDisabled()
-
         const valueItem = rowIn(shownSection, /^\s*value\s*$/)
         await expect(valueItem).toBeVisible()
 

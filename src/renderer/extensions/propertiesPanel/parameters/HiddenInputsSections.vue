@@ -22,7 +22,11 @@ const { t } = useI18n()
     data-testid="subgraph-hidden-inputs-section"
     :node="host"
     :host
-    :label="t('rightSidePanel.hiddenOnThisNode')"
+    :label="
+      showLocateButton
+        ? t('rightSidePanel.hiddenOnNode', { node: host.title })
+        : t('rightSidePanel.hiddenOnThisNode')
+    "
     :widgets
     :show-locate-button
     class="border-b"

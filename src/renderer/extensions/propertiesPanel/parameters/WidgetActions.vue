@@ -39,15 +39,11 @@ const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const nodeDefStore = useNodeDefStore()
 const { t } = useI18n()
 
-const isLinked = computed(() => {
-  if (!node.isSubgraphNode()) return false
-  return inputForWidget(node, widget)?.widgetId != null
+const hostInput = computed(() => {
+  if (host == null || node !== host) return undefined
+  const input = inputForWidget(host, widget)
+  return input?.widgetId != null ? input : undefined
 })
-const hostInput = computed(() =>
-  host != null && node === host && isLinked.value
-    ? inputForWidget(host, widget)
-    : undefined
-)
 const isHiddenHostInput = computed(() => {
   const input = hostInput.value
   return host != null && input != null && host.isInputHidden(input.name)
@@ -124,7 +120,12 @@ const menuItems = computed<MenuItem[]>(() => [
     command: handleRename
   },
   {
-    label: () => t('rightSidePanel.showInput'),
+    label: () =>
+      t(
+        isHiddenHostInput.value
+          ? 'rightSidePanel.showInput'
+          : 'rightSidePanel.exposeInput'
+      ),
     icon: 'icon-[lucide--eye]',
     visible: () => canShowInput.value,
     command: handleShowInput

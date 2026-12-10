@@ -221,9 +221,7 @@ describe('TabSubgraphInputs', () => {
     {
       reason: 'extension-suppressed',
       suppress: (id: WidgetId) => {
-        const visibility = useWidgetValueStore().getWidgetVisibility(id)
-        if (!visibility) throw new Error('Expected host visibility')
-        visibility.suppression.byExtension = true
+        useWidgetValueStore().updateOptions(id, { hidden: true })
       }
     }
   ])(
@@ -354,9 +352,6 @@ describe('TabSubgraphInputs', () => {
     if (!outerId) throw new Error('Expected a promoted outer host widget')
     expect(innerHost.isInputHidden('seed')).toBe(true)
     expect(outerHost.isInputHidden('seed')).toBe(false)
-    expect(
-      useWidgetValueStore().getWidgetVisibility(outerId)?.surfaces
-    ).toEqual({ canvas: 'shown', vueNode: 'shown', panel: 'shown' })
   })
 
   it('hides a two-level nested promotion via Hide input and restores it via Show input', async () => {

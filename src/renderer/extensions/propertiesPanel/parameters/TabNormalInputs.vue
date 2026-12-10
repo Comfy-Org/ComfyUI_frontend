@@ -5,7 +5,10 @@ import { useI18n } from 'vue-i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { deriveWidgetVisibility, isUserHidden } from '@/types/widgetVisibility'
+import {
+  deriveWidgetVisibility,
+  isWidgetVisibleOnSurface
+} from '@/types/widgetVisibility'
 
 import { computedSectionDataList } from './widgetSections'
 import type { NodeWidgetsListList } from './widgetSections'
@@ -38,10 +41,10 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
         .filter((w) => {
           const visibility = w.visibility ?? deriveWidgetVisibility(w)
           return (
-            !visibility.suppression.byExtension &&
-            !visibility.suppression.byConnection &&
-            !isUserHidden(visibility) &&
-            visibility.surfaces.panel === 'advanced'
+            visibility.surfaces.panel === 'advanced' &&
+            isWidgetVisibleOnSurface(visibility, 'panel', {
+              showAdvanced: true
+            })
           )
         })
         .map((widget) => ({ node, widget }))

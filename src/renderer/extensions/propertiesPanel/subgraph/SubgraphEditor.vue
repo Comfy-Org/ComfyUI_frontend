@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import DraggableList from '@/components/common/DraggableList.vue'
 import Button from '@comfyorg/design-system/button/Button'
@@ -33,9 +32,11 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   canHideHostInput,
   hideHostInput,
+  isHiddenOnNode,
   recordUndoStep,
   showHostInput
 } from './userHiddenInputs'
+import { usePromotionVersion } from '@/renderer/extensions/propertiesPanel/parameters/hiddenInputSections'
 import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import { useLitegraphService } from '@/services/litegraphService'
 import {
@@ -53,7 +54,6 @@ type PromotedRow = {
   node: LGraphNode
   input: INodeInputSlot & Partial<ISubgraphInput>
   widget: IBaseWidget
-  hidden: boolean
 }
 type PreviewRow = {
   kind: 'preview'
@@ -74,7 +74,10 @@ const activeNode = computed(() => {
   return undefined
 })
 
-const promotedRows = shallowRef<readonly PromotedRow[]>([])
+const promotionVersion = usePromotionVersion(() =>
+  activeNode.value ? [activeNode.value] : []
+)
+
 function buildPromotedRows(node: SubgraphNode): PromotedRow[] {
   return node.inputs.flatMap((input): PromotedRow[] => {
     const widget = promotedInputWidget(input)
@@ -88,33 +91,24 @@ function buildPromotedRows(node: SubgraphNode): PromotedRow[] {
         kind: 'promoted',
         node: sourceNode,
         input,
-        widget,
-        hidden: node.isInputHidden(input.name)
+        widget
       }
     ]
   })
 }
-function refreshPromotedRows() {
+const promotedRows = computed<readonly PromotedRow[]>(() => {
+  void promotionVersion.value
   const node = activeNode.value
-  promotedRows.value = node ? buildPromotedRows(node) : []
-}
-watch(activeNode, refreshPromotedRows, { immediate: true })
+  return node ? buildPromotedRows(node) : []
+})
 
-const promotionVersion = ref(0)
-useEventListener(
-  () => activeNode.value?.subgraph.events,
-  [
-    'widget-promoted',
-    'widget-demoted',
-    'input-added',
-    'removing-input',
-    'inputs-reordered'
-  ],
-  () => {
-    refreshPromotedRows()
-    promotionVersion.value++
-  }
-)
+function isRowUserHidden(row: PromotedRow): boolean {
+  return activeNode.value?.isInputHidden(row.input.name) ?? false
+}
+
+function isRowHiddenOnNode(row: PromotedRow): boolean {
+  return isHiddenOnNode(row.widget.visibility)
+}
 
 function promotedRowSource(row: PromotedRow): PromotedSource | undefined {
   const node = activeNode.value
@@ -129,7 +123,7 @@ const activeRows = computed<ActiveRow[]>(() => {
 
 const activePromotedRows = computed<PromotedRow[]>({
   get() {
-    return promotedRows.value.filter((row) => !row.hidden)
+    return promotedRows.value.filter((row) => !isRowUserHidden(row))
   },
   set(value: PromotedRow[]) {
     updateActivePromotedRows(value, activePromotedRows.value)
@@ -245,13 +239,15 @@ const filteredActive = computed<ActiveRow[]>(() => {
 
 const filteredActivePromoted = computed<PromotedRow[]>(() =>
   filteredActive.value.filter(
-    (row): row is PromotedRow => row.kind === 'promoted' && !row.hidden
+    (row): row is PromotedRow =>
+      row.kind === 'promoted' && !isRowUserHidden(row)
   )
 )
 
 const filteredHiddenPromoted = computed<PromotedRow[]>(() =>
   filteredActive.value.filter(
-    (row): row is PromotedRow => row.kind === 'promoted' && row.hidden
+    (row): row is PromotedRow =>
+      row.kind === 'promoted' && isRowHiddenOnNode(row)
   )
 )
 
@@ -266,12 +262,6 @@ const hasNoSearchResults = computed(
     !!searchQuery.value &&
     filteredActive.value.length === 0 &&
     filteredCandidates.value.length === 0
-)
-
-const hasShownRows = computed(
-  () =>
-    filteredActivePromoted.value.length > 0 ||
-    filteredActivePreviews.value.length > 0
 )
 
 function refreshActiveNodeRendering() {
@@ -310,18 +300,20 @@ function nodeWidgets(n: LGraphNode): WidgetItem[] {
   return getPromotableWidgets(n).map((w) => [n, w])
 }
 
-function canToggleHidden(row: PromotedRow): boolean {
+function canHideRow(row: PromotedRow): boolean {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return false
-  return row.hidden || canHideHostInput(subgraphNode, row.input)
+  return canHideHostInput(subgraphNode, row.input)
 }
 
-function togglePromotedRowHidden(row: PromotedRow) {
+function hideRow(row: PromotedRow) {
   const subgraphNode = activeNode.value
-  if (!subgraphNode) return
-  if (row.hidden) showHostInput(subgraphNode, row.input.name)
-  else hideHostInput(subgraphNode, row.input.name)
-  refreshPromotedRows()
+  if (subgraphNode) hideHostInput(subgraphNode, row.input.name)
+}
+
+function showRow(row: PromotedRow) {
+  const subgraphNode = activeNode.value
+  if (subgraphNode) showHostInput(subgraphNode, row.input.name)
 }
 
 function demoteRow(row: ActiveRow) {
@@ -359,7 +351,6 @@ function promoteCandidate([node, widget]: WidgetItem) {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return
   promoteWidget(node, widget, [subgraphNode])
-  refreshPromotedRows()
 }
 
 function showAllHiddenOnNode() {
@@ -369,7 +360,6 @@ function showAllHiddenOnNode() {
     for (const row of filteredHiddenPromoted.value)
       showHostInput(subgraphNode, row.input.name)
   })
-  refreshPromotedRows()
 }
 function exposeAll() {
   for (const item of filteredCandidates.value) {
@@ -413,14 +403,14 @@ onMounted(() => {
       </div>
 
       <SubgraphEditorSection
-        :show="filteredActive.length > 0"
+        v-if="filteredActive.length > 0"
         data-testid="subgraph-editor-shown-section"
         :label="$t('subgraphStore.shown')"
         :action-label="$t('subgraphStore.removeAll')"
         @action="removeAll"
       >
         <DraggableList
-          v-if="hasShownRows"
+          v-if="filteredActivePromoted.length > 0"
           v-slot="{ dragClass }"
           v-model="activePromotedRows"
         >
@@ -434,8 +424,9 @@ onMounted(() => {
             :is-physical="isRowLinked(row)"
             :is-draggable="!searchQuery"
             is-shown
-            :toggle-disabled="!canToggleHidden(row)"
-            @toggle-visibility="togglePromotedRowHidden(row)"
+            action="hide"
+            :toggle-disabled="!canHideRow(row)"
+            @toggle-visibility="hideRow(row)"
           />
         </DraggableList>
         <div class="mt-0.5 space-y-0.5 px-2 pb-2">
@@ -449,13 +440,14 @@ onMounted(() => {
             :is-physical="isRowLinked(row)"
             :is-draggable="false"
             is-shown
+            action="remove"
             @toggle-visibility="demoteRow(row)"
           />
         </div>
       </SubgraphEditorSection>
 
       <SubgraphEditorSection
-        :show="filteredHiddenPromoted.length > 0"
+        v-if="filteredHiddenPromoted.length > 0"
         data-testid="subgraph-editor-node-hidden-section"
         :label="$t('rightSidePanel.hiddenOnThisNode')"
         :action-label="$t('subgraphStore.showAll')"
@@ -469,14 +461,15 @@ onMounted(() => {
             class="bg-background"
             :node-title="row.node.title"
             :widget-name="rowDisplayName(row)"
-            @toggle-visibility="togglePromotedRowHidden(row)"
+            action="show"
+            @toggle-visibility="showRow(row)"
           />
         </div>
       </SubgraphEditorSection>
 
       <SubgraphEditorSection
-        :show="filteredCandidates.length > 0"
-        data-testid="subgraph-editor-hidden-section"
+        v-if="filteredCandidates.length > 0"
+        data-testid="subgraph-editor-not-exposed-section"
         :label="$t('subgraphStore.notExposed')"
         :action-label="$t('subgraphStore.exposeAll')"
         @action="exposeAll"
@@ -489,6 +482,7 @@ onMounted(() => {
             class="bg-background"
             :node-title="node.title"
             :widget-name="widget.name"
+            action="expose"
             @toggle-visibility="promoteCandidate([node, widget])"
           />
         </div>

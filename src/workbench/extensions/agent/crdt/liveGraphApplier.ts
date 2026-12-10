@@ -79,10 +79,8 @@ import type {
   Rect
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { placementOffset } from './batchPlacement'
-import {
-  CLIENT_LOCAL_NODE_PROPERTIES,
-  omitDocumentBookkeeping
-} from './omitDocumentBookkeeping'
+import { CLIENT_LOCAL_NODE_PROPERTIES } from '@/utils/clientLocalNodeProperties'
+import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
 

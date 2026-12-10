@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -13,7 +12,6 @@ import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import {
   deriveWidgetVisibility,
@@ -22,7 +20,10 @@ import {
 
 import { searchWidgets } from './widgetSearch'
 import type { NodeWidgetsList } from './widgetSections'
-import { useHiddenInputSections } from './hiddenInputSections'
+import {
+  useHiddenInputSections,
+  usePromotionVersion
+} from './hiddenInputSections'
 import HiddenInputsSections from './HiddenInputsSections.vue'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
@@ -34,7 +35,6 @@ const { node } = defineProps<{
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
 const propertiesPanelStore = usePropertiesPanelStore()
-const widgetValueStore = useWidgetValueStore()
 const { focusedSection } = storeToRefs(propertiesPanelStore)
 const searchQuery = ref('')
 
@@ -80,23 +80,9 @@ watch(
   { immediate: true }
 )
 
-const promotionVersion = ref(0)
-useEventListener(
-  () => node.subgraph.events,
-  [
-    'widget-promoted',
-    'widget-demoted',
-    'input-added',
-    'removing-input',
-    'inputs-reordered'
-  ],
-  () => promotionVersion.value++
-)
+const promotionVersion = usePromotionVersion(() => [node])
 
-function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
-  const visibility = widget.widgetId
-    ? widgetValueStore.getWidgetVisibility(widget.widgetId)
-    : undefined
+function isPromotedWidgetVisibleInPanel({ visibility }: IBaseWidget): boolean {
   return (
     !visibility ||
     isWidgetVisibleOnSurface(visibility, 'panel', { showAdvanced: true })

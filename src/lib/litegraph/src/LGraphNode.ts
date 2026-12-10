@@ -3896,18 +3896,17 @@ export class LGraphNode
 
   /**
    * Returns all widgets that should participate in layout calculations.
-   * Filters out hidden widgets only (not collapsed/advanced), including a
-   * user Hide on a subgraph input. A connection-suppressed widget stays in
-   * layout so its row keeps anchoring the connected input slot.
+   * Filters out hidden widgets only (not collapsed/advanced). A
+   * connection-suppressed widget stays in layout so its row keeps anchoring
+   * the connected input slot.
    */
   getLayoutWidgets(): IBaseWidget[] {
     return (
-      this.widgets?.filter((widget) => {
-        const { surfaces, suppression } =
-          widget.visibility ?? deriveWidgetVisibility(widget)
-        if (suppression.byUser && !suppression.byConnection) return false
-        return !suppression.byExtension && surfaces.canvas !== 'never'
-      }) ?? []
+      this.widgets?.filter((widget) =>
+        occupiesCanvasRow(widget.visibility ?? deriveWidgetVisibility(widget), {
+          showAdvanced: true
+        })
+      ) ?? []
     )
   }
 
@@ -3918,9 +3917,11 @@ export class LGraphNode
   hasAdvancedWidgets(): boolean {
     return (
       this.widgets?.some((w) => {
-        const { surfaces, suppression } =
-          w.visibility ?? deriveWidgetVisibility(w)
-        return !suppression.byUser && surfaces.canvas === 'advanced'
+        const visibility = w.visibility ?? deriveWidgetVisibility(w)
+        return (
+          visibility.surfaces.canvas === 'advanced' &&
+          isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: true })
+        )
       }) ?? false
     )
   }

@@ -142,11 +142,6 @@ export function isWidgetVisibleOnSurface(
   return isTierVisible(surfaces[surface], view)
 }
 
-/** Whether the user hid this widget on its node (subgraph Hide input). */
-export function isUserHidden(visibility: WidgetVisibilityComponent): boolean {
-  return visibility.suppression.byUser
-}
-
 /**
  * Whether the widget keeps its legacy-canvas layout row. A
  * connection-suppressed widget renders no control but still occupies its row,
