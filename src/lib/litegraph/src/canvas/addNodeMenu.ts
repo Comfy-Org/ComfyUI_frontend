@@ -18,7 +18,6 @@ type AddNodeEntry = IContextMenuValue<string> | null
 interface AddNodeMenuContext {
   types: NodeClass[]
   addNode(type: string): void
-  /** True when each added node connects to the link the menu opened on. */
   connectsNewNode: boolean
 }
 
