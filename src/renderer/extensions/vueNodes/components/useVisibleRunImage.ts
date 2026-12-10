@@ -45,8 +45,8 @@ function watchBlockedRechecks(recheck: () => void) {
       'aria-modal',
       'class',
       'data-ghost',
-      'data-mode',
       'data-state',
+      'data-translucent',
       'hidden',
       'inert',
       'open',
@@ -113,8 +113,7 @@ function reachesPreview(image: HTMLImageElement, hit: Element | null): boolean {
   return hit !== null && (hit === image || hit === image.parentElement)
 }
 
-const translucentNodeSelector =
-  '.lg-node:is([data-mode="muted"], [data-mode="bypass"])'
+const translucentNodeSelector = '.lg-node[data-translucent]'
 
 function previewHitAt(image: HTMLImageElement, x: number, y: number) {
   const document = image.ownerDocument

@@ -255,7 +255,7 @@ describe('ImagePreview', () => {
     assert.exists(preview)
     const opaqueCover = document.createElement('div')
     coveringNode.classList.add('lg-node')
-    coveringNode.setAttribute('data-mode', 'muted')
+    coveringNode.setAttribute('data-translucent', 'true')
     const hits = vi.fn(() => [coveringNode, opaqueCover, preview])
     Object.defineProperty(document, 'elementsFromPoint', {
       configurable: true,
