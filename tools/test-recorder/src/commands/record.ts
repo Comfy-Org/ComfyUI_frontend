@@ -715,7 +715,7 @@ export async function runRecord(
   }
 
   const workflows = listWorkflows(projectRoot)
-  const common = workflows.filter((wf) => wf === 'default')
+  const hoistedAboveTheOtherAssets = workflows.filter((wf) => wf === 'default')
   const rest = workflows.filter((wf) => wf !== 'default')
   const workflowOptions: {
     value: string
@@ -728,7 +728,11 @@ export async function runRecord(
       label: '(add from file…)',
       hint: 'import a workflow JSON'
     },
-    ...common.map((wf) => ({ value: wf, label: wf, hint: 'standard graph' })),
+    ...hoistedAboveTheOtherAssets.map((wf) => ({
+      value: wf,
+      label: wf,
+      hint: 'standard graph'
+    })),
     ...rest.map((wf) => ({ value: wf, label: wf }))
   ]
 

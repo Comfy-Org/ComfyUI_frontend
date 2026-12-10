@@ -39,6 +39,8 @@ const maybeLocalOptions: PlaywrightTestConfig = process.env.PLAYWRIGHT_LOCAL
       }
     }
 
+const UNTRANSFORMED_RECORDER_CODEGEN = '**/*.raw.spec.ts'
+
 export default defineConfig({
   testDir: './browser_tests',
   testIgnore: [
@@ -48,7 +50,7 @@ export default defineConfig({
     ...(process.env.VUE_WRAPPER_PILOT_CAPTURE
       ? []
       : ['**/vueWrapperPilot.spec.ts']),
-    '**/*.raw.spec.ts',
+    UNTRANSFORMED_RECORDER_CODEGEN,
     ...(process.env.COMFY_TEST_RECORDING
       ? []
       : ['**/_recording-session.spec.ts'])

@@ -9,7 +9,7 @@ import {
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import { importX } from 'eslint-plugin-import-x'
 import oxlint from 'eslint-plugin-oxlint'
-import eslintConfigPrettier from 'eslint-config-prettier'
+import disableRulesThatConflictWithOxfmt from 'eslint-config-prettier'
 import unusedImports from 'eslint-plugin-unused-imports'
 import pluginVue from 'eslint-plugin-vue'
 import type { ESLint } from 'eslint'
@@ -400,7 +400,7 @@ export default defineConfig([
           'template-classes/prefer-design-system-button': 'error'
         }
       },
-      eslintConfigPrettier,
+      disableRulesThatConflictWithOxfmt,
       importX.flatConfigs.recommended,
       importX.flatConfigs.typescript,
       {

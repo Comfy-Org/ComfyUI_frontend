@@ -126,7 +126,7 @@ describe('parseLcovContent', () => {
     expect(result?.percentage).toBe(50)
   })
 
-  it('returns null when too few project files are present', () => {
+  it('returns null when too few project files are present, as when unmapped E2E coverage leaves only fully covered third-party scripts', () => {
     expect(
       parseLcovContent(lcov([['js.stripe.com/dahlia/stripe.js', 500, 500]]))
     ).toBeNull()
