@@ -74,6 +74,8 @@ import type {
   PageViewMetadata,
   PageVisibilityMetadata,
   RunButtonProperties,
+  RunImageOutputMetadata,
+  RunImageOutputOutcome,
   LocalMcpTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
@@ -275,6 +277,34 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackApiCreditTopupSucceeded(): void {
     this.capture(TelemetryEvents.API_CREDIT_TOPUP_SUCCEEDED)
+  }
+
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    const bridge:
+      | (ComfyDesktop2TelemetryBridge & {
+          captureRunImageOutput?: (
+            name:
+              | typeof TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
+              | typeof TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
+            payload: {
+              started_at_unix_ms: number
+              duration_ms: number
+              outcome?: RunImageOutputOutcome
+            }
+          ) => void
+        })
+      | undefined = window.__comfyDesktop2?.Telemetry
+    const { started_at_unix_ms, duration_ms } = metadata
+    bridge?.captureRunImageOutput?.(
+      metadata.phase === 'started'
+        ? TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_STARTED
+        : TelemetryEvents.WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED,
+      {
+        started_at_unix_ms,
+        duration_ms,
+        ...(metadata.phase === 'resolved' && { outcome: metadata.outcome })
+      }
+    )
   }
 
   trackRunButton(properties: RunButtonProperties): void {

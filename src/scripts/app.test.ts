@@ -3404,6 +3404,39 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    it('starts the visible-image cohort before a Run guard refuses submission', async () => {
+      const graph = new LGraph()
+      const node = new LGraphNode('SaveImage')
+      node.comfyClass = 'SaveImage'
+      graph.add(node)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(heldForCustomBuild).mockReturnValueOnce(true)
+      const post = vi.spyOn(api, 'queuePrompt')
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await expect(
+        app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      ).resolves.toBe(false)
+      expect(post).not.toHaveBeenCalled()
+      expect(trackRunImageOutput).toHaveBeenCalledTimes(2)
+      expect(trackRunImageOutput).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ phase: 'started' })
+      )
+      expect(trackRunImageOutput).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          phase: 'resolved',
+          outcome: 'submission_failed'
+        })
+      )
+    })
+
     it('only runs independent outputs when the workflow also contains Chat', async () => {
       prepareEmptyPromptQueue()
       useNodeDefStore().updateNodeDefs(

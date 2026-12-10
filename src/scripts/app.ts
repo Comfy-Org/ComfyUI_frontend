@@ -4,6 +4,7 @@ import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
 import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
@@ -844,6 +845,10 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_interrupted', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'cancelled')
+    })
+
     api.addEventListener('executed', ({ detail }) => {
       const executionStore = useExecutionStore()
       const isActive = executionStore.rememberStampAndCheckOutputOwner(
@@ -858,6 +863,7 @@ export class ComfyApp implements IComfyApp {
       if (!executionId) return
 
       if (!isActive) return
+      runImageOutput.recordOutput(detail.prompt_id, detail.output.images)
       useNodeOutputStore().setNodeOutputsByExecutionId(
         executionId,
         detail.output,
@@ -883,6 +889,7 @@ export class ComfyApp implements IComfyApp {
     })
 
     api.addEventListener('execution_error', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'execution_failed')
       const precondition = resolveAccountPrecondition({
         exceptionType: detail.exception_type,
         exceptionMessage: detail.exception_message

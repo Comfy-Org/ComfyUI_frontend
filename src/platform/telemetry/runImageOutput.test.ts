@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { createRunImageOutputTracker } from './runImageOutput'
+
+const image: ResultItem = { filename: 'example.png', type: 'output' }
+
+function setup() {
+  const emit = vi.fn()
+  const tracker = createRunImageOutputTracker()
+  const attempt = tracker.start('cloud', emit)
+  return { emit, tracker, attempt }
+}
+
+beforeEach(() => vi.useFakeTimers())
+
+describe('Run to visible persisted image', () => {
+  it('records submission refusal against the same start cohort', () => {
+    const { emit, attempt } = setup()
+    vi.advanceTimersByTime(20)
+    attempt.rejectSubmission()
+    attempt.rejectSubmission()
+
+    expect(emit.mock.calls.map(([event]) => event)).toEqual([
+      {
+        phase: 'started',
+        started_at_unix_ms: performance.timeOrigin,
+        duration_ms: 1,
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'cloud'
+      },
+      {
+        phase: 'resolved',
+        started_at_unix_ms: performance.timeOrigin,
+        duration_ms: 20,
+        surface: 'vue_graph',
+        output_kind: 'persisted_image',
+        execution_mode: 'cloud',
+        outcome: 'submission_failed'
+      }
+    ])
+  })
+
+  it('requires acceptance and a rendered image from the matching attempt, even when visibility precedes acceptance', () => {
+    const { emit, tracker, attempt } = setup()
+    attempt.beginSubmission()
+    tracker.recordOutput('foreign', [image])
+    tracker.observeVisibleImage(image)
+    vi.advanceTimersByTime(25)
+    const own = { ...image }
+    tracker.recordOutput('own', [own])
+    tracker.observeVisibleImage(own)
+    expect(emit).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(5)
+    attempt.accept('own')
+    tracker.observeVisibleImage(own)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible', duration_ms: 25 })
+    )
+  })
+
+  it('ignores temporary previews, stale images and persistence metadata alone', () => {
+    const { tracker, emit, attempt } = setup()
+    const preview: ResultItem = { ...image, type: 'temp' }
+    const stale = { ...image }
+    tracker.recordOutput('own', [stale])
+    attempt.beginSubmission()
+    attempt.accept('own')
+    tracker.recordOutput('own', [preview, image])
+    tracker.observeVisibleImage(preview)
+    tracker.observeVisibleImage(stale)
+    expect(emit).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(120_000)
+    tracker.observeVisibleImage(image)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+    )
+  })
+
+  it.for(['execution_failed', 'cancelled'] as const)(
+    'settles %s once and ignores later output',
+    (outcome) => {
+      const { tracker, emit, attempt } = setup()
+      attempt.beginSubmission()
+      attempt.accept('own')
+      tracker.recordOutput('own', [image])
+      tracker.observeFailure('own', outcome)
+      tracker.observeVisibleImage(image)
+      vi.advanceTimersByTime(120_000)
+      expect(emit).toHaveBeenCalledTimes(2)
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ outcome })
+      )
+    }
+  )
+})

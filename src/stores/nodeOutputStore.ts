@@ -9,6 +9,7 @@ import type {
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   ExecutedWsMessage,
@@ -199,7 +200,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           node.comfyClass === 'LoadImageOutput' ? item.filename : filepath,
         type: rootFolder
       }
-      return {
+      const projected = {
         ...result,
         url: result.url ?? resultItemUrl(result) + rand,
         previewUrl: resultItemPreviewUrl(result, {
@@ -207,6 +208,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           rand
         })
       }
+      runImageOutput.projectImage(outputs.images, item, projected)
+      return projected
     })
   }
 

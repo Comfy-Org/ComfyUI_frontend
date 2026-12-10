@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -14,6 +14,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { downloadFile } from '@/base/common/downloadUtil'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import ImagePreview from '@/renderer/extensions/vueNodes/components/ImagePreview.vue'
@@ -136,6 +137,64 @@ describe('ImagePreview', () => {
     await user.click(thumbnails[0])
     await nextTick()
   }
+
+  it('counts an acknowledged output only after decode and viewport intersection', async () => {
+    const emit = vi.fn()
+    const attempt = runImageOutput.start('cloud', emit)
+    const source: ResultItem = { filename: 'render.png', type: 'output' }
+    const parsed = outputItem('render.png')
+    const projected = { ...parsed }
+    attempt.beginSubmission()
+    attempt.accept('tracked-run')
+    runImageOutput.recordOutput('tracked-run', [source])
+    runImageOutput.projectImage([source], parsed, projected)
+
+    const observers: IntersectionObserverCallback[] = []
+    const NativeObserver = IntersectionObserver
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class extends NativeObserver {
+        constructor(
+          callback: IntersectionObserverCallback,
+          options?: IntersectionObserverInit
+        ) {
+          super(callback, options)
+          observers.push(callback)
+        }
+      }
+    )
+    onTestFinished(() => {
+      runImageOutput.observeFailure('tracked-run', 'cancelled')
+      vi.unstubAllGlobals()
+    })
+    renderImagePreview({ items: [projected] })
+    const image = await screen.findByTestId<HTMLImageElement>('main-image')
+    vi.spyOn(image, 'naturalWidth', 'get').mockReturnValue(32)
+    vi.spyOn(image, 'naturalHeight', 'get').mockReturnValue(32)
+    vi.spyOn(image, 'complete', 'get').mockReturnValue(true)
+    vi.spyOn(image, 'currentSrc', 'get').mockReturnValue(image.src)
+    vi.spyOn(image, 'decode').mockResolvedValue()
+
+    await fireEvent.load(image)
+    expect(emit).toHaveBeenCalledTimes(1)
+    const observer = new NativeObserver(() => {})
+    const notify = (isIntersecting: boolean) => {
+      const entry = Object.assign(new IntersectionObserverEntry(), {
+        target: image,
+        isIntersecting,
+        intersectionRect: new DOMRect(0, 0, 32, 32)
+      })
+      for (const callback of observers) callback([entry], observer)
+    }
+    notify(false)
+    expect(emit).toHaveBeenCalledTimes(1)
+    notify(true)
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'visible' })
+    )
+  })
 
   it('shows a downscaled copy while keeping the full-resolution source', async () => {
     const { getDisplayImage } = useImagePreviewStore()
