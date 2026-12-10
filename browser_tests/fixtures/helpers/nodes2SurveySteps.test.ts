@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
 import {
+  bodyClickPoint,
   differingPixels,
   probeEachTarget,
   probeTargets,
@@ -240,5 +241,53 @@ describe('probeTargets', () => {
       { target: 'metadata_preview', control: 'button "Copy"', x: 0.5, y: 0.5 },
       ...[0.1, 0.3, 0.5, 0.7, 0.9].map((x) => ({ target: 'slider', x, y: 0.5 }))
     ])
+  })
+})
+
+describe('bodyClickPoint', () => {
+  const field = widget({
+    name: 'field',
+    rect: { x: 0, y: 30, width: 200, height: 100 }
+  })
+  const seed = widget({
+    name: 'seed',
+    rect: { x: 0, y: 140, width: 200, height: 20 }
+  })
+  const widgets = [field, seed]
+
+  it('clicks bare body where it is', () => {
+    expect(bodyClickPoint(widgets, { x: 50, y: 20 }, {})).toEqual({
+      x: 50,
+      y: 20
+    })
+  })
+
+  it('skips a point on a widget that is not drawn on the canvas', () => {
+    expect(bodyClickPoint(widgets, { x: 50, y: 150 }, { field: null })).toBe(
+      null
+    )
+  })
+
+  it('presses a canvas-drawn widget where the point is on classic', () => {
+    expect(bodyClickPoint(widgets, { x: 50, y: 60 }, { field: null })).toEqual({
+      x: 50,
+      y: 60
+    })
+  })
+
+  it('aims into the hit area Nodes 2.0 gives a canvas-drawn widget', () => {
+    const hitArea = { x: 10, y: 40, width: 180, height: 80 }
+    expect(
+      bodyClickPoint(widgets, { x: 50, y: 60 }, { field: hitArea })
+    ).toEqual({ x: 50, y: 60 })
+    expect(
+      bodyClickPoint(widgets, { x: 2, y: 125 }, { field: hitArea })
+    ).toEqual({ x: 10, y: 119 })
+  })
+
+  it('ignores the row of a hidden widget', () => {
+    expect(
+      bodyClickPoint([{ ...seed, visible: false }], { x: 50, y: 150 }, {})
+    ).toEqual({ x: 50, y: 150 })
   })
 })

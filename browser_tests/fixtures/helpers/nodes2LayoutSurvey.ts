@@ -14,6 +14,7 @@ import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
 import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
+  bodyClickPoint,
   differingPixels,
   probeEachTarget,
   responseClip,
@@ -927,15 +928,39 @@ const changedKeys = (before: NodeState, after: NodeState) =>
     .filter((key) => before[key] !== after[key])
     .sort()
 
-const onWidgetRow = (widgets: WidgetMeasure[], x: number, y: number) =>
-  widgets.some(
-    ({ visible, rect }) =>
-      visible &&
-      rect !== null &&
-      x >= rect.x &&
-      x <= rect.x + rect.width &&
-      y >= rect.y &&
-      y <= rect.y + rect.height
+const canvasDrawnWidgets = async (comfyPage: ComfyPage, id: NodeId) =>
+  comfyPage.page.evaluate(
+    ({ id, hitAreaTestId, vue }) => {
+      const node = window.app!.graph.getNodeById(id)
+      const nodeElement = document.querySelector(
+        `[data-node-id="${CSS.escape(String(id))}"]`
+      )
+      const drawn: Record<string, ClientBox | null> = {}
+      for (const widget of node?.widgets ?? []) {
+        const custom =
+          typeof widget.draw === 'function' ||
+          typeof widget.mouse === 'function'
+        if (!custom || Reflect.get(widget, 'element') instanceof HTMLElement)
+          continue
+        const hitArea = vue
+          ? nodeElement?.querySelector(
+              `[data-widget-name="${CSS.escape(widget.name)}"] [data-testid="${hitAreaTestId}"]`
+            )
+          : null
+        if (!hitArea) {
+          drawn[widget.name] = null
+          continue
+        }
+        const { x, y, width, height } = hitArea.getBoundingClientRect()
+        drawn[widget.name] = { x, y, width, height }
+      }
+      return drawn
+    },
+    {
+      id,
+      hitAreaTestId: TestIds.widgets.legacyHitArea,
+      vue: await surveyUsesVueNodes(comfyPage)
+    }
   )
 
 const selectNode = (comfyPage: ComfyPage, id: NodeId) =>
@@ -973,12 +998,20 @@ export async function probeNode(
     y >= viewport.height
   )
     return unavailableProbe(probe, 'Probe point is outside the viewport')
-  if (probe.target === NODE_BODY && onWidgetRow(placed.widgets, x, y))
+  const point =
+    probe.target === NODE_BODY
+      ? bodyClickPoint(
+          placed.widgets,
+          { x, y },
+          await canvasDrawnWidgets(comfyPage, id)
+        )
+      : { x, y }
+  if (!point)
     return unavailableProbe(
       probe,
       'Body point is occupied by a widget; click intentionally skipped'
     )
-  await comfyPage.page.mouse.move(x, y)
+  await comfyPage.page.mouse.move(point.x, point.y)
   await comfyPage.nextFrame()
   const [stateBefore, popupsBefore, imageBefore] = [
     await nodeState(comfyPage, id),

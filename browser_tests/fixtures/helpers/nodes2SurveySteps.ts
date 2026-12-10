@@ -4,7 +4,8 @@ import type {
   ElapsedMs,
   NodeMeasure,
   ProbeOutcome,
-  ProbeTarget
+  ProbeTarget,
+  WidgetMeasure
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   MIN_DRAWN_PIXELS,
@@ -57,6 +58,43 @@ export function probeTargets(
 interface Viewport {
   width: number
   height: number
+}
+
+interface Point {
+  x: number
+  y: number
+}
+
+const contains = (rect: ClientBox, { x, y }: Point) =>
+  x >= rect.x &&
+  x <= rect.x + rect.width &&
+  y >= rect.y &&
+  y <= rect.y + rect.height
+
+const clampInto = (rect: ClientBox, { x, y }: Point): Point => ({
+  x: Math.min(Math.max(x, rect.x), rect.x + rect.width - 1),
+  y: Math.min(Math.max(y, rect.y), rect.y + rect.height - 1)
+})
+
+/**
+ * Where a body probe at `point` clicks, or null to skip it. Bare body is
+ * clicked as is. A canvas-drawn widget is pressed on both renderers, aimed
+ * into its hit area where Nodes 2.0 gives it one; `canvasDrawn` maps each
+ * such widget to that hit area, or null on classic. Any other widget's row is
+ * skipped.
+ */
+export function bodyClickPoint(
+  widgets: readonly WidgetMeasure[],
+  point: Point,
+  canvasDrawn: Readonly<Record<string, ClientBox | null>>
+): Point | null {
+  const row = widgets.find(
+    ({ visible, rect }) => visible && rect !== null && contains(rect, point)
+  )
+  if (!row) return point
+  if (!(row.name in canvasDrawn)) return null
+  const hitArea = canvasDrawn[row.name]
+  return hitArea ? clampInto(hitArea, point) : point
 }
 
 const PIXEL_TOLERANCE = 24
