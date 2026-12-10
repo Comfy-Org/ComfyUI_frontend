@@ -12,6 +12,7 @@ import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useWidgetStore } from '@/stores/widgetStore'
 
 import {
   getCoreEquivalent,
@@ -45,14 +46,14 @@ function inputInterface(spec: unknown): unknown {
   if (!Array.isArray(spec)) return spec
   const [type, options] = spec
   const isCombo = Array.isArray(type) || type === 'COMBO'
+  const settings = isPlainObject(options) ? options : {}
   return [
     isCombo ? 'COMBO' : type,
+    useWidgetStore().widgets.has(
+      String(settings.widgetType ?? (isCombo ? 'COMBO' : type))
+    ),
     interfaceOf(
-      omit(isPlainObject(options) ? options : {}, [
-        'default',
-        'widgetType',
-        ...(isCombo ? ['options'] : [])
-      ])
+      omit(settings, ['default', 'widgetType', ...(isCombo ? ['options'] : [])])
     )
   ]
 }

@@ -26,6 +26,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useWidgetStore } from '@/stores/widgetStore'
 import { addToComboValues } from '@/utils/litegraphUtil'
 import { fetchNodeReplacements } from './nodeReplacementService'
 import { useNodeReplacementStore } from './nodeReplacementStore'
@@ -697,6 +698,12 @@ describe('pack swaps', () => {
       expected: null
     },
     {
+      differing: 'whether the input gets a widget',
+      source: { value: ['*', { default: '0', widgetType: 'STRING' }] },
+      target: { value: ['*', { default: '0' }] },
+      expected: null
+    },
+    {
       differing: 'whether a combo uploads',
       source: { file: [['a.mp4'], { video_upload: true }] },
       target: { file: [['a.mp4'], {}] },
@@ -709,9 +716,10 @@ describe('pack swaps', () => {
       expected: null
     }
   ])(
-    'compares the installed and compatible inputs apart from combo files, defaults and widget types: $differing',
+    'compares the installed and compatible inputs apart from combo files, defaults and which widget an input asks for: $differing',
     ({ source, target, expected }) => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      useWidgetStore().registerCustomWidgets({ MTB_COLOR: () => ({}) })
       const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
       const node = installLoaderSwapFixture(
         { required: source },
