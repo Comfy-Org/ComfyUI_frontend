@@ -336,7 +336,7 @@ describe('AgentSkillList', () => {
     expect(emitted().createWithAgent).toHaveLength(1)
   })
 
-  it('shows What the agent comes with expanded with all built-in chips and displays the full description on hover and focus', async () => {
+  it('exposes built-in chips as an accessible roving-tabindex tablist with full descriptions', async () => {
     const longDescription =
       'Analyze a reference image or video and extract reusable generation prompts covering subject, lighting, lens, composition, color palette, camera movement, and stylistic cues for ComfyUI workflows.'
     const builtins: BuiltinSkill[] = [
@@ -368,43 +368,132 @@ describe('AgentSkillList', () => {
             'Skills built into the agent. It picks one up when your request fits, and you can type /name in the composer to use one directly.'
       )
     ).toBeVisible()
-    const group = within(region).getByRole('group', {
+
+    const tablist = within(region).getByRole('tablist', {
       name: 'What the agent comes with'
     })
-    const chips = within(group).getAllByRole('button')
-    expect(chips.map((chip) => chip.textContent.trim())).toEqual(
+    const tabs = within(tablist).getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent.trim())).toEqual(
       builtins.map((skill) => `/${skill.name}`)
     )
+    expect(tabs.map((tab) => tab.getAttribute('tabindex'))).toEqual([
+      '0',
+      '-1',
+      '-1',
+      '-1',
+      '-1'
+    ])
+    for (const tab of tabs) {
+      expect(tab).toHaveAttribute('aria-selected', 'false')
+    }
+
+    const panel = within(region).getByRole('tabpanel')
+    expect(panel).toHaveAttribute('aria-live', 'polite')
+    for (const tab of tabs) {
+      expect(tab).toHaveAttribute('aria-controls', panel.id)
+    }
     expect(
-      within(region).getByText('Hover or focus a skill to see what it does.')
+      within(panel).getByText('Hover or focus a skill to see what it does.')
     ).toBeVisible()
 
-    await userEvent.hover(chips[3])
-    const detailParagraph = within(region).getByText(
+    await userEvent.hover(tabs[3])
+    const hoveredParagraph = within(panel).getByText(
       (_content, element) =>
         element?.tagName === 'P' &&
         element.textContent === `/reverse-prompt${longDescription}`
     )
-    expect(detailParagraph).toBeVisible()
-    expect(detailParagraph).not.toHaveClass('line-clamp-2')
+    expect(hoveredParagraph).toBeVisible()
+    expect(hoveredParagraph).not.toHaveClass('line-clamp-2')
     expect(screen.queryByTitle(longDescription)).toBeNull()
-    expect(within(detailParagraph).getByText('/reverse-prompt').tagName).toBe(
+    expect(within(hoveredParagraph).getByText('/reverse-prompt').tagName).toBe(
       'STRONG'
     )
     expect(within(region).queryByRole('tooltip')).toBeNull()
     expect(screen.queryByRole('tooltip', { name: longDescription })).toBeNull()
 
-    chips[1].focus()
-    const focusedParagraph = await within(region).findByText(
-      (_content, element) =>
-        element?.tagName === 'P' &&
-        element.textContent === `/batch-generation${BUILTIN_BATCH.description}`
-    )
+    tabs[0].focus()
     expect(
-      within(focusedParagraph).getByText('/batch-generation').tagName
-    ).toBe('STRONG')
+      await within(panel).findByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent === `/product-ad${BUILTIN_AD.description}`
+      )
+    ).toBeVisible()
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(tabs[0]).toHaveAttribute('tabindex', '0')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[0].id)
 
-    await userEvent.click(chips[0])
+    await userEvent.hover(tabs[2])
+    expect(
+      within(panel).getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            '/character-designDesign an original character'
+      )
+    ).toBeVisible()
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[0].id)
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(tabs[1]).toHaveFocus()
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'false')
+    expect(tabs.map((tab) => tab.getAttribute('tabindex'))).toEqual([
+      '-1',
+      '0',
+      '-1',
+      '-1',
+      '-1'
+    ])
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[1].id)
+    expect(
+      within(panel).getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            `/batch-generation${BUILTIN_BATCH.description}`
+      )
+    ).toBeVisible()
+
+    await userEvent.keyboard('{End}')
+    expect(tabs[4]).toHaveFocus()
+    expect(tabs[4]).toHaveAttribute('aria-selected', 'true')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[4].id)
+    expect(
+      within(panel).getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent === '/sound-designAdd voice, music and SFX'
+      )
+    ).toBeVisible()
+
+    await userEvent.keyboard('{ArrowDown}')
+    expect(tabs[0]).toHaveFocus()
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(tabs[4]).toHaveFocus()
+    expect(tabs[4]).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{ArrowUp}')
+    expect(tabs[3]).toHaveFocus()
+    expect(tabs[3]).toHaveAttribute('aria-selected', 'true')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[3].id)
+
+    await userEvent.keyboard('{Home}')
+    expect(tabs[0]).toHaveFocus()
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[0].id)
+
+    await userEvent.tab()
+    for (const tab of tabs) {
+      expect(tab).not.toHaveFocus()
+    }
+
+    await userEvent.click(tabs[2])
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'true')
+    expect(panel).toHaveAttribute('aria-labelledby', tabs[2].id)
     expect(emitted().createWithAgent).toBeUndefined()
     expect(emitted().edit).toBeUndefined()
   })
@@ -435,7 +524,7 @@ describe('AgentSkillList', () => {
     expect(
       screen.queryByRole('region', { name: 'What the agent comes with' })
     ).toBeNull()
-    expect(screen.queryByRole('button', { name: '/product-ad' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: '/product-ad' })).toBeNull()
   })
 
   it('keeps Create with the agent disabled while the first listing is still loading', () => {
