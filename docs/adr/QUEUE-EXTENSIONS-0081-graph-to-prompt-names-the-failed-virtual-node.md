@@ -51,6 +51,12 @@ The node error ring, the errors overlay and the errors panel then work on
 both renderers, as they do for backend validation errors. Callers that pass no
 options keep the old behaviour.
 
+The failure is reported once. When the errors overlay shows it, queue
+submission resolves `false` instead of rejecting, as it does for backend
+validation errors, so the Run command does not add a toast. When the overlay
+does not open (the errors tab is off, or the user has switched workflows), the
+rejection reaches the Run command's toast as before.
+
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
 keeps the marking. Every wrapper in the acceptance pack set forwards them.
 A wrapper that calls the original without arguments loses only the marking:
@@ -66,6 +72,8 @@ the queue fails with the same error and toast as before.
   error, not only this one.
 - A build that resolves without a prompt now stops the queue, which returns
   `false`. Before, the submission rejected with a `TypeError`.
+- `executionErrorStore.surfaceNodeErrors` returns whether it opened the
+  overlay.
 - A wrapper that swallows the error but still returns a prompt is trusted:
   the prompt is queued and nothing is marked.
 

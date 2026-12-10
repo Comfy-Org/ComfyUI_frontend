@@ -3440,6 +3440,8 @@ describe('ComfyApp', () => {
       function queueThrough(graph: LGraph) {
         prepareEmptyPromptQueue(app, graph)
         vi.mocked(app.graphToPrompt).mockRestore()
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          false
         return vi.spyOn(api, 'queuePrompt')
       }
 
@@ -3478,7 +3480,7 @@ describe('ComfyApp', () => {
         })
       }
 
-      it("marks a pack's node with the thrown message, opens the errors overlay and rejects with the same error", async () => {
+      it("marks a pack's node with the thrown message and reports it in the errors overlay instead of rejecting", async () => {
         const graph = new LGraph()
         const thrown = new Error(
           "Preset text 'portrait' not found. Please fix this and queue again."
@@ -3488,7 +3490,7 @@ describe('ComfyApp', () => {
         useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
           true
 
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
 
         expect(post).not.toHaveBeenCalled()
         expect(useExecutionErrorStore().lastNodeErrors).toEqual({
@@ -3575,7 +3577,7 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
       })
 
-      it('leaves the errors overlay closed when the errors tab is off', async () => {
+      it('rejects with the thrown error, for the Run command to show, when the errors tab is off', async () => {
         const graph = new LGraph()
         const thrown = new Error('missing preset')
         const node = addPresetText(graph, thrown)
