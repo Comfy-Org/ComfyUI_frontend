@@ -77,6 +77,33 @@ describe('Workspace run entry', () => {
     }
   )
 
+  it.for([
+    { activeWorkspaceId: 'linked', attribution: 'workspace_web' },
+    { activeWorkspaceId: 'fallback', attribution: undefined }
+  ])(
+    'checks the linked workspace after reloading on standard ($activeWorkspaceId)',
+    ({ activeWorkspaceId, attribution }) => {
+      const historyState: unknown = window.history.state
+      onTestFinished(() => window.history.replaceState(historyState, ''))
+
+      createWorkspaceRunEntry().capture(
+        new URL(`${launch.href}&workspace=linked&deployment=standard`),
+        window.history
+      )
+      const reloaded = createWorkspaceRunEntry()
+      reloaded.capture(launch, window.history)
+      reloaded.bind({
+        ...editor,
+        activeWorkspaceId,
+        activeDeploymentId: null
+      })
+
+      expect(reloaded.forRun(editor.workflowId, editor.graphGeneration)).toBe(
+        attribution
+      )
+    }
+  )
+
   it('requires the linked template or deployment to be the active entry', () => {
     const template = createWorkspaceRunEntry()
     template.capture(new URL(`${launch.href}&template=image`))

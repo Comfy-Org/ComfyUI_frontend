@@ -3,6 +3,7 @@ import { shallowRef } from 'vue'
 
 const consumedKey = 'workspaceRunEntryConsumed'
 const deploymentKey = 'workspaceRunEntryDeployment'
+const workspaceKey = 'workspaceRunEntryWorkspace'
 const workspaceLaunchTags = [
   ['utm_source', 'comfy_platform'],
   ['utm_medium', 'product'],
@@ -14,12 +15,19 @@ interface EditorStartup {
   graphGeneration: number
   deploymentConfirmed: boolean
   loadedTemplateId?: string
+  activeWorkspaceId?: string | null
   activeDeploymentId?: string | null
+}
+
+interface WorkspaceLaunch {
+  template: string | null
+  workspace: string | null
+  deployment: string | null
 }
 
 type Entry =
   | { kind: 'initial' | 'closed' | 'abandoned' }
-  | { kind: 'pending'; template: string | null; deployment: string | null }
+  | ({ kind: 'pending' } & WorkspaceLaunch)
   | { kind: 'bound'; workflowId: string; graphGeneration: number }
 
 type EntryHistory = Pick<History, 'state' | 'replaceState'>
@@ -49,9 +57,7 @@ function isCloudLanding(url: URL): boolean {
   )
 }
 
-function readWorkspaceLaunch(
-  url: URL
-): Extract<Entry, { kind: 'pending' }> | undefined {
+function readWorkspaceLaunch(url: URL): WorkspaceLaunch | undefined {
   if (!isCloudLanding(url)) return
   const params = url.searchParams
   const matched = workspaceLaunchTags.every(([key, value]) => {
@@ -60,15 +66,31 @@ function readWorkspaceLaunch(
   })
   if (!matched) return
   if (
-    params.getAll('template').length > 1 ||
-    params.getAll('deployment').length > 1
+    ['template', 'workspace', 'deployment'].some(
+      (key) => params.getAll(key).length > 1
+    )
   )
     return
   return {
-    kind: 'pending',
     template: params.get('template'),
+    workspace: params.get('workspace'),
     deployment: params.get('deployment')
   }
+}
+
+function recordedTarget(state: Record<string, unknown>, key: string) {
+  const value = state[key]
+  return typeof value === 'string' ? value : null
+}
+
+function matchesLaunchTarget(launch: WorkspaceLaunch, startup: EditorStartup) {
+  const { workspace, deployment, template } = launch
+  const deploymentId = deployment === 'standard' ? null : deployment
+  return (
+    (workspace === null || startup.activeWorkspaceId === workspace) &&
+    (deployment === null || startup.activeDeploymentId === deploymentId) &&
+    (template === null || startup.loadedTemplateId === template)
+  )
 }
 
 export function createWorkspaceRunEntry() {
@@ -85,37 +107,34 @@ export function createWorkspaceRunEntry() {
       if (state[consumedKey] === true) return
       const launch = readWorkspaceLaunch(url)
       if (!launch) return
-      const previousDeployment = state[deploymentKey]
-      if (launch.deployment === null && typeof previousDeployment === 'string')
-        launch.deployment = previousDeployment
-      if (
-        history &&
-        launch.deployment !== null &&
-        launch.deployment !== previousDeployment
-      )
-        writeHistoryState(history, { [deploymentKey]: launch.deployment })
-      entry.value = launch
+      const workspace = launch.workspace ?? recordedTarget(state, workspaceKey)
+      const deployment =
+        launch.deployment ?? recordedTarget(state, deploymentKey)
+      if (history && (launch.workspace !== null || launch.deployment !== null))
+        writeHistoryState(history, {
+          [workspaceKey]: workspace,
+          [deploymentKey]: deployment
+        })
+      entry.value = {
+        kind: 'pending',
+        template: launch.template,
+        workspace,
+        deployment
+      }
     },
-    bind({
-      workflowId,
-      graphGeneration,
-      deploymentConfirmed,
-      loadedTemplateId,
-      activeDeploymentId
-    }: EditorStartup): boolean {
+    bind(startup: EditorStartup): boolean {
       if (entry.value.kind === 'abandoned') {
         entry.value = { kind: 'closed' }
         return true
       }
-      if (entry.value.kind !== 'pending') return false
-      const { template, deployment } = entry.value
+      const launch = entry.value
+      if (launch.kind !== 'pending') return false
       entry.value = { kind: 'closed' }
-      const expectedDeployment = deployment === 'standard' ? null : deployment
+      const { deploymentConfirmed, workflowId, graphGeneration } = startup
       if (
         deploymentConfirmed &&
         workflowId &&
-        (template === null || loadedTemplateId === template) &&
-        (deployment === null || activeDeploymentId === expectedDeployment)
+        matchesLaunchTarget(launch, startup)
       ) {
         entry.value = { kind: 'bound', workflowId, graphGeneration }
       }

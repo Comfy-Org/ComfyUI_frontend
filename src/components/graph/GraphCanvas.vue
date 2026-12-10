@@ -204,6 +204,7 @@ import {
 } from '@/platform/telemetry/workspaceRunEntry'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -652,8 +653,16 @@ function ownsWorkspaceRunEntry() {
   return isCloud && !disposed && comfyApp.canvas?.canvas === canvasRef.value
 }
 
+function captureStartupWorkflow() {
+  return {
+    workflowId: workflowStore.activeWorkflow?.instanceId,
+    graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
+    workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined
+  }
+}
+
 function finishWorkspaceRunEntry(
-  startup: { workflowId?: string; graphGeneration: number },
+  startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
   loadedTemplateId?: string
 ) {
@@ -666,6 +675,7 @@ function finishWorkspaceRunEntry(
   const { bootDeployment } = useDeploymentPickStore()
   const settledWorkspaceEntry = workspaceRunEntry.bind({
     workflowId: sameWorkflow ? workflowId : undefined,
+    activeWorkspaceId: startup.workspaceId,
     deploymentConfirmed,
     graphGeneration,
     loadedTemplateId,
@@ -676,7 +686,7 @@ function finishWorkspaceRunEntry(
 }
 
 async function loadStartupLinks(
-  startup: { workflowId?: string; graphGeneration: number },
+  startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
   loadedTemplateId?: string
 ) {
@@ -701,7 +711,7 @@ onMounted(async () => {
   let startupOutcome: StartupOutcome | undefined
   let urlTemplateId: string | undefined
   let deploymentConfirmed: boolean
-  let startupWorkflow: { workflowId?: string; graphGeneration: number }
+  let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
   let bootstrapOutcome: 'completed' | 'failed' = 'failed'
   let startupError: { error: unknown } | undefined
   try {
@@ -778,10 +788,7 @@ onMounted(async () => {
         await useWorkflowService().loadDefaultWorkflow()
       await useFirstRunEntry().handleStartupOutcome(startupOutcome)
     })
-    startupWorkflow = {
-      workflowId: workflowStore.activeWorkflow?.instanceId,
-      graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph)
-    }
+    startupWorkflow = captureStartupWorkflow()
     bootstrapOutcome = 'completed'
   } catch (error) {
     startupError = { error }
