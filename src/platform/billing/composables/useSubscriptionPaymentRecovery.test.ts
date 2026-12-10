@@ -154,6 +154,24 @@ describe('useSubscriptionPaymentRecovery', () => {
     expect(toastKinds()).toEqual([])
   })
 
+  it('keeps a non-HTTPS payment page from opening', async () => {
+    serveRecovery(true)
+    const tab = trackedTab()
+    vi.mocked(reserveBillingTab).mockReturnValue(tab)
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...PENDING_SIGNUP_OPERATION,
+      action_url: 'http://invoice.stripe.example/i/signup'
+    })
+
+    const recovery = useSubscriptionPaymentRecovery()
+    await nextTick()
+    await recovery.finishPayment()
+
+    expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+    expect(tab.opened).toEqual([])
+    expect(tab.closed).toBe(true)
+  })
+
   it('re-reads plans, status and capabilities when the customer returns from paying', async () => {
     const context = serveRecovery(true)
     vi.mocked(reserveBillingTab).mockReturnValue(trackedTab())
@@ -413,6 +431,66 @@ describe('useSubscriptionPaymentRecovery', () => {
     }
   })
 
+  it('lets the user recheck when a cancellation read hangs past the elapsed deadline', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-cancel-hung-read'
+    })
+    serveRecovery(true)
+    vi.mocked(billingApi.getBillingOpStatus)
+      .mockResolvedValueOnce({ ...PENDING_SIGNUP_OPERATION, cancelable: true })
+      .mockReturnValue(new Promise(() => {}))
+    vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+
+    vi.useFakeTimers()
+    try {
+      const cancel = recovery.cancelPayment()
+      await vi.advanceTimersByTimeAsync(30_000)
+      await cancel
+
+      expect(recovery.isCanceling.value).toBe(false)
+      expect(recovery.canRecheckCancellation.value).toBe(true)
+      expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('allows another cancel after the poll limit if the exact payment is still cancelable', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-cancel-still-cancelable'
+    })
+    serveRecovery(true)
+    vi.mocked(billingApi.getBillingOpStatus).mockResolvedValue({
+      ...PENDING_SIGNUP_OPERATION,
+      cancelable: true
+    })
+    vi.mocked(billingApi.cancelBillingOp).mockResolvedValue(undefined)
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const recovery = scope.run(() => useSubscriptionPaymentRecovery())!
+    await nextTick()
+
+    vi.useFakeTimers()
+    try {
+      const cancel = recovery.cancelPayment()
+      await vi.advanceTimersByTimeAsync(30_000)
+      await cancel
+
+      expect(recovery.canCancel.value).toBe(true)
+      expect(recovery.canRecheckCancellation.value).toBe(false)
+      expect(recovery.recoveryPaymentPage.value.kind).toBe('unavailable')
+      expect(billingApi.cancelBillingOp).toHaveBeenCalledExactlyOnceWith(
+        SIGNUP_OP
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('rechecks a refused cancel once and releases the shared lock', async () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'ws-cancel-refused'
@@ -438,6 +516,8 @@ describe('useSubscriptionPaymentRecovery', () => {
 
       expect(recovery.isCanceling.value).toBe(false)
       expect(recovery.canCancel.value).toBe(false)
+      expect(toastKinds()).toEqual(['warning'])
+      expect(reportError).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(45000)
       expect(billingApi.getBillingOpStatus).toHaveBeenCalledTimes(2)
     } finally {

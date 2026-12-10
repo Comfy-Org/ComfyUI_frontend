@@ -842,16 +842,17 @@ function reduceAttempt(page: CheckoutPage, event: AttemptEvent): CheckoutPage {
  * next Pay resubmits it.
  */
 export function isParked(operation: BillingOperationState): boolean {
+  if (operation.phase !== 'pending') return false
+  const failedChallenge = operation.challenge?.status === 'failed'
   return (
-    operation.phase === 'pending' &&
-    operation.actionUrl === undefined &&
-    (operation.cancelable !== true ||
-      operation.challenge?.status === 'failed') &&
+    (operation.actionUrl === undefined ||
+      (failedChallenge && operation.presentation === 'embedded')) &&
+    (operation.cancelable !== true || failedChallenge) &&
     (operation.serverPhase === 'awaiting_payment_method' ||
       operation.authenticationState === 'failed_retryable') &&
     (operation.kind !== 'subscription' ||
       operation.declineReason === undefined ||
-      operation.challenge?.status === 'failed')
+      failedChallenge)
   )
 }
 
@@ -1109,7 +1110,9 @@ function watchedWaiting(
     return waitingOn(page.operation) === 'verifying'
       ? unconfirmed(operation, page)
       : page
-  return isInFlight(operation) ? { ...page, operation } : RESOLVING
+  if (!isInFlight(operation)) return RESOLVING
+  const cancel = page.operation.id === operation.id ? page.cancel : undefined
+  return { ...page, operation, cancel }
 }
 
 /**
@@ -1226,8 +1229,10 @@ function followedOwn(
   outcome: OperationOutcome | undefined
 ): CheckoutPage {
   if (operation.phase !== 'pending') return page
+  const cancel =
+    attempt.operation?.id === operation.id ? attempt.cancel : undefined
   return outcome === undefined || isInFlight(operation)
-    ? { ...page, attempt: { ...attempt, operation } }
+    ? { ...page, attempt: { ...attempt, operation, cancel } }
     : { ...page, attempt: IDLE, outcome }
 }
 

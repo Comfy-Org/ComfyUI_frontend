@@ -1,7 +1,7 @@
 import { datadogRum } from '@datadog/browser-rum'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowReactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type {
@@ -48,10 +48,10 @@ vi.mock(import('@/config/stripeKey'), () => ({
   useBillingWebStripeKey: () => ref('pk_test_example')
 }))
 
-const workspace = vi.hoisted(() => ({
+const workspace = shallowReactive({
   session: undefined as AccountCredential | undefined,
   bound: undefined as string | undefined
-}))
+})
 
 vi.mock(import('@/session/billingWebSession'), async () => {
   const { computed } = await import('vue')
@@ -300,6 +300,81 @@ describe('CheckoutView', () => {
     expect(
       screen.getByRole('button', { name: 'Confirm upgrade' })
     ).toBeEnabled()
+  })
+
+  it('reads a new operation when the checkout link changes in place', async () => {
+    const fake = await renderCheckout()
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: serverPhasePendingOperation('awaiting_payment_method', 'op_next')
+    })
+
+    recordBillingEntry(parseBillingEntry(`${CHECKOUT_PATH}&operation=op_next`))
+    await waitFor(() =>
+      expect(fake.recover).toHaveBeenLastCalledWith({
+        includeSettled: true,
+        preferWorkspacePending: true,
+        operation: { id: 'op_next', kind: 'subscription' }
+      })
+    )
+
+    reportConfirm('ctoken_1')
+    expect(fake.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('lets the subscription checkout proceed when recovery finds a pending top-up', async () => {
+    const fake = await renderCheckout(CHECKOUT_PATH, {
+      recover: {
+        status: 'ok',
+        value: { ...pendingOperation('op_top_up'), kind: 'topup' }
+      }
+    })
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+
+    reportConfirm('ctoken_1')
+
+    await waitFor(() => expect(fake.subscribe).toHaveBeenCalledOnce())
+  })
+
+  it('clears cancellation feedback after switching the billed workspace', async () => {
+    workspace.bound = 'ws-previous'
+    const message = "We couldn't cancel this payment. Please try again."
+    await renderCheckout(
+      CHECKOUT_PATH,
+      { cancelOperation: { status: 'error', code: 'REQUEST_FAILED' } },
+      {
+        ...serverPhasePendingOperation('awaiting_payment_method'),
+        cancelable: true,
+        declineReason: 'card_declined'
+      }
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancel payment' })
+    )
+    expect(await screen.findByText(message)).toBeInTheDocument()
+
+    workspace.bound = 'ws-new'
+    await nextTick()
+
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+  })
+
+  it('clears the replacement action after switching the billed workspace', async () => {
+    workspace.bound = 'ws-previous'
+    const fake = await renderCheckout()
+    await screen.findByRole('button', { name: 'Pay and subscribe' })
+    fake.publishOperation({
+      ...failedOperation('card_declined'),
+      recoveryAction: 'replace_payment_method'
+    })
+    const action = { name: 'Try another payment method' }
+    expect(await screen.findByRole('button', action)).toBeInTheDocument()
+
+    workspace.bound = 'ws-new'
+    await nextTick()
+
+    expect(screen.queryByRole('button', action)).not.toBeInTheDocument()
   })
 
   it('offers support when the declined signup is still pending and cannot be canceled', async () => {
@@ -1410,30 +1485,30 @@ describe('CheckoutView', () => {
     )
   })
 
-  it('keeps Confirm closed on the stale quote when its refresh fails', async () => {
-    const fake = await renderCheckout(CHECKOUT_PATH, {
-      preview: { status: 'ok', value: upgradeQuote() }
-    })
-    fake.subscribe.mockResolvedValueOnce({
-      status: 'error',
-      code: 'QUOTE_STALE'
-    })
-    fake.previewSubscribe.mockResolvedValueOnce({
-      status: 'error',
-      code: 'REQUEST_FAILED'
-    })
+  it.for(['QUOTE_STALE', 'REACTIVATION_CONFIRMATION_REQUIRED'] as const)(
+    'keeps Confirm closed when refreshing a rejected quote fails ($0)',
+    async (code) => {
+      const fake = await renderCheckout(CHECKOUT_PATH, {
+        preview: { status: 'ok', value: upgradeQuote() }
+      })
+      fake.subscribe.mockResolvedValueOnce({ status: 'error', code })
+      fake.previewSubscribe.mockResolvedValueOnce({
+        status: 'error',
+        code: 'REQUEST_FAILED'
+      })
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Confirm upgrade' })
-    )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Confirm upgrade' })
+      )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Your quote expired and couldn't be refreshed. Choose your plan again."
-    )
-    expect(
-      screen.getByRole('button', { name: 'Confirm upgrade' })
-    ).toBeDisabled()
-  })
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "Your quote expired and couldn't be refreshed. Choose your plan again."
+      )
+      expect(
+        screen.getByRole('button', { name: 'Confirm upgrade' })
+      ).toBeDisabled()
+    }
+  )
 
   it('tells the customer when the subscribe itself was refused and keeps the form', async () => {
     await renderCheckout(CHECKOUT_PATH, {

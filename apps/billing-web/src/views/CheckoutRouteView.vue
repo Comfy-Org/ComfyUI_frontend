@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { CheckoutUiState } from '@/config/checkoutUi'
@@ -10,7 +10,10 @@ import EntryErrorView from '@/views/EntryErrorView.vue'
 import FullPageCheckoutView from '@/views/FullPageCheckoutView.vue'
 
 const { t } = useI18n()
-const { error: unreadableLink } = useBillingEntry()
+const { entry, error: unreadableLink } = useBillingEntry()
+const fullPageKey = computed(() =>
+  entry.value ? JSON.stringify(entry.value) : unreadableLink.value
+)
 const state = shallowRef<CheckoutUiState>({ phase: 'resolving' })
 
 void awaitCheckoutUiVariant().then((variant) => {
@@ -21,6 +24,7 @@ void awaitCheckoutUiVariant().then((variant) => {
 <template>
   <FullPageCheckoutView
     v-if="state.phase === 'settled' && state.variant === 'full_page'"
+    :key="fullPageKey"
   />
   <EntryErrorView v-else-if="state.phase === 'settled' && unreadableLink" />
   <CheckoutView v-else-if="state.phase === 'settled'" />

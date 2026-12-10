@@ -151,8 +151,8 @@ async function quotePlan(
     ...(stopId === undefined ? {} : { teamCreditStopId: stopId }),
     ...(promotionCode ? { promotionCode } : {})
   })
-  if (result.status === 'ok') quoteIsCurrent.value = true
   if (call === latestQuoteCall) {
+    if (result.status === 'ok') quoteIsCurrent.value = true
     if (promotionCode === undefined) journey.quoted(result)
     else journey.promoQuoted(result, promotionCode)
     if (failure.value && !preview.value)
@@ -172,7 +172,8 @@ const awaitingRecoveredOperation = ref<string>()
 function recoveryHasNotReachedCheckout(
   operation: BillingOperationState | undefined
 ) {
-  if (operation?.phase !== 'pending') return false
+  if (operation?.phase !== 'pending' || operation.kind !== 'subscription')
+    return false
   const observed = checkout.operation.value
   return observed?.id !== operation.id || observed.phase !== 'pending'
 }
@@ -194,7 +195,12 @@ function applySignupRecovery(
     resolveUncertainCancellation(uncertainId)
 }
 
+let recoveryGeneration = 0
+
 async function recoverSignup() {
+  const generation = ++recoveryGeneration
+  const workspace = billedWorkspace()
+  const namedId = entry.value?.operationId
   const uncertainId = uncertainCancellationId.value
   const recoveryId = awaitingRecoveredOperation.value ?? uncertainId
   const named =
@@ -209,6 +215,12 @@ async function recoverSignup() {
         : { ...named, includeSettled: true, preferWorkspacePending: true }
     )
     .catch(() => ({ status: 'error' as const }))
+  if (
+    generation !== recoveryGeneration ||
+    workspace !== billedWorkspace() ||
+    namedId !== entry.value?.operationId
+  )
+    return
   if (result.status === 'ok') applySignupRecovery(result.value, uncertainId)
   namedRecovery.value =
     named.operation !== undefined && result.status === 'error'
@@ -220,6 +232,11 @@ onMounted(() => {
   void recoverSignup()
   void quotePlan(planSlug.value, teamCreditStopId.value)
 })
+
+watch(
+  () => entry.value?.operationId,
+  () => void recoverSignup()
+)
 
 // The route record is shared, so arriving with a different plan (or, for a
 // team plan, a different credit stop) reuses the view. A payment in flight
@@ -415,14 +432,19 @@ const cancelingPayment = computed(
 )
 const cancelPaymentError = ref<string>()
 const uncertainCancellationId = ref<string>()
+const replacementOperationId = ref<string>()
 const CANCEL_READS = 10
 
 watch(billedWorkspace, () => {
   cancelingOperationId.value = undefined
+  cancelPaymentError.value = undefined
   uncertainCancellationId.value = undefined
+  replacementOperationId.value = undefined
   awaitingRecoveredOperation.value = undefined
+  if (entry.value?.operationId !== undefined) void recoverSignup()
 })
 onScopeDispose(() => {
+  recoveryGeneration++
   cancelingOperationId.value = undefined
 })
 
@@ -460,7 +482,6 @@ const operationToastKey = computed(() =>
 )
 const dismissedOperationToast = ref<string>()
 
-const replacementOperationId = ref<string>()
 const reconciliationOperationId = computed(() => {
   const operation = checkout.operation.value
   if (
@@ -502,7 +523,6 @@ function failedPayment(
   submitFailure.value = declineDetail(operation.declineReason)
   if (reconciliationOperationId.value !== null) return
   if (
-    isNewSubscription.value &&
     operation.retryable &&
     operation.recoveryAction === 'replace_payment_method'
   )
@@ -520,7 +540,7 @@ function observeCancellation(operation: BillingOperationState) {
     return false
   cancelingOperationId.value = undefined
   cancelPaymentError.value = undefined
-  if (operation.phase === 'timed_out' && isNewSubscription.value) {
+  if (operation.phase === 'timed_out') {
     uncertainCancellationId.value = operation.id
     cancelPaymentError.value = t('checkout.preview.cancelPaymentFailed')
     return true
@@ -550,7 +570,7 @@ watch(checkout.operation, (operation) => {
     case 'pending':
       if (!operation.declineReason) break
       submitFailure.value = declineDetail(operation.declineReason)
-      if (!isNewSubscription.value) checkout.reset()
+      if (preview.value && !isNewSubscription.value) checkout.reset()
   }
 })
 
@@ -781,6 +801,7 @@ function methodTypeOf(choice: PaymentChoice): string | undefined {
 const canPay = computed(
   () =>
     !loading.value &&
+    quoteIsCurrent.value &&
     !paying.value &&
     reconciliationOperationId.value === null &&
     !(isNewSubscription.value && actionUrl.value !== null)
@@ -818,17 +839,16 @@ async function pay(choice: PaymentChoice) {
     journey.submitSettled(press)
   }
   if (result.status === 'ok') return
-  if (result.code === 'REACTIVATION_CONFIRMATION_REQUIRED') {
-    await quotePlan(planSlug.value, teamCreditStopId.value)
-    return
-  }
-  if (result.code === 'QUOTE_STALE') {
+  if (
+    result.code === 'REACTIVATION_CONFIRMATION_REQUIRED' ||
+    result.code === 'QUOTE_STALE'
+  ) {
     quoteIsCurrent.value = false
     const requoted = await quotePlan(planSlug.value, teamCreditStopId.value)
-    submitFailure.value = coded(
-      'failure',
-      requoted?.status === 'ok' ? 'QUOTE_STALE' : 'QUOTE_REFRESH_FAILED'
-    )
+    if (requoted?.status !== 'ok')
+      submitFailure.value = coded('failure', 'QUOTE_REFRESH_FAILED')
+    else if (result.code === 'QUOTE_STALE')
+      submitFailure.value = coded('failure', 'QUOTE_STALE')
     return
   }
   submitFailure.value = refusal(result)

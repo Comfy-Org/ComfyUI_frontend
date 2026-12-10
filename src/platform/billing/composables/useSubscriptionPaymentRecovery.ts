@@ -2,7 +2,10 @@ import type {
   PlanNotStartedBanner,
   RecoveryPaymentPage
 } from '@comfyorg/account-core/billing'
-import { OPERATION_POLL_TIMING } from '@comfyorg/account-core/billing'
+import {
+  OPERATION_POLL_TIMING,
+  validateActionUrl
+} from '@comfyorg/account-core/billing'
 import {
   computed,
   onScopeDispose,
@@ -25,6 +28,7 @@ import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 const CANCEL_READS = 10
+const CANCEL_RECONCILE_TIMEOUT_MS = 30_000
 
 type RecoverySource = 'plans' | 'status'
 type BillingOperation = Awaited<
@@ -94,7 +98,7 @@ export function useSubscriptionPaymentRecovery(
     operation: BillingOperation
   ): RecoveryPaymentPage {
     if (operation.status !== 'pending') return { kind: 'unavailable' }
-    if (operation.action_url) return { kind: 'hostedPage' }
+    if (validateActionUrl(operation.action_url)) return { kind: 'hostedPage' }
     if (!operation.payment_intent_client_secret || !operation.plan) {
       return { kind: 'unavailable' }
     }
@@ -292,12 +296,16 @@ export function useSubscriptionPaymentRecovery(
     workspaceId: WorkspaceId,
     exact: BillingOperation | undefined,
     request: CancellationRequest,
-    live: () => boolean
+    live: () => boolean,
+    retryIfCancelable: boolean
   ) {
     if (!live() || !exact) return
     const key = cancelKey(workspaceId, id)
     if (exact.status === 'pending' && request !== 'refused') {
-      if (request === 'unanswered' && mayRetryCancellation(exact)) {
+      if (
+        (request === 'unanswered' || retryIfCancelable) &&
+        mayRetryCancellation(exact)
+      ) {
         latestCancellationRead.set(workspaceId, exact)
         cancelingOperations.set(key, { phase: 'retry' })
       }
@@ -313,10 +321,12 @@ export function useSubscriptionPaymentRecovery(
     id: string,
     workspaceId: WorkspaceId,
     request: CancellationRequest,
-    limit: number
+    limit: number,
+    retryIfCancelable = limit > 1
   ) {
     const read = beginReconciliation(cancelKey(workspaceId, id), request)
-    try {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const settle = async () => {
       const exact = await pollCancellation(
         id,
         workspaceId,
@@ -324,13 +334,29 @@ export function useSubscriptionPaymentRecovery(
         read.live,
         limit
       )
-      await applyCancellationRead(id, workspaceId, exact, request, read.live)
+      await applyCancellationRead(
+        id,
+        workspaceId,
+        exact,
+        request,
+        read.live,
+        retryIfCancelable
+      )
+    }
+    try {
+      await Promise.race([
+        settle(),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, CANCEL_RECONCILE_TIMEOUT_MS)
+        })
+      ])
     } finally {
+      clearTimeout(timer)
       read.pause()
     }
   }
 
-  async function recheckCancellation() {
+  async function recheckCancellation(retryIfCancelable = true) {
     const id = subscriptionPaymentRecovery.value?.billing_op_id
     const entry = cancellation.value
     if (id === undefined || !entry) return
@@ -339,7 +365,8 @@ export function useSubscriptionPaymentRecovery(
         id,
         workspace.activeWorkspaceId,
         entry.phase === 'retry' ? 'unanswered' : entry.request,
-        1
+        1,
+        retryIfCancelable
       )
   }
 
@@ -369,17 +396,28 @@ export function useSubscriptionPaymentRecovery(
       await billingApi.cancelBillingOp(id)
       return 'accepted'
     } catch (error) {
+      if (
+        error instanceof WorkspaceApiError &&
+        error.status === 409 &&
+        (error.code === 'NOT_CANCELABLE' || error.code === 'PAYMENT_IN_FLIGHT')
+      ) {
+        if (!signal.aborted)
+          toast.warning(
+            t(
+              error.code === 'PAYMENT_IN_FLIGHT'
+                ? 'billingOperation.cancelPaymentInFlight'
+                : 'billingOperation.cancelPaymentNotCancelable'
+            )
+          )
+        return 'refused'
+      }
       reportError(error, {
         surface: 'billing',
         errorType: 'error_canceling_signup_payment'
       })
       if (!signal.aborted)
         toast.error(t('billingOperation.cancelPaymentFailed'))
-      return error instanceof WorkspaceApiError &&
-        error.status === 409 &&
-        (error.code === 'NOT_CANCELABLE' || error.code === 'PAYMENT_IN_FLIGHT')
-        ? 'refused'
-        : 'unanswered'
+      return 'unanswered'
     }
   }
 
@@ -409,7 +447,7 @@ export function useSubscriptionPaymentRecovery(
 
   function pendingPaymentUrl(operation: BillingOperation, id: string) {
     return operation.id === id && operation.status === 'pending'
-      ? operation.action_url
+      ? validateActionUrl(operation.action_url)
       : undefined
   }
 
@@ -478,7 +516,7 @@ export function useSubscriptionPaymentRecovery(
         return
       }
       if (cancellation.value) {
-        await recheckCancellation()
+        await recheckCancellation(false)
         return
       }
       const generation = paymentReadGeneration
@@ -515,7 +553,7 @@ export function useSubscriptionPaymentRecovery(
     canCancel,
     isCanceling,
     canRecheckCancellation,
-    recheckCancellation,
+    recheckCancellation: () => recheckCancellation(),
     cancelPayment,
     finishPayment,
     refreshOnVerificationReturn
