@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { escape } from 'es-toolkit'
-import { Renderer, marked } from 'marked'
+import { Renderer } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, onBeforeUpdate, onUpdated, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,15 +12,17 @@ import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useCanvasActionShortcutKeys } from '@/platform/keybindings/canvasActionShortcuts'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import {
-  renderMarkdownToHtml,
-  resolveMarkdownUrl
-} from '@/utils/markdownRendererUtil'
+import { resolveMarkdownUrl } from '@/utils/markdownRendererUtil'
 
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
+  lexAgentMarkdown,
+  renderAgentMarkdownToHtml
+} from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import {
   classifyAssetUrl,
   replyAssetResultItem,
+  replyAssetViewLocation,
   rewriteAgentAssetHtml,
   splitReplyParagraph,
   tokenReplyAssets
@@ -115,7 +117,7 @@ const segments = computed<Segment[]>(() => {
     const label = escape(t('agent.scrollableTable'))
     const html = renderShortcutKeycaps(
       rewriteAgentAssetHtml(
-        renderMarkdownToHtml(
+        renderAgentMarkdownToHtml(
           prose,
           apiBaseUrl,
           function (this: Renderer, table) {
@@ -132,13 +134,13 @@ const segments = computed<Segment[]>(() => {
     flushProse()
     pushAssets(
       out,
-      assets.map((asset) => ({
-        ...asset,
-        url: resolveMarkdownUrl(asset.url, normalizedBase)
-      }))
+      assets.map(({ subfolder, type, ...asset }) => {
+        const url = resolveMarkdownUrl(asset.url, normalizedBase)
+        return { ...asset, url, ...replyAssetViewLocation(url) }
+      })
     )
   }
-  for (const token of marked.lexer(text)) {
+  for (const token of lexAgentMarkdown(text)) {
     if (isFencedCode(token)) {
       flushProse()
       out.push({

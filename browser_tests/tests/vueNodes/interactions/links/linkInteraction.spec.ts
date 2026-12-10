@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
@@ -1268,6 +1269,284 @@ test(
         x: -80,
         y: 300
       })
+    })
+  }
+)
+
+test.describe(
+  'Vue Node canvas-started link drag',
+  { tag: '@vue-nodes' },
+  () => {
+    test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test.beforeEach(async ({ comfyPage }) => {
+      await comfyPage.workflow.loadWorkflow('vueNodes/simple-triple')
+      await fitToViewInstant(comfyPage)
+    })
+
+    const dragSources = [
+      {
+        source: 'link segment',
+        grabPoint: (linkId: LinkId) => {
+          const link = window.app!.graph.getLink(linkId)!
+          return [link._pos[0], link._pos[1]] satisfies [number, number]
+        }
+      },
+      {
+        source: 'reroute',
+        grabPoint: (linkId: LinkId) => {
+          const graph = window.app!.graph
+          const link = graph.getLink(linkId)!
+          const reroute = graph.createReroute(
+            [link._pos[0], link._pos[1]],
+            link
+          )!
+          return [reroute.pos[0], reroute.pos[1]] satisfies [number, number]
+        }
+      }
+    ]
+
+    for (const { source, grabPoint } of dragSources) {
+      test(`shift-dragging a ${source} snaps to a free compatible input`, async ({
+        comfyPage,
+        comfyMouse
+      }) => {
+        const clipNode =
+          await comfyPage.nodeOps.getNodeRefByType('CLIPTextEncode')
+        const samplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
+        const positiveInput = await samplerNode.getInputByName('positive')
+        const negativeInput = await samplerNode.getInputByName('negative')
+        await connectSlots(
+          comfyPage.page,
+          { nodeId: clipNode.id, index: 0 },
+          { nodeId: samplerNode.id, index: positiveInput.index },
+          () => comfyPage.nextFrame()
+        )
+        const positiveLink = await getInputLinkDetails(
+          comfyPage.page,
+          samplerNode.id,
+          positiveInput.index
+        )
+        expect(positiveLink, 'CLIP should feed positive').not.toBeNull()
+
+        const grabCanvasPoint = await comfyPage.page.evaluate(
+          grabPoint,
+          positiveLink!.id
+        )
+        await comfyPage.nextFrame()
+        const grab =
+          await comfyPage.canvasOps.canvasPosToClientPos(grabCanvasPoint)
+        const negativeCenter = await getSlotCenter(
+          comfyPage.page,
+          samplerNode.id,
+          negativeInput.index,
+          true
+        )
+        const samplerCenter = await getCenter(
+          vueNodeOf(comfyPage, samplerNode.id)
+        )
+
+        await comfyMouse.move(grab)
+        await comfyPage.page.keyboard.down('Shift')
+        try {
+          await comfyMouse.drag(samplerCenter)
+
+          await expect
+            .poll(
+              () =>
+                comfyPage.page.evaluate(({ x, y }) => {
+                  const pos = window.app!.canvas._highlight_pos
+                  if (!pos) return Infinity
+                  const [hx, hy] = window.app!.canvasPosToClientPos(pos)
+                  return Math.hypot(hx - x, hy - y)
+                }, negativeCenter),
+              { message: 'the dragged link should snap to the negative input' }
+            )
+            .toBeLessThan(3)
+
+          await comfyMouse.drop()
+        } finally {
+          await comfyPage.page.keyboard.up('Shift').catch(() => {})
+        }
+
+        await expect
+          .poll(() =>
+            getInputLinkDetails(
+              comfyPage.page,
+              samplerNode.id,
+              negativeInput.index
+            )
+          )
+          .toMatchObject({ originId: clipNode.id, originSlot: 0 })
+        await expect
+          .poll(() =>
+            getInputLinkDetails(
+              comfyPage.page,
+              samplerNode.id,
+              positiveInput.index
+            )
+          )
+          .toMatchObject({ id: positiveLink!.id })
+      })
+    }
+
+    test('shift-dragging a link over an input label snaps to that input', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      const clipNode =
+        await comfyPage.nodeOps.getNodeRefByType('CLIPTextEncode')
+      const samplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
+      const positiveInput = await samplerNode.getInputByName('positive')
+      const negativeInput = await samplerNode.getInputByName('negative')
+      await connectSlots(
+        comfyPage.page,
+        { nodeId: clipNode.id, index: 0 },
+        { nodeId: samplerNode.id, index: positiveInput.index },
+        () => comfyPage.nextFrame()
+      )
+      const positiveLink = await getInputLinkDetails(
+        comfyPage.page,
+        samplerNode.id,
+        positiveInput.index
+      )
+      expect(positiveLink, 'CLIP should feed positive').not.toBeNull()
+
+      const grab = await comfyPage.canvasOps.canvasPosToClientPos(
+        await comfyPage.page.evaluate((linkId) => {
+          const link = window.app!.graph.getLink(linkId)!
+          return [link._pos[0], link._pos[1]] satisfies [number, number]
+        }, positiveLink!.id)
+      )
+      const [positiveSocket, positiveLabel] = await comfyPage.page.evaluate(
+        ([nodeId, index]) => {
+          const node = window.app!.graph.getNodeById(nodeId)!
+          const [x, y] = node.getInputPos(index)
+          return [
+            window.app!.canvasPosToClientPos([x, y]),
+            window.app!.canvasPosToClientPos([x + 30, y])
+          ]
+        },
+        [samplerNode.id, positiveInput.index] as const
+      )
+
+      await comfyMouse.move(grab)
+      await comfyPage.page.keyboard.down('Shift')
+      try {
+        await comfyMouse.drag({ x: positiveLabel[0], y: positiveLabel[1] })
+
+        await expect
+          .poll(
+            () =>
+              comfyPage.page.evaluate(([x, y]) => {
+                const pos = window.app!.canvas._highlight_pos
+                if (!pos) return Infinity
+                const [hx, hy] = window.app!.canvasPosToClientPos(pos)
+                return Math.hypot(hx - x, hy - y)
+              }, positiveSocket),
+            {
+              message:
+                'the preview should snap to the hovered positive input, as the drop does'
+            }
+          )
+          .toBeLessThan(3)
+
+        await comfyMouse.drop()
+      } finally {
+        await comfyPage.page.keyboard.up('Shift').catch(() => {})
+      }
+
+      await expect
+        .poll(() =>
+          getInputLinkDetails(
+            comfyPage.page,
+            samplerNode.id,
+            positiveInput.index
+          )
+        )
+        .toMatchObject({ originId: clipNode.id, originSlot: 0 })
+      await expect
+        .poll(() =>
+          getInputLinkDetails(
+            comfyPage.page,
+            samplerNode.id,
+            negativeInput.index
+          )
+        )
+        .toBeNull()
+    })
+
+    test('auto-pan drops the snap once the target node pans away from the pointer', async ({
+      comfyPage,
+      comfyMouse
+    }) => {
+      const clipNode =
+        await comfyPage.nodeOps.getNodeRefByType('CLIPTextEncode')
+      const samplerNode = await comfyPage.nodeOps.getNodeRefByType('KSampler')
+      const positiveInput = await samplerNode.getInputByName('positive')
+      await connectSlots(
+        comfyPage.page,
+        { nodeId: clipNode.id, index: 0 },
+        { nodeId: samplerNode.id, index: positiveInput.index },
+        () => comfyPage.nextFrame()
+      )
+      const positiveLink = await getInputLinkDetails(
+        comfyPage.page,
+        samplerNode.id,
+        positiveInput.index
+      )
+      expect(positiveLink, 'CLIP should feed positive').not.toBeNull()
+      const grab = await comfyPage.page.evaluate((linkId) => {
+        const link = window.app!.graph.getLink(linkId)!
+        return window.app!.canvasPosToClientPos([link._pos[0], link._pos[1]])
+      }, positiveLink!.id)
+      const { insidePoint, edgePoint } = await comfyPage.page.evaluate(() => {
+        const rect = window.app!.canvas.canvas.getBoundingClientRect()
+        const y = (rect.top + rect.bottom) / 2
+        return {
+          insidePoint: { x: rect.right - 100, y },
+          edgePoint: { x: rect.right - 15, y }
+        }
+      })
+      const highlightPos = () =>
+        comfyPage.page.evaluate(() => window.app!.canvas._highlight_pos ?? null)
+
+      await comfyMouse.move({ x: grab[0], y: grab[1] })
+      await comfyPage.page.keyboard.down('Shift')
+      try {
+        await comfyMouse.drag({ x: grab[0] + 40, y: grab[1] + 20 })
+        await comfyPage.page.evaluate(
+          ({ nodeId, y }) => {
+            const canvas = window.app!.canvas
+            const node = window.app!.graph.getNodeById(nodeId)!
+            const rect = canvas.canvas.getBoundingClientRect()
+            const { scale } = canvas.ds
+            canvas.ds.offset[0] =
+              (rect.width + 200) / scale - (node.pos[0] + node.size[0])
+            canvas.ds.offset[1] =
+              (y - rect.top) / scale - (node.pos[1] + node.size[1] / 2)
+            canvas.setDirty(true, true)
+          },
+          { nodeId: samplerNode.id, y: edgePoint.y }
+        )
+        await comfyMouse.move(insidePoint)
+        await expect
+          .poll(highlightPos, {
+            message: 'the link should snap to KSampler under the pointer'
+          })
+          .not.toBeNull()
+
+        await comfyMouse.move(edgePoint)
+        await expect
+          .poll(highlightPos, {
+            message: 'auto-pan should clear the snap once KSampler moves away',
+            timeout: 15000
+          })
+          .toBeNull()
+      } finally {
+        await comfyMouse.drop().catch(() => {})
+        await comfyPage.page.keyboard.up('Shift').catch(() => {})
+      }
     })
   }
 )

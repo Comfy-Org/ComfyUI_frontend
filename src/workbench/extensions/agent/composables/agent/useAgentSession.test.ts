@@ -7,15 +7,15 @@ import type {
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick } from 'vue'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
 import { listSkillPacks } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -17263,6 +17263,45 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 })
 
 describe('useAgentSession onTurnDispatched', () => {
+  it('passes the canvas draft carried on the request', async () => {
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () => new Promise<AgentTurnAccepted>(() => {})
+    )
+    const onTurnDispatched = vi.fn()
+    const content = { id: 'wf-42', nodes: [{ id: 1 }, { id: 2 }] }
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
+        adopted: vi.fn(),
+        draft: () => ({ content })
+      }
+    })
+    session.start()
+
+    void session.sendMessage(
+      'Build workflow',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-draft'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      draft: { content }
+    })
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-draft',
+      'wf-42',
+      { content }
+    )
+    session.stop()
+  })
+
   it('fires before postMessage settles with the exact workflowId sent on the request', async () => {
     let resolvePost!: (ack: AgentTurnAccepted) => void
     const postMessage = vi.fn<AgentRestClient['postMessage']>(
@@ -17299,7 +17338,8 @@ describe('useAgentSession onTurnDispatched', () => {
     })
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-bound',
-      'wf-42'
+      'wf-42',
+      undefined
     )
 
     resolvePost({
@@ -17386,7 +17426,11 @@ describe('useAgentSession onTurnDispatched', () => {
 
     expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
     expect(adopted).toHaveBeenCalledOnce()
-    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-mint', null)
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-mint',
+      null,
+      undefined
+    )
     session.stop()
   })
 
@@ -17428,7 +17472,11 @@ describe('useAgentSession onTurnDispatched', () => {
     ).toBe(false)
 
     expect(disowned).toHaveBeenCalledExactlyOnceWith('wf-42')
-    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-403', 'wf-42')
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-403',
+      'wf-42',
+      undefined
+    )
     session.stop()
   })
 
@@ -17584,7 +17632,8 @@ describe('useAgentSession onTurnDispatched', () => {
     expect(postMessage).toHaveBeenCalledOnce()
     expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
       'cm-first',
-      'wf-42'
+      'wf-42',
+      undefined
     )
 
     resolvePost({
@@ -17899,6 +17948,195 @@ describe('an approval ask that lands after the panel dropped its turn', () => {
 
     expect(rest.answerAsk).toHaveBeenCalledOnce()
     expect(rest.postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+})
+
+describe('useAgentSession send across a local agent restart', () => {
+  beforeEach(() => {
+    distribution.isCloud = false
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    distribution.isCloud = true
+  })
+
+  async function sessionInThread(
+    overrides: Partial<AgentRestClient> = {},
+    workspaceId?: () => string
+  ): Promise<{
+    session: ReturnType<typeof useAgentSession>
+    status: (live: boolean) => void
+  }> {
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest(overrides),
+      events: source,
+      workspaceId
+    })
+    session.start()
+    status(true)
+    expect(await session.sendMessage('first')).toBe(true)
+    emit(done('msg-0'))
+    return { session, status }
+  }
+
+  const sendHeld = (session: ReturnType<typeof useAgentSession>) =>
+    session.sendMessage(
+      'install the node',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-restart'
+    )
+
+  it('waits to post until the socket reconnects', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(postMessage).toHaveBeenCalledOnce()
+    status(true)
+
+    expect(await sending).toBe(true)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage).toHaveBeenLastCalledWith(
+      'th-1',
+      expect.objectContaining({ clientMessageId: 'cm-restart' })
+    )
+    expect(session.entries.value.at(-1)).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('does not repost a request that failed after dispatch', async () => {
+    let rejectPost!: (error: unknown) => void
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectPost = reject
+          })
+      )
+    const { session, status } = await sessionInThread({ postMessage })
+
+    const sending = sendHeld(session)
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2))
+    status(false)
+    rejectPost(new TypeError('Failed to fetch'))
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    session.stop()
+  })
+
+  it('ends the hold immediately when Stop is pressed during the drop', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(0)
+    await session.stopTurn()
+
+    expect(await sending).toBe(false)
+    status(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('ends the hold when the workspace changes and stays cancelled on return', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const workspace = ref('original')
+    const { session, status } = await sessionInThread(
+      { postMessage },
+      () => workspace.value
+    )
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(0)
+    workspace.value = 'other'
+    workspace.value = 'original'
+    status(true)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('gives up when the agent is not back by the deadline', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    const sending = sendHeld(session)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(await sending).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_sending_agent_turn_reconnect_timeout'
+    })
+    session.stop()
+  })
+
+  it('does not hold new-thread sends', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    const { source, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: source
+    })
+    session.start()
+    status(true)
+    status(false)
+
+    expect(await session.sendMessage('hello')).toBe(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    session.stop()
+  })
+
+  it('does not hold cloud sends', async () => {
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-0' })
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+    distribution.isCloud = true
+    const { session, status } = await sessionInThread({ postMessage })
+
+    status(false)
+    expect(await sendHeld(session)).toBe(true)
+    expect(postMessage).toHaveBeenCalledTimes(2)
     session.stop()
   })
 })
