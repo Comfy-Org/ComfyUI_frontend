@@ -18,7 +18,6 @@ import {
   setMode
 } from '@e2e/fixtures/utils/realExecution'
 import { openMoreOptions } from '@e2e/fixtures/utils/selectionToolbox'
-import { loadUserStylesheetsAsUser } from '@e2e/fixtures/utils/userStylesheet'
 
 test.describe(
   'ECS migration: real model-free execution gaps',
@@ -158,12 +157,6 @@ test.describe(
         comfyPage.request,
         comfyPage.id,
         comfyPage.url
-      )
-      await userData.write('user.css', '')
-      await loadUserStylesheetsAsUser(
-        comfyPage.page,
-        comfyPage.url,
-        comfyPage.id
       )
       await userData.write('comfy.templates.json', '[]')
       // A worker user that no earlier test saved a workflow for has no
