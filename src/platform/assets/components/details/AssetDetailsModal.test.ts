@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { defineComponent, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
@@ -22,47 +23,7 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   escapeParameter: true,
-  messages: {
-    en: {
-      sideToolbar: { labels: { generated: 'Generated', imported: 'Imported' } },
-      g: { close: 'Close', imageFailedToLoad: 'Image failed to load' },
-      mediaAsset: {
-        actions: {
-          moreOptions: 'More options',
-          openWorkflow: 'Open as workflow in new tab'
-        }
-      },
-      assetDetails: {
-        assetDetails: 'Asset details',
-        controls: 'Controls',
-        createdOn: 'Created {date}',
-        dateCreated: 'Date created',
-        details: 'Details',
-        duration: 'Duration',
-        fileFacts: 'File facts',
-        fps: '{fps} fps',
-        frameRate: 'Frame rate',
-        frames: 'Frames',
-        kind: {
-          audio: 'Audio',
-          file: 'File',
-          image: 'Image',
-          model: '3D model',
-          text: 'Text',
-          video: 'Video'
-        },
-        openAsWorkflow: 'Open as workflow',
-        savedIn: 'Saved in',
-        filmstrip: 'Assets in this list',
-        loadingMore: 'Loading more assets',
-        loadMoreRetry: 'Could not load more assets. Try again',
-        loadMoreLookFurther: 'Look for more assets',
-        fit: 'Fit',
-        zoom: 'Zoom',
-        zoomLevel: 'Zoom: {level}'
-      }
-    }
-  }
+  messages: { en: enMessages }
 })
 
 function asset(name: string, fields: Partial<AssetItem> = {}): AssetItem {
@@ -300,11 +261,11 @@ describe('AssetDetailsModal', () => {
 
   it.for([
     {
-      moreStatus: 'failed' as const,
+      moreStatus: 'failed',
       label: 'Could not load more assets. Try again'
     },
-    { moreStatus: 'paused' as const, label: 'Look for more assets' }
-  ])(
+    { moreStatus: 'paused', label: 'Look for more assets' }
+  ] as const)(
     'ends the filmstrip with "$label" once loading has $moreStatus',
     async ({ moreStatus, label }) => {
       const { onLoadMore } = await renderModal(image, assets, moreStatus)
@@ -319,6 +280,9 @@ describe('AssetDetailsModal', () => {
     await renderModal(image)
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /more assets/ })
+    ).not.toBeInTheDocument()
   })
 
   it.for([

@@ -1,7 +1,7 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick, ref, shallowRef } from 'vue'
+import { effectScope, nextTick, ref, shallowRef } from 'vue'
 
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 
@@ -360,6 +360,7 @@ describe('useAssetDetails', () => {
         await flushPromises()
         list.value = all.slice(0, 100)
         await flushPromises()
+        expect(loadMore).not.toHaveBeenCalled()
         loading.value = false
         await flushPromises()
       }
@@ -368,15 +369,15 @@ describe('useAssetDetails', () => {
 
     it('loads pages until an asset a reload dropped is in the list again', async () => {
       const all = assetsNamed('n', 250)
-      const { details, loadMore, reload } = reloadedToFirstPage(150, [
+      const { details, loadMore, reload } = reloadedToFirstPage(220, [
         all.slice(100, 200),
         all.slice(200, 250)
       ])
 
       await reload()
 
-      expect(loadMore).toHaveBeenCalledOnce()
-      expect(details.index.value).toBe(150)
+      expect(loadMore).toHaveBeenCalledTimes(2)
+      expect(details.index.value).toBe(220)
       expect(details.moreStatus.value).toBe('idle')
     })
 
@@ -401,26 +402,23 @@ describe('useAssetDetails', () => {
       expect(more.loadMore).not.toHaveBeenCalled()
     })
 
-    it('leaves the list alone while the end is far away', async () => {
-      const { list, more, details } = paged(30, [30])
+    it.for([
+      { after: 10, requests: 0 },
+      { after: 9, requests: 1 }
+    ])(
+      'loads $requests pages on moving to an asset with $after after it',
+      async ({ after, requests }) => {
+        const { list, more, details } = paged(30, [30])
+        details.open(list.value[0])
+        await flushPromises()
+        expect(more.loadMore).not.toHaveBeenCalled()
 
-      details.open(list.value[0])
-      await flushPromises()
+        details.open(list.value[29 - after])
+        await flushPromises()
 
-      expect(more.loadMore).not.toHaveBeenCalled()
-    })
-
-    it('loads the next page once the open asset is near the end', async () => {
-      const { list, more, details } = paged(30, [30])
-      details.open(list.value[0])
-      await flushPromises()
-
-      details.open(list.value[25])
-      await flushPromises()
-
-      expect(more.loadMore).toHaveBeenCalledOnce()
-      expect(list.value).toHaveLength(60)
-    })
+        expect(more.loadMore).toHaveBeenCalledTimes(requests)
+      }
+    )
 
     it('keeps loading while a page leaves the open asset near the end', async () => {
       const { list, more, details } = paged(30, [1, 30, 30])
@@ -438,16 +436,6 @@ describe('useAssetDetails', () => {
       await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledTimes(3)
-      expect(list.value).toHaveLength(60)
-    })
-
-    it('gives up after five pages in a row add nothing', async () => {
-      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
-
-      details.open(list.value[29])
-      await flushPromises()
-
-      expect(more.loadMore).toHaveBeenCalledTimes(5)
     })
 
     it('looks further when stepping past the end after giving up', async () => {
@@ -459,34 +447,28 @@ describe('useAssetDetails', () => {
       await flushPromises()
 
       expect(more.loadMore).toHaveBeenCalledTimes(7)
-      expect(list.value).toHaveLength(60)
     })
 
-    it('stops when a load fails', async () => {
-      const { list, more, details } = paged(30)
-
-      details.open(list.value[29])
-      await flushPromises()
-
-      expect(more.loadMore).toHaveBeenCalledOnce()
-    })
-
-    it('says it is loading until the page arrives', async () => {
+    it('says it is loading until the page arrives, and stays on the open asset', async () => {
       const list = shallowRef(assetsNamed('n', 5))
+      const open = list.value[4]
       let arrive!: (loaded: boolean) => void
       const arrived = new Promise<boolean>((resolve) => (arrive = resolve))
       const more = { hasMore: ref(true), loadMore: () => arrived }
       const details = useAssetDetails(list, false, more)
       expect(details.moreStatus.value).toBe('idle')
 
-      details.open(list.value[4])
+      details.open(open)
       await flushPromises()
       expect(details.moreStatus.value).toBe('loading')
 
+      details.step(1)
+      list.value = [...list.value, ...assetsNamed('p', 30)]
       more.hasMore.value = false
       arrive(true)
       await flushPromises()
       expect(details.moreStatus.value).toBe('idle')
+      expect(details.asset.value).toBe(open)
     })
 
     it('says so when a load fails, until the modal closes', async () => {
@@ -607,12 +589,13 @@ describe('useAssetDetails', () => {
       expect(details.moreStatus.value).toBe('idle')
     })
 
-    it('says it paused after five pages in a row add nothing', async () => {
-      const { list, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
+    it('pauses after five pages in a row add nothing', async () => {
+      const { list, more, details } = paged(30, [0, 0, 0, 0, 0, 0, 30])
 
       details.open(list.value[29])
       await flushPromises()
 
+      expect(more.loadMore).toHaveBeenCalledTimes(5)
       expect(details.moreStatus.value).toBe('paused')
     })
 
@@ -804,6 +787,26 @@ describe('useAssetDetails', () => {
       await flushPromises()
 
       expect(details.moreStatus.value).toBe('idle')
+    })
+
+    it('starts no further load once its scope is gone', async () => {
+      const list = shallowRef(assetsNamed('n', 5))
+      let arrive!: (loaded: boolean) => void
+      const arrived = new Promise<boolean>((resolve) => (arrive = resolve))
+      const loadMore = vi.fn(() => arrived)
+      const scope = effectScope()
+      const details = scope.run(() =>
+        useAssetDetails(list, false, { hasMore: ref(true), loadMore })
+      )
+      details?.open(list.value[4])
+      await flushPromises()
+
+      scope.stop()
+      list.value = [...list.value, asset('late')]
+      arrive(true)
+      await flushPromises()
+
+      expect(loadMore).toHaveBeenCalledOnce()
     })
 
     it('loads nothing when there are no more pages', async () => {

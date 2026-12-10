@@ -170,7 +170,8 @@ const assetDetailsModalStub = {
 function renderTab({
   realTemplate = false,
   realList = false,
-  sortable = false
+  sortable = false,
+  realModal = false
 } = {}) {
   return render(AssetsSidebarTab, {
     global: {
@@ -203,7 +204,7 @@ function renderTab({
         },
         MediaAssetSelectionBar: true,
         MediaLightbox: mediaLightboxStub,
-        AssetDetailsModal: assetDetailsModalStub
+        ...(realModal ? {} : { AssetDetailsModal: assetDetailsModalStub })
       }
     }
   })
@@ -580,6 +581,52 @@ describe('AssetsSidebarTab asset details modal', () => {
       'photo.png'
     )
     expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  it('loads no further page from the modal for an asset in a folder', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ])
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'photo.png'
+    )
+    expect(outputAssets.loadMore).not.toHaveBeenCalled()
+  })
+
+  it('shows a further page loading in the modal, then tries a failed page again on request', async () => {
+    enableFlags('assets', 'asset_management')
+    const { outputAssets } = useAssetsStore()
+    outputAssets.hasMore = true
+    let fail: (loaded: false) => void = () => {}
+    vi.mocked(outputAssets.loadMore).mockReturnValueOnce(
+      new Promise((resolve) => (fail = resolve))
+    )
+    outputAssets.items = [
+      { ...folderAsset, id: 'photo.png', name: 'photo.png' }
+    ]
+    renderTab({ realModal: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    expect(
+      await screen.findByRole('status', { name: 'assetDetails.loadingMore' })
+    ).toBeVisible()
+
+    fail(false)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'assetDetails.loadMoreRetry' })
+    )
+
+    expect(outputAssets.loadMore).toHaveBeenCalledTimes(2)
   })
 
   it('loads no further page while the modal is closed', () => {
