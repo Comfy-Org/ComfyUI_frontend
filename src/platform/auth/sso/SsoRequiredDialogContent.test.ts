@@ -12,7 +12,7 @@ import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 import SsoRequiredDialogContent from '@/platform/auth/sso/SsoRequiredDialogContent.vue'
 import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@comfyorg/telemetry'))

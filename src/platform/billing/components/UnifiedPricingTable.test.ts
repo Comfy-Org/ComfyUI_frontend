@@ -19,7 +19,7 @@ import type {
   SubscriptionTier
 } from '@comfyorg/ingest-types'
 import type { BillingSubscriptionStatus, Plan } from '@comfyorg/billing-core'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import UnifiedPricingTable from '@/platform/billing/components/UnifiedPricingTable.vue'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'

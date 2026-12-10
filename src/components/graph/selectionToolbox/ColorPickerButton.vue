@@ -51,13 +51,17 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
 import type { Raw } from 'vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import {
+  nodeColorChoiceName,
+  nodeColorChoices
+} from '@comfyorg/graph-model/nodeColorChoices'
 import type {
   ColorOption as CanvasColorOption,
   LiteGraphCanvasEvent,
@@ -80,25 +84,15 @@ const workflowStore = useWorkflowStore()
 
 const showColorPicker = ref(false)
 
-type ColorOption = {
-  name: string
-  localizedName: string
-  value: string
-}
-
-const NO_COLOR_OPTION: ColorOption = {
-  name: 'noColor',
-  localizedName: t('color.noColor'),
-  value: LiteGraph.NODE_DEFAULT_BGCOLOR
-}
-const colorOptions: ColorOption[] = [
-  NO_COLOR_OPTION,
-  ...Object.entries(LGraphCanvas.node_colors).map(([name, color]) => ({
+const colorOptions = nodeColorChoices(LGraphCanvas.node_colors).map(
+  ({ name, option }) => ({
     name,
+    option,
     localizedName: t(`color.${name}`),
-    value: color.bgcolor
-  }))
-]
+    value: option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR
+  })
+)
+type ColorOption = (typeof colorOptions)[number]
 
 const selectedColorOption = ref<ColorOption | null>(null)
 const applyColorName = (value: unknown) => {
@@ -109,11 +103,7 @@ const applyColorName = (value: unknown) => {
   }
 }
 const applyColor = (colorOption: ColorOption | null) => {
-  const colorName = colorOption?.name ?? NO_COLOR_OPTION.name
-  const canvasColorOption =
-    colorName === NO_COLOR_OPTION.name
-      ? null
-      : LGraphCanvas.node_colors[colorName]
+  const canvasColorOption = colorOption?.option ?? null
 
   for (const item of canvasStore.selectedItems) {
     if (isColorable(item)) {
@@ -128,7 +118,7 @@ const applyColor = (colorOption: ColorOption | null) => {
   workflowStore.activeWorkflow?.changeTracker?.captureCanvasState()
 }
 
-const currentColorOption = ref<CanvasColorOption | null>(null)
+const currentColorOption = shallowRef<CanvasColorOption | null>(null)
 const currentColor = computed(() =>
   currentColorOption.value
     ? themeStore.toNodeColor(currentColorOption.value.bgcolor)
@@ -137,10 +127,11 @@ const currentColor = computed(() =>
 
 const localizedCurrentColorName = computed(() => {
   if (!currentColorOption.value?.bgcolor) return null
-  const colorOption = colorOptions.find(
-    (option) => option.value === currentColorOption.value?.bgcolor
+  const name = nodeColorChoiceName(
+    LGraphCanvas.node_colors,
+    currentColorOption.value
   )
-  return colorOption?.localizedName ?? NO_COLOR_OPTION.localizedName
+  return colorOptions.find((option) => option.name === name)?.localizedName
 })
 const updateColorSelectionFromNode = (
   newSelectedItems: Raw<Positionable[]>

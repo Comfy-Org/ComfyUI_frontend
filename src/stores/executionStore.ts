@@ -5,6 +5,8 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { isCloud } from '@/platform/distribution/types'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { EXECUTION_FAILED_CATALOG_ID } from '@/platform/workflowErrors/errorCatalog/catalogIds'
+import { resolveRuntimeCatalogMatch } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -27,7 +29,6 @@ import type {
   ExecutionSuccessWsMessage,
   JobId,
   NodeProgressState,
-  NotificationWsMessage,
   ProgressStateWsMessage,
   ProgressWsMessage
 } from '@comfyorg/api-client/executionTypes'
@@ -127,6 +128,47 @@ function findRunningNode(nodes: Record<string, NodeProgressState>) {
   return Object.entries(nodes).find(([, node]) => node.state === 'running')
 }
 
+function runningNodeIds(nodes: Record<string, NodeProgressState>): string[] {
+  return Object.entries(nodes)
+    .filter(([, node]) => node.state === 'running')
+    .map(([nodeId]) => nodeId)
+}
+
+/**
+ * Updates the order in which a job's running nodes started: nodes that left
+ * `running` drop out, newly running nodes go to the end.
+ */
+function nextRunningStartOrder(
+  previous: readonly string[],
+  nodes: Record<string, NodeProgressState>
+): string[] {
+  const running = runningNodeIds(nodes)
+  const runningSet = new Set(running)
+  const kept = previous.filter((nodeId) => runningSet.has(nodeId))
+  const keptSet = new Set(kept)
+  return [...kept, ...running.filter((nodeId) => !keptSet.has(nodeId))]
+}
+
+/**
+ * The node to show as "the" running node when several are running.
+ *
+ * Picks the one that started last. A lazy node (an If/else switch) can stay
+ * `running` while the branch it asked for runs, and older backends report it
+ * that way; the node that started after it is the one doing the work. Without
+ * start order information, falls back to the first running node.
+ */
+function findPrimaryRunningNode(
+  nodes: Record<string, NodeProgressState>,
+  startOrder: readonly string[] = []
+): [string, NodeProgressState] | undefined {
+  for (let i = startOrder.length - 1; i >= 0; i--) {
+    const nodeId = startOrder[i]
+    if (!Object.hasOwn(nodes, nodeId)) continue
+    if (nodes[nodeId].state === 'running') return [nodeId, nodes[nodeId]]
+  }
+  return findRunningNode(nodes)
+}
+
 function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
   return Object.entries(jobs)
     .filter(([, job]) => job.executionStartedAt !== undefined)
@@ -157,6 +199,7 @@ function buildExecutionNodeLookup(
  * prevent unbounded memory growth in long-running sessions.
  */
 export const MAX_PROGRESS_JOBS = 1000
+const MAX_RUNNING_START_ORDER_JOBS = MAX_PROGRESS_JOBS * 2
 
 export type WorkflowExecutionStatus = 'running' | 'completed' | 'failed'
 
@@ -214,6 +257,7 @@ export const useExecutionStore = defineStore('execution', () => {
   let jobIdsAtLoad: Set<JobId> | undefined
 
   const initializingJobIds = ref<Set<JobId>>(new Set())
+  let initializationCheck: AbortController | undefined
 
   const workflowStatus = shallowRef<
     Map<ComfyWorkflow, WorkflowExecutionStatus>
@@ -451,7 +495,12 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // @deprecated For backward compatibility - stores the primary executing node ID
   const executingNodeId = computed<string | null>(() => {
-    return executingNodeIds.value[0] ?? null
+    const startOrder = activeJobId.value
+      ? runningStartOrderByJob.get(activeJobId.value)
+      : undefined
+    return (
+      findPrimaryRunningNode(nodeProgressStates.value, startOrder)?.[0] ?? null
+    )
   })
 
   const uniqueExecutingNodeIdStrings = computed(
@@ -467,6 +516,13 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // This is the progress of the currently executing node (for backward compatibility)
   const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
+  /**
+   * Per job, running node ids in the order they started running. Updated as
+   * each `progress_state` event arrives (before frame coalescing can drop an
+   * intermediate snapshot). Not reactive: readers also depend on the reactive
+   * progress states, which `applyProgressState` writes after this changes.
+   */
+  const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
     activeJobId.value ? (progressByJob.value[activeJobId.value] ?? null) : null
   )
@@ -492,8 +548,9 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
-    const nodeId = findRunningNode(
-      nodeProgressStatesByJob.value[jobId] ?? {}
+    const nodeId = findPrimaryRunningNode(
+      nodeProgressStatesByJob.value[jobId] ?? {},
+      runningStartOrderByJob.get(jobId)
     )?.[0]
     if (!nodeId || !Object.hasOwn(queuedJobs.value, jobId)) return null
     return queuedJobs.value[jobId].nodeLookup?.[nodeId] ?? null
@@ -510,7 +567,6 @@ export const useExecutionStore = defineStore('execution', () => {
   )
 
   function bindExecutionEvents() {
-    api.addEventListener('notification', handleNotification)
     api.addEventListener('execution_start', handleExecutionStart)
     api.addEventListener('execution_cached', handleExecutionCached)
     api.addEventListener('execution_interrupted', handleExecutionInterrupted)
@@ -524,7 +580,6 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function unbindExecutionEvents() {
-    api.removeEventListener('notification', handleNotification)
     api.removeEventListener('execution_start', handleExecutionStart)
     api.removeEventListener('execution_cached', handleExecutionCached)
     api.removeEventListener('execution_interrupted', handleExecutionInterrupted)
@@ -709,7 +764,10 @@ export const useExecutionStore = defineStore('execution', () => {
     })
 
     rememberStampedWorkflowId(jobId, e.detail.workflow_id)
-    executionErrorStore.clearExecutionStartErrors(runErrorKeyForJob(jobId))
+    executionErrorStore.clearExecutionStartErrors(
+      runErrorKeyForJob(jobId),
+      queuedJobs.value[jobId].submissionAcceptedAt
+    )
     activateIfIdle(jobId)
     activateOverForeignJob(jobId)
     if (!queuedJobs.value[jobId].nodeLookup) void adoptRunningPrompt(jobId)
@@ -873,6 +931,16 @@ export const useExecutionStore = defineStore('execution', () => {
       activateIfIdle(jobId)
       activateOverForeignJob(jobId)
     }
+    const startOrder = nextRunningStartOrder(
+      runningStartOrderByJob.get(jobId) ?? [],
+      e.detail.nodes
+    )
+    runningStartOrderByJob.delete(jobId)
+    runningStartOrderByJob.set(jobId, startOrder)
+    for (const staleJobId of runningStartOrderByJob.keys()) {
+      if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
+      runningStartOrderByJob.delete(staleJobId)
+    }
     pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
@@ -907,9 +975,10 @@ export const useExecutionStore = defineStore('execution', () => {
       [jobId]: nodes
     }
     evictOldProgressJobs()
+    const startOrder = runningStartOrderByJob.get(jobId)
 
     if (isShown) nodeProgressStates.value = nodes
-    const running = findRunningNode(nodes)?.[1]
+    const running = findPrimaryRunningNode(nodes, startOrder)?.[1]
     if (!running) return
     progressByJob.value = {
       ...progressByJob.value,
@@ -1064,7 +1133,13 @@ export const useExecutionStore = defineStore('execution', () => {
       jobId: detail.prompt_id,
       nodeId: String(detail.node_id),
       nodeType: detail.node_type,
-      error: detail.exception_message
+      error: detail.exception_message,
+      exceptionType: detail.exception_type,
+      catalogId:
+        resolveRuntimeCatalogMatch({
+          exceptionType: detail.exception_type,
+          exceptionMessage: detail.exception_message
+        })?.catalogId ?? EXECUTION_FAILED_CATALOG_ID
     })
 
     if (isCloud) {
@@ -1158,29 +1233,8 @@ export const useExecutionStore = defineStore('execution', () => {
     return true
   }
 
-  /**
-   * Notification handler used for frontend/cloud initialization tracking.
-   * Marks a job as initializing when cloud notifies it is waiting for a machine.
-   */
-  function handleNotification(e: CustomEvent<NotificationWsMessage>) {
-    const payload = e.detail
-    const text = payload.value || ''
-    const id = payload.id ? payload.id : ''
-    if (!id) return
-    // Until cloud implements a proper message
-    if (text.includes('Waiting for a machine')) {
-      const next = new Set(initializingJobIds.value)
-      next.add(id)
-      initializingJobIds.value = next
-    }
-  }
-
   function clearInitializationByJobId(jobId: JobId | null) {
-    if (!jobId) return
-    if (!initializingJobIds.value.has(jobId)) return
-    const next = new Set(initializingJobIds.value)
-    next.delete(jobId)
-    initializingJobIds.value = next
+    if (jobId) clearInitializationByJobIds([jobId])
   }
 
   function clearInitializationByJobIds(jobIds: JobId[]) {
@@ -1195,11 +1249,28 @@ export const useExecutionStore = defineStore('execution', () => {
     initializingJobIds.value = next
   }
 
-  function reconcileInitializingJobs(activeJobIds: Set<JobId>) {
-    const orphaned = [...initializingJobIds.value].filter(
-      (id) => !activeJobIds.has(id)
+  function reconcileInitializingJobs(pendingJobIds: Set<JobId>) {
+    clearInitializationByJobIds(
+      [...initializingJobIds.value].filter((id) => !pendingJobIds.has(id))
     )
-    clearInitializationByJobIds(orphaned)
+    if (isCloud) void detectInitializingJobs(pendingJobIds)
+  }
+
+  async function detectInitializingJobs(pendingJobIds: Set<JobId>) {
+    initializationCheck?.abort()
+    initializationCheck = new AbortController()
+    const { signal } = initializationCheck
+
+    for (const jobId of pendingJobIds) {
+      if (initializingJobIds.value.has(jobId)) continue
+
+      const detail = await api.getJobDetail(jobId, signal)
+      if (signal.aborted) return
+      if (detail?.status !== 'pending') continue
+      if (detail.queue_reason !== 'capacity') return
+
+      initializingJobIds.value = new Set([...initializingJobIds.value, jobId])
+    }
   }
 
   /**
@@ -1244,6 +1315,7 @@ export const useExecutionStore = defineStore('execution', () => {
       const { [jobId]: _, ...rest } = progressByJob.value
       progressByJob.value = rest
     }
+    runningStartOrderByJob.delete(jobId)
     useJobPreviewStore().clearPreview(jobId)
     jobIdToWorkflow.delete(jobId)
     jobIdToStampedWorkflowId.delete(jobId)
@@ -1264,10 +1336,13 @@ export const useExecutionStore = defineStore('execution', () => {
   function resetExecutionState(jobIdParam?: JobId | null) {
     const jobId = jobIdParam ?? activeJobId.value ?? null
     const runErrorKey = jobId ? runErrorKeyForJob(jobId) : undefined
+    const jobSubmittedAt = jobId
+      ? queuedJobs.value[jobId]?.submissionAcceptedAt
+      : undefined
     if (jobId) forgetJob(jobId)
     else cancelPendingProgressUpdates()
     if (!activeJobId.value || jobId === activeJobId.value) handOffActiveJob()
-    executionErrorStore.clearPromptError(runErrorKey)
+    executionErrorStore.clearPromptError(runErrorKey, jobSubmittedAt)
   }
 
   function storeJob({

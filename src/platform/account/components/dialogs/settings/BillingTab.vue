@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-12 pt-7 pb-6" data-testid="billing-tab">
     <WorkspaceHeaderMenu />
+    <BillingProjectsOwnerNotice />
     <BillingBanner
       v-if="isPaused"
       :view="pausedView(capabilities.canManageBilling.value)"
@@ -128,22 +129,25 @@
       class="flex flex-col gap-3"
       data-testid="billing-credits-section"
     >
-      <BillingCreditsCard
-        :state="creditsCard"
-        :add-credits="
-          addCreditsAvailability({
-            resolved: capabilities.hasResolvedCapabilities.value,
-            canTopUp: capabilities.canTopUp.value,
-            denial: capabilities.topUpDenial.value
-          })
-        "
-        :add-credits-variant="addCreditsVariant"
-        :plan-credit-note="planCreditNote"
-        :copy="creditsCardCopy"
-        :locale
-        @retry="retryBalance"
-        @add-credits="addCredits('credits_panel')"
-      />
+      <BillingCreditsSection>
+        <BillingCreditsCard
+          :state="creditsCard"
+          :add-credits="
+            addCreditsAvailability({
+              resolved: capabilities.hasResolvedCapabilities.value,
+              canTopUp: capabilities.canTopUp.value,
+              denial: capabilities.topUpDenial.value
+            })
+          "
+          :add-credits-variant="addCreditsVariant"
+          :plan-credit-note="planCreditNote"
+          :copy="creditsCardCopy"
+          :locale
+          @retry="retryBalance"
+          @add-credits="addCredits('credits_panel')"
+          @choose-plan="openPlans"
+        />
+      </BillingCreditsSection>
       <BillingAutoTopUpCard
         v-if="autoTopUpSection.kind === 'card'"
         :state="autoTopUpCardState"
@@ -164,7 +168,10 @@
     </section>
 
     <div class="flex flex-col gap-6">
-      <BillingPlatformHandoffCard :audience="handoffAudience" />
+      <BillingPlatformHandoffCard
+        :audience="handoffAudience"
+        :member-usage-visible="capabilities.canViewWorkspaceUsage.value"
+      />
 
       <footer class="flex items-center gap-4" data-testid="billing-footer">
         <Button
@@ -215,6 +222,7 @@ import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/
 import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
 import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
 import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
+import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
 import {
   addCreditsAvailability,
   addCreditsEmphasis,
@@ -236,13 +244,14 @@ import {
   suppressesCreditBanners,
   topupCheckoutBannerView
 } from '@comfyorg/account-ui/billing'
+import BillingCreditsSection from '@/platform/billing/components/billingTab/BillingCreditsSection.vue'
 import { useBillingCreditsCard } from '@/platform/billing/components/billingTab/useBillingCreditsCard'
 import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useBillingPlanRow'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
 import { useTopupCheckoutBanner } from '@/platform/billing/composables/useTopupCheckoutBanner'
 import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
@@ -308,7 +317,7 @@ const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()
 const { locale } = useI18n()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
-const planCreditNote = useTopUpPlanCreditCopy()
+const planRequiredNote = usePlanRequiredNote()
 const creditsCardCopy = useCreditsCardCopy()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const telemetry = useTelemetry()
@@ -396,7 +405,18 @@ const creditBannerAddCreditsVariant = computed(() =>
   planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value
 )
 
-const { button: plansButton, open: openPlans } = usePlatformPlansLink()
+const {
+  button: plansButton,
+  href: plansHref,
+  open: openPlans
+} = usePlatformPlansLink()
+const planCreditNote = computed(() => {
+  const note = planRequiredNote.value
+  if (!note?.action) return note
+  if (!capabilities.canOpenPlans.value)
+    return { title: note.title, body: note.body }
+  return plansHref.value ? { ...note, href: plansHref.value } : note
+})
 
 const CONTACT_SALES_BUTTON = {
   as: 'a',
