@@ -22,13 +22,6 @@ import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import { overlappingNodePairs } from '@e2e/fixtures/utils/nodeLayoutGeometry'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
-/**
- * PM-965: Agent-built nodes drift further from their neighbours with each turn
- * and Partner nodes overlap after rendering. This builds four linked clusters
- * over four turns and records every node's graph position and rendered bounds
- * after each turn.
- */
-
 type Box = [number, number, number, number]
 
 interface NodeGeometry {
@@ -76,19 +69,13 @@ function overlappingPairs(boxes: Record<string, Box>): string[] {
   return found.sort()
 }
 
-/** Edge-to-edge distance between two boxes; zero when they touch. */
 function gap(a: Box, b: Box): number {
   const dx = Math.max(0, b[0] - (a[0] + a[2]), a[0] - (b[0] + b[2]))
   const dy = Math.max(0, b[1] - (a[1] + a[3]), a[1] - (b[1] + b[3]))
   return Math.hypot(dx, dy)
 }
 
-/**
- * How much further from its input a node may end up than the Agent planned:
- * one Partner body height plus a gutter, enough to step clear of one node.
- */
 const MAX_DRIFT = 400
-/** Absolute ceiling on the gap between a node and the node feeding it. */
 const MAX_NEIGHBOUR_GAP = 1000
 
 const test = mergeTests(agentTest, webSocketFixture).extend<{
@@ -104,7 +91,6 @@ const test = mergeTests(agentTest, webSocketFixture).extend<{
       getAgentSocket,
       TURN_IDS,
       'Build several restyle branches',
-      // Real definitions, so Partner nodes render their full widget bodies.
       { objectInfo: 'server' }
     )
     const host = new HostDoc(WORKFLOW_ID, seed, catalog)
@@ -166,7 +152,6 @@ test(
           .map(([id]) => id)
         expect(unmeasured, `${turn.label}: unmeasured`).toEqual([])
 
-        // Nothing placed earlier, by the user or the Agent, has moved.
         for (const [id, pos] of Object.entries(settledPositions))
           expect(geometry[id]?.pos, `${turn.label}: node ${id} moved`).toEqual(
             pos
@@ -183,8 +168,6 @@ test(
             Math.round(gap(boxes[String(node.id)], boxes[String(node.from)]))
           ])
         )
-        // Negative control: the Agent's planned spots, at rendered size. A
-        // placement path that kept them would fail the overlap check above.
         const planned: Record<string, Box> = { ...boxes }
         for (const node of turn.nodes) {
           const [x, y, w, h] = boxes[String(node.id)]
@@ -232,11 +215,8 @@ test(
         settledPositions[id] = (await build.readGeometry())[id].pos
     }
 
-    // The planned spots really did collide, so the pass above is the
-    // placement path's work rather than a vacuous layout.
     expect(plannedOverlaps.length).toBeGreaterThan(0)
 
-    // Rendered DOM boxes agree with the graph-coordinate check.
     await expect
       .poll(() => overlappingNodePairs(page.locator('[data-node-id]')))
       .toEqual([])

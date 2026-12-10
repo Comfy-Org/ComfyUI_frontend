@@ -4212,6 +4212,55 @@ describe('LiveGraphApplier', () => {
     }
   )
 
+  it('separates live-turn nodes outside a new group and leaves the framed ones as planned', () => {
+    const { graph, doc, collector, applier, applyCollected } = setup({
+      nodes: [sourceNode(1)],
+      links: []
+    })
+    applyCollected()
+    const planned: Record<number, [number, number]> = {
+      2: [450, 40],
+      3: [450, 80],
+      4: [1200, 40],
+      5: [1200, 80]
+    }
+
+    doc.transact(() => {
+      for (const [id, pos] of Object.entries(planned))
+        nodesMap(doc).set(
+          id,
+          new Y.Map<unknown>(Object.entries(sinkNode(Number(id), pos)))
+        )
+      doc
+        .getMap('meta')
+        .set('groups', [
+          { id: 1, title: 'New', bounding: [400, -50, 400, 400] }
+        ])
+    })
+    applier.applyChanges(doc, collector.take(), {
+      ...CONTEXT,
+      liveAgentTurn: true
+    })
+
+    const node = (id: number) => {
+      const found = graph.getNodeById(toNodeId(id))
+      if (!found) throw new Error(`node ${id} was not created`)
+      return found
+    }
+    expect([2, 3, 4].map((id) => [...node(id).pos])).toEqual([
+      planned[2],
+      planned[3],
+      planned[4]
+    ])
+    const [ax, ay] = node(4).pos
+    const [aw, ah] = node(4).size
+    const [bx, by] = node(5).pos
+    const [bw, bh] = node(5).size
+    expect(ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah).toBe(
+      false
+    )
+  })
+
   it('scopes every write to the remote actor', () => {
     const actors: string[] = []
     const { doc, collector, applier, applyCollected } = setup(

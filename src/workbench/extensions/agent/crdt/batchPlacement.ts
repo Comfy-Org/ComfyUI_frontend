@@ -51,22 +51,29 @@ function collides(
   })
 }
 
+export const MAX_SEPARATED_BATCH = 256
+
 /**
- * Per-node translations that pull apart nodes of one batch which land on each
- * other. The Agent plans a batch from nominal sizes, so a node that measures
- * taller than planned, such as a Partner node with many widgets, can cover the
- * next one down. Nodes are visited in order and only a node that overlaps
- * existing content or an earlier batch node moves, to the nearest clear spot;
- * everything else keeps its planned position.
+ * Per-node translations that move each node overlapping existing content or an
+ * earlier batch node to the nearest clear spot; batches above
+ * `MAX_SEPARATED_BATCH` are left as planned.
  */
 export function separateBatch(
   existing: readonly PlacementRect[],
   incoming: readonly PlacementRect[]
 ): PlacementOffset[] {
-  const obstacles = [...existing]
-  return incoming.map((rect) => {
-    const { x, y } = nearestClearOffset([rect], obstacles, PLACEMENT_GUTTER_PX)
-    obstacles.push({ ...rect, x: rect.x + x, y: rect.y + y })
+  if (incoming.length > MAX_SEPARATED_BATCH)
+    return incoming.map(() => ({ dx: 0, dy: 0 }))
+  const placed = [...existing]
+  return incoming.map((rect, index) => {
+    const { x, y } = collides(placed, [rect])
+      ? nearestClearOffset(
+          [rect],
+          [...placed, ...incoming.slice(index + 1)],
+          PLACEMENT_GUTTER_PX
+        )
+      : { x: 0, y: 0 }
+    placed.push({ ...rect, x: rect.x + x, y: rect.y + y })
     return { dx: x, dy: y }
   })
 }

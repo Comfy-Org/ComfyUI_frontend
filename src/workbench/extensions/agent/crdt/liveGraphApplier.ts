@@ -2616,14 +2616,20 @@ export class LiveGraphApplier {
         item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
       }
     }
-    // A group frames the nodes it was built around, so a batch with groups
-    // keeps its internal layout.
-    if (!moveCollisions || placedGroups.length > 0) return
-    const separations = separateBatch(
-      existing,
-      createdNodes.map((node) => toPlacementRect(measureNow(node)))
+    if (!moveCollisions) return
+    const framed = createdNodes.filter((node) =>
+      placedGroups.some((group) => framesAny(group, [measureNow(node)]))
     )
-    createdNodes.forEach((node, index) => {
+    const unframed = createdNodes.filter((node) => !framed.includes(node))
+    const separations = separateBatch(
+      [
+        ...existing,
+        ...placedGroups.map(groupRect),
+        ...framed.map((node) => toPlacementRect(measureNow(node)))
+      ],
+      unframed.map((node) => toPlacementRect(measureNow(node)))
+    )
+    unframed.forEach((node, index) => {
       const { dx, dy } = separations[index]
       if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
     })

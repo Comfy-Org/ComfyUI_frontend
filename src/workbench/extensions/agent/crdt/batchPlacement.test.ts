@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Bounds as PlacementRect } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   DISCONNECTED_GAP_PX,
+  MAX_SEPARATED_BATCH,
   PLACEMENT_GUTTER_PX,
   placementOffset,
   separateBatch
@@ -243,5 +244,20 @@ describe('separateBatch', () => {
             b.y < a.y + a.height
         ).toBe(false)
       }
+  })
+
+  it('moves a displaced node clear of the planned slots of later nodes', () => {
+    const offsets = separateBatch([], [rect(0, 0), rect(0, 50), rect(0, 200)])
+    expect(offsets[0]).toEqual({ dx: 0, dy: 0 })
+    expect(offsets[2]).toEqual({ dx: 0, dy: 0 })
+  })
+
+  it('leaves a batch above the size cap as planned', () => {
+    const incoming = Array.from({ length: MAX_SEPARATED_BATCH + 1 }, () =>
+      rect(0, 0)
+    )
+    expect(
+      separateBatch([], incoming).every(({ dx, dy }) => dx === 0 && dy === 0)
+    ).toBe(true)
   })
 })

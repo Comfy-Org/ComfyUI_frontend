@@ -4,13 +4,6 @@ import type {
   WorkflowJSON
 } from '@comfyorg/comfy-multi-player'
 
-/**
- * A multi-stage Agent build for PM-965: several linked clusters arrive over
- * successive turns, each planned by the Agent from nominal node sizes on a
- * fixed stride. Partner nodes render far taller than their nominal size, so
- * the planned spots of later clusters fall inside earlier rendered bodies.
- */
-
 export const WORKFLOW_ID = 'c4f8e0d2-0000-4000-8000-000000000050'
 export const TURN_IDS = {
   message_id: 'c4f8e0d2-0000-4000-8000-000000000051',
@@ -76,7 +69,6 @@ export const seed: WorkflowJSON = {
 interface PlannedNode {
   id: number
   type: keyof typeof catalog.types
-  /** Where the Agent planned the node, from its nominal size. */
   pos: [number, number]
   size: [number, number]
   input: string
@@ -89,40 +81,30 @@ export interface Turn {
   nodes: PlannedNode[]
 }
 
-const flux = (
-  id: number,
-  pos: [number, number],
-  from: number
-): PlannedNode => ({
-  id,
-  type: 'FluxKontextProImageNode',
-  pos,
-  size: [400, 200],
-  input: 'input_image',
-  from,
-  widgets: ['restyle as a watercolour', '16:9', 3, 50, 1234, 'fixed', false]
-})
+function flux(id: number, pos: [number, number], from: number): PlannedNode {
+  return {
+    id,
+    type: 'FluxKontextProImageNode',
+    pos,
+    size: [400, 200],
+    input: 'input_image',
+    from,
+    widgets: ['restyle as a watercolour', '16:9', 3, 50, 1234, 'fixed', false]
+  }
+}
 
-const preview = (
-  id: number,
-  pos: [number, number],
-  from: number
-): PlannedNode => ({
-  id,
-  type: 'PreviewImage',
-  pos,
-  size: [260, 100],
-  input: 'images',
-  from,
-  widgets: []
-})
+function preview(id: number, pos: [number, number], from: number): PlannedNode {
+  return {
+    id,
+    type: 'PreviewImage',
+    pos,
+    size: [260, 100],
+    input: 'images',
+    from,
+    widgets: []
+  }
+}
 
-/**
- * Turns planned on the nominal Partner body height plus a small gutter. A
- * Partner node renders taller than nominal once its widgets mount, so turn 3
- * is planned clear of turn 2's nominal body but inside its rendered one, and
- * turn 5 stacks two Partner nodes inside one batch the same way.
- */
 export const TURNS: Turn[] = [
   {
     label: 'turn 1: resize and save',
