@@ -12,11 +12,15 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
+const SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS = new Set([
+  'Comfy.NewBlankWorkflow',
+  'Comfy.SaveWorkflowAs',
+  'Comfy.DuplicateWorkflow'
+])
+
 const EXISTING_WORKFLOW_WRITE_COMMANDS = new Set([
   'Comfy.SaveWorkflow',
-  'Comfy.SaveWorkflowAs',
-  'Comfy.RenameWorkflow',
-  'Comfy.DuplicateWorkflow'
+  'Comfy.RenameWorkflow'
 ])
 
 export interface CommandMenuItem extends MenuItemAction {
@@ -79,12 +83,11 @@ export const useMenuItemStore = defineStore('menuItem', () => {
       tooltip: command.tooltip,
       commandId: command.id,
       checked: command.active,
-      visible:
-        command.id === 'Comfy.NewBlankWorkflow'
-          ? () => can('project.workflow', 'write_own')
-          : EXISTING_WORKFLOW_WRITE_COMMANDS.has(command.id)
-            ? () => canWriteWorkflow(workflowStore.activeWorkflow)
-            : undefined,
+      visible: SELECTED_PROJECT_WORKFLOW_WRITE_COMMANDS.has(command.id)
+        ? () => can('project.workflow', 'write_own')
+        : EXISTING_WORKFLOW_WRITE_COMMANDS.has(command.id)
+          ? () => canWriteWorkflow(workflowStore.activeWorkflow)
+          : undefined,
       shortcut: () => command.keybinding?.combo.toString(),
       pressAndHoldInterval:
         command.id === 'Comfy.Canvas.ZoomIn' ||

@@ -193,6 +193,7 @@ describe('LinearPreview', () => {
         tags: []
       })
       renderPreview({}, { asset, canShowPreview: true })
+      expect(await screen.findByText('Reuse Parameters')).toBeInTheDocument()
       expect(screen.queryByText('Rerun')).toBeNull()
       expect(screen.queryByRole('button', { name: 'More Options' })).toBeNull()
     } finally {

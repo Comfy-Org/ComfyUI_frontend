@@ -1050,29 +1050,43 @@ describe('useJobMenu', () => {
     }
   )
 
-  it('keeps cancel visible while hiding delete on a frozen project', async () => {
-    try {
-      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(listProjectsAtLimit)
-      const store = useProjectsStore()
-      await store.load()
-      store.select(frozenProject.id)
-      const { jobMenuEntries } = mountJobMenu()
+  it.for([
+    ['frozen editor', 'editor', true],
+    ['frozen viewer', 'viewer', false]
+  ] as const)(
+    'gates cancel while hiding delete for a %s',
+    async ([, role, expectedCancelVisible]) => {
+      try {
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+          ...listProjectsAtLimit,
+          projects: [
+            listProjectsAtLimit.projects[0],
+            { ...frozenProject, my_role: role }
+          ]
+        })
+        const store = useProjectsStore()
+        await store.load()
+        store.select(frozenProject.id)
+        const { jobMenuEntries } = mountJobMenu()
 
-      setCurrentItem(createJobItem({ state: 'running' }))
-      await nextTick()
-      expect(
-        jobMenuEntries.value.find((entry) => entry.key === 'cancel-job')
-          ?.visible !== false
-      ).toBe(true)
+        setCurrentItem(createJobItem({ state: 'running' }))
+        await nextTick()
+        const cancelEntry = jobMenuEntries.value.find(
+          (entry) => entry.key === 'cancel-job'
+        )
+        expect(cancelEntry).toBeDefined()
+        expect(cancelEntry?.visible !== false).toBe(expectedCancelVisible)
 
-      setCurrentItem(createJobItem({ state: 'failed' }))
-      await nextTick()
-      expect(
-        jobMenuEntries.value.find((entry) => entry.key === 'delete')
-          ?.visible !== false
-      ).toBe(false)
-    } finally {
-      setSelectedProjectId(undefined)
+        setCurrentItem(createJobItem({ state: 'failed' }))
+        await nextTick()
+        const deleteEntry = jobMenuEntries.value.find(
+          (entry) => entry.key === 'delete'
+        )
+        expect(deleteEntry).toBeDefined()
+        expect(deleteEntry?.visible !== false).toBe(false)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
     }
-  })
+  )
 })

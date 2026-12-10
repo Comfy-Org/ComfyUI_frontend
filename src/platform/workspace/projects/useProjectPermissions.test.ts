@@ -308,21 +308,54 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
     expect(can('project.members', 'read')).toBe(false)
   })
 
-  it('allows cancelling runs in a frozen project while still denying submission and history deletion', async () => {
-    await loadAndSelect(listProjectsAtLimit, frozenProject.id)
-    const { can, canCancelQueue } = useProjectPermissions()
+  it.for<[string, ListProjectsResponse, string, boolean]>([
+    [
+      'frozen viewer',
+      {
+        ...listProjectsAtLimit,
+        projects: [
+          listProjectsAtLimit.projects[0],
+          { ...frozenProject, my_role: projectRoles.viewer }
+        ]
+      },
+      frozenProject.id,
+      false
+    ],
+    [
+      'frozen editor',
+      {
+        ...listProjectsAtLimit,
+        projects: [
+          listProjectsAtLimit.projects[0],
+          { ...frozenProject, my_role: projectRoles.editor }
+        ]
+      },
+      frozenProject.id,
+      true
+    ],
+    [
+      'frozen workspace admin or owner (no my_role)',
+      {
+        ...listProjectsAtLimit,
+        projects: [
+          listProjectsAtLimit.projects[0],
+          { ...frozenProject, my_role: undefined }
+        ]
+      },
+      frozenProject.id,
+      true
+    ],
+    ['active viewer', listProjectsByRole.viewer, 'proj-studio', false]
+  ])(
+    'gates canCancelQueue for %s',
+    async ([, response, projectId, expected]) => {
+      await loadAndSelect(response, projectId)
+      const { can, canCancelQueue } = useProjectPermissions()
 
-    expect(can('project.queue', 'write_own')).toBe(false)
-    expect(canCancelQueue()).toBe(true)
-  })
-
-  it('denies cancelling runs for a viewer in an active project', async () => {
-    await loadAndSelect(listProjectsByRole.viewer, 'proj-studio')
-    const { can, canCancelQueue } = useProjectPermissions()
-
-    expect(can('project.queue', 'write_own')).toBe(false)
-    expect(canCancelQueue()).toBe(false)
-  })
+      expect(can('project.queue', 'write_own')).toBe(false)
+      expect(canCancelQueue()).toBe(expected)
+    }
+  )
 
   it('checks existing workflows against their recorded project rather than the selected project', async () => {
     const writableStudio = {

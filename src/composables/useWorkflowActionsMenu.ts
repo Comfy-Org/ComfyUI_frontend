@@ -51,7 +51,7 @@ export function useWorkflowActionsMenu(
   const workflowService = useWorkflowService()
   const bookmarkStore = useWorkflowBookmarkStore()
   const commandStore = useCommandStore()
-  const { canWriteWorkflow } = useProjectPermissions()
+  const { can, canWriteWorkflow } = useProjectPermissions()
   const subgraphStore = useSubgraphStore()
   const appModeStore = useAppModeStore()
   const { pruneLinearData } = appModeStore
@@ -105,6 +105,7 @@ export function useWorkflowActionsMenu(
       })
     }
     const writable = canWriteWorkflow(workflow)
+    const canCreateInSelected = can('project.workflow', 'write_own')
     addItem({
       id: 'rename',
       label: t('g.rename'),
@@ -128,7 +129,7 @@ export function useWorkflowActionsMenu(
           })
         }
       },
-      visible: isRoot && !isBlueprint && writable
+      visible: isRoot && !isBlueprint && canCreateInSelected
     })
 
     addItem({
@@ -166,7 +167,7 @@ export function useWorkflowActionsMenu(
         await ensureWorkflowActive(workflow)
         await commandStore.execute('Comfy.SaveWorkflowAs')
       },
-      visible: isRoot && writable
+      visible: isRoot && canCreateInSelected
     })
 
     addItem({

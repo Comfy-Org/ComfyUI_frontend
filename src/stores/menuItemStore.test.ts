@@ -1,9 +1,15 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 
@@ -112,4 +118,73 @@ describe('menuItemStore', () => {
       }
     }
   )
+
+  it('keeps Save visible while hiding Save As and Duplicate for a retained workflow in a read-only project', async () => {
+    try {
+      const commandStore = useCommandStore()
+      for (const id of [
+        'Comfy.SaveWorkflow',
+        'Comfy.RenameWorkflow',
+        'Comfy.SaveWorkflowAs',
+        'Comfy.DuplicateWorkflow'
+      ]) {
+        commandStore.registerCommand({
+          id,
+          label: id,
+          function: () => undefined
+        })
+      }
+
+      const writableProject = {
+        ...listProjectsByRole.editor.projects[1],
+        id: 'proj-writable',
+        name: 'Writable'
+      }
+      const readOnlyProject = {
+        ...listProjectsByRole.viewer.projects[1],
+        id: 'proj-readonly',
+        name: 'ReadOnly'
+      }
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce({
+        ...listProjectsByRole.editor,
+        projects: [
+          listProjectsByRole.editor.projects[0],
+          writableProject,
+          readOnlyProject
+        ]
+      })
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-readonly')
+
+      const workflowStore = useWorkflowStore()
+      workflowStore.activeWorkflow = fromPartial<
+        NonNullable<typeof workflowStore.activeWorkflow>
+      >({
+        instanceId: 'wf-writable',
+        isPersisted: true
+      })
+      setProjectWorkflowMeta('wf-writable', {
+        id: 'remote-wf-1',
+        projectId: 'proj-writable',
+        latestVersion: 1
+      })
+
+      const menuItemStore = useMenuItemStore()
+      const isVisible = (id: string) => {
+        const item = menuItemStore.commandIdToMenuItem(id)
+        return typeof item.visible === 'function'
+          ? item.visible()
+          : item.visible
+      }
+
+      expect(isVisible('Comfy.SaveWorkflow')).toBe(true)
+      expect(isVisible('Comfy.RenameWorkflow')).toBe(true)
+      expect(isVisible('Comfy.SaveWorkflowAs')).toBe(false)
+      expect(isVisible('Comfy.DuplicateWorkflow')).toBe(false)
+    } finally {
+      clearProjectWorkflowMeta()
+      setSelectedProjectId(undefined)
+    }
+  })
 })

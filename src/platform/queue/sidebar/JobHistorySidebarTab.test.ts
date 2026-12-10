@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
@@ -10,17 +11,27 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { useJobList } from '@/platform/queue/composables/useJobList'
 import JobHistorySidebarTab from '@/platform/queue/sidebar/JobHistorySidebarTab.vue'
 
+type JobListReturn = ReturnType<typeof useJobList>
+
+function createJobListMock(): JobListReturn {
+  return {
+    selectedJobTab: ref<JobListReturn['selectedJobTab']['value']>('All'),
+    selectedWorkflowFilter: ref<'all' | 'current'>('all'),
+    selectedSortMode:
+      ref<JobListReturn['selectedSortMode']['value']>('mostRecent'),
+    searchQuery: ref(''),
+    hasFailedJobs: computed(() => false),
+    hasHeldJobs: computed(() => false),
+    allTasksSorted: computed(() => []),
+    filteredTasks: computed(() => []),
+    jobItems: computed(() => []),
+    groupedJobItems: computed(() => []),
+    currentNodeName: computed(() => '—')
+  }
+}
+
 vi.mock(import('@/platform/queue/composables/useJobList'), () => ({
-  useJobList: () =>
-    ({
-      selectedJobTab: { value: 'All' },
-      selectedWorkflowFilter: { value: 'all' },
-      selectedSortMode: { value: 'mostRecent' },
-      searchQuery: { value: '' },
-      hasFailedJobs: { value: false },
-      filteredTasks: { value: [] },
-      groupedJobItems: { value: [] }
-    }) as unknown as ReturnType<typeof useJobList>
+  useJobList: createJobListMock
 }))
 
 const i18n = createI18n({

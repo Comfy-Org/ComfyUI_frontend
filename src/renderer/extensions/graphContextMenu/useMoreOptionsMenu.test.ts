@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { useSelectionState } from '@/composables/graph/useSelectionState'
+import type {
+  NodeSelectionState,
+  useSelectionState
+} from '@/composables/graph/useSelectionState'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
@@ -13,32 +16,47 @@ import { useMoreOptionsMenu } from '@/renderer/extensions/graphContextMenu/useMo
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 
-const selectedNodes = ref<LGraphNode[]>([])
-const hasOutputNodesSelected = computed(() => selectedNodes.value.length > 0)
+type SelectedItem = ReturnType<
+  typeof useSelectionState
+>['selectedItems']['value'][number]
+
+const selectedItemsRef = ref<SelectedItem[]>([])
+const selectionFlags = ref<NodeSelectionState>({
+  collapsed: false,
+  pinned: false
+})
+
+function createSelectionStateMock(): ReturnType<typeof useSelectionState> {
+  const selectedItems = computed(() => selectedItemsRef.value)
+  const selectedNodes = computed(() =>
+    selectedItems.value.filter(
+      (item): item is LGraphNode => item instanceof LGraphNode
+    )
+  )
+  return {
+    selectedItems,
+    selectedNodes,
+    nodeDef: computed(() => null),
+    canOpenNodeInfo: computed(() => false),
+    openNodeInfo: () => false,
+    hasAny3DNodeSelected: computed(() => false),
+    hasAnySelection: computed(() => selectedItems.value.length > 0),
+    hasGroupedNodesSelection: computed(() => false),
+    hasSingleSelection: computed(() => selectedItems.value.length === 1),
+    hasMultipleSelection: computed(() => selectedItems.value.length > 1),
+    isSingleNode: computed(() => selectedNodes.value.length === 1),
+    isSingleSubgraph: computed(() => false),
+    isSingleImageNode: computed(() => false),
+    hasSubgraphs: computed(() => false),
+    hasImageNode: computed(() => false),
+    hasOutputNodesSelected: computed(() => selectedNodes.value.length > 0),
+    selectedNodesStates: computed(() => selectionFlags.value),
+    computeSelectionFlags: () => selectionFlags.value
+  }
+}
 
 vi.mock(import('@/composables/graph/useSelectionState'), () => ({
-  useSelectionState: () =>
-    ({
-      selectedItems: selectedNodes,
-      selectedNodes,
-      hasOutputNodesSelected,
-      hasSubgraphs: computed(() => false),
-      hasImageNode: computed(() => false),
-      canOpenNodeInfo: computed(() => false),
-      hasMultipleSelection: computed(() => false),
-      isSingleNode: computed(() => true),
-      hasAnySelection: computed(() => selectedNodes.value.length > 0),
-      computeSelectionFlags: () => ({
-        hasAny: true,
-        hasMultiple: false,
-        allPinned: false,
-        allBypassed: false,
-        allCollapsed: false,
-        allMuted: false,
-        hasSubgraphs: false,
-        hasConvertibleToSubgraph: false
-      })
-    }) as unknown as ReturnType<typeof useSelectionState>
+  useSelectionState: createSelectionStateMock
 }))
 
 const i18n = createI18n({
@@ -63,7 +81,8 @@ function mountMoreOptionsMenu() {
 
 beforeEach(() => {
   setSelectedProjectId(undefined)
-  selectedNodes.value = [new LGraphNode('Output')]
+  selectedItemsRef.value = [new LGraphNode('Output')]
+  selectionFlags.value = { collapsed: false, pinned: false }
 })
 
 describe('useMoreOptionsMenu project permissions', () => {

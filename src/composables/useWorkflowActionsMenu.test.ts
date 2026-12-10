@@ -510,7 +510,7 @@ describe('useWorkflowActionsMenu', () => {
     }
   )
 
-  it('keeps workflow write items visible for a retained workflow from a writable project after switching to a read-only project', async () => {
+  it('keeps in-place workflow actions visible and hides Save As and Duplicate for a retained workflow after switching to a read-only project', async () => {
     try {
       const writableProject = {
         ...listProjectsByRole.editor.projects[1],
@@ -547,8 +547,11 @@ describe('useWorkflowActionsMenu', () => {
         .filter((item) => !('separator' in item) && item.visible !== false)
         .map((item) => ('id' in item ? item.id : undefined))
 
-      for (const id of ['rename', 'duplicate', 'save', 'save-as', 'delete']) {
+      for (const id of ['rename', 'save', 'delete']) {
         expect(visibleIds).toContain(id)
+      }
+      for (const id of ['duplicate', 'save-as']) {
+        expect(visibleIds).not.toContain(id)
       }
     } finally {
       clearProjectWorkflowMeta()

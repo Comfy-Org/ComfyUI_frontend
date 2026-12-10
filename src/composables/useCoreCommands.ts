@@ -189,8 +189,8 @@ export function useCoreCommands(): ComfyCommand[] {
       menubarLabel: 'Save As',
       category: 'essentials' as const,
       function: async () => {
+        if (!can('project.workflow', 'write_own')) return
         const workflow = useWorkflowStore().activeWorkflow as ComfyWorkflow
-        if (!canWriteWorkflow(workflow)) return
         await workflowService.saveWorkflowAs(workflow)
       }
     },
@@ -748,7 +748,7 @@ export function useCoreCommands(): ComfyCommand[] {
       versionAdded: '1.6.15',
       function: async () => {
         const workflow = workflowStore.activeWorkflow
-        if (!workflow || !canWriteWorkflow(workflow)) return
+        if (!workflow || !can('project.workflow', 'write_own')) return
         await workflowService.duplicateWorkflow(workflow, {
           initiator: 'user'
         })
