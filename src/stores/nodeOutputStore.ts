@@ -273,13 +273,17 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return buildImageUrls(node, getNodeOutputByExecutionId(executionId))
   }
 
+  function cloneOutput(output: ExecutedWsMessage['output']) {
+    const copied = clone(output)
+    runImageOutput.mirrorImageOrigins(output.images, copied.images)
+    return copied
+  }
+
   function mirrorOutput(
     nodeLocatorId: NodeLocatorId,
     output: ExecutedWsMessage['output']
   ) {
-    const mirrored = clone(output)
-    runImageOutput.mirrorImageOrigins(output.images, mirrored.images)
-    useApp().nodeOutputs[nodeLocatorId] = mirrored
+    useApp().nodeOutputs[nodeLocatorId] = cloneOutput(output)
   }
 
   function setOutputsByLocatorId(
@@ -614,7 +618,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function snapshotOutputs(): Record<string, ExecutedWsMessage['output']> {
     return Object.fromEntries(
       Object.entries(nodeOutputs.value).flatMap(([id, output]) =>
-        output ? [[id, clone(output)]] : []
+        output ? [[id, cloneOutput(output)]] : []
       )
     )
   }
