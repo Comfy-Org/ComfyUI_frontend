@@ -55,7 +55,9 @@ The failure is reported once. When the errors overlay shows it, queue
 submission resolves `false` instead of rejecting, as it does for backend
 validation errors, so the Run command does not add a toast. When the overlay
 does not open (the errors tab is off, or the user has switched workflows), the
-rejection reaches the Run command's toast as before.
+rejection reaches the Run command's toast as before. `app.queuePrompt` keeps
+its overloads: resolving `false` for a run that was not queued is what it
+already does when backend validation fails.
 
 A wrapper that forwards its arguments (`apply(this, arguments)`, `...args`)
 keeps the marking. Every wrapper in the acceptance pack set forwards them.
