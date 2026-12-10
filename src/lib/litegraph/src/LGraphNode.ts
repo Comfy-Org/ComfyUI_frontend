@@ -1,3 +1,4 @@
+import { isArrayLike } from 'es-toolkit/compat'
 import type {
   Size2D,
   PointTuple as Point,
@@ -277,11 +278,13 @@ function configureCanonicalField(
     target[key] = incoming
     return
   }
+  const current = target[key]
   if (key === 'pos' || key === 'size') {
-    target[key] = incoming
+    target[key] = isArrayLike(current)
+      ? Object.assign(Array.from(current), incoming)
+      : incoming
     return
   }
-  const current = target[key]
   if (
     current &&
     typeof current === 'object' &&
