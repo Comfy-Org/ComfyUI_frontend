@@ -58,6 +58,7 @@ vi.mock<unknown>(
         selectedTeamStop: mockSelectedTeamStop,
         selectedBillingCycle: ref('yearly'),
         activeCheckoutActionUrl: ref(null),
+        recoveredVerification: ref(false),
         authenticationState: ref(null),
         isPolling: ref(false),
         isTeamCheckout: computed(() => false),

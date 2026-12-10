@@ -229,6 +229,12 @@ export function useSubscriptionCheckout(
   const parkedCheckoutRecovery = computed(
     () => activeCheckoutOperation.value?.phase === 'awaiting_payment_method'
   )
+  // Before this checkout starts an operation, a verification link belongs to
+  // a prior attempt, not necessarily the selected quote.
+  const recoveredVerification = computed(
+    () =>
+      !activeCheckoutOperationId.value && Boolean(activeCheckoutActionUrl.value)
+  )
   const authenticationState = computed(
     () => activeCheckoutOperation.value?.authenticationState ?? null
   )
@@ -1700,6 +1706,7 @@ export function useSubscriptionCheckout(
     selectedTeamStop,
     selectedBillingCycle,
     activeCheckoutActionUrl,
+    recoveredVerification,
     authenticationState,
     parkedCheckoutRecovery,
     isPolling,

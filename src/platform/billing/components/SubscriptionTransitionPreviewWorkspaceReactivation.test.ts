@@ -194,6 +194,31 @@ describe('SubscriptionTransitionPreviewWorkspace reactivation disclosure', () =>
       }
     )
 
+    it('does not display a new reactivation quote while showing earlier payment recovery', () => {
+      render(SubscriptionTransitionPreviewWorkspace, {
+        props: {
+          previewData: cancelled({
+            requires_reactivation_confirmation: true,
+            requires_reactivation_charge_confirmation: true
+          }),
+          actionUrl: 'https://verify.example',
+          recoveredVerification: true
+        },
+        global: { plugins: [i18n] }
+      })
+      expect(
+        screen.queryByText('Reactivating your subscription')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /Confirm & reactivate/ })
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', {
+          name: 'subscription.preview.completeVerification'
+        })
+      ).toBeInTheDocument()
+    })
+
     it('ignores a cancelled subscription status the preview does not serve as reactivating', () => {
       mockSubscription.value = {
         isCancelled: true,

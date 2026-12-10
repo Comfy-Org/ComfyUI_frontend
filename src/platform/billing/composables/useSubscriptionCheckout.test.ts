@@ -3670,6 +3670,7 @@ describe('useSubscriptionCheckout', () => {
       expect(checkout.activeCheckoutActionUrl.value).toBe(
         'https://pay.example/op-3'
       )
+      expect(checkout.recoveredVerification.value).toBe(true)
     })
 
     it('holds the rail it read at setup when the flag flips mid-checkout', async () => {
@@ -3703,6 +3704,7 @@ describe('useSubscriptionCheckout', () => {
       const checkout = await setupWithApprovedPreview()
 
       expect(checkout.activeCheckoutActionUrl.value).toBeNull()
+      expect(checkout.recoveredVerification.value).toBe(false)
     })
   })
 

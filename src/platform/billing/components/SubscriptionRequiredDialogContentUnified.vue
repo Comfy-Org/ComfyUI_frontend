@@ -71,6 +71,7 @@
         :team-plan="isTeamPreview ? selectedTeamStop : null"
         :is-loading="isPreviewLoading"
         :action-url="activeCheckoutActionUrl"
+        :recovered-verification
         :authentication-state
         :payment-cancelable
         :canceling-payment="isCancelingPayment"
@@ -94,6 +95,7 @@
         :billing-cycle="selectedBillingCycle"
         :is-loading="isPreviewLoading"
         :action-url="activeCheckoutActionUrl"
+        :recovered-verification
         :authentication-state
         :parked-checkout-recovery
         @add-credit-card="
@@ -168,6 +170,7 @@ const {
   selectedTeamStop,
   selectedBillingCycle,
   activeCheckoutActionUrl,
+  recoveredVerification,
   authenticationState,
   parkedCheckoutRecovery,
   isPolling,

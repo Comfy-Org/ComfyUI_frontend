@@ -83,6 +83,7 @@
       :billing-cycle="selectedBillingCycle"
       :is-loading="isSubscribing || isPolling"
       :action-url="activeCheckoutActionUrl"
+      :recovered-verification
       :authentication-state
       :parked-checkout-recovery
       @add-credit-card="handleAddCreditCard"
@@ -99,6 +100,7 @@
       :preview-data="previewData"
       :is-loading="isSubscribing || isPolling"
       :action-url="activeCheckoutActionUrl"
+      :recovered-verification
       :authentication-state
       :payment-cancelable
       :canceling-payment="isCancelingPayment"
@@ -164,6 +166,7 @@ const {
   selectedTierKey,
   selectedBillingCycle,
   activeCheckoutActionUrl,
+  recoveredVerification,
   authenticationState,
   parkedCheckoutRecovery,
   isPolling,

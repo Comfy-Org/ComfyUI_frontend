@@ -16,7 +16,14 @@
           {{ copy.confirmPayment }}
         </CheckoutTitle>
       </div>
-      <slot v-if="summaryReplaced" name="summary" />
+      <p
+        v-if="showRecoveredVerification"
+        role="status"
+        class="m-0 text-sm text-muted-foreground"
+      >
+        {{ copy.pendingVerificationDetail }}
+      </p>
+      <slot v-else-if="summaryReplaced" name="summary" />
       <template v-else>
         <CheckoutSubscribeSummary
           :plan
@@ -55,6 +62,7 @@
         :is-loading
         :pay-disabled
         :verification-url="verificationOffered ? actionUrl : null"
+        :recovered-verification="showRecoveredVerification"
         :verification-pending="Boolean(actionUrl) || verificationRecoveryActive"
         :quote-is-current
         :embedded-checkout-enabled
@@ -121,6 +129,7 @@ const {
   quoteIsCurrent = false,
   isApplyingPromotionCode = false,
   embeddedCheckoutEnabled = false,
+  recoveredVerification = false,
   summaryReplaced = false
 } = defineProps<{
   plan: CheckoutPlan
@@ -147,6 +156,7 @@ const {
   embeddedCheckoutEnabled?: boolean
   /** The host summarizes a payment it did not quote here in the `summary` slot. */
   summaryReplaced?: boolean
+  recoveredVerification?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -226,6 +236,9 @@ const recoveryState = computed(() => ({
 }))
 const verificationOffered = computed(() =>
   isVerificationOffered(recoveryState.value)
+)
+const showRecoveredVerification = computed(
+  () => recoveredVerification && verificationOffered.value
 )
 const verificationRecoveryActive = computed(() =>
   isVerificationRecoveryActive(recoveryState.value)

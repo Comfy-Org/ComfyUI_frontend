@@ -1,5 +1,5 @@
 <template>
-  <p role="status" class="m-0 text-sm text-muted-foreground">
+  <p v-if="showDetail" role="status" class="m-0 text-sm text-muted-foreground">
     {{ copy.pendingVerificationDetail }}
   </p>
   <CheckoutButton
@@ -20,8 +20,13 @@
 import CheckoutButton from './CheckoutButton.vue'
 import type { CheckoutCopy } from './checkoutCopy'
 
-const { actionUrl, copy } = defineProps<{
+const {
+  actionUrl,
+  copy,
+  showDetail = true
+} = defineProps<{
   actionUrl: string
+  showDetail?: boolean
   copy: Pick<CheckoutCopy, 'pendingVerificationDetail' | 'completeVerification'>
 }>()
 

@@ -166,6 +166,26 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
     expect(emitted().addCreditCard).toBeTruthy()
   })
 
+  it('replaces the selected price with the recovery explanation for an earlier payment', () => {
+    render(SubscriptionAddPaymentPreviewWorkspace, {
+      props: {
+        tierKey: 'creator',
+        actionUrl: 'https://verify.example',
+        recoveredVerification: true
+      },
+      global: globalOptions
+    })
+    expect(screen.queryByText('$35')).toBeNull()
+    expect(
+      screen.getByText('subscription.preview.pendingVerificationDetail')
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', {
+        name: 'subscription.preview.completeVerification'
+      })
+    ).toBeTruthy()
+  })
+
   it('opens verification only from its button without exposing the URL', async () => {
     const actionUrl = 'https://verify.example/sensitive-token'
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window)
@@ -174,7 +194,7 @@ describe('SubscriptionAddPaymentPreviewWorkspace', () => {
       global: globalOptions
     })
 
-    expect(screen.queryByText('$35')).toBeNull()
+    expect(screen.getByText('$35')).toBeTruthy()
     expect(
       screen.getByText('subscription.preview.pendingVerificationDetail')
     ).toBeTruthy()

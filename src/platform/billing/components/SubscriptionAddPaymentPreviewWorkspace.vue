@@ -9,9 +9,7 @@
     :preview-data
     :action-url
     :authentication-state
-    :summary-replaced="
-      Boolean(actionUrl) && authenticationState !== 'failed_retryable'
-    "
+    :recovered-verification
     :parked-checkout-recovery
     @add-credit-card="emit('addCreditCard')"
     @back="emit('back')"
@@ -46,6 +44,7 @@ interface Props {
   teamPlan?: TeamPlanSelection | null
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null
+  recoveredVerification?: boolean
   parkedCheckoutRecovery?: boolean
 }
 
@@ -56,6 +55,7 @@ const {
   previewData = null,
   teamPlan = null,
   actionUrl = null,
+  recoveredVerification = false,
   authenticationState = null,
   parkedCheckoutRecovery = false
 } = defineProps<Props>()

@@ -29,6 +29,7 @@
   <CheckoutVerificationPrompt
     v-if="verificationUrl"
     :action-url="verificationUrl"
+    :show-detail="!recoveredVerification"
     :copy
   />
 
@@ -53,7 +54,10 @@
   />
 
   <CheckoutButton
-    v-if="payAction === 'pay' || payAction === 'subscribe'"
+    v-if="
+      !recoveredVerification &&
+      (payAction === 'pay' || payAction === 'subscribe')
+    "
     :variant="payAction === 'pay' ? 'inverted' : 'tertiary'"
     size="lg"
     class="w-full rounded-lg"
@@ -100,6 +104,7 @@ const {
   isLoading,
   payDisabled,
   verificationUrl,
+  recoveredVerification = false,
   verificationPending,
   quoteIsCurrent,
   embeddedCheckoutEnabled,
@@ -117,6 +122,7 @@ const {
   payDisabled: boolean
   /** Set while a 3DS verification is on offer. */
   verificationUrl: string | null
+  recoveredVerification?: boolean
   verificationPending: boolean
   quoteIsCurrent: boolean
   embeddedCheckoutEnabled: boolean

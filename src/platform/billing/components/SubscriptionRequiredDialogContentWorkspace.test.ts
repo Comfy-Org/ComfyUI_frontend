@@ -128,6 +128,7 @@ describe('SubscriptionRequiredDialogContentWorkspace', () => {
       selectedTierKey: ref('standard'),
       selectedBillingCycle: ref('yearly'),
       activeCheckoutActionUrl: ref(null),
+      recoveredVerification: ref(false),
       isPolling: ref(false),
       handleSubscribeClick: mockHandleSubscribeClick,
       handleBackToPricing: mockHandleBackToPricing,

@@ -9,9 +9,7 @@
     :is-loading
     :action-url
     :authentication-state
-    :summary-replaced="
-      Boolean(actionUrl) && authenticationState !== 'failed_retryable'
-    "
+    :recovered-verification
     :payment-cancelable
     :canceling-payment
     :cancel-payment-error
@@ -49,6 +47,7 @@ const {
   isLoading = false,
   teamPlan = null,
   actionUrl = null,
+  recoveredVerification = false,
   authenticationState = null,
   paymentCancelable = false,
   cancelingPayment = false,
@@ -61,6 +60,7 @@ const {
   teamPlan?: TeamPlanSelection | null
   actionUrl?: string | null
   authenticationState?: BillingAuthenticationState | null
+  recoveredVerification?: boolean
   paymentCancelable?: boolean
   cancelingPayment?: boolean
   cancelPaymentError?: string | null

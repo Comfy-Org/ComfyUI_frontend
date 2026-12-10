@@ -17,12 +17,12 @@
         <CheckoutTitle
           class="m-0 flex-1 text-center text-xl font-semibold text-foreground lg:text-2xl"
         >
-          {{ confirmTitle }}
+          {{ showRecoveredVerification ? copy.confirmPayment : confirmTitle }}
         </CheckoutTitle>
         <div class="size-8 shrink-0" aria-hidden="true" />
       </div>
       <CheckoutReactivationBanner
-        v-if="isReactivating"
+        v-if="isReactivating && !showRecoveredVerification"
         v-model:confirmed="reactivationConfirmed"
         :title="bannerTitle"
         :segments="bannerSegments"
@@ -33,7 +33,14 @@
         "
       />
 
-      <slot v-if="summaryReplaced" name="summary" />
+      <p
+        v-if="showRecoveredVerification"
+        role="status"
+        class="m-0 text-sm text-muted-foreground"
+      >
+        {{ copy.pendingVerificationDetail }}
+      </p>
+      <slot v-else-if="summaryReplaced" name="summary" />
       <template v-else>
         <CheckoutTransitionSummary
           :plan-name="plan.name"
@@ -78,6 +85,7 @@
       <CheckoutVerificationPrompt
         v-if="verificationUrl"
         :action-url="verificationUrl"
+        :show-detail="!showRecoveredVerification"
         :copy
       />
 
@@ -97,6 +105,7 @@
       </template>
 
       <CheckoutButton
+        v-if="!showRecoveredVerification"
         :variant="actionUrl ? 'tertiary' : 'inverted'"
         size="lg"
         class="w-full rounded-lg"
@@ -159,6 +168,7 @@ const {
   quoteIsCurrent = false,
   isApplyingPromotionCode = false,
   embeddedCheckoutEnabled = false,
+  recoveredVerification = false,
   summaryReplaced = false,
   paymentCancelable = false,
   cancelingPayment = false,
@@ -184,6 +194,7 @@ const {
   embeddedCheckoutEnabled?: boolean
   /** The host summarizes a payment it did not quote here in the `summary` slot. */
   summaryReplaced?: boolean
+  recoveredVerification?: boolean
   /** The server's `cancelable` for the pending payment; the cancel is offered only on true. */
   paymentCancelable?: boolean
   cancelingPayment?: boolean
@@ -208,6 +219,9 @@ const recoveryState = computed(() => ({
 }))
 const verificationUrl = computed(() =>
   isVerificationOffered(recoveryState.value) ? actionUrl : null
+)
+const showRecoveredVerification = computed(
+  () => recoveredVerification && Boolean(verificationUrl.value)
 )
 const verificationRecoveryActive = computed(() =>
   isVerificationRecoveryActive(recoveryState.value)
