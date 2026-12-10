@@ -304,7 +304,10 @@ describe('Autogrow', () => {
     subgraph.add(inner)
     connectInput(inner, 1, subgraph)
     connectInput(inner, 2, subgraph)
-    connectInput(inner, 3, subgraph)
+    for (const slot of [3, 2, 1]) {
+      const link = connectInput(inner, slot, subgraph)
+      subgraph.getNodeById(link.origin_id)!.title = `source ${slot}`
+    }
 
     graph.unpackSubgraph(host, { skipMissingNodes: true })
 
@@ -312,6 +315,12 @@ describe('Autogrow', () => {
     expect(
       unpacked.inputs.map((_, slot) => unpacked.isInputConnected(slot))
     ).toStrictEqual([false, true, true, true, false])
+    expect(
+      unpacked.inputs.map((_, slot) => {
+        const link = unpacked.getInputLink(slot)
+        return link ? graph.getNodeById(link.origin_id)?.title : undefined
+      })
+    ).toStrictEqual([undefined, 'source 1', 'source 2', 'source 3', undefined])
   })
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
   test('Can name by prefix', () => {
