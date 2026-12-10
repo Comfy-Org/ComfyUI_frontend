@@ -46,6 +46,7 @@ import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugme
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 import { textCompletions } from '@/renderer/extensions/textEditor/textCompletion'
 import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
+import type { CompletionTrigger } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
 const {
@@ -115,12 +116,17 @@ function apply(action: (typeof actions.value)[number]) {
     )
 }
 
-function suggest(text: string, caret: number): TextareaCompletion[] {
+function suggest(
+  text: string,
+  caret: number,
+  trigger: CompletionTrigger
+): TextareaCompletion[] {
   const widgetTarget = widget.value
   if (!widgetTarget) return []
   const suggestions = contributions.value.flatMap((item) => {
     const augmentation = item.augmentation
     if (augmentation.kind !== 'text-completion') return []
+    if (trigger === 'click' && !augmentation.openOnClick) return []
     return (
       evaluate(item, () => ({
         ok: true as const,

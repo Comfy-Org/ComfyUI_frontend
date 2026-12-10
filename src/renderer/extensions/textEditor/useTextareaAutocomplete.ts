@@ -61,6 +61,8 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
   }
 }
 
+export type CompletionTrigger = 'input' | 'click'
+
 export function useTextareaAutocomplete({
   element,
   floating,
@@ -70,7 +72,11 @@ export function useTextareaAutocomplete({
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
   enabled: () => boolean
-  suggest: (text: string, caret: number) => TextareaCompletion[]
+  suggest: (
+    text: string,
+    caret: number,
+    trigger: CompletionTrigger
+  ) => TextareaCompletion[]
 }) {
   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
   const query = shallowRef<{
@@ -92,7 +98,7 @@ export function useTextareaAutocomplete({
     query.value = undefined
   }
 
-  function sync() {
+  function sync(trigger: CompletionTrigger = 'input') {
     const input = element()
     const current = edit.snapshot()
     if (
@@ -105,7 +111,7 @@ export function useTextareaAutocomplete({
       return
     }
     const to = input.selectionStart
-    const found = suggest(input.value, to)
+    const found = suggest(input.value, to, trigger)
     if (!found.length) {
       close()
       return
@@ -152,8 +158,10 @@ export function useTextareaAutocomplete({
     if (query.value) sync()
   }
 
-  useEventListener(element, 'input', sync)
-  useEventListener(element, 'click', followCaret)
+  useEventListener(element, 'input', () => sync())
+  useEventListener(element, 'click', () =>
+    query.value ? sync() : sync('click')
+  )
   useEventListener(element, 'select', () => {
     const input = element()
     if (

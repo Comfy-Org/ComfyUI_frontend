@@ -805,6 +805,28 @@ describe('showTextEditor', () => {
     }
   )
 
+  it('asks only providers that open on click when the textarea is clicked', async () => {
+    const user = userEvent.setup()
+    const editor = await openCompletionEditor(
+      {
+        id: 'plot',
+        openOnClick: true,
+        minQueryLength: 0,
+        suggest: (query) => (query === '' ? ['<1:v_label>'] : [])
+      },
+      { id: 'tags', minQueryLength: 1, suggest: () => ['blue eyes'] }
+    )
+    stubNativeInsertText(editor)
+
+    await user.click(editor)
+
+    expect(
+      screen.queryAllByRole('option').map((item) => item.textContent.trim())
+    ).toEqual(['<1:v_label>'])
+    await user.keyboard('{Enter}')
+    expect(editor).toHaveValue('<1:v_label>')
+  })
+
   it('updates a widget hint from live text and removes it when its extension is disabled', async () => {
     const user = userEvent.setup()
     const source = ref('blue')

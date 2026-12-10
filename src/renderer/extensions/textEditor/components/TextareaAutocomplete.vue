@@ -47,6 +47,7 @@ import { useId, useTemplateRef, watch, watchEffect } from 'vue'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTextareaAutocomplete } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
+import type { CompletionTrigger } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 
 const {
   element,
@@ -57,7 +58,11 @@ const {
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
-  suggest: (text: string, caret: number) => TextareaCompletion[]
+  suggest: (
+    text: string,
+    caret: number,
+    trigger: CompletionTrigger
+  ) => TextareaCompletion[]
   providerKey: unknown
   teleported?: boolean
 }>()
