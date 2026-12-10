@@ -936,13 +936,19 @@ it('collapses the compatible replacements and deprecated nodes sections independ
 
 it('shows the compatible replacements offer only while the Issues search matches the original node type', async () => {
   const pinia = activePinia()
-  showCompatibleSliderInRootGraph()
+  const { graph } = showCompatibleSliderInRootGraph()
+  graph.nodes[0].title = 'Volume'
   const { user } = renderList(pinia)
   function offer() {
     return screen.queryByTestId('compatibility-offer-group')
   }
   expect(offer()).toBeInTheDocument()
 
+  await user.type(screen.getByRole('textbox'), 'Volume')
+  expect(offer()).not.toBeInTheDocument()
+  expect(screen.getByText('No items match your search')).toBeInTheDocument()
+
+  await user.clear(screen.getByRole('textbox'))
   await user.type(screen.getByRole('textbox'), 'KSampler')
   expect(offer()).not.toBeInTheDocument()
   expect(screen.getByText('No items match your search')).toBeInTheDocument()
@@ -955,7 +961,7 @@ it('shows the compatible replacements offer only while the Issues search matches
   ).not.toBeInTheDocument()
 })
 
-it('counts the listed nodes in the compatible replacements offer, accepts them all, and Skip for Now withdraws it', async () => {
+it('counts the listed nodes in the compatible replacements offer, calls Accept, and Skip for Now withdraws it', async () => {
   const pinia = activePinia()
   const { graph, Slider } = showCompatibleSliderInRootGraph()
   graph.add(new Slider())

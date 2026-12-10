@@ -1,14 +1,11 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  canTransferReplacementOwnership,
-  transferReplacementOwnership
-} from '@/core/graph/nodeShell/nodeShellState'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { ComfyApp } from '@/scripts/app'
 import { app } from '@/scripts/app'
 
 import {
@@ -21,18 +18,14 @@ import { useCompatibilityOfferStore } from './compatibilityOfferStore'
 import { useNodeReplacementStore } from './nodeReplacementStore'
 import { packSwapRepair } from './packSwapRepair'
 
-vi.mock(import('@/core/graph/nodeShell/nodeShellState'), { spy: true })
-vi.mock<unknown>(import('@/scripts/app'), async () => {
+vi.mock(import('@/scripts/app'), async () => {
   const { shallowReactive } = await import('vue')
   return {
-    app: shallowReactive({
-      rootGraph: null,
-      rootGraphOrUndefined: undefined,
-      canvas: null
-    })
+    app: fromPartial<ComfyApp>(
+      shallowReactive({ rootGraphOrUndefined: undefined })
+    )
   }
 })
-vi.mock(import('@/i18n'))
 
 function loadedGraph({ readOnly = false } = {}) {
   const Slider = registerCompatibleSlider()
@@ -58,10 +51,6 @@ describe('useCompatibilityOfferStore', () => {
 
   beforeEach(() => {
     enableCompatibleSliders()
-    vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)
-    vi.mocked(transferReplacementOwnership).mockReturnValue(true)
-    beforeChange.mockClear()
-    afterChange.mockClear()
     useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
       changeTracker: { beforeChange, afterChange }
     })
@@ -122,6 +111,17 @@ describe('useCompatibilityOfferStore', () => {
       expect(offer.nodes).toEqual([])
     }
   )
+
+  it('lists the nodes once the replacements arrive after the workflow loaded', () => {
+    useNodeReplacementStore().replacements = {}
+    const offer = useCompatibilityOfferStore()
+    const { sliders } = loadedGraph()
+    expect(offer.nodes).toEqual([])
+
+    useNodeReplacementStore().replacements = { mxSlider: [COMPATIBLE_SLIDER] }
+
+    expect(offer.nodes).toEqual(sliders)
+  })
 
   it('checks only the nodes whose type has a compatible replacement', () => {
     const checkNode = vi.spyOn(
