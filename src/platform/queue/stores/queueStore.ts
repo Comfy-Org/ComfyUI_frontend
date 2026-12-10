@@ -191,14 +191,18 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
-  function recordClearedRuns() {
+  let queueClearGeneration = 0
+  let queueClearRequestsInFlight = 0
+
+  function recordClearedRuns(isCancellationTimeAmbiguous: () => boolean) {
     runImageOutput.reconcileQueueClear(async (jobId) => {
       const signal = createTimeoutSignal(5_000)
       const status = await awaitWithAbort(
         api.getJobStatus(jobId, signal),
         signal
       )
-      if (status === 'cancelled') return status
+      if (status === 'cancelled')
+        return isCancellationTimeAmbiguous() ? 'cancelled_time_unknown' : status
       if (!isCloud && status === 'not_found') return 'ambiguous_missing'
     })
   }
@@ -210,12 +214,24 @@ export const useQueueStore = defineStore('queue', () => {
     let recordedQueueClear = false
     const results = await Promise.all(
       targets.map(async (type) => {
-        const cleared = await api.clearItems(type)
-        if (type === 'queue' && cleared && !recordedQueueClear) {
-          recordedQueueClear = true
-          recordClearedRuns()
+        if (type !== 'queue')
+          return { type, cleared: await api.clearItems(type) }
+
+        const generation = ++queueClearGeneration
+        const overlapsRequest = queueClearRequestsInFlight > 0
+        queueClearRequestsInFlight++
+        try {
+          const cleared = await api.clearItems(type)
+          if (cleared && !recordedQueueClear) {
+            recordedQueueClear = true
+            recordClearedRuns(
+              () => overlapsRequest || generation !== queueClearGeneration
+            )
+          }
+          return { type, cleared }
+        } finally {
+          queueClearRequestsInFlight--
         }
-        return { type, cleared }
       })
     )
     if (results.some(({ type, cleared }) => type === 'queue' && cleared))

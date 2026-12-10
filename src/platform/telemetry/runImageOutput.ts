@@ -10,7 +10,11 @@ const DEADLINE_MS = 120_000
 const MAX_EARLY_PROMPTS = 32
 
 type ExecutionFailure = 'execution_failed' | 'cancelled'
-type QueueClearStatus = 'cancelled' | 'ambiguous_missing' | undefined
+type QueueClearStatus =
+  | 'cancelled'
+  | 'cancelled_time_unknown'
+  | 'ambiguous_missing'
+  | undefined
 type ReadClearStatus = (promptId: string) => Promise<QueueClearStatus>
 type QueueClear = {
   at: number | null
@@ -371,10 +375,12 @@ export function createRunImageOutputTracker() {
 
     function applyClearStatus(status: QueueClearStatus, at: number | null) {
       if (state.kind !== 'accepted' || executionCompleted) return
-      if (status === 'cancelled') {
-        if (at === null) resolve('queue_status_unknown', deadlineAt)
-        else resolve('cancelled', at)
-      }
+      if (
+        status === 'cancelled_time_unknown' ||
+        (status === 'cancelled' && at === null)
+      )
+        return resolve('queue_status_unknown', deadlineAt)
+      if (status === 'cancelled' && at !== null) return resolve('cancelled', at)
       if (status === 'ambiguous_missing') missingAfterClear = true
     }
 

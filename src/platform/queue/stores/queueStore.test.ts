@@ -1087,6 +1087,81 @@ describe('useQueueStore', () => {
       )
     })
 
+    it('preserves cancellation-time uncertainty when a later queue clear returns first', async () => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('pend-1')
+      onTestFinished(() => runImageOutput.observeFailure('pend-1', 'cancelled'))
+
+      let finishFirstClear!: (cleared: boolean) => void
+      const firstResponse = new Promise<boolean>((resolve) => {
+        finishFirstClear = resolve
+      })
+      vi.mocked(api.clearItems)
+        .mockReturnValueOnce(firstResponse)
+        .mockResolvedValueOnce(true)
+      vi.mocked(api.getJobStatus).mockResolvedValue('cancelled')
+
+      vi.advanceTimersByTime(25)
+      const firstClear = store.clear(['queue'])
+      vi.advanceTimersByTime(50)
+      const queueCleared = await store.clear(['queue'])
+      const outcomeBeforeFirstResponse = emit.mock.lastCall?.[0]
+      finishFirstClear(true)
+
+      expect(await firstClear).toBe(true)
+      expect(queueCleared).toBe(true)
+      expect(outcomeBeforeFirstResponse).toEqual(
+        expect.objectContaining({
+          phase: 'resolved',
+          outcome: 'queue_status_unknown',
+          duration_ms: 120_000
+        })
+      )
+      expect(emit).toHaveBeenCalledTimes(2)
+    })
+
+    it('preserves uncertainty when a new clear starts during a status lookup', async () => {
+      const emit = vi.fn()
+      const attempt = runImageOutput.start('local', emit)
+      attempt.beginSubmission(['save-image'])
+      attempt.accept('pend-1')
+      onTestFinished(() => runImageOutput.observeFailure('pend-1', 'cancelled'))
+
+      let finishStatus!: (status: 'cancelled') => void
+      const statusResponse = new Promise<'cancelled'>((resolve) => {
+        finishStatus = resolve
+      })
+      let finishSecondClear!: (cleared: boolean) => void
+      const secondResponse = new Promise<boolean>((resolve) => {
+        finishSecondClear = resolve
+      })
+      vi.mocked(api.clearItems)
+        .mockResolvedValueOnce(true)
+        .mockReturnValueOnce(secondResponse)
+      vi.mocked(api.getJobStatus).mockReturnValueOnce(statusResponse)
+
+      vi.advanceTimersByTime(25)
+      expect(await store.clear(['queue'])).toBe(true)
+      vi.advanceTimersByTime(50)
+      const secondClear = store.clear(['queue'])
+      finishStatus('cancelled')
+      await vi.advanceTimersByTimeAsync(0)
+      const outcomeBeforeSecondResponse = emit.mock.lastCall?.[0]
+      finishSecondClear(true)
+
+      expect(await secondClear).toBe(true)
+      expect(outcomeBeforeSecondResponse).toEqual(
+        expect.objectContaining({
+          phase: 'resolved',
+          outcome: 'queue_status_unknown',
+          duration_ms: 120_000
+        })
+      )
+      expect(emit).toHaveBeenCalledTimes(2)
+    })
+
     it('settles a confirmed queue clear before a slow history clear returns', async () => {
       const emit = vi.fn()
       const attempt = runImageOutput.start('local', emit)
