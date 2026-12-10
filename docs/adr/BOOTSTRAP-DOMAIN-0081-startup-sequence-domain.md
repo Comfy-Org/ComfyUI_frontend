@@ -51,10 +51,14 @@ The composition roots stay where they are and call into the domain:
 - `ComfyApp.setup` and node registration stay in `extension-runtime`, because
   they are the extension-facing lifecycle.
 
-Workflow loads that start after startup completes, such as opening another
-workflow or switching tabs, are timed by `bootstrapTracer.traceWorkflowLoad`
-and reported as the `workflow_load` RUM duration vital, with `outcome` and
-`node_count` in its context. A later load is a discrete operation inside a
+Workflow loads through `loadGraphData` that start after startup completes,
+such as opening another workflow, are timed by
+`bootstrapTracer.traceWorkflowLoad` and reported as the `workflow_load` RUM
+duration vital. Its context always has `outcome` (`loaded`, `skipped`, or
+`failed`); `node_count` is present only on loads that produced a graph, so
+skipped and failed loads omit it. Switching to a tab whose graph is still in
+memory does not configure a graph and emits no vital. A later load is a
+discrete operation inside a
 view, the case
 [ADR-TELEMETRY-STARTUP-0030](TELEMETRY-STARTUP-0030-production-startup-telemetry.md)
 reserves duration vitals for, so it adds no phase and does not reopen the
@@ -85,7 +89,9 @@ through their public files, and Fallow reports any deep import.
 
 The sequence itself is still split across three composition roots.
 
-Every workflow load after startup emits one RUM vital, so RUM volume grows with
-how often users open and switch workflows. The vital names the load's outcome
-and node count but not the time spent waiting behind an earlier load in the
-graph load queue, which it excludes.
+Where the RUM SDK is installed (cloud builds), each workflow load after
+startup emits one RUM vital, so RUM volume grows with how often users open
+workflows. Local and desktop builds emit nothing, and reporting is best effort:
+an error inside the RUM call drops that vital rather than failing the load. The
+vital excludes the time a load spends waiting behind an earlier load in the
+graph load queue.
