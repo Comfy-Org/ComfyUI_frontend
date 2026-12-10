@@ -671,6 +671,23 @@ describe('pack swaps', () => {
     }
   )
 
+  it('offers no compatible replacement for a node whose class carries the raw server definition', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+    const store = createPackSwapStore()
+    installPackSwapFixture()
+    const Override = Object.assign(class extends LGraphNode {}, {
+      nodeData: loaderDef(
+        'mxSlider',
+        'custom_nodes.ComfyUI-mxToolkit@0.9.92',
+        {}
+      )
+    })
+    const node = new Override('mxSlider', 'mxSlider')
+    new LGraph().add(node)
+
+    expect(store.getInstalledPackSwap(node)).toBeNull()
+  })
+
   it('keeps the offer when a reload refreshes a file list', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
     const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
