@@ -1,9 +1,15 @@
 import { createEventHook, until } from '@vueuse/core'
+import {
+  awaitWithAbort,
+  createTimeoutSignal
+} from '@comfyorg/api-client/abortSignal'
+import { zGetUserResponse } from '@comfyorg/ingest-types/zod'
 import type { User } from 'firebase/auth'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 import type {
+  RememberedLogin,
   WebSessionAccountChange,
   WebSessionIdentity,
   WebSessionIdentityState,
@@ -13,7 +19,9 @@ import type {
   WebSession,
   WebSessionCommandResult,
   WebSessionErrorCode,
-  WebSessionOptions
+  WebSessionFailure,
+  WebSessionOptions,
+  WebSessionResult
 } from '@comfyorg/account-core/webSession'
 import type { RequestAuthorizer } from '@comfyorg/account-core/requestAuth'
 import { createRequestAuthorizer } from '@comfyorg/account-core/requestAuth'
@@ -26,6 +34,7 @@ import {
   SessionTokenError
 } from '@comfyorg/account-core/sessionTokenMint'
 import {
+  classifyWebSessionFailure,
   readWebSession,
   revokeAllWebSessions
 } from '@comfyorg/account-core/webSession'
@@ -46,6 +55,7 @@ import {
   endSsoFlow,
   trackSsoSignInCompleted
 } from '@/platform/auth/sso/ssoTelemetry'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { webSessionUser } from '@/platform/auth/session/webSessionUser'
 import { getDesktopInstallId } from '@/platform/auth/session/desktopInstallId'
 import {
@@ -67,9 +77,15 @@ import {
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  abortWorkflowStorageAuthFence,
+  fenceWorkflowStorageForAuthState
+} from '@/platform/workflow/persistence/base/storageIO'
+import type { WorkflowStorageAuthFence } from '@/platform/workflow/persistence/base/storageIO'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/workspace/stores/workspaceAuthStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { api } from '@/scripts/api'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 
 interface InteractiveSignIn {
   readonly uid: string
@@ -157,6 +173,25 @@ function selectedWorkspaceId(): string | undefined {
 }
 
 const SESSION_REQUEST_TIMEOUT_MS = 15_000
+const LINKED_FIREBASE_UID_KEY = 'Comfy.WebSession.LinkedFirebaseUid'
+
+async function resolveCloudUser(
+  proof: string,
+  signal: AbortSignal
+): Promise<{ id: string } | WebSessionFailure> {
+  const response = await fetch(api.apiURL('/user'), {
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Authorization: `Bearer ${proof}` },
+    signal
+  })
+  const body: unknown = await response.json().catch(() => undefined)
+  if (!response.ok) return classifyWebSessionFailure(response.status, body)
+  const user = zGetUserResponse.safeParse(body)
+  return user.success && user.data.id
+    ? { id: user.data.id }
+    : { status: 'error', code: 'SESSION_UNAVAILABLE', retryable: true }
+}
 
 function sessionOptions(): WebSessionOptions {
   return {
@@ -172,25 +207,56 @@ export async function readsSignedInWebSession(): Promise<boolean> {
 }
 
 function createCloudIdentity(
+  rememberedUserId: RememberedLogin['currentUserId'],
   onAccountChanged: (change: WebSessionAccountChange) => void
 ): WebSessionIdentity {
   const visibility = createWebVisibilityPort()
   const crossTab = createWebCrossTabRefreshPort<WebSessionSharedMessage>()
+  let currentAuthFence:
+    | { epoch: number; owner: WorkflowStorageAuthFence }
+    | undefined
   return createWebSessionIdentity({
     session: sessionOptions(),
     principal: {
       kind: 'account',
       rememberedLogin: {
-        currentUserId: async () => firebaseIdentity.currentUser()?.uid ?? null,
-        getProof: async () =>
-          (await firebaseIdentity.currentUser()?.getIdToken()) ?? null,
+        currentUserId: rememberedUserId,
+        getProof: async () => {
+          const user = firebaseIdentity.currentUser()
+          return user
+            ? awaitWithAbort(
+                user.getIdToken(),
+                createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS)
+              )
+            : null
+        },
         signOutLocally: async () => {
           if (firebaseIdentity.currentUser()) await firebaseIdentity.signOut()
         }
       }
     },
     origin: window.location.origin,
-    onAccountChanged,
+    onAccountChanged: (change) => {
+      if (change.reason === 'user_changed' || change.outcome === 'revoked') {
+        currentAuthFence = {
+          epoch: change.epoch,
+          owner: fenceWorkflowStorageForAuthState()
+        }
+      }
+      onAccountChanged(change)
+    },
+    onLocalSignOutFailed: (error, { epoch }) => {
+      reportError(error, {
+        surface: 'auth',
+        errorType: 'failure_signing_out_revoked_web_session_locally',
+        level: 'error',
+        tags: { outcome: 'degraded' }
+      })
+      if (currentAuthFence?.epoch === epoch) {
+        abortWorkflowStorageAuthFence(currentAuthFence.owner)
+        currentAuthFence = undefined
+      }
+    },
     ...webSessionTelemetryHooks((event) =>
       useTelemetry()?.trackWebSessionEvent(event)
     ),
@@ -200,19 +266,23 @@ function createCloudIdentity(
   })
 }
 
-/**
- * The cloud app's side of the shared web session. `unified_web_session` is
- * read once, on the first `start()`, and decides the whole page load.
- */
+/** The cloud app's side of the shared web session, started once per page load on the Cloud build. */
 export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   let decided = false
   let identity: WebSessionIdentity | null = null
   let ready: Promise<void> = Promise.resolve()
-  let creating: Promise<WebSessionErrorCode | undefined> =
-    Promise.resolve(undefined)
+  let creating:
+    | {
+        signIn: InteractiveSignIn
+        result: Promise<WebSessionResult | null>
+      }
+    | undefined
   let decidedForRequests: Promise<void> = Promise.resolve()
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
   let pendingSignIn: InteractiveSignIn | null = null
+  let verifiedIdentity: { uid: string; cloudId: string } | undefined
+  let unverifiedLinkedUid: string | undefined
+  let restoredSignIn: InteractiveSignIn | undefined
   let releaseRequests = () => {}
   let signingOut = false
   let signedOutHere = false
@@ -261,22 +331,116 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     identity?.dispose()
   })
 
-  /** Resolves the refusal's code when the session was not created. */
+  async function signInWithVerifiedProof(
+    session: WebSessionIdentity,
+    signIn: InteractiveSignIn
+  ): Promise<WebSessionResult> {
+    const isCurrent = () => creating?.signIn === signIn
+    const signal = createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS)
+    const proof = await awaitWithAbort(signIn.getProof(), signal)
+    const user = await awaitWithAbort(resolveCloudUser(proof, signal), signal)
+    if (!('id' in user)) return user
+    if (!isCurrent()) {
+      return { status: 'error', code: 'IDENTITY_CHANGED', retryable: false }
+    }
+    const cloudId = user.id
+    const result = await session.signedIn(async () => proof, {
+      expectedUserId: cloudId
+    })
+    if (result.status === 'ok' && isCurrent()) {
+      rememberVerifiedIdentity(signIn.uid, cloudId)
+    }
+    return result
+  }
+
+  function rememberVerifiedIdentity(uid: string, cloudId: string): void {
+    verifiedIdentity = { uid, cloudId }
+    unverifiedLinkedUid = undefined
+    if (uid !== cloudId)
+      safeSessionStorage.setItem(LINKED_FIREBASE_UID_KEY, uid)
+    else safeSessionStorage.removeItem(LINKED_FIREBASE_UID_KEY)
+  }
+
+  function rememberedUserId(): string | null {
+    const uid = firebaseIdentity.currentUser()?.uid
+    if (verifiedIdentity && verifiedIdentity.uid === uid) {
+      return verifiedIdentity.cloudId
+    }
+    return uid === unverifiedLinkedUid ? null : (uid ?? null)
+  }
+
+  async function verifyRememberedUserId(
+    sessionUserId: string | null
+  ): Promise<string | null | undefined> {
+    const user = firebaseIdentity.currentUser()
+    if (!user) return null
+    if (verifiedIdentity?.uid === user.uid) return verifiedIdentity.cloudId
+    if (sessionUserId === user.uid) {
+      unverifiedLinkedUid = undefined
+      return user.uid
+    }
+    if (
+      sessionUserId === null &&
+      unverifiedLinkedUid !== user.uid &&
+      safeSessionStorage.getItem(LINKED_FIREBASE_UID_KEY) !== user.uid
+    ) {
+      return user.uid
+    }
+
+    const signal = createTimeoutSignal(SESSION_REQUEST_TIMEOUT_MS)
+    const verified = await awaitWithAbort(
+      user.getIdToken().then((proof) => resolveCloudUser(proof, signal)),
+      signal
+    ).catch(() => undefined)
+    if (firebaseIdentity.currentUser()?.uid !== user.uid) return undefined
+    if (verified && 'id' in verified) {
+      rememberVerifiedIdentity(user.uid, verified.id)
+      return verified.id
+    }
+    unverifiedLinkedUid = !verified || verified.retryable ? user.uid : undefined
+    return unverifiedLinkedUid === user.uid ? undefined : user.uid
+  }
+
   async function createSession(
     session: WebSessionIdentity,
-    getProof: () => Promise<string>
-  ): Promise<WebSessionErrorCode | undefined> {
-    const result = await session.signedIn(getProof).catch(() => null)
+    signIn: InteractiveSignIn
+  ): Promise<WebSessionResult | null> {
+    const pending = (
+      needsWorkspaceAccountChoice()
+        ? signInWithVerifiedProof(session, signIn)
+        : session.signedIn(signIn.getProof)
+    ).catch(() => null)
+    const creation = { signIn, result: pending }
+    creating = creation
+    const result = await pending
     if (result?.status === 'ok') {
-      clearInteractiveSignIn()
-      return undefined
+      if (creating === creation) clearInteractiveSignIn()
+      return result
     }
     reportError(new Error('Web session creation failed'), {
       surface: 'auth',
       errorType: 'session_cookie_creation_failure',
       level: 'warning'
     })
-    return result?.code
+    return result
+  }
+
+  async function whenSessionCreated() {
+    const result = await creating?.result
+    return result?.status === 'error' ? result.code : undefined
+  }
+
+  async function confirmedInteractiveSignIn(
+    firebaseUid: string
+  ): Promise<boolean> {
+    const creation = creating
+    if (creation?.signIn.uid !== firebaseUid) return false
+    const result = await creation.result
+    return (
+      creating === creation &&
+      result?.status === 'ok' &&
+      result.session.user.id === signedInUser.value?.id
+    )
   }
 
   async function bootAfter(
@@ -284,26 +448,31 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     signIn: InteractiveSignIn | null
   ): Promise<void> {
     const user = firebaseIdentity.currentUser()
-    const reloaded = !signIn && user && takeInteractiveSignIn(user.uid)
+    const reloaded =
+      !signIn &&
+      user &&
+      takeInteractiveSignIn(user.uid, {
+        keepUntilConfirmed: needsWorkspaceAccountChoice()
+      })
     const interactive =
       signIn ??
       (reloaded ? { uid: user.uid, getProof: () => user.getIdToken() } : null)
     if (interactive && interactive.uid === user?.uid) {
-      creating = createSession(session, interactive.getProof)
-      await creating
+      if (reloaded) restoredSignIn = interactive
+      await createSession(session, interactive)
     }
     session.boot()
   }
 
-  /** Decides the flag for this page load; true when the session is on. */
+  /** Starts the session for this page load; true on the Cloud build. */
   function start(): boolean {
     if (decided) return identity !== null
-    const enabled = useFeatureFlags().flags.unifiedWebSessionEnabled
     decided = true
-    if (!enabled) return false
-    const session = createCloudIdentity((change) => {
+    if (!isCloud) return false
+    const session = createCloudIdentity(verifyRememberedUserId, (change) => {
       resetForAccountChange(change)
-      if (change.reason === 'signed_out' && !signingOut) {
+      if (signingOut) return
+      if (change.reason === 'signed_out') {
         void signedOutElsewhere.trigger()
       }
     })
@@ -330,6 +499,13 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       scope: requestScope,
       workspaceId: () => (currentSession() ? selectedWorkspaceId() : undefined),
       send: (url, init, scope) => send(url, init, scope, authorize),
+      ingestHeaders: async ({ session, workspaceId }, method) => {
+        const { headers } = await authorize(
+          { kind: 'session', session },
+          { target: 'ingest', method, workspaceId }
+        )
+        return headers
+      },
       workspaceToken: async (scope) =>
         settleScopedToken(scope, await mint.mint(scope.workspaceId)),
       remintWorkspaceToken: async (scope) =>
@@ -395,14 +571,19 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
 
   /** Only after an interactive sign-in; a token refresh never calls this. */
   function signedInInteractively(user: User): void {
-    const getProof = () => user.getIdToken()
+    const signIn = { uid: user.uid, getProof: () => user.getIdToken() }
     endSsoFlow()
     if (isCloud) markInteractiveSignIn(user.uid)
-    if (identity) creating = createSession(identity, getProof)
-    else if (!decided) pendingSignIn = { uid: user.uid, getProof }
+    if (identity) void createSession(identity, signIn)
+    else if (!decided) pendingSignIn = signIn
   }
 
   async function signOut(): Promise<void> {
+    creating = undefined
+    verifiedIdentity = undefined
+    unverifiedLinkedUid = undefined
+    restoredSignIn = undefined
+    safeSessionStorage.removeItem(LINKED_FIREBASE_UID_KEY)
     pendingSignIn = null
     clearInteractiveSignIn()
     forgetSsoHint()
@@ -412,10 +593,12 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       signingOut = false
     })
     if (result === undefined || result.status === 'ok') return
-    reportError(new Error('Session cookie deletion failed'), {
+    const error = new Error(`Session cookie deletion failed: ${result.code}`)
+    reportError(error, {
       surface: 'auth',
       errorType: 'auth_session_cookie_delete_failed',
-      level: 'error'
+      level: 'error',
+      tags: { failure_code: result.code, outcome: 'degraded' }
     })
   }
 
@@ -500,7 +683,9 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       workspaceDenied: (workspaceId) =>
         useWorkspaceAuthStore().dropDeniedWorkspace(workspaceId),
       ssoRequired: ({ session }) =>
-        presentSsoRequired('session_refused', { email: session.user.email })
+        presentSsoRequired('session_refused', { email: session.user.email }),
+      retriesLapsedSession:
+        useFeatureFlags().flags.webSessionLapseRecoveryEnabled
     })
   }
 
@@ -519,7 +704,20 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     isActive: () => identity !== null,
     sessionEnd,
     whenReady: () => ready,
-    whenSessionCreated: () => creating,
+    whenSessionCreated,
+    confirmedInteractiveSignIn,
+    confirmedRestoredSignIn: () =>
+      restoredSignIn && creating?.signIn === restoredSignIn
+        ? confirmedInteractiveSignIn(restoredSignIn.uid)
+        : Promise.resolve(false),
+    acceptsRememberedFirebase: () => {
+      const cloudId = signedInUser.value?.id
+      return cloudId === undefined || rememberedUserId() === cloudId
+    },
+    rememberedIdentityDiffers: (cloudId: string) => {
+      const uid = rememberedUserId()
+      return uid !== null && uid !== cloudId
+    },
     whenDecided,
     /** The account left this tab without a sign-out here. */
     onSignedOutElsewhere: signedOutElsewhere.on,

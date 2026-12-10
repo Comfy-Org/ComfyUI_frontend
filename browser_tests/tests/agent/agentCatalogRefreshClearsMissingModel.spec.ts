@@ -10,7 +10,8 @@ import {
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { agentTest, pushAgentEvent } from '@e2e/tests/agent/agentPanelMocks'
-import { PropertiesPanelHelper } from '@e2e/tests/propertiesPanel/PropertiesPanelHelper'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { resolveSetupApiUrl } from '@e2e/utils/e2eConfig'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -48,7 +49,21 @@ test.describe(
           TestIds.dialogs.missingModelsGroup
         )
 
-        await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
+        await loadWorkflowAndOpenErrorsTab(
+          comfyPage,
+          'missing/missing_models',
+          {
+            workflow: {
+              models: [
+                {
+                  name: 'fake_model.safetensors',
+                  url: `${resolveSetupApiUrl()}/api/devtools/fake_model.safetensors`,
+                  directory: 'checkpoints'
+                }
+              ]
+            }
+          }
+        )
         await expect(missingModelsGroup).toBeVisible()
 
         await page.route(/\/object_info$/, async (route) => {
@@ -82,7 +97,7 @@ test.describe(
 
         pushAgentEvent(ws, catalogRefreshed)
         await objectInfoResponse
-        const propertiesPanel = new PropertiesPanelHelper(page)
+        const propertiesPanel = new PropertiesPanel(page)
         await propertiesPanel.open(comfyPage.actionbar.propertiesButton)
 
         await expect(propertiesPanel.errorsTab).toBeHidden()

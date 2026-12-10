@@ -5,10 +5,10 @@ import { shallowRef } from 'vue'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ANIM_PREVIEW_WIDGET as realAnimationWidget,
-  ComfyApp as RealComfyApp,
-  sanitizeNodeName as realSanitizeNodeName
+  ComfyApp as RealComfyApp
 } from '@/scripts/app'
 
 type Canvas = Pick<
@@ -34,10 +34,12 @@ const canvasActions = vi.mockObject<
   Pick<
     RealComfyApp['canvas'],
     | '_deserializeItems'
+    | 'adjustMouseEvent'
     | 'copyToClipboard'
     | 'deleteSelected'
     | 'emitAfterChange'
     | 'emitBeforeChange'
+    | 'finalizeGhostPlacement'
     | 'getWidgetAtCursor'
     | 'pasteFromClipboard'
     | 'processMouseDown'
@@ -58,6 +60,7 @@ const canvasActions = vi.mockObject<
     _deserializeItems() {
       assert.fail('Configure app.canvas._deserializeItems for this test')
     },
+    adjustMouseEvent() {},
     copyToClipboard: () => '',
     pasteFromClipboard() {},
     selectItems() {},
@@ -69,6 +72,7 @@ const canvasActions = vi.mockObject<
     processMouseWheel() {},
     emitBeforeChange() {},
     emitAfterChange() {},
+    finalizeGhostPlacement() {},
     getWidgetAtCursor: () => undefined
   },
   { spy: true }
@@ -84,6 +88,9 @@ const actions = vi.mockObject<
     | 'getRandParam'
     | 'graphToPrompt'
     | 'handleFile'
+    | 'hasPendingCamera'
+    | 'isApiJson'
+    | 'loadApiJson'
     | 'loadGraphData'
     | 'openClipspace'
     | 'queuePrompt'
@@ -101,6 +108,8 @@ const actions = vi.mockObject<
     async loadGraphData() {
       return false
     },
+    isApiJson: (_data): _data is ComfyApiWorkflow => false,
+    async loadApiJson() {},
     async queuePrompt() {
       return false
     },
@@ -121,12 +130,15 @@ const actions = vi.mockObject<
     async refreshMissingModels() {
       assert.fail('Configure app.refreshMissingModels for this test')
     },
-    async refreshComboInNodes() {},
+    async refreshComboInNodes() {
+      return true
+    },
     clean() {},
     openClipspace() {},
     getPreviewFormatParam: () => '',
     getRandParam: () => '',
     async handleFile() {},
+    hasPendingCamera: () => false,
     showErrorOnFileLoad() {}
   },
   { spy: true }
@@ -272,6 +284,12 @@ export const app = {
   get isGraphReady() {
     return state().rootGraph.value !== undefined
   },
+  createRootGraph: vi.fn(() => new LGraph()),
+  enqueueGraphLoad: vi.fn(<T>(operation: () => Promise<T>) => operation()),
+  activateRootGraph: vi.fn((graph: LGraph) => {
+    state().rootGraph.value = graph
+    state().canvas.setGraph(graph)
+  }),
   get nodeOutputs() {
     return state().nodeOutputs
   },
@@ -347,10 +365,6 @@ export const ComfyApp = {
     state().clipspace.clipspace_return_node = value
   }
 }
-
-export const sanitizeNodeName = vi.fn<typeof realSanitizeNodeName>(() => {
-  assert.fail('Configure sanitizeNodeName for this test')
-})
 
 export const ANIM_PREVIEW_WIDGET: typeof realAnimationWidget =
   '$$comfy_animation_preview'

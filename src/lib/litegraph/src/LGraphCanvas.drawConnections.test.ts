@@ -25,7 +25,7 @@ import {
   startLinkHideTransitions
 } from '@/lib/litegraph/src/canvas/linkHideTransition'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
+import { CanvasItem } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
@@ -131,6 +131,22 @@ describe('drawConnections', () => {
 
     const offset = LiteGraph.NODE_SLOT_HEIGHT * 0.5
     expect(input.pos![1]).toBe(widget.y + offset)
+  })
+
+  it('clears the pass link render context when the pass throws', () => {
+    const node = new LGraphNode('Throws')
+    node.addWidget('text', 'value', '', null)
+    node.addInput('value', 'STRING').widget = { name: 'value' }
+    node.arrange = () => {
+      throw new Error('arrange failed')
+    }
+    graph.add(node)
+
+    expect(() => canvas.drawConnections(createMockCtx())).toThrow(
+      'arrange failed'
+    )
+
+    expect(canvas['_passLinkRenderContext']).toBeNull()
   })
 
   it('does not re-arrange nodes whose widget-input slots already have positions', () => {
@@ -377,7 +393,7 @@ describe('drawConnections', () => {
     expect([...canvas.renderedPaths]).toEqual([secondLink, firstLink])
   })
 
-  it('looks up each input and preserves rendered link identity', () => {
+  it('resolves each connected link once and preserves rendered link identity', () => {
     const source = new LGraphNode('Source')
     source.addOutput('out', 'INT')
     graph.add(source)
@@ -392,23 +408,18 @@ describe('drawConnections', () => {
     const expectedLinks = targets.map((target) =>
       createTestLink(graph, source, 0, target, 0)
     )
-    const inputLookup = vi.spyOn(useLinkStore(), 'getInputSlotLink')
     const resolveLink = vi.spyOn(graph, 'getLink')
     canvas.visible_area.set([0, 0, 800, 600])
     vi.spyOn(canvas, 'renderLink').mockImplementation(() => {})
 
     canvas.drawConnections(createMockCtx())
 
-    expect(inputLookup).toHaveBeenCalledTimes(4)
     expect(resolveLink).toHaveBeenCalledTimes(2)
     const renderedLinks = [...canvas.renderedPaths]
     expect(renderedLinks).toHaveLength(expectedLinks.length)
     for (const [index, expectedLink] of expectedLinks.entries()) {
       expect(renderedLinks[index]).toBe(expectedLink)
     }
-
-    const scopes = inputLookup.mock.calls.map(([scope]) => scope)
-    expect(new Set(scopes).size).toBe(1)
   })
 
   it.for([245, 500, 1_000])(
@@ -449,7 +460,7 @@ describe('drawConnections', () => {
     { connectedRatio: 0.25, fanOut: 1, hiddenEvery: 2 },
     { connectedRatio: 1, fanOut: 8, hiddenEvery: 3 }
   ])(
-    'scans inputs once and preserves rendered link identity at $connectedRatio occupancy and $fanOut fan-out',
+    'resolves each connected link once and preserves rendered link identity at $connectedRatio occupancy and $fanOut fan-out',
     ({ connectedRatio, fanOut, hiddenEvery }) => {
       const nodeCount = 8
       const inputsPerNode = 4
@@ -502,20 +513,14 @@ describe('drawConnections', () => {
           }
         }
       )
-      const linkStore = useLinkStore()
-      const inputLookup = vi.spyOn(linkStore, 'getInputSlotLink')
       const resolveLink = vi.spyOn(graph, 'getLink')
       canvas.visible_area.set([0, 0, 800, 3_000])
       vi.spyOn(canvas, 'renderLink').mockImplementation(() => {})
 
       canvas.drawConnections(createMockCtx())
 
-      const scannedInputs = allInputs.length
-      const scopes = new Set(inputLookup.mock.calls.map(([scope]) => scope))
-      expect(inputLookup).toHaveBeenCalledTimes(scannedInputs)
       expect(resolveLink).toHaveBeenCalledTimes(connectedCount)
       expect([...canvas.renderedPaths]).toEqual(expectedLinks)
-      expect(scopes.size).toBe(1)
       expect(new Set(expectedLinks.map((link) => link.origin_id)).size).toBe(
         connectedCount ? Math.ceil(connectedCount / fanOut) : 0
       )
@@ -576,17 +581,12 @@ describe('drawConnections', () => {
     const rootLink = rootSource.connect(0, rootTarget, 0)!
     canvas.setGraph(subgraph)
     canvas.visible_area.set([0, 0, 800, 600])
-    const inputLookup = vi.spyOn(useLinkStore(), 'getInputSlotLink')
     vi.spyOn(canvas, 'renderLink').mockImplementation(() => {})
-    inputLookup.mockClear()
 
     canvas.drawConnections(createMockCtx())
 
     expect([...canvas.renderedPaths]).toEqual([subgraphLink])
     expect(canvas.renderedPaths).not.toContain(rootLink)
-    expect(
-      new Set(inputLookup.mock.calls.map(([scope]) => scope.owningGraphId))
-    ).toEqual(new Set([subgraph.id]))
   })
   it('positions widget-input slots when display name differs from slot.widget.name', () => {
     const sourceNode = new LGraphNode('Source')
@@ -708,6 +708,29 @@ describe('drawConnections hidden links', () => {
     expect(ctx.fillText).not.toHaveBeenCalled()
   })
 
+  it('places badges at the rendered sockets when a Vue node overrides its classic socket positions', () => {
+    LiteGraph.vueNodesMode = true
+    const link = createHiddenLink()
+    const source = graph.getNodeById(link.origin_id)
+    const target = graph.getNodeById(link.target_id)
+    assert.exists(source)
+    assert.exists(target)
+    target.pos = [600, 100]
+    const [outputX, outputY] = source.getOutputPos(link.origin_slot)
+    const [inputX, inputY] = target.getInputPos(link.target_slot)
+    vi.spyOn(source, 'getOutputPos').mockReturnValue([outputX, outputY + 200])
+    vi.spyOn(target, 'getInputPos').mockReturnValue([inputX, inputY + 200])
+
+    canvas.drawConnections(createMockCtx())
+
+    expect(
+      queryLinkBadgeAtPoint(canvas, outputX + BADGE_GAP + 4, outputY)
+    ).toBe(link.id)
+    expect(queryLinkBadgeAtPoint(canvas, inputX - BADGE_GAP - 4, inputY)).toBe(
+      link.id
+    )
+  })
+
   it('reveals on badge hover and clears the reveal on canvas leave', () => {
     const link = createHiddenLink()
     canvas.drawConnections(createMockCtx())
@@ -820,19 +843,61 @@ describe('drawConnections hidden links', () => {
     expect(isLinkRevealed(graphScopeOf(graph).rootGraphId, link.id)).toBe(false)
   })
 
-  it('skips node occlusion lookup in Vue mode when there are no badges', () => {
-    LiteGraph.vueNodesMode = true
-    const getNodeOnPos = vi.spyOn(graph, 'getNodeOnPos')
+  it.for([
+    { renderer: 'legacy', vueNodesMode: false, nodeCursor: true },
+    { renderer: 'Vue', vueNodesMode: true, nodeCursor: false }
+  ])(
+    'sets node hover cursors at a node corner only for $renderer nodes',
+    ({ vueNodesMode, nodeCursor }) => {
+      LiteGraph.vueNodesMode = vueNodesMode
+      const node = new LGraphNode('Node')
+      node.pos = [100, 100]
+      node.size = [150, 80]
+      node.updateArea()
+      graph.add(node)
+      canvas.visible_nodes = [node]
 
+      canvas.processMouseMove(
+        new PointerEvent('pointermove', {
+          clientX: 248,
+          clientY: 178,
+          isPrimary: false
+        })
+      )
+
+      expect(canvas.pointer.resizeDirection !== undefined).toBe(nodeCursor)
+      expect((canvas.state.hoveringOver & CanvasItem.Node) !== 0).toBe(
+        nodeCursor
+      )
+    }
+  )
+
+  it('previews the input socket when its label overlaps an output socket', () => {
+    const source = new LGraphNode('Source')
+    source.pos = [0, 100]
+    source.size = [150, 60]
+    source.addOutput('out', 'STRING')
+    graph.add(source)
+    const target = new LGraphNode('Target')
+    target.pos = [300, 100]
+    target.size = [150, 60]
+    target.addInput('a_very_long_input_label_name', 'STRING')
+    target.addOutput('out', 'INT')
+    target.updateArea()
+    graph.add(target)
+    canvas.visible_nodes = [source, target]
+    canvas.linkConnector.dragNewFromOutput(graph, source, source.outputs[0])
+
+    const [outputX, outputY] = target.getOutputPos(0)
     canvas.processMouseMove(
       new PointerEvent('pointermove', {
-        clientX: 100,
-        clientY: 100,
+        clientX: outputX,
+        clientY: outputY,
         isPrimary: false
       })
     )
 
-    expect(getNodeOnPos).not.toHaveBeenCalled()
+    expect(canvas._highlight_pos).toEqual(target.getInputPos(0))
   })
 
   it('keeps legacy node hit testing active when badges exist', () => {

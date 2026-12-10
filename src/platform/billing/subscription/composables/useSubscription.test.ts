@@ -1,9 +1,9 @@
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { webSessionResourceHeader } from '@comfyorg/api-client/webSessionFetch'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -106,7 +106,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   writable: true
 })
 
-vi.mock<unknown>(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: vi.fn(() => mockCurrentUser)
 }))
 
@@ -118,7 +118,7 @@ vi.mock<unknown>(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportTelemetryError
 }))
 
-vi.mock<unknown>(import('@/composables/auth/useAuthActions'), () => ({
+vi.mock<unknown>(import('@/platform/auth/composables/useAuthActions'), () => ({
   useAuthActions: vi.fn(() => ({
     reportError: mockReportError
   }))
@@ -2373,7 +2373,7 @@ describe('useSubscription', () => {
       handleViewUsageHistory()
 
       expect(windowOpenSpy).toHaveBeenCalledWith(
-        'https://stagingplatform.comfy.org/profile/usage?workspace=ws-team-1',
+        'https://stagingplatform.comfy.org/profile/usage?utm_source=comfy_cloud&utm_medium=app&workspace=ws-team-1',
         '_blank'
       )
 
@@ -2389,7 +2389,7 @@ describe('useSubscription', () => {
       handleLearnMore()
 
       expect(windowOpenSpy).toHaveBeenCalledWith(
-        'https://docs.comfy.org',
+        'https://docs.comfy.org/?utm_source=comfy_cloud&utm_medium=product&utm_campaign=subscription_learn_more',
         '_blank'
       )
 

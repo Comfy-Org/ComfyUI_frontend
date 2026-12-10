@@ -3,8 +3,10 @@
     <MenuRadioItem
       v-bind="$attrs"
       :value
+      as-child
       :disabled
       :aria-describedby="describedBy"
+      :aria-keyshortcuts="shortcut?.key.toUpperCase()"
       :class="
         cn(
           switcherItemClass,
@@ -13,59 +15,69 @@
         )
       "
       @select="emit('select', $event)"
+      @keydown="actOnKey"
     >
-      <DeploymentStatusIcon
-        :tone
-        icon-class="size-3.5 text-muted-foreground"
-        ring-class="ring-1 ring-background group-data-highlighted:ring-accent group-aria-checked:ring-secondary group-aria-checked:group-data-highlighted:ring-accent"
-      />
-      <span
-        ref="titleText"
-        :class="
-          cn(
-            'min-w-0 flex-1 truncate',
-            muted ? 'text-muted-foreground' : 'text-foreground'
-          )
-        "
+      <div
+        :aria-disabled="disabled || unpickable || undefined"
+        :class="bodyClass"
       >
-        {{ title }}
-      </span>
-      <span
-        ref="deploymentText"
-        class="w-16 shrink-0 truncate text-muted-foreground"
-      >
-        {{ deployment }}
-      </span>
-      <span v-if="showsAction" class="flex min-w-14 shrink-0">
+        <DeploymentSwitcherRowFill
+          v-if="progress"
+          :percent="progress.percent"
+          :pulse="progress.deploying"
+        />
+        <DeploymentStatusIcon
+          :tone
+          icon-class="size-3.5 text-muted-foreground"
+          ring-class="ring-1 ring-background group-data-highlighted:ring-accent group-aria-checked:ring-secondary group-aria-checked:group-data-highlighted:ring-accent"
+        />
         <span
-          class="flex h-6 items-center rounded-md bg-accent px-2.5 whitespace-nowrap text-foreground group-data-highlighted:bg-muted"
-          aria-hidden="true"
+          ref="titleText"
+          :class="
+            cn(
+              'min-w-0 flex-1 truncate',
+              muted ? 'text-muted-foreground' : 'text-foreground'
+            )
+          "
         >
-          {{ actionLabel }}
-          <i
-            v-if="actionIcon"
-            :class="cn(actionIcon, 'ml-1 size-3')"
+          {{ title }}
+        </span>
+        <span ref="deploymentText" :class="deploymentCellClass">
+          {{ deploymentCell }}
+          <span v-if="progress && deployment" class="sr-only">
+            {{ deployment }}
+          </span>
+        </span>
+        <span v-if="showsAction" class="flex min-w-14 shrink-0">
+          <span
+            class="flex h-6 items-center rounded-md bg-accent px-2.5 whitespace-nowrap text-foreground group-data-highlighted:bg-muted"
             aria-hidden="true"
+          >
+            {{ actionLabel }}
+            <i
+              v-if="actionIcon"
+              :class="cn(actionIcon, 'ml-1 size-3')"
+              aria-hidden="true"
+            />
+          </span>
+        </span>
+        <span v-else ref="detailCell" :class="detailClass">
+          {{ detailText }}
+        </span>
+        <span :class="switcherTrailingSlotClass">
+          <DeploymentSwitcherRowTrailing
+            :switching
+            :edit-label="editLabel"
+            :open-label="openLabel"
+            @edit="emit('edit')"
+            @open="emit('open')"
           />
         </span>
-      </span>
-      <span v-else ref="detailCell" :class="detailClass">
-        {{ switching ? $t('deploymentSwitcher.switching') : detail }}
-      </span>
-      <span :class="switcherTrailingSlotClass">
-        <i
-          v-if="switching"
-          class="icon-[lucide--loader-circle] size-3.5 animate-spin text-muted-foreground"
-          aria-hidden="true"
-        />
-        <DropdownMenuItemIndicator v-else class="flex">
-          <i
-            class="icon-[lucide--check] size-3.5 text-foreground"
-            aria-hidden="true"
-          />
-        </DropdownMenuItemIndicator>
-      </span>
-      <span v-if="note" :id="noteId" hidden>{{ note }}</span>
+        <span v-if="note" :id="noteId" hidden>{{ note }}</span>
+        <span v-if="shortcut" :id="shortcutHintId" hidden>
+          {{ shortcut.hint }}
+        </span>
+      </div>
     </MenuRadioItem>
   </TextTooltip>
   <div
@@ -86,17 +98,21 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
-import { DropdownMenuItemIndicator } from 'reka-ui'
 import { computed, onMounted, onUpdated, ref, useId, useTemplateRef } from 'vue'
 
 import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { useI18n } from 'vue-i18n'
+
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
+import DeploymentSwitcherRowFill from '@/platform/workspace/components/DeploymentSwitcherRowFill.vue'
+import DeploymentSwitcherRowTrailing from '@/platform/workspace/components/DeploymentSwitcherRowTrailing.vue'
 import {
   switcherItemClass,
   switcherTrailingSlotClass
 } from '@/platform/workspace/components/deploymentSwitcherStyles'
 import type { DeploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
+import type { BuildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
 defineOptions({ inheritAttrs: false })
 
@@ -113,7 +129,11 @@ const {
   problem = null,
   muted = false,
   switching = false,
-  disabled = false
+  progress = null,
+  disabled = false,
+  unpickable = false,
+  editLabel = null,
+  openLabel = null
 } = defineProps<{
   value: string
   title: string
@@ -128,25 +148,79 @@ const {
   problem?: { summary: string; message: string | null; fix: string } | null
   muted?: boolean
   switching?: boolean
+  progress?: BuildRowProgress | null
   disabled?: boolean
+  unpickable?: boolean
+  editLabel?: string | null
+  openLabel?: string | null
 }>()
 
 const emit = defineEmits<{
   select: [event: Event]
+  edit: []
+  open: []
 }>()
+
+const { t } = useI18n()
+const bodyClass = computed(() =>
+  progress ? 'relative isolate overflow-hidden' : undefined
+)
+const detailText = computed(() =>
+  switching ? t('deploymentSwitcher.switching') : detail
+)
+const deploymentCellClass = computed(() =>
+  cn(
+    'shrink-0 truncate text-muted-foreground',
+    progress ? 'min-w-16 whitespace-nowrap' : 'w-16'
+  )
+)
+const deploymentCell = computed(() => {
+  if (!progress) return deployment
+  return progress.minutesLeft
+    ? t('deploymentSwitcher.minutesLeft', { count: progress.minutesLeft })
+    : ''
+})
 
 const noteId = useId()
 const problemId = useId()
+const shortcutHintId = useId()
 const describedBy = computed(
   () =>
-    [note && noteId, problem && problemId].filter(Boolean).join(' ') ||
-    undefined
+    [note && noteId, problem && problemId, shortcut.value && shortcutHintId]
+      .filter(Boolean)
+      .join(' ') || undefined
 )
+
+const shortcut = computed(() => {
+  if (editLabel)
+    return {
+      key: 'e',
+      hint: t('platformFrame.updateShortcut'),
+      run: () => emit('edit')
+    }
+  if (openLabel)
+    return {
+      key: 'o',
+      hint: t('deploymentSwitcher.openShortcut'),
+      run: () => emit('open')
+    }
+  return null
+})
+
+function actOnKey(event: KeyboardEvent) {
+  const action = shortcut.value
+  if (event.repeat || event.isComposing) return
+  if (!action || event.key.toLowerCase() !== action.key) return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  event.preventDefault()
+  event.stopPropagation()
+  action.run()
+}
 
 const showsAction = computed(() => actionLabel !== null && !switching)
 const detailClass = computed(() =>
   cn(
-    'w-14 shrink-0 truncate tabular-nums',
+    'w-18 shrink-0 truncate tabular-nums',
     tone === 'failed' && !switching ? 'text-warning' : 'text-muted-foreground'
   )
 )

@@ -28,6 +28,7 @@ import * as apiModule from '@/scripts/api'
 import { graphToPrompt } from '@/utils/executionUtil'
 
 import {
+  CHECKING_BACKSTOP_MS,
   useDeploymentCompatibility,
   workflowNodeTypes
 } from './useDeploymentCompatibility'
@@ -80,7 +81,9 @@ function addNodes(target: LGraph | Subgraph, root: LGraph, fakes: FakeNode[]) {
     if (fake.subgraphNodes) {
       const subgraph = createTestSubgraph({ rootGraph: root })
       addNodes(subgraph, root, fake.subgraphNodes)
-      const instance = createTestSubgraphNode(subgraph, { parentGraph: target })
+      const instance = createTestSubgraphNode(subgraph, {
+        parentGraph: target
+      })
       instance.mode = fake.mode ?? LGraphEventMode.ALWAYS
       target.add(instance)
       continue
@@ -139,6 +142,8 @@ const answer: DeploymentCompatibility = {
   ],
   cloud: { missing_node_types: ['Power Lora Loader (rgthree)'] }
 }
+
+const NODE_TYPES = ['KSampler', 'Power Lora Loader (rgthree)']
 
 function rgthreeWorkflow(): LGraph {
   return graph({ type: 'KSampler' }, { type: 'Power Lora Loader (rgthree)' })
@@ -536,6 +541,312 @@ describe('useDeploymentCompatibility', () => {
     }
   )
 
+  it('asks again after a pause while a deployment cannot be checked, and marks it once it answers', async () => {
+    vi.useFakeTimers()
+    const { markFor, deploymentsThatRunIt } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: [
+        {
+          deployment_id: 'dep-rgthree',
+          missing_node_types: [],
+          unknown: false
+        },
+        {
+          deployment_id: 'dep-plain',
+          missing_node_types: ['Power Lora Loader (rgthree)'],
+          unknown: false
+        },
+        {
+          deployment_id: 'dep-building',
+          missing_node_types: [],
+          unknown: false
+        }
+      ]
+    })
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(2)
+    expect(markFor('dep-building')).toEqual({ kind: 'runs' })
+    expect(deploymentsThatRunIt.value).toEqual(['dep-rgthree', 'dep-building'])
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops asking after three rechecks that still cannot check a deployment', async () => {
+    vi.useFakeTimers()
+    const { markFor } = setup()
+
+    await vi.advanceTimersByTimeAsync(5_000 + 10_000 + 20_000)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(4)
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(4)
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+  })
+
+  it('is checking until the first answer, even when a deployment comes back unknown', async () => {
+    vi.useFakeTimers()
+    const { isChecking, markFor } = setup()
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('stops checking once it answers for every deployment', async () => {
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: answer.deployments.filter(
+        ({ deployment_id }) => deployment_id !== 'dep-building'
+      )
+    })
+    const { isChecking } = setup()
+    expect(isChecking.value).toBe(true)
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+  })
+
+  it('keeps checking while a failed check has a retry left, and stops once the last one fails', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValue(
+      new Error('503')
+    )
+    const { isChecking } = setup()
+
+    await vi.advanceTimersByTimeAsync(5_000 + 10_000)
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(4)
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('could not check, with a retry pending, from the first failure until a retry answers', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('500')
+    )
+    const { failedCheckNodeTypes, retryPending } = setup()
+    expect(failedCheckNodeTypes.value).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(failedCheckNodeTypes.value).toEqual(NODE_TYPES)
+    expect(retryPending.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(failedCheckNodeTypes.value).toBeNull()
+    expect(retryPending.value).toBe(false)
+  })
+
+  it('has no retry pending once every retry of a failed check has failed', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValue(
+      new Error('500')
+    )
+    const { failedCheckNodeTypes, retryPending } = setup()
+
+    await vi.advanceTimersByTimeAsync(35_000)
+    expect(failedCheckNodeTypes.value).toEqual(NODE_TYPES)
+    expect(retryPending.value).toBe(false)
+  })
+
+  it('could not check once a check runs past the backstop without an answer', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    const { failedCheckNodeTypes, retryPending } = setup()
+
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS - 1)
+    expect(failedCheckNodeTypes.value).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(failedCheckNodeTypes.value).toEqual(NODE_TYPES)
+    expect(retryPending.value).toBe(false)
+  })
+
+  it('has a retry pending, without checking again, when a check past the backstop then fails', async () => {
+    vi.useFakeTimers()
+    let reject: (error: Error) => void = () => {}
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValueOnce(
+      new Promise((_resolve, rejectCheck) => {
+        reject = rejectCheck
+      })
+    )
+    const { retryPending, isChecking } = setup()
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS)
+    expect(retryPending.value).toBe(false)
+
+    reject(new Error('500'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(retryPending.value).toBe(true)
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('keeps the answer, not could-not-check, when a later re-check fails', async () => {
+    vi.useFakeTimers()
+    const { failedCheckNodeTypes } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('500')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(failedCheckNodeTypes.value).toBeNull()
+  })
+
+  it('stays settled when a later re-check fails', async () => {
+    vi.useFakeTimers()
+    const { isChecking } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('503')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('stops checking once a check runs past the backstop without an answer', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    const { isChecking } = setup()
+
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS - 1)
+    expect(isChecking.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(isChecking.value).toBe(false)
+  })
+
+  it('is checking again when the same workflow is asked about after its switch turns back on', async () => {
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValueOnce({
+      ...answer,
+      deployments: []
+    })
+    const { isChecking } = setup()
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
+      false
+    await nextTick()
+    vi.mocked(useFeatureFlags().flags).deploymentCompatibilityMarksEnabled =
+      true
+    await nextTick()
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(true))
+  })
+
+  it('is checking again when another workflow opens', async () => {
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockResolvedValue({
+      ...answer,
+      deployments: []
+    })
+    const { isChecking } = setup()
+    await vi.waitFor(() => expect(isChecking.value).toBe(false))
+
+    hoisted.rootGraph = graph({ type: 'KSampler' })
+    __dispatchGraphChanged()
+
+    await vi.waitFor(() => expect(isChecking.value).toBe(true))
+  })
+
+  it('keeps rechecking after a re-check fails', async () => {
+    vi.useFakeTimers()
+    const { markFor } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('comfy-builder unavailable')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(3)
+  })
+
+  it('asks again after the first check fails', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('503')
+    )
+    const { markFor } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(markFor('dep-rgthree')).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(2)
+    expect(markFor('dep-rgthree')).toEqual({ kind: 'runs' })
+  })
+
+  it('starts the rechecks over for a new request and drops the old request’s pending recheck', async () => {
+    vi.useFakeTimers()
+    setup()
+    await vi.advanceTimersByTimeAsync(5_000 + 10_000)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(3)
+
+    hoisted.rootGraph = graph({ type: 'KSampler' })
+    __dispatchGraphChanged()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(4)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(5)
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    const calls = vi.mocked(workspaceApi.checkDeploymentCompatibility).mock
+      .calls
+    expect(calls).toHaveLength(7)
+    expect(calls.slice(3)).toEqual(Array(4).fill(['ws-1', ['KSampler']]))
+  })
+
+  it.for([
+    { when: 'a recheck is waiting', inFlight: false },
+    { when: 'a check is still in flight', inFlight: true }
+  ])(
+    'asks nothing more once its scope ends while $when',
+    async ({ inFlight }) => {
+      vi.useFakeTimers()
+      let answerFirst: (value: DeploymentCompatibility) => void = () => {}
+      if (inFlight) {
+        vi.mocked(
+          workspaceApi.checkDeploymentCompatibility
+        ).mockReturnValueOnce(
+          new Promise((resolve) => {
+            answerFirst = resolve
+          })
+        )
+      }
+      setup()
+      await vi.advanceTimersByTimeAsync(0)
+
+      scope.stop()
+      answerFirst(answer)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+      expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
+    }
+  )
+
   it('ignores an answer for node types the workflow no longer has', async () => {
     vi.useFakeTimers()
     let answerFirst!: (value: DeploymentCompatibility) => void
@@ -545,7 +856,11 @@ describe('useDeploymentCompatibility', () => {
     vi.mocked(workspaceApi.checkDeploymentCompatibility)
       .mockResolvedValue({
         deployments: [
-          { deployment_id: 'dep-plain', missing_node_types: [], unknown: false }
+          {
+            deployment_id: 'dep-plain',
+            missing_node_types: [],
+            unknown: false
+          }
         ],
         cloud: { missing_node_types: [] }
       })
@@ -650,7 +965,10 @@ describe('useDeploymentCompatibility', () => {
     setup()
 
     await vi.waitFor(() =>
-      expect(workspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', [])
+      expect(workspaceApi.listDeployments).toHaveBeenCalledWith('ws-1', {
+        startedDeploymentIds: [],
+        refusedDeploymentIds: []
+      })
     )
     await vi.waitFor(() =>
       expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledOnce()
@@ -679,7 +997,7 @@ describe('useDeploymentCompatibility', () => {
       false
     useDeploymentPickStore().state = { phase: 'idle' }
 
-    const { markFor } = setup()
+    const { markFor, isChecking } = setup()
     __dispatchGraphChanged()
     await nextTick()
 
@@ -687,6 +1005,7 @@ describe('useDeploymentCompatibility', () => {
     expect(workspaceApi.checkDeploymentCompatibility).not.toHaveBeenCalled()
     expect(hoisted.rootGraphReads).toBe(0)
     expect(markFor(null)).toBeNull()
+    expect(isChecking.value).toBe(false)
   })
 
   it('drops the marks when its switch turns off mid-session', async () => {

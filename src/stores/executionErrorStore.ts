@@ -21,7 +21,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
-import { ChangeTrackerAccess } from '@/scripts/changeTrackerAccess'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { useDialogService } from '@/services/dialogService'
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
@@ -75,8 +75,10 @@ interface RunErrorState {
     MissingResourceAbsorption
   >
   nodeErrors: Record<string, NodeError> | null
+  nodeErrorsJobId: string | null
   executionError: ExecutionErrorWsMessage | null
   promptError: PromptError | null
+  promptErrorRecordedAt: number | null
 }
 
 /** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
@@ -118,8 +120,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     const next: RunErrorState = {
       absorbedValidationErrors: new WeakMap(),
       nodeErrors: null,
+      nodeErrorsJobId: null,
       executionError: null,
       promptError: null,
+      promptErrorRecordedAt: null,
       ...runErrorsByWorkflow.value.get(key),
       ...patch
     }
@@ -285,10 +289,9 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   whenever(
     () => !missingNodesStore.missingNodesError?.nodeTypes.length,
     () => {
-      if (ChangeTrackerAccess.isLoadingGraph) return
+      if (isGraphLoading(useApp().rootGraphOrUndefined)) return
       retireResolvedMissingNodePromptError()
     },
-    // The missing-node scan and prompt recording share a synchronous block; clear before recording the new error.
     { flush: 'sync' }
   )
 
@@ -322,7 +325,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     previous?: MissingResourceCandidates
   ) {
     if (
-      ChangeTrackerAccess.isLoadingGraph ||
+      isGraphLoading(useApp().rootGraphOrUndefined) ||
       key === null ||
       key !== activeRunErrorKey.value
     )
@@ -434,12 +437,17 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    */
   function recordNodeErrors(
     nodeErrors: Record<string, NodeError> | null,
-    key: string | null = activeRunErrorKey.value
+    key: string | null = activeRunErrorKey.value,
+    jobId: string | null = null
   ) {
     const record =
       nodeErrors && Object.keys(nodeErrors).length > 0 ? nodeErrors : null
     updateRunErrors(
-      { nodeErrors: record, absorbedValidationErrors: new WeakMap() },
+      {
+        nodeErrors: record,
+        nodeErrorsJobId: record ? jobId : null,
+        absorbedValidationErrors: new WeakMap()
+      },
       key
     )
     if (record && key !== null && key === activeRunErrorKey.value) {
@@ -451,6 +459,45 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         },
         key
       )
+    }
+  }
+
+  /**
+   * Records submission `jobId`'s node errors under `key`. An empty response
+   * keeps errors already recorded for `jobId` and clears any other job's.
+   */
+  function recordSubmissionNodeErrors(
+    nodeErrors: Record<string, NodeError> | null | undefined,
+    key: string | null,
+    jobId: string | undefined
+  ) {
+    if (nodeErrors && Object.keys(nodeErrors).length > 0) {
+      recordNodeErrors(nodeErrors, key, jobId ?? null)
+      return
+    }
+    const recordedJobId =
+      key === null ? null : runErrorsByWorkflow.value.get(key)?.nodeErrorsJobId
+    if (jobId === undefined || recordedJobId !== jobId) {
+      recordNodeErrors(null, key)
+    }
+  }
+
+  /**
+   * Records `nodeErrors` of job `jobId` under `key` and opens the error
+   * overlay when that run is on screen.
+   */
+  function surfaceNodeErrors(
+    nodeErrors: Record<string, NodeError>,
+    key: string,
+    jobId: string
+  ) {
+    recordNodeErrors(nodeErrors, key, jobId)
+    if (
+      key === activeRunErrorKey.value &&
+      hasNodeError.value &&
+      useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')
+    ) {
+      showErrorOverlay()
     }
   }
 
@@ -478,7 +525,18 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     promptError: PromptError,
     key: string | null = activeRunErrorKey.value
   ) {
-    updateRunErrors({ promptError }, key)
+    updateRunErrors({ promptError, promptErrorRecordedAt: null }, key)
+  }
+
+  /** Records a run the server refused at submission; runs queued before it don't clear it. */
+  function recordSubmissionRefusal(
+    promptError: PromptError,
+    key: string | null = activeRunErrorKey.value
+  ) {
+    updateRunErrors(
+      { promptError, promptErrorRecordedAt: performance.now() },
+      key
+    )
   }
 
   function showErrorOverlay() {
@@ -499,17 +557,47 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     isErrorOverlayOpen.value = false
   }
 
-  function clearExecutionStartErrors(
-    key: string | null = activeRunErrorKey.value
+  function promptErrorOutlivesJob(
+    key: string | null,
+    jobSubmittedAt: number | undefined
   ) {
-    updateRunErrors({ executionError: null, promptError: null }, key)
-    if (key === activeRunErrorKey.value && !lastNodeErrors.value) {
+    const recordedAt =
+      key === null
+        ? null
+        : runErrorsByWorkflow.value.get(key)?.promptErrorRecordedAt
+    return (
+      jobSubmittedAt !== undefined &&
+      recordedAt != null &&
+      recordedAt > jobSubmittedAt
+    )
+  }
+
+  /** Clears the errors a job's start makes obsolete; a prompt error recorded after the job was submitted outlives it. */
+  function clearExecutionStartErrors(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    updateRunErrors(
+      promptErrorOutlivesJob(key, jobSubmittedAt)
+        ? { executionError: null }
+        : { executionError: null, promptError: null },
+      key
+    )
+    if (
+      key === activeRunErrorKey.value &&
+      !lastNodeErrors.value &&
+      !lastPromptError.value
+    ) {
       isErrorOverlayOpen.value = false
     }
   }
 
-  /** Clear only prompt-level errors. Called during resetExecutionState. */
-  function clearPromptError(key: string | null = activeRunErrorKey.value) {
+  /** Clears the prompt error when a job ends, unless it was recorded after that job was submitted. */
+  function clearPromptError(
+    key: string | null = activeRunErrorKey.value,
+    jobSubmittedAt?: number
+  ) {
+    if (promptErrorOutlivesJob(key, jobSubmittedAt)) return
     updateRunErrors({ promptError: null }, key)
   }
 
@@ -979,8 +1067,11 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
     // Recording
     recordNodeErrors,
+    recordSubmissionNodeErrors,
+    surfaceNodeErrors,
     recordExecutionError,
     recordPromptError,
+    recordSubmissionRefusal,
 
     // Workflow scoping
     captureRunErrorKey,

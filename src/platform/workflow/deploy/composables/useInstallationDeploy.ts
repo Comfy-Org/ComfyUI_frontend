@@ -1,14 +1,15 @@
 import { ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { t } from '@/i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createInstallationBundle } from '@/platform/workflow/deploy/api/installationBundleApi'
 import type { BundleFailureReason } from '@/platform/workflow/deploy/api/installationBundleApi'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/stores/authStore'
+import { tagPlatformUrl } from '@/platform/workspace/utils/platformLink'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 
 type InstallationDeployState =
@@ -144,7 +145,10 @@ export function useInstallationDeploy() {
     const bundle = await createInstallationBundle(credential.header, workflow)
     if (owner !== authStore.currentUserIdentity()) return stopUploading()
     if (!bundle.ok) return fail(bundle)
-    state.value = { status: 'ready', url: bundle.url }
+    state.value = {
+      status: 'ready',
+      url: tagPlatformUrl(bundle.url, 'deploy-installation-button')
+    }
   }
 
   return { state, deploy }

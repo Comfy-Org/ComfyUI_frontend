@@ -1,4 +1,3 @@
-import { clamp } from 'es-toolkit'
 import { computed, shallowReactive } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
@@ -6,11 +5,16 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import {
+  precisionOption,
+  stepForPrecision
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -45,7 +49,10 @@ function onCustomComboCreated(this: LGraphNode) {
 
   const comboWidget = this.widgets![0]
   const values = shallowReactive<string[]>([])
-  comboWidget.options.values = values
+  Object.defineProperty(comboWidget.options, 'values', {
+    get: () => values,
+    set: () => {}
+  })
 
   const updateCombo = () => {
     values.splice(
@@ -55,7 +62,7 @@ function onCustomComboCreated(this: LGraphNode) {
         (w) => w.name.startsWith('option') && w.value
       ).map((w) => `${w.value}`)
     )
-    if (app.configuringGraph || !this.graph) return
+    if (useApp().configuringGraph || !this.graph) return
     if (values.includes(`${comboWidget.value}`)) return
     comboWidget.value = values.at(0) ?? ''
     comboWidget.callback?.(comboWidget.value)
@@ -73,20 +80,25 @@ function onCustomComboCreated(this: LGraphNode) {
     const widgetName = `option${newCount}`
     const widget = node.addWidget('string', widgetName, '', () => {})
     let localValue = `${widget.value ?? ''}`
+    const storedWidget = () => {
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id
+      )
+      return graphId
+        ? useWidgetValueStore().getWidget(
+            widgetId(graphId, node.id, widgetName)
+          )
+        : undefined
+    }
 
     Object.defineProperty(widget, 'value', {
       get() {
-        return (
-          useWidgetValueStore().getWidget(
-            widgetId(app.rootGraph.id, node.id, widgetName)
-          )?.value ?? localValue
-        )
+        return storedWidget()?.value ?? localValue
       },
       set(v: string) {
         localValue = v
-        const state = useWidgetValueStore().getWidget(
-          widgetId(app.rootGraph.id, node.id, widgetName)
-        )
+        const state = storedWidget()
         if (state) state.value = v
         updateCombo()
         if (!node.widgets) return
@@ -140,10 +152,10 @@ class StubWidget<T extends WidgetValue> extends BaseWidget {
   }
   override set value(_: T) {}
 }
-function connectedInputsFor(node: LGraphNode, prefix: string = 'autogrow.') {
+function connectedInputsFor(node: LGraphNode) {
   return computed(() =>
     node.inputs
-      .filter((input) => input.name.startsWith(prefix) && input.link)
+      .filter((input) => input.name.startsWith('autogrow.') && input.link)
       .map((input) => input.label ?? input.localized_name ?? input.name)
   )
 }
@@ -184,25 +196,17 @@ const positiveNumber = (value: unknown) => {
   return n !== undefined && n > 0 ? n : undefined
 }
 
-const fractionDigits = (value: unknown) => {
-  const n = finiteNumber(value)
-  return n === undefined ? undefined : clamp(Math.trunc(n), 0, 100)
-}
-
-const lastDecimalPlace = (places: number) =>
-  Number((10 ** -places).toFixed(places))
-
 function onCustomFloatCreated(this: LGraphNode) {
   const valueWidget = this.widgets?.[0]
   if (!valueWidget) return
 
-  const declaredPrecision = fractionDigits(valueWidget.options.precision) ?? 1
+  const declaredPrecision = precisionOption(valueWidget.options.precision) ?? 1
   const declaredStep =
     positiveNumber(valueWidget.options.step2) ??
-    lastDecimalPlace(declaredPrecision)
+    stepForPrecision(declaredPrecision)
   const declaredRound = valueWidget.options.round
   const declaresRounding = positiveNumber(declaredRound) !== undefined
-  const nodePrecision = () => fractionDigits(this.properties.precision)
+  const nodePrecision = () => precisionOption(this.properties.precision)
 
   let baseType = valueWidget.type
   Object.defineProperty(valueWidget, 'type', {
@@ -249,7 +253,7 @@ function onCustomFloatCreated(this: LGraphNode) {
       const configured = positiveNumber(this.properties.step)
       if (configured !== undefined) return configured
       const places = nodePrecision()
-      return places === undefined ? declaredStep : lastDecimalPlace(places)
+      return places === undefined ? declaredStep : stepForPrecision(places)
     },
     set: (v) => (this.properties.step = v)
   })
@@ -259,7 +263,7 @@ function onCustomFloatCreated(this: LGraphNode) {
       if (configured !== undefined) return configured
       const places = nodePrecision()
       return places !== undefined && declaresRounding
-        ? lastDecimalPlace(places)
+        ? stepForPrecision(places)
         : declaredRound
     },
     set: (v) => {

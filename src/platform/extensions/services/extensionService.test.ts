@@ -1,7 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import type { WatchHandle } from 'vue'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAboutPanelStore } from '@/stores/aboutPanelStore'
@@ -12,15 +20,62 @@ import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
+import { applyLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
+import { ComfySettingsDialog } from '@/scripts/ui/settings'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyExtension } from '@/types/comfy'
 
 import { isGraphLoadHookOrigin, useExtensionService } from './extensionService'
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('firebase/auth'))
+
+describe('extension setting initialization', () => {
+  type ValidationSetting = Parameters<
+    typeof ComfySettingsDialog.prototype.addSetting<'Comfy.Validation.Workflows'>
+  >[0]
+
+  it.for([
+    {
+      api: 'declarative',
+      register: (setting: ValidationSetting) =>
+        useExtensionService().registerExtension({
+          name: 'test.settings',
+          settings: [setting]
+        })
+    },
+    {
+      api: 'legacy',
+      register: (setting: ValidationSetting) =>
+        new ComfySettingsDialog().addSetting(setting)
+    }
+  ])(
+    'defers $api callbacks until the editor is ready',
+    async ({ register }) => {
+      const store = useSettingStore()
+      store.deferExtensionSettingCallbacks(new AbortController().signal)
+      const onChange = vi.fn()
+
+      register({
+        id: 'Comfy.Validation.Workflows',
+        name: 'Validate workflows',
+        type: 'boolean',
+        defaultValue: false,
+        onChange
+      })
+
+      expect(store.get('Comfy.Validation.Workflows')).toBe(false)
+      expect(onChange).not.toHaveBeenCalled()
+
+      await store.activateExtensionSettingCallbacks()
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(false, undefined)
+    }
+  )
+})
 
 describe('invokeExtensionsAsync', () => {
   const HOOK = 'addCustomNodeDefs'
@@ -162,6 +217,23 @@ describe('invokeExtensionsAsync', () => {
     expect(hook.mock.calls[0]).toHaveLength(2)
     expect(hook.mock.calls[0][0]).toBe(defs)
     expect(hook.mock.contexts[0]).toBe(useExtensionStore().extensions[0])
+  })
+
+  it('passes a configure hook the configured graph context after the app', async () => {
+    const hook = vi.fn()
+    register({ name: 'a', afterConfigureGraph: hook })
+    const context = { graph: new LGraph(), workflow: null }
+
+    await useExtensionService().invokeExtensionsAsync(
+      'afterConfigureGraph',
+      [],
+      context
+    )
+
+    const [missingNodeTypes, app, received] = hook.mock.calls[0]
+    expect(missingNodeTypes).toEqual([])
+    expect(app).toHaveProperty('loadGraphData')
+    expect(received).toBe(context)
   })
 
   type HookApp = ReturnType<typeof useApp>
@@ -423,6 +495,82 @@ describe('invokeExtensionsAsync', () => {
     )
   })
 
+  it('subscribes to a thenable once when another hook rejects', async () => {
+    const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
+    register(
+      { name: 'thenable', [HOOK]: () => ({ then }) },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    const results = await invoke()
+
+    expect(results).toEqual(['done', undefined])
+    expect(then).toHaveBeenCalledOnce()
+  })
+
+  it('subscribes to a callable thenable once when another hook rejects', async () => {
+    const then = vi.fn((resolve: (value: string) => void) => resolve('done'))
+    const callableThenable = Object.assign(() => {}, { then })
+    register(
+      { name: 'callable', [HOOK]: () => callableThenable },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    const results = await invoke()
+
+    expect(results).toEqual(['done', undefined])
+    expect(then).toHaveBeenCalledOnce()
+  })
+
+  it('logs a rejection while another hook is still pending', async () => {
+    let release = noop
+    register(
+      {
+        name: 'slow',
+        [HOOK]: () =>
+          new Promise<void>((resolve) => {
+            release = resolve
+          })
+      },
+      { name: 'first-reject', [HOOK]: () => Promise.reject(new Error('one')) },
+      { name: 'second-reject', [HOOK]: () => Promise.reject(new Error('two')) }
+    )
+
+    const results = invoke()
+    await vi.waitFor(() => expect(console.error).toHaveBeenCalledTimes(2))
+    release()
+
+    expect(await results).toEqual([undefined, undefined, undefined])
+    expect(
+      vi.mocked(console.error).mock.calls.map(([message]) => message)
+    ).toEqual([
+      `Error calling extension 'first-reject' method '${HOOK}'`,
+      `Error calling extension 'second-reject' method '${HOOK}'`
+    ])
+  })
+
+  it('blames the rejecting hook after a hook whose then getter throws', async () => {
+    const throwingThen = {}
+    Object.defineProperty(throwingThen, 'then', {
+      get() {
+        throw new Error('then getter')
+      }
+    })
+    register(
+      { name: 'bad-then', [HOOK]: () => throwingThen },
+      { name: 'async-reject', [HOOK]: () => Promise.reject(new Error('nope')) }
+    )
+
+    await invoke()
+
+    expect(
+      vi.mocked(console.error).mock.calls.map(([message]) => message)
+    ).toEqual([
+      `Error calling extension 'bad-then' method '${HOOK}'`,
+      `Error calling extension 'async-reject' method '${HOOK}'`
+    ])
+  })
+
   it('isolates a throwing getter', async () => {
     const after = vi.fn()
     const getterExt: TestExtension = { name: 'getter' }
@@ -493,9 +641,10 @@ describe('invokeExtensionsAsync', () => {
     expect(added).not.toHaveBeenCalled()
   })
 
-  it('does no work for extensions that do not define the hook', async () => {
+  it('awaits only hook results that can settle later', async () => {
     const all = Array.from({ length: 1000 }, (_, i): TestExtension => {
       if (i === 0) return { name: `ext-${i}`, [HOOK]: async () => 'async' }
+      if (i === 300) return { name: `ext-${i}`, [HOOK]: () => undefined }
       return i % 300 === 0
         ? { name: `ext-${i}`, [HOOK]: () => 'sync' }
         : { name: `ext-${i}` }
@@ -505,11 +654,9 @@ describe('invokeExtensionsAsync', () => {
 
     const results = await invoke()
 
-    // ext-0, ext-300, ext-600 and ext-900 define the hook; only ext-0 is async
-    expect(results).toEqual(['async', 'sync', 'sync', 'sync'])
+    expect(results).toEqual(['async', undefined, 'sync', 'sync'])
     const [pending] = promiseAll.mock.calls[0]
-    expect([...pending]).toHaveLength(4)
-    expect([...pending].filter((p) => p instanceof Promise)).toHaveLength(1)
+    expect([...pending]).toHaveLength(3)
   })
 
   describe('legacy menu compat tracking for setup', () => {
@@ -643,6 +790,38 @@ describe('sidebar tab attribution during setup', () => {
     expect(sourceOf('agent-tab')).toBe('agent.tools.sidebar')
     expect(sourceOf('manual-tab')).toBeUndefined()
   })
+})
+
+describe('graph patches from late-loaded startup hooks', () => {
+  it.for(['init', 'setup'] as const)(
+    'replays a graph patch from a late %s onto the next root graph',
+    async (hook) => {
+      const app = useApp()
+      const bootGraph = new LGraph()
+      const original = Reflect.get(app, 'rootGraphInternal')
+      Reflect.set(app, 'rootGraphInternal', bootGraph)
+      onTestFinished(() => {
+        Reflect.set(app, 'rootGraphInternal', original)
+      })
+      const added = vi.fn()
+      const extension: ComfyExtension = {
+        name: `late.${hook}.patcher`,
+        [hook]: () => {
+          useApp().rootGraph.onNodeAdded = added
+        }
+      }
+      useExtensionStore().registerExtension(extension)
+
+      await useExtensionService().invokeStartupHook([extension], hook)
+      const nextGraph = new LGraph()
+      applyLegacyGraphPatches(app, nextGraph)
+      Reflect.set(app, 'rootGraphInternal', nextGraph)
+      const node = new LGraphNode('added')
+      nextGraph.onNodeAdded?.(node)
+
+      expect(added).toHaveBeenCalledWith(node)
+    }
+  )
 })
 
 describe('holding new extensions', () => {
@@ -967,7 +1146,9 @@ describe('a disabled extension', () => {
   it('lets an enabled extension run its own command while its settings and widgets initialize', async () => {
     afterCore(['off'])
     const run = vi.fn()
-    const execute = () => useCommandStore().execute('on.cmd')
+    const execute = async (): Promise<void> => {
+      await useCommandStore().execute('on.cmd')
+    }
 
     useExtensionService().registerExtension({
       name: 'on',
@@ -1000,5 +1181,41 @@ describe('a disabled extension', () => {
     dispose()
 
     expect(useExtensionStore().isExtensionInstalled('off')).toBe(false)
+  })
+})
+
+describe('nodeCreated', () => {
+  it('runs hooks synchronously and logs a rejection from a later batch chunk', async () => {
+    const events: string[] = []
+    const failure = new Error('last node failed')
+    const nodeCount = 20_001
+    let calls = 0
+    useExtensionStore().registerExtension({
+      name: 'rejects-last',
+      async nodeCreated() {
+        calls++
+        if (calls === nodeCount) throw failure
+      }
+    })
+    useExtensionStore().registerExtension({
+      name: 'records',
+      nodeCreated: () => void events.push('nodeCreated')
+    })
+    const service = useExtensionService()
+    const node = new LGraphNode('test')
+
+    Array.from({ length: nodeCount }, () => service.invokeNodeCreated(node))
+    events.push('configured')
+
+    expect(events.at(-1)).toBe('configured')
+    expect(events).toHaveLength(nodeCount + 1)
+    await vi.waitFor(() =>
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        "Error calling extension 'rejects-last' method 'nodeCreated'",
+        { error: failure },
+        expect.anything(),
+        expect.anything()
+      )
+    )
   })
 })

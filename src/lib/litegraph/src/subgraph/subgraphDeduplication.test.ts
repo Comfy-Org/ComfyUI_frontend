@@ -7,6 +7,7 @@ import { assert, describe, expect, it } from 'vitest'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import { AGENT_RESERVED_BIT } from '@/lib/litegraph/src/idAllocation'
 import { isUuidShapedSubgraphId } from '@/schemas/subgraphIdSchema'
 
 import type { LGraphState } from '@/lib/litegraph/src/LGraph'
@@ -210,6 +211,27 @@ describe('topologicalSortSubgraphs', () => {
     expect(result.map((s) => s.id)).toEqual(['inner', 'outer'])
   })
 
+  it('sorts a parent that nests the same child twice after that child', () => {
+    const inner = makeSubgraph('inner')
+    const outer = makeSubgraph('outer', ['inner', 'inner'])
+
+    expect(topologicalSortSubgraphs([outer, inner])).toEqual([inner, outer])
+  })
+
+  it('sorts acyclic definitions first and keeps a cycle in input order', () => {
+    const a = makeSubgraph('a', ['b'])
+    const b = makeSubgraph('b', ['a'])
+    const inner = makeSubgraph('inner')
+    const outer = makeSubgraph('outer', ['inner'])
+
+    expect(topologicalSortSubgraphs([b, outer, a, inner])).toEqual([
+      inner,
+      outer,
+      b,
+      a
+    ])
+  })
+
   it('handles diamond dependencies', () => {
     const shared = makeSubgraph('shared')
     const left = makeSubgraph('left', ['shared'])
@@ -265,6 +287,24 @@ function group(id: number): ISerialisedGroup {
 }
 
 describe('deduplicateSubgraphNodeIds', () => {
+  it('preserves later node IDs when remapping wraps the sequential counter', () => {
+    const first = makeSubgraph('first', ['duplicate', 'retained'])
+    const second = makeSubgraph('second', ['retained'])
+    second.nodes[0].id = 3
+    const state = freshState()
+    state.lastNodeId = Number(AGENT_RESERVED_BIT) - 1
+
+    const result = deduplicateSubgraphNodeIds(
+      [first, second],
+      new Set([1]),
+      state
+    )
+
+    expect(
+      result.subgraphs.map((subgraph) => subgraph.nodes?.map(({ id }) => id))
+    ).toEqual([[4, 2], [3]])
+  })
+
   it('patches floating link endpoints when remapping a node', () => {
     const subgraph = makeSubgraph('sg', ['dummy'])
     subgraph.floatingLinks = [chainedLink(1)]

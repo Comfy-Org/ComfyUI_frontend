@@ -62,6 +62,7 @@ describe('useDesktopCloudNotification', () => {
     vi.mocked(settingStore.load).mockResolvedValue(undefined)
     vi.mocked(settingStore.set).mockImplementation(async (key, value) => {
       Object.assign(settingStore.settingValues, { [key]: value })
+      return { status: 'saved' }
     })
   })
 
@@ -137,6 +138,7 @@ describe('useDesktopCloudNotification', () => {
     vi.mocked(settingStore.set).mockImplementationOnce(async (key, value) => {
       Object.assign(settingStore.settingValues, { [key]: value })
       await saveSettings.promise
+      return { status: 'saved' }
     })
 
     const { unmount } = render(NotificationHost)
@@ -270,6 +272,7 @@ describe('useDesktopCloudNotification', () => {
         if (!value) throw resetError
         if (failure === 'save') throw initialError
         Object.assign(settingStore.settingValues, { [key]: value })
+        return { status: 'saved' }
       })
 
       const { unmount } = render(NotificationHost)
