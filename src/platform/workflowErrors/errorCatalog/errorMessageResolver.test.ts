@@ -678,6 +678,21 @@ describe('errorMessageResolver', () => {
     })
   })
 
+  it('names the node without guessing a cause when its queue hook failure has no message', () => {
+    expect(
+      resolveRunErrorMessage({
+        kind: 'node_validation',
+        error: nodeValidationError('queue_hook_failed', undefined, ''),
+        nodeDisplayName: 'Preset Text'
+      })
+    ).toMatchObject({
+      catalogId: 'queue_hook_failed',
+      displayDetails:
+        'Preset Text failed while the workflow was being prepared.',
+      displayItemLabel: 'Preset Text'
+    })
+  })
+
   it('resolves known prompt errors with run error rules', () => {
     expect(
       resolveRunErrorMessage({
