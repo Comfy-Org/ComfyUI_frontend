@@ -32,8 +32,13 @@ async function ensureDestinationSelected(
   isDestinationSelected: () => boolean
 ): Promise<boolean> {
   if (!isDestinationSelected()) {
-    const switched = await useProjectSwitchStore().switchTo(projectId)
-    return switched && isDestinationSelected()
+    try {
+      const switched = await useProjectSwitchStore().switchTo(projectId)
+      return switched && isDestinationSelected()
+    } catch (cause) {
+      if (!isAbortError(cause)) toastOpenError(cause)
+      return false
+    }
   }
   await useWorkflowStore().syncWorkflows()
   return isDestinationSelected()
