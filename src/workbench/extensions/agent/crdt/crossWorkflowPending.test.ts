@@ -408,7 +408,10 @@ describe('R-73 cross-workflow pending operations', () => {
       ops: [expect.objectContaining({ op_id: operationAId })]
     })
 
-    expect(status()).toMatchObject({
+    expect(
+      status(),
+      "a result whose workflowId no longer matches the subscription is dropped, so wf-a's late frame never updates wf-b"
+    ).toMatchObject({
       workflowId: 'wf-b',
       lastFrameType: null
     })

@@ -122,7 +122,10 @@ describe('useOnboarding', () => {
     tour.restart()
     await nextTick()
 
-    expect(tour.active.value).toBe(true)
+    expect(
+      tour.active.value,
+      'the tour reads seen reactively, so the already-listening instance sees the replay without a remount'
+    ).toBe(true)
     expect(tour.index.value).toBe(0)
     expect(tour.step.value).toEqual(STEPS[0])
   })

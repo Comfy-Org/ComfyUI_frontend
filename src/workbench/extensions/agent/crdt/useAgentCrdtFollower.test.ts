@@ -282,7 +282,7 @@ function dispatchFrame(type: string, detail: unknown): void {
   bridge().dispatchEvent(new CustomEvent(type, { detail }))
 }
 
-describe('useAgentCrdtFollower', () => {
+describe('useAgentCrdtFollower composable-owned behaviour, with bridge and client mocked', () => {
   beforeEach(() => {
     agentSocket = createFakeAgentSocket()
     useAgentPanelStore().enabled = true
@@ -471,7 +471,10 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().resubscribe).toHaveBeenCalledTimes(6)
     dispatchFrame('doc_subscribed', { ok: false })
     vi.advanceTimersByTime(60_000)
-    expect(bridge().resubscribe).toHaveBeenCalledTimes(6)
+    expect(
+      bridge().resubscribe,
+      'six attempts is the budget; refusals beyond it schedule nothing'
+    ).toHaveBeenCalledTimes(6)
     unmount()
   })
 
@@ -483,7 +486,10 @@ describe('useAgentCrdtFollower', () => {
     dispatchFrame('doc_subscribed', { ok: true })
     vi.advanceTimersByTime(499)
 
-    expect(bridge().resubscribe).not.toHaveBeenCalled()
+    expect(
+      bridge().resubscribe,
+      'below the backoff delay, a resubscribe would be the FE-1901 retry, not the PM-1405 probe'
+    ).not.toHaveBeenCalled()
     expect(status().connected).toBe(true)
     unmount()
   })
@@ -516,7 +522,10 @@ describe('useAgentCrdtFollower', () => {
     })
 
     vi.advanceTimersByTime(STALE_AFTER_MS - 2)
-    expect(bridge().resubscribe).not.toHaveBeenCalled()
+    expect(
+      bridge().resubscribe,
+      'the disarmed probe leaves the full recency budget, not the short grace one'
+    ).not.toHaveBeenCalled()
     vi.advanceTimersByTime(2)
     expect(bridge().resubscribe).toHaveBeenCalledTimes(1)
     unmount()
@@ -1477,12 +1486,18 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-b')
 
     dispatchFrame('doc_update', { workflowId: 'wf-a', seq: 99 })
-    expect(status().outcomes.applied).toBe(0)
+    expect(
+      status().outcomes.applied,
+      'a frame for the workflow just left is counted and dropped, never applied'
+    ).toBe(0)
     expect(status().outcomes.skipped).toBeGreaterThan(0)
     expect(projectionState.applyFrame).not.toHaveBeenCalled()
 
     dispatchFrame('doc_update', { workflowId: 'wf-b', seq: 1 })
-    expect(status().outcomes.applied).toBe(1)
+    expect(
+      status().outcomes.applied,
+      'control: wf-b is bound, so the drop above discriminated on workflow id'
+    ).toBe(1)
     expect(projectionState.applyFrame).toHaveBeenCalledTimes(1)
 
     const staleBridge = bridge()
@@ -1650,7 +1665,10 @@ describe('useAgentCrdtFollower', () => {
         update: new Uint8Array()
       })
     }
-    expect(bridge().resubscribe).not.toHaveBeenCalled()
+    expect(
+      bridge().resubscribe,
+      'steady updates past the 5-minute TTL keep a healthy channel from resubscribing'
+    ).not.toHaveBeenCalled()
     expect(persistedRecord()?.expiresAt).toBeGreaterThan(stampedAt ?? 0)
     setup.unmount()
     bridgeState.current = null
@@ -2543,7 +2561,8 @@ describe('useAgentCrdtFollower', () => {
       })
 
       expect(
-        vi.mocked(useTelemetry()!.trackAgentGraphProjection).mock.calls.flat()
+        vi.mocked(useTelemetry()!.trackAgentGraphProjection).mock.calls.flat(),
+        'a frame in the same tick as the graph flushes the collector before the readiness watcher'
       ).toEqual([
         {
           op_id: 'op-b',
@@ -3006,7 +3025,10 @@ describe('useAgentCrdtFollower', () => {
         catchUp: false
       })
 
-      expect(onMaterialized).toHaveBeenCalledExactlyOnceWith({
+      expect(
+        onMaterialized,
+        'node 99 resolving in the same frame as turn B belongs to turn A, so turn B reports only its own nodes'
+      ).toHaveBeenCalledExactlyOnceWith({
         workflowId: 'wf-1',
         actor: 'agent:thread:turnB',
         nodeIds: [toNodeId(1), toNodeId(2), toNodeId(3)]
@@ -3456,7 +3478,10 @@ describe('useAgentCrdtFollower', () => {
       .mocked(recordDevEvent)
       .mock.calls.filter(([event]) => event === 'human_ops_settled')
       .map(([, detail]) => (detail as BatchOutcome).state)
-    expect(settledStates).toEqual(['unconfirmed'])
+    expect(
+      settledStates,
+      'with no timer advance, the refusal itself is the abort signal'
+    ).toEqual(['unconfirmed'])
     unmount()
   })
 
@@ -4400,21 +4425,30 @@ describe('useAgentCrdtFollower', () => {
     const { unmount, workflowId } = mountFollower('wf-1')
 
     vi.advanceTimersByTime(STALE_AFTER_MS * 3)
-    expect(bridge().resubscribe).not.toHaveBeenCalled()
+    expect(
+      bridge().resubscribe,
+      'a never-confirmed binding is not probed however long the silence'
+    ).not.toHaveBeenCalled()
 
     dispatchFrame('doc_subscribed', { ok: true })
     workflowId.value = 'wf-2'
     await Promise.resolve()
     await Promise.resolve()
     vi.advanceTimersByTime(STALE_AFTER_MS * 2)
-    expect(bridge().resubscribe).not.toHaveBeenCalled()
+    expect(
+      bridge().resubscribe,
+      'a workflow switch after the confirm cancels the armed probe'
+    ).not.toHaveBeenCalled()
 
     dispatchFrame('doc_subscribed', { ok: true })
     bridge().resubscribe.mockClear()
     agentSocket.open()
     const reconnectResubscribes = bridge().resubscribe.mock.calls.length
     vi.advanceTimersByTime(STALE_AFTER_MS * 2)
-    expect(bridge().resubscribe.mock.calls.length).toBe(reconnectResubscribes)
+    expect(
+      bridge().resubscribe.mock.calls.length,
+      'after a reconnect its own resubscribe owns recovery; the heartbeat stays disarmed until the next confirm'
+    ).toBe(reconnectResubscribes)
     unmount()
   })
 

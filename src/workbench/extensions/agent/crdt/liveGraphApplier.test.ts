@@ -1623,7 +1623,7 @@ describe('LiveGraphApplier', () => {
     expect(options?.context?.serializableWidgetNames).not.toContain('')
   })
 
-  it('keeps the occurrence it can address on a repeated-name class and reports the one it cannot', () => {
+  it('keeps the occurrence it can address on a repeated-name class and reports the one it cannot, through the real applier, LGraph and pinned package', () => {
     const { graph, doc, collector, applier, applyCollected } = setup({
       nodes: [
         {
@@ -1640,10 +1640,14 @@ describe('LiveGraphApplier', () => {
     applyCollected()
 
     const node = graph.getNodeById(toNodeId(1))
-    expect(node?.widgets?.map((widget) => [widget.name, widget.value])).toEqual(
-      [['dup', 'first occurrence']]
-    )
-    expect(reportError).toHaveBeenCalledWith(
+    expect(
+      node?.widgets?.map((widget) => [widget.name, widget.value]),
+      'the surviving widget holds occurrence 0, not occurrence 1 as the schema v4 single register did'
+    ).toEqual([['dup', 'first occurrence']])
+    expect(
+      reportError,
+      'one widget survives because registration refused the duplicate, not because the class had one'
+    ).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
         errorType: 'failure_renaming_widget_duplicate_name'
@@ -2006,7 +2010,10 @@ describe('LiveGraphApplier', () => {
         .getNodeById(toNodeId(1))
         ?.widgets?.find((widget) => widget.name === 'overflow')?.value
 
-    expect(overflowWidget()).toBe(7)
+    expect(
+      overflowWidget(),
+      'initial configure resolves the collision in favour of the named entry'
+    ).toBe(7)
 
     applyEdit(() => {
       setDocWidget('_extra_1', 99)
@@ -2039,7 +2046,8 @@ describe('LiveGraphApplier', () => {
     expect(
       graph
         .getNodeById(toNodeId(1))
-        ?.widgets?.map(({ name, value }) => ({ name, value }))
+        ?.widgets?.map(({ name, value }) => ({ name, value })),
+      'a fresh node has only mode, so sizing the restoration by the live widgets would leave mode.detail on its default'
     ).toEqual([
       { name: 'mode', value: 'faithful' },
       { name: 'mode.detail', value: 90 }
@@ -2126,7 +2134,8 @@ describe('LiveGraphApplier', () => {
     expect(
       graph
         .getNodeById(toNodeId(1))
-        ?.widgets?.map(({ name, value }) => ({ name, value }))
+        ?.widgets?.map(({ name, value }) => ({ name, value })),
+      'mode.b and its _extra_2 alias are both deferred past configure, so precedence holds inside the deferred set'
     ).toEqual([
       { name: 'mode', value: 'faithful' },
       { name: 'mode.a', value: 91 },
@@ -2304,7 +2313,8 @@ describe('LiveGraphApplier', () => {
     expect(
       graph
         .getNodeById(toNodeId(1))
-        ?.widgets?.map(({ name, value }) => ({ name, value }))
+        ?.widgets?.map(({ name, value }) => ({ name, value })),
+      'mode keeps its earlier map position, so the alias replays after the setter that mounts its widget'
     ).toEqual([
       { name: 'mode', value: 'faithful' },
       { name: 'mode.detail', value: 90 }
@@ -2342,7 +2352,8 @@ describe('LiveGraphApplier', () => {
     expect(
       graph
         .getNodeById(toNodeId(1))
-        ?.widgets?.map(({ name, value }) => ({ name, value }))
+        ?.widgets?.map(({ name, value }) => ({ name, value })),
+      'the catalogued mode.a key precedes the selector in the map yet lands after the setter mounts it'
     ).toEqual([
       { name: 'mode', value: 'faithful' },
       { name: 'mode.detail', value: 90 }
@@ -2643,7 +2654,8 @@ describe('LiveGraphApplier', () => {
     })
 
     expect(
-      graph.getNodeById(toNodeId(1))?.widgets?.map(({ value }) => value)
+      graph.getNodeById(toNodeId(1))?.widgets?.map(({ value }) => value),
+      'only an own document key addresses a widget by name; every plain object has constructor'
     ).toEqual([1, 7])
     expect(reportError).not.toHaveBeenCalled()
   })

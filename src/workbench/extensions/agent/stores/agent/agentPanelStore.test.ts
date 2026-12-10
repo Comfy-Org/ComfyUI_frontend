@@ -615,8 +615,8 @@ describe('agentPanelStore open-state persistence', () => {
 })
 
 describe('agentPanelStore width', () => {
-  const SIDEBAR_OPEN = 368
-  const SIDEBAR_CLOSED = 56
+  const TOOLBAR_RAIL_PLUS_SIDEBAR_MIN = 368
+  const TOOLBAR_RAIL_ONLY = 56
 
   function resizeWindowTo(px: number): void {
     window.innerWidth = px
@@ -631,43 +631,43 @@ describe('agentPanelStore width', () => {
     {
       requested: 100,
       windowWidth: 1920,
-      reserved: SIDEBAR_OPEN,
+      reserved: TOOLBAR_RAIL_PLUS_SIDEBAR_MIN,
       expected: 420
     },
     {
       requested: 2000,
       windowWidth: 1920,
-      reserved: SIDEBAR_OPEN,
+      reserved: TOOLBAR_RAIL_PLUS_SIDEBAR_MIN,
       expected: 960
     },
     {
       requested: 700,
       windowWidth: 1920,
-      reserved: SIDEBAR_OPEN,
+      reserved: TOOLBAR_RAIL_PLUS_SIDEBAR_MIN,
       expected: 700
     },
     {
       requested: 2000,
       windowWidth: 1200,
-      reserved: SIDEBAR_OPEN,
+      reserved: TOOLBAR_RAIL_PLUS_SIDEBAR_MIN,
       expected: 832
     },
     {
       requested: 2000,
       windowWidth: 1200,
-      reserved: SIDEBAR_CLOSED,
+      reserved: TOOLBAR_RAIL_ONLY,
       expected: 960
     },
     {
       requested: 2000,
       windowWidth: 900,
-      reserved: SIDEBAR_CLOSED,
+      reserved: TOOLBAR_RAIL_ONLY,
       expected: 844
     },
     {
       requested: 2000,
       windowWidth: 700,
-      reserved: SIDEBAR_OPEN,
+      reserved: TOOLBAR_RAIL_PLUS_SIDEBAR_MIN,
       expected: 332
     }
   ] as const)(
@@ -714,19 +714,19 @@ describe('agentPanelStore width', () => {
     resizeWindowTo(1200)
     expect(store.width).toBe(832)
 
-    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+    store.setReservedWorkspaceWidth(TOOLBAR_RAIL_ONLY)
 
     expect(store.width).toBe(960)
   })
 
   it('shrinks a panel that the opening sidebar would otherwise meet', () => {
     const store = useAgentPanelStore()
-    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+    store.setReservedWorkspaceWidth(TOOLBAR_RAIL_ONLY)
     resizeWindowTo(1200)
     store.setWidth(900)
     expect(store.width).toBe(900)
 
-    store.setReservedWorkspaceWidth(SIDEBAR_OPEN)
+    store.setReservedWorkspaceWidth(TOOLBAR_RAIL_PLUS_SIDEBAR_MIN)
 
     expect(store.width).toBe(832)
   })

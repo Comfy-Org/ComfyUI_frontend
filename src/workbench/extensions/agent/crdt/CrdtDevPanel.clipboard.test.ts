@@ -138,12 +138,21 @@ describe('CrdtDevPanel clipboard controls', () => {
 
   it('copies the full log detail while displaying a truncated excerpt', async () => {
     const user = userEvent.setup()
-    const added = Array.from({ length: 30 }, (_, index) => `node-${index}`)
-    recordDevEvent('doc_update', { added, bytes: new Uint8Array(3) })
+    const structuralIdsLongEnoughToTruncate = Array.from(
+      { length: 30 },
+      (_, index) => `node-${index}`
+    )
+    recordDevEvent('doc_update', {
+      added: structuralIdsLongEnoughToTruncate,
+      bytes: new Uint8Array(3)
+    })
     renderPanel()
     await user.click(screen.getByTestId('crdt-dev-panel-tab-log'))
 
-    const full = JSON.stringify({ added, bytes: 'Uint8Array(3)' })
+    const full = JSON.stringify({
+      added: structuralIdsLongEnoughToTruncate,
+      bytes: 'Uint8Array(3)'
+    })
     expect(screen.getByText(`${full.slice(0, 200)}…`)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Copy log detail' }))

@@ -26,7 +26,7 @@ const BLANK_SEED: InputSpec = [
   'INT',
   { ...SEED[1], control_after_generate: '   ', control_prefix: '' }
 ]
-const IMPLICIT_SEED: InputSpec = [
+const SEED_WITH_CONTROL_IMPLIED_BY_NAME: InputSpec = [
   'INT',
   { default: 0, min: 0, max: 2147483647 }
 ]
@@ -73,22 +73,26 @@ const PACKS: Record<string, PackDef> = {
   },
   ImplicitSeed: {
     type: 'ImplicitSeed',
-    built: { seed: IMPLICIT_SEED },
-    declared: { seed: IMPLICIT_SEED },
+    built: { seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
+    declared: { seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
     dropControl: true,
     order: ['seed', 'control_after_generate']
   },
   ImplicitNoiseSeed: {
     type: 'ImplicitNoiseSeed',
-    built: { noise_seed: IMPLICIT_SEED },
-    declared: { noise_seed: IMPLICIT_SEED },
+    built: { noise_seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
+    declared: { noise_seed: SEED_WITH_CONTROL_IMPLIED_BY_NAME },
     dropControl: true,
     order: ['noise_seed', 'control_after_generate']
   },
   EmptyWidgetTypeSeed: {
     type: 'EmptyWidgetTypeSeed',
-    built: { seed: ['INT', { ...IMPLICIT_SEED[1], widgetType: '' }] },
-    declared: { seed: ['INT', { ...IMPLICIT_SEED[1], widgetType: '' }] },
+    built: {
+      seed: ['INT', { ...SEED_WITH_CONTROL_IMPLIED_BY_NAME[1], widgetType: '' }]
+    },
+    declared: {
+      seed: ['INT', { ...SEED_WITH_CONTROL_IMPLIED_BY_NAME[1], widgetType: '' }]
+    },
     dropControl: true,
     order: ['seed', 'control_after_generate']
   },
@@ -243,7 +247,10 @@ describe('a seed control the node removed on purpose', () => {
 
       const result = setWidget('control_after_generate', 'randomize')
 
-      expect(result.failureCount).toBe(0)
+      expect(
+        result.failureCount,
+        'a frame counted as failed stays eligible for retry'
+      ).toBe(0)
       expect(reportError).not.toHaveBeenCalledWith(
         missing(type),
         expect.anything()

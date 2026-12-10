@@ -365,7 +365,7 @@ describe('normalizeAgentTranscript', () => {
     )
   })
 
-  describe('persisted attachment resolution', () => {
+  describe('persisted attachment resolution (PM-1643, PM-717)', () => {
     it('keeps the resolved asset id and media kind the server persisted on a ref', () => {
       const bareDigest = 'a'.repeat(64)
       const message = row(1, 'user', 'turn-a', 'check this clip', 'row-1')
@@ -1412,15 +1412,19 @@ describe('normalizeAgentTranscript', () => {
     let parsed: AgentMessages | undefined
     expect(() => {
       parsed = zAgentMessages.parse(rawHistory)
-    }).not.toThrow()
+    }, 'the throwing parse getMessages() uses must not fail every row for one entry missing tool_name').not.toThrow()
     expect(parsed).toHaveLength(2)
 
     const transcript = normalizeAgentTranscript(parsed!)
 
-    expect(transcript.userTexts.get(toTurnId('turn-a'))).toBe(
-      'Search for upscalers'
-    )
-    expect(transcript.messages[0].parts).toEqual([
+    expect(
+      transcript.userTexts.get(toTurnId('turn-a')),
+      'the whole history loaded'
+    ).toBe('Search for upscalers')
+    expect(
+      transcript.messages[0].parts,
+      'only the malformed entry degraded; its sibling tool call and the reply still render'
+    ).toEqual([
       {
         type: 'tool',
         callId: 'call-good',

@@ -49,7 +49,9 @@ export function useAgentWorkflowOpenNotices() {
 
   function warnRestoreFailed(): void {
     const { view } = agentPanelStore
-    if (view.screen === 'history' && view.selection.status === 'loading') return
+    const loadingHistoryRowReportsItsOwnFailure =
+      view.screen === 'history' && view.selection.status === 'loading'
+    if (loadingHistoryRowReportsItsOwnFailure) return
     toast.warning(t('agent.targetWorkflowOpenFailed'), { duration: 5000 })
   }
 

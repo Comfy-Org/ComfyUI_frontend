@@ -113,7 +113,10 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     lifecycle.onSubscribeConfirmed()
 
     vi.advanceTimersByTime(SUBSCRIBE_CATCHUP_GRACE_MS - 1)
-    expect(resubscribe).not.toHaveBeenCalled()
+    expect(
+      resubscribe,
+      'a confirm arms the catch-up grace probe, not the ack timer it disarmed'
+    ).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(1)
     expect(resubscribe).toHaveBeenCalledTimes(1)
@@ -122,7 +125,10 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     ])
 
     vi.advanceTimersByTime(STALE_AFTER_MS - 1)
-    expect(resubscribe).toHaveBeenCalledTimes(1)
+    expect(
+      resubscribe,
+      'the grace probe hands off to the full-budget recency probe, not another grace interval'
+    ).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(1)
     expect(resubscribe).toHaveBeenCalledTimes(2)
@@ -173,7 +179,10 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(STALE_AFTER_MS - 1)
-    expect(resubscribe).toHaveBeenCalledTimes(1)
+    expect(
+      resubscribe,
+      'the gap episode spent its one fast probe, so the ack-without-content waits the full STALE_AFTER_MS'
+    ).toHaveBeenCalledTimes(1)
 
     vi.advanceTimersByTime(1)
     expect(resubscribe).toHaveBeenCalledTimes(2)
@@ -969,7 +978,10 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
 
     const notified = lifecycle.onSubscribeRefused('schema_version_mismatch')
 
-    expect(notified).toBe(false)
+    expect(
+      notified,
+      "attempt 2 already confirmed, so this is attempt 1's stale answer and must not undo the channel"
+    ).toBe(false)
     expect(onGaveUp).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
     expect(devEvents()).toEqual([
