@@ -1,3 +1,4 @@
+import { omit } from 'es-toolkit'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
@@ -214,6 +215,51 @@ describe('registering a node definition while a graph is already loaded', () => 
     await installLateDefinition()
 
     expect(useNodeDefStore().getNodeDefByName(LATE)).toBeUndefined()
+  })
+
+  it('adds the new definition as beforeRegisterVueAppNodeDefs leaves it', async () => {
+    useNodeDefStore().updateNodeDefs([nodeDef(INSTALLED)])
+    useExtensionService().registerExtension({
+      name: 'test.hideLegacyInput',
+      beforeRegisterVueAppNodeDefs(definitions) {
+        for (const [index, definition] of definitions.entries()) {
+          definitions[index] = {
+            ...definition,
+            input: {
+              required: omit(definition.input?.required ?? {}, ['latent'])
+            }
+          }
+        }
+      }
+    })
+
+    await installLateDefinition()
+
+    const added = useNodeDefStore().getNodeDefByName(LATE)
+    expect(Object.keys(added?.input.required ?? {})).toEqual(['seed'])
+    expect(Object.keys(added?.inputs ?? {})).toEqual(['seed'])
+    expect(
+      LiteGraph.createNode(LATE)?.inputs.map((input) => input.name)
+    ).toContain('latent')
+  })
+
+  it.for([
+    { when: 'before the first load', setup: () => {} },
+    {
+      when: 'for a name the store holds',
+      setup: () => useNodeDefStore().updateNodeDefs([nodeDef(LATE)])
+    }
+  ])('runs no beforeRegisterVueAppNodeDefs $when', async ({ setup }) => {
+    setup()
+    const beforeRegisterVueAppNodeDefs = vi.fn()
+    useExtensionService().registerExtension({
+      name: 'test.watchVueAppNodeDefs',
+      beforeRegisterVueAppNodeDefs
+    })
+
+    await installLateDefinition()
+
+    expect(beforeRegisterVueAppNodeDefs).not.toHaveBeenCalled()
   })
 
   it('creates no layout entity operations', async () => {

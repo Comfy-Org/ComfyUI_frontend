@@ -39,14 +39,10 @@ describe('useNodeDefStore', () => {
     ...overrides
   })
 
-  it('adds a registered type whose name every object inherits', () => {
+  it('accepts a registered type whose name every object inherits', () => {
     store.updateNodeDefs([])
 
-    store.addRegisteredNodeDef(createMockNodeDef({ name: 'constructor' }))
-
-    expect(store.getNodeDefByName('constructor')).toBeInstanceOf(
-      ComfyNodeDefImpl
-    )
+    expect(store.acceptsRegisteredNodeDef('constructor')).toBe(true)
   })
 
   describe('runtime node definitions', () => {

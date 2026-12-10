@@ -240,12 +240,11 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     nodeDefsByName.value[nodeDef.name] = toNodeDefImpl(nodeDef)
   }
   /**
-   * Adds a type registered after the definitions were loaded, unless one is
-   * held under its name: loads replace every definition at once.
+   * Whether a type registered on its own is added: only after the first load,
+   * since loads replace every definition at once, and under a name none holds.
    */
-  function addRegisteredNodeDef(nodeDef: ComfyNodeDefV1) {
-    if (hasLoadedNodeDefs && !Object.hasOwn(nodeDefsByName.value, nodeDef.name))
-      addNodeDef(nodeDef)
+  function acceptsRegisteredNodeDef(name: string) {
+    return hasLoadedNodeDefs && !Object.hasOwn(nodeDefsByName.value, name)
   }
   function removeNodeDef(nodeName: string) {
     delete nodeDefsByName.value[nodeName]
@@ -419,7 +418,7 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
 
     updateNodeDefs,
     addNodeDef,
-    addRegisteredNodeDef,
+    acceptsRegisteredNodeDef,
     removeNodeDef,
     registerBlueprintNodeDef,
     removeBlueprintNodeDef,

@@ -810,7 +810,18 @@ export const useLitegraphService = () => {
     // because `registerNodeType` will overwrite the assignments.
     node.category = nodeDef.category
     node.title = nodeDef.display_name || nodeDef.name
-    if (!node.skip_list) useNodeDefStore().addRegisteredNodeDef(nodeDef)
+    const nodeDefStore = useNodeDefStore()
+    if (
+      !node.skip_list &&
+      nodeDefStore.acceptsRegisteredNodeDef(nodeDefV1.name)
+    ) {
+      const definitions = [nodeDefV1]
+      extensionService.invokeExtensions(
+        'beforeRegisterVueAppNodeDefs',
+        definitions
+      )
+      for (const definition of definitions) nodeDefStore.addNodeDef(definition)
+    }
 
     // Set skip_list for dev-only nodes based on current DevMode setting
     // This ensures nodes registered after initial load respect the current setting
