@@ -39,11 +39,6 @@ interface AgentWorkflowContextOptions {
  * may accompany it, the bound document's root graph, and how the turn's tab
  * is classified. Every consumer reads these decisions from here rather than
  * re-deriving them from binding state.
- *
- * The bound root graph id is read from the bound workflow's serialized
- * `activeState`, not the live canvas: `beforeLoadNewGraph` persists the
- * outgoing workflow before the shared renderer graph is rewritten, so the id
- * stays the bound workflow's own through a tab switch.
  */
 export function useAgentWorkflowContext({
   resolver,
@@ -144,6 +139,9 @@ export function useAgentWorkflowContext({
     return target ? serializedCanvas(target) : null
   }
 
+  // Reads the bound workflow's serialized root id, not the live canvas:
+  // `beforeLoadNewGraph` deactivates the outgoing tracker, capturing its
+  // `activeState`, before the shared renderer graph is rewritten.
   function boundRootGraphId(): RootGraphId | null {
     const bound = boundWorkflowId()
     if (bound === null) return null
