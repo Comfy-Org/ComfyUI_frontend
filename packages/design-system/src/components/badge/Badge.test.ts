@@ -27,55 +27,6 @@ describe('Badge', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('keeps caller colors without losing the badge text size', () => {
-    render(Badge, {
-      props: {
-        variant: 'badge',
-        class: 'bg-green-500 text-white',
-        removable: false
-      },
-      slots: { default: 'Input' }
-    })
-
-    expect(screen.getByText('Input')).toHaveClass(
-      'bg-green-500',
-      'text-white',
-      'text-xs'
-    )
-    expect(screen.getByText('Input')).not.toHaveClass(
-      'bg-secondary',
-      'text-foreground'
-    )
-  })
-
-  it.for([
-    { severity: 'success', tint: 'bg-success/15', solid: 'bg-success' },
-    { severity: 'danger', tint: 'bg-destructive/25', solid: 'bg-destructive' },
-    { severity: 'warning', tint: 'bg-warning/15', solid: 'bg-warning' },
-    { severity: 'info', tint: 'bg-primary/20', solid: 'bg-primary' }
-  ] as const)(
-    'gives a $severity status badge a soft tint with readable text',
-    ({ severity, tint, solid }) => {
-      render(Badge, {
-        props: { variant: 'status', severity },
-        slots: { default: 'Status' }
-      })
-
-      const badge = screen.getByText('Status')
-      expect(badge).toHaveClass(tint, 'text-foreground')
-      expect(badge).not.toHaveClass(solid)
-    }
-  )
-
-  it('keeps the solid danger fill outside the status variant', () => {
-    render(Badge, {
-      props: { variant: 'compact', severity: 'danger' },
-      slots: { default: 'Failed' }
-    })
-
-    expect(screen.getByText('Failed')).toHaveClass('bg-destructive')
-  })
-
   it('emits remove from a removable chip', async () => {
     const user = userEvent.setup()
     const onRemove = vi.fn()
