@@ -921,6 +921,51 @@ describe('missingModelPipeline', () => {
       }
     )
 
+    it('captures a deferred rewrite before folder paths arrive', async () => {
+      const rewritten: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([1]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'SDXL/model.safetensors',
+        isAssetSupported: false,
+        isMissing: undefined
+      }
+      const missing: MissingModelCandidate = {
+        nodeId: createNodeExecutionId([2]),
+        nodeType: 'CheckpointLoaderSimple',
+        widgetName: 'ckpt_name',
+        name: 'absent.safetensors',
+        isAssetSupported: false,
+        isMissing: true
+      }
+      mockHandles.state.enrichedCandidates = [rewritten, missing]
+      mockHandles.hasPendingVerification.mockReturnValue(true)
+      mockHandles.verifyAssetSupportedCandidates.mockImplementationOnce(
+        async () => {
+          Object.assign(rewritten, {
+            isMissing: false,
+            name: 'SDXL\\model.safetensors',
+            rewrittenFrom: 'SDXL/model.safetensors'
+          })
+        }
+      )
+      vi.mocked(api.getFolderPaths).mockReturnValue(new Promise(() => {}))
+      const captureCanvasState = vi.fn()
+      useWorkflowStore().activeWorkflow = fromPartial({
+        activeState: createWorkflowGraphData(),
+        pendingWarnings: null,
+        changeTracker: { captureCanvasState }
+      })
+
+      await runMissingModelPipeline({
+        graph: createGraph(),
+        graphData: createWorkflowGraphData(),
+        missingModelStore: useMissingModelStore()
+      })
+
+      await vi.waitFor(() => expect(captureCanvasState).toHaveBeenCalled())
+    })
+
     it('returns confirmed missing models and caches pending warning candidates', async () => {
       const confirmedCandidate = {
         nodeType: 'CheckpointLoaderSimple',
