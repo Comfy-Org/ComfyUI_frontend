@@ -24,8 +24,6 @@ export function useAssetDetails(
       lastIndex = current
       return
     }
-    // The open asset left the list, for example it was deleted: show the one
-    // that took its place, or close when nothing is left.
     const list = toValue(assets)
     openAssetId.value = list.length
       ? list[Math.min(lastIndex, list.length - 1)].id
