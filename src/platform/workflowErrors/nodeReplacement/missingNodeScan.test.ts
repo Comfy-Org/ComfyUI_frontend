@@ -213,7 +213,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
     )
   })
 
-  it('reports a missing stand-in with its original pack and no swap', () => {
+  it('reports a missing stand-in with its original pack', () => {
     useNodeReplacementStore().replacements = {
       mxSlider: [mxSliderCompatibility]
     }
