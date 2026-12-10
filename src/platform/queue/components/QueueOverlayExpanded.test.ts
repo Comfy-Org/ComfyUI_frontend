@@ -13,6 +13,10 @@ import type {
 } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 vi.mock<unknown>(import('@/platform/queue/composables/useJobMenu'), () => ({
@@ -365,6 +369,27 @@ describe('QueueOverlayExpanded', () => {
       await user.click(screen.getByRole('button', { name: 'Cancel job' }))
 
       expect(await screen.findByText('1 selected')).toBeVisible()
+    })
+
+    it('hides the selection bar and does not reserve space for it when the viewer cannot cancel queue', async () => {
+      onTestFinished(() => setSelectedProjectId(undefined))
+      vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+        listProjectsByRole.viewer
+      )
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+
+      const user = renderWithSelection()
+      await user.click(screen.getByTestId('stub-select-held'))
+
+      expect(
+        screen.queryByTestId('held-job-selection-bar')
+      ).not.toBeInTheDocument()
+      expect(screen.getByTestId('job-assets-list-stub')).toHaveAttribute(
+        'data-reserve-selection-bar-space',
+        'false'
+      )
     })
   })
 

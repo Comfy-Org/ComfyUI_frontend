@@ -33,6 +33,8 @@ import type {
   AgentCompareInspectedMetadata,
   AgentCompareMetadata,
   AgentPanelOpenedMetadata,
+  NewTabActionMetadata,
+  NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
   AgentRunApprovalAnswerFailedMetadata,
@@ -62,6 +64,7 @@ import type {
   ExecutionErrorMetadata,
   ExecutionOutcomeMetadata,
   ExecutionSuccessMetadata,
+  FirstRunScreenDismissedMetadata,
   HelpCenterClosedMetadata,
   HelpCenterOpenedMetadata,
   VersionUpdateSurfaceResolvedMetadata,
@@ -522,6 +525,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackAgentPanelOpened?.(metadata))
   }
 
+  trackNewTabScreenShown(metadata: NewTabScreenShownMetadata): void {
+    this.dispatch((provider) => provider.trackNewTabScreenShown?.(metadata))
+  }
+
+  trackNewTabAction(metadata: NewTabActionMetadata): void {
+    this.dispatch((provider) => provider.trackNewTabAction?.(metadata))
+  }
+
   trackAgentPanelClosed(metadata: AgentPanelClosedMetadata): void {
     this.dispatch((provider) => provider.trackAgentPanelClosed?.(metadata))
   }
@@ -733,6 +744,14 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   ): void {
     this.dispatch((provider) =>
       provider.trackAgentOnboardingNotShown?.(metadata)
+    )
+  }
+
+  trackFirstRunScreenDismissed(
+    metadata: FirstRunScreenDismissedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackFirstRunScreenDismissed?.(metadata)
     )
   }
 

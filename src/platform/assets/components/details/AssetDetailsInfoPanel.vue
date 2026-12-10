@@ -4,26 +4,36 @@
     data-testid="asset-details-info"
   >
     <div
-      class="flex h-13 shrink-0 items-end border-b border-white/8 pr-14 pl-5"
+      class="flex h-13 shrink-0 items-end border-b border-white/8 pr-24 pl-5"
     >
       <span class="flex h-11 items-center text-sm font-semibold">
         {{ $t('assetDetails.details') }}
       </span>
     </div>
-    <DialogClose class="absolute top-3 right-3">
-      <Button
-        size="icon"
-        variant="muted-textonly"
-        class="rounded-full text-white/70 hover:text-white"
-        :aria-label="$t('g.close')"
-      >
-        <i class="icon-[lucide--x]" />
-      </Button>
-    </DialogClose>
+    <div class="absolute top-3 right-3 flex items-center gap-1">
+      <AssetDetailsActionsMenu
+        :asset
+        :can-delete
+        :has-workflow
+        @delete="emit('delete', $event)"
+        @open-workflow="openAsWorkflow"
+        @leave="emit('leave')"
+      />
+      <DialogClose>
+        <Button
+          size="icon"
+          variant="muted-textonly"
+          class="rounded-full text-white/70 hover:text-white"
+          :aria-label="$t('g.close')"
+        >
+          <i class="icon-[lucide--x]" />
+        </Button>
+      </DialogClose>
+    </div>
 
     <div
       ref="scroller"
-      class="flex min-h-0 flex-col gap-1 overflow-y-auto"
+      class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
       tabindex="0"
       role="group"
       :aria-label="$t('assetDetails.details')"
@@ -57,12 +67,17 @@
         :aria-label="$t('assetDetails.savedIn')"
       >
         <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-        <div class="flex flex-col gap-0.5 text-sm">
+        <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
           <span class="truncate" :title="savedIn.folder">
             {{ savedIn.folder }}
           </span>
-          <span class="text-white/70">{{ savedIn.source }}</span>
-        </div>
+          <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+            ·
+          </span>
+          <span class="shrink-0 text-muted-foreground">
+            {{ savedIn.source }}
+          </span>
+        </p>
       </section>
 
       <section
@@ -85,6 +100,19 @@
         </dl>
       </section>
     </div>
+
+    <div v-if="hasWorkflow" class="mx-4 flex shrink-0 flex-col pt-3.5 pb-4">
+      <Button
+        variant="secondary"
+        class="h-9 bg-white/7 text-sm text-white hover:bg-white/11"
+        data-testid="asset-details-open-workflow"
+        :disabled="isOpeningWorkflow"
+        @click="openAsWorkflow"
+      >
+        <i class="icon-[comfy--workflow]" />
+        {{ $t('assetDetails.openAsWorkflow') }}
+      </Button>
+    </div>
   </aside>
 </template>
 
@@ -102,13 +130,19 @@ import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getAssetType as getTagAssetType,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
+import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 import { isCloud } from '@/platform/distribution/types'
+import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 
 const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   image: 'assetDetails.kind.image',
@@ -125,13 +159,24 @@ const SECTION_LABEL =
 
 const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 
-const { asset, loadedImageSize } = defineProps<{
+const {
+  asset,
+  loadedImageSize,
+  canDelete = false
+} = defineProps<{
   asset: AssetItem
+  canDelete?: boolean
   /** The size of the image as the viewer loaded it, used when the asset record has none. */
   loadedImageSize?: ImageDimensions
 }>()
 
+const emit = defineEmits<{
+  delete: [asset: AssetItem]
+  leave: []
+}>()
+
 const { t, locale } = useI18n()
+const { openWorkflow } = useMediaAssetActions()
 
 function positive(value: unknown): number | undefined {
   return typeof value === 'number' && value > 0 ? value : undefined
@@ -154,6 +199,30 @@ watch(
 
 const kind = computed(() => resolveAssetViewer(asset))
 
+const hasWorkflow = computed(() => {
+  const type = getTagAssetType(asset.tags)
+  return (
+    type === 'output' ||
+    isGeneratedTempOutput(asset) ||
+    (type === 'input' && supportsWorkflowMetadata(asset.name))
+  )
+})
+
+const openingWorkflowFor = ref(new Set<string>())
+const isOpeningWorkflow = computed(() => openingWorkflowFor.value.has(asset.id))
+
+async function openAsWorkflow() {
+  const requested = asset.id
+  if (openingWorkflowFor.value.has(requested)) return
+  openingWorkflowFor.value.add(requested)
+  try {
+    const opened = await openWorkflow(asset)
+    if (opened && asset.id === requested) emit('leave')
+  } finally {
+    openingWorkflowFor.value.delete(requested)
+  }
+}
+
 const createdAt = computed(() => {
   const value = asset.created_at
   const asUtc = HAS_TIME_ZONE.test(value) ? value : `${value}Z`
@@ -161,7 +230,7 @@ const createdAt = computed(() => {
   return Number.isNaN(time) ? undefined : time
 })
 
-function formatCreated(withSeconds: boolean) {
+function formatCreated() {
   if (createdAt.value === undefined) return undefined
   return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
@@ -169,13 +238,13 @@ function formatCreated(withSeconds: boolean) {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: withSeconds ? '2-digit' : undefined
+    second: '2-digit'
   }).format(createdAt.value)
 }
 
 const subtitle = computed(() => {
   const label = t(KIND_LABEL_KEYS[kind.value])
-  const date = formatCreated(true)
+  const date = formatCreated()
   if (!date) return label
   const created = t(
     'assetDetails.createdOn',
@@ -210,9 +279,7 @@ const rows = computed(() => {
   const number = new Intl.NumberFormat(locale.value, {
     maximumFractionDigits: 2
   })
-  const created = formatCreated(false)
   return [
-    created && { label: t('assetDetails.dateCreated'), value: created },
     duration && {
       label: t('assetDetails.duration'),
       value: formatClock(duration)
@@ -228,21 +295,35 @@ const rows = computed(() => {
   ].filter((row) => !!row)
 })
 
+type SavedInRoot = 'temp' | 'input' | 'output'
+
+const SOURCE_KEYS: Record<SavedInRoot, string> = {
+  temp: 'sideToolbar.labels.generated',
+  input: 'sideToolbar.labels.imported',
+  output: 'sideToolbar.labels.generated'
+}
+
+function isImported(item: AssetItem) {
+  return item.tags.includes(INPUT_TAG) || getAssetType(item) === 'input'
+}
+
+function savedInRoot(item: AssetItem): SavedInRoot {
+  if (isGeneratedTempOutput(item)) return 'temp'
+  return isImported(item) ? 'input' : 'output'
+}
+
+function loaderFolder(item: AssetItem) {
+  const loaderPath = item.loader_path ?? ''
+  return loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+}
+
 const savedIn = computed(() => {
   if (isCloud) return undefined
-  const temp = isGeneratedTempOutput(asset)
-  const imported =
-    !temp && (asset.tags.includes(INPUT_TAG) || getAssetType(asset) === 'input')
-  const root = temp ? 'temp' : imported ? 'input' : 'output'
-  const loaderPath = asset.loader_path ?? ''
-  const subfolder =
-    getAssetSubfolder(asset) ||
-    loaderPath.slice(0, Math.max(loaderPath.lastIndexOf('/'), 0))
+  const root = savedInRoot(asset)
+  const subfolder = getAssetSubfolder(asset) || loaderFolder(asset)
   return {
-    folder: subfolder ? `${root}/${subfolder}` : root,
-    source: t(
-      imported ? 'sideToolbar.labels.imported' : 'sideToolbar.labels.generated'
-    )
+    folder: [root, subfolder].filter(Boolean).join('/'),
+    source: t(SOURCE_KEYS[root])
   }
 })
 </script>
