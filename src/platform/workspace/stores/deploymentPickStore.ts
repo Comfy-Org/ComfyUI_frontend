@@ -47,7 +47,7 @@ import {
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-export type NoPickReason = 'noTargets' | 'needsPick' | 'pickGone'
+type NoPickReason = 'noTargets' | 'needsPick' | 'pickGone'
 
 type LinkPickOutcome =
   | { kind: 'picked' }
@@ -212,17 +212,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   )
   const noPickReason = computed<NoPickReason | null>(() => {
     if (!isNonDefaultProject.value || !isVisible.value) return null
-    if (!sharedCloudAllowed.value && deployments.value.length === 0) {
-      return 'noTargets'
-    }
-    if (needsPickAfterSwitch.value || pickNotPermitted.value) {
-      return 'needsPick'
-    }
-    if (sawPickGone.value) return 'pickGone'
-    if (!sharedCloudAllowed.value && pickedDeploymentId.value === null) {
-      return 'needsPick'
-    }
-    return null
+    return resolveNoPickReason({
+      sharedCloudAllowed: sharedCloudAllowed.value,
+      hasDeployments: deployments.value.length > 0,
+      needsPick: needsPickAfterSwitch.value || pickNotPermitted.value,
+      sawPickGone: sawPickGone.value,
+      hasPickedDeployment: pickedDeploymentId.value !== null
+    })
   })
   /**
    * The deployment this page booted on, from the first listing that
@@ -888,6 +884,21 @@ function loadFailure(
   if (isRefused(err)) return { type: 'loadRefused' }
   onFailure(err)
   return { type: 'loadFailed' }
+}
+
+function resolveNoPickReason(state: {
+  sharedCloudAllowed: boolean
+  hasDeployments: boolean
+  needsPick: boolean
+  sawPickGone: boolean
+  hasPickedDeployment: boolean
+}): NoPickReason | null {
+  if (!state.sharedCloudAllowed && !state.hasDeployments) return 'noTargets'
+  if (state.needsPick) return 'needsPick'
+  if (state.sawPickGone) return 'pickGone'
+  return !state.sharedCloudAllowed && !state.hasPickedDeployment
+    ? 'needsPick'
+    : null
 }
 
 function isDeploymentNotPermitted(err: unknown): boolean {

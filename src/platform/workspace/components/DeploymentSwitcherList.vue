@@ -253,30 +253,36 @@ const workspaceDefaultOffered = computed(() =>
       )
 )
 
-const notice = computed<{ text: string; showIcon: boolean } | null>(() => {
-  if (noPickReason.value === 'noTargets') return null
-  if (noPickReason.value === 'needsPick') {
+type SwitcherNotice = { text: string; showIcon: boolean }
+
+function noPickNotice(reason: string): SwitcherNotice | null {
+  if (reason === 'needsPick') {
     return { text: t('deploymentSwitcher.pickNeeded'), showIcon: true }
   }
-  if (noPickReason.value === 'pickGone') {
+  if (reason === 'pickGone') {
     return { text: t('deploymentSwitcher.pickGone'), showIcon: true }
   }
-  if (goneDeployment.value === 'pick') {
-    if (isDefaultProject.value) {
-      return {
-        text: t('deploymentSwitcher.defaultProjectPickGone'),
-        showIcon: false
-      }
-    }
-    return { text: t('deploymentSwitcher.pickGone'), showIcon: true }
-  }
+  return null
+}
+
+function gonePickNotice(): SwitcherNotice {
+  return isDefaultProject.value
+    ? { text: t('deploymentSwitcher.defaultProjectPickGone'), showIcon: false }
+    : { text: t('deploymentSwitcher.pickGone'), showIcon: true }
+}
+
+const notice = computed<SwitcherNotice | null>(() => {
+  if (noPickReason.value !== null) return noPickNotice(noPickReason.value)
+  if (goneDeployment.value === 'pick') return gonePickNotice()
   const picked = pickedRow.value
   if (picked && STOPPED_PICK_ACTIONS.has(picked.action)) {
+    const key =
+      picked.tone === 'failed'
+        ? 'deploymentSwitcher.pickFailed'
+        : 'deploymentSwitcher.pickStopped'
     return {
       text: t(
-        picked.tone === 'failed'
-          ? 'deploymentSwitcher.pickFailed'
-          : 'deploymentSwitcher.pickStopped',
+        key,
         { deployment: currentLabel.value },
         { escapeParameter: false }
       ),
@@ -284,13 +290,11 @@ const notice = computed<{ text: string; showIcon: boolean } | null>(() => {
     }
   }
   if (goneDeployment.value !== 'default') return null
-  return {
-    text:
-      workspaceDefaultOffered.value && onTeamPlan
-        ? t('deploymentSwitcher.defaultGoneOwner')
-        : t('deploymentSwitcher.defaultGone'),
-    showIcon: true
-  }
+  const defaultKey =
+    workspaceDefaultOffered.value && onTeamPlan
+      ? 'deploymentSwitcher.defaultGoneOwner'
+      : 'deploymentSwitcher.defaultGone'
+  return { text: t(defaultKey), showIcon: true }
 })
 
 const switchingNote = computed(switchReloadNote)
