@@ -282,6 +282,23 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
       .toBe(1)
   })
 
+  test('Lists title matches first, closest first', async ({ comfyPage }) => {
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await menuItem(comfyPage, 'Add Node').hover()
+    const addNodeMenu = submenu(comfyPage, 'Add Node')
+
+    await addNodeMenu
+      .getByRole('searchbox', { name: 'Search Nodes' })
+      .fill('comp ima')
+
+    const results = addNodeMenu.getByRole('menuitem')
+    await expect(results.nth(0)).toContainText('Compare Images')
+    await expect(results.nth(1)).toContainText('Image Composite Masked')
+    await expect(results.last()).toContainText('Combine Masks')
+  })
+
   test('Reaches every match of a broad search from the keyboard', async ({
     comfyPage
   }) => {

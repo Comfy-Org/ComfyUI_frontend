@@ -90,7 +90,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import type { OptionFilterWithValue } from '@/utils/rankedSearch'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 
@@ -126,14 +126,14 @@ function getNewNodeLocation(): Point {
     ? [triggerEvent.canvasX, triggerEvent.canvasY]
     : litegraphService.getCanvasCenter()
 }
-const nodeFilters = ref<FuseFilterWithValue<ComfyNodeDefImpl, string>[]>([])
-function addFilter(filter: FuseFilterWithValue<ComfyNodeDefImpl, string>) {
+const nodeFilters = ref<OptionFilterWithValue<ComfyNodeDefImpl, string>[]>([])
+function addFilter(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   const isDuplicate = nodeFilters.value.some(
     (f) => f.filterDef.id === filter.filterDef.id && f.value === filter.value
   )
   if (!isDuplicate) nodeFilters.value.push(filter)
 }
-function removeFilter(filter: FuseFilterWithValue<ComfyNodeDefImpl, string>) {
+function removeFilter(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   nodeFilters.value = nodeFilters.value.filter(
     (f) => toRaw(f) !== toRaw(filter)
   )

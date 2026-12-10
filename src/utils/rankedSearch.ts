@@ -1,15 +1,14 @@
-import type { FuseOptionKey, FuseSearchOptions, IFuseOptions } from 'fuse.js'
-import Fuse from 'fuse.js'
+import { createTermMatchSearch } from '@/base/common/termSearch'
 
 export type SearchAuxScore = number[]
 
-export interface FuseFilterWithValue<T, O = string> {
-  filterDef: FuseFilter<T, O>
+export interface OptionFilterWithValue<T, O = string> {
+  filterDef: OptionFilter<T, O>
   value: O
 }
 
-export class FuseFilter<T, O = string> {
-  public readonly fuseSearch: FuseSearch<O>
+export class OptionFilter<T, O = string> {
+  public readonly optionSearch: RankedSearch<O>
   /** The unique identifier for the filter. */
   public readonly id: string
   /** The name of the filter for display purposes. */
@@ -26,7 +25,6 @@ export class FuseFilter<T, O = string> {
       name: string
       invokeSequence: string
       getItemOptions: (item: T) => O[]
-      fuseOptions?: IFuseOptions<O>
     }
   ) {
     this.id = options.id
@@ -34,8 +32,8 @@ export class FuseFilter<T, O = string> {
     this.invokeSequence = options.invokeSequence
     this.getItemOptions = options.getItemOptions
 
-    this.fuseSearch = new FuseSearch(this.getAllNodeOptions(data), {
-      fuseOptions: options.fuseOptions
+    this.optionSearch = new RankedSearch(this.getAllNodeOptions(data), {
+      advancedScoring: true
     })
   }
 
@@ -71,11 +69,11 @@ export class FuseFilter<T, O = string> {
   }
 }
 
-export interface FuseSearchable {
+export interface RankedSearchable {
   postProcessSearchScores: (scores: SearchAuxScore) => SearchAuxScore
 }
 
-function isFuseSearchable(item: unknown): item is FuseSearchable {
+function isRankedSearchable(item: unknown): item is RankedSearchable {
   return (
     typeof item === 'object' &&
     item !== null &&
@@ -83,56 +81,57 @@ function isFuseSearchable(item: unknown): item is FuseSearchable {
   )
 }
 
-/**
- * A wrapper around Fuse.js that provides a more type-safe API.
- */
-export class FuseSearch<T> {
-  public readonly fuse: Fuse<T>
-  public readonly keys: FuseOptionKey<T>[]
+const matchTiers = ['literal', 'typo', 'approximate']
+
+function compactText(text: string): string {
+  return text.replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+function searchFields<T>(entry: T, keys: readonly (keyof T)[]): string[] {
+  if (typeof entry === 'string') return [entry]
+  return keys
+    .flatMap((key) => entry[key])
+    .filter((value) => typeof value === 'string')
+}
+
+/** Searches `data` with the shared term matcher, optionally ranking results by match quality instead of keeping data order. */
+export class RankedSearch<T> {
+  public readonly keys: readonly (keyof T)[]
   public readonly data: T[]
   public readonly advancedScoring: boolean
+  public readonly search: (query: string) => T[]
 
   constructor(
     data: T[],
     options: {
-      fuseOptions?: IFuseOptions<T>
-      createIndex?: boolean
+      keys?: readonly (keyof T)[]
       advancedScoring?: boolean
-    }
+      approximate?: boolean
+    } = {}
   ) {
-    const { fuseOptions, createIndex = true, advancedScoring = false } = options
-
+    const { keys = [], advancedScoring = false, approximate } = options
     this.data = data
-    this.keys = fuseOptions?.keys ?? []
+    this.keys = keys
     this.advancedScoring = advancedScoring
-    const index =
-      createIndex && this.keys.length
-        ? Fuse.createIndex(this.keys, data)
-        : undefined
-    this.fuse = new Fuse(data, fuseOptions, index)
-  }
-
-  public search(query: string, options?: FuseSearchOptions): T[] {
-    const fuseResult = !query
-      ? this.data.map((x) => ({ item: x, score: 0 }))
-      : this.fuse.search(query, options)
-
-    if (!this.advancedScoring) {
-      return fuseResult.map((x) => x.item)
+    const match = createTermMatchSearch(
+      data,
+      (entry) => searchFields(entry, keys),
+      { approximate }
+    )
+    this.search = (query) => {
+      const matches = match(query)
+      if (!advancedScoring) return matches.map(({ item }) => item)
+      return matches
+        .map(({ item, match }) => ({
+          item,
+          scores: [
+            matchTiers.indexOf(match),
+            ...this.calcAuxScores(query.toLocaleLowerCase(), item, 0)
+          ]
+        }))
+        .sort((a, b) => this.compareAux(a.scores, b.scores))
+        .map(({ item }) => item)
     }
-
-    const aux = fuseResult
-      .map((x) => ({
-        item: x.item,
-        scores: this.calcAuxScores(
-          query.toLocaleLowerCase(),
-          x.item,
-          x.score ?? 0
-        )
-      }))
-      .sort((a, b) => this.compareAux(a.scores, b.scores))
-
-    return aux.map((x) => x.item)
   }
 
   public calcAuxScores(query: string, entry: T, score: number): SearchAuxScore {
@@ -141,8 +140,8 @@ export class FuseSearch<T> {
       values = [entry]
     } else if (typeof entry === 'object' && entry !== null) {
       values = this.keys
-        .map((x) => entry[x as keyof T])
-        .filter((x) => typeof x === 'string')
+        .map((key) => entry[key])
+        .filter((value) => typeof value === 'string')
     }
     const scores = values.map((x) => this.calcAuxSingle(query, x, score))
     let result = scores.sort(this.compareAux)[0]
@@ -151,7 +150,7 @@ export class FuseSearch<T> {
       x.toLocaleLowerCase().includes('deprecated')
     )
     result[0] += deprecated && result[0] !== 0 ? 5 : 0
-    if (isFuseSearchable(entry)) {
+    if (isRankedSearchable(entry)) {
       result = entry.postProcessSearchScores(result)
     }
     return result
@@ -172,7 +171,7 @@ export class FuseSearch<T> {
     let aux1 = 0
     let aux2 = 0
 
-    if (item == query) {
+    if (item == query || compactText(item) === compactText(query)) {
       main = 0
     } else if (item.startsWith(query)) {
       main = 1
