@@ -144,6 +144,7 @@ const withConsent = vi.fn<
 >(async (_trigger, onAccept) => onAccept())
 
 vi.mock(import('./composables/agent/useAgentConsent'), { spy: true })
+vi.mock(import('./composables/agent/useAgentSession'), { spy: true })
 
 vi.mock<unknown>(import('@/composables/canvas/useFocusNode'), () => ({
   useFocusNode: () => ({ focusNodeInstance })
@@ -328,6 +329,7 @@ import type { ComposerReference } from './types/composerPrompt'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
+import { useAgentSession } from './composables/agent/useAgentSession'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS
@@ -1145,6 +1147,19 @@ describe('AgentPanelRoot first-use experience', () => {
     conversation.resolvePaywalls()
 
     expect(await freeUseNotice()).toBeInTheDocument()
+  })
+})
+
+describe('AgentPanelRoot setup order', () => {
+  it('mounts when a session callback reaches turn dispatch during setup', async () => {
+    vi.mocked(useAgentSession).mockImplementationOnce((options) => {
+      options.onTurnDispatched?.(undefined, null, undefined)
+      return useAgentSession(options)
+    })
+
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
   })
 })
 

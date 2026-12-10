@@ -759,6 +759,40 @@ function observeAgentEvent(event: AgentWsEvent): void {
 
 const modelSelectionStore = useAgentModelSelectionStore()
 
+const turnDispatch = useAgentTurnDispatch({
+  session: {
+    threadId: computed(() => threadId.value),
+    sendMessage: (...args) => sendMessage(...args),
+    stopTurn: (...args) => stopTurn(...args),
+    answerAsk: (...args) => answerAsk(...args)
+  },
+  prerequisites: {
+    ensureSendAllowed: (...args) => ensureSendAllowed(...args),
+    sendWithFundsRecheck: (...args) => sendWithFundsRecheck(...args)
+  },
+  proactive,
+  nodeReferences,
+  resolver: workflowResolver,
+  originWorkflow,
+  openWorkflow: enqueueActiveTab,
+  canvasStaleCause: (workflowId) =>
+    canvasMissedDocumentFrames(workflowId ?? undefined)
+      ? crdtStatus.value.canvasStaleCause
+      : null,
+  commitCanvasPlacement: commitCanvasPlacementForSend,
+  refreshHistory: (reportFailure) => refreshHistory(reportFailure),
+  heldOnCurrentChat: () => gateHoldOnCurrentChat.value,
+  withdrawSubmission: (...args) => withdrawSubmission(...args)
+})
+const {
+  sendTurn,
+  dispatchRetry,
+  stop: onStop,
+  answer: onAnswerAsk,
+  approvalShown: onApprovalShown,
+  openApprovalWorkflow: onOpenApprovalWorkflow
+} = turnDispatch
+
 const {
   sendMessage,
   stopTurn,
@@ -1749,32 +1783,6 @@ const {
       stagedTarget
     )
 })
-
-const turnDispatch = useAgentTurnDispatch({
-  session: { threadId, sendMessage, stopTurn, answerAsk },
-  prerequisites: { ensureSendAllowed, sendWithFundsRecheck },
-  proactive,
-  nodeReferences,
-  resolver: workflowResolver,
-  originWorkflow,
-  openWorkflow: enqueueActiveTab,
-  canvasStaleCause: (workflowId) =>
-    canvasMissedDocumentFrames(workflowId ?? undefined)
-      ? crdtStatus.value.canvasStaleCause
-      : null,
-  commitCanvasPlacement: commitCanvasPlacementForSend,
-  refreshHistory,
-  heldOnCurrentChat: () => gateHoldOnCurrentChat.value,
-  withdrawSubmission
-})
-const {
-  sendTurn,
-  dispatchRetry,
-  stop: onStop,
-  answer: onAnswerAsk,
-  approvalShown: onApprovalShown,
-  openApprovalWorkflow: onOpenApprovalWorkflow
-} = turnDispatch
 
 const promptQueueBusy = computed(
   () => isHydrating.value || isStreaming.value || isSending.value
