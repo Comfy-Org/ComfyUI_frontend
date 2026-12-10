@@ -483,13 +483,13 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   /**
-   * Records `nodeErrors` of job `jobId` under `key` and opens the error
-   * overlay when that run is on screen.
+   * Records `nodeErrors`, of job `jobId` when given, under `key` and opens
+   * the error overlay when that run is on screen.
    */
   function surfaceNodeErrors(
     nodeErrors: Record<string, NodeError>,
-    key: string,
-    jobId: string
+    key: string | null,
+    jobId: string | null = null
   ) {
     recordNodeErrors(nodeErrors, key, jobId)
     if (
