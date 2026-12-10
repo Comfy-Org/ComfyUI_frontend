@@ -7,10 +7,12 @@
       data-testid="deployment-switcher-notice"
     >
       <i
+        v-if="notice.showIcon"
         class="mt-px icon-[lucide--triangle-alert] size-3.5 text-warning"
         aria-hidden="true"
+        data-testid="deployment-switcher-notice-icon"
       />
-      <span class="text-pretty">{{ notice }}</span>
+      <span class="text-pretty">{{ notice.text }}</span>
     </div>
     <template v-if="changeSinceBootMessage">
       <p
@@ -80,7 +82,11 @@
     class="m-0 w-0 min-w-full px-2 py-1.5 text-xs text-pretty text-muted-foreground"
     data-testid="deployment-switcher-empty"
   >
-    {{ $t('deploymentSwitcher.noDeployments') }}
+    {{
+      noPickReason === 'noTargets'
+        ? $t('deploymentSwitcher.projectNoDeployments')
+        : $t('deploymentSwitcher.noDeployments')
+    }}
   </p>
   <MenuSeparator v-else />
   <DeploymentSwitcherDefaultMenu
@@ -164,7 +170,10 @@ const {
   goneDeployment,
   canSetDefault,
   isSwitching,
-  followsWorkspace
+  followsWorkspace,
+  isDefaultProject,
+  isNonDefaultProject,
+  noPickReason
 } = storeToRefs(useDeploymentPickStore())
 const { currentLabel, changeSinceBootMessage } = useDeploymentLabels()
 const { sections, pickedValue, pickedRow, buildingValue, listsDeployments } =
@@ -233,29 +242,55 @@ function openLabel(row: DeploymentRow): string {
 
 const defaultGone = computed(() => goneDefaultDeploymentId.value !== null)
 const workspaceDefaultOffered = computed(() =>
-  pendingServerFact(
-    'BE-28181',
-    canSetDefault.value &&
-      (onTeamPlan || defaultDeploymentId.value !== null || defaultGone.value)
-  )
+  isNonDefaultProject.value
+    ? false
+    : pendingServerFact(
+        'BE-28181',
+        canSetDefault.value &&
+          (onTeamPlan ||
+            defaultDeploymentId.value !== null ||
+            defaultGone.value)
+      )
 )
 
-const notice = computed(() => {
-  if (goneDeployment.value === 'pick') return t('deploymentSwitcher.pickGone')
+const notice = computed<{ text: string; showIcon: boolean } | null>(() => {
+  if (noPickReason.value === 'noTargets') return null
+  if (noPickReason.value === 'needsPick') {
+    return { text: t('deploymentSwitcher.pickNeeded'), showIcon: true }
+  }
+  if (noPickReason.value === 'pickGone') {
+    return { text: t('deploymentSwitcher.pickGone'), showIcon: true }
+  }
+  if (goneDeployment.value === 'pick') {
+    if (isDefaultProject.value) {
+      return {
+        text: t('deploymentSwitcher.defaultProjectPickGone'),
+        showIcon: false
+      }
+    }
+    return { text: t('deploymentSwitcher.pickGone'), showIcon: true }
+  }
   const picked = pickedRow.value
   if (picked && STOPPED_PICK_ACTIONS.has(picked.action)) {
-    return t(
-      picked.tone === 'failed'
-        ? 'deploymentSwitcher.pickFailed'
-        : 'deploymentSwitcher.pickStopped',
-      { deployment: currentLabel.value },
-      { escapeParameter: false }
-    )
+    return {
+      text: t(
+        picked.tone === 'failed'
+          ? 'deploymentSwitcher.pickFailed'
+          : 'deploymentSwitcher.pickStopped',
+        { deployment: currentLabel.value },
+        { escapeParameter: false }
+      ),
+      showIcon: true
+    }
   }
   if (goneDeployment.value !== 'default') return null
-  return workspaceDefaultOffered.value && onTeamPlan
-    ? t('deploymentSwitcher.defaultGoneOwner')
-    : t('deploymentSwitcher.defaultGone')
+  return {
+    text:
+      workspaceDefaultOffered.value && onTeamPlan
+        ? t('deploymentSwitcher.defaultGoneOwner')
+        : t('deploymentSwitcher.defaultGone'),
+    showIcon: true
+  }
 })
 
 const switchingNote = computed(switchReloadNote)
@@ -305,6 +340,7 @@ function openOnPlatform(path: `/${string}`) {
 
 function choose(event: Event, deploymentId: string | null) {
   if (
+    noPickReason.value === null &&
     deploymentId !== null &&
     deploymentId === defaultDeploymentId.value &&
     !followsWorkspace.value
@@ -313,7 +349,12 @@ function choose(event: Event, deploymentId: string | null) {
     emit('follow', deploymentId)
     return
   }
-  if (deploymentId === pickedDeploymentId.value) return
+  if (
+    noPickReason.value === null &&
+    deploymentId === pickedDeploymentId.value
+  ) {
+    return
+  }
   event.preventDefault()
   emit('choose', deploymentId)
 }

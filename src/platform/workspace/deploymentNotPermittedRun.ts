@@ -1,0 +1,43 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+
+import { isCloud } from '@/platform/distribution/types'
+import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+
+export type DeploymentNotPermittedRefusal =
+  | { kind: 'shared_cloud' }
+  | { kind: 'deployment'; deploymentId: string }
+
+export function deploymentNotPermittedRefusal(
+  error: unknown
+): DeploymentNotPermittedRefusal | null {
+  if (!(error instanceof PromptExecutionError) || error.status !== 400) {
+    return null
+  }
+  const body: unknown = error.response.error
+  if (typeof body !== 'object' || body === null) return null
+  if (!('details' in body) || body.details !== 'deployment_not_permitted') {
+    return null
+  }
+  if ('target' in body && body.target === 'shared_cloud') {
+    return { kind: 'shared_cloud' }
+  }
+  if ('deployment_id' in body && typeof body.deployment_id === 'string') {
+    return { kind: 'deployment', deploymentId: body.deployment_id }
+  }
+  return null
+}
+
+/** Handles a 400 deployment_not_permitted run refusal by refreshing the project's deployments and opening the Run on menu. */
+export function handledDeploymentNotPermitted(error: unknown): boolean {
+  if (!isCloud || !useProjectsStore().available) return false
+  if (!deploymentNotPermittedRefusal(error)) return false
+  const store = useDeploymentPickStore()
+  store.notePickNotPermitted()
+  void store.load()
+  if (useUnreadyDeploymentRun().isSwitcherOnScreen.value) {
+    store.requestSwitcherOpen()
+  }
+  return true
+}

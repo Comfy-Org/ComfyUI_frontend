@@ -13,6 +13,8 @@ export type UnreadyDeploymentReason =
   | 'starting'
   | 'failed'
   | 'notReady'
+  | 'noPick'
+  | 'noTargets'
 
 function reasonFor(status: string): UnreadyDeploymentReason | null {
   const tone = deploymentStatusTone(status)
@@ -48,9 +50,12 @@ export function useUnreadyDeploymentRun() {
       useDeploymentPickStore().switcherMounts > 0
   )
 
-  const unreadyReason = computed(() => {
+  const unreadyReason = computed<UnreadyDeploymentReason | null>(() => {
     if (!isSwitcherOnScreen.value) return null
-    const picked = useDeploymentPickStore().pickedDeployment
+    const store = useDeploymentPickStore()
+    if (store.noPickReason === 'noTargets') return 'noTargets'
+    if (store.noPickReason !== null) return 'noPick'
+    const picked = store.pickedDeployment
     return picked === null ? null : reasonFor(picked.status)
   })
 

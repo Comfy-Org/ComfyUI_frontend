@@ -1,0 +1,118 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick } from 'vue'
+
+import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import {
+  deploymentNotPermittedRefusal,
+  handledDeploymentNotPermitted
+} from '@/platform/workspace/deploymentNotPermittedRun'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+
+const distribution = vi.hoisted(() => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  },
+  isDesktop: false,
+  isNightly: false
+}))
+
+function makeRefusal(errorBody: Record<string, unknown>) {
+  return new PromptExecutionError(
+    { error: errorBody, node_errors: {} },
+    400
+  )
+}
+
+describe('deploymentNotPermittedRefusal', () => {
+  it('parses shared_cloud refusal', () => {
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(deploymentNotPermittedRefusal(error)).toEqual({
+      kind: 'shared_cloud'
+    })
+  })
+
+  it('parses deployment_id refusal', () => {
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      deployment_id: 'dep-other'
+    })
+    expect(deploymentNotPermittedRefusal(error)).toEqual({
+      kind: 'deployment',
+      deploymentId: 'dep-other'
+    })
+  })
+
+  it('returns null for unrelated errors', () => {
+    expect(
+      deploymentNotPermittedRefusal(
+        makeRefusal({ details: 'deployment_stopped' })
+      )
+    ).toBeNull()
+  })
+})
+
+describe('handledDeploymentNotPermitted', () => {
+  beforeEach(() => {
+    setSelectedProjectId(undefined)
+    distribution.isCloud = true
+    vi.mocked(useCurrentUser).mockReturnValue({
+      isApiKeyLogin: computed(() => false)
+    } as ReturnType<typeof useCurrentUser>)
+    Object.assign(useTeamWorkspaceStore(), {
+      workspaceId: 'ws-1',
+      activeWorkspaceId: 'ws-1'
+    })
+    vi.mocked(workspaceApi.listDeployments)
+      .mockReset()
+      .mockResolvedValue({
+        builds_visible: true,
+        items: []
+      } satisfies WorkspaceDeploymentList)
+  })
+
+  it('ignores the refusal when Projects is off', () => {
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(workspaceApi.listDeployments).not.toHaveBeenCalled()
+  })
+
+  it('marks pick as needed, refreshes listing, and opens switcher when Projects is on', async () => {
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+    const asksBefore = store.switcherOpenAsks
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      deployment_id: 'dep-other'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(true)
+    expect(store.noPickReason).toBe('needsPick')
+    expect(store.switcherOpenAsks).toBe(asksBefore + 1)
+    expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(2)
+  })
+})

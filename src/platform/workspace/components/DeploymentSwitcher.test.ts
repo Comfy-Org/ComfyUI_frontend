@@ -680,7 +680,7 @@ describe('DeploymentSwitcher', () => {
     await openList(user)
 
     await user.click(
-      screen.getByRole('menuitem', { name: 'Create a Custom Build' })
+      screen.getByRole('menuitem', { name: 'Create a custom build' })
     )
 
     await waitFor(() =>
@@ -775,7 +775,7 @@ describe('DeploymentSwitcher', () => {
     expect(screen.queryByText(/Switching reloads the editor/)).toBeNull()
 
     await user.click(
-      screen.getByRole('menuitem', { name: 'Create a Custom Build' })
+      screen.getByRole('menuitem', { name: 'Create a custom build' })
     )
 
     await waitFor(() =>
@@ -2810,7 +2810,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       const focused =
         item === 'row'
           ? screen.getByTestId(`deployment-row-${D2}`)
-          : screen.getByRole('menuitem', { name: 'Create a Custom Build' })
+          : screen.getByRole('menuitem', { name: 'Create a custom build' })
       focused.focus()
       await waitFor(() => expect(focused).toHaveFocus())
 
@@ -2900,7 +2900,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     await openList(user)
 
     await user.click(
-      screen.getByRole('menuitem', { name: 'Create a Custom Build' })
+      screen.getByRole('menuitem', { name: 'Create a custom build' })
     )
 
     expect(framedAt()).toMatchObject({ step: 'new', start: 'nodes' })

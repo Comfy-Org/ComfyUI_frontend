@@ -18,14 +18,21 @@
           variant="secondary"
           size="unset"
           :disabled="isSwitching"
-          :tooltip="buildStatus?.text ?? hoverTooltip"
+          :tooltip="isOpen ? '' : (buildStatus?.text ?? hoverTooltip)"
           tooltip-side="bottom"
           :aria-label="triggerLabel"
           class="group h-8 gap-1 rounded-lg pr-1.5 pl-2 data-[state=open]:bg-accent"
           data-testid="deployment-switcher-trigger"
         >
           <span class="relative flex">
+            <i
+              v-if="hasNoPick"
+              class="icon-[lucide--triangle-alert] text-warning"
+              aria-hidden="true"
+              data-testid="deployment-switcher-warning"
+            />
             <DeploymentStatusIcon
+              v-else
               :tone="currentTone"
               icon-class="size-4"
               ring-class="ring-2 ring-secondary group-hover:ring-accent group-data-[state=open]:ring-accent"
@@ -128,6 +135,8 @@ import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platfo
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
@@ -137,8 +146,12 @@ const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
 
 const { t } = useI18n()
 const store = useDeploymentPickStore()
+const projectsStore = useProjectsStore()
 const {
   pickedDeployment,
+  goneDeployment,
+  isDefaultProject,
+  noPickReason,
   isVisible,
   isSwitching,
   listingRefused,
@@ -247,12 +260,19 @@ watch(
   { immediate: true }
 )
 
+const hasNoPick = computed(() => noPickReason.value !== null)
+const isDefaultProjectPickGone = computed(
+  () => isDefaultProject.value && goneDeployment.value === 'pick'
+)
 const currentTone = computed(() => pickedRow.value?.tone)
 const isReady = computed(
-  () => currentTone.value === undefined || currentTone.value === 'ready'
+  () =>
+    !hasNoPick.value &&
+    (currentTone.value === undefined || currentTone.value === 'ready')
 )
-const statusLabel = computed(() =>
-  isReady.value
+const statusLabel = computed(() => {
+  if (hasNoPick.value) return hoverTooltip.value
+  return isReady.value
     ? t(
         'deploymentSwitcher.triggerLabel',
         { deployment: currentLabel.value },
@@ -263,7 +283,7 @@ const statusLabel = computed(() =>
         { status: hoverTooltip.value },
         { escapeParameter: false }
       )
-)
+})
 const triggerLabel = computed(() =>
   isNew.value
     ? t(
@@ -286,13 +306,30 @@ function tooltipKey(): string {
     ? 'deploymentSwitcher.stoppedTooltip'
     : 'deploymentSwitcher.notReadyTooltip'
 }
-const hoverTooltip = computed(() =>
-  t(
+const hoverTooltip = computed(() => {
+  if (noPickReason.value === 'noTargets') {
+    const project = projectsStore.selectedProject
+    return t(
+      'deploymentSwitcher.projectNoTargets',
+      { project: project ? projectLabel(project) : '' },
+      { escapeParameter: false }
+    )
+  }
+  if (noPickReason.value === 'needsPick') {
+    return t('deploymentSwitcher.pickNeeded')
+  }
+  if (noPickReason.value === 'pickGone') {
+    return t('deploymentSwitcher.pickGone')
+  }
+  if (isDefaultProjectPickGone.value) {
+    return t('deploymentSwitcher.defaultProjectPickGone')
+  }
+  return t(
     tooltipKey(),
     { deployment: currentLabel.value },
     { escapeParameter: false }
   )
-)
+})
 
 function report(summary: string, refusal: string | null) {
   if (refusal === null) return
@@ -366,7 +403,9 @@ const buildStatus = computed(() => {
   return { stage, step, text: step ? `${stage} ${step}` : stage }
 })
 
-const triggerBuildName = computed(() => pickedDeployment.value?.build_name)
+const triggerBuildName = computed(() =>
+  hasNoPick.value ? undefined : pickedDeployment.value?.build_name
+)
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 

@@ -44,7 +44,10 @@ import {
   withHeldStatuses,
   withoutHold
 } from '@/platform/workspace/heldDeploymentStatus'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+export type NoPickReason = 'noTargets' | 'needsPick' | 'pickGone'
 
 type LinkPickOutcome =
   | { kind: 'picked' }
@@ -64,6 +67,7 @@ type LinkPickOutcome =
  */
 export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const workspaceStore = useTeamWorkspaceStore()
+  const projectsStore = useProjectsStore()
 
   const state = shallowRef<DeploymentPickState>({ phase: 'idle' })
 
@@ -188,6 +192,38 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const isVisible = computed(() => 'deployments' in state.value)
   const isSwitching = computed(() => state.value.phase === 'switching')
   const listingRefused = shallowRef(false)
+  const needsPickAfterSwitch = shallowRef(false)
+  const pickNotPermitted = shallowRef(false)
+  const isDefaultProject = computed(
+    () =>
+      projectsStore.available &&
+      projectsStore.selectedProject?.is_default === true
+  )
+  const isNonDefaultProject = computed(
+    () =>
+      projectsStore.available &&
+      projectsStore.selectedProject !== undefined &&
+      !projectsStore.selectedProject.is_default
+  )
+  const sharedCloudAllowed = computed(
+    () =>
+      !projectsStore.available ||
+      (projectsStore.selectedProject?.shared_cloud_allowed ?? true)
+  )
+  const noPickReason = computed<NoPickReason | null>(() => {
+    if (!isNonDefaultProject.value || !isVisible.value) return null
+    if (!sharedCloudAllowed.value && deployments.value.length === 0) {
+      return 'noTargets'
+    }
+    if (needsPickAfterSwitch.value || pickNotPermitted.value) {
+      return 'needsPick'
+    }
+    if (sawPickGone.value) return 'pickGone'
+    if (!sharedCloudAllowed.value && pickedDeploymentId.value === null) {
+      return 'needsPick'
+    }
+    return null
+  })
   /**
    * The deployment this page booted on, from the first listing that
    * answered: null for Comfy Cloud (a gone pick, a rollout refusal, an ingest
@@ -208,7 +244,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
    */
   const changeSinceBoot = computed(() => {
     const boot = bootDeployment.value
-    if (boot === undefined || !isVisible.value) return null
+    if (boot === undefined || !isVisible.value || noPickReason.value !== null) {
+      return null
+    }
     return changeBetween(boot, pickedDeployment.value)
   })
   const unsupportedPacks = shallowRef<ReleaseUnsupportedPack[]>([])
@@ -464,12 +502,50 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       clearHoldTimers(heldStatuses.value)
       forgettingGonePick?.abort()
       sawPickGone.value = false
+      needsPickAfterSwitch.value = false
+      pickNotPermitted.value = false
       listingRefused.value = false
       lastApplied = latestRequest
       firstLoad = null
     },
     { flush: 'sync' }
   )
+
+  function hadNoPickIn(
+    previousProject:
+      | { is_default: boolean; shared_cloud_allowed: boolean }
+      | undefined
+  ): boolean {
+    if (!previousProject || previousProject.is_default) return false
+    if (
+      !previousProject.shared_cloud_allowed &&
+      pickedDeploymentId.value === null
+    ) {
+      return true
+    }
+    return (
+      needsPickAfterSwitch.value || pickNotPermitted.value || sawPickGone.value
+    )
+  }
+
+  function markNeedsPickAfterSwitch() {
+    needsPickAfterSwitch.value = true
+  }
+
+  function notePickNotPermitted() {
+    if (!projectsStore.available) return
+    pickNotPermitted.value = true
+  }
+
+  async function reloadForProjectSwitch(): Promise<void> {
+    heldStatuses.value = new Map()
+    clearHoldTimers(heldStatuses.value)
+    forgettingGonePick?.abort()
+    sawPickGone.value = false
+    needsPickAfterSwitch.value = false
+    pickNotPermitted.value = false
+    await load()
+  }
 
   /**
    * The page's first load, started at boot so the editor learns which
@@ -505,7 +581,20 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   async function pick(deploymentId: string | null): Promise<string | null> {
     const id = workspaceStore.workspaceId
     if (!id || state.value.phase !== 'ready') return null
-    if (deploymentId === pickedDeploymentId.value) return null
+    if (
+      noPickReason.value === null &&
+      deploymentId === pickedDeploymentId.value
+    ) {
+      return null
+    }
+    return pickAndReload(id, deploymentId)
+  }
+
+  async function pickTarget(
+    deploymentId: string | null
+  ): Promise<string | null> {
+    const id = workspaceStore.workspaceId
+    if (!id || state.value.phase !== 'ready') return null
     return pickAndReload(id, deploymentId)
   }
 
@@ -592,6 +681,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       }
     } catch (err) {
       dispatch({ type: 'switchFailed' })
+      if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        void load()
+      }
       return errorMessage(err)
     }
     reloadOnto(workspaceId, deploymentId)
@@ -604,6 +696,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       await workspaceApi.clearDeployment(workspaceId, { follow: 'workspace' })
     } catch (err) {
       dispatch({ type: 'switchFailed' })
+      if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        void load()
+      }
       return errorMessage(err)
     }
     lastApplied = latestRequest
@@ -628,6 +723,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       await workspaceApi.clearDeployment(id, { follow: 'workspace' })
     } catch (err) {
       dispatch({ type: 'switchFailed' })
+      if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        void load()
+      }
       return errorMessage(err)
     }
     reloadOnto(id, defaultDeploymentId.value)
@@ -668,6 +766,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       }
     } catch (err) {
       dispatch({ type: 'switchFailed' })
+      if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        void load()
+      }
       return errorMessage(err)
     }
     if (defaultMovesThisBrowser(deploymentId)) {
@@ -695,18 +796,27 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     isVisible,
     isSwitching,
     listingRefused,
+    isDefaultProject,
+    isNonDefaultProject,
+    sharedCloudAllowed,
+    noPickReason,
     bootDeployment,
     changeSinceBoot,
     unsupportedPackFor,
     switcherOpenAsks,
     load,
     loadOnce,
+    reloadForProjectSwitch,
+    hadNoPickIn,
+    markNeedsPickAfterSwitch,
+    notePickNotPermitted,
     followStart,
     holdStatus,
     holdStarted,
     bootOnComfyCloud,
     forgetGonePick,
     pick,
+    pickTarget,
     pickFromLink,
     followWorkspace,
     setDefault,
@@ -778,6 +888,12 @@ function loadFailure(
   if (isRefused(err)) return { type: 'loadRefused' }
   onFailure(err)
   return { type: 'loadFailed' }
+}
+
+function isDeploymentNotPermitted(err: unknown): boolean {
+  return (
+    err instanceof WorkspaceApiError && err.code === 'deployment_not_permitted'
+  )
 }
 
 function errorMessage(err: unknown): string {

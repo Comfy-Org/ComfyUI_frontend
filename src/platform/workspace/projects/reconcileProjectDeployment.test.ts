@@ -1,0 +1,406 @@
+import { render, screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import type { Project } from '@comfyorg/ingest-types'
+import type {
+  WorkspaceDeployment,
+  WorkspaceDeploymentList
+} from '@/platform/workspace/api/workspaceApi'
+
+import enMessages from '@/locales/en/main.json'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import ProjectDeploymentPickDialogContent from '@/platform/workspace/components/dialogs/ProjectDeploymentPickDialogContent.vue'
+import ProjectDeploymentUnavailableDialogContent from '@/platform/workspace/components/dialogs/ProjectDeploymentUnavailableDialogContent.vue'
+import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDeploymentPickAtBoot'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  reconcileProjectDeploymentOnSwitch,
+  snapshotDeploymentPick
+} from '@/platform/workspace/projects/reconcileProjectDeployment'
+import {
+  showProjectDeploymentPickDialog,
+  showProjectDeploymentUnavailableDialog
+} from '@/platform/workspace/showProjectDeploymentDialogs'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
+vi.mock(import('@/platform/workspace/showProjectDeploymentDialogs'))
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: enMessages }
+})
+
+const DEP_A: WorkspaceDeployment = {
+  deployment_id: 'dep-a',
+  deployment_name: 'production',
+  release_id: 'r-a',
+  build_id: 'b-a',
+  build_name: 'Project A Build',
+  release_version: 1,
+  status: 'ready',
+  can_start: false,
+  created_at: '2026-10-01T00:00:00Z'
+}
+
+const DEP_B: WorkspaceDeployment = {
+  deployment_id: 'dep-b',
+  deployment_name: 'staging',
+  release_id: 'r-b',
+  build_id: 'b-b',
+  build_name: 'Just Ready Studio',
+  release_version: 1,
+  status: 'ready',
+  can_start: false,
+  created_at: '2026-10-02T00:00:00Z'
+}
+
+function makeProject(overrides: Partial<Project>): Project {
+  return {
+    ...listProjectsByRole.owner.projects[1],
+    is_default: false,
+    shared_cloud_allowed: true,
+    ...overrides
+  }
+}
+
+async function setupProjects(projects: Project[]) {
+  vi.spyOn(projectsApi, 'list').mockResolvedValue({
+    ...listProjectsByRole.owner,
+    projects
+  })
+  await useProjectsStore().load()
+}
+
+describe('reconcileProjectDeploymentOnSwitch', () => {
+  const defaultProject = listProjectsByRole.owner.projects[0]
+  const projectA = makeProject({
+    id: 'proj-a',
+    name: 'Studio A',
+    shared_cloud_allowed: true
+  })
+  const projectB = makeProject({
+    id: 'proj-b',
+    name: 'Studio B',
+    shared_cloud_allowed: true
+  })
+  const projectNoCloud = makeProject({
+    id: 'proj-private',
+    name: 'Private Lab',
+    shared_cloud_allowed: false
+  })
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    setSelectedProjectId(undefined)
+    Object.defineProperty(window, 'location', {
+      value: { reload: vi.fn(), origin: 'http://localhost' },
+      writable: true,
+      configurable: true
+    })
+    Object.assign(useTeamWorkspaceStore(), {
+      workspaceId: 'ws-1',
+      activeWorkspaceId: 'ws-1'
+    })
+    vi.mocked(workspaceApi.listDeployments).mockReset()
+    vi.mocked(workspaceApi.pickDeployment).mockReset().mockResolvedValue()
+    vi.mocked(workspaceApi.clearDeployment).mockReset().mockResolvedValue()
+    vi.mocked(showProjectDeploymentPickDialog).mockReset()
+    vi.mocked(showProjectDeploymentUnavailableDialog)
+      .mockReset()
+      .mockResolvedValue()
+  })
+
+  it('opens the unavailable dialog when switching to a project that allows nothing (0 options)', async () => {
+    await setupProjects([defaultProject, projectA, projectNoCloud])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    await useDeploymentPickStore().load()
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectNoCloud.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: []
+    } satisfies WorkspaceDeploymentList)
+
+    await reconcileProjectDeploymentOnSwitch(
+      'ws-1',
+      projectNoCloud.id,
+      previousPick
+    )
+
+    expect(
+      showProjectDeploymentUnavailableDialog
+    ).toHaveBeenCalledExactlyOnceWith('Private Lab')
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    expect(useDeploymentPickStore().noPickReason).toBe('noTargets')
+    expect(useDeploymentPickStore().deployments).toEqual([])
+  })
+
+  it('auto-picks without a dialog when switching to a project with exactly 1 option (deployment only)', async () => {
+    await setupProjects([defaultProject, projectA, projectNoCloud])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    await useDeploymentPickStore().load()
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectNoCloud.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+
+    await reconcileProjectDeploymentOnSwitch(
+      'ws-1',
+      projectNoCloud.id,
+      previousPick
+    )
+
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
+    expect(workspaceApi.pickDeployment).toHaveBeenCalledExactlyOnceWith(
+      'ws-1',
+      { deployment_id: DEP_B.deployment_id }
+    )
+  })
+
+  it('auto-picks Comfy Cloud without a dialog when switching from a deployment to a project with only Comfy Cloud', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    await useDeploymentPickStore().load()
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [],
+      gone_picked_deployment_id: DEP_A.deployment_id
+    } satisfies WorkspaceDeploymentList)
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, previousPick)
+
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    expect(workspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith('ws-1')
+  })
+
+  it('opens Choose where to run when switching to a project with 2+ options and picks the chosen target', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    await useDeploymentPickStore().load()
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B],
+      gone_picked_deployment_id: DEP_A.deployment_id
+    } satisfies WorkspaceDeploymentList)
+    vi.mocked(showProjectDeploymentPickDialog).mockImplementationOnce(
+      async () => {
+        expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+        return DEP_B.deployment_id
+      }
+    )
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, previousPick)
+
+    expect(showProjectDeploymentPickDialog).toHaveBeenCalledExactlyOnceWith({
+      projectName: 'Studio B',
+      sharedCloudAllowed: true,
+      deployments: [DEP_B]
+    })
+    expect(workspaceApi.pickDeployment).toHaveBeenCalledExactlyOnceWith(
+      'ws-1',
+      { deployment_id: DEP_B.deployment_id }
+    )
+    expect(
+      useDeploymentPickStore().deployments.map((d) => d.deployment_id)
+    ).toEqual([DEP_B.deployment_id])
+  })
+
+  it('leaves nothing picked when the user chooses Not now in the re-pick dialog', async () => {
+    await setupProjects([defaultProject, projectA, projectB])
+    useProjectsStore().select(projectA.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A],
+      picked_deployment_id: DEP_A.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    await useDeploymentPickStore().load()
+
+    const previousPick = snapshotDeploymentPick(projectA.id)
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+    vi.mocked(showProjectDeploymentPickDialog).mockResolvedValueOnce(undefined)
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, previousPick)
+
+    expect(useDeploymentPickStore().noPickReason).toBe('needsPick')
+    expect(workspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+  })
+
+  it('does not prompt when switching from Comfy Cloud to a project that allows Comfy Cloud', async () => {
+    await setupProjects([defaultProject, projectB])
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_A]
+    } satisfies WorkspaceDeploymentList)
+    await useDeploymentPickStore().load()
+
+    const previousPick = snapshotDeploymentPick(undefined)
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B]
+    } satisfies WorkspaceDeploymentList)
+
+    await reconcileProjectDeploymentOnSwitch('ws-1', projectB.id, previousPick)
+
+    expect(showProjectDeploymentPickDialog).not.toHaveBeenCalled()
+    expect(showProjectDeploymentUnavailableDialog).not.toHaveBeenCalled()
+    expect(useDeploymentPickStore().noPickReason).toBeNull()
+  })
+
+  it('refreshes the listing when picking a deployment returns 422 deployment_not_permitted', async () => {
+    await setupProjects([defaultProject, projectB])
+    useProjectsStore().select(projectB.id)
+    vi.mocked(workspaceApi.listDeployments)
+      .mockResolvedValueOnce({
+        builds_visible: true,
+        items: [DEP_A, DEP_B]
+      } satisfies WorkspaceDeploymentList)
+      .mockResolvedValueOnce({
+        builds_visible: true,
+        items: [DEP_B]
+      } satisfies WorkspaceDeploymentList)
+    vi.mocked(workspaceApi.pickDeployment).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Deployment belongs to another project',
+        422,
+        'deployment_not_permitted'
+      )
+    )
+
+    await useDeploymentPickStore().load()
+    const refusal = await useDeploymentPickStore().pick(DEP_A.deployment_id)
+
+    expect(refusal).toBe('Deployment belongs to another project')
+    await waitFor(() =>
+      expect(
+        useDeploymentPickStore().deployments.map((d) => d.deployment_id)
+      ).toEqual([DEP_B.deployment_id])
+    )
+  })
+
+  it('does not toast Comfy Cloud fallback or auto-clear gone pick at boot in a non-default project', async () => {
+    await setupProjects([defaultProject, projectB])
+    useProjectsStore().select(projectB.id)
+    await nextTick()
+    vi.mocked(workspaceApi.listDeployments).mockResolvedValueOnce({
+      builds_visible: true,
+      items: [DEP_B],
+      gone_picked_deployment_id: 'dep-gone'
+    } satisfies WorkspaceDeploymentList)
+
+    await useDeploymentPickAtBoot()
+
+    expect(useDeploymentPickStore().noPickReason).toBe('pickGone')
+    expect(useToast().toasts).toEqual([])
+    expect(workspaceApi.clearDeployment).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectDeploymentPickDialogContent', () => {
+  it('disables Done until a target is selected and supports Not now and long project names', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const onResult = vi.fn()
+    const longName =
+      'Spring 2027 product launch for Europe, Asia Pacific and Latin America'
+
+    render(ProjectDeploymentPickDialogContent, {
+      props: {
+        projectName: longName,
+        sharedCloudAllowed: true,
+        deployments: [DEP_B],
+        onResult
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByText(
+        `${longName} runs workflows in different places than your last project. Pick one to keep going.`
+      )
+    ).toBeInTheDocument()
+    const doneButton = screen.getByTestId('project-deployment-pick-done')
+    expect(doneButton).toBeDisabled()
+
+    await user.click(screen.getByTestId('project-deployment-pick-not-now'))
+    expect(onResult).toHaveBeenCalledWith(undefined)
+  })
+})
+
+describe('ProjectDeploymentUnavailableDialogContent', () => {
+  it('shows the approved unavailable copy and closes on Got it', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const onClose = vi.fn()
+
+    render(ProjectDeploymentUnavailableDialogContent, {
+      props: {
+        projectName: 'Studio B',
+        onClose
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.getByText("Can't run here yet")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Studio B has no places to run yet. Ask a workspace admin to add one.'
+      )
+    ).toBeInTheDocument()
+
+    await user.click(
+      screen.getByTestId('project-deployment-unavailable-got-it')
+    )
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+})
