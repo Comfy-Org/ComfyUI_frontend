@@ -164,10 +164,8 @@ import { useAgentSubmissionPrerequisites } from './composables/agent/useAgentSub
 import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
 import { createAgentRestClient } from './services/agent/agentRestClient'
 import { useAgentChatHistoryCommands } from './composables/agent/useAgentChatHistoryCommands'
-import {
-  draftKeyForOrigin,
-  useAgentChatDrafts
-} from './composables/agent/useAgentChatDrafts'
+import { draftKeyForOrigin } from './composables/agent/useAgentChatDrafts'
+import { useAgentDraftReconciliation } from './composables/agent/useAgentDraftReconciliation'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
 import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
 import type { DraftSnapshot } from './services/agent/agentRestClient'
@@ -563,37 +561,6 @@ const workflowService = useWorkflowService()
 const bindingStore = useAgentWorkflowTabBindingStore()
 const composerStore = useAgentComposerStore()
 const promptQueueStore = useAgentPromptQueueStore()
-onBeforeUnmount(
-  composerStore.onAssetPreviewUpdated(({ id, previewUrl }) =>
-    conversationStore.updatePendingAttachmentPreview(id, previewUrl)
-  ).off
-)
-onBeforeUnmount(
-  conversationStore.onPendingSendsReconciled((clientMessageIds) => {
-    for (const clientMessageId of clientMessageIds) {
-      composerStore.clearPendingSendDraft(clientMessageId)
-      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
-    }
-  }).off
-)
-onBeforeUnmount(
-  conversationStore.onTranscriptHydrated(
-    ({ threadId: hydratedThreadId, userTurns }) => {
-      composerStore.reconcilePendingSendDraft(hydratedThreadId, userTurns)
-    }
-  ).off
-)
-onBeforeUnmount(
-  conversationStore.onBlankChatFailuresBound(
-    ({ clientMessageIds, threadId: boundThreadId, acceptedTurnId }) => {
-      composerStore.rebindPendingSendDrafts(
-        clientMessageIds,
-        boundThreadId,
-        acceptedTurnId
-      )
-    }
-  ).off
-)
 const { selectedWorkflow: selectedTarget } = storeToRefs(agentPanelStore)
 const { dismissedSelectionSignature } = storeToRefs(agentPanelStore)
 const workflowResolver = useAgentWorkflowResolver({
@@ -930,11 +897,7 @@ const {
     ) {
       modelSelectionStore.adoptThread(acceptedThreadId)
     }
-    chatDrafts.rekeyBlankDraft(blankChatId, acceptedThreadId)
-    rekeySavingReference(
-      blankChatId,
-      draftKeyForOrigin({ kind: 'thread', threadId: acceptedThreadId })
-    )
+    rekeyBlankDraft(blankChatId, acceptedThreadId)
   },
   onBackgroundTurnAccepted: (ack, text, workflowId, sendId) => {
     if (history.isDeleted(ack.thread_id)) return
@@ -961,11 +924,7 @@ const {
   },
   onBlankTurnAccepted: (ack, blankChatId) => {
     if (history.isDeleted(ack.thread_id)) return
-    const title = provisionalTitles.value.get(blankChatId)
-    if (title !== undefined) {
-      history.rename(ack.thread_id, title)
-      provisionalTitles.value.delete(blankChatId)
-    }
+    promoteProvisionalTitle(blankChatId, ack.thread_id)
   },
   onOffscreenBlankSendFailed: notifyOffscreenBlankSendFailed,
   onTurnDispatched: reportDispatchedSend,
@@ -1019,19 +978,25 @@ const isSending = computed(
 conversationStore.adoptInitialBlankTab(
   workflowStore.activeWorkflow?.instanceId ?? null
 )
-const chatDrafts = useAgentChatDrafts({
+const {
+  chatDrafts,
+  activeBlankChatTabPath,
+  provisionalTitles,
+  discardPendingSend,
+  releasePendingSendUnlessHeld,
+  holdPendingSend,
+  transferPendingSend,
+  discardPendingSendsOutsideWorkspace,
+  rekeyBlankDraft,
+  promoteProvisionalTitle,
+  dropProvisionalTitleUnlessPending,
+  discardBlankComposerBeforeNewChat,
+  advanceBlankTabIfPending,
+  trackDraftThread
+} = useAgentDraftReconciliation({
   threadId,
-  activeBlankChatId: computed(() => conversationStore.activeBlankChatId)
-})
-const activeBlankChatTabPath = computed(() => {
-  const tabKey = conversationStore.tabKeyForBlankChat(
-    conversationStore.activeBlankChatId
-  )
-  if (tabKey === null) return workflowStore.activeWorkflow?.path ?? null
-  return (
-    workflowStore.openWorkflows.find((wf) => wf.instanceId === tabKey)?.path ??
-    null
-  )
+  rekeySavingReference,
+  cancelUpload: (id) => attachments.cancelUpload(id)
 })
 const savingReferenceForCurrentDraft = computed(() =>
   savingReferenceFor(chatDrafts.draftKey.value)
@@ -1565,7 +1530,6 @@ function onFeedback(turnId: string, vote: 'up' | 'down' | null): void {
   })
 }
 
-const provisionalTitles = ref(new Map<string, string>())
 const offscreenFailureToasts = new Map<
   ToastId,
   { clientMessageId: string; workspaceId: string | null }
@@ -1690,12 +1654,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   isThreadMissing: (id) => isThreadDeleted(id) || history.isDeleted(id),
   showBlankChat: showBlankChatForVisibleWorkflow,
   trackThreadStarted: () => {
-    if (
-      !conversationStore.hasPendingSendForBlankChat(
-        conversationStore.activeBlankChatId
-      )
-    )
-      provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+    dropProvisionalTitleUnlessPending()
     useTelemetry()?.trackAgentThreadStarted({ source: 'history_select' })
   },
   trackChatOpenFailed: (reason) =>
@@ -1744,12 +1703,7 @@ watch(
   (id, previousId) => {
     if (id === null || previousId !== null) return
     if (workflowChatFollow.isOpeningThread(id)) return
-    const title = provisionalTitles.value.get(
-      conversationStore.activeBlankChatId
-    )
-    if (title === undefined) return
-    history.rename(id, title)
-    provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+    promoteProvisionalTitle(conversationStore.activeBlankChatId, id)
   },
   { immediate: true, flush: 'sync' }
 )
@@ -1765,12 +1719,7 @@ async function onSelectHistory(
 ): Promise<boolean> {
   offscreenShowGeneration += 1
   retireFollow()
-  if (
-    !conversationStore.hasPendingSendForBlankChat(
-      conversationStore.activeBlankChatId
-    )
-  )
-    provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+  dropProvisionalTitleUnlessPending()
   if (currentChatReady.value && id === threadId.value)
     return onShowTarget(isCurrent, warnRestoreFailed)
   const cancelled = composerStore.cancelGateHold()
@@ -2129,25 +2078,23 @@ const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
   sendItem: async (item) => {
     const startGeneration = chatDrafts.draftGeneration.value
     const clientMessageId = uuidv4()
-    const assetIds = item.attachments.map(({ id }) => id)
-    if (assetIds.length > 0)
-      composerStore.retainAssets(
-        pendingAssetOwnerKey(clientMessageId),
-        assetIds
-      )
     const parsed = parseSkillReferenceText(item.text, item.references)
-    composerStore.holdPendingSendDraft(clientMessageId, {
-      tabPath:
-        activeBlankChatTabPath.value ??
-        workflowStore.activeWorkflow?.path ??
-        item.target?.path ??
-        selectedTarget.value?.path,
-      text: item.text,
-      workflowReferences: item.references,
-      expectedText: parsed.text,
-      expectedSkillName: parsed.skillReference?.name,
-      knownTurnIds: conversationStore.knownUserTurnIds()
-    })
+    holdPendingSend(
+      clientMessageId,
+      item.attachments.map(({ id }) => id),
+      {
+        tabPath:
+          activeBlankChatTabPath.value ??
+          workflowStore.activeWorkflow?.path ??
+          item.target?.path ??
+          selectedTarget.value?.path,
+        text: item.text,
+        workflowReferences: item.references,
+        expectedText: parsed.text,
+        expectedSkillName: parsed.skillReference?.name,
+        knownTurnIds: conversationStore.knownUserTurnIds()
+      }
+    )
     try {
       const outcome = await sendTurn(
         item.text,
@@ -2172,12 +2119,7 @@ const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
         return 'deferred'
       return outcome === 'sent'
     } finally {
-      if (!conversationStore.getPendingSend(clientMessageId)) {
-        composerStore.clearPendingSendDraft(clientMessageId)
-        composerStore.releaseRetainedAssets(
-          pendingAssetOwnerKey(clientMessageId)
-        )
-      }
+      releasePendingSendUnlessHeld(clientMessageId)
     }
   },
   deferCapture: () => {
@@ -2199,9 +2141,7 @@ void until(currentChatReady)
   })
 
 function onDeletePendingSend(clientMessageId: string): void {
-  conversationStore.takePendingSend(clientMessageId)
-  composerStore.clearPendingSendDraft(clientMessageId)
-  composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+  discardPendingSend(clientMessageId)
 }
 
 function canRetryPendingFailure(
@@ -2328,14 +2268,10 @@ async function onRetryPendingSend(clientMessageId: string): Promise<void> {
     retryClientMessageId
   )
   if (!retried) return
-  composerStore.transferPendingSendDraft(
+  transferPendingSend(
     clientMessageId,
     retryClientMessageId,
     retried.origin.kind === 'thread' ? retried.origin.threadId : null
-  )
-  composerStore.transferRetainedAssets(
-    pendingAssetOwnerKey(clientMessageId),
-    pendingAssetOwnerKey(retryClientMessageId)
   )
   recordRetryTelemetry(retryClientMessageId, retried)
   await dispatchRetryPendingSend(retryClientMessageId, retried)
@@ -2475,12 +2411,7 @@ function onDeleteHistory(id: string): void {
 }
 
 function resetComposerForChatSwitch(): void {
-  if (
-    !conversationStore.hasPendingSendForBlankChat(
-      conversationStore.activeBlankChatId
-    )
-  )
-    provisionalTitles.value.delete(conversationStore.activeBlankChatId)
+  dropProvisionalTitleUnlessPending()
   const cancelled = composerStore.cancelGateHold()
   if (cancelled !== null)
     withdrawSubmission(
@@ -2620,9 +2551,7 @@ function notifyOffscreenBlankSendFailed({
     conversationStore.getPendingSend(clientMessageId)?.workspaceId ??
     activeWorkspace
   if (activeWorkspace !== originWorkspaceId) {
-    conversationStore.takePendingSend(clientMessageId)
-    composerStore.clearPendingSendDraft(clientMessageId)
-    composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    discardPendingSend(clientMessageId)
     return
   }
   const toastId = createToastId()
@@ -2638,38 +2567,6 @@ function notifyOffscreenBlankSendFailed({
         showOffscreenBlankSend(blankChatId, toastId, originWorkspaceId)
     }
   })
-}
-
-function discardBlankComposerBeforeNewChat(): void {
-  const targetBlankOrigin = {
-    kind: 'blank' as const,
-    blankChatId: blankChatIdFor(workflowStore.activeWorkflow)
-  }
-  if (
-    threadId.value !== null ||
-    conversationStore.activeBlankChatId !== targetBlankOrigin.blankChatId
-  )
-    return
-  for (const discardedId of conversationStore.discardFailedPendingSends(
-    targetBlankOrigin,
-    workspaceStore.activeWorkspaceId ?? null
-  )) {
-    composerStore.clearPendingSendDraft(discardedId)
-    composerStore.releaseRetainedAssets(pendingAssetOwnerKey(discardedId))
-  }
-  for (const { id } of composerStore.attachments) attachments.cancelUpload(id)
-  chatDrafts.resetUploadScope(targetBlankOrigin.blankChatId)
-}
-
-function advanceBlankTabIfPending(): void {
-  const targetBlankOrigin = {
-    kind: 'blank' as const,
-    blankChatId: blankChatIdFor(workflowStore.activeWorkflow)
-  }
-  if (conversationStore.hasPendingSendForOrigin(targetBlankOrigin))
-    conversationStore.advanceBlankChatIdForTab(
-      workflowStore.activeWorkflow?.instanceId ?? null
-    )
 }
 
 function onNewChat(
@@ -2722,13 +2619,7 @@ start({
     (agentPanelStore.view.selection.status === 'idle' &&
       threadId.value === agentPanelStore.view.previousThreadId)
 })
-// The draft key joins the trigger so a new chat that replaces a pending one
-// on the same tab (same thread id and path) still claims its saved draft.
-watch(
-  [threadId, activeBlankChatTabPath, chatDrafts.draftKey],
-  ([id, tabPath]) => composerStore.trackDraftThread(id, tabPath),
-  { immediate: true, flush: 'sync' }
-)
+trackDraftThread()
 
 watch(
   () => agentPanelStore.pendingCloudHandoff,
@@ -2818,13 +2709,7 @@ watch(
       toast.dismiss(toastId)
       offscreenFailureToasts.delete(toastId)
     }
-    for (const clientMessageId of conversationStore.discardPendingSendsOutsideWorkspace(
-      activeWorkspace,
-      composerStore.gateHold?.clientMessageId
-    )) {
-      composerStore.clearPendingSendDraft(clientMessageId)
-      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
-    }
+    discardPendingSendsOutsideWorkspace(activeWorkspace)
   }
 )
 
