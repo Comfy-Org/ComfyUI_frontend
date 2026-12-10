@@ -252,6 +252,19 @@ function typedSourceOf(
   return input && memoizedSourceOf({ ...input, type })
 }
 
+/** The input whose widget supplies `input` when no output does: the outermost host input it is promoted to, else itself. */
+export function widgetInputOf(input: InstanceSlot): InstanceSlot | undefined {
+  const { node, hosts, name } = input
+  const index = node.findInputSlot(name)
+  const link = index < 0 ? undefined : linkInto(node, index)
+  if (!link) return input
+  if (link.originNodeId !== SUBGRAPH_INPUT_ID) return undefined
+  const host = enclosingHost(node, hosts)
+  const hostInput =
+    host && inputNamed(host, hosts.slice(0, -1), link.originSlot)
+  return hostInput ? widgetInputOf(hostInput) : input
+}
+
 /** The output slot that supplies `input`, following subgraphs, bypass, and virtual nodes as execution does. */
 export function sourceOf(
   input: InstanceSlot | undefined
