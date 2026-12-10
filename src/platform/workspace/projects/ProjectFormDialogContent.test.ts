@@ -252,6 +252,22 @@ describe('ProjectFormDialogContent create', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
+  it('keeps a typed search closed when members load after the note is closed', async () => {
+    const workspace = useTeamWorkspaceStore()
+    const loadedMembers = workspace.members
+    Object.assign(workspace, { membersLoaded: false, members: [] })
+    const { user } = renderForm()
+    await user.type(memberSearch(), 'ben')
+
+    await user.click(within(screen.getByRole('note')).getByRole('button'))
+    Object.assign(workspace, { membersLoaded: true, members: loadedMembers })
+    await nextTick()
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+    await user.type(memberSearch(), ' ')
+    expect(await screen.findByRole('listbox')).toBeVisible()
+  })
+
   it('names each member option by name and email', async () => {
     Object.assign(useTeamWorkspaceStore(), {
       members: [
@@ -282,6 +298,25 @@ describe('ProjectFormDialogContent create', () => {
     const cara = screen.getByRole('option', { name: /Cara Singh/ })
     expect(cara).toHaveAttribute('aria-selected', 'true')
     await waitFor(() => expect(cara).toHaveAttribute('data-highlighted'))
+  })
+
+  it('keeps the keyboard highlight on a member checked from a search', async () => {
+    const { user } = renderForm()
+    await user.type(memberSearch(), 'Cara')
+    await screen.findByRole('option', { name: /Cara Singh/ })
+
+    await user.keyboard('{Enter}')
+    await screen.findByRole('option', { name: /Ben Ortiz/ })
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByRole('option', { name: /Cara Singh/ })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    )
+    expect(screen.getByRole('option', { name: /Ben Ortiz/ })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    )
   })
 
   it('opens the member list on click before anything is typed', async () => {
