@@ -133,6 +133,7 @@ import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
   nextTick,
+  onBeforeUnmount,
   onMounted,
   onUnmounted,
   ref,
@@ -634,7 +635,12 @@ function finishWorkspaceRunEntry(
   reloading: boolean | undefined,
   loadedTemplateId?: string
 ) {
-  if (isCloud && !reloading && !disposed && activeStartup === startupOwner) {
+  if (
+    isCloud &&
+    !reloading &&
+    !disposed &&
+    comfyApp.canvas?.canvas === canvasRef.value
+  ) {
     const settledWorkspaceEntry = workspaceRunEntry.bind({
       workflowId: workflowStore.activeWorkflow?.instanceId,
       graphGeneration: getGraphLoadGeneration(comfyApp.rootGraph),
@@ -765,8 +771,12 @@ onMounted(async () => {
   }
 })
 
+onBeforeUnmount(() => {
+  if (isCloud && comfyApp.canvas?.canvas === canvasRef.value)
+    workspaceRunEntry.close()
+})
+
 onUnmounted(() => {
-  if (isCloud && activeStartup === startupOwner) workspaceRunEntry.close()
   disposed = true
   lateCustomNodeWork.abort()
   void nextTick(() => {
