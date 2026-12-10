@@ -21,6 +21,7 @@ type AcceptedAttempt = {
 }
 type AttemptState =
   | { kind: 'queued' }
+  | { kind: 'submittingWithoutImage' }
   | { kind: 'submitting'; at: number; saveImageNodeIds: readonly string[] }
   | {
       kind: 'accepted'
@@ -100,8 +101,19 @@ export function createRunImageOutputTracker() {
     } as const
     let state: AttemptState = { kind: 'queued' }
     let executionCompleted = false
-    const timer = window.setTimeout(() => resolve('timed_out'), DEADLINE_MS)
-    emit({ ...cohort, phase: 'started', duration_ms: 1 })
+    const timer = window.setTimeout(() => {
+      if (state.kind === 'submittingWithoutImage') return closeAttempt()
+      resolve('timed_out')
+    }, DEADLINE_MS)
+
+    function emitStart() {
+      emit({ ...cohort, phase: 'started', duration_ms: 1 })
+    }
+
+    function closeAttempt() {
+      state = { kind: 'resolved' }
+      window.clearTimeout(timer)
+    }
 
     function releaseSubmission() {
       pendingSubmissions--
@@ -114,13 +126,14 @@ export function createRunImageOutputTracker() {
       at = performance.now()
     ): void {
       if (state.kind === 'resolved') return
+      const started = state.kind === 'submitting' || state.kind === 'accepted'
       if (state.kind === 'submitting') releaseSubmission()
       if (state.kind === 'accepted') {
         accepted.delete(state.promptId)
         cachedNodes.delete(state.promptId)
       }
-      state = { kind: 'resolved' }
-      window.clearTimeout(timer)
+      closeAttempt()
+      if (!started) emitStart()
       const elapsed = at - startedAt
       const timedOut = outcome === 'timed_out' || elapsed >= DEADLINE_MS
       emit({
@@ -160,14 +173,24 @@ export function createRunImageOutputTracker() {
     return {
       beginSubmission(saveImageNodeIds) {
         if (state.kind !== 'queued') return
+        if (saveImageNodeIds.length === 0) {
+          state = { kind: 'submittingWithoutImage' }
+          return
+        }
         pendingSubmissions++
         state = {
           kind: 'submitting',
           at: performance.now(),
           saveImageNodeIds
         }
+        emitStart()
       },
       accept(promptId) {
+        if (state.kind === 'submittingWithoutImage') {
+          if (promptId) closeAttempt()
+          else resolve('submission_failed')
+          return
+        }
         if (state.kind !== 'submitting') return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')

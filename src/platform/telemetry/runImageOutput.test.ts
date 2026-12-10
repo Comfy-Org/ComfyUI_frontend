@@ -41,6 +41,73 @@ describe('Run to visible persisted image', () => {
     ])
   })
 
+  it('does not record a settled submission without an eligible output', () => {
+    const { emit, attempt, tracker } = setup()
+    attempt.beginSubmission([])
+    attempt.accept('preview-only')
+    tracker.observeExecutionCompleted('preview-only')
+    vi.advanceTimersByTime(120_000)
+
+    expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('keeps a refusal without an eligible output in the original click cohort', () => {
+    const { emit, attempt } = setup()
+    vi.advanceTimersByTime(20)
+    attempt.beginSubmission([])
+    expect(emit).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(10)
+    attempt.rejectSubmission()
+
+    expect(emit.mock.calls.map(([event]) => event)).toEqual([
+      expect.objectContaining({
+        phase: 'started',
+        started_at_unix_ms: performance.timeOrigin
+      }),
+      expect.objectContaining({
+        phase: 'resolved',
+        started_at_unix_ms: performance.timeOrigin,
+        outcome: 'submission_failed',
+        duration_ms: 30
+      })
+    ])
+  })
+
+  it('does not record a pending submission without an eligible output at the deadline', () => {
+    const { emit, attempt } = setup()
+    attempt.beginSubmission([])
+    vi.advanceTimersByTime(120_000)
+    attempt.accept('preview-only')
+
+    expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('uses the click time when the submission decision delays the start event', () => {
+    const { emit, attempt, tracker } = setup()
+    vi.advanceTimersByTime(15)
+    expect(emit).not.toHaveBeenCalled()
+    attempt.beginSubmission(['1'])
+    tracker.recordCachedNodes('own', [])
+    tracker.recordOutput('own', 1, { images: [image] })
+    vi.advanceTimersByTime(25)
+    tracker.observeVisibleImage(image)
+    vi.advanceTimersByTime(5)
+    attempt.accept('own')
+
+    expect(emit.mock.calls.map(([event]) => event)).toEqual([
+      expect.objectContaining({
+        phase: 'started',
+        started_at_unix_ms: performance.timeOrigin
+      }),
+      expect.objectContaining({
+        phase: 'resolved',
+        started_at_unix_ms: performance.timeOrigin,
+        outcome: 'visible',
+        duration_ms: 40
+      })
+    ])
+  })
+
   it('requires acceptance and a rendered image from the matching attempt, even when visibility precedes acceptance', () => {
     const { emit, tracker, attempt } = setup()
     attempt.beginSubmission(['1'])
