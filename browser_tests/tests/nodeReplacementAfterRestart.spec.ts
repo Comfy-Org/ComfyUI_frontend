@@ -22,7 +22,6 @@ test.describe(
         addSliders(objectInfo, installed)
       )
       await setupNodeReplacement(comfyPage, replacements)
-      await comfyPage.workflow.reloadAndWaitForApp()
       await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
       const { header } =
         await comfyPage.vueNodes.getFixtureByTitle(/^E2E_Slider$/)
