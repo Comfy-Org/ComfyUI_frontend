@@ -98,9 +98,22 @@ function createMockNode({
   return node
 }
 
-const executedUrls = reactive(new Map<LGraphNode, string[]>())
+type ExecutedImages = Map<LGraphNode, string[]>
 
-function linkImage(shader: LGraphNode, inputName: string, urls: string[] = []) {
+function executedImages(): ExecutedImages {
+  const urls = reactive(new Map<LGraphNode, string[]>())
+  vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((node) =>
+    urls.get(node)
+  )
+  return urls
+}
+
+function linkImage(
+  executed: ExecutedImages,
+  shader: LGraphNode,
+  inputName: string,
+  urls: string[] = []
+) {
   const graph = shader.graph
   if (!graph) throw new Error('shader is not in a graph')
   const source = new LGraphNode('LoadImage')
@@ -108,7 +121,7 @@ function linkImage(shader: LGraphNode, inputName: string, urls: string[] = []) {
   graph.add(source)
   if (shader.findInputSlot(inputName) < 0) shader.addInput(inputName, 'IMAGE')
   source.connect(0, shader, shader.findInputSlot(inputName))
-  if (urls.length) executedUrls.set(source, urls)
+  if (urls.length) executed.set(source, urls)
   return source
 }
 
@@ -160,10 +173,6 @@ beforeEach(() => {
   )
   vi.mocked(useNodeOutputStore().revokePreviewsByLocatorId).mockImplementation(
     () => undefined
-  )
-  executedUrls.clear()
-  vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((node) =>
-    executedUrls.get(node)
   )
   vi.stubGlobal('Image', LoadedImage)
   stubCanvasGetContext()
@@ -337,8 +346,9 @@ describe('useGLSLPreview', () => {
 
     it('binds a resolved image to its original slot when an earlier slot is unresolved', async () => {
       const node = createMockNode()
-      linkImage(node, 'images.image0')
-      linkImage(node, 'images.image1', ['/view?filename=cat.png'])
+      const executed = executedImages()
+      linkImage(executed, node, 'images.image0')
+      linkImage(executed, node, 'images.image1', ['/view?filename=cat.png'])
       await setupAndRender(node)
       await vi.advanceTimersByTimeAsync(0)
 
@@ -347,8 +357,11 @@ describe('useGLSLPreview', () => {
 
     it('clears a previously bound texture when its slot becomes unavailable while another still resolves', async () => {
       const node = createMockNode()
-      const first = linkImage(node, 'images.image0', ['/view?filename=a.png'])
-      linkImage(node, 'images.image1', ['/view?filename=b.png'])
+      const executed = executedImages()
+      const first = linkImage(executed, node, 'images.image0', [
+        '/view?filename=a.png'
+      ])
+      linkImage(executed, node, 'images.image1', ['/view?filename=b.png'])
       await setupAndRender(node)
       await vi.advanceTimersByTimeAsync(0)
       expect(boundSlots()).toEqual([
@@ -357,7 +370,7 @@ describe('useGLSLPreview', () => {
       ])
 
       vi.clearAllMocks()
-      executedUrls.delete(first)
+      executed.delete(first)
       await vi.advanceTimersByTimeAsync(100)
 
       expect(mockRendererFactory.clearInputImage).toHaveBeenCalledWith(0)
@@ -378,6 +391,7 @@ describe('useGLSLPreview', () => {
         inputs: [{ name: 'image', type: 'IMAGE' }]
       })
       const graph = subgraph.rootGraph
+      const executed = executedImages()
       const [, owner] = [32, 96].map((width) => {
         const host = createTestSubgraphNode(subgraph)
         graph.add(host)
@@ -385,7 +399,7 @@ describe('useGLSLPreview', () => {
         upstream.addOutput('IMAGE', 'IMAGE')
         graph.add(upstream)
         upstream.connect(0, host, 0)
-        executedUrls.set(upstream, [`/api/view?filename=input.png&w=${width}`])
+        executed.set(upstream, [`/api/view?filename=input.png&w=${width}`])
         return host
       })
       app.canvas.graph = graph
@@ -453,7 +467,7 @@ describe('useGLSLPreview', () => {
 
     it('revokes the live preview and reveals the executed output when the input is unavailable', async () => {
       const node = createMockNode()
-      linkImage(node, 'images.image0')
+      linkImage(executedImages(), node, 'images.image0')
       const { hideExecutedOutput } = await setupAndRender(node)
       for (let i = 0; i < 5; i++) await nextTick()
 
