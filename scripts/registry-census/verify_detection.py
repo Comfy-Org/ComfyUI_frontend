@@ -55,6 +55,7 @@ GATES = {
     'poison-op-break': (CRITERION_LABELS['op_clean'],),
     'poison-serialize-throw': (CRITERION_LABELS['op_clean'],),
     'poison-reload-loss': (CRITERION_LABELS['op_clean'],),
+    'poison-reload-positional': (CRITERION_LABELS['op_clean'],),
     'poison-desync': (CRITERION_LABELS['op_clean'],),
     'poison-foreign-widget': (CRITERION_LABELS['op_clean'],),
     'poison-store-read-throw': (CRITERION_LABELS['op_clean'],),
@@ -211,6 +212,13 @@ def main() -> int:
         'reload: restored serialization mismatch is recorded',
         'serialized graph changed after reload'
         in (ops('poison-reload-loss').get('reload') or {}).get('err', ''),
+    )
+    check(
+        'reload: positional-only serialization mismatch is recorded',
+        'serialized graph changed after reload'
+        in (ops('poison-reload-positional').get('reload') or {}).get(
+            'err', ''
+        ),
     )
     check(
         'reload: clean control preserves the serialized graph',

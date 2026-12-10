@@ -568,6 +568,7 @@ delta criteria are exempted there and covered by verdict unit tests.
 | poison-op-break          | `onNodeCreated` throws          | `load`/`addNode` op errs (gated) |
 | poison-serialize-throw   | `onSerialize` throws            | `serialize` op err (gated)       |
 | poison-reload-loss       | restored graph drops values     | `reload` op err (gated)          |
+| poison-reload-positional | drops values, no named map      | `reload` op err (gated)          |
 | poison-desync            | drops a live widget's store row | signature drift (`wn`, counts)   |
 | poison-foreign-widget    | erases prototype methods        | operation error (gated)          |
 | poison-store-read-throw  | widget-store read throws        | operation desync (gated)         |

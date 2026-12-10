@@ -84,6 +84,7 @@ type ReloadWidgetPair = [name: string, named: unknown, positional: unknown]
 interface ReloadComparisonNode {
   id: ISerialisedNode['id']
   widgets: ReloadWidgetPair[]
+  positionalOnly?: unknown[]
 }
 
 interface ReloadComparisonGraph {
@@ -96,6 +97,8 @@ const normalizeReloadGraph = (
 ): ReloadComparisonGraph => ({
   nodes: serialized.nodes.map((node): ReloadComparisonNode => {
     const positional = node.widgets_values ?? []
+    if (!node.widgets_values_named)
+      return { id: node.id, widgets: [], positionalOnly: positional }
     return {
       id: node.id,
       widgets: Object.entries(node.widgets_values_named ?? {}).flatMap(
