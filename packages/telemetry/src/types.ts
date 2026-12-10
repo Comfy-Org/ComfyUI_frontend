@@ -463,6 +463,7 @@ export type RunImageOutputOutcome =
   | 'submission_failed'
   | 'execution_failed'
   | 'cancelled'
+  | 'queue_status_unknown'
   | 'timed_out'
 
 export type RunImageOutputMetadata = {

@@ -235,6 +235,12 @@ describe('ImagePreview', () => {
     await vi.advanceTimersByTimeAsync(48)
     expect(observe).not.toHaveBeenCalled()
 
+    coveringNode.dispatchEvent(new Event('scroll'))
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    observe.mockClear()
     coveringNode.classList.add('lg-node')
     coveringNode.setAttribute('data-ghost', 'true')
     covered = false

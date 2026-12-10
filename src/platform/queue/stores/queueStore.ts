@@ -188,8 +188,7 @@ export const useQueueStore = defineStore('queue', () => {
         signal
       )
       if (status === 'cancelled') return status
-      // Local 404 can mean a dequeued job or deleted history.
-      if (!isCloud && status === 'not_found') return 'missing'
+      if (!isCloud && status === 'not_found') return 'ambiguous_missing'
     })
   }
 

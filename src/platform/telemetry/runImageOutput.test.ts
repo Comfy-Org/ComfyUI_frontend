@@ -204,9 +204,9 @@ describe('Run to visible persisted image', () => {
     tracker.recordOutput('missing', 1, { images: [output] })
     const stop = vi.fn()
     tracker.watchTrackedImage(output, stop)
-    let confirmMissing!: (status: 'missing') => void
+    let confirmMissing!: (status: 'ambiguous_missing') => void
     const lookup = () =>
-      new Promise<'missing'>((resolve) => {
+      new Promise<'ambiguous_missing'>((resolve) => {
         confirmMissing = resolve
       })
 
@@ -218,9 +218,16 @@ describe('Run to visible persisted image', () => {
     expect(tracker.hasTrackedImage(output)).toBe(false)
     tracker.observeVisibleImage(output)
     expect(emit).toHaveBeenCalledTimes(1)
-    confirmMissing('missing')
+    confirmMissing('ambiguous_missing')
     await vi.advanceTimersByTimeAsync(0)
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).toHaveBeenCalledTimes(2)
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        phase: 'resolved',
+        outcome: 'queue_status_unknown',
+        duration_ms: 120_000
+      })
+    )
   })
 
   it('stops watching an expired output even while another submission waits', () => {

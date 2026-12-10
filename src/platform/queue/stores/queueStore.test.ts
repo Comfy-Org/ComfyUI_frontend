@@ -1006,8 +1006,17 @@ describe('useQueueStore', () => {
           await settle()
           if (clearSucceeded && detailStatus === 404 && !isCloud) {
             await vi.advanceTimersByTimeAsync(120_000)
+            expect(emit).toHaveBeenCalledTimes(2)
+            expect(emit).toHaveBeenLastCalledWith(
+              expect.objectContaining({
+                phase: 'resolved',
+                outcome: 'queue_status_unknown',
+                duration_ms: 120_000
+              })
+            )
+          } else {
+            expect(emit).toHaveBeenCalledTimes(1)
           }
-          expect(emit).toHaveBeenCalledTimes(1)
         }
       }
     )

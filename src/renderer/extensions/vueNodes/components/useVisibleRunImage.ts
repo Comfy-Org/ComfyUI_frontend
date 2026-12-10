@@ -16,7 +16,8 @@ type PendingImage = {
 
 const blockedRechecks = new Set<() => void>()
 const scheduledRechecks = new Set<() => void>()
-const motionEvents = [
+const visibilityEvents = [
+  'scroll',
   'transitionrun',
   'transitionend',
   'transitioncancel',
@@ -51,7 +52,7 @@ function watchBlockedRechecks(recheck: () => void) {
       'style'
     ]
   })
-  for (const event of motionEvents)
+  for (const event of visibilityEvents)
     document.addEventListener(event, scheduleBlockedRechecks, true)
 }
 
@@ -61,7 +62,7 @@ function unwatchBlockedRechecks(recheck: () => void) {
   if (blockedRechecks.size) return
   visibilityChanges?.disconnect()
   visibilityChanges = undefined
-  for (const event of motionEvents)
+  for (const event of visibilityEvents)
     document.removeEventListener(event, scheduleBlockedRechecks, true)
 }
 

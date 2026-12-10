@@ -10,7 +10,7 @@ const DEADLINE_MS = 120_000
 const MAX_EARLY_PROMPTS = 32
 
 type ExecutionFailure = 'execution_failed' | 'cancelled'
-type QueueClearStatus = 'cancelled' | 'missing' | undefined
+type QueueClearStatus = 'cancelled' | 'ambiguous_missing' | undefined
 type ReadClearStatus = (promptId: string) => Promise<QueueClearStatus>
 type CheckClearedPrompt = (promptId: string) => void
 type ObservationEvent =
@@ -299,12 +299,15 @@ export function createRunImageOutputTracker() {
       else closeAttempt()
       if (!finishedPrompt || isCloudRun) emitStart()
       const elapsed = at - startedAt
-      const timedOut = outcome === 'timed_out' || elapsed >= DEADLINE_MS
+      const resolvedOutcome =
+        at >= deadlineAt && outcome !== 'queue_status_unknown'
+          ? 'timed_out'
+          : outcome
       emit({
         ...cohort,
         phase: 'resolved',
-        outcome: timedOut ? 'timed_out' : outcome,
-        duration_ms: timedOut ? DEADLINE_MS : Math.max(1, elapsed)
+        outcome: resolvedOutcome,
+        duration_ms: at >= deadlineAt ? DEADLINE_MS : Math.max(1, elapsed)
       })
     }
 
@@ -354,17 +357,18 @@ export function createRunImageOutputTracker() {
     function settleAtDeadline() {
       if (state.kind !== 'accepted' || !deadlineReached || clearChecksInFlight)
         return
-      if (missingAfterClear && !executionCompleted) {
-        closeAcceptedAttempt(state.promptId)
-      } else {
-        resolve('timed_out')
-      }
+      resolve(
+        missingAfterClear && !executionCompleted
+          ? 'queue_status_unknown'
+          : 'timed_out',
+        deadlineAt
+      )
     }
 
     function applyClearStatus(status: QueueClearStatus, at: number) {
       if (state.kind !== 'accepted' || executionCompleted) return
       if (status === 'cancelled') resolve('cancelled', at)
-      if (status === 'missing') missingAfterClear = true
+      if (status === 'ambiguous_missing') missingAfterClear = true
     }
 
     async function checkClear(at: number, readStatus: ReadClearStatus) {
