@@ -18,7 +18,7 @@ import {
   nodeScreenRect,
   nodeValue,
   nodeGeometry,
-  nodeArea,
+  paddedNodeRect,
   redrawCanvas,
   showEmptyGraphAtZoomOne,
   widgetState
@@ -179,7 +179,7 @@ for (const renderer of PACK_RENDERERS) {
           window.LiteGraph!.WIDGET_SECONDARY_TEXT_COLOR = '#ff00ff'
           return [255, 0, 255] as const
         })
-        const area = await nodeArea(comfyPage, id)
+        const area = await paddedNodeRect(comfyPage, id)
         const defaultMapping = await countColour(
           comfyPage,
           area,
@@ -197,7 +197,7 @@ for (const renderer of PACK_RENDERERS) {
             async () =>
               (await countColour(
                 comfyPage,
-                await nodeArea(comfyPage, id),
+                await paddedNodeRect(comfyPage, id),
                 statusColour,
                 30
               )) - defaultMapping,

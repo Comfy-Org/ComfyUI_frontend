@@ -14,7 +14,7 @@ import {
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   UPSTREAM_PATCHES_APPLIED,
-  nodeArea,
+  paddedNodeRect,
   showEmptyGraphAtZoomOne
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { countColourInImage } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
@@ -79,7 +79,7 @@ for (const renderer of PACK_RENDERERS) {
           [200, 200],
           [400, 200]
         )
-        const area = await nodeArea(comfyPage, id)
+        const area = await paddedNodeRect(comfyPage, id)
         const blueBefore = await countColour(comfyPage, area, DODGER_BLUE)
 
         await dispatchExecuted(comfyPage, id, { value: [MATH_RESULT] })
@@ -128,7 +128,7 @@ for (const renderer of PACK_RENDERERS) {
         const { presetId, encodeId } =
           await addPresetTextWithMissingPreset(comfyPage)
         async function presetRed() {
-          const area = await nodeArea(comfyPage, presetId)
+          const area = await paddedNodeRect(comfyPage, presetId)
           return countColour(comfyPage, area, RED)
         }
         const ringBefore = await errorOutlinePixels(comfyPage, presetId)

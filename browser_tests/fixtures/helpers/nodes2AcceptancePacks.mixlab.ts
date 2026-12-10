@@ -2,7 +2,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
-import { nodeArea } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import { paddedNodeRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   contains,
   panCanvasBy
@@ -22,7 +22,7 @@ export async function expectOverlayInsideNodeAndFollowingPan(
     const box = await overlay.boundingBox()
     expect(box, 'overlay has a box').not.toBeNull()
     expect(
-      contains(await nodeArea(comfyPage, nodeId), box!),
+      contains(await paddedNodeRect(comfyPage, nodeId), box!),
       'overlay inside the node'
     ).toBe(true)
   }).toPass({ timeout: 10_000 })
@@ -41,7 +41,7 @@ export async function expectOverlayInsideNodeAndFollowingPan(
       -1
     )
     expect(
-      contains(await nodeArea(comfyPage, nodeId), after),
+      contains(await paddedNodeRect(comfyPage, nodeId), after),
       'overlay inside the node after panning'
     ).toBe(true)
   }).toPass({ timeout: 10_000 })

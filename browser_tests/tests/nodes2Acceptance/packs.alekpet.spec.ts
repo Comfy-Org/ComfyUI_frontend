@@ -10,7 +10,7 @@ import {
   keepMixlabOffNodeDrawHooks,
   graphToClient,
   nodeValue,
-  nodeArea,
+  paddedNodeRect,
   showEmptyGraphAtZoomOne
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
@@ -107,7 +107,7 @@ for (const renderer of PACK_RENDERERS) {
             const box = await overlay.boundingBox()
             expect(box, 'overlay has a box').not.toBeNull()
             expect(
-              contains(await nodeArea(comfyPage, id), box!),
+              contains(await paddedNodeRect(comfyPage, id), box!),
               'overlay inside the node'
             ).toBe(true)
           }).toPass({ timeout: 10_000 })
