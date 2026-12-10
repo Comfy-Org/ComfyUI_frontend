@@ -297,20 +297,7 @@ function replaceWithMapping(
   nodeGraph: LGraph,
   idx: number
 ): boolean {
-  const order = node.order
-  newNode.id = node.id
-  newNode.order = order
-  newNode.mode = node.mode
-  newNode.flags = { ...node.flags }
-
-  if (
-    nodeGraph._nodes[idx] !== node ||
-    nodeGraph._nodes_by_id[node.id] !== node ||
-    !canTransferReplacementOwnership(node, newNode)
-  ) {
-    console.error(`Cannot replace node ${node.id}: ownership is invalid`)
-    return false
-  }
+  if (!prepareInPlace(node, newNode, nodeGraph, idx)) return false
 
   const isExactSwap = replacement.editorOnly || isPackSwap(replacement)
   const serialized = node.last_serialization ?? node.serialize()
@@ -344,7 +331,82 @@ function replaceWithMapping(
     console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
     return false
   }
+  if (!takePlace(node, newNode, nodeGraph, idx, topologyPlan)) return false
 
+  if (isPackSwap(replacement))
+    configureAsReloaded(node, newNode, serialized, nodeGraph)
+  for (const { name, value } of assignedWidgets) {
+    const widget = newNode.widgets?.find((w) => w.name === name)
+    if (!widget) continue
+    try {
+      if (widget.value !== value) widget.value = value
+      widget.callback?.(value)
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'failure_invoking_replacement_widget_callback',
+        tags: { node_type: replacement.new_node_id, widget_name: name }
+      })
+    }
+  }
+  bindWidgets(newNode)
+  const connectedInputs = isPackSwap(replacement)
+    ? []
+    : newNode.inputs.flatMap((input, slot) => {
+        const link = inputLink(nodeGraph, newNode.id, slot)
+        return link ? [{ input, link }] : []
+      })
+  for (const { input, link } of connectedInputs) {
+    try {
+      newNode.onConnectionsChange?.(
+        NodeSlotType.INPUT,
+        newNode.inputs.indexOf(input),
+        true,
+        link,
+        input
+      )
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'failure_notifying_replacement_input_connection',
+        tags: { node_type: replacement.new_node_id, input_name: input.name }
+      })
+    }
+  }
+  announceReplacement(newNode, nodeGraph)
+  return true
+}
+
+function prepareInPlace(
+  node: LGraphNode,
+  newNode: LGraphNode,
+  nodeGraph: LGraph,
+  idx: number
+): boolean {
+  const order = node.order
+  newNode.id = node.id
+  newNode.order = order
+  newNode.mode = node.mode
+  newNode.flags = { ...node.flags }
+
+  if (
+    nodeGraph._nodes[idx] !== node ||
+    nodeGraph._nodes_by_id[node.id] !== node ||
+    !canTransferReplacementOwnership(node, newNode)
+  ) {
+    console.error(`Cannot replace node ${node.id}: ownership is invalid`)
+    return false
+  }
+  return true
+}
+
+function takePlace(
+  node: LGraphNode,
+  newNode: LGraphNode,
+  nodeGraph: LGraph,
+  idx: number,
+  topologyPlan: Pick<ReplacementTopologyPlan, 'updates' | 'removals'>
+): boolean {
   const linkStore = useLinkStore()
   const scope = graphScopeOf(nodeGraph)
   const removalTopologies = topologyPlan.removals.map(
@@ -431,23 +493,10 @@ function replaceWithMapping(
   nodeGraph._nodes_by_id[newNode.id] = newNode
   nodeGraph.incrementVersion()
   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  return true
+}
 
-  if (isPackSwap(replacement))
-    configureAsReloaded(node, newNode, serialized, nodeGraph)
-  for (const { name, value } of assignedWidgets) {
-    const widget = newNode.widgets?.find((w) => w.name === name)
-    if (!widget) continue
-    try {
-      if (widget.value !== value) widget.value = value
-      widget.callback?.(value)
-    } catch (error) {
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'failure_invoking_replacement_widget_callback',
-        tags: { node_type: replacement.new_node_id, widget_name: name }
-      })
-    }
-  }
+function bindWidgets(newNode: LGraphNode) {
   for (const widget of newNode.widgets ?? []) {
     if (!isNodeBindable(widget)) continue
     try {
@@ -456,30 +505,9 @@ function replaceWithMapping(
       console.error(`Failed to bind replacement widget ${widget.name}`, error)
     }
   }
-  const connectedInputs = isPackSwap(replacement)
-    ? []
-    : newNode.inputs.flatMap((input, slot) => {
-        const link = inputLink(nodeGraph, newNode.id, slot)
-        return link ? [{ input, link }] : []
-      })
-  for (const { input, link } of connectedInputs) {
-    try {
-      newNode.onConnectionsChange?.(
-        NodeSlotType.INPUT,
-        newNode.inputs.indexOf(input),
-        true,
-        link,
-        input
-      )
-    } catch (error) {
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'failure_notifying_replacement_input_connection',
-        tags: { node_type: replacement.new_node_id, input_name: input.name }
-      })
-    }
-  }
+}
 
+function announceReplacement(newNode: LGraphNode, nodeGraph: LGraph) {
   try {
     nodeGraph.onNodeAdded?.(newNode)
   } catch (error) {
@@ -491,7 +519,6 @@ function replaceWithMapping(
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
   graphNodeEvents.dispatch('node:attached', { node: newNode })
-  return true
 }
 
 function configureAsReloaded(
