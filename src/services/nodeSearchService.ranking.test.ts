@@ -20,7 +20,7 @@ const service = new NodeSearchService(
     ([name, { display_name }]) =>
       new ComfyNodeDefImpl({
         name,
-        display_name: display_name ?? name,
+        display_name,
         category: '',
         description: '',
         input: {},
