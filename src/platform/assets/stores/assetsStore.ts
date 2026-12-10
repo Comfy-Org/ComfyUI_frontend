@@ -56,7 +56,10 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
 const withoutImageCompareCopies = (assets: readonly AssetItem[]) =>
-  assets.filter((asset) => !asset.name.startsWith('comfy.compare.'))
+  assets.filter(
+    (asset) =>
+      !asset.tags.includes('temp') || !asset.name.startsWith('comfy.compare.')
+  )
 
 /**
  * Fetch input files from the internal API (OSS version)

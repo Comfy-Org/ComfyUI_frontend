@@ -1766,17 +1766,18 @@ describe('assetsStore - Deletion State and Input Mapping', () => {
 })
 
 describe('assetsStore - Image Compare input copies', () => {
-  it('leaves them out of the output and All asset lists', async () => {
+  it('leaves the temp copies out of the output and All asset lists', async () => {
     vi.mocked(useFeatureFlags().flags).assetsEnabled = true
     vi.mocked(api.fetchApi).mockImplementation(async () => {
       const assets: AssetItem[] = [
-        'ComfyUI_00001_.png',
-        'comfy.compare.a_temp_abcde_00001_.png',
-        'comfy.compare.b_temp_abcde_00001_.png'
-      ].map((name) => ({
+        ['ComfyUI_00001_.png', 'temp'],
+        ['comfy.compare.a_temp_abcde_00001_.png', 'temp'],
+        ['comfy.compare.b_temp_abcde_00001_.png', 'temp'],
+        ['comfy.compare.saved_00001_.png', 'output']
+      ].map(([name, tag]) => ({
         id: name,
         name,
-        tags: ['temp'],
+        tags: [tag],
         created_at: '2026-10-01T12:00:00Z',
         updated_at: '2026-10-01T12:00:00Z',
         is_immutable: false
@@ -1797,8 +1798,8 @@ describe('assetsStore - Image Compare input copies', () => {
       outputs: toValue(store.flatOutputAssets.items).map(({ name }) => name),
       all: toValue(store.allAssets.items).map(({ name }) => name)
     }).toEqual({
-      outputs: ['ComfyUI_00001_.png'],
-      all: ['ComfyUI_00001_.png']
+      outputs: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png'],
+      all: ['ComfyUI_00001_.png', 'comfy.compare.saved_00001_.png']
     })
   })
 })
