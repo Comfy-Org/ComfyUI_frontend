@@ -7,6 +7,7 @@ import {
   PACK_TAGS,
   addPackNode,
   dispatchExecuted,
+  dispatchJobEnd,
   expectPackLoaded,
   inputImage,
   keepMixlabOffNodeDrawHooks,
@@ -104,8 +105,12 @@ for (const renderer of PACK_RENDERERS) {
         const filename = await uploadPreviewImage(comfyPage, comfyFiles)
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
-        await test.step('deliver the sampler preview image through an `executed` message', () =>
-          dispatchExecuted(comfyPage, id, { images: [inputImage(filename)] }))
+        await test.step('deliver the sampler preview image through an `executed` message, then end the job as the server does', async () => {
+          await dispatchExecuted(comfyPage, id, {
+            images: [inputImage(filename)]
+          })
+          await dispatchJobEnd(comfyPage)
+        })
 
         const preview = await waitForDrawnPreview(comfyPage, id, filename)
         const node = await nodeScreenRect(comfyPage, id)

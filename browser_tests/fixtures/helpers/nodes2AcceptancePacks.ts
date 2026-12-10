@@ -344,6 +344,14 @@ export async function dispatchExecuted(
   await comfyPage.nextFrame()
 }
 
+/** Sends the `executing` event the app gets when the server finishes a job. */
+export async function dispatchJobEnd(comfyPage: ComfyPage) {
+  await comfyPage.page.evaluate(() =>
+    window.app!.api.dispatchCustomEvent('executing', null)
+  )
+  await comfyPage.nextFrame()
+}
+
 export async function dispatchPackEvent(
   comfyPage: ComfyPage,
   type: string,
