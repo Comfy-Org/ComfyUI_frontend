@@ -197,6 +197,19 @@ describe('BaseWorkflowsSidebarTab', () => {
     expect(getLeafPaths(getSearchRoot())).toHaveLength(0)
   })
 
+  it('keeps the browse view for a whitespace-only query', async () => {
+    Object.assign(useWorkflowStore(), {
+      workflows: [createMockWorkflow('workflows/my workflow.json')]
+    })
+
+    renderComponent()
+
+    await userEvent.type(screen.getByRole('combobox'), '   ')
+    await nextTick()
+
+    expect(getSearchRoot()).toBeNull()
+  })
+
   it('filters workflows by case-insensitive path match', async () => {
     Object.assign(useWorkflowStore(), {
       workflows: [

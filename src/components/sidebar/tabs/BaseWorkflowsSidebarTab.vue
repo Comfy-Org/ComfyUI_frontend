@@ -223,7 +223,7 @@ const workflowTabsPosition = computed(() =>
 const searchBoxRef = ref()
 
 const searchQuery = ref('')
-const isSearching = computed(() => searchQuery.value.length > 0)
+const isSearching = computed(() => searchQuery.value.trim().length > 0)
 const filteredWorkflows = computed(() => {
   const matches = createTermMatcher(searchQuery.value)
   if (!matches) return []
@@ -236,7 +236,7 @@ const filteredRoot = computed<TreeNode<ComfyWorkflow>>(() => {
   return buildWorkflowTree(filteredWorkflows.value)
 })
 const handleSearch = async (query: string) => {
-  if (query.length === 0) {
+  if (query.trim().length === 0) {
     expandedKeys.value = {}
     return
   }
