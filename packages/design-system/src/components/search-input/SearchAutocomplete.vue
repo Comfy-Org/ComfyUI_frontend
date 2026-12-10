@@ -198,6 +198,7 @@ const comboboxRef = useTemplateRef('comboboxRef')
 const inputRef = ref<InstanceType<typeof ComboboxInput> | null>(null)
 const isOpen = ref(false)
 let stayClosed = false
+let lastPicked: T | undefined
 const isComposing = ref(false)
 
 function focus({ keepClosed = false }: { keepClosed?: boolean } = {}) {
@@ -248,6 +249,7 @@ function onSelectSuggestion(item: T, event: Event) {
     event.preventDefault()
     isOpen.value = false
   }
+  lastPicked = item
   if (updateModelOnSelect) modelValue.value = suggestionLabel(item)
   emit('select', item)
 }
@@ -278,11 +280,18 @@ watch(
   async (items) => {
     isOpen.value =
       items.length > 0 &&
-      (!!modelValue.value || (openOnFocus && !stayClosed && isInputFocused()))
-    if (isOpen.value) {
-      await nextTick()
-      comboboxRef.value?.highlightFirstItem?.()
-    }
+      !stayClosed &&
+      (!!modelValue.value || (openOnFocus && isInputFocused()))
+    if (!isOpen.value) return
+    const pickedIndex =
+      lastPicked === undefined ? -1 : items.indexOf(lastPicked)
+    lastPicked = undefined
+    await nextTick()
+    if (multiple.value && pickedIndex >= 0)
+      comboboxRef.value?.highlightItem?.(
+        suggestionValue(items[pickedIndex], pickedIndex)
+      )
+    else comboboxRef.value?.highlightFirstItem?.()
   }
 )
 </script>
