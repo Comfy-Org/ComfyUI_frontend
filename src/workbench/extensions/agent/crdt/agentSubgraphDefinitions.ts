@@ -1,4 +1,10 @@
-import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
+import {
+  LEGACY_NODE_INCARNATION,
+  NODE_INCARNATION_KEY,
+  OPAQUE_WIDGETS_KEY,
+  linksMap,
+  nodesMap
+} from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
@@ -358,6 +364,114 @@ export function allSubgraphDefinitions(
       allSubgraphDefinitions(definition.definitions?.subgraphs ?? [])
     )
   ]
+}
+
+/**
+ * Whether the applier accepts an op on interior node `interiorNodeId` (and
+ * links `interiorLinkIds`) routed through root host `hostId` into the
+ * sole-instance definition `definitionId`.
+ */
+export function docRoutesInteriorThroughHost(
+  doc: Y.Doc,
+  hostId: string,
+  definitionId: string,
+  interiorNodeId: string,
+  interiorLinkIds: readonly string[] = []
+): boolean {
+  const nodes = nodesMap(doc)
+  if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return false
+  const interiorTypes = readSubgraphInteriorTypes(doc)
+  if (!isUniqueInteriorId(nodes, interiorTypes, definitionId, interiorNodeId))
+    return false
+  if (!areUniqueInteriorLinkIds(doc, definitionId, interiorLinkIds))
+    return false
+  return (
+    definitionInstanceCount(nodes, interiorTypes, definitionId, definition) ===
+    1
+  )
+}
+
+function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
+  if (!(host instanceof Y.Map)) return false
+  if (plain(host.get('type')) !== definitionId) return false
+  const incarnation = plain(host.get(NODE_INCARNATION_KEY))
+  return (
+    typeof incarnation !== 'string' ||
+    incarnation.length === 0 ||
+    incarnation === LEGACY_NODE_INCARNATION
+  )
+}
+
+function collectDefinitionLinkIds(
+  source: Y.Map<unknown>,
+  into: Map<string, Set<string>>
+): void {
+  const id = plain(source.get('id'))
+  const links = source.get('links')
+  if (typeof id === 'string')
+    into.set(id, new Set(links instanceof Y.Map ? links.keys() : []))
+  const nested = source.get('definitions')
+  const subgraphs = nested instanceof Y.Map ? nested.get('subgraphs') : null
+  if (subgraphs instanceof Y.Map)
+    subgraphs.forEach((value) => {
+      if (value instanceof Y.Map) collectDefinitionLinkIds(value, into)
+    })
+}
+
+function areUniqueInteriorLinkIds(
+  doc: Y.Doc,
+  definitionId: string,
+  linkIds: readonly string[]
+): boolean {
+  if (linkIds.length === 0) return true
+  const byDefinition = new Map<string, Set<string>>()
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) collectDefinitionLinkIds(value, byDefinition)
+  })
+  const own = byDefinition.get(definitionId)
+  const rootLinks = linksMap(doc)
+  return linkIds.every(
+    (linkId) =>
+      own?.has(linkId) === true &&
+      !rootLinks.has(linkId) &&
+      [...byDefinition].every(
+        ([otherId, ids]) => otherId === definitionId || !ids.has(linkId)
+      )
+  )
+}
+
+function isUniqueInteriorId(
+  nodes: ReturnType<typeof nodesMap>,
+  interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  definitionId: string,
+  interiorNodeId: string
+): boolean {
+  if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
+  if (nodes.has(interiorNodeId)) return false
+  for (const [otherId, types] of interiorTypes)
+    if (otherId !== definitionId && types.has(interiorNodeId)) return false
+  return true
+}
+
+function definitionInstanceCount(
+  nodes: ReturnType<typeof nodesMap>,
+  interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  definitionId: string,
+  definition: Y.Map<unknown>
+): number {
+  const name = plain(definition.get('name'))
+  const aliases = new Set<unknown>([definitionId])
+  if (typeof name === 'string' && name.length > 0) aliases.add(name)
+  let instances = 0
+  nodes.forEach((node: unknown) => {
+    if (!(node instanceof Y.Map)) instances = Number.POSITIVE_INFINITY
+    else if (aliases.has(plain(node.get('type')))) instances++
+  })
+  for (const types of interiorTypes.values())
+    for (const type of types.values()) if (aliases.has(type)) instances++
+  return instances
 }
 
 export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {

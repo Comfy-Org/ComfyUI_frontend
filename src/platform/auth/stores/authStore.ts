@@ -31,6 +31,10 @@ import {
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import {
+  cancelWorkspaceSignInHandoff,
+  needsWorkspaceAccountChoice
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import {
@@ -379,8 +383,14 @@ export const useAuthStore = defineStore('auth', () => {
    */
   const headerFromToken = (token: string | undefined): AuthHeader | null =>
     token ? { Authorization: `Bearer ${token}` } : null
-  const getFirebaseAuthHeader = async (): Promise<AuthHeader | null> =>
-    headerFromToken(await getIdToken())
+  const acceptsRememberedFirebase = (): boolean =>
+    !isCloud || useCloudWebSessionStore().acceptsRememberedFirebase()
+
+  const getFirebaseAuthHeader = async (): Promise<AuthHeader | null> => {
+    if (!acceptsRememberedFirebase()) return null
+    const token = await getIdToken()
+    return acceptsRememberedFirebase() ? headerFromToken(token) : null
+  }
 
   /**
    * Returns the user-identity auth header for user-scoped endpoints
@@ -656,20 +666,13 @@ export const useAuthStore = defineStore('auth', () => {
     return createCustomerResJson
   }
 
-  const executeAuthAction = async <T>(
-    action: () => Promise<T>,
-    options: { createCustomer?: boolean } = {}
-  ): Promise<T> => {
+  const executeAuthAction = async <T>(action: () => Promise<T>): Promise<T> => {
+    const pendingHandoff = cancelWorkspaceSignInHandoff()
     loading.value = true
 
     try {
-      const result = await action()
-
-      if (options.createCustomer) {
-        await provisionCustomerForSignedInUser()
-      }
-
-      return result
+      if (pendingHandoff) await pendingHandoff
+      return await action()
     } finally {
       loading.value = false
     }
@@ -679,10 +682,13 @@ export const useAuthStore = defineStore('auth', () => {
     email: string,
     password: string
   ): Promise<UserCredential> => {
-    const result = await executeAuthAction(
-      () => firebaseIdentity.signInWithEmail(email, password),
-      { createCustomer: true }
-    )
+    const result = await executeAuthAction(async () => {
+      const credential = await firebaseIdentity.signInWithEmail(email, password)
+      await provisionCustomerForSignedInUser(
+        needsWorkspaceAccountChoice() ? credential : undefined
+      )
+      return credential
+    })
 
     useCloudWebSessionStore().signedInInteractively(result.user)
     useTelemetry()?.trackAuth({
@@ -693,6 +699,20 @@ export const useAuthStore = defineStore('auth', () => {
       ...takeShareAuthAttribution()
     })
 
+    return result
+  }
+
+  const loginWithCustomToken = async (
+    token: string,
+    signal: AbortSignal,
+    onPromoting: () => void
+  ): Promise<UserCredential> => {
+    const result = await firebaseIdentity.signInWithCustomToken(
+      token,
+      signal,
+      onPromoting
+    )
+    useCloudWebSessionStore().signedInInteractively(result.user)
     return result
   }
 
@@ -875,6 +895,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Actions
     login,
+    loginWithCustomToken,
     register,
     logout,
     createCustomer,

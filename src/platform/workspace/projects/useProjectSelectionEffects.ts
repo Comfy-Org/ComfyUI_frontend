@@ -12,9 +12,6 @@ import { api } from '@/scripts/api'
 export function useProjectSelectionEffects(): void {
   const projectsStore = useProjectsStore()
   const workspaceStore = useTeamWorkspaceStore()
-  const workflowStore = useWorkflowStore()
-  const assetsStore = useAssetsStore()
-  const queueStore = useQueueStore()
 
   watch(
     () => workspaceStore.activeWorkspaceId,
@@ -27,12 +24,12 @@ export function useProjectSelectionEffects(): void {
   watch(
     [() => workspaceStore.activeWorkspaceId, () => currentProjectId()] as const,
     ([workspaceId, projectId], [previousWorkspaceId, previousProjectId]) => {
-      if (workspaceId !== previousWorkspaceId) return
+      if (!workspaceId || workspaceId !== previousWorkspaceId) return
       if (projectId === previousProjectId) return
       void api.reconnectSocket()
-      void workflowStore.syncWorkflows()
-      void assetsStore.invalidateAll()
-      void queueStore.update()
+      void useWorkflowStore().syncWorkflows()
+      void useAssetsStore().invalidateAll()
+      void useQueueStore().update()
     }
   )
 }
