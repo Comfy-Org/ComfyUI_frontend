@@ -48,9 +48,15 @@ describe('cloud sign-in guard', () => {
     resolveWorkspaceAccountChoice()
   })
 
+  const workspaceDestination = encodeURIComponent(
+    '/?workspace=team-a&workspace_open=1'
+  )
+  const desktopLaunch =
+    '/cloud/user-check?workspace=team-a&desktop_open_cloud=1'
+
   it.for([
     { desktopAccount: 'desktop-user', route: 'cloud-workspace-account' },
-    { desktopAccount: 'cloud-user', route: 'cloud-user-check' }
+    { desktopAccount: 'cloud-user', route: 'GraphView' }
   ])(
     'routes an explicit launch from $desktopAccount to $route',
     async ({ desktopAccount, route }) => {
@@ -61,21 +67,26 @@ describe('cloud sign-in guard', () => {
         Auth: { getCloudLaunchAccount: async () => desktopAccount }
       })
       const router = await createAppRouter()
+      const openEditor = vi.fn()
+      router.beforeEach((to) => {
+        if (to.name !== 'GraphView') return
+        openEditor(to.query)
+        return false
+      })
 
-      await router.push(
-        '/cloud/user-check?workspace=team-a&desktop_open_cloud=1'
-      )
+      await router.push(desktopLaunch)
 
-      expect(router.currentRoute.value.name).toBe(route)
       if (route === 'cloud-workspace-account') {
+        expect(router.currentRoute.value.name).toBe(route)
         expect(router.currentRoute.value.query).toEqual({
           desktopLaunch: '1',
-          previousFullPath: encodeURIComponent(
-            '/cloud/user-check?workspace=team-a'
-          )
+          previousFullPath: workspaceDestination
         })
       } else {
-        expect(router.currentRoute.value.query).toEqual({ workspace: 'team-a' })
+        expect(openEditor).toHaveBeenCalledExactlyOnceWith({
+          workspace: 'team-a',
+          workspace_open: '1'
+        })
       }
     }
   )
@@ -113,9 +124,18 @@ describe('cloud sign-in guard', () => {
     )
   })
 
-  const workspaceDestination = encodeURIComponent(
-    '/?workspace=team-a&workspace_open=1'
-  )
+  it('preserves the Desktop launch while the Cloud account is signed out', async () => {
+    vi.mocked(cloudSignIn).mockResolvedValue('signed_out')
+    useAuthStore().isInitialized = true
+    const router = await createAppRouter()
+
+    await router.push(desktopLaunch)
+
+    expect(router.currentRoute.value.name).toBe('cloud-login')
+    expect(router.currentRoute.value.query.previousFullPath).toBe(
+      workspaceDestination
+    )
+  })
 
   it.for([
     {

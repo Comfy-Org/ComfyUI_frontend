@@ -370,10 +370,12 @@ function installCloudAuthGuards(router: Router): void {
     })
     if (to.query.desktop_open_cloud === '1') {
       const query = omit(to.query, ['desktop_open_cloud'])
-      if (to.path === '/' && query.workspace && !query.deployment)
+      const path =
+        to.name === 'cloud-user-check' && query.workspace ? '/' : to.path
+      if (path === '/' && query.workspace && !query.deployment)
         query.workspace_open = '1'
       const destination = {
-        path: to.path,
+        path,
         query,
         hash: to.hash,
         replace: true
