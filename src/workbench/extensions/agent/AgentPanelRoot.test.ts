@@ -3706,6 +3706,33 @@ describe('AgentPanelRoot attach flow', () => {
     ])
   })
 
+  it('reports a library asset drop that fails while staging', async () => {
+    renderWithSelectedTarget()
+    await nextTick()
+    const failure = new TypeError('crypto.randomUUID is not a function')
+    const randomUUID = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw failure
+    })
+    try {
+      expect(
+        dispatchDrag(
+          screen.getByRole('textbox'),
+          'drop',
+          assetPanelDrag('library.png')
+        )
+      ).toBe(true)
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          surface: 'agent',
+          errorType: 'error_attaching_dropped_agent_asset'
+        })
+      )
+      expect(useAgentComposerStore().attachments).toEqual([])
+    } finally {
+      randomUUID.mockRestore()
+    }
+  })
+
   it('allows a removed library asset to be explicitly dropped again while retaining retirement of its old identity', async () => {
     stubUploadFetch()
     renderWithSelectedTarget()

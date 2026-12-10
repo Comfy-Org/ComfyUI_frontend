@@ -17,14 +17,15 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 import {
   createMissingNode,
   loadSerialisedNode
-} from '@/core/graph/loadSerialisedNode'
+} from '@/platform/extensions/services/loadSerialisedNode'
 import {
   isGraphConfiguring,
   withGraphConfiguring
-} from '@/core/graph/withGraphConfiguring'
+} from '@/platform/extensions/services/withGraphConfiguring'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
 import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
+import { launchYielding } from '@/utils/yieldToBrowser'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
 import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
@@ -155,7 +156,6 @@ import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { isGraphEditingBlockedByFullPage } from '@/stores/workspace/useFullPageSidebarVisible'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type {
   ComfyApp as IComfyApp,
@@ -672,7 +672,6 @@ export class ComfyApp implements IComfyApp {
 
         event.preventDefault()
         event.stopPropagation()
-        if (isGraphEditingBlockedByFullPage()) return
 
         // graph_mouse is only updated on mousemove, so when files are dragged
         // in from another window the canvas-space cursor is stale. Sync it
@@ -777,13 +776,7 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(false, true)
     })
 
-    useEventListener(document, 'dragover', (e: DragEvent) => {
-      if (e.defaultPrevented) return
-      e.preventDefault()
-      if (isGraphEditingBlockedByFullPage() && e.dataTransfer) {
-        e.dataTransfer.dropEffect = 'none'
-      }
-    })
+    useEventListener(document, 'dragover', (e) => e.preventDefault())
     // Add handler for dropping onto a specific node
     useEventListener(
       this.canvasElRef,
@@ -1310,12 +1303,8 @@ export class ComfyApp implements IComfyApp {
 
   async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
     await useExtensionService().invokeExtensionsAsync('addCustomNodeDefs', defs)
-
-    // Register a node for each definition
-    await Promise.all(
-      Object.keys(defs).map((nodeId) =>
-        this.registerNodeDef(nodeId, defs[nodeId])
-      )
+    await launchYielding(Object.keys(defs), (nodeId) =>
+      this.registerNodeDef(nodeId, defs[nodeId])
     )
   }
 

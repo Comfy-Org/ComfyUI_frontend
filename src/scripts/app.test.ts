@@ -3,8 +3,8 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
-import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
-import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
+import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
@@ -32,7 +32,6 @@ import { effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -164,7 +163,8 @@ const {
 } = vi.hoisted(() => ({
   mockExtensionService: {
     invokeExtensions: vi.fn(),
-    invokeExtensionsAsync: vi.fn()
+    invokeExtensionsAsync: vi.fn(),
+    invokeNodeCreated: vi.fn()
   },
   mockRefreshMissingModelPipeline: vi.fn(),
   mockImportA1111: vi.fn<typeof importA1111>(),
@@ -847,7 +847,9 @@ describe('ComfyApp', () => {
           missing_node_packs: [],
           open_source: 'file_drop',
           file_kind: 'video',
-          alt_held: false
+          alt_held: false,
+          frontend_version: __COMFYUI_FRONTEND_VERSION__,
+          frontend_commit: __COMFYUI_FRONTEND_COMMIT__
         }
       )
     })
@@ -7788,6 +7790,65 @@ describe('ComfyApp', () => {
     })
   })
 
+  describe('registerNodesFromDefs', () => {
+    function nodeDefs(count: number): Record<string, ComfyNodeDef> {
+      return Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `Node${index}`,
+          {
+            name: `Node${index}`,
+            display_name: `Node ${index}`,
+            category: 'test',
+            description: '',
+            input: {},
+            output: [],
+            output_node: false,
+            python_module: 'test'
+          }
+        ])
+      )
+    }
+
+    it('finishes a registration that waits for a definition added by an extension', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async (_method: string, defs: Record<string, ComfyNodeDef>) => {
+          defs.Custom = { ...defs.Node0, name: 'Custom' }
+        }
+      )
+      let releaseNode0 = () => {}
+      const customRegistered = new Promise<void>((resolve) => {
+        releaseNode0 = resolve
+      })
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        if (nodeId === 'Node0') await customRegistered
+        if (nodeId === 'Custom') releaseNode0()
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(100))
+
+      expect(registered).toHaveLength(101)
+      expect(registered.at(-1)).toBe('Node0')
+    })
+
+    it('finishes a registration started from inside addCustomNodeDefs', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async () => {
+          await app.registerNodesFromDefs({ Nested: nodeDefs(1).Node0 })
+        }
+      )
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        registered.push(nodeId)
+      })
+
+      await app.registerNodesFromDefs(nodeDefs(1))
+
+      expect(registered).toEqual(['Nested', 'Node0'])
+    })
+  })
+
   describe('reloadNodeDefs', () => {
     it('preserves Custom Combo choices built from its option widgets', async () => {
       const rootGraph = createTestRootGraph()
@@ -9224,64 +9285,6 @@ describe('ComfyApp', () => {
 
       await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
       expect(activated).not.toHaveBeenCalled()
-    })
-
-    it('blocks file drop while a full-page sidebar tab is open, sets dragover dropEffect to none, and restores drop on close', async () => {
-      app.canvas = fromPartial<LGraphCanvas>({
-        ...createMockCanvas(),
-        graph_mouse: [0, 0],
-        adjustMouseEvent: vi.fn()
-      })
-      const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
-      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
-        createTestFile('plain.png', 'image/png')
-      ])
-      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
-      vi.mocked(createNode).mockResolvedValue(createMockNode())
-      addScopedDropHandler()
-
-      const sidebarTabStore = useSidebarTabStore()
-      sidebarTabStore.sidebarTabs = [
-        {
-          id: 'projects',
-          title: 'Projects',
-          type: 'custom',
-          fullPage: true,
-          render: () => {}
-        }
-      ]
-      sidebarTabStore.activeSidebarTabId = 'projects'
-
-      const dragoverData = new DataTransfer()
-      const dragoverEvent = new DragEvent('dragover', {
-        dataTransfer: dragoverData,
-        cancelable: true
-      })
-      document.dispatchEvent(dragoverEvent)
-      expect(dragoverEvent.defaultPrevented).toBe(true)
-      expect(dragoverData.dropEffect).toBe('none')
-
-      const acceptedData = new DataTransfer()
-      acceptedData.dropEffect = 'copy'
-      const acceptedDragover = new DragEvent('dragover', {
-        dataTransfer: acceptedData,
-        cancelable: true
-      })
-      acceptedDragover.preventDefault()
-      document.dispatchEvent(acceptedDragover)
-      expect(acceptedData.dropEffect).toBe('copy')
-
-      const blockedDrop = new DragEvent('drop', { cancelable: true })
-      document.dispatchEvent(blockedDrop)
-      expect(blockedDrop.defaultPrevented).toBe(true)
-      expect(extractFilesFromDragEvent).not.toHaveBeenCalled()
-      expect(pasteImageNode).not.toHaveBeenCalled()
-
-      sidebarTabStore.activeSidebarTabId = null
-
-      document.dispatchEvent(new DragEvent('drop', { cancelable: true }))
-      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
     })
   })
 
