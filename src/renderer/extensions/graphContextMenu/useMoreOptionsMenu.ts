@@ -25,6 +25,8 @@ import { getNodeMenuCallbackId } from '@/renderer/extensions/graphContextMenu/no
 import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
@@ -115,6 +117,7 @@ export function useMoreOptionsMenu() {
 
   const canvasStore = useCanvasStore()
   const nodeOutputStore = useNodeOutputStore()
+  const { can } = useProjectPermissions()
 
   const { getImageMenuOptions, getPreviewResolutionOption } =
     useImageMenuOptions()
@@ -194,7 +197,7 @@ export function useMoreOptionsMenu() {
 
     options.push(...getBasicSelectionOptions())
 
-    if (hasOutputNodesSelected.value) {
+    if (hasOutputNodesSelected.value && can('project.queue', 'write_own')) {
       const runBranch = getRunBranchOption()
       options.push(runBranch)
     }

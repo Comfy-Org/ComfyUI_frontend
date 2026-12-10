@@ -40,7 +40,8 @@ export const NODE_MENU_SECTIONS = {
     'distribute',
     'tidyUp',
     'fitGroup',
-    'collapse'
+    'collapse',
+    'fitHeight'
   ],
   properties: ['nodeInfo', 'shape', 'color', 'advanced'],
   legacy: ['editSubgraphWidgets', 'pasteClipspace'],

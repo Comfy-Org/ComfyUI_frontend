@@ -46,7 +46,7 @@
             }}</span>
           </span>
           <Button
-            v-if="runningCount > 0"
+            v-if="runningCount > 0 && canCancelQueue()"
             :tooltip="t('sideToolbar.queueProgressOverlay.cancelJobTooltip')"
             variant="destructive"
             size="icon"
@@ -65,7 +65,7 @@
             }}</span>
           </span>
           <Button
-            v-if="queuedCount > 0"
+            v-if="queuedCount > 0 && canCancelQueue()"
             :tooltip="t('sideToolbar.queueProgressOverlay.clearQueueTooltip')"
             variant="destructive"
             size="icon"
@@ -97,6 +97,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 
 import ProgressFill from '@/components/common/ProgressFill.vue'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const { totalPercent, currentNodePercent } = defineProps<{
   totalPercent: number
@@ -116,4 +117,5 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { canCancelQueue } = useProjectPermissions()
 </script>

@@ -14,6 +14,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   currentProjectId,
+  notifyProjectNotFound,
   setSelectedProjectId
 } from '@/platform/remote/ingest/selectedProject'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
@@ -358,6 +359,42 @@ describe('useProjectsStore selection', () => {
     await nextTick()
 
     expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('reloads projects and falls back to default when the selected project returns 404', async () => {
+    const store = await loadedStore()
+    store.select('proj-studio')
+    vi.mocked(projectsApi.list).mockClear()
+    vi.mocked(projectsApi.list).mockResolvedValueOnce({
+      ...listProjectsByRole.owner,
+      projects: listProjectsByRole.owner.projects.filter(
+        ({ is_default }) => is_default
+      )
+    })
+
+    notifyProjectNotFound('proj-studio')
+    notifyProjectNotFound('proj-studio')
+    await vi.waitFor(() => {
+      expect(currentProjectId()).toBeUndefined()
+    })
+
+    expect(projectsApi.list).toHaveBeenCalledOnce()
+    expect(store.selectedProject?.id).toBe('proj-default')
+  })
+
+  it('keeps the selected project on 404 when it is still in the reloaded list', async () => {
+    const store = await loadedStore()
+    store.select('proj-studio')
+    vi.mocked(projectsApi.list).mockClear()
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.owner)
+
+    notifyProjectNotFound('proj-studio')
+    await vi.waitFor(() => {
+      expect(projectsApi.list).toHaveBeenCalledOnce()
+    })
+
+    expect(currentProjectId()).toBe('proj-studio')
+    expect(store.selectedProject?.id).toBe('proj-studio')
   })
 
   it('falls back to the default when projects are not available', async () => {
