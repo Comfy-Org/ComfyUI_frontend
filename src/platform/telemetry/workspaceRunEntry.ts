@@ -153,6 +153,15 @@ export function createWorkspaceRunEntry() {
         (launch.workspace !== null || launch.deployment !== null)
       )
     },
+    get hasTemplateOnlyLaunch(): boolean {
+      const launch = entry.value
+      return (
+        launch.kind === 'pending' &&
+        launch.template !== null &&
+        launch.workspace === null &&
+        launch.deployment === null
+      )
+    },
     canLoadLinkedTemplate(context: LaunchContext): boolean {
       const launch = entry.value
       return launch.kind === 'pending' && matchesLaunchContext(launch, context)

@@ -214,7 +214,7 @@ function deferredToNewerLink(
   if (!loader) return steps
   return steps.map(({ failureMessage, run }) => ({
     failureMessage,
-    run: () => (loader.hasLinkInFlight() ? undefined : run())
+    run: (isCurrent) => (loader.hasLinkInFlight() ? undefined : run(isCurrent))
   }))
 }
 
@@ -248,7 +248,7 @@ function buildUrlActionSteps(
     const loader = loaders.inviteUrlLoader
     laterSteps.push({
       failureMessage: 'Failed to load invite from URL:',
-      run: () => loader.loadInviteFromUrl()
+      run: (isCurrent) => loader.loadInviteFromUrl(isCurrent)
     })
   }
   if (loaders.createWorkspaceUrlLoader) {
@@ -472,15 +472,21 @@ export function useUrlActionLoaders() {
     )
   }
 
-  function runEarlyUrlActionTargets(isCurrent = isStartupTargetCurrent) {
-    if (earlyTargetRun) return earlyTargetRun
-    const stopTracking = watch(
+  function trackStartupEntry(onLeave: () => void) {
+    return watch(
       router.currentRoute,
       () => {
-        if (!isOnStartupHistoryEntry()) leftStartupEntry = true
+        if (!isOnStartupHistoryEntry()) onLeave()
       },
       { flush: 'sync' }
     )
+  }
+
+  function runEarlyUrlActionTargets(isCurrent = isStartupTargetCurrent) {
+    if (earlyTargetRun) return earlyTargetRun
+    const stopTracking = trackStartupEntry(() => {
+      leftStartupEntry = true
+    })
     earlyTargetRun = runUrlActionSteps(
       targetSteps,
       () => !leftStartupEntry && isOnStartupHistoryEntry() && isCurrent()
@@ -489,14 +495,25 @@ export function useUrlActionLoaders() {
   }
 
   async function runUrlActionLoaders({ skipStartupTargets = false } = {}) {
+    let leftActionEntry = false
     const ownsActions = () =>
-      isOnStartupHistoryEntry() && (skipStartupTargets || !leftStartupEntry)
+      !leftActionEntry &&
+      isOnStartupHistoryEntry() &&
+      (skipStartupTargets || !leftStartupEntry)
     if (!ownsActions()) return
-    if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
-    const reloading = !skipStartupTargets && (await runEarlyUrlActionTargets())
-    if (reloading || (await runUrlActionSteps(remainingSteps, ownsActions)))
-      return true
-    if (ownsActions()) schedulePendingCheckoutRecovery(subscriptionDialog)
+    const stopTracking = trackStartupEntry(() => {
+      leftActionEntry = true
+    })
+    try {
+      if (skipStartupTargets) rememberPaymentLinkWorkspace(startupRoute.query)
+      const reloading =
+        !skipStartupTargets && (await runEarlyUrlActionTargets())
+      if (reloading || (await runUrlActionSteps(remainingSteps, ownsActions)))
+        return true
+      if (ownsActions()) schedulePendingCheckoutRecovery(subscriptionDialog)
+    } finally {
+      stopTracking()
+    }
   }
 
   return {

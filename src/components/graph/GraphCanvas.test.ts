@@ -1482,6 +1482,11 @@ describe('deployment model options at startup', () => {
       'hasLinkedTemplateNavigation',
       'get'
     ).mockImplementation(() => entry.hasLinkedTemplateNavigation)
+    vi.spyOn(
+      workspaceRunEntry,
+      'hasTemplateOnlyLaunch',
+      'get'
+    ).mockImplementation(() => entry.hasTemplateOnlyLaunch)
     vi.spyOn(workspaceRunEntry, 'canLoadLinkedTemplate').mockImplementation(
       entry.canLoadLinkedTemplate
     )
@@ -1664,47 +1669,55 @@ describe('deployment model options at startup', () => {
     expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
   })
 
-  it('does not attribute a confirmed template after its graph is replaced during input sync', async () => {
-    const entry = createWorkspaceRunEntry()
-    arrangeDeferredTemplate(entry)
-    vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
-    const store = useDeploymentPickStore()
-    store.bootDeployment = null
-    store.state = fromPartial({
-      phase: 'ready',
-      pickedDeploymentId: null,
-      deployments: [],
-      buildsVisible: true
-    })
-    const replacement = new LGraph()
-    mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
-      async (_defer, options) => {
-        const graph = new LGraph()
-        const template = fromPartial<LoadedComfyWorkflow>({
-          instanceId: 'template',
-          graph
-        })
-        setRootGraph(graph)
-        const workflows = useWorkflowStore()
-        workflows.activeWorkflow = template
-        options?.onActivated?.(template)
-        await Promise.resolve()
-        workflows.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
-          instanceId: template.instanceId,
-          graph: replacement
-        })
-        setRootGraph(replacement)
-        return { id: 'linked', source: 'default' }
-      }
-    )
+  it.for(['deployment=standard&template=linked', 'template=linked'])(
+    'does not attribute a confirmed template after its graph is replaced during input sync (%s)',
+    async (query) => {
+      const entry = createWorkspaceRunEntry()
+      entry.capture(
+        new URL(
+          `https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&${query}`
+        )
+      )
+      arrangeDeferredTemplate(entry)
+      vi.spyOn(workspaceRunEntry, 'bind').mockImplementation(entry.bind)
+      const store = useDeploymentPickStore()
+      store.bootDeployment = null
+      store.state = fromPartial({
+        phase: 'ready',
+        pickedDeploymentId: null,
+        deployments: [],
+        buildsVisible: true
+      })
+      const replacement = new LGraph()
+      mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+        async (_defer, options) => {
+          const graph = new LGraph()
+          const template = fromPartial<LoadedComfyWorkflow>({
+            instanceId: 'template',
+            graph
+          })
+          setRootGraph(graph)
+          const workflows = useWorkflowStore()
+          workflows.activeWorkflow = template
+          options?.onActivated?.(template)
+          await Promise.resolve()
+          workflows.activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+            instanceId: template.instanceId,
+            graph: replacement
+          })
+          setRootGraph(replacement)
+          return { id: 'linked', source: 'default' }
+        }
+      )
 
-    await mountGraphCanvas({}, undefined, {
-      initialPath: '/?deployment=standard&template=linked'
-    })
+      await mountGraphCanvas({}, undefined, {
+        initialPath: `/?${query}`
+      })
 
-    expect(useWorkflowStore().activeWorkflow?.instanceId).toBe('template')
-    expect(entry.forRun('template', replacement)).toBeUndefined()
-  })
+      expect(useWorkflowStore().activeWorkflow?.instanceId).toBe('template')
+      expect(entry.forRun('template', replacement)).toBeUndefined()
+    }
+  )
 
   it('cancels the deferred template after Back even if Forward restores the launch query', async () => {
     arrangeDeferredTemplate()
@@ -1753,6 +1766,40 @@ describe('deployment model options at startup', () => {
     expect(window.history.state).toEqual(
       expect.objectContaining({ workspaceRunEntryConsumed: true })
     )
+  })
+
+  it('cancels a template-only Workspace launch after Back leaves its entry', async () => {
+    const entry = createWorkspaceRunEntry()
+    entry.capture(
+      new URL(
+        'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace&template=linked'
+      )
+    )
+    arrangeDeferredTemplate(entry)
+    useDeploymentPickStore().bootDeployment = null
+    let finishDownload!: () => void
+    const download = new Promise<void>((resolve) => {
+      finishDownload = resolve
+    })
+    const mayActivate = vi.fn()
+    mocks.loadTemplateFromUrlIfPresent.mockImplementationOnce(
+      async (deferCleanup, options) => {
+        await download
+        mayActivate(options?.isReady?.() !== false, deferCleanup)
+        return undefined
+      }
+    )
+    const router = await mountGraphCanvas({}, undefined, {
+      initialPath: '/?template=linked'
+    })
+
+    await router.replace('/?template=other')
+    finishDownload()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mayActivate).toHaveBeenCalledExactlyOnceWith(false, true)
+    expect(mocks.clearTemplateUrlIntent).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.query).toEqual({ template: 'other' })
   })
 
   it('does not reopen an abandoned template after Forward remounts the editor', async () => {

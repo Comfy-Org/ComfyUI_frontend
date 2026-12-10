@@ -315,6 +315,37 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({ settings: 'About' })
   })
 
+  it('keeps a pending invite canceled after Back and Forward', async () => {
+    const previousState: unknown = window.history.state
+    onTestFinished(() => window.history.replaceState(previousState, ''))
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?invite=original')
+    let finishInvite!: () => void
+    const pendingInvite = new Promise<void>((resolve) => {
+      finishInvite = resolve
+    })
+    const mayPresent = vi.fn()
+    mocks.loadInvite.mockImplementationOnce(
+      async (isCurrent?: () => boolean) => {
+        await pendingInvite
+        mayPresent(isCurrent?.() !== false)
+      }
+    )
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+
+    const loading = runUrlActionLoaders()
+    await vi.waitFor(() => expect(mocks.loadInvite).toHaveBeenCalledOnce())
+    window.history.replaceState({ position: 1 }, '')
+    await router.replace('/?invite=restored')
+    window.history.replaceState({ position: 2 }, '')
+    await router.replace('/?invite=original')
+    finishInvite()
+    await loading
+
+    expect(mayPresent).toHaveBeenCalledExactlyOnceWith(false)
+    expect(router.currentRoute.value.query).toEqual({ invite: 'original' })
+  })
+
   it('lets a newer workflow link take priority over deferred target actions', async () => {
     workflowLinkUrlLoader.hasLinkInFlight.mockReturnValue(true)
     const { runEarlyUrlActionTargets } = useUrlActionLoaders()

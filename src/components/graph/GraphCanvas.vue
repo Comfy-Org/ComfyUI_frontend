@@ -616,6 +616,8 @@ const comfyAppReady = ref(false)
 const workflowPersistence = useWorkflowPersistence()
 const startupRoute = useRoute()
 const startupTemplateQuery = startupRoute.query
+const hasTemplateOnlyWorkspaceLaunch =
+  isCloud && workspaceRunEntry.hasTemplateOnlyLaunch
 const {
   runUrlActionLoaders,
   runEarlyUrlActionTargets,
@@ -638,7 +640,8 @@ let deploymentLookupRetry:
 const abandonOriginalTemplateEntry =
   isCloud &&
   !restoringAbandonedTemplate &&
-  workspaceRunEntry.hasLinkedTemplateNavigation
+  (workspaceRunEntry.hasLinkedTemplateNavigation ||
+    hasTemplateOnlyWorkspaceLaunch)
     ? trackWorkspaceTemplateEntry(window.history)
     : undefined
 if (isCloud) {
@@ -869,7 +872,10 @@ function updateStartupTemplateNavigation() {
     return
   }
   if (
-    !workspaceRunEntry.hasLinkedTemplateNavigation ||
+    !(
+      workspaceRunEntry.hasLinkedTemplateNavigation ||
+      hasTemplateOnlyWorkspaceLaunch
+    ) ||
     startupTemplateNavigation === 'settled' ||
     matchesStartupTemplateRoute()
   )
@@ -890,7 +896,7 @@ async function loadStartupTemplate(
   let activatedWorkflow: ReturnType<typeof captureStartupWorkflow> | undefined
   if (startupTemplateNavigation === 'abandoned')
     return { template: undefined, activatedWorkflow }
-  if (!hasLinkedTemplateNavigation) {
+  if (!hasLinkedTemplateNavigation && !hasTemplateOnlyWorkspaceLaunch) {
     const template = await workflowPersistence.loadTemplateFromUrlIfPresent(
       false,
       activation
@@ -900,9 +906,11 @@ async function loadStartupTemplate(
 
   const canActivate = () =>
     isStartupTemplateRouteCurrent() &&
-    isBootCatalogConfirmed() &&
-    matchesLinkedTemplateDestination(readBootDeploymentId())
-  if (!deploymentConfirmed || !canActivate())
+    (hasTemplateOnlyWorkspaceLaunch
+      ? workspaceRunEntry.hasTemplateOnlyLaunch
+      : isBootCatalogConfirmed() &&
+        matchesLinkedTemplateDestination(readBootDeploymentId()))
+  if ((hasLinkedTemplateNavigation && !deploymentConfirmed) || !canActivate())
     return { template: undefined, activatedWorkflow }
 
   const template = await workflowPersistence.loadTemplateFromUrlIfPresent(
@@ -1024,6 +1032,7 @@ async function loadStartupLinks(
 
     const canRetry =
       deferTemplateCleanup &&
+      !hasTemplateOnlyWorkspaceLaunch &&
       (reloading ||
         retryOnReload ||
         hasRetryableDeploymentLink() ||
@@ -1115,7 +1124,7 @@ async function completeStartupLinks(
     startupWorkflow,
     deploymentConfirmed,
     urlTemplate?.id,
-    hasLinkedTemplateNavigation,
+    hasLinkedTemplateNavigation || hasTemplateOnlyWorkspaceLaunch,
     retryOnReload
   )
 
