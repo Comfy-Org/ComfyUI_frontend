@@ -3973,7 +3973,15 @@ describe('ComfyApp', () => {
 
       it.for([
         { kind: 'an object without a prototype', thrown: Object.create(null) },
-        { kind: 'a plain object', thrown: { code: 'E_PRESET' } }
+        { kind: 'a plain object', thrown: { code: 'E_PRESET' } },
+        {
+          kind: 'an object whose message getter throws',
+          thrown: {
+            get message(): string {
+              throw new Error('message unavailable')
+            }
+          }
+        }
       ])(
         'rejects with $kind thrown by a pack and marks the node without a message',
         async ({ thrown }) => {
