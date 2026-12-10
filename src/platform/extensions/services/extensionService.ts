@@ -326,6 +326,44 @@ export const useExtensionService = () => {
     return results
   }
 
+  const runSetupHook = async (ext: ComfyExtension, call: () => unknown) => {
+    legacyMenuCompat.setCurrentExtension(ext.name)
+    try {
+      return await sidebarTabStore.attributeRegistrationsTo(ext.name, () =>
+        captureLegacyGraphPatches(useApp(), ext, 'setup', call)
+      )
+    } finally {
+      legacyMenuCompat.setCurrentExtension(null)
+    }
+  }
+
+  const callHooks = <T extends KnownExtensionMethods>(
+    method: T,
+    args: Parameters<ComfyExtensionParamsWithoutApp<T>>,
+    app: ComfyApp,
+    onResult: (ext: ComfyExtension, result: unknown) => void
+  ) => {
+    const host = useApp()
+    const hookArgs = argsWithApp(method, args, app)
+    for (const ext of extensionStore.enabledExtensions) {
+      try {
+        const fn = ext[method]
+        if (typeof fn !== 'function') continue
+        const result: unknown =
+          method === 'setup'
+            ? runSetupHook(ext, () =>
+                fn.call(ext, ...args, createSetupHookApp(app, ext.name))
+              )
+            : captureLegacyGraphPatches(host, ext, method, () =>
+                fn.call(ext, ...hookArgs)
+              )
+        onResult(ext, result)
+      } catch (error) {
+        logHookError(ext, method, args, error)
+      }
+    }
+  }
+
   const invokeExtensionsAsync = async <T extends KnownExtensionMethods>(
     method: T,
     ...args: Parameters<ComfyExtensionParamsWithoutApp<T>>
@@ -333,66 +371,24 @@ export const useExtensionService = () => {
     const graphLoadDispatch = graphLoadLifecycleHooks.has(method)
       ? createGraphLoadHookDispatch(useApp())
       : undefined
-    const app = graphLoadDispatch?.hookApp ?? useApp()
-    const logError = (ext: ComfyExtension, error: unknown) =>
-      logHookError(ext, method, args, error)
-
-    const calls: { ext: ComfyExtension; result: unknown }[] = []
-    for (const ext of extensionStore.enabledExtensions) {
-      try {
-        const fn = ext[method]
-        if (typeof fn !== 'function') continue
-
-        const result: unknown =
-          method === 'setup'
-            ? (async () => {
-                legacyMenuCompat.setCurrentExtension(ext.name)
-                try {
-                  return await sidebarTabStore.attributeRegistrationsTo(
-                    ext.name,
-                    () =>
-                      captureLegacyGraphPatches(useApp(), ext, method, () =>
-                        fn.call(ext, ...args, createSetupHookApp(app, ext.name))
-                      )
-                  )
-                } finally {
-                  legacyMenuCompat.setCurrentExtension(null)
-                }
-              })()
-            : captureLegacyGraphPatches(useApp(), ext, method, () =>
-                fn.call(ext, ...argsWithApp(method, args, app))
-              )
-        calls.push({ ext, result })
-      } catch (error) {
-        logError(ext, error)
-      }
-    }
     try {
-      const awaited = calls.filter(({ result }) => result !== undefined)
-      const settling = awaited.map(({ result }) => Promise.resolve(result))
-      const values = await Promise.all(settling).catch(() =>
-        Promise.all(
-          settling.map((result, position) =>
-            result.catch((error) => logError(awaited[position].ext, error))
-          )
-        )
+      const calls: HookCall[] = []
+      callHooks(
+        method,
+        args,
+        graphLoadDispatch?.hookApp ?? useApp(),
+        (ext, result) => calls.push({ ext, result })
       )
-      awaited.forEach((call, position) => {
-        call.result = values[position]
-      })
-      return calls.map(({ result }) => result)
+      return await settleHookCalls(calls, (ext, error) =>
+        logHookError(ext, method, args, error)
+      )
     } finally {
       graphLoadDispatch?.endDispatch()
     }
   }
 
-  /** Runs every `nodeCreated` hook for a node now, deferring rejection handling inside `withDeferredNodeCreatedSettlement`. */
+  /** Runs every `nodeCreated` hook for a node now; rejection handlers attach in one batch once the current synchronous work returns. */
   const invokeNodeCreated = (node: LGraphNode) => {
-    const pending = deferredNodeCreatedResults
-    if (!pending) {
-      void invokeExtensionsAsync('nodeCreated', node)
-      return
-    }
     const app = useApp()
     for (const ext of extensionStore.enabledExtensions) {
       const fn = ext.nodeCreated
@@ -404,7 +400,7 @@ export const useExtensionService = () => {
           'nodeCreated',
           () => fn.call(ext, node, app)
         )
-        if (result !== undefined) pending.push({ ext, node, result })
+        if (result !== undefined) queueNodeCreatedResult({ ext, node, result })
       } catch (error) {
         logHookError(ext, 'nodeCreated', [node], error)
       }
@@ -454,8 +450,7 @@ export const useExtensionService = () => {
     invokeExtensions,
     invokeExtensionsAsync,
     invokeStartupHook,
-    invokeNodeCreated,
-    withDeferredNodeCreatedSettlement
+    invokeNodeCreated
   }
 }
 
@@ -473,29 +468,47 @@ function logHookError(
   )
 }
 
-interface PendingNodeCreated {
+interface HookCall {
   ext: ComfyExtension
-  node: LGraphNode
   result: unknown
+}
+
+async function settleHookCalls(
+  calls: HookCall[],
+  logError: (ext: ComfyExtension, error: unknown) => void
+): Promise<unknown[]> {
+  const awaited = calls.filter(({ result }) => result !== undefined)
+  const settling = awaited.map(({ result }) => Promise.resolve(result))
+  const values = await Promise.all(settling).catch(() =>
+    Promise.all(
+      settling.map((result, position) =>
+        result.catch((error) => logError(awaited[position].ext, error))
+      )
+    )
+  )
+  awaited.forEach((call, position) => {
+    call.result = values[position]
+  })
+  return calls.map(({ result }) => result)
+}
+
+interface PendingNodeCreated extends HookCall {
+  node: LGraphNode
 }
 
 const NODE_CREATED_SETTLE_CHUNK = 20_000
 
-let deferredNodeCreatedResults: PendingNodeCreated[] | undefined
+let pendingNodeCreated: PendingNodeCreated[] = []
 
-function withDeferredNodeCreatedSettlement<T>(configure: () => T): T {
-  if (deferredNodeCreatedResults) return configure()
-  const pending: PendingNodeCreated[] = []
-  deferredNodeCreatedResults = pending
-  try {
-    return configure()
-  } finally {
-    deferredNodeCreatedResults = undefined
-    void handleNodeCreatedRejections(pending)
-  }
+function queueNodeCreatedResult(entry: PendingNodeCreated) {
+  if (pendingNodeCreated.length === 0)
+    queueMicrotask(() => void handleNodeCreatedRejections())
+  pendingNodeCreated.push(entry)
 }
 
-async function handleNodeCreatedRejections(pending: PendingNodeCreated[]) {
+async function handleNodeCreatedRejections() {
+  const pending = pendingNodeCreated
+  pendingNodeCreated = []
   for (
     let start = 0;
     start < pending.length;

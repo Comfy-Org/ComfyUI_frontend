@@ -478,6 +478,7 @@ export interface ComfyApiPorts {
   readonly projectScope?: () =>
     | { readonly projectId: string; readonly signal: AbortSignal }
     | undefined
+  readonly onProjectNotFound?: (projectId: string) => void
 }
 
 function readLaunchContext(isCloud: boolean): LaunchContext {
@@ -882,10 +883,17 @@ export class ComfyApi extends EventTarget {
           retrySignalLifecycle,
           retryPolicy
         )
-    return response.finally(() => {
-      if (timeoutId !== undefined) clearTimeout(timeoutId)
-      if (retryTimeoutId !== undefined) clearTimeout(retryTimeoutId)
-    })
+    return response
+      .then((res) => {
+        if (project && res.status === 404) {
+          this.ports.onProjectNotFound?.(project.projectId)
+        }
+        return res
+      })
+      .finally(() => {
+        if (timeoutId !== undefined) clearTimeout(timeoutId)
+        if (retryTimeoutId !== undefined) clearTimeout(retryTimeoutId)
+      })
   }
 
   /**
@@ -1110,6 +1118,11 @@ export class ComfyApi extends EventTarget {
       return
     }
     if (!authenticated) return
+
+    const project = this.ports.isCloud ? this.ports.projectScope?.() : undefined
+    if (project) {
+      params.set('project_id', project.projectId)
+    }
 
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
     const baseUrl = `${protocol}://${this.api_host}${this.api_base}/ws`

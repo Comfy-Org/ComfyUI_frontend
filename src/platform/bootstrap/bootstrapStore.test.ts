@@ -1,13 +1,17 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import {
+  captureSignInHandoff,
+  resolveWorkspaceAccountChoice
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import { AxiosError } from 'axios'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mergeCustomNodesI18n } from '@/i18n'
 import * as i18nModule from '@/i18n'
@@ -134,6 +138,31 @@ describe('bootstrapStore', () => {
     beforeEach(() => {
       mockDistributionTypes.isCloud = true
       mockReportError.mockReset()
+    })
+
+    afterEach(resolveWorkspaceAccountChoice)
+
+    it('loads account data only after the Workspace account choice resolves', async () => {
+      useAuthStore().isInitialized = true
+      useAuthStore().currentUser = fromPartial({ uid: 'remembered-user' })
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+      const loadSettings = vi.mocked(useSettingStore().load)
+      const loadWorkflows = vi.mocked(useWorkflowStore().loadWorkflows)
+      const bootstrap = useBootstrapStore().startStoreBootstrap()
+
+      await vi.waitFor(() => expect(bootCloudIdentity).toHaveBeenCalledOnce())
+      expect(useUserStore().initialize).not.toHaveBeenCalled()
+      expect(loadSettings).not.toHaveBeenCalled()
+      expect(loadWorkflows).not.toHaveBeenCalled()
+
+      useAuthStore().currentUser = fromPartial({ uid: 'confirmed-user' })
+      resolveWorkspaceAccountChoice()
+      await bootstrap
+
+      expect(useUserStore().initialize).toHaveBeenCalledOnce()
+      expect(loadSettings).toHaveBeenCalledOnce()
+      expect(loadWorkflows).toHaveBeenCalledOnce()
     })
 
     it('waits for Firebase init before loading stores, then resumes after sign-in', async () => {

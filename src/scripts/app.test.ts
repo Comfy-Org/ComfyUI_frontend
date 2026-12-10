@@ -3,8 +3,8 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
-import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
-import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
+import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
@@ -147,7 +147,6 @@ import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
-import { yieldToBrowser } from '@/platform/bootstrap/yieldToBrowser'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
@@ -165,10 +164,7 @@ const {
   mockExtensionService: {
     invokeExtensions: vi.fn(),
     invokeExtensionsAsync: vi.fn(),
-    invokeNodeCreated: vi.fn(),
-    withDeferredNodeCreatedSettlement: vi.fn(<T>(configure: () => T) =>
-      configure()
-    )
+    invokeNodeCreated: vi.fn()
   },
   mockRefreshMissingModelPipeline: vi.fn(),
   mockImportA1111: vi.fn<typeof importA1111>(),
@@ -851,7 +847,9 @@ describe('ComfyApp', () => {
           missing_node_packs: [],
           open_source: 'file_drop',
           file_kind: 'video',
-          alt_held: false
+          alt_held: false,
+          frontend_version: __COMFYUI_FRONTEND_VERSION__,
+          frontend_commit: __COMFYUI_FRONTEND_COMMIT__
         }
       )
     })
@@ -7834,31 +7832,20 @@ describe('ComfyApp', () => {
       expect(registered.at(-1)).toBe('Node0')
     })
 
-    it('waits for an in-flight registration before a reload registers the same node', async () => {
-      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
-      const startupDefs = nodeDefs(1)
-      const reloadDefs = nodeDefs(1)
-      let releaseStartup = () => {}
-      const startupHeld = new Promise<void>((resolve) => {
-        releaseStartup = resolve
-      })
-      const registered: string[] = []
-      vi.spyOn(app, 'registerNodeDef').mockImplementation(
-        async (_nodeId, def) => {
-          if (def === startupDefs.Node0) {
-            await startupHeld
-            registered.push('startup')
-          } else registered.push('reload')
+    it('finishes a registration started from inside addCustomNodeDefs', async () => {
+      mockExtensionService.invokeExtensionsAsync.mockImplementationOnce(
+        async () => {
+          await app.registerNodesFromDefs({ Nested: nodeDefs(1).Node0 })
         }
       )
+      const registered: string[] = []
+      vi.spyOn(app, 'registerNodeDef').mockImplementation(async (nodeId) => {
+        registered.push(nodeId)
+      })
 
-      const startup = app.registerNodesFromDefs(startupDefs)
-      const reload = app.reloadNodeDefs(reloadDefs)
-      await yieldToBrowser()
-      releaseStartup()
-      await Promise.all([startup, reload])
+      await app.registerNodesFromDefs(nodeDefs(1))
 
-      expect(registered).toEqual(['startup', 'reload'])
+      expect(registered).toEqual(['Nested', 'Node0'])
     })
   })
 

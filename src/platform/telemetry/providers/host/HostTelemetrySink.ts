@@ -23,6 +23,7 @@ import type {
   AgentGraphProjectionMetadata,
   AgentMessageFeedbackMetadata,
   AgentMessageSentMetadata,
+  ProactiveGreetingEnrolledMetadata,
   AgentNodeTaggedMetadata,
   AgentOnboardingNotShownMetadata,
   AgentSendGatedMetadata,
@@ -101,6 +102,11 @@ import {
   CANCELLATION_STAGE_EVENTS,
   TelemetryEvents
 } from '@comfyorg/telemetry/types'
+import {
+  getHostProactiveGreetingBridge,
+  hostProactiveGreetingProperties,
+  reportHostProactiveGreetingFailure
+} from '@/platform/telemetry/hostProactiveGreeting'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -120,11 +126,9 @@ function isHostTelemetryPrimitive(
 
 function toHostTelemetryProperties(
   properties?: object
-): HostTelemetryProperties {
-  if (!properties) return undefined
-
+): NonNullable<HostTelemetryProperties> {
   const out: NonNullable<HostTelemetryProperties> = {}
-  for (const [key, value] of Object.entries(properties)) {
+  for (const [key, value] of Object.entries(properties ?? {})) {
     if (isHostTelemetryPrimitive(value)) {
       out[key] = value
     } else if (Array.isArray(value) && value.every(isHostTelemetryPrimitive)) {
@@ -132,7 +136,51 @@ function toHostTelemetryProperties(
     }
   }
 
+  out.frontend_version = __COMFYUI_FRONTEND_VERSION__
+  out.frontend_commit = __COMFYUI_FRONTEND_COMMIT__
   return out
+}
+
+export async function enrollHostProactiveGreeting(
+  metadata: ProactiveGreetingEnrolledMetadata,
+  signal?: AbortSignal
+): Promise<boolean> {
+  const telemetry = getHostProactiveGreetingBridge()
+  if (!telemetry) return false
+  const { canvas_state, copy_locale } = metadata
+  try {
+    const admitted: unknown = await telemetry.enrollProactiveGreeting({
+      ...hostProactiveGreetingProperties(metadata),
+      canvas_state,
+      ...(copy_locale && { copy_locale })
+    })
+    return admitted === true
+  } catch {
+    if (!signal?.aborted) reportHostProactiveGreetingFailure('enroll')
+    return false
+  }
+}
+
+/** Returns true when the host owns this event's delivery. */
+export function trackHostProactiveGreetingMessage(
+  metadata: AgentMessageSentMetadata
+): boolean {
+  const { proactive_greeting: context, ...properties } = metadata
+  if (!context) return false
+  const telemetry = getHostProactiveGreetingBridge()
+  if (!telemetry) return false
+  try {
+    telemetry.capture(
+      TelemetryEvents.AGENT_MESSAGE_SENT,
+      toHostTelemetryProperties({
+        ...properties,
+        ...hostProactiveGreetingProperties(context)
+      })
+    )
+  } catch {
+    reportHostProactiveGreetingFailure('capture')
+  }
+  return true
 }
 
 export class HostTelemetrySink implements TelemetryProvider {
@@ -422,7 +470,15 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackAgentMessageSent(metadata: AgentMessageSentMetadata): void {
-    this.capture(TelemetryEvents.AGENT_MESSAGE_SENT, metadata)
+    if (trackHostProactiveGreetingMessage(metadata)) return
+    const { proactive_greeting: _, ...properties } = metadata
+    this.capture(TelemetryEvents.AGENT_MESSAGE_SENT, properties)
+  }
+
+  trackProactiveGreetingEnrolled(
+    metadata: ProactiveGreetingEnrolledMetadata
+  ): Promise<boolean> {
+    return enrollHostProactiveGreeting(metadata)
   }
 
   trackAgentStarterPromptClicked(

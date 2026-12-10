@@ -3,6 +3,7 @@ import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
+import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
 import { isCloud } from '@/platform/distribution/types'
 import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -118,7 +119,9 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
       const apiKeyAuthStore = useApiKeyAuthStore()
       await bootstrapTracer.settle('auth-gate/sign-in', () =>
         until(
-          () => authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated
+          () =>
+            !needsWorkspaceAccountChoice() &&
+            (authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated)
         ).toBe(true)
       )
     }

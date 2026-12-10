@@ -139,11 +139,6 @@
       "count": 1
     }
   },
-  "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 2
-    }
-  },
   "src/components/sidebar/tabs/ModelLibrarySidebarTab.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 3
