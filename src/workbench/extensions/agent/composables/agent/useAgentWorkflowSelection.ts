@@ -4,7 +4,11 @@ import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import {
+  validateComfyWorkflow,
+  zLegacyLoadableWorkflow
+} from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentTargetUnavailableCause,
@@ -495,16 +499,7 @@ export function useAgentWorkflowSelection({
     const graph =
       server.outcome === 'none'
         ? null
-        : await validateComfyWorkflow(server.content, (validationError) => {
-            reportError(
-              new Error('The server copy of the chat workflow is invalid'),
-              {
-                surface: 'agent',
-                errorType: 'agent_workflow_rebuild_invalid',
-                context: { workflowId: row.id, validationError }
-              }
-            )
-          })
+        : await loadableServerWorkflow(server.content, row.id)
     if (!isCurrent()) return RESTORE_ABANDONED
     if (graph === null) {
       panelStore.markWorkflowTargetUnavailable({
@@ -528,6 +523,39 @@ export function useAgentWorkflowSelection({
     if (restoration.committedWorkflowId === null && !known.has(draft))
       await workflowStore.closeWorkflow(draft)
     return restoration
+  }
+
+  /**
+   * The Agent draft is a projection of the shared document, which emits only
+   * the node keys an op stored. A node the Agent added carries no `flags`,
+   * `order`, `mode` or `properties`, so the strict schema refuses a graph the
+   * canvas loads without complaint. Accept what `LGraph.configure` can load,
+   * as template loading does, and report only a graph it cannot.
+   */
+  async function loadableServerWorkflow(
+    content: Record<string, unknown>,
+    workflowId: string
+  ): Promise<ComfyWorkflowJSON | null> {
+    let schemaMismatch = ''
+    const strict = await validateComfyWorkflow(content, (detail) => {
+      schemaMismatch = detail
+    })
+    if (strict) return strict
+    if (zLegacyLoadableWorkflow.safeParse(content).success) {
+      reportError(new Error('The server copy of the chat workflow is sparse'), {
+        surface: 'agent',
+        errorType: 'agent_workflow_rebuild_sparse',
+        level: 'warning',
+        context: { workflowId, validationError: schemaMismatch }
+      })
+      return content as ComfyWorkflowJSON
+    }
+    reportError(new Error('The server copy of the chat workflow is invalid'), {
+      surface: 'agent',
+      errorType: 'agent_workflow_rebuild_invalid',
+      context: { workflowId, validationError: schemaMismatch }
+    })
+    return null
   }
 
   function failRestore(

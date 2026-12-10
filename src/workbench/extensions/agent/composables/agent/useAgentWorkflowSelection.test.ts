@@ -1357,6 +1357,37 @@ describe('historical workflow restoration', () => {
       )
     })
 
+    // CLOUD-FRONTEND-PROD-3RR: the draft is a shared-document projection, so a
+    // node the Agent added has no flags, order, mode or properties.
+    it('rebuilds from a sparse agent projection the canvas can load', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 0.4,
+        nodes: [{ id: 1, type: 'KSampler', pos: [0, 0], size: [200, 100] }],
+        links: []
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft'
+      })
+
+      expect(panel.selectedWorkflow?.isTemporary).toBe(true)
+      expect(panel.targetUnavailable).toBe(false)
+      expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ errorType: 'agent_workflow_rebuild_invalid' })
+      )
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_sparse',
+          level: 'warning'
+        })
+      )
+    })
+
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {
       const {
         selection,
