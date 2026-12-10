@@ -47,17 +47,12 @@ test.describe(
           ])
         }))
         expect(loadedState.types).toEqual([
-          'SaveVideo',
+          'MarkdownNote',
           'LoadImage',
-          'ResolutionSelector',
-          '4c314f31-ecda-4b08-ae98-faaba1bf613f',
-          'MarkdownNote',
-          'MarkdownNote',
-          'MarkdownNote',
-          'ImageScaleToTotalPixels',
-          'GetImageSize'
+          'SaveVideo',
+          '2454ad83-157c-40dd-9f19-5daaf4041ce0'
         ])
-        expect(loadedState.links).toHaveLength(5)
+        expect(loadedState.links).toHaveLength(2)
         expect(loadedState.ids.some((id) => priorIds.includes(id))).toBe(false)
 
         await comfyPage.command.executeCommand('Comfy.Undo')
