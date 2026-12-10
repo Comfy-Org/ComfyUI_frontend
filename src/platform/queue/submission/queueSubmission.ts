@@ -97,7 +97,6 @@ interface PromptBuild {
   startTime: number
   intent: WorkflowExecutionIntent
   failedVirtualNode?: FailedVirtualNode
-  shownInOverlay: boolean
 }
 
 function queueHookFailure(
@@ -125,13 +124,13 @@ function recordPromptBuildFailure(
     failureReason: 'prompt_build_failed',
     ...build.intent
   })
-  build.shownInOverlay =
+  return (
     !!build.failedVirtualNode &&
     useExecutionErrorStore().surfaceNodeErrors(
       queueHookFailure(build.failedVirtualNode, error),
       build.runErrorKey
     )
-  return build.shownInOverlay
+  )
 }
 
 function ordinaryRunWithoutChat(
@@ -550,9 +549,9 @@ export class QueueSubmission {
           const promptBuild: PromptBuild = {
             runErrorKey: queuedRunErrorKey,
             startTime,
-            intent: workflowExecutionIntent,
-            shownInOverlay: false
+            intent: workflowExecutionIntent
           }
+          let rejectionShownInOverlay: boolean | undefined
           const p = await this.app
             .graphToPrompt(queueingGraph, {
               onVirtualNodeFailure(node) {
@@ -560,7 +559,7 @@ export class QueueSubmission {
               }
             })
             .catch((error: unknown) => {
-              const shownInOverlay = recordPromptBuildFailure(
+              rejectionShownInOverlay = recordPromptBuildFailure(
                 promptBuild,
                 error
               )
@@ -570,7 +569,7 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false
               })
-              if (shownInOverlay) return undefined
+              if (rejectionShownInOverlay) return undefined
               throw error
             })
           if (
@@ -584,8 +583,7 @@ export class QueueSubmission {
           }
           if (!p) {
             const shownInOverlay =
-              promptBuild.shownInOverlay ||
-              recordPromptBuildFailure(promptBuild)
+              rejectionShownInOverlay ?? recordPromptBuildFailure(promptBuild)
             if (!shownInOverlay)
               useToast().error(t('toastMessages.failedToQueue'))
             queueResultOverride = false
