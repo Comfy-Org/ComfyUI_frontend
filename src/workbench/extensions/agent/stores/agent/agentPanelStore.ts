@@ -97,7 +97,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   /** The server's `agent` feature; undefined unless its state is known. */
   const comfyAgent = computed(readComfyAgentFeature)
   const deploymentPick = isCloud ? useDeploymentPickStore() : null
-  /** True once the editor is known to run on a workspace's custom deployment, where the Agent is not offered. */
   const onCustomDeployment = computed(() => !!deploymentPick?.bootDeployment)
   const maximized = ref(false)
   const draggedWidth = ref(PANEL_MIN_WIDTH)

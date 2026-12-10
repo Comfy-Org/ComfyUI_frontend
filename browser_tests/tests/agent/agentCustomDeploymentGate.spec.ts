@@ -32,6 +32,13 @@ test.describe(
   'Agent entry point on custom deployments',
   { tag: ['@cloud', '@ui'] },
   () => {
+    test.beforeEach(async ({ page }) => {
+      const offer = page.getByRole('dialog', { name: /Custom Build/ })
+      await page.addLocatorHandler(offer, async () => {
+        await offer.getByRole('button', { name: 'Close', exact: true }).click()
+      })
+    })
+
     test('is shown on Comfy Cloud', async ({ page }) => {
       test.slow()
       await bootCloudWithBuilds(page, NO_BUILDS, COMPATIBLE, {
