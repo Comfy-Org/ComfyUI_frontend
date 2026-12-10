@@ -11,6 +11,7 @@ import { z } from 'zod'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { decodePngBuffer } from '@e2e/fixtures/helpers/decodedImage'
 import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
+import { probeEachTarget, timed } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import type {
   ClientBox,
   ElapsedMs,
@@ -186,19 +187,6 @@ function trackRequests(page: Page): () => Promise<string[]> {
 interface PlacementNotes {
   onSettleCapped?: (urls: string[]) => void
   elapsedMs?: ElapsedMs
-}
-
-async function timed<T>(
-  elapsedMs: ElapsedMs | undefined,
-  phase: keyof ElapsedMs,
-  run: () => Promise<T>
-): Promise<T> {
-  const started = performance.now()
-  try {
-    return await run()
-  } finally {
-    if (elapsedMs) elapsedMs[phase] += performance.now() - started
-  }
 }
 
 async function clearBeforePlacement(comfyPage: ComfyPage) {
@@ -980,40 +968,27 @@ export async function probeNode(
   }
 }
 
-async function probeEachTarget(
-  comfyPage: ComfyPage,
-  type: string,
-  targets: ProbeTarget[],
-  imagePath: string,
-  notes: PlacementNotes,
-  errors: string[]
-) {
-  const probes: ProbeOutcome[] = []
-  for (const [index, target] of targets.entries()) {
-    try {
-      probes.push(
-        await probeNode(
-          comfyPage,
-          type,
-          target,
-          imagePath.replace(/\.png$/, `.probe${index}.popup.png`),
-          notes
-        )
-      )
-    } catch (error) {
-      const reason = String(error)
-      errors.push(reason)
-      probes.push({
-        ...target,
-        changed: [],
-        popup: false,
-        pixels: 0,
-        unavailable: reason
-      })
+function collectPageErrors(page: Page, errors: string[]) {
+  const collect = (error: Error) =>
+    errors.push(error.message.split('\n')[0].slice(0, 200))
+  page.on('pageerror', collect)
+  return () => page.off('pageerror', collect)
+}
+
+function recordingNotes() {
+  const settleCapped = new Set<string>()
+  const elapsedMs: ElapsedMs = { create: 0, settle: 0, measure: 0, probes: 0 }
+  return {
+    settleCapped,
+    elapsedMs,
+    onSettleCapped(urls: string[]) {
+      for (const url of urls) settleCapped.add(url)
     }
   }
-  return probes
 }
+
+const probeImagePath = (imagePath: string, index: number) =>
+  imagePath.replace(/\.png$/, `.probe${index}.popup.png`)
 
 async function collectSurveyType(
   comfyPage: ComfyPage,
@@ -1023,17 +998,9 @@ async function collectSurveyType(
   classic?: NodeMeasure
 ) {
   const errors: string[] = []
-  const collect = (error: Error) =>
-    errors.push(error.message.split('\n')[0].slice(0, 200))
-  comfyPage.page.on('pageerror', collect)
-  const settleCapped = new Set<string>()
-  const elapsedMs: ElapsedMs = { create: 0, settle: 0, measure: 0, probes: 0 }
-  const notes: PlacementNotes = {
-    onSettleCapped(urls) {
-      for (const url of urls) settleCapped.add(url)
-    },
-    elapsedMs
-  }
+  const stopCollecting = collectPageErrors(comfyPage.page, errors)
+  const notes = recordingNotes()
+  const { elapsedMs, settleCapped } = notes
   let measure: NodeMeasure = { ...NOT_RENDERED }
   let probes: ProbeOutcome[] = []
   try {
@@ -1043,19 +1010,20 @@ async function collectSurveyType(
         measureSurveyNode(comfyPage, id, imagePath, [], classic)
       )
     probes = await timed(elapsedMs, 'probes', () =>
-      probeEachTarget(
-        comfyPage,
-        type,
-        targetsFor(measure),
-        imagePath,
-        notes,
-        errors
+      probeEachTarget(targetsFor(measure), errors, (target, index) =>
+        probeNode(
+          comfyPage,
+          type,
+          target,
+          probeImagePath(imagePath, index),
+          notes
+        )
       )
     )
   } catch (error) {
     errors.push(String(error))
   } finally {
-    comfyPage.page.off('pageerror', collect)
+    stopCollecting()
   }
   return {
     measure: {
