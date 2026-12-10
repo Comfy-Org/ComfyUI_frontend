@@ -23,7 +23,12 @@ import {
   tourDefinition,
   tourHolds
 } from './onboardingTours'
-import type { CoachStep, EntryPath, TourDefinition } from './onboardingTours'
+import type {
+  CoachId,
+  CoachStep,
+  EntryPath,
+  TourDefinition
+} from './onboardingTours'
 import { IDLE, isRunning, reduceTour, shownIdx } from './tourState'
 import type { RunId, TourEvent, TourState } from './tourState'
 import { useTourTriggers } from './useTourTriggers'
@@ -73,7 +78,16 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const state = shallowRef<TourState>(IDLE)
   const lastEnding = shallowRef<TourEnding | null>(null)
   let stepController: AbortController | null = null
+  let pendingWait: {
+    idx: number
+    step: CoachStep
+    direction: 1 | -1
+  } | null = null
   let lastRun = 0
+
+  function clearPendingWait(awaitedStep: CoachStep) {
+    if (pendingWait?.step === awaitedStep) pendingWait = null
+  }
 
   function nextRun(): RunId {
     return ++lastRun as RunId
@@ -177,16 +191,58 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
 
   const backLabel = computed(() => t('onboardingCoachmarks.back'))
 
-  async function showStep(idx: number) {
+  function advanceInDirection(
+    stepsList: CoachStep[],
+    idx: number,
+    direction: 1 | -1
+  ) {
+    if (direction === -1) {
+      if (idx > 0) void showStep(idx - 1, -1)
+      return
+    }
+    if (idx < stepsList.length - 1) {
+      void showStep(idx + 1, 1)
+    } else {
+      finish('completed')
+    }
+  }
+
+  function needsDeferredTarget(candidate: CoachStep): candidate is CoachStep & {
+    kind: 'spotlight'
+    coachId: CoachId
+  } {
+    return (
+      candidate.kind === 'spotlight' &&
+      Boolean(candidate.deferTarget) &&
+      candidate.coachId !== undefined &&
+      !targetMounted(candidate.coachId)
+    )
+  }
+
+  function handleDeferredOutcome(
+    found: boolean,
+    stepsList: CoachStep[],
+    idx: number,
+    nextStep: CoachStep,
+    direction: 1 | -1
+  ): boolean {
+    if (!isStepApplicable(nextStep)) {
+      advanceInDirection(stepsList, idx, direction)
+      return false
+    }
+    if (!found) {
+      abandonStep(nextStep)
+      return false
+    }
+    return true
+  }
+
+  async function showStep(idx: number, direction: 1 | -1 = 1) {
     const current = state.value
     if (!isRunning(current)) return
     const nextStep = current.steps[idx]
     if (!isStepApplicable(nextStep)) {
-      if (idx < current.steps.length - 1) {
-        void showStep(idx + 1)
-      } else {
-        finish('completed')
-      }
+      advanceInDirection(current.steps, idx, direction)
       return
     }
 
@@ -202,24 +258,20 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     if (nextStep.kind === 'spotlight' && nextStep.openSidebarTab)
       openSidebarTab(nextStep.openSidebarTab)
 
-    if (
-      nextStep.kind === 'spotlight' &&
-      nextStep.deferTarget &&
-      nextStep.coachId &&
-      !targetMounted(nextStep.coachId)
-    ) {
+    if (needsDeferredTarget(nextStep)) {
       if (!dispatch({ type: 'targetAwaited', run, fromIdx })) return
+      pendingWait = { idx, step: nextStep, direction }
       const found = await waitForTarget(
         nextStep.coachId,
         signal,
         DEFER_TIMEOUT_MS
       )
-      // The step moved on without us; only a timeout ends it here.
+      clearPendingWait(nextStep)
       if (superseded()) return
-      if (!found) {
-        abandonStep(nextStep)
+      if (
+        !handleDeferredOutcome(found, current.steps, idx, nextStep, direction)
+      )
         return
-      }
     }
 
     if (!dispatch({ type: 'stepEntering', run, toIdx: idx })) return
@@ -259,6 +311,73 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     return shown.coachId && !targetMounted(shown.coachId) ? shown : null
   })
 
+  function countApplicableBefore(stepsList: CoachStep[], idx: number): number {
+    return stepsList.slice(0, idx).filter(isStepApplicable).length
+  }
+
+  function stepIntoPrunedList(
+    filtered: CoachStep[],
+    beforeCount: number,
+    direction: 1 | -1
+  ) {
+    if (direction === -1) {
+      if (beforeCount > 0) void showStep(beforeCount - 1, -1)
+      return
+    }
+    if (beforeCount < filtered.length) {
+      void showStep(beforeCount, 1)
+    } else {
+      finish('completed')
+    }
+  }
+
+  function pruneInapplicableSteps() {
+    const current = state.value
+    if (!isRunning(current)) return
+    const filtered = current.steps.filter(isStepApplicable)
+    if (filtered.length === current.steps.length) return
+    if (current.tour === 'firstRun') {
+      postpone()
+      return
+    }
+    if (!filtered.length) {
+      finish('completed')
+      return
+    }
+    if (current.phase === 'waiting') {
+      const awaited = pendingWait
+      dispatch({ type: 'stepsUpdated', run: current.run, steps: filtered })
+      if (awaited && !isStepApplicable(awaited.step)) {
+        pendingWait = null
+        stepIntoPrunedList(
+          filtered,
+          countApplicableBefore(current.steps, awaited.idx),
+          awaited.direction
+        )
+      }
+      return
+    }
+    const activeIdx = current.phase === 'showing' ? current.idx : current.toIdx
+    const beforeCount = countApplicableBefore(current.steps, activeIdx)
+    const activeApplicable = isStepApplicable(current.steps[activeIdx])
+    dispatch({
+      type: 'stepsUpdated',
+      run: current.run,
+      steps: filtered,
+      idx: activeApplicable
+        ? beforeCount
+        : Math.min(beforeCount, filtered.length - 1)
+    })
+    if (!activeApplicable) stepIntoPrunedList(filtered, beforeCount, 1)
+  }
+
+  watch(
+    () => can('project.queue', 'write_own'),
+    (allowed) => {
+      if (!allowed) pruneInapplicableSteps()
+    }
+  )
+
   watch(lostTarget, (lost) => {
     if (!lost) return
     if (!isStepApplicable(lost)) {
@@ -279,12 +398,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       finish('completed')
       return
     }
-    if (stepIdx.value !== null) void showStep(stepIdx.value + 1)
+    if (stepIdx.value !== null) void showStep(stepIdx.value + 1, 1)
   }
 
   function back() {
     if (canGoBack.value && stepIdx.value !== null)
-      void showStep(stepIdx.value - 1)
+      void showStep(stepIdx.value - 1, -1)
   }
 
   function skip() {
@@ -395,6 +514,14 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     if (!dispatch({ type: 'requested', tour: entryPath, run })) return false
     lastEnding.value = null
     const built = await resolveDefinition(definition)
+    if (
+      entryPath === 'firstRun' &&
+      built.steps.some((candidate) => !isStepApplicable(candidate))
+    ) {
+      dispatch({ type: 'resolvedEmpty', run })
+      reportNotStarted(entryPath, built.reason ?? 'no_steps')
+      return false
+    }
     const resolved = resolveSteps(
       built.steps.filter(isStepApplicable),
       targetMounted

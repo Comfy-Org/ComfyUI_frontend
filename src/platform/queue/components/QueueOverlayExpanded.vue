@@ -47,7 +47,7 @@
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="isSelectionBarShown && canCancelQueue()"
+        v-if="isSelectionBarShown"
         :count="selectedHeldIds.length"
         :can-resume="
           can('project.queue', 'write_own') &&
@@ -134,7 +134,9 @@ const resumableJobIds = computed(() =>
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
 const isSelectionBarShown = computed(
   () =>
-    flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.value.length > 0
+    flags.workspaceBudgetsHardCapsEnabled &&
+    selectedHeldIds.value.length > 0 &&
+    canCancelQueue()
 )
 const selectedResumableJobIds = computed(() =>
   selectedAmong(heldJobs.value.filter((job) => job.canResume))

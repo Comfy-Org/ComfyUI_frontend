@@ -1054,7 +1054,7 @@ describe('onboardingTourStore', () => {
       }
     })
 
-    it('skips the firstRun run step for a viewer so the tour completes without an error toast and is marked seen', async () => {
+    it('does not start the firstRun tour for a viewer, emits not_started, and leaves it unseen', async () => {
       const previousFirstRun = tourDefinition('firstRun')
       try {
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
@@ -1092,25 +1092,107 @@ describe('onboardingTourStore', () => {
         ])
 
         const store = mountStore()
-        expect(await store.startTour('firstRun')).toBe(true)
+        expect(await store.startTour('firstRun')).toBe(false)
         await nextTick()
 
-        const visited: string[] = []
-        while (store.step) {
-          visited.push(store.step.name)
-          store.next()
-          await nextTick()
-        }
-
-        expect(visited).toEqual(['prompt.t2i', 'result.image'])
+        expect(store.step).toBeNull()
+        expect(store.lastEnding).toBeNull()
         expect(useToast().toasts).toHaveLength(0)
-        expect(store.lastEnding).toEqual({
-          tour: 'firstRun',
-          outcome: 'completed'
-        })
-        expect(seenTours()).toContain('firstRun')
+        expect(seenTours()).not.toContain('firstRun')
+        expect(
+          trackOnboardingTour.mock.calls.filter(
+            ([stage, meta]) =>
+              stage === 'not_started' && meta.tour === 'firstRun'
+          )
+        ).toHaveLength(1)
+        expect(
+          trackOnboardingTour.mock.calls.filter(
+            ([stage, meta]) => stage === 'completed' && meta.tour === 'firstRun'
+          )
+        ).toHaveLength(0)
       } finally {
         if (previousFirstRun) registerTour('firstRun', previousFirstRun)
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('advances past a deferred Run step in waiting when queue permission flips to denied without abandoning or toasting', async () => {
+      try {
+        registerAppModeTargets(['inputs-list', 'outputs', 'assets-panel'])
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('inputs')
+
+        store.next()
+        await nextTick()
+        expect(store.waitingForTarget).toBe(true)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+        await nextTick()
+
+        expect(store.waitingForTarget).toBe(false)
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(3)
+        expect(useToast().toasts).toHaveLength(0)
+
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('assets')
+        store.next()
+        await nextTick()
+        expect(store.lastEnding).toEqual({
+          tour: 'appMode',
+          outcome: 'completed'
+        })
+        expect(seenTours()).toContain('appMode')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('prunes inapplicable Run steps mid-tour so counters update and Back skips backwards', async () => {
+      try {
+        registerAppModeTargets()
+        const store = mountStore()
+        expect(await store.startTour('appMode')).toBe(true)
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        store.next()
+        await nextTick()
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(4)
+        expect(store.countedStepIdx).toBe(2)
+
+        vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+          listProjectsByRole.viewer
+        )
+        const projectsStore = useProjectsStore()
+        await projectsStore.load()
+        projectsStore.select('proj-studio')
+        await nextTick()
+
+        expect(store.step?.name).toBe('outputs')
+        expect(store.countedStepsTotal).toBe(3)
+        expect(store.countedStepIdx).toBe(1)
+        expect(store.canGoBack).toBe(true)
+        expect(store.isLast).toBe(false)
+
+        store.back()
+        await nextTick()
+        expect(store.step?.name).toBe('inputs')
+      } finally {
         setSelectedProjectId(undefined)
       }
     })

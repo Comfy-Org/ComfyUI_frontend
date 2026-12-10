@@ -68,6 +68,7 @@ export type TourEvent =
   | { type: 'targetAwaited'; run: RunId; fromIdx: number | null }
   | { type: 'stepEntering'; run: RunId; toIdx: number }
   | { type: 'stepShown'; run: RunId; idx: number }
+  | { type: 'stepsUpdated'; run: RunId; steps: CoachStep[]; idx?: number }
   | { type: 'ended'; run: RunId }
 
 type LiveState = Exclude<TourState, typeof IDLE>
@@ -96,6 +97,29 @@ function requestTour(
     state.run === event.run
     ? { phase: 'resolving', tour: event.tour, run: event.run }
     : state
+}
+
+function applyStepsUpdated(
+  state: LiveState,
+  event: Extract<TourEvent, { type: 'stepsUpdated' }>
+): TourState {
+  if (!isRunning(state)) return state
+  if (state.phase === 'showing') {
+    return { ...state, steps: event.steps, idx: event.idx ?? state.idx }
+  }
+  const clampedFrom =
+    state.fromIdx !== null
+      ? Math.min(state.fromIdx, event.steps.length - 1)
+      : null
+  if (state.phase === 'entering') {
+    return {
+      ...state,
+      steps: event.steps,
+      toIdx: event.idx ?? state.toIdx,
+      fromIdx: clampedFrom
+    }
+  }
+  return { ...state, steps: event.steps, fromIdx: clampedFrom }
 }
 
 function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
@@ -146,6 +170,8 @@ function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
             idx: event.idx
           }
         : state
+    case 'stepsUpdated':
+      return applyStepsUpdated(state, event)
     case 'ended':
       return state.phase === 'committed' ? state : IDLE
   }
