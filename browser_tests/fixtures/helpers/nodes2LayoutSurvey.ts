@@ -185,42 +185,63 @@ function trackRequests(page: Page): () => Promise<string[]> {
 
 interface PlacementNotes {
   onSettleCapped?: (urls: string[]) => void
-  onElapsed?: (phase: 'create' | 'settle', ms: number) => void
+  elapsedMs?: ElapsedMs
+}
+
+async function timed<T>(
+  elapsedMs: ElapsedMs | undefined,
+  phase: keyof ElapsedMs,
+  run: () => Promise<T>
+): Promise<T> {
+  const started = performance.now()
+  try {
+    return await run()
+  } finally {
+    if (elapsedMs) elapsedMs[phase] += performance.now() - started
+  }
+}
+
+async function clearBeforePlacement(comfyPage: ComfyPage) {
+  for (const page of comfyPage.page.context().pages())
+    if (page !== comfyPage.page) await page.close()
+  await comfyPage.page.keyboard.press('Escape')
+  await pagePopups(comfyPage, true)
+  const viewport = comfyPage.page.viewportSize()!
+  await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
+}
+
+async function settlePlacement(
+  comfyPage: ComfyPage,
+  type: string,
+  settleRequests: () => Promise<string[]>,
+  onSettleCapped?: (urls: string[]) => void
+) {
+  const pending = await settleRequests()
+  if (pending.length > 0) {
+    console.warn(
+      `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
+    )
+    onSettleCapped?.(pending)
+  }
+  await comfyPage.nextFrame()
+  await comfyPage.nextFrame()
 }
 
 export async function placeSurveyNode(
   comfyPage: ComfyPage,
   type: string,
-  { onSettleCapped, onElapsed }: PlacementNotes = {}
+  { onSettleCapped, elapsedMs }: PlacementNotes = {}
 ): Promise<NodeId | null> {
-  const creating = performance.now()
-  try {
-    for (const page of comfyPage.page.context().pages())
-      if (page !== comfyPage.page) await page.close()
-    await comfyPage.page.keyboard.press('Escape')
-    await pagePopups(comfyPage, true)
-    const viewport = comfyPage.page.viewportSize()!
-    await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
-  } catch (error) {
-    onElapsed?.('create', performance.now() - creating)
-    throw error
-  }
+  await timed(elapsedMs, 'create', () => clearBeforePlacement(comfyPage))
   const settleRequests = trackRequests(comfyPage.page)
   try {
-    return await addSurveyNode(comfyPage, type)
+    return await timed(elapsedMs, 'create', () =>
+      addSurveyNode(comfyPage, type)
+    )
   } finally {
-    const settling = performance.now()
-    onElapsed?.('create', settling - creating)
-    const pending = await settleRequests()
-    if (pending.length > 0) {
-      console.warn(
-        `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
-      )
-      onSettleCapped?.(pending)
-    }
-    await comfyPage.nextFrame()
-    await comfyPage.nextFrame()
-    onElapsed?.('settle', performance.now() - settling)
+    await timed(elapsedMs, 'settle', () =>
+      settlePlacement(comfyPage, type, settleRequests, onSettleCapped)
+    )
   }
 }
 
@@ -959,6 +980,41 @@ export async function probeNode(
   }
 }
 
+async function probeEachTarget(
+  comfyPage: ComfyPage,
+  type: string,
+  targets: ProbeTarget[],
+  imagePath: string,
+  notes: PlacementNotes
+) {
+  const probes: ProbeOutcome[] = []
+  const errors: string[] = []
+  for (const [index, target] of targets.entries()) {
+    try {
+      probes.push(
+        await probeNode(
+          comfyPage,
+          type,
+          target,
+          imagePath.replace(/\.png$/, `.probe${index}.popup.png`),
+          notes
+        )
+      )
+    } catch (error) {
+      const reason = String(error)
+      errors.push(reason)
+      probes.push({
+        ...target,
+        changed: [],
+        popup: false,
+        pixels: 0,
+        unavailable: reason
+      })
+    }
+  }
+  return { probes, errors }
+}
+
 async function collectSurveyType(
   comfyPage: ComfyPage,
   type: string,
@@ -976,46 +1032,21 @@ async function collectSurveyType(
     onSettleCapped(urls) {
       for (const url of urls) settleCapped.add(url)
     },
-    onElapsed(phase, ms) {
-      elapsedMs[phase] += ms
-    }
+    elapsedMs
   }
   let measure: NodeMeasure = { ...NOT_RENDERED }
-  const probes: ProbeOutcome[] = []
+  let probes: ProbeOutcome[] = []
   try {
     const id = await placeSurveyNode(comfyPage, type, notes)
-    const measuring = performance.now()
-    try {
-      if (id !== null)
-        measure = await measureSurveyNode(comfyPage, id, imagePath, [], classic)
-    } finally {
-      elapsedMs.measure = performance.now() - measuring
-    }
-    const probing = performance.now()
-    for (const [index, target] of targetsFor(measure).entries()) {
-      try {
-        probes.push(
-          await probeNode(
-            comfyPage,
-            type,
-            target,
-            imagePath.replace(/\.png$/, `.probe${index}.popup.png`),
-            notes
-          )
-        )
-      } catch (error) {
-        const reason = String(error)
-        errors.push(reason)
-        probes.push({
-          ...target,
-          changed: [],
-          popup: false,
-          pixels: 0,
-          unavailable: reason
-        })
-      }
-    }
-    elapsedMs.probes = performance.now() - probing
+    if (id !== null)
+      measure = await timed(elapsedMs, 'measure', () =>
+        measureSurveyNode(comfyPage, id, imagePath, [], classic)
+      )
+    const probed = await timed(elapsedMs, 'probes', () =>
+      probeEachTarget(comfyPage, type, targetsFor(measure), imagePath, notes)
+    )
+    probes = probed.probes
+    errors.push(...probed.errors)
   } catch (error) {
     errors.push(String(error))
   } finally {
