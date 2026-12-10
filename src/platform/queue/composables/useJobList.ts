@@ -239,8 +239,15 @@ export function useJobList() {
     }))
   )
 
+  const isInFailedTab = (state: JobState) =>
+    state === 'failed' || state === 'cancelled'
+
   const hasFailedJobs = computed(() =>
-    tasksWithJobState.value.some(({ state }) => state === 'failed')
+    tasksWithJobState.value.some(({ state }) => isInFailedTab(state))
+  )
+
+  const hasHeldJobs = computed(() =>
+    tasksWithJobState.value.some(({ state }) => state === 'held')
   )
 
   watch(
@@ -252,12 +259,20 @@ export function useJobList() {
     }
   )
 
+  watch(hasHeldJobs, (hasHeld) => {
+    if (!hasHeld && selectedJobTab.value === 'OnHold') {
+      selectedJobTab.value = 'All'
+    }
+  })
+
   const filteredTaskEntries = computed<TaskWithState[]>(() => {
     let entries = tasksWithJobState.value
     if (selectedJobTab.value === 'Completed') {
       entries = entries.filter(({ state }) => state === 'completed')
     } else if (selectedJobTab.value === 'Failed') {
-      entries = entries.filter(({ state }) => state === 'failed')
+      entries = entries.filter(({ state }) => isInFailedTab(state))
+    } else if (selectedJobTab.value === 'OnHold') {
+      entries = entries.filter(({ state }) => state === 'held')
     }
 
     if (selectedWorkflowFilter.value === 'current') {
@@ -327,6 +342,7 @@ export function useJobList() {
         iconName: display.iconName,
         iconImageUrl: promptPreviewUrl ?? display.iconImageUrl,
         showClear: display.showClear,
+        canResume: task.job.budget_hold?.can_resume ?? false,
         taskRef: task,
         ...progressFills(progress, modelDownload),
         runningNodeName: progress?.currentNodeName,
@@ -379,7 +395,11 @@ export function useJobList() {
     const localeValue = locale.value
     for (const { task, state } of searchableTaskEntries.value) {
       let ts: number | undefined
-      if (state === 'completed' || state === 'failed') {
+      if (
+        state === 'completed' ||
+        state === 'failed' ||
+        state === 'cancelled'
+      ) {
         ts = optionalValue(task.executionEndTimestamp ?? task.createTime)
       } else {
         ts = optionalValue(task.createTime)
@@ -423,6 +443,7 @@ export function useJobList() {
     selectedSortMode,
     searchQuery,
     hasFailedJobs,
+    hasHeldJobs,
     allTasksSorted,
     filteredTasks,
     jobItems,

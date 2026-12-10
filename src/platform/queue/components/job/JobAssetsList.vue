@@ -6,7 +6,9 @@
     :aria-label="hasJobRows ? $t('g.jobs') : undefined"
     v-bind="$attrs"
     data-testid="job-assets-list"
-    class="h-full overflow-y-auto pb-4"
+    :class="
+      cn('h-full overflow-y-auto', reserveSelectionBarSpace ? 'pb-18' : 'pb-4')
+    "
     @scroll="onListScroll"
   >
     <div :style="virtualWrapperStyle">
@@ -52,6 +54,14 @@
               @preview-click="emitViewItem(row.job)"
               @click.stop="focusJob(row.job)"
             >
+              <template v-if="canSelectHeld(row.job)" #leading>
+                <Checkbox
+                  :model-value="selectedJobIds.includes(row.job.id)"
+                  :aria-label="t('queue.held.select')"
+                  @click.stop
+                  @update:model-value="toggleSelected(row.job.id, $event)"
+                />
+              </template>
               <template v-if="hoveredJobId === row.job.id" #actions>
                 <Button
                   v-if="isCancelable(row.job)"
@@ -70,6 +80,14 @@
                   @click.stop="emitDeleteItem(row.job)"
                 >
                   <i class="icon-[lucide--trash-2]" />
+                </Button>
+                <Button
+                  v-else-if="canResumeHeld(row.job)"
+                  variant="muted-textonly"
+                  size="sm"
+                  @click.stop="emit('resumeItem', row.job)"
+                >
+                  {{ t('queue.held.resume') }}
                 </Button>
                 <Button
                   v-else-if="row.job.state === 'completed'"
@@ -111,10 +129,12 @@ import type { VirtualItem } from '@tanstack/vue-virtual'
 import type { CSSProperties } from 'vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import type {
   JobGroup,
   JobListItem
@@ -146,9 +166,22 @@ defineOptions({
   inheritAttrs: false
 })
 
-const { displayedJobGroups } = defineProps<{ displayedJobGroups: JobGroup[] }>()
+const {
+  displayedJobGroups,
+  heldJobActions = false,
+  reserveSelectionBarSpace = false
+} = defineProps<{
+  displayedJobGroups: JobGroup[]
+  heldJobActions?: boolean
+  reserveSelectionBarSpace?: boolean
+}>()
+
+const selectedJobIds = defineModel<string[]>('selectedJobIds', {
+  default: () => []
+})
 
 const emit = defineEmits<{
+  (e: 'resumeItem', item: JobListItem): void
   (e: 'cancelItem', item: JobListItem): void
   (e: 'deleteItem', item: JobListItem): void
   (e: 'menu', item: JobListItem, ev: MouseEvent): void
@@ -156,6 +189,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { can, canCancelQueue } = useProjectPermissions()
 const scrollContainer = ref<HTMLElement | null>(null)
 const hoveredJobId = ref<string | null>(null)
 const activeRowElement = ref<HTMLElement | null>(null)
@@ -342,12 +376,31 @@ function onJobEnter(job: JobListItem, event: MouseEvent) {
   showDetails(nextActive)
 }
 
+function toggleSelected(jobId: string, selected: boolean | 'indeterminate') {
+  const others = selectedJobIds.value.filter((id) => id !== jobId)
+  selectedJobIds.value = selected === true ? [...others, jobId] : others
+}
+
 function isCancelable(job: JobListItem) {
-  return job.showClear !== false && isActiveJobState(job.state)
+  return (
+    canCancelQueue() && job.showClear !== false && isActiveJobState(job.state)
+  )
 }
 
 function isFailedDeletable(job: JobListItem) {
-  return job.showClear !== false && job.state === 'failed'
+  return (
+    can('project.queue', 'write_own') &&
+    job.showClear !== false &&
+    (job.state === 'failed' || job.state === 'cancelled')
+  )
+}
+
+function canSelectHeld(job: JobListItem) {
+  return heldJobActions && canCancelQueue() && job.state === 'held'
+}
+
+function canResumeHeld(job: JobListItem) {
+  return heldJobActions && can('project.queue', 'write_own') && job.canResume
 }
 
 function getPreviewOutput(job: JobListItem) {

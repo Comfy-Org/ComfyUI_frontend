@@ -116,4 +116,30 @@ describe('DeploySetupCard', () => {
     )
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
+
+  it('names what Cloud is missing under the title in place of the video', () => {
+    renderCard({
+      title: 'Deploy a Build to run this on Comfy Cloud',
+      missing: [
+        {
+          label: '2 missing node packs',
+          name: 'rgthree-comfy',
+          more: '+1 more',
+          others: 'comfyui_ultimatesdupscale'
+        }
+      ],
+      videoSources: [{ src: 'https://example.test/a.webm', type: 'video/webm' }]
+    })
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Deploy a Build to run this on Comfy Cloud'
+      })
+    ).toBeVisible()
+    expect(screen.getByTestId('deploy-setup-missing')).toHaveTextContent(
+      '2 missing node packs'
+    )
+    expect(screen.getByText('rgthree-comfy')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull()
+  })
 })

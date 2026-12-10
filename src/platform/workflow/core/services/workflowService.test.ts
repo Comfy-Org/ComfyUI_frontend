@@ -7,6 +7,10 @@ import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import {
+  clearUnrecoveredDraftPaths,
+  markUnrecoveredDraftPaths
+} from '@/platform/workspace/projects/projectSwitchState'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
 import {
@@ -35,7 +39,7 @@ import {
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -85,7 +89,7 @@ import { isValidUuid } from '@/utils/formatUtil'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { t } from '@/i18n'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { stubFirebaseAuthHarness } from '@/utils/__tests__/stubAccountIdentityPort'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -93,10 +97,6 @@ beforeEach(() => {
   stubFirebaseAuthHarness()
   vi.mocked(cancelGhostPlacement).mockImplementation(() => {})
 })
-
-function isDefaultWorkflow(data: unknown): boolean {
-  return JSON.stringify(data) === JSON.stringify(getDefaultWorkflow())
-}
 
 function createModeTestWorkflow(
   options: {
@@ -610,7 +610,13 @@ describe('useWorkflowService', () => {
           name: activeWorkflow.key,
           isTemporary: activeWorkflow.isTemporary
         },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
     })
 
@@ -647,7 +653,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: false },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -668,7 +680,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(activeWorkflow.activeState),
         { name: activeWorkflow.key, isTemporary: true },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
     })
@@ -696,7 +714,13 @@ describe('useWorkflowService', () => {
         activeWorkflow.path,
         JSON.stringify(current),
         { name: activeWorkflow.key, isTemporary: activeWorkflow.isTemporary },
-        { minUpdatedAt: activeWorkflow.lastModified }
+        expect.objectContaining({
+          minUpdatedAt: activeWorkflow.lastModified,
+          evictionPolicy: {
+            matchesSaved: expect.any(Function),
+            isOpen: expect.any(Function)
+          }
+        })
       )
       expect(activeWorkflow.activeState).toEqual(current)
       expect(tracker.undoQueue).toEqual([saved])
@@ -1950,7 +1974,7 @@ describe('useWorkflowService', () => {
       )
     })
 
-    it('falls back to the default workflow when closing the last, inactive workflow', async () => {
+    it('falls back to a blank tab on the start screen when closing the last, inactive workflow', async () => {
       const workflowStore = useWorkflowStore()
       const lastOpen = createWorkflow(null, {
         loadable: true,
@@ -1961,17 +1985,47 @@ describe('useWorkflowService', () => {
       workflowStore.activeWorkflow = null
       const service = useWorkflowService()
 
+      const replacement = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/Unsaved Workflow.json'
+      })
+      vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
+        workflowStore.attachWorkflow(replacement, 1)
+        workflowStore.activeWorkflow = replacement as LoadedComfyWorkflow
+        return true
+      })
+
       await expect(
         service.closeWorkflow(lastOpen, { warnIfUnsaved: false })
       ).resolves.toBe(true)
 
-      expect(app.loadGraphData).toHaveBeenCalledExactlyOnceWith(
-        defaultGraph,
-        true,
-        true,
-        null,
-        {}
+      expect(app.loadGraphData).toHaveBeenCalledExactlyOnceWith(blankGraph)
+      expect(useNewTabStartStore().isOffered(replacement)).toBe(true)
+    })
+
+    it('loads an empty graph on startup and on closing the last tab when the default graph is set to Empty', async () => {
+      const settingStore = useSettingStore()
+      const get = settingStore.get
+      vi.spyOn(settingStore, 'get').mockImplementation((key) =>
+        key === 'Comfy.Workflow.DefaultGraph' ? 'Empty' : get(key)
       )
+      const workflowStore = useWorkflowStore()
+      const lastOpen = createWorkflow(null, {
+        loadable: true,
+        path: 'workflows/last-open.json'
+      })
+      Object.defineProperty(lastOpen, 'unload', { value: vi.fn() })
+      workflowStore.attachWorkflow(lastOpen, 0)
+      workflowStore.activeWorkflow = null
+      const service = useWorkflowService()
+
+      await service.loadDefaultWorkflow()
+      await service.closeWorkflow(lastOpen, { warnIfUnsaved: false })
+
+      const loadedGraphs = vi
+        .mocked(app.loadGraphData)
+        .mock.calls.map(([graph]) => graph)
+      expect(loadedGraphs).toEqual([blankGraph, blankGraph])
     })
 
     it('keeps the tab open and its draft intact when the replacement load fails', async () => {
@@ -2739,14 +2793,7 @@ describe('useWorkflowService', () => {
       expect(workflowStore.openWorkflows).not.toContain(closing)
       expect(workflowStore.activeWorkflow.path).toBe(final.path)
       expect(app.loadGraphData).toHaveBeenCalledTimes(2)
-      expect(app.loadGraphData).toHaveBeenNthCalledWith(
-        1,
-        expect.anything(),
-        true,
-        true,
-        null,
-        {}
-      )
+      expect(app.loadGraphData).toHaveBeenNthCalledWith(1, blankGraph)
       expect(app.loadGraphData).toHaveBeenNthCalledWith(
         2,
         expect.anything(),
@@ -3352,12 +3399,12 @@ describe('useWorkflowService', () => {
 
     it.for([
       {
-        name: 'reports the default workflow left active after a user close',
+        name: 'reports the blank tab left active after a user close',
         options: { warnIfUnsaved: false, initiator: 'user' as const },
         expectedPaths: ['Unsaved Workflow.json']
       },
       {
-        name: 'does not report the default workflow for a non-user close',
+        name: 'does not report the blank tab for a non-user close',
         options: { warnIfUnsaved: false },
         expectedPaths: []
       }
@@ -3376,7 +3423,7 @@ describe('useWorkflowService', () => {
         path: 'Unsaved Workflow.json'
       })
       vi.mocked(app.loadGraphData).mockImplementation(async (data) => {
-        if (isDefaultWorkflow(data))
+        if (data === blankGraph)
           useWorkflowStore().activeWorkflow = fallback as LoadedComfyWorkflow
         return true
       })
@@ -3385,13 +3432,7 @@ describe('useWorkflowService', () => {
 
       await useWorkflowService().closeWorkflows([only], options)
 
-      expect(app.loadGraphData).toHaveBeenCalledWith(
-        defaultGraph,
-        true,
-        true,
-        null,
-        {}
-      )
+      expect(app.loadGraphData).toHaveBeenCalledWith(blankGraph)
       expect(activated.mock.calls.map(([workflow]) => workflow.path)).toEqual(
         expectedPaths
       )
@@ -4465,6 +4506,31 @@ describe('useWorkflowService', () => {
       })
 
       let current: LoadedComfyWorkflow
+
+      it('creates a separate workflow when a URL drop matches the active path', async () => {
+        current = createModeTestWorkflow({ path: 'workflows/repeat.json' })
+        const separate = createModeTestWorkflow({
+          path: 'workflows/repeat (2).json'
+        })
+        vi.mocked(workflowStore.createNewTemporary).mockReturnValue(separate)
+        vi.mocked(workflowStore.openWorkflow).mockResolvedValue(separate)
+        const data = makeWorkflowData()
+
+        await useWorkflowService().afterLoadNewGraph(
+          'repeat',
+          data,
+          app.rootGraph,
+          undefined,
+          true
+        )
+
+        expect(workflowStore.createNewTemporary).toHaveBeenCalledWith(
+          'repeat.json',
+          data
+        )
+        expect(workflowStore.openWorkflow).toHaveBeenCalledWith(separate)
+        expect(current.changeTracker.reset).not.toHaveBeenCalled()
+      })
 
       it('falls back to the fresh load mode when the initial state is missing', async () => {
         current = createModeTestWorkflow({ path: 'workflows/repeat.json' })
@@ -6226,6 +6292,26 @@ describe('useWorkflowService', () => {
         'Modified saved workflow lost its edits before saving',
         expect.anything()
       )
+    })
+
+    it('does not overwrite an unrecovered draft when switching away to another blank', async () => {
+      enableDrafts()
+      const draftStore = useWorkflowDraftStoreV2()
+      vi.mocked(draftStore.getScope).mockReturnValue('personal~proj-studio')
+      const holding = await workflowStore
+        .createTemporary('Unsaved Workflow.json')
+        .load()
+      workflowStore.activeWorkflow = holding
+      markUnrecoveredDraftPaths('personal~proj-studio', [holding.path])
+      onTestFinished(() => clearUnrecoveredDraftPaths('personal~proj-studio'))
+      vi.mocked(draftStore.saveDraft).mockClear()
+      vi.mocked(draftStore.removeDraft).mockClear()
+
+      const otherBlank = workflowStore.createTemporary('Other Blank.json')
+      expect(await service.openWorkflow(otherBlank)).toBe(true)
+
+      expect(draftStore.saveDraft).not.toHaveBeenCalled()
+      expect(draftStore.removeDraft).not.toHaveBeenCalled()
     })
   })
 })

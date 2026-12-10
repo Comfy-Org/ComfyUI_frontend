@@ -38,7 +38,7 @@ test.describe(
 
       test('edits in the dialog and reports the session', async ({
         comfyPage,
-        hostTelemetry
+        hostTelemetryWithoutBuildStamp
       }) => {
         await expandPrompt(comfyPage, 0)
         const dialog = comfyPage.page.getByRole('dialog')
@@ -47,7 +47,7 @@ test.describe(
         await expect(dialog).toBeHidden()
 
         await expect
-          .poll(() => promptEditorEvents(hostTelemetry))
+          .poll(() => promptEditorEvents(hostTelemetryWithoutBuildStamp))
           .toEqual([
             {
               event: 'app:prompt_editor_exposure',
@@ -85,7 +85,7 @@ test.describe(
 
       test('edits in the prompt panel, follows the selection and reports the session', async ({
         comfyPage,
-        hostTelemetry
+        hostTelemetryWithoutBuildStamp
       }) => {
         const panel = comfyPage.page.getByTestId('prompt-panel')
         const editor = panel.getByRole('textbox', { name: 'text' })
@@ -119,7 +119,7 @@ test.describe(
             .click()
           await expect(panel).toBeHidden()
           await expect
-            .poll(() => promptEditorEvents(hostTelemetry))
+            .poll(() => promptEditorEvents(hostTelemetryWithoutBuildStamp))
             .toEqual([
               {
                 event: 'app:prompt_editor_exposure',

@@ -55,10 +55,11 @@ function devEvents(): { kind: string; detail: unknown }[] {
 
 function refuseWithDelays(
   lifecycle: AgentCrdtDocLifecycle,
-  delays: readonly number[]
+  delays: readonly number[],
+  code?: string
 ): void {
   for (const delay of delays) {
-    lifecycle.onSubscribeRefused()
+    lifecycle.onSubscribeRefused(code)
     vi.advanceTimersByTime(delay)
   }
 }
@@ -483,7 +484,7 @@ describe('AgentCrdtDocLifecycle socket loss', () => {
 
     expect(resubscribe).toHaveBeenCalledTimes(4)
     expect(reconnectTransport).toHaveBeenCalledOnce()
-    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout')
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout', {})
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       GAVE_UP_REPORT
@@ -521,6 +522,7 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
     lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeRefused()
 
     vi.advanceTimersByTime(499)
@@ -578,7 +580,9 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
 
     expect(resubscribe).toHaveBeenCalledTimes(6)
     expect(lifecycle.refusalIsFinal()).toBe(true)
-    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted')
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+      refusalCode: 'none'
+    })
     expect(reportError).toHaveBeenCalledOnce()
     expect(devEvents()).toEqual([
       {
@@ -631,7 +635,10 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     refuseWithDelays(lifecycle, [1_000, 2_000, 4_000, 8_000, 16_000])
     lifecycle.onSubscribeRefused()
 
-    expect(onGaveUp).toHaveBeenCalledTimes(2)
+    expect(onGaveUp.mock.calls).toEqual([
+      ['retry_exhausted', { refusalCode: 'none' }],
+      ['retry_exhausted', undefined]
+    ])
     expect(reportError).toHaveBeenCalledOnce()
   })
 
@@ -642,7 +649,9 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     refuseWithDelays(lifecycle, [500, 1_000, 2_000, 4_000, 8_000, 16_000])
     vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
 
-    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted')
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+      refusalCode: 'none'
+    })
   })
 })
 
@@ -676,6 +685,129 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     vi.advanceTimersByTime(10 * SUBSCRIBE_ACK_TIMEOUT_MS)
     expect(resubscribe).not.toHaveBeenCalled()
   })
+
+  it('reports the refusal code and keeps elapsed seconds in context', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.runOnlyPendingTimers()
+    }
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+      refusalCode: 'unauthorized'
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized'
+      },
+      context: { since_confirm_s: expect.any(Number) }
+    })
+    const context = vi.mocked(reportError).mock.calls[0][1].context
+    expect(context?.since_confirm_s).toBeGreaterThanOrEqual(3600)
+  })
+
+  it.for(['clearForRetarget', 'clearForNewDocument'] as const)(
+    'drops the previous document diagnostics on %s',
+    (reset) => {
+      const { lifecycle, onGaveUp } = wire()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeConfirmed()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.setSystemTime(Date.now() + 3_600_000)
+
+      lifecycle[reset]()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+        lifecycle.onSubscribeRefused()
+        vi.runOnlyPendingTimers()
+      }
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        ...GAVE_UP_REPORT,
+        tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'none' }
+      })
+    }
+  )
+
+  it('keeps the previous document diagnostics across an activity reset', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeRefused('unauthorized')
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.resetForActivityChange()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    vi.advanceTimersByTime(3 * SUBSCRIBE_ACK_TIMEOUT_MS)
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout', {
+      refusalCode: 'unauthorized'
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized'
+      },
+      context: { since_confirm_s: expect.any(Number) }
+    })
+  })
+
+  it('maps an unrecognized refusal code to a bounded telemetry value', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+    refuseWithDelays(
+      lifecycle,
+      [500, 1_000, 2_000, 4_000, 8_000, 16_000],
+      'workspace-secret-123'
+    )
+    lifecycle.onSubscribeRefused('workspace-secret-123')
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'other' }
+    })
+  })
+
+  it.for([
+    'too_large',
+    'engine_mismatch',
+    'conflict',
+    'forbidden',
+    'too_many',
+    'invalid_frame'
+  ] as const)(
+    'names the doc-host refusal code %s in the give-up report',
+    (code) => {
+      const { lifecycle, onGaveUp } = wire()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+      refuseWithDelays(
+        lifecycle,
+        [500, 1_000, 2_000, 4_000, 8_000, 16_000],
+        code
+      )
+      lifecycle.onSubscribeRefused(code)
+
+      expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+        refusalCode: code
+      })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        ...GAVE_UP_REPORT,
+        tags: { ...GAVE_UP_REPORT.tags, refusal_code: code }
+      })
+    }
+  )
 
   it('a different refusal code still retries with backoff', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
@@ -717,7 +849,10 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     lifecycle.onSubscribeRefused('schema_version_mismatch')
     lifecycle.onSubscribeRefused('schema_version_mismatch')
 
-    expect(onGaveUp.mock.calls).toEqual([['retry_exhausted'], ['refused']])
+    expect(onGaveUp.mock.calls).toEqual([
+      ['retry_exhausted', { refusalCode: 'none' }],
+      ['refused']
+    ])
     expect(reportError).toHaveBeenCalledTimes(2)
   })
 

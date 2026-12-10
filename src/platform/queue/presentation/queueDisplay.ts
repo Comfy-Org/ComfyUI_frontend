@@ -40,6 +40,8 @@ export const iconForJobState = (state: JobState): string => {
       return 'icon-[lucide--check-check]'
     case 'failed':
       return 'icon-[lucide--alert-circle]'
+    case 'cancelled':
+      return 'icon-[lucide--circle-slash]'
     default:
       return 'icon-[lucide--circle]'
   }
@@ -94,7 +96,7 @@ export const withDeploymentBuildName = (
   )
 }
 
-const BUDGET_CAP_HOLD_REASONS = new Set([
+export const BUDGET_CAP_HOLD_REASONS: ReadonlySet<string> = new Set([
   'workspace_cap_exceeded',
   'user_cap_exceeded',
   'api_key_cap_exceeded'
@@ -222,6 +224,14 @@ export const buildJobDisplay = (
       showClear: false
     }
   }
+  if (state === 'cancelled') {
+    return {
+      iconName: iconForJobState(state),
+      primary: ctx.t('g.cancelled'),
+      secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
+      showClear: true
+    }
+  }
   return {
     iconName: iconForJobState(state),
     primary: ctx.t('g.failed'),
@@ -236,6 +246,7 @@ export type JobState =
   | 'held'
   | 'completed'
   | 'failed'
+  | 'cancelled'
 export const jobSortModes = ['mostRecent', 'totalGenerationTime'] as const
 export type JobSortMode = (typeof jobSortModes)[number]
 export type JobListItem = {
@@ -246,6 +257,7 @@ export type JobListItem = {
   iconName?: string
   iconImageUrl?: string
   showClear?: boolean
+  canResume?: boolean
   taskRef?: TaskItemImpl
   progressTotalPercent?: number
   progressCurrentPercent?: number
@@ -269,20 +281,20 @@ export const jobStateFromTask = (
   task: TaskItemImpl,
   { isInitializing = false }: { isInitializing?: boolean } = {}
 ): JobState => {
-  if (isInitializing) return 'initialization'
   const status = task.displayStatus
   switch (status) {
     case 'Running':
       return 'running'
     case 'Pending':
-      return 'pending'
+      return isInitializing ? 'initialization' : 'pending'
     case 'Held':
       return 'held'
     case 'Completed':
       return 'completed'
     case 'Failed':
-    case 'Cancelled':
       return 'failed'
+    case 'Cancelled':
+      return 'cancelled'
   }
   return 'failed'
 }

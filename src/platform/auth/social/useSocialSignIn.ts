@@ -1,9 +1,9 @@
 import type { UserCredential } from 'firebase/auth'
 import { onScopeDispose } from 'vue'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { SocialSignInOptions } from '@/stores/authStore'
+import type { SocialSignInOptions } from '@/platform/auth/stores/authStore'
 
 type SocialSignIn = (
   options?: SocialSignInOptions
@@ -17,7 +17,7 @@ type SocialSignIn = (
  */
 export function useSocialSignIn(options: {
   isNewUser: () => boolean | undefined
-  onSignedIn: () => void | Promise<void>
+  onSignedIn: (credential: UserCredential) => void | Promise<void>
 }) {
   const authActions = useAuthActions()
   let alive = true
@@ -48,7 +48,7 @@ export function useSocialSignIn(options: {
         keepLateResult: wanted
       }
     })
-    if (signedIn && wanted()) await options.onSignedIn()
+    if (signedIn && wanted()) await options.onSignedIn(signedIn)
   }
 
   return {

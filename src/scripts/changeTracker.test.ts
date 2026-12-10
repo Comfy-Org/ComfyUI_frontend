@@ -2482,6 +2482,27 @@ describe('ChangeTracker', () => {
       }
     )
 
+    it('reports once and returns false when a state has no nodes array', () => {
+      const state = createState(1)
+      // Truncated JSON can arrive without a nodes array at runtime.
+      const withoutNodes = Object.assign(structuredClone(state), {
+        nodes: undefined as never
+      })
+
+      expect(ChangeTracker.graphEqual(state, withoutNodes)).toBe(false)
+      expect(ChangeTracker.graphEqual(withoutNodes, state)).toBe(false)
+      expect(mockAssert).toHaveBeenCalledTimes(1)
+      expect(mockAssert).toHaveBeenCalledWith(
+        false,
+        'ChangeTracker.graphEqual() called with a state missing its nodes',
+        {
+          method: 'ChangeTracker.graphEqual:nodes',
+          firstHasNodes: true,
+          secondHasNodes: false
+        }
+      )
+    })
+
     it('does not report when both states are present', () => {
       const state = createState(1)
 
@@ -2581,6 +2602,20 @@ describe('ChangeTracker', () => {
 
       expect(app.rootGraph.serialize).not.toHaveBeenCalled()
       expect(useNodeOutputStore().snapshotOutputs).toHaveBeenCalled()
+    })
+
+    it('records whether the user left the workflow with no nodes', () => {
+      const tracker = createTracker(createState(1))
+      const nodes = vi.spyOn(app.rootGraph, 'nodes', 'get')
+      onTestFinished(() => nodes.mockRestore())
+
+      nodes.mockReturnValue([])
+      tracker.deactivate()
+      expect(tracker.leftEmpty).toBe(true)
+
+      nodes.mockReturnValue([new LGraphNode('Note')])
+      tracker.deactivate()
+      expect(tracker.leftEmpty).toBe(false)
     })
 
     it('is a full no-op and calls assert when called on inactive tracker', () => {

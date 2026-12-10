@@ -8,6 +8,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { PagedList } from '@/utils/pagedList'
+import { isAbortError } from '@/utils/typeGuardUtil'
 
 function mapHistoryToAssets(historyItems: JobListItem[]): AssetItem[] {
   const assetItems: AssetItem[] = []
@@ -90,10 +91,12 @@ export const useJobOutputHistory = createSharedComposable(
           try {
             historyAssets.value = await fetchHistoryAssets(false)
           } catch (err) {
-            reportError(err, {
-              errorType: 'failure_loading_job_history',
-              surface: 'assets'
-            })
+            if (!isAbortError(err)) {
+              reportError(err, {
+                errorType: 'failure_loading_job_history',
+                surface: 'assets'
+              })
+            }
           }
         } while (refreshedRequest !== refreshRequest)
       } finally {
@@ -118,10 +121,12 @@ export const useJobOutputHistory = createSharedComposable(
         historyAssets.value = await fetchHistoryAssets(true)
         return true
       } catch (err) {
-        reportError(err, {
-          errorType: 'failure_loading_job_history',
-          surface: 'assets'
-        })
+        if (!isAbortError(err)) {
+          reportError(err, {
+            errorType: 'failure_loading_job_history',
+            surface: 'assets'
+          })
+        }
         return false
       } finally {
         isLoadingMore.value = false
