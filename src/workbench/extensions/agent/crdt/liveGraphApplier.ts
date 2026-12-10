@@ -2616,23 +2616,13 @@ export class LiveGraphApplier {
         item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
       }
     }
-    if (!moveCollisions) return
-    const framed = createdNodes.filter((node) =>
-      placedGroups.some((group) => framesAny(group, [measureNow(node)]))
-    )
-    const unframed = createdNodes.filter((node) => !framed.includes(node))
-    const separations = separateBatch(
-      [
-        ...existing,
-        ...placedGroups.map(groupRect),
-        ...framed.map((node) => toPlacementRect(measureNow(node)))
-      ],
-      unframed.map((node) => toPlacementRect(measureNow(node)))
-    )
-    unframed.forEach((node, index) => {
-      const { dx, dy } = separations[index]
-      if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
-    })
+    if (moveCollisions)
+      separateUnframedNodes(
+        createdNodes,
+        placedGroups,
+        [...existing, ...placedGroups.map(groupRect)],
+        measureNow
+      )
   }
 }
 
@@ -2679,6 +2669,26 @@ function pendingBounds(
   }
   node._collapsed_width = collapsedWidth
   return out
+}
+
+function separateUnframedNodes(
+  createdNodes: readonly LGraphNode[],
+  placedGroups: readonly LGraphGroup[],
+  obstacles: readonly PlacementRect[],
+  measure: (node: LGraphNode) => ReadOnlyRect
+): void {
+  const framed = createdNodes.filter((node) =>
+    placedGroups.some((group) => framesAny(group, [measure(node)]))
+  )
+  const unframed = createdNodes.filter((node) => !framed.includes(node))
+  const separations = separateBatch(
+    [...obstacles, ...framed.map((node) => toPlacementRect(measure(node)))],
+    unframed.map((node) => toPlacementRect(measure(node)))
+  )
+  unframed.forEach((node, index) => {
+    const { dx, dy } = separations[index]
+    if (dx !== 0 || dy !== 0) node.pos = [node.pos[0] + dx, node.pos[1] + dy]
+  })
 }
 
 function framesAny(
