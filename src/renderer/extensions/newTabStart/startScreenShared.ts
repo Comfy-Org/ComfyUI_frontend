@@ -70,6 +70,15 @@ export function startScreenBox(canvas: Box, sidePanel: Box | null): Box {
   }
 }
 
+function toBox(bounds: ReturnType<typeof useElementBounding>): Box {
+  return {
+    left: bounds.left.value,
+    top: bounds.top.value,
+    right: bounds.right.value,
+    bottom: bounds.bottom.value
+  }
+}
+
 /** Inline positioning covering the canvas and the side panel hidden by the start screen. */
 export function useStartScreenArea() {
   const settingStore = useSettingStore()
@@ -83,20 +92,8 @@ export function useStartScreenArea() {
   )
   return computed(() => {
     const box = startScreenBox(
-      {
-        left: canvas.left.value,
-        top: canvas.top.value,
-        right: canvas.right.value,
-        bottom: canvas.bottom.value
-      },
-      sidePanel.width.value > 0
-        ? {
-            left: sidePanel.left.value,
-            top: sidePanel.top.value,
-            right: sidePanel.right.value,
-            bottom: sidePanel.bottom.value
-          }
-        : null
+      toBox(canvas),
+      sidePanel.width.value > 0 ? toBox(sidePanel) : null
     )
     return {
       top: `${box.top}px`,

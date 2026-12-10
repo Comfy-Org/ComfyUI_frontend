@@ -145,20 +145,16 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
   }
 
-  function skipsFirstRun(
-    outcome: StartupOutcome,
-    decision: FirstRunDecision
-  ): boolean {
+  async function showFirstRunScreen(outcome: StartupOutcome) {
+    const decision = decideFirstRun()
+
     const isReplay =
       isFirstRunReplayRequested(authStore.userId) &&
       decision === 'getting-started'
-    if (isReplay) return false
-    return outcome === 'restored' || settingStore.get('Comfy.TutorialCompleted')
-  }
-
-  async function showFirstRunScreen(outcome: StartupOutcome) {
-    const decision = decideFirstRun()
-    if (skipsFirstRun(outcome, decision)) return
+    if (!isReplay) {
+      if (outcome === 'restored') return
+      if (settingStore.get('Comfy.TutorialCompleted')) return
+    }
     if (!isCloud) localFirstRun.value = true
 
     if (outcome === 'url-intent') {
