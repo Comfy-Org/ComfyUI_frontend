@@ -251,7 +251,19 @@ describe('ImagePreview', () => {
     expect(emit).toHaveBeenCalledTimes(1)
 
     observe.mockClear()
+    const preview = image.parentElement
+    assert.exists(preview)
+    const opaqueCover = document.createElement('div')
     coveringNode.classList.add('lg-node')
+    coveringNode.setAttribute('data-mode', 'muted')
+    const hits = vi.fn(() => [coveringNode, opaqueCover, preview])
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: hits
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'elementsFromPoint')
+    })
     coveringNode.setAttribute('data-ghost', 'true')
     covered = false
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
@@ -259,8 +271,13 @@ describe('ImagePreview', () => {
     expect(emit).toHaveBeenCalledTimes(1)
 
     observe.mockClear()
+    covered = true
     coveringNode.removeAttribute('data-ghost')
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
+    notify(true)
+    expect(emit).toHaveBeenCalledTimes(1)
+
+    hits.mockReturnValue([coveringNode, preview])
     notify(true)
     notify(true)
     expect(emit).toHaveBeenCalledTimes(2)

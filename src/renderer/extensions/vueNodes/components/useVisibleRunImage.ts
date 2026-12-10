@@ -45,6 +45,7 @@ function watchBlockedRechecks(recheck: () => void) {
       'aria-modal',
       'class',
       'data-ghost',
+      'data-mode',
       'data-state',
       'hidden',
       'inert',
@@ -112,6 +113,29 @@ function reachesPreview(image: HTMLImageElement, hit: Element | null): boolean {
   return hit !== null && (hit === image || hit === image.parentElement)
 }
 
+const translucentNodeSelector =
+  '.lg-node:is([data-mode="muted"], [data-mode="bypass"])'
+
+function previewHitAt(image: HTMLImageElement, x: number, y: number) {
+  const document = image.ownerDocument
+  const topHit = document.elementFromPoint(x, y)
+  if (
+    !topHit ||
+    reachesPreview(image, topHit) ||
+    !topHit.closest(translucentNodeSelector)
+  )
+    return topHit
+
+  return (
+    document
+      .elementsFromPoint(x, y)
+      .find(
+        (hit) =>
+          reachesPreview(image, hit) || !hit.closest(translucentNodeSelector)
+      ) ?? null
+  )
+}
+
 function hasExposedCorner(image: HTMLImageElement, area: PreviewBounds) {
   for (const inset of [0.5, 2]) {
     const xInset = Math.min(inset, (area.right - area.left) / 2)
@@ -120,9 +144,7 @@ function hasExposedCorner(image: HTMLImageElement, area: PreviewBounds) {
     const ys = [area.top + yInset, area.bottom - yInset]
     if (
       xs.some((x) =>
-        ys.some((y) =>
-          reachesPreview(image, image.ownerDocument.elementFromPoint(x, y))
-        )
+        ys.some((y) => reachesPreview(image, previewHitAt(image, x, y)))
       )
     )
       return true
@@ -158,7 +180,7 @@ function hasExposedSample(
     if (!area) break
     const x = (area.left + area.right) / 2
     const y = (area.top + area.bottom) / 2
-    const hit = image.ownerDocument.elementFromPoint(x, y)
+    const hit = previewHitAt(image, x, y)
     if (reachesPreview(image, hit)) return true
     if (probe === 0 && hasExposedCorner(image, area)) return true
     if (hit) areas.push(...uncoveredAreas(area, hit.getBoundingClientRect()))
