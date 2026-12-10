@@ -20,6 +20,7 @@ import {
 } from './coreEquivalentAllowlist'
 import { fetchNodeReplacements } from './nodeReplacementService'
 import type { NodeReplacement, NodeReplacementResponse } from './types'
+import { PACK_SWAP_KIND } from './types'
 
 function packOf(definition: ComfyNodeDefImpl | null | undefined) {
   return extractCustomNodeName(definition?.python_module)?.toLowerCase()
@@ -27,7 +28,7 @@ function packOf(definition: ComfyNodeDefImpl | null | undefined) {
 
 /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
 export function isPackSwap(replacement: NodeReplacement): boolean {
-  return replacement.kind === 'compatibility'
+  return replacement.kind === PACK_SWAP_KIND
 }
 
 const INPUT_SECTIONS = new Set<PropertyKey>(['required', 'optional'])
