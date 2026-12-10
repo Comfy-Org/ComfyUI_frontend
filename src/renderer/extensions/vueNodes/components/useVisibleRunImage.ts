@@ -34,6 +34,7 @@ const visibilityMutationOptions: MutationObserverInit = {
     'aria-modal',
     'class',
     'data-ghost',
+    'data-preview-cover',
     'data-state',
     'data-translucent',
     'hidden',
@@ -189,7 +190,7 @@ function hasExposedSample(
 }
 
 const paintedCoverSelector =
-  '[style*="pointer-events"], .pointer-events-none[class*="bg-"]'
+  '[data-preview-cover], [style*="pointer-events"], .pointer-events-none[class*="bg-"]'
 const interactionProbeSelector = '.lg-node[inert], .lg-node.pointer-events-none'
 
 function hasOpaqueBackground(element: Element) {
@@ -271,8 +272,10 @@ function probeImageExposure(
   if (observer?.takeRecords().length) scheduleBlockedRechecks()
   observer?.disconnect()
   try {
-    for (const element of pointerOverrides.keys())
-      element.style.pointerEvents = 'auto'
+    for (const [element, style] of pointerOverrides) {
+      if (style === null) element.setAttribute('style', 'pointer-events: auto')
+      else element.style.pointerEvents = 'auto'
+    }
     for (const [node] of inertOverrides) node.inert = false
     return hasExposedSample(image, entry)
   } finally {
