@@ -82,6 +82,7 @@ describe('NodeContextMenu', () => {
     ).toEqual([
       'Copier',
       'Convertir en sous-graphe',
+      'Panneau des Propriétés',
       'Renommer',
       'Fit Height',
       'Réduire le nœud',
@@ -102,6 +103,41 @@ describe('NodeContextMenu', () => {
       screen.getAllByRole('menuitem', { name: 'Copier' })[0]
     )
     expect(node.title).toBe('Extension executed')
+  })
+
+  it('opens the litegraph properties panel for the right-clicked node', async () => {
+    const canvasElement = createTestCanvasElement()
+    document.body.append(canvasElement)
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const node = new LGraphNode('Panel node')
+    graph.add(node)
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(node)
+    await nextTick()
+    render(NodeContextMenu, {
+      global: {
+        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      }
+    })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 })
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Properties Panel' })
+    )
+
+    expect(
+      screen.getByText('Panel node', { selector: '.dialog-title' })
+    ).toBeVisible()
+    canvas.closePanels()
+    canvasElement.remove()
   })
 
   it('hides every link leaving the right-clicked output slot', async () => {

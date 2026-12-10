@@ -202,7 +202,13 @@ import type {
   IContextMenuValue
 } from './types/contextMenu'
 import type { IBoundaryNodes, NewNodePosition } from './utils/arrange'
-import type { Panel } from './types/panel'
+import type {
+  Panel,
+  PanelButton,
+  PanelWidget,
+  PanelWidgetCallback,
+  PanelWidgetOptions
+} from './types/panel'
 import { LiteGraph } from './litegraphInstance'
 import {
   containsRect,
@@ -239,7 +245,7 @@ import type {
   SubgraphIO
 } from '@comfyorg/graph-model/serialisation'
 import type { NeverNever, PickNevers } from './types/utility'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { alignNodes, getBoundaryNodes } from './utils/arrange'
 import { findFirstNode, getDraggedItems } from './utils/collections'
 import {
@@ -374,6 +380,15 @@ interface SelectionViewCache {
   graphVersion: number
   selectionRevision: number
   view: SelectionView
+}
+
+interface ICreatePanelOptions {
+  closable?: boolean
+  window?: Window
+  onOpen?: () => void
+  onClose?: () => void
+  width?: number | string
+  height?: number | string
 }
 
 const cursors = {
@@ -1585,6 +1600,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   static onMenuCollapseAll() {}
   static onMenuNodeEdit() {}
+
+  static getPropertyPrintableValue(
+    value: unknown,
+    values: unknown[] | Record<string, unknown> | undefined
+  ): string | undefined {
+    if (!values) return String(value)
+
+    if (Array.isArray(values)) {
+      return String(value)
+    }
+
+    if (typeof values === 'object') {
+      let desc_value = ''
+      for (const k in values) {
+        if (values[k] != value) continue
+
+        desc_value = k
+        break
+      }
+      return `${String(value)} (${desc_value})`
+    }
+  }
 
   /** @deprecated */
   static decodeHTML(str: string): string {
@@ -7390,6 +7427,381 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     return dialog
+  }
+
+  createPanel(title: string, options: ICreatePanelOptions): Panel {
+    const root = document.createElement('div') as Panel
+    root.className = 'litegraph dialog'
+    root.innerHTML =
+      "<div class='dialog-header'><span class='dialog-title'></span></div><div class='dialog-content'></div><div style='display:none;' class='dialog-alt-content'></div><div class='dialog-footer'></div>"
+    root.header = root.querySelector('.dialog-header')!
+
+    if (options.width)
+      root.style.width =
+        options.width + (typeof options.width === 'number' ? 'px' : '')
+    if (options.height)
+      root.style.height =
+        options.height + (typeof options.height === 'number' ? 'px' : '')
+    if (options.closable) {
+      const close = document.createElement('span')
+      close.innerHTML = '&#10005;'
+      close.classList.add('close')
+      close.addEventListener('click', function () {
+        root.close()
+      })
+      root.header.append(close)
+    }
+    root.title_element = root.querySelector('.dialog-title')!
+    root.title_element.textContent = title
+    root.content = root.querySelector('.dialog-content')!
+    root.alt_content = root.querySelector('.dialog-alt-content')!
+    root.footer = root.querySelector('.dialog-footer')!
+    root.footer.style.marginTop = '-96px'
+
+    root.close = function () {
+      if (typeof root.onClose == 'function') root.onClose()
+      root.remove()
+      this.remove()
+    }
+
+    // function to swap panel content
+    root.toggleAltContent = function (force?: boolean) {
+      let vTo: string
+      let vAlt: string
+      if (force !== undefined) {
+        vTo = force ? 'block' : 'none'
+        vAlt = force ? 'none' : 'block'
+      } else {
+        vTo = root.alt_content.style.display != 'block' ? 'block' : 'none'
+        vAlt = root.alt_content.style.display != 'block' ? 'none' : 'block'
+      }
+      root.alt_content.style.display = vTo
+      root.content.style.display = vAlt
+    }
+
+    root.toggleFooterVisibility = function (force?: boolean) {
+      let vTo: string
+      if (force !== undefined) {
+        vTo = force ? 'block' : 'none'
+      } else {
+        vTo = root.footer.style.display != 'block' ? 'block' : 'none'
+      }
+      root.footer.style.display = vTo
+    }
+
+    root.clear = function () {
+      this.content.innerHTML = ''
+    }
+
+    root.addHTML = function (
+      code: string,
+      classname?: string,
+      on_footer?: boolean
+    ) {
+      const elem = document.createElement('div')
+      if (classname) elem.className = classname
+      elem.innerHTML = code
+      if (on_footer) root.footer.append(elem)
+      else root.content.append(elem)
+      return elem
+    }
+
+    root.addButton = function (
+      name: string,
+      callback: () => void,
+      options?: unknown
+    ): PanelButton {
+      const elem = document.createElement('button') as PanelButton
+      elem.textContent = name
+      elem.options = options
+      elem.classList.add('btn')
+      elem.addEventListener('click', callback)
+      root.footer.append(elem)
+      return elem
+    }
+
+    root.addSeparator = function () {
+      const elem = document.createElement('div')
+      elem.className = 'separator'
+      root.content.append(elem)
+    }
+
+    root.addWidget = function (
+      type: string,
+      name: string,
+      value: TWidgetValue,
+      options?: PanelWidgetOptions,
+      callback?: PanelWidgetCallback
+    ): PanelWidget {
+      options = options || {}
+      let str_value = String(value)
+      type = type.toLowerCase()
+      if (type == 'number' && typeof value === 'number')
+        str_value = value.toFixed(3)
+
+      const elem: PanelWidget = document.createElement('div')
+      elem.className = 'property'
+      elem.innerHTML =
+        "<span class='property_name'></span><span class='property_value'></span>"
+      const nameSpan = elem.querySelector('.property_name')
+      if (!nameSpan) throw new TypeError('Property name element was null.')
+
+      nameSpan.textContent = options.label || name
+      const value_element: HTMLSpanElement | null =
+        elem.querySelector('.property_value')
+      if (!value_element) throw new TypeError('Property name element was null.')
+      value_element.textContent = str_value
+      elem.dataset['property'] = name
+      elem.dataset['type'] = options.type || type
+      elem.options = options
+      elem.value = value
+
+      if (type == 'code') {
+        elem.addEventListener('click', function () {
+          const property = this.dataset['property']
+          if (property) root.inner_showCodePad?.(property)
+        })
+      } else if (type == 'boolean') {
+        elem.classList.add('boolean')
+        if (value) elem.classList.add('bool-on')
+        elem.addEventListener('click', () => {
+          const propname = elem.dataset['property']
+          elem.value = !elem.value
+          elem.classList.toggle('bool-on')
+          value_element.textContent = elem.value ? 'true' : 'false'
+          innerChange(propname, elem.value)
+        })
+      } else if (type == 'string' || type == 'number') {
+        value_element.setAttribute('contenteditable', 'true')
+        value_element.addEventListener('keydown', function (e) {
+          // allow for multiline
+          if (e.code == 'Enter' && (type != 'string' || !e.shiftKey)) {
+            e.preventDefault()
+            this.blur()
+          }
+        })
+        value_element.addEventListener('blur', function () {
+          let v: string | number | null = this.textContent
+          const propname = this.parentElement?.dataset['property']
+          const proptype = this.parentElement?.dataset['type']
+          if (proptype == 'number') v = Number(v)
+          innerChange(propname, v)
+        })
+      } else if (type == 'enum' || type == 'combo') {
+        const str_value = LGraphCanvas.getPropertyPrintableValue(
+          value,
+          options.values
+        )
+        value_element.textContent = str_value ?? ''
+
+        value_element.addEventListener('click', function (event) {
+          const values = Array.isArray(options.values) ? options.values : []
+          const propname = this.parentElement?.dataset['property']
+          const inner_clicked = (v?: string) => {
+            this.textContent = v ?? null
+            innerChange(propname, v)
+            return false
+          }
+          new LiteGraph.ContextMenu(values, {
+            event,
+            className: 'dark',
+            callback: inner_clicked
+          })
+        })
+      }
+
+      root.content.append(elem)
+
+      function innerChange(name: string | undefined, value: TWidgetValue) {
+        const opts = options || {}
+        opts.callback?.(name, value, opts)
+        callback?.(name, value, opts)
+      }
+
+      return elem
+    }
+
+    if (typeof root.onOpen == 'function') root.onOpen()
+
+    return root
+  }
+
+  closePanels(): void {
+    type MightHaveClose = HTMLDivElement & Partial<ICloseable>
+    document.querySelector<MightHaveClose>('#node-panel')?.close?.()
+    document.querySelector<MightHaveClose>('#option-panel')?.close?.()
+  }
+
+  showShowNodePanel(node: LGraphNode): void {
+    this.SELECTED_NODE = node
+    this.closePanels()
+    const ref_window = this.getCanvasWindow()
+    const panel = this.createPanel(node.title || '', {
+      closable: true,
+      window: ref_window,
+      onOpen: () => {
+        this.NODEPANEL_IS_OPEN = true
+      },
+      onClose: () => {
+        this.NODEPANEL_IS_OPEN = false
+        this.node_panel = undefined
+      }
+    })
+    this.node_panel = panel
+    panel.id = 'node-panel'
+    panel.node = node
+    panel.classList.add('settings')
+    panel.style.position = 'absolute'
+    panel.style.top = '96px'
+    panel.style.left = '65px'
+
+    const inner_refresh = () => {
+      // clear
+      panel.content.innerHTML = ''
+      const nodeType = DOMPurify.sanitize(node.type)
+      const nodeDescription = DOMPurify.sanitize(node.constructor.desc || '')
+      panel.addHTML(
+        `<span class='node_type'>${nodeType}</span><span class='node_desc'>${nodeDescription}</span><span class='separator'></span>`
+      )
+
+      panel.addHTML('<h3>Properties</h3>')
+
+      const fUpdate: PanelWidgetCallback = (name, value) => {
+        if (!this.graph) throw new NullGraphError()
+        if (!name) return
+        this.graph.beforeChange(node)
+        switch (name) {
+          case 'Title':
+            if (typeof value !== 'string')
+              throw new TypeError(
+                'Attempting to set title to non-string value.'
+              )
+
+            node.title = value
+            break
+          case 'Mode': {
+            if (typeof value !== 'string')
+              throw new TypeError('Attempting to set mode to non-string value.')
+
+            const kV = Object.values(LiteGraph.NODE_MODES).indexOf(value)
+            if (kV !== -1 && LiteGraph.NODE_MODES[kV]) {
+              node.changeMode(kV)
+            } else {
+              console.warn(`unexpected mode: ${value}`)
+            }
+            break
+          }
+          case 'Color':
+            if (typeof value !== 'string')
+              throw new TypeError(
+                'Attempting to set colour to non-string value.'
+              )
+
+            node.color = LGraphCanvas.node_colors[value].color
+            node.bgcolor = LGraphCanvas.node_colors[value].bgcolor
+            break
+          default:
+            node.setProperty(name, value)
+            break
+        }
+        this.graph.afterChange()
+        this.dirty_canvas = true
+      }
+
+      panel.addWidget('string', 'Title', node.title, {}, fUpdate)
+
+      const mode = LiteGraph.NODE_MODES[node.mode]
+      panel.addWidget(
+        'combo',
+        'Mode',
+        mode,
+        { values: LiteGraph.NODE_MODES },
+        fUpdate
+      )
+
+      const nodeCol =
+        node.color !== undefined
+          ? Object.keys(LGraphCanvas.node_colors).filter(function (nK) {
+              return LGraphCanvas.node_colors[nK].color == node.color
+            })
+          : ''
+
+      panel.addWidget(
+        'combo',
+        'Color',
+        nodeCol,
+        { values: Object.keys(LGraphCanvas.node_colors) },
+        fUpdate
+      )
+
+      for (const pName in node.properties) {
+        const value = node.properties[pName]
+        const info = node.getPropertyInfo(pName)
+
+        // in case the user wants control over the side panel widget
+        if (node.onAddPropertyToPanel?.(pName, panel)) continue
+
+        panel.addWidget(info.widget || info.type, pName, value, info, fUpdate)
+      }
+
+      panel.addSeparator()
+
+      node.onShowCustomPanelInfo?.(panel)
+
+      // clear
+      panel.footer.innerHTML = ''
+      panel
+        .addButton('Delete', function () {
+          if (node.block_delete) return
+          if (!node.graph) throw new NullGraphError()
+
+          node.graph.remove(node)
+          panel.close()
+        })
+        .classList.add('delete')
+    }
+
+    panel.inner_showCodePad = function (propname: string) {
+      panel.classList.remove('settings')
+      panel.classList.add('centered')
+
+      panel.alt_content.innerHTML = "<textarea class='code'></textarea>"
+      const textarea: HTMLTextAreaElement =
+        panel.alt_content.querySelector('textarea')!
+      const fDoneWith = function () {
+        panel.toggleAltContent(false)
+        panel.toggleFooterVisibility(true)
+        textarea.remove()
+        panel.classList.add('settings')
+        panel.classList.remove('centered')
+        inner_refresh()
+      }
+      textarea.value = String(node.properties[propname])
+      textarea.addEventListener('keydown', function (e: KeyboardEvent) {
+        if (e.code == 'Enter' && e.ctrlKey) {
+          node.setProperty(propname, textarea.value)
+          fDoneWith()
+        }
+      })
+      panel.toggleAltContent(true)
+      panel.toggleFooterVisibility(false)
+      textarea.style.height = 'calc(100% - 40px)'
+
+      const assign = panel.addButton('Assign', function () {
+        node.setProperty(propname, textarea.value)
+        fDoneWith()
+      })
+      panel.alt_content.append(assign)
+      const button = panel.addButton('Close', fDoneWith)
+      button.style.float = 'right'
+      panel.alt_content.append(button)
+    }
+
+    inner_refresh()
+
+    if (!this.canvas.parentNode)
+      throw new TypeError('showNodePanel - this.canvas.parentNode was null')
+    this.canvas.parentNode.append(panel)
   }
 
   checkPanels(): void {
