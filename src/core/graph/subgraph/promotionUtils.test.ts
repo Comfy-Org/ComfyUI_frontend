@@ -430,7 +430,7 @@ describe('autoExposeKnownPreviewNodes', () => {
 
   it.for<{
     type: string
-    inputs: string[]
+    inputs: Array<string | [type: string, options: Record<string, unknown>]>
     outputs: string[]
     exposures: number
   }>([
@@ -449,6 +449,18 @@ describe('autoExposeKnownPreviewNodes', () => {
       exposures: 0
     },
     {
+      type: 'CustomPreview3D',
+      inputs: ['STRING, FILE_3D_GLB', 'IMAGE'],
+      outputs: [],
+      exposures: 0
+    },
+    {
+      type: 'SaveImageWithTypeOption',
+      inputs: ['IMAGE', ['INT', { type: 1 }]],
+      outputs: [],
+      exposures: 1
+    },
+    {
       type: 'SaveImageWebsocket',
       inputs: ['IMAGE'],
       outputs: [],
@@ -465,7 +477,10 @@ describe('autoExposeKnownPreviewNodes', () => {
         description: '',
         input: {
           required: Object.fromEntries(
-            inputs.map((inputType, index) => [`input${index}`, [inputType, {}]])
+            inputs.map((spec, index) => [
+              `input${index}`,
+              typeof spec === 'string' ? [spec, {}] : spec
+            ])
           )
         },
         output: outputs,
