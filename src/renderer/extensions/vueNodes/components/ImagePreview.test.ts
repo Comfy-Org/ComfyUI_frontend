@@ -186,10 +186,7 @@ describe('ImagePreview', () => {
     const coveringNode = document.createElement('div')
     document.body.append(coveringNode)
     onTestFinished(() => coveringNode.remove())
-    let covered = true
-    vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
-      covered ? coveringNode : image.parentElement
-    )
+    vi.spyOn(document, 'elementFromPoint').mockReturnValue(coveringNode)
 
     await fireEvent.load(image)
     expect(emit).toHaveBeenCalledTimes(1)
@@ -265,14 +262,6 @@ describe('ImagePreview', () => {
       Reflect.deleteProperty(document, 'elementsFromPoint')
     })
     coveringNode.setAttribute('data-ghost', 'true')
-    covered = false
-    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
-    notify(true)
-    expect(emit).toHaveBeenCalledTimes(1)
-
-    observe.mockClear()
-    covered = true
-    coveringNode.removeAttribute('data-ghost')
     await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(image))
     notify(true)
     expect(emit).toHaveBeenCalledTimes(1)

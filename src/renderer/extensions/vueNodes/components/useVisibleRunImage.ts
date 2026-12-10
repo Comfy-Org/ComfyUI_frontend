@@ -25,6 +25,23 @@ const visibilityEvents = [
   'animationend',
   'animationcancel'
 ] as const
+const visibilityMutationOptions: MutationObserverInit = {
+  subtree: true,
+  childList: true,
+  attributes: true,
+  attributeFilter: [
+    'aria-hidden',
+    'aria-modal',
+    'class',
+    'data-ghost',
+    'data-state',
+    'data-translucent',
+    'hidden',
+    'inert',
+    'open',
+    'style'
+  ]
+}
 let recheckFrame: number | undefined
 let visibilityChanges: MutationObserver | undefined
 
@@ -36,23 +53,7 @@ function watchBlockedRechecks(recheck: () => void) {
   blockedRechecks.add(recheck)
   if (visibilityChanges) return
   visibilityChanges = new MutationObserver(scheduleBlockedRechecks)
-  visibilityChanges.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: [
-      'aria-hidden',
-      'aria-modal',
-      'class',
-      'data-ghost',
-      'data-state',
-      'data-translucent',
-      'hidden',
-      'inert',
-      'open',
-      'style'
-    ]
-  })
+  visibilityChanges.observe(document.body, visibilityMutationOptions)
   for (const event of visibilityEvents)
     document.addEventListener(event, scheduleBlockedRechecks, true)
 }
@@ -187,10 +188,9 @@ function hasExposedSample(
   return false
 }
 
-const coverProbeAttribute = 'data-run-image-cover-probe'
 const paintedCoverSelector =
   '[style*="pointer-events"], .pointer-events-none[class*="bg-"]'
-let exposureProbeStyles: CSSStyleSheet | undefined
+const interactionProbeSelector = '.lg-node[inert], .lg-node.pointer-events-none'
 
 function hasOpaqueBackground(element: Element) {
   const style = getComputedStyle(element)
@@ -226,20 +226,14 @@ function hasOpaqueAncestors(element: Element) {
   return true
 }
 
-function findPaintedCovers(image: HTMLImageElement, clip: DOMRectReadOnly) {
-  return Array.from(
-    image.ownerDocument.querySelectorAll(paintedCoverSelector)
-  ).filter((element) => {
-    if (element.contains(image)) return false
-    const rect = element.getBoundingClientRect()
-    return (
-      rect.left < clip.right &&
-      rect.right > clip.left &&
-      rect.top < clip.bottom &&
-      rect.bottom > clip.top &&
-      hasOpaqueBackground(element)
-    )
-  })
+function overlaps(element: Element, clip: DOMRectReadOnly) {
+  const rect = element.getBoundingClientRect()
+  return (
+    rect.left < clip.right &&
+    rect.right > clip.left &&
+    rect.top < clip.bottom &&
+    rect.bottom > clip.top
+  )
 }
 
 function probeImageExposure(
@@ -247,26 +241,48 @@ function probeImageExposure(
   entry: IntersectionObserverEntry
 ) {
   const document = image.ownerDocument
-  const paintedCovers = findPaintedCovers(image, entry.intersectionRect)
-  if (!paintedCovers.length && !image.closest('.lg-node.pointer-events-none'))
+  const clip = entry.intersectionRect
+  const covers = Array.from(document.querySelectorAll(paintedCoverSelector))
+    .filter((element) => !element.contains(image) && overlaps(element, clip))
+    .filter(hasOpaqueBackground)
+  const graphNodes = Array.from(
+    document.querySelectorAll<HTMLElement>(interactionProbeSelector)
+  ).filter((node) => node.contains(image) || overlaps(node, clip))
+  if (!covers.length && !graphNodes.length)
     return hasExposedSample(image, entry)
 
-  if (!exposureProbeStyles) {
-    exposureProbeStyles = new CSSStyleSheet()
-    exposureProbeStyles.replaceSync(
-      `.lg-node.pointer-events-none { pointer-events: auto }
-      [${coverProbeAttribute}] { pointer-events: auto !important }`
-    )
-  }
-  const originalStyles = [...document.adoptedStyleSheets]
-  for (const cover of paintedCovers) cover.setAttribute(coverProbeAttribute, '')
-  document.adoptedStyleSheets = [...originalStyles, exposureProbeStyles]
+  const pointerOverrides = new Map(
+    [
+      ...covers,
+      ...graphNodes.filter((node) => node.matches('.pointer-events-none'))
+    ]
+      .filter(
+        (element) =>
+          element instanceof HTMLElement || element instanceof SVGElement
+      )
+      .map((element) => [element, element.getAttribute('style')] as const)
+  )
+  const inertOverrides = graphNodes.flatMap((node) => {
+    const inert = node.getAttribute('inert')
+    return inert === null ? [] : [[node, inert] as const]
+  })
+
+  const observer = visibilityChanges
+  if (observer?.takeRecords().length) scheduleBlockedRechecks()
+  observer?.disconnect()
   try {
+    for (const element of pointerOverrides.keys())
+      element.style.pointerEvents = 'auto'
+    for (const [node] of inertOverrides) node.inert = false
     return hasExposedSample(image, entry)
   } finally {
-    document.adoptedStyleSheets = originalStyles
-    for (const cover of paintedCovers)
-      cover.removeAttribute(coverProbeAttribute)
+    for (const [element, style] of pointerOverrides) {
+      if (style === null) element.removeAttribute('style')
+      else element.setAttribute('style', style)
+    }
+    for (const [node, inert] of inertOverrides)
+      node.setAttribute('inert', inert)
+    observer?.observe(document.body, visibilityMutationOptions)
   }
 }
 
@@ -285,13 +301,7 @@ function hasOverlappingMotion(
     const target = effect.target
     if (!target) return false
     if (target.contains(image)) return true
-    const moving = target.getBoundingClientRect()
-    return (
-      moving.left < bounds.right &&
-      moving.right > bounds.left &&
-      moving.top < bounds.bottom &&
-      moving.bottom > bounds.top
-    )
+    return overlaps(target, bounds)
   })
 }
 
@@ -335,10 +345,7 @@ export function useVisibleRunImage() {
     candidate: PendingImage,
     entry: IntersectionObserverEntry
   ) {
-    const ghostPlacing =
-      document.querySelector('.lg-node[data-ghost], .lg-node[inert]') !== null
-    const hitTestBlocked =
-      ghostPlacing || isModalOpen(dialogs.dialogStack.length)
+    const hitTestBlocked = isModalOpen(dialogs.dialogStack.length)
     if (
       hitTestBlocked ||
       !element.checkVisibility({
