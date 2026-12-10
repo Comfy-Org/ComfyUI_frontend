@@ -86,7 +86,7 @@ describe('NodeContextMenu', () => {
       'Contourner',
       'Convertir en sous-graphe',
       'Réduire le nœud',
-      'Fit Height',
+      'Ajuster à la hauteur',
       'Forme',
       'Couleur',
       'Supprimer'
