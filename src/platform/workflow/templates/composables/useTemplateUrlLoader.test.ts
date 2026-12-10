@@ -114,6 +114,26 @@ describe('useTemplateUrlLoader', () => {
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
   })
 
+  it('retains the template URL intent until startup navigation settles', async () => {
+    mockQueryParams = {
+      template: 'flux_simple',
+      source: 'default',
+      mode: 'linear',
+      workspace: 'workspace-2'
+    }
+    const loader = useTemplateUrlLoader()
+
+    expect(await loader.loadTemplateFromUrl(true)).toBe('flux_simple')
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+    expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
+
+    await loader.clearTemplateUrlIntent()
+    expect(mockRouterReplace).toHaveBeenCalledWith({
+      query: { workspace: 'workspace-2' }
+    })
+    expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
+  })
+
   it.for([
     { name: 'default', source: undefined, asked: [[['flux_simple']]] },
     { name: 'custom', source: 'my-pack', asked: [] }

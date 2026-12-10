@@ -101,6 +101,14 @@ export function createWorkspaceRunEntry() {
     get isPending(): boolean {
       return entry.value.kind === 'pending'
     },
+    get hasLinkedTemplateNavigation(): boolean {
+      const launch = entry.value
+      return (
+        launch.kind === 'pending' &&
+        launch.template !== null &&
+        (launch.workspace !== null || launch.deployment !== null)
+      )
+    },
     capture(url: URL, history?: EntryHistory): void {
       if (entry.value.kind !== 'initial') return
       entry.value = { kind: 'closed' }

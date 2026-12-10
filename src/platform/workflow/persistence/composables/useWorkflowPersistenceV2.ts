@@ -433,12 +433,12 @@ export function useWorkflowPersistenceV2() {
     }
   }
 
-  const loadTemplateFromUrlIfPresent = async () => {
+  const loadTemplateFromUrlIfPresent = async (deferCleanup = false) => {
     const query = await ensureTemplateQueryFromIntent()
     const hasTemplateUrl = query.template && typeof query.template === 'string'
 
     return hasTemplateUrl
-      ? await templateUrlLoader.loadTemplateFromUrl()
+      ? await templateUrlLoader.loadTemplateFromUrl(deferCleanup)
       : undefined
   }
 
@@ -626,6 +626,7 @@ export function useWorkflowPersistenceV2() {
     initializeWorkflow,
     loadSharedWorkflowFromUrlIfPresent,
     loadTemplateFromUrlIfPresent,
+    clearTemplateUrlIntent: templateUrlLoader.clearTemplateUrlIntent,
     restoreWorkflowTabsState
   }
 }

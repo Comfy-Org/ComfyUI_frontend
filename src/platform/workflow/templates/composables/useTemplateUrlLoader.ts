@@ -53,12 +53,19 @@ export function useTemplateUrlLoader() {
   /**
    * Removes template, source, and mode parameters from URL
    */
-  const cleanupUrlParams = () => {
+  const clearTemplateUrlIntent = () => {
     const newQuery = { ...route.query }
     delete newQuery.template
     delete newQuery.source
     delete newQuery.mode
-    void router.replace({ query: newQuery })
+    clearPreservedQuery(TEMPLATE_NAMESPACE)
+    return router.replace({ query: newQuery })
+  }
+
+  const applyTemplateMode = (mode: string | undefined) => {
+    if (mode !== 'linear') return
+    useTelemetry()?.trackEnterLinear({ source: 'template_url' })
+    canvasStore.linearMode = true
   }
 
   /**
@@ -66,7 +73,9 @@ export function useTemplateUrlLoader() {
    * Handles errors internally and shows appropriate user feedback
    * @returns the id of the template that loaded, if one did
    */
-  const loadTemplateFromUrl = async (): Promise<string | undefined> => {
+  const loadTemplateFromUrl = async (
+    deferCleanup = false
+  ): Promise<string | undefined> => {
     const templateParam = route.query.template
 
     if (!templateParam || typeof templateParam !== 'string') {
@@ -121,11 +130,7 @@ export function useTemplateUrlLoader() {
 
       if (result !== 'loaded') return
 
-      if (modeParam === 'linear') {
-        // Set linear mode after successful template load
-        useTelemetry()?.trackEnterLinear({ source: 'template_url' })
-        canvasStore.linearMode = true
-      }
+      applyTemplateMode(modeParam)
       return sourceParam === 'default' ? templateParam : undefined
     } catch (error) {
       console.error(
@@ -136,12 +141,12 @@ export function useTemplateUrlLoader() {
         description: t('templateWorkflows.error.loading')
       })
     } finally {
-      cleanupUrlParams()
-      clearPreservedQuery(TEMPLATE_NAMESPACE)
+      if (!deferCleanup) void clearTemplateUrlIntent()
     }
   }
 
   return {
-    loadTemplateFromUrl
+    loadTemplateFromUrl,
+    clearTemplateUrlIntent
   }
 }

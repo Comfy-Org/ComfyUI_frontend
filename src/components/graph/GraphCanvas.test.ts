@@ -101,6 +101,7 @@ const mocks = vi.hoisted(() => ({
   handleUrlWorkflow: vi.fn(),
   initializeWorkflow: vi.fn(),
   loadTemplateFromUrlIfPresent: vi.fn(),
+  clearTemplateUrlIntent: vi.fn(),
   loadSharedWorkflowFromUrlIfPresent: vi.fn(),
   runUrlActionLoaders: vi.fn(),
   loadCustomThemePresets: vi.fn(async () => {}),
@@ -126,6 +127,7 @@ vi.mock(
       initializeWorkflow: mocks.initializeWorkflow,
       restoreWorkflowTabsState: vi.fn(),
       loadTemplateFromUrlIfPresent: mocks.loadTemplateFromUrlIfPresent,
+      clearTemplateUrlIntent: mocks.clearTemplateUrlIntent,
       loadSharedWorkflowFromUrlIfPresent:
         mocks.loadSharedWorkflowFromUrlIfPresent
     })
@@ -1113,6 +1115,25 @@ describe('deployment model options at startup', () => {
 
       expect(entry.forRun(workflowStore.activeWorkflow?.instanceId, 0)).toBe(
         expected
+      )
+    }
+  )
+
+  it.for([true, false])(
+    'consumes a linked template only when startup stays on the page (reload: %s)',
+    async (reloading) => {
+      vi.spyOn(
+        workspaceRunEntry,
+        'hasLinkedTemplateNavigation',
+        'get'
+      ).mockReturnValue(true)
+      mocks.runUrlActionLoaders.mockResolvedValueOnce(reloading)
+
+      await mountGraphCanvas()
+
+      expect(mocks.loadTemplateFromUrlIfPresent).toHaveBeenCalledWith(true)
+      expect(mocks.clearTemplateUrlIntent).toHaveBeenCalledTimes(
+        reloading ? 0 : 1
       )
     }
   )

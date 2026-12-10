@@ -688,14 +688,18 @@ function finishWorkspaceRunEntry(
 async function loadStartupLinks(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
-  loadedTemplateId?: string
+  loadedTemplateId: string | undefined,
+  deferTemplateCleanup: boolean
 ) {
   try {
     const sharedStatus =
       await workflowPersistence.loadSharedWorkflowFromUrlIfPresent()
     const reloading = await runUrlActionLoaders()
-    if (!reloading)
+    if (!reloading) {
+      if (deferTemplateCleanup)
+        await workflowPersistence.clearTemplateUrlIntent()
       finishWorkspaceRunEntry(startup, deploymentConfirmed, loadedTemplateId)
+    }
     return sharedStatus
   } finally {
     if (ownsWorkspaceRunEntry() && workspaceRunEntry.isPending)
@@ -709,6 +713,8 @@ onMounted(async () => {
   comfyApp.vueAppReady = true
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
+  // Keep the template link available to the editor that boots after a switch.
+  const deferTemplateCleanup = workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplateId: string | undefined
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
@@ -783,7 +789,10 @@ onMounted(async () => {
     await bootstrapTracer.settle('bootstrap/workflow-restore', async () => {
       startupOutcome = await workflowPersistence.initializeWorkflow()
       await workflowPersistence.restoreWorkflowTabsState()
-      urlTemplateId = await workflowPersistence.loadTemplateFromUrlIfPresent()
+      urlTemplateId =
+        await workflowPersistence.loadTemplateFromUrlIfPresent(
+          deferTemplateCleanup
+        )
       if (!workflowStore.activeWorkflow)
         await useWorkflowService().loadDefaultWorkflow()
       await useFirstRunEntry().handleStartupOutcome(startupOutcome)
@@ -799,7 +808,8 @@ onMounted(async () => {
   const sharedStatus = await loadStartupLinks(
     startupWorkflow,
     deploymentConfirmed,
-    urlTemplateId
+    urlTemplateId,
+    deferTemplateCleanup
   )
 
   const { useReleaseStore } =
