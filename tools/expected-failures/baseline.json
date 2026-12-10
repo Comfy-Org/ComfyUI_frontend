@@ -64,6 +64,10 @@
     "classification": "live-defect"
   },
   {
+    "id": "vitest:src/services/nodeSearchService.golden.test.ts:known gap: ranks $above above $below for \"$query\":1",
+    "classification": "live-defect"
+  },
+  {
     "id": "vitest:src/workbench/extensions/agent/crdt/semanticLayoutSeparation.guard.test.ts:omits pos and size from a minted node payload:1",
     "classification": "live-defect"
   }
