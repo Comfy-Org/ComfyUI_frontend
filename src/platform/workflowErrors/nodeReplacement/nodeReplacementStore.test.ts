@@ -152,7 +152,7 @@ describe('useNodeReplacementStore', () => {
     }
   )
 
-  it('offers no installed swap once the node’s definition is reloaded with slots it was not built with', () => {
+  it('offers no installed swap, without serializing the node, once its definition is reloaded with slots it was not built with', () => {
     const node = installBooleanFixture(
       'custom_nodes.ControlAltAI-Nodes',
       'comfy_extras.nodes_primitive'
@@ -165,8 +165,10 @@ describe('useNodeReplacementStore', () => {
       ]),
       ...nodeDefStore.nodeDefs.filter(({ name }) => name === 'PrimitiveBoolean')
     ])
+    node.onSerialize = vi.fn()
 
     expect(store.getInstalledNodeReplacement(node)).toBeNull()
+    expect(node.onSerialize).not.toHaveBeenCalled()
   })
 
   it('omits the replacement and reports a custom serializer failure', () => {
