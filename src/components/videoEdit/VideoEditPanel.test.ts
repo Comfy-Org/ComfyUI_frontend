@@ -322,7 +322,7 @@ describe('VideoEditPanel', () => {
   it('requests native fullscreen on the video element', async () => {
     renderPanel()
 
-    const video = screen.getByTestId('video-preview') as HTMLVideoElement
+    const video = screen.getByTestId<HTMLVideoElement>('video-preview')
     video.requestFullscreen = vi.fn().mockResolvedValue(undefined)
 
     await userEvent.click(screen.getByTestId('playback-fullscreen'))

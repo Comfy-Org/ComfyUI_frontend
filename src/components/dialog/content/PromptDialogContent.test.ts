@@ -72,7 +72,7 @@ describe('PromptDialogContent', () => {
 
   it('selects all text when the input is focused', async () => {
     renderComponent({ defaultValue: 'pre-filled text', onConfirm: vi.fn() })
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole<HTMLInputElement>('textbox')
     const spy = vi.spyOn(input, 'setSelectionRange')
     await fireEvent.focus(input)
     expect(spy).toHaveBeenCalledWith(0, 'pre-filled text'.length)

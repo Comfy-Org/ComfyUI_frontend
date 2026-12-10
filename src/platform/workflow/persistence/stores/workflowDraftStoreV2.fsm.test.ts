@@ -84,8 +84,7 @@ function assertModelMatchesReal(
   const index = JSON.parse(indexJson!)
   expect(Object.keys(index.entries)).toHaveLength(model.drafts.size)
 
-  // Reverse check: every real store entry exists in the model
-  for (const entry of Object.values(index.entries) as { path: string }[]) {
+  for (const entry of Object.values<{ path: string }>(index.entries)) {
     expect(
       model.drafts.has(entry.path),
       `Real store has extra entry ${entry.path} not in model`

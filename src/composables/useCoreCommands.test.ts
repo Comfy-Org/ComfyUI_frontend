@@ -355,10 +355,10 @@ describe('useCoreCommands', () => {
     it('resolves its label against the catalog rather than echoing a key', () => {
       const menuLabels = 'menuLabels'
       const key = 'Paste with Connect'
-      const messages = i18n.global.getLocaleMessage('en') as Record<
-        string,
-        Record<string, string>
-      >
+      const messages =
+        i18n.global.getLocaleMessage<Record<string, Record<string, string>>>(
+          'en'
+        )
       const original = messages[menuLabels][key]
       const previousLocale = i18n.global.locale.value
 

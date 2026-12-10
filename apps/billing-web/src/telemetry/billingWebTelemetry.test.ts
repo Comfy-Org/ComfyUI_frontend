@@ -1,5 +1,5 @@
 import { datadogRum } from '@datadog/browser-rum'
-import posthog from 'posthog-js'
+import posthogClient from 'posthog-js'
 import type { CaptureResult } from 'posthog-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
@@ -51,31 +51,29 @@ function deferredConfig() {
   return { promise, resolve }
 }
 
-/** PostHog's identity as its cookie keeps it, shared with every *.comfy.org page. */
 function fakeIdentityCookie(identifiedAs?: string) {
   let identified = identifiedAs
-  vi.mocked(posthog.get_distinct_id).mockImplementation(
+  vi.mocked(posthogClient.get_distinct_id).mockImplementation(
     () => identified ?? 'anonymous-device'
   )
-  vi.mocked(posthog.get_property).mockImplementation((key) =>
+  vi.mocked(posthogClient.get_property).mockImplementation((key) =>
     key === '$user_state'
       ? identified
         ? 'identified'
         : 'anonymous'
       : undefined
   )
-  vi.mocked(posthog.identify).mockImplementation((userId) => {
+  vi.mocked(posthogClient.identify).mockImplementation((userId) => {
     identified = userId
   })
-  vi.mocked(posthog.reset).mockImplementation(() => {
+  vi.mocked(posthogClient.reset).mockImplementation(() => {
     identified = undefined
   })
 }
 
-/** PostHog's own flag load, which stamps `$feature/<flag>` on every later capture. */
 function fakeFlagLoad() {
   const loaded: Array<() => void> = []
-  vi.mocked(posthog.onFeatureFlags).mockImplementation((callback) => {
+  vi.mocked(posthogClient.onFeatureFlags).mockImplementation((callback) => {
     loaded.push(() => callback([], {}))
     return () => {}
   })
@@ -83,7 +81,7 @@ function fakeFlagLoad() {
 }
 
 beforeEach(() => {
-  vi.mocked(posthog.onFeatureFlags).mockImplementation((callback) => {
+  vi.mocked(posthogClient.onFeatureFlags).mockImplementation((callback) => {
     callback([], {})
     return () => {}
   })
@@ -95,7 +93,7 @@ describe('trackBillingEvent', () => {
 
     expect(() => telemetry.trackBillingEvent(STARTED)).not.toThrow()
     expect(datadogRum.addAction).not.toHaveBeenCalled()
-    expect(posthog.capture).not.toHaveBeenCalled()
+    expect(posthogClient.capture).not.toHaveBeenCalled()
   })
 
   it('stamps the billing web surface on every event, over whatever the caller sent', async () => {
@@ -129,7 +127,7 @@ describe('trackBillingEvent', () => {
       'billing.operation.started',
       stamped
     )
-    expect(posthog.capture).toHaveBeenCalledWith(
+    expect(posthogClient.capture).toHaveBeenCalledWith(
       'billing.operation.started',
       stamped
     )
@@ -165,7 +163,7 @@ describe('trackBillingEvent', () => {
 
       telemetry.trackBillingEvent(event)
 
-      expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      expect(posthogClient.capture).toHaveBeenCalledExactlyOnceWith(
         name,
         expect.objectContaining({ billing_surface: 'billing_web' })
       )
@@ -205,7 +203,7 @@ describe('trackBillingEvent', () => {
       'billing.operation.started',
       reported
     )
-    expect(posthog.capture).toHaveBeenCalledWith(
+    expect(posthogClient.capture).toHaveBeenCalledWith(
       'billing.operation.started',
       reported
     )
@@ -220,11 +218,11 @@ describe('trackBillingEvent', () => {
     })
 
     telemetry.trackBillingEvent(STARTED)
-    expect(posthog.capture).not.toHaveBeenCalled()
+    expect(posthogClient.capture).not.toHaveBeenCalled()
     config.resolve(CONFIGURED)
     await started
 
-    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+    expect(posthogClient.capture).toHaveBeenCalledExactlyOnceWith(
       'billing.operation.started',
       { ...STARTED, billing_surface: 'billing_web' }
     )
@@ -242,8 +240,8 @@ describe('trackBillingEvent', () => {
     config.resolve({})
     await started
 
-    expect(posthog.init).not.toHaveBeenCalled()
-    expect(posthog.capture).not.toHaveBeenCalled()
+    expect(posthogClient.init).not.toHaveBeenCalled()
+    expect(posthogClient.capture).not.toHaveBeenCalled()
   })
 
   it('holds back the events the backend switched off, and only those', async () => {
@@ -259,9 +257,9 @@ describe('trackBillingEvent', () => {
     telemetry.trackBillingEvent(STARTED)
     telemetry.trackBillingEvent(SUCCEEDED)
 
-    expect(vi.mocked(posthog.capture).mock.calls.map(([name]) => name)).toEqual(
-      ['billing.operation.succeeded']
-    )
+    expect(
+      vi.mocked(posthogClient.capture).mock.calls.map(([name]) => name)
+    ).toEqual(['billing.operation.succeeded'])
   })
 
   it('never throws into the billing flow when a sink fails', async () => {
@@ -272,7 +270,7 @@ describe('trackBillingEvent', () => {
     vi.mocked(datadogRum.addAction).mockImplementation(() => {
       throw new Error('RUM unavailable')
     })
-    vi.mocked(posthog.capture).mockImplementation(() => {
+    vi.mocked(posthogClient.capture).mockImplementation(() => {
       throw new Error('PostHog unavailable')
     })
     const telemetry = createBillingWebTelemetry()
@@ -300,7 +298,7 @@ describe('trackBillingEvent', () => {
 
     telemetry.trackBillingEvent(STARTED)
 
-    expect(posthog.capture).toHaveBeenCalledOnce()
+    expect(posthogClient.capture).toHaveBeenCalledOnce()
   })
 })
 
@@ -351,7 +349,7 @@ describe('trackCheckoutJourneyEvent', () => {
       'billing.checkout.entered',
       reported
     )
-    expect(posthog.capture).toHaveBeenCalledWith(
+    expect(posthogClient.capture).toHaveBeenCalledWith(
       'billing.checkout.entered',
       reported
     )
@@ -371,7 +369,7 @@ describe('trackCheckoutJourneyEvent', () => {
       exit: 'page_exit'
     })
 
-    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+    expect(posthogClient.capture).toHaveBeenCalledExactlyOnceWith(
       'billing.checkout.abandoned',
       expect.objectContaining({ last_phase: 'entered', exit: 'page_exit' }),
       { transport: 'sendBeacon' }
@@ -391,9 +389,9 @@ describe('trackCheckoutJourneyEvent', () => {
     telemetry.trackCheckoutJourneyEvent(ENTERED)
     telemetry.trackCheckoutJourneyEvent({ ...ENTERED, phase: 'submitted' })
 
-    expect(vi.mocked(posthog.capture).mock.calls.map(([name]) => name)).toEqual(
-      ['billing.checkout.submitted']
-    )
+    expect(
+      vi.mocked(posthogClient.capture).mock.calls.map(([name]) => name)
+    ).toEqual(['billing.checkout.submitted'])
   })
 })
 
@@ -423,10 +421,12 @@ describe('the product the customer arrived from', () => {
   }
 
   const captured = (name: string) =>
-    vi.mocked(posthog.capture).mock.calls.find(([event]) => event === name)?.[1]
+    vi
+      .mocked(posthogClient.capture)
+      .mock.calls.find(([event]) => event === name)?.[1]
 
   beforeEach(() => {
-    vi.mocked(posthog.capture).mockClear()
+    vi.mocked(posthogClient.capture).mockClear()
     recordBillingEntry(undefined)
   })
 
@@ -516,7 +516,7 @@ describe('the product the customer arrived from', () => {
 
       expect(
         vi
-          .mocked(posthog.capture)
+          .mocked(posthogClient.capture)
           .mock.calls.find(
             ([event]) => event === `billing.checkout.${phase}`
           )?.[1]
@@ -593,7 +593,7 @@ describe('trackWebSessionEvent', () => {
       event.name,
       event.properties
     )
-    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+    expect(posthogClient.capture).toHaveBeenCalledExactlyOnceWith(
       event.name,
       event.properties
     )
@@ -622,7 +622,7 @@ describe('trackSsoEvent', () => {
       event.name,
       event.properties
     )
-    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+    expect(posthogClient.capture).toHaveBeenCalledExactlyOnceWith(
       event.name,
       event.properties
     )
@@ -638,7 +638,7 @@ describe('startPostHog', () => {
       identity: ref<SessionIdentity>({ kind: 'unknown' })
     })
 
-    expect(posthog.init).toHaveBeenCalledWith(
+    expect(posthogClient.init).toHaveBeenCalledWith(
       'phc_project',
       expect.objectContaining({
         disable_session_recording: true,
@@ -681,7 +681,7 @@ describe('startPostHog', () => {
         identity: ref<SessionIdentity>({ kind: 'unknown' })
       })
 
-      expect(posthog.init).toHaveBeenCalledWith(
+      expect(posthogClient.init).toHaveBeenCalledWith(
         'phc_project',
         expect.objectContaining({
           api_host: expected,
@@ -716,7 +716,7 @@ describe('startPostHog', () => {
     }
 
     const sendHooks = [
-      vi.mocked(posthog.init).mock.lastCall?.[1]?.before_send ?? []
+      vi.mocked(posthogClient.init).mock.lastCall?.[1]?.before_send ?? []
     ].flat()
     const sent = sendHooks.reduce<CaptureResult | null>(
       (event, send) => send(event),
@@ -747,16 +747,16 @@ describe('startPostHog', () => {
     })
 
     telemetry.trackBillingEvent(STARTED)
-    await vi.waitFor(() => expect(posthog.init).toHaveBeenCalled())
+    await vi.waitFor(() => expect(posthogClient.init).toHaveBeenCalled())
     telemetry.trackBillingEvent(SUCCEEDED)
-    expect(posthog.capture).not.toHaveBeenCalled()
+    expect(posthogClient.capture).not.toHaveBeenCalled()
 
     flags.finish()
     await started
 
-    expect(vi.mocked(posthog.capture).mock.calls.map(([name]) => name)).toEqual(
-      ['billing.operation.started', 'billing.operation.succeeded']
-    )
+    expect(
+      vi.mocked(posthogClient.capture).mock.calls.map(([name]) => name)
+    ).toEqual(['billing.operation.started', 'billing.operation.succeeded'])
   })
 
   it('still delivers, after a bounded wait, when the flags never load', async () => {
@@ -772,14 +772,14 @@ describe('startPostHog', () => {
     await vi.runAllTimersAsync()
     await started
 
-    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+    expect(posthogClient.capture).toHaveBeenCalledExactlyOnceWith(
       'billing.operation.started',
       { ...STARTED, billing_surface: 'billing_web' }
     )
   })
 
   it('stays silent, without rejecting, when PostHog fails to start', async () => {
-    vi.mocked(posthog.init).mockImplementation(() => {
+    vi.mocked(posthogClient.init).mockImplementation(() => {
       throw new Error('PostHog failed to load')
     })
     const telemetry = createBillingWebTelemetry()
@@ -792,7 +792,7 @@ describe('startPostHog', () => {
     ).resolves.toBeUndefined()
     telemetry.trackBillingEvent(STARTED)
 
-    expect(posthog.capture).not.toHaveBeenCalled()
+    expect(posthogClient.capture).not.toHaveBeenCalled()
   })
 })
 
@@ -810,7 +810,7 @@ describe('PostHog identity', () => {
     identity.value = { kind: 'signed_in', userId: 'user_1' }
     await nextTick()
 
-    expect(posthog.identify).toHaveBeenCalledExactlyOnceWith('user_1')
+    expect(posthogClient.identify).toHaveBeenCalledExactlyOnceWith('user_1')
   })
 
   it('resets PostHog when the identified user signs out', async () => {
@@ -827,7 +827,7 @@ describe('PostHog identity', () => {
     identity.value = { kind: 'signed_out' }
     await nextTick()
 
-    expect(posthog.reset).toHaveBeenCalledExactlyOnceWith(true)
+    expect(posthogClient.reset).toHaveBeenCalledExactlyOnceWith(true)
   })
 
   it('leaves the shared identity alone for a visitor who never signed in here', async () => {
@@ -841,7 +841,7 @@ describe('PostHog identity', () => {
     identity.value = { kind: 'signed_out' }
     await nextTick()
 
-    expect(posthog.reset).not.toHaveBeenCalled()
+    expect(posthogClient.reset).not.toHaveBeenCalled()
   })
 
   it('starts a fresh identity before identifying a different user', async () => {
@@ -858,13 +858,15 @@ describe('PostHog identity', () => {
     identity.value = { kind: 'signed_in', userId: 'user_2' }
     await nextTick()
 
-    expect(vi.mocked(posthog.identify).mock.calls).toEqual([
+    expect(vi.mocked(posthogClient.identify).mock.calls).toEqual([
       ['user_1'],
       ['user_2']
     ])
-    expect(posthog.reset).toHaveBeenCalledOnce()
-    expect(vi.mocked(posthog.reset).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(posthog.identify).mock.invocationCallOrder[1]
+    expect(posthogClient.reset).toHaveBeenCalledOnce()
+    expect(
+      vi.mocked(posthogClient.reset).mock.invocationCallOrder[0]
+    ).toBeLessThan(
+      vi.mocked(posthogClient.identify).mock.invocationCallOrder[1]
     )
   })
 
@@ -876,10 +878,12 @@ describe('PostHog identity', () => {
       identity: ref<SessionIdentity>({ kind: 'signed_in', userId: 'user_1' })
     })
 
-    expect(posthog.reset).toHaveBeenCalledOnce()
-    expect(posthog.identify).toHaveBeenCalledExactlyOnceWith('user_1')
-    expect(vi.mocked(posthog.reset).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(posthog.identify).mock.invocationCallOrder[0]
+    expect(posthogClient.reset).toHaveBeenCalledOnce()
+    expect(posthogClient.identify).toHaveBeenCalledExactlyOnceWith('user_1')
+    expect(
+      vi.mocked(posthogClient.reset).mock.invocationCallOrder[0]
+    ).toBeLessThan(
+      vi.mocked(posthogClient.identify).mock.invocationCallOrder[0]
     )
   })
 
@@ -891,8 +895,8 @@ describe('PostHog identity', () => {
       identity: ref<SessionIdentity>({ kind: 'signed_in', userId: 'user_1' })
     })
 
-    expect(posthog.identify).not.toHaveBeenCalled()
-    expect(posthog.reset).not.toHaveBeenCalled()
+    expect(posthogClient.identify).not.toHaveBeenCalled()
+    expect(posthogClient.reset).not.toHaveBeenCalled()
   })
 })
 
@@ -1050,13 +1054,13 @@ describe('RUM user', () => {
       identity
     })
 
-    expect(posthog.identify).toHaveBeenCalledExactlyOnceWith('user_1')
+    expect(posthogClient.identify).toHaveBeenCalledExactlyOnceWith('user_1')
     expect(datadogRum.setUser).toHaveBeenCalledWith({ id: 'user_1' })
 
     identity.value = { kind: 'signed_out' }
     await nextTick()
 
-    expect(posthog.reset).toHaveBeenCalledOnce()
+    expect(posthogClient.reset).toHaveBeenCalledOnce()
     expect(datadogRum.clearUser).toHaveBeenCalledOnce()
   })
 

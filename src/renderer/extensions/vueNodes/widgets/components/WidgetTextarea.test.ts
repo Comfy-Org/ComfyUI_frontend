@@ -185,7 +185,7 @@ describe('WidgetTextarea Value Binding', () => {
       const widget = createTextareaWidget('initial content')
       renderComponent(widget, 'initial content')
 
-      const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
+      const textarea = screen.getByRole<HTMLTextAreaElement>('textbox')
       expect(textarea.value).toBe('initial content')
     })
 
