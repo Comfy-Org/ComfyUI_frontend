@@ -46,6 +46,7 @@ import {
   AgentResponseUnreadableError,
   createAgentRestClient
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
+import { rememberAgentRequestFailure } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type {
   AgentRestClient,
   DraftSnapshot,
@@ -11474,6 +11475,31 @@ describe('app:agent_error telemetry (TEL-8)', () => {
       turn_accepted: false,
       ui_treatment: 'inline_notice'
     })
+  })
+
+  it('records the route, status and error name of a rejected postMessage', async () => {
+    const rest = fakeRest({
+      postMessage: vi.fn(async () => {
+        throw rememberAgentRequestFailure(
+          new AgentApiError('boom', 502, null),
+          '/agent/threads/th-1/messages'
+        )
+      })
+    })
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    session.start()
+
+    await session.sendMessage('make me a cat')
+
+    expect(telemetry.trackAgentError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error_class: 'request_failed',
+        failure_stage: 'pre_acceptance',
+        request_path: '/agent/threads/{threadId}/messages',
+        request_status: 502,
+        request_error: 'AgentApiError'
+      })
+    )
   })
 
   it('marks a deterministic send rejection unretryable', async () => {
