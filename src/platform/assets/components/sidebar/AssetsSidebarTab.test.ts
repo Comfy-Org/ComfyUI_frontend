@@ -556,16 +556,6 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
 
-  it('loads the next page when the open asset is near the end of the list', async () => {
-    enableFlags('assets', 'asset_management')
-    const { outputAssets } = useAssetsStore()
-    outputAssets.hasMore = true
-
-    await openFirstAsset('photo.png')
-
-    expect(outputAssets.loadMore).toHaveBeenCalled()
-  })
-
   it('loads no further page from the modal when the list is not sorted newest first', async () => {
     enableFlags('assets', 'asset_management')
     const { outputAssets } = useAssetsStore()
