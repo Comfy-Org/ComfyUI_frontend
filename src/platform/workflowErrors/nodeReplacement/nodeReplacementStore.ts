@@ -143,12 +143,14 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
     if (!isEnabled.value) return null
     if (kind === 'compatibility' && !settingStore.get('Comfy.VueNodes.Enabled'))
       return null
+    const candidates = entriesFor(node.type).filter(
+      (candidate) => candidate.kind === kind
+    )
+    if (!candidates.length) return null
     const source = liveDefinition(node)
     const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
     if (!source || !pack) return null
-    const entry = entriesFor(node.type).find(
-      (candidate) => candidate.kind === kind && candidate.old_pack === pack
-    )
+    const entry = candidates.find((candidate) => candidate.old_pack === pack)
     const target = entry && nodeDefStore.getNodeDefByName(entry.new_node_id)
     return entry && target && hasSameInterface(source, target) ? entry : null
   }
