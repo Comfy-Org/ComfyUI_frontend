@@ -903,7 +903,10 @@ describe('createBillingOperationLifecycle', () => {
           pending_billing_op_type: 'subscription',
           payment_intent_client_secret: 'pi_current'
         }),
-        answers: []
+        answers: [
+          httpOk(opStatus({ id: 'op-declined', status: 'failed' })),
+          httpOk(opStatus({ id: 'op-current' }))
+        ]
       })
 
       const recovered = await lifecycle.recover({
@@ -913,7 +916,7 @@ describe('createBillingOperationLifecycle', () => {
 
       expect(
         calls.some((call) => call.route === operationRoute('op-declined'))
-      ).toBe(false)
+      ).toBe(true)
       expect(recovered).toMatchObject({
         status: 'ok',
         value: { id: 'op-current', phase: 'pending' }

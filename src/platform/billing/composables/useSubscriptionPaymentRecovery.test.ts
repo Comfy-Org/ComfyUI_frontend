@@ -323,6 +323,9 @@ describe('useSubscriptionPaymentRecovery', () => {
   })
 
   it('polls the same cancellation through a missing read and keeps payment locked', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-cancel-poll'
+    })
     serveRecovery(true)
     const operation = { ...PENDING_SIGNUP_OPERATION, cancelable: true }
     vi.mocked(billingApi.getBillingOpStatus)

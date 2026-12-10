@@ -845,7 +845,8 @@ export function isParked(operation: BillingOperationState): boolean {
   return (
     operation.phase === 'pending' &&
     operation.actionUrl === undefined &&
-    operation.cancelable !== true &&
+    (operation.cancelable !== true ||
+      operation.challenge?.status === 'failed') &&
     (operation.serverPhase === 'awaiting_payment_method' ||
       operation.authenticationState === 'failed_retryable') &&
     (operation.kind !== 'subscription' ||
@@ -982,6 +983,23 @@ function followed(
   bound: boolean
 ): CheckoutPage {
   if (isCanceledHere(page, operation)) return page
+  const settledCancel = followedCancellation(page, operation, outcome)
+  if (settledCancel !== undefined) return settledCancel
+  if (heldForCancel(page, outcome)) return page
+  if (page.kind === 'terminal') return withSettled(page, operation)
+  if (page.kind === 'resolving') return arrivedOn(page, operation, outcome)
+  if (page.kind === 'capture')
+    return followedInCapture(page, operation, outcome)
+  if (page.kind === 'waiting' || page.kind === 'unconfirmed')
+    return watched(page, operation, outcome, bound)
+  return page
+}
+
+function followedCancellation(
+  page: CheckoutPage,
+  operation: BillingOperationState,
+  outcome: OperationOutcome | undefined
+): CheckoutPage | undefined {
   const cancelId = cancelingOperationId(page)
   if (
     cancelId !== undefined &&
@@ -993,14 +1011,7 @@ function followed(
       return { kind: 'resolving', outcome }
     return canceled(page, cancelId)
   }
-  if (heldForCancel(page, outcome)) return page
-  if (page.kind === 'terminal') return withSettled(page, operation)
-  if (page.kind === 'resolving') return arrivedOn(page, operation, outcome)
-  if (page.kind === 'capture')
-    return followedInCapture(page, operation, outcome)
-  if (page.kind === 'waiting' || page.kind === 'unconfirmed')
-    return watched(page, operation, outcome, bound)
-  return page
+  return undefined
 }
 
 /**
@@ -1286,7 +1297,11 @@ function phaseOver(
   operation: PendingBillingOperation,
   cancel: PaymentCancel | undefined
 ): SubmitPhase {
-  if (cancel === 'PAYMENT_IN_FLIGHT') return { kind: 'processing' }
+  if (
+    cancel === 'PAYMENT_IN_FLIGHT' ||
+    (cancel !== 'canceling' && isProcessing(operation))
+  )
+    return { kind: 'processing' }
   if (
     isChallengePending(operation) ||
     operation.actionUrl !== undefined ||
@@ -1298,7 +1313,6 @@ function phaseOver(
       operation,
       ...cancelOfferOf(operation, cancel)
     }
-  if (isProcessing(operation)) return { kind: 'processing' }
   return operation.kind === 'subscription' &&
     operation.declineReason !== undefined
     ? { kind: 'unknown', operationId: operation.id }

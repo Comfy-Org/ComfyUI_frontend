@@ -22,57 +22,17 @@
       :copy="bannerCopy"
     >
       <template #action="{ action: shown, href, label, variant }">
-        <Button
-          v-if="
-            !signupPayment.retryUrl.value && !signupPayment.isCanceling.value
-          "
-          v-bind="planNotStartedButton(shown, href)"
+        <SignupPaymentBannerAction
+          :visible="showPlanNotStartedAction"
+          :attributes="planNotStartedButton(shown, href)"
           :variant
-          size="md"
-          class="shrink-0 no-underline"
+          :label
           :loading="signupPayment.isOpeningPayment.value"
           @click="followPlanNotStartedAction(shown)"
-        >
-          {{ label }}
-          <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
-        </Button>
+        />
       </template>
       <template #additional-actions>
-        <Button
-          v-if="signupPayment.retryUrl.value"
-          as="a"
-          :href="signupPayment.retryUrl.value"
-          target="_blank"
-          rel="noopener"
-          @click="signupPayment.refreshOnVerificationReturn"
-        >
-          {{ t('subscription.signupPaymentRecovery.tryAnotherPaymentMethod') }}
-        </Button>
-        <Button
-          v-if="
-            signupPayment.canCancel.value || signupPayment.isCanceling.value
-          "
-          :disabled="signupPayment.isCanceling.value"
-          @click="signupPayment.cancelPayment"
-        >
-          {{
-            t(
-              signupPayment.isCanceling.value
-                ? 'subscription.signupPaymentRecovery.cancelingPayment'
-                : 'subscription.signupPaymentRecovery.cancelPayment'
-            )
-          }}
-        </Button>
-        <Button
-          v-else-if="
-            signupPayment.recoveryPaymentPage.value.kind === 'unavailable' &&
-            !signupPayment.retryUrl.value
-          "
-          as="a"
-          :href="signupPayment.supportUrl.value"
-        >
-          {{ t('subscription.signupPaymentRecovery.contactSupport') }}
-        </Button>
+        <SignupPaymentBannerActions :recovery="signupPayment" />
       </template>
     </BillingBanner>
     <BillingBanner
@@ -294,6 +254,8 @@ import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useA
 import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import SignupPaymentBannerAction from '@/platform/billing/components/SignupPaymentBannerAction.vue'
+import SignupPaymentBannerActions from '@/platform/billing/components/SignupPaymentBannerActions.vue'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -306,6 +268,9 @@ const topupCheckout = useTopupCheckoutBanner(
   () => capabilities.canManageBilling.value
 )
 const signupPayment = useSubscriptionPaymentRecovery('status')
+const showPlanNotStartedAction = computed(
+  () => !signupPayment.retryUrl.value && !signupPayment.isCanceling.value
+)
 const planNotStarted = computed(() =>
   planCheckout.banner.value
     ? null
@@ -341,7 +306,7 @@ const {
 } = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()
-const { locale, t } = useI18n()
+const { locale } = useI18n()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
 const planCreditNote = useTopUpPlanCreditCopy()
 const creditsCardCopy = useCreditsCardCopy()

@@ -905,13 +905,18 @@ export function useFullPageCheckout() {
     const answer = await askOnce(operationId)
     if (disposed) return
     if (answer.status !== 'cancel_requested') {
-      if (answer.status === 'canceled' || isCanceling(page.value))
-        settleCancel(operationId, answer)
+      settleCancel(operationId, answer)
       return
     }
-    while (!disposed && isCanceling(page.value)) {
+    await pollCancellation()
+  }
+
+  const cancellationPending = () => !disposed && isCanceling(page.value)
+
+  async function pollCancellation() {
+    while (cancellationPending()) {
       await new Promise((resolve) => setTimeout(resolve, CANCEL_REASK_MS))
-      if (!disposed && isCanceling(page.value)) await reconcile()
+      if (cancellationPending()) await reconcile()
     }
   }
 

@@ -1022,7 +1022,8 @@ export function createBillingOperationLifecycle(
     rail: BillingStatusData['billing_rail'],
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
+    fallbackPending?: ServerPendingOperation
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const read = await readOperation(named.id)
     if (!isLive(context) || commandsBegun !== named.commandsAtStart)
@@ -1032,6 +1033,14 @@ export function createBillingOperationLifecycle(
         ? { status: 'ok', value: undefined }
         : read
     }
+    if (fallbackPending && read.value.data.status === 'failed')
+      return resumeServerPending(
+        fallbackPending,
+        rail,
+        pointer,
+        context,
+        includeSettled
+      )
     const served = continuationOf({
       actionUrl: read.value.data.action_url,
       clientSecret: read.value.data.payment_intent_client_secret
@@ -1082,12 +1091,11 @@ export function createBillingOperationLifecycle(
 
     return recoverServed(
       status.value.status,
-      preferWorkspacePending && pendingFromStatus(status.value.status)
-        ? undefined
-        : named,
+      named,
       pointer,
       context,
-      includeSettled
+      includeSettled,
+      preferWorkspacePending
     )
   }
 
@@ -1096,7 +1104,8 @@ export function createBillingOperationLifecycle(
     operation: NamedRecovery | undefined,
     pointer: BillingOperationPointer | undefined,
     context: BillingScopeContext,
-    includeSettled: boolean
+    includeSettled: boolean,
+    preferWorkspacePending: boolean
   ): Promise<BillingResult<BillingOperationState | undefined>> {
     const pending = pendingFromStatus(status)
     if (operation !== undefined && pending?.id !== operation.id) {
@@ -1105,7 +1114,8 @@ export function createBillingOperationLifecycle(
         status.billing_rail,
         pointer,
         context,
-        includeSettled
+        includeSettled,
+        preferWorkspacePending ? pending : undefined
       )
     }
     if (pending !== undefined) {

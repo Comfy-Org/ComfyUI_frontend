@@ -84,6 +84,10 @@ const mockRefreshCapabilities = vi.hoisted(() => vi.fn())
 const mockPaymentRecoveryLock = ref<'owner' | 'member' | null>(null)
 const mockSignupPaymentRecovery = ref<SubscriptionPaymentRecovery | null>(null)
 const mockFinishPayment = vi.hoisted(() => vi.fn())
+const mockSignupRetryUrl = ref<string>()
+const mockCanCancel = ref(false)
+const mockIsCanceling = ref(false)
+const mockCancelPayment = vi.hoisted(() => vi.fn())
 const mockRecoveryPlanTier = ref<SubscriptionTier | null>(null)
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -99,11 +103,13 @@ vi.mock(
       ),
       recoveryPlanTier: computed(() => mockRecoveryPlanTier.value),
       recoveryPaymentPage: computed(() => ({ kind: 'hostedPage' })),
-      supportUrl: ref('mailto:support@comfy.org?body=Operation%3A%20op-signup'),
-      retryUrl: ref(undefined),
-      canCancel: ref(false),
-      isCanceling: ref(false),
-      cancelPayment: vi.fn(),
+      supportUrl: computed(
+        () => 'mailto:support@comfy.org?body=Operation%3A%20op-signup'
+      ),
+      retryUrl: computed(() => mockSignupRetryUrl.value),
+      canCancel: computed(() => mockCanCancel.value),
+      isCanceling: computed(() => mockIsCanceling.value),
+      cancelPayment: mockCancelPayment,
       isOpeningPayment: ref(false),
       finishPayment: mockFinishPayment,
       refreshOnVerificationReturn: vi.fn()
@@ -164,6 +170,9 @@ beforeEach(() => {
   mockApiPlans.value = []
   mockPaymentRecoveryLock.value = null
   mockSignupPaymentRecovery.value = null
+  mockSignupRetryUrl.value = undefined
+  mockCanCancel.value = false
+  mockIsCanceling.value = false
   mockRecoveryPlanTier.value = null
   const billingContext = useBillingContext()
   billingContext.plans = computed(() => mockApiPlans.value)
@@ -1356,6 +1365,32 @@ describe('UnifiedPricingTable unpaid signup invoice notice', () => {
       'href',
       'mailto:support@comfy.org?body=Operation%3A%20op-signup'
     )
+  })
+
+  it('links a terminal signup decline to checkout for a different method', () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+    mockSignupRetryUrl.value =
+      'https://billing.comfy.org/v1/checkout?operation=op-signup'
+    renderComponent()
+
+    expect(
+      screen.getByRole('link', { name: 'Try another payment method' })
+    ).toHaveAttribute('href', mockSignupRetryUrl.value)
+  })
+
+  it('calls Cancel payment and keeps the control disabled while settling', async () => {
+    mockSignupPaymentRecovery.value = RECOVERY
+    mockCanCancel.value = true
+    renderComponent()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Cancel payment' })
+    )
+    expect(mockCancelPayment).toHaveBeenCalledOnce()
+    mockIsCanceling.value = true
+    expect(
+      await screen.findByRole('button', { name: 'Canceling payment…' })
+    ).toBeDisabled()
   })
 
   it('pre-fills the questions form with the signed-in email', () => {

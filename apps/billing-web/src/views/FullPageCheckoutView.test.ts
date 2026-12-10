@@ -937,7 +937,6 @@ describe('FullPageCheckoutView saved methods and rail failures', () => {
           phase: 'failed',
           operation: {
             ...failedOperation('card_declined', 'op_radar_decline'),
-            retryable: true,
             recoveryAction: 'replace_payment_method'
           }
         }

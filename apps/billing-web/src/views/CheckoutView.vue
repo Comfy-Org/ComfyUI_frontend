@@ -6,12 +6,13 @@
  * every way out leads back there. A hosted continuation redirects this tab
  * and comes back on `/v1/result`.
  */
-import { useEventListener, useTimeoutFn } from '@vueuse/core'
+import { useEventListener, useIntervalFn, useTimeoutFn } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type {
   BillingDeclineReason,
+  BillingOperationState,
   SubscriptionCommandResult,
   WebReturnControl
 } from '@comfyorg/account-core/billing'
@@ -50,6 +51,7 @@ import {
   tierCheckoutPlan
 } from '@/checkout/checkoutRequest'
 import { operationPlanLabel, operationPlanOf } from '@/checkout/operationPlan'
+import SignupRecoveryActions from '@/components/SignupRecoveryActions.vue'
 import CheckoutFrame from '@/components/CheckoutFrame.vue'
 import type { CheckoutToastItem } from '@/components/CheckoutToasts.vue'
 import CheckoutToasts from '@/components/CheckoutToasts.vue'
@@ -341,16 +343,18 @@ const authenticationError = computed(() =>
  * The app's busy rule: a pending payment holds the confirm unless it waits
  * on the customer, and an in-page challenge holds it until it settles.
  */
+const canReuseParkedCheckout = computed(
+  () =>
+    parkedCheckoutRecovery.value &&
+    !pendingOperation.value?.declineReason &&
+    !actionUrl.value
+)
+
 const operationHoldsConfirm = computed(() => {
   const operation = pendingOperation.value
   if (!operation) return false
   if (operation.challenge?.status === 'in_progress') return true
-  if (
-    parkedCheckoutRecovery.value &&
-    !operation.declineReason &&
-    !operation.actionUrl
-  )
-    return false
+  if (canReuseParkedCheckout.value) return false
   if (isNewSubscription.value && operation.declineReason !== undefined)
     return true
   return (
@@ -418,42 +422,64 @@ const reconciliationOperationId = computed(() => {
   return null
 })
 
-watch(
-  () => checkout.operation.value,
-  (operation) => {
-    if (operation === undefined) return
-    journey.operationIssued(operation.id)
-    if (
-      operation.id === cancelingOperationId.value &&
-      (operation.phase === 'failed' || operation.phase === 'succeeded')
-    )
-      cancelingOperationId.value = undefined
-    if (operation.phase === 'failed') {
-      submitFailure.value = declineDetail(operation.declineReason)
-      if (
-        isNewSubscription.value &&
-        operation.recoveryAction === 'contact_support'
-      )
-        return
-      if (
-        isNewSubscription.value &&
-        operation.retryable &&
-        operation.recoveryAction === 'replace_payment_method'
-      )
-        replacementOperationId.value = operation.id
-      checkout.reset()
-    } else if (operation.phase === 'timed_out') {
+const cancelPoll = useIntervalFn(
+  () => {
+    const id = cancelingOperationId.value
+    if (!id) return
+    void lifecycle.recover({
+      includeSettled: true,
+      operation: { id, kind: 'subscription' }
+    })
+  },
+  1500,
+  { immediate: false }
+)
+
+watch(cancelingOperationId, (id) => {
+  if (id) cancelPoll.resume()
+  else cancelPoll.pause()
+})
+
+function failedPayment(
+  operation: Extract<BillingOperationState, { phase: 'failed' }>
+) {
+  submitFailure.value = declineDetail(operation.declineReason)
+  if (reconciliationOperationId.value !== null) return
+  if (
+    isNewSubscription.value &&
+    operation.retryable &&
+    operation.recoveryAction === 'replace_payment_method'
+  )
+    replacementOperationId.value = operation.id
+  checkout.reset()
+}
+
+function observeCancellation(operation: BillingOperationState) {
+  if (operation.id !== cancelingOperationId.value) return false
+  if (operation.phase === 'timed_out') return true
+  if (operation.phase === 'failed' || operation.phase === 'succeeded')
+    cancelingOperationId.value = undefined
+  return false
+}
+
+watch(checkout.operation, (operation) => {
+  if (!operation) return
+  journey.operationIssued(operation.id)
+  if (observeCancellation(operation)) return
+  switch (operation.phase) {
+    case 'failed':
+      failedPayment(operation)
+      break
+    case 'timed_out':
       submitFailure.value = t('checkout.operation.subscriptionTimeout')
       checkout.reset()
-    } else if (
-      operation.phase === 'pending' &&
-      operation.declineReason !== undefined
-    ) {
+      break
+    case 'pending':
+      if (!operation.declineReason) break
       submitFailure.value = declineDetail(operation.declineReason)
       if (!isNewSubscription.value) checkout.reset()
-    }
   }
-)
+})
 
 /**
  * The operation this page found rather than issued: one the lifecycle held
@@ -583,6 +609,29 @@ const paying = computed(
     (operationHoldsConfirm.value && !succeeded.value)
 )
 
+const showSignupRecovery = computed(
+  () => isNewSubscription.value && !succeeded.value
+)
+const canReplacePayment = computed(
+  () =>
+    Boolean(replacementOperationId.value) && !collectingNewPaymentMethod.value
+)
+const showCancelPayment = computed(
+  () => paymentCancelable.value || cancelingPayment.value
+)
+const signupSupportUrl = computed(() => {
+  const id = reconciliationOperationId.value ?? cancelingOperationId.value
+  if (id) return supportLinkWithCode(id)
+  if (
+    namedRecoveryUnresolved.value ||
+    (authenticationError.value && !actionUrl.value)
+  )
+    return supportLinkWithCode(
+      pendingOperation.value?.id ?? entry.value?.operationId
+    )
+  return undefined
+})
+
 const frameStep = computed(() => {
   if (succeeded.value) return isNewSubscription.value ? 'success' : 'fit'
   return isNewSubscription.value && savedMethodsForConfirm.value.length === 0
@@ -637,18 +686,18 @@ function methodTypeOf(choice: PaymentChoice): string | undefined {
   )
 }
 
+const canPay = computed(
+  () =>
+    !loading.value &&
+    !paying.value &&
+    reconciliationOperationId.value === null &&
+    !(isNewSubscription.value && actionUrl.value !== null)
+)
+
 async function pay(choice: PaymentChoice) {
   const quoted = preview.value
   const slug = planSlug.value
-  if (
-    slug === undefined ||
-    !quoted ||
-    loading.value ||
-    paying.value ||
-    reconciliationOperationId.value !== null ||
-    (isNewSubscription.value && actionUrl.value !== null)
-  )
-    return
+  if (slug === undefined || !quoted || !canPay.value) return
   replacementOperationId.value = undefined
   submitFailure.value = undefined
   const methodType = methodTypeOf(choice)
@@ -838,48 +887,16 @@ useEventListener(window, 'pagehide', () => {
             </template>
           </CheckoutTransitionConfirm>
         </CheckoutFrame>
-        <div
-          v-if="isNewSubscription && !succeeded"
-          class="flex flex-wrap justify-center gap-4 text-sm"
-        >
-          <button
-            v-if="replacementOperationId && !collectingNewPaymentMethod"
-            type="button"
-            class="font-semibold underline"
-            @click="selectSavedMethod(null)"
-          >
-            {{ t('checkout.fullPage.outcome.tryAnotherPaymentMethod') }}
-          </button>
-          <button
-            v-if="paymentCancelable || cancelingPayment"
-            type="button"
-            class="font-semibold underline"
-            :disabled="cancelingPayment"
-            @click="cancelPayment"
-          >
-            {{
-              t(
-                cancelingPayment
-                  ? 'checkout.fullPage.phase.canceling'
-                  : 'checkout.fullPage.phase.cancel'
-              )
-            }}
-          </button>
-          <a
-            v-if="
-              namedRecoveryUnresolved || (authenticationError && !actionUrl)
-            "
-            class="font-semibold underline"
-            :href="
-              supportLinkWithCode(pendingOperation?.id ?? entry?.operationId)
-            "
-          >
-            {{ t('checkout.fullPage.outcome.contactSupport') }}
-          </a>
-          <p v-if="cancelPaymentError" role="status">
-            {{ cancelPaymentError }}
-          </p>
-        </div>
+        <SignupRecoveryActions
+          v-if="showSignupRecovery"
+          :can-replace="canReplacePayment"
+          :show-cancel="showCancelPayment"
+          :canceling-payment
+          :cancel-payment-error
+          :support-url="signupSupportUrl"
+          @replace="selectSavedMethod(null)"
+          @cancel="cancelPayment"
+        />
       </template>
     </section>
     <CheckoutToasts

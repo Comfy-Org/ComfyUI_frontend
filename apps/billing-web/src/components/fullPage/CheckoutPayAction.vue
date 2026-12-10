@@ -147,6 +147,15 @@ const reopenable = computed(
     isChallengeReopenable(challenge.value)
 )
 
+const continueLabel = computed(() => {
+  const operation = challenge.value
+  return t(
+    operation?.actionUrl && operation.authenticationState !== 'requires_action'
+      ? 'checkout.fullPage.phase.finishPayment'
+      : 'checkout.fullPage.phase.completeVerification'
+  )
+})
+
 const PRIMARY_BUTTON =
   'flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
 </script>
@@ -186,14 +195,7 @@ const PRIMARY_BUTTON =
         :class="PRIMARY_BUTTON"
         @click="emit('continueVerification')"
       >
-        {{
-          t(
-            challenge?.actionUrl &&
-              challenge.authenticationState !== 'requires_action'
-              ? 'checkout.fullPage.phase.finishPayment'
-              : 'checkout.fullPage.phase.completeVerification'
-          )
-        }}
+        {{ continueLabel }}
       </button>
       <button
         v-else

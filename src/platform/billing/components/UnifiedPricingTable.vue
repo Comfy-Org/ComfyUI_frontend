@@ -349,87 +349,11 @@
     <div
       class="mt-auto flex min-h-14 flex-col items-center justify-center gap-2 pt-4 text-sm"
     >
-      <div
+      <SignupPaymentNotice
         v-if="showSignupPaymentNotice"
-        role="status"
-        data-testid="pricing-signup-payment-notice"
-        class="flex items-center gap-2 rounded-full bg-foreground px-3 py-1.5 text-background"
-      >
-        <i
-          class="icon-[lucide--circle-alert] bg-background"
-          aria-hidden="true"
-        />
-        <span>
-          {{ signupPaymentTitle }}
-          {{
-            t(
-              isCanceling
-                ? 'subscription.signupPaymentRecovery.waitingForCancellation'
-                : signupRetryUrl
-                  ? 'subscription.signupPaymentRecovery.paymentDeclined'
-                  : recoveryPaymentPage.kind === 'hostedPage' ||
-                      recoveryPaymentPage.kind === 'clientSecretOnly'
-                    ? 'subscription.signupPaymentRecovery.body'
-                    : 'subscription.signupPaymentRecovery.unavailable'
-            )
-          }}
-        </span>
-        <a
-          :href="signupSupportUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="font-inter font-bold text-background no-underline hover:opacity-80"
-        >
-          {{ t('subscription.signupPaymentRecovery.contactSupport') }}
-        </a>
-        <a
-          v-if="
-            signupRetryUrl || recoveryPaymentPage.kind === 'clientSecretOnly'
-          "
-          :href="
-            signupRetryUrl ??
-            (recoveryPaymentPage.kind === 'clientSecretOnly'
-              ? recoveryPaymentPage.checkoutUrl
-              : undefined)
-          "
-          target="_blank"
-          rel="noopener noreferrer"
-          class="font-inter font-bold text-background no-underline hover:opacity-80"
-          @click="refreshOnVerificationReturn"
-        >
-          {{
-            t(
-              signupRetryUrl
-                ? 'subscription.signupPaymentRecovery.tryAnotherPaymentMethod'
-                : 'subscription.signupPaymentRecovery.completeVerification'
-            )
-          }}
-        </a>
-        <button
-          v-else-if="recoveryPaymentPage.kind === 'hostedPage'"
-          type="button"
-          class="cursor-pointer border-none bg-transparent p-0 font-inter text-sm font-bold text-background hover:opacity-80 disabled:cursor-default disabled:opacity-60"
-          :disabled="isOpeningPayment"
-          @click="finishPayment"
-        >
-          {{ t('subscription.signupPaymentRecovery.finishPayment') }}
-        </button>
-        <button
-          v-if="canCancel || isCanceling"
-          type="button"
-          :disabled="isCanceling"
-          class="font-inter font-bold text-background hover:opacity-80"
-          @click="cancelPayment"
-        >
-          {{
-            t(
-              isCanceling
-                ? 'subscription.signupPaymentRecovery.cancelingPayment'
-                : 'subscription.signupPaymentRecovery.cancelPayment'
-            )
-          }}
-        </button>
-      </div>
+        :recovery="signupPayment"
+        :title="signupPaymentTitle"
+      />
       <div
         v-else-if="showPastDueNotice"
         role="status"
@@ -545,6 +469,7 @@ import CreditSlider from '@/platform/billing/components/credit-slider/CreditSlid
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import SignupPaymentNotice from '@/platform/billing/components/SignupPaymentNotice.vue'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import {
   ENTERPRISE_URL,
@@ -774,19 +699,8 @@ const showPastDueNotice = computed(
   () => isCloud && paymentRecoveryLock.value !== null
 )
 const isOwnerNotice = computed(() => paymentRecoveryLock.value === 'owner')
-const {
-  subscriptionPaymentRecovery,
-  recoveryPlanTier,
-  recoveryPaymentPage,
-  supportUrl: signupSupportUrl,
-  retryUrl: signupRetryUrl,
-  canCancel,
-  isCanceling,
-  cancelPayment,
-  refreshOnVerificationReturn,
-  isOpeningPayment,
-  finishPayment
-} = useSubscriptionPaymentRecovery()
+const signupPayment = useSubscriptionPaymentRecovery()
+const { subscriptionPaymentRecovery, recoveryPlanTier } = signupPayment
 const showSignupPaymentNotice = computed(
   () => isCloud && subscriptionPaymentRecovery.value !== null
 )

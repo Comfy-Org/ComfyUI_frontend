@@ -2,7 +2,7 @@ import type {
   PlanNotStartedBanner,
   RecoveryPaymentPage
 } from '@comfyorg/account-core/billing'
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, shallowReactive, shallowRef, watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -29,6 +29,11 @@ type OperationRead =
       workspaceId: string | null | undefined
       operation: BillingOperation
     }
+
+const cancelingOperations = shallowReactive(new Set<string>())
+const latestSettledCancel = shallowReactive(
+  new Map<string | null | undefined, BillingOperation>()
+)
 
 let pendingPaymentRefresh: {
   readonly source: RecoverySource
@@ -99,6 +104,8 @@ export function useSubscriptionPaymentRecovery(
       : null
   )
   const current = computed(() => {
+    const settled = latestSettledCancel.get(workspace.activeWorkspaceId)
+    if (settled && isServedRecovery(settled.id)) return settled
     const read = operationRead.value
     return read.kind === 'read' &&
       read.workspaceId === workspace.activeWorkspaceId &&
@@ -107,10 +114,12 @@ export function useSubscriptionPaymentRecovery(
       ? read.operation
       : undefined
   })
-  const cancelingId = shallowRef<string>()
-  const isCanceling = computed(
-    () => cancelingId.value !== undefined && isServedRecovery(cancelingId.value)
-  )
+  const cancelKey = (id: string) =>
+    JSON.stringify([workspace.activeWorkspaceId, id])
+  const isCanceling = computed(() => {
+    const id = subscriptionPaymentRecovery.value?.billing_op_id
+    return id !== undefined && cancelingOperations.has(cancelKey(id))
+  })
   const canCancel = computed(
     () =>
       current.value?.status === 'pending' && current.value.cancelable === true
@@ -131,9 +140,9 @@ export function useSubscriptionPaymentRecovery(
         workspace.activeWorkspaceId
       ] as const,
     async ([opId, workspaceId], _, onCleanup) => {
-      let stale = false
+      const readState = { stale: false }
       onCleanup(() => {
-        stale = true
+        readState.stale = true
       })
       operationRead.value = { kind: 'loading' }
       if (!opId) {
@@ -142,10 +151,10 @@ export function useSubscriptionPaymentRecovery(
       }
       try {
         const operation = await billingApi.getBillingOpStatus(opId)
-        if (stale || !isServedRecovery(opId)) return
+        if (readState.stale || !isServedRecovery(opId)) return
         operationRead.value = { kind: 'read', opId, workspaceId, operation }
       } catch (error) {
-        if (!stale && isServedRecovery(opId)) {
+        if (!readState.stale && isServedRecovery(opId)) {
           operationRead.value = { kind: 'failed' }
         }
         reportError(error, {
@@ -185,46 +194,43 @@ export function useSubscriptionPaymentRecovery(
     return checkout.kind === 'billing_web' ? checkout.url.href : undefined
   })
 
-  let disposed = false
-  onScopeDispose(() => {
-    disposed = true
-  })
-
-  async function cancelPayment() {
-    const operation = current.value
-    if (!operation || !canCancel.value || isCanceling.value) return
-    const id = operation.id
-    const workspaceId = workspace.activeWorkspaceId
-    const stillCurrent = () =>
-      !disposed &&
-      isServedRecovery(id) &&
-      workspace.activeWorkspaceId === workspaceId
-    cancelingId.value = id
-    try {
-      await billingApi.cancelBillingOp(id)
-      while (stillCurrent()) {
-        await new Promise((resolve) => setTimeout(resolve, 1500))
-        if (!stillCurrent()) break
-        const next = await billingApi
-          .getBillingOpStatus(id)
-          .catch(() => undefined)
-        if (!stillCurrent() || next?.id !== id) continue
+  async function pollCancellation(
+    id: string,
+    workspaceId: typeof workspace.activeWorkspaceId
+  ) {
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      if (workspace.activeWorkspaceId !== workspaceId) continue
+      const next = await billingApi
+        .getBillingOpStatus(id)
+        .catch(() => undefined)
+      if (workspace.activeWorkspaceId !== workspaceId || next?.id !== id)
+        continue
+      if (isServedRecovery(id))
         operationRead.value = {
           kind: 'read',
           opId: id,
           workspaceId,
           operation: next
         }
-        if (next.status !== 'pending') {
-          await refreshBillingState()
-          break
-        }
-      }
-    } catch {
-      reportPaymentUnavailable()
-    } finally {
-      if (cancelingId.value === id) cancelingId.value = undefined
+      if (next.status !== 'pending') return next
     }
+  }
+
+  async function cancelPayment() {
+    const operation = current.value
+    if (!operation || !canCancel.value || isCanceling.value) return
+    const { id } = operation
+    const workspaceId = workspace.activeWorkspaceId
+    const key = cancelKey(id)
+    cancelingOperations.add(key)
+    await billingApi.cancelBillingOp(id).catch(() => {
+      toast.error(t('billingOperation.cancelPaymentFailed'))
+    })
+    const settled = await pollCancellation(id, workspaceId)
+    latestSettledCancel.set(workspaceId, settled)
+    await refreshBillingState()
+    cancelingOperations.delete(key)
   }
 
   function refreshBillingState() {
@@ -238,6 +244,23 @@ export function useSubscriptionPaymentRecovery(
   function reportPaymentUnavailable() {
     toast.error(t('subscription.signupPaymentRecovery.unavailable'))
     void refreshBillingState()
+  }
+
+  function canOpenPayment(
+    id: string,
+    workspaceId: typeof workspace.activeWorkspaceId
+  ) {
+    return (
+      isServedRecovery(id) &&
+      workspace.activeWorkspaceId === workspaceId &&
+      !isCanceling.value
+    )
+  }
+
+  function pendingPaymentUrl(operation: BillingOperation, id: string) {
+    return operation.id === id && operation.status === 'pending'
+      ? operation.action_url
+      : undefined
   }
 
   async function finishPayment(): Promise<void> {
@@ -256,23 +279,17 @@ export function useSubscriptionPaymentRecovery(
       const operation = await billingApi.getBillingOpStatus(
         recovery.billing_op_id
       )
-      if (
-        !isServedRecovery(recovery.billing_op_id) ||
-        workspace.activeWorkspaceId !== workspaceId
-      ) {
+      if (!canOpenPayment(recovery.billing_op_id, workspaceId)) {
         tab.close()
         return
       }
-      if (
-        operation.id !== recovery.billing_op_id ||
-        operation.status !== 'pending' ||
-        !operation.action_url
-      ) {
+      const url = pendingPaymentUrl(operation, recovery.billing_op_id)
+      if (!url) {
         tab.close()
         reportPaymentUnavailable()
         return
       }
-      tab.navigate(operation.action_url)
+      tab.navigate(url)
       armPendingPaymentRefresh(source, refreshBillingState)
     } catch (error) {
       tab.close()
