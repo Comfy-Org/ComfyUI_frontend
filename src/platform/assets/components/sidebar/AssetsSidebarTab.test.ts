@@ -1283,6 +1283,7 @@ describe('AssetsSidebarTab project assets', () => {
     const entering = userEvent.click(
       screen.getByRole('button', { name: 'Enter output folder' })
     )
+    await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
     assetsStore.outputAssets.items = [{ ...parent, can_modify: true }]
     resolveChildren([child])
     await entering
@@ -1296,5 +1297,147 @@ describe('AssetsSidebarTab project assets', () => {
         name: 'mediaAsset.actions.delete'
       })
     ).toBeVisible()
+  })
+
+  it('hides Delete in an already-open folder child context menu when parent refreshes to can_modify false', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const parent = { ...folderAsset, can_modify: true }
+    const child = {
+      ...folderAsset,
+      id: 'child-open-menu',
+      name: 'child-open.png'
+    }
+    vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
+    const assetsStore = useAssetsStore()
+    assetsStore.outputAssets.items = [parent]
+    renderTab()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.delete'
+      })
+    ).toBeVisible()
+
+    assetsStore.outputAssets.items = [{ ...parent, can_modify: false }]
+    await nextTick()
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeNull()
+  })
+
+  it('hides bulk Delete in an open context menu when a selected asset refreshes to can_modify false', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const first = {
+      ...folderAsset,
+      id: 'bulk-1',
+      name: 'bulk-1.png',
+      can_modify: true
+    }
+    const second = {
+      ...folderAsset,
+      id: 'bulk-2',
+      name: 'bulk-2.png',
+      can_modify: true
+    }
+    const assetsStore = useAssetsStore()
+    assetsStore.outputAssets.items = [first, second]
+    const selectionMock = useAssetSelection()
+    vi.mocked(useAssetSelection).mockReturnValueOnce({
+      ...selectionMock,
+      isSelected: vi.fn(() => true),
+      getSelectedAssets: vi.fn((assets: AssetItem[]) => assets)
+    })
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.selection.deleteSelectedAll'
+      })
+    ).toBeVisible()
+
+    assetsStore.outputAssets.items = [first, { ...second, can_modify: false }]
+    await nextTick()
+
+    expect(
+      screen.queryByRole('menuitem', {
+        name: 'mediaAsset.selection.deleteSelectedAll'
+      })
+    ).toBeNull()
+  })
+
+  it('keeps Delete hidden when folder parent flips from true to false and then leaves the list', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const parent = { ...folderAsset, can_modify: true }
+    const child = {
+      ...folderAsset,
+      id: 'child-disappeared-parent',
+      name: 'child-gone.png'
+    }
+    vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
+    const assetsStore = useAssetsStore()
+    assetsStore.outputAssets.items = [parent]
+    renderTab()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    assetsStore.outputAssets.items = [{ ...parent, can_modify: false }]
+    await nextTick()
+    assetsStore.outputAssets.items = []
+    await nextTick()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeNull()
+  })
+
+  it('preserves a folder child explicit can_modify false even when parent can_modify is true', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const parent = { ...folderAsset, can_modify: true }
+    const child = {
+      ...folderAsset,
+      id: 'child-explicit-denied',
+      name: 'child-explicit.png',
+      can_modify: false
+    }
+    vi.mocked(resolveOutputAssetItems).mockResolvedValueOnce([child])
+    useAssetsStore().outputAssets.items = [parent]
+    renderTab()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeNull()
   })
 })

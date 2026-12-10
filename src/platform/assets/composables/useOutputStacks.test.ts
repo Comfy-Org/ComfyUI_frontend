@@ -243,4 +243,35 @@ describe('useOutputStacks', () => {
 
     expect(assetItems.value[1].asset.can_modify).toBe(true)
   })
+
+  it('preserves an explicit child can_modify over the parent value', async () => {
+    const parent = createAsset({
+      id: 'parent-3',
+      name: 'parent.png',
+      can_modify: true
+    })
+    const deniedChild = createAsset({
+      id: 'child-explicit-false',
+      name: 'child-denied.png',
+      can_modify: false,
+      user_metadata: undefined
+    })
+    const inheritedChild = createAsset({
+      id: 'child-absent',
+      name: 'child-inherited.png',
+      user_metadata: undefined
+    })
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      deniedChild,
+      inheritedChild
+    ])
+
+    const assets = ref([parent])
+    const { assetItems, toggleStack } = useOutputStacks({ assets })
+
+    await toggleStack(parent)
+
+    expect(assetItems.value[1].asset.can_modify).toBe(false)
+    expect(assetItems.value[2].asset.can_modify).toBe(true)
+  })
 })

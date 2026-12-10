@@ -394,12 +394,27 @@ const currentFolderCanModify = computed(() => {
   return folderParentCanModify.value
 })
 
+watch(
+  () => {
+    if (!folderParentAssetId.value) return undefined
+    return mediaAssets.value.find(
+      (item) => item.id === folderParentAssetId.value
+    )
+  },
+  (liveParent) => {
+    if (liveParent) {
+      folderParentCanModify.value = liveParent.can_modify
+    }
+  },
+  { flush: 'sync' }
+)
+
 const baseAssets = computed(() => {
   if (isInFolderView.value) {
     const parentCanModify = currentFolderCanModify.value
     if (typeof parentCanModify !== 'boolean') return folderAssets.value
     return folderAssets.value.map((child) => {
-      if (child.can_modify === parentCanModify) return child
+      if (typeof child.can_modify === 'boolean') return child
       return { ...child, can_modify: parentCanModify }
     })
   }
@@ -585,10 +600,27 @@ async function deleteFromDetails(asset: AssetItem) {
 
 function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
   const assetType = getAssetType(asset.tags)
-  const canDelete = () => canDeleteAsset(asset)
+  const assetId = asset.id
+  const resolveCurrentAsset = (id: string) =>
+    visibleAssets.value.find((item) => item.id === id)
+  const canDelete = () => {
+    const current = resolveCurrentAsset(assetId)
+    return current !== undefined && canDeleteAsset(current)
+  }
   const selection = selectedAssets.value
-  const isBulk = selection.length > 1 && isSelected(asset.id)
-  const canDeleteBulk = () => selection.every((item) => canDeleteAsset(item))
+  const selectionIds = selection.map((item) => item.id)
+  const isBulk = selectionIds.length > 1 && isSelected(assetId)
+  const resolveCurrentSelection = () =>
+    selectionIds
+      .map((id) => resolveCurrentAsset(id))
+      .filter((item): item is AssetItem => item !== undefined)
+  const canDeleteBulk = () => {
+    const current = resolveCurrentSelection()
+    return (
+      current.length === selectionIds.length &&
+      current.every((item) => canDeleteAsset(item))
+    )
+  }
 
   if (isBulk) {
     contextMenuItems.value = [
@@ -624,7 +656,16 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         label: t('mediaAsset.selection.deleteSelectedAll'),
         icon: 'icon-[lucide--trash-2]',
         visible: canDeleteBulk,
-        command: () => handleBulkDelete(selection)
+        command: () => {
+          const current = resolveCurrentSelection()
+          if (
+            current.length !== selectionIds.length ||
+            !current.every((item) => canDeleteAsset(item))
+          ) {
+            return
+          }
+          void handleBulkDelete(current)
+        }
       }
     ]
   } else {
@@ -678,7 +719,9 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         icon: 'icon-[lucide--trash-2]',
         visible: canDelete,
         command: async () => {
-          if (await deleteAssets(asset)) await refreshAssets()
+          const current = resolveCurrentAsset(assetId)
+          if (!current || !canDeleteAsset(current)) return
+          if (await deleteAssets(current)) await refreshAssets()
         }
       }
     ]

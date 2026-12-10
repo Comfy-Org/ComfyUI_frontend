@@ -247,12 +247,8 @@ const pendingUpdates = computed(() => metadataStore.getPendingUpdates(asset.id))
 const pendingModelType = ref<string | undefined>(undefined)
 const isEditingDisplayName = ref(false)
 
-const { canModifyAsset } = useProjectPermissions()
-const isImmutable = computed(() => asset.is_immutable ?? true)
-const isEditable = computed(() => {
-  if (typeof asset.can_modify === 'boolean') return asset.can_modify
-  return !isImmutable.value && canModifyAsset(asset)
-})
+const { canEditAssetMetadata } = useProjectPermissions()
+const isEditable = computed(() => canEditAssetMetadata(asset))
 const isModelTypeEditable = computed(() => {
   if (!isCloud) return false
   return isEditable.value

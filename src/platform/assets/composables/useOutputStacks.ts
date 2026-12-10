@@ -20,8 +20,8 @@ function withParentCanModify(
   child: AssetItem,
   canModify: boolean | undefined
 ): AssetItem {
+  if (typeof child.can_modify === 'boolean') return child
   if (typeof canModify !== 'boolean') return child
-  if (child.can_modify === canModify) return child
   return { ...child, can_modify: canModify }
 }
 

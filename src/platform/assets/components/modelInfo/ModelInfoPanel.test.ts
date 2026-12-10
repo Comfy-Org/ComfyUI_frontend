@@ -662,6 +662,11 @@ describe('ModelInfoPanel', () => {
 
     it.for([
       [
+        'is_immutable true with can_modify true is read-only',
+        { can_modify: true, is_immutable: true },
+        false
+      ],
+      [
         'can_modify true with is_immutable missing is editable',
         { can_modify: true, is_immutable: undefined },
         true
@@ -695,6 +700,51 @@ describe('ModelInfoPanel', () => {
         expect(screen.queryByRole('combobox') !== null).toBe(expected)
       }
     )
+
+    it('persists metadata edits when can_modify is true and is_immutable is omitted', async () => {
+      vi.useFakeTimers()
+      try {
+        const asset = createMockAsset({
+          can_modify: true,
+          is_immutable: undefined
+        })
+        const saveSpy = vi
+          .spyOn(useAssetsStore(), 'updateAssetMetadata')
+          .mockResolvedValue(true)
+        renderPanel(asset)
+
+        const textarea = screen.getByPlaceholderText(
+          'assetBrowser.modelInfo.descriptionPlaceholder'
+        )
+        await fireEvent.update(textarea, 'Updated description')
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(saveSpy).toHaveBeenCalledOnce()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('blocks metadata saves when can_modify is false even if is_immutable is false', async () => {
+      vi.useFakeTimers()
+      try {
+        const asset = createMockAsset({
+          can_modify: false,
+          is_immutable: false
+        })
+        const saveSpy = vi
+          .spyOn(useAssetsStore(), 'updateAssetMetadata')
+          .mockResolvedValue(true)
+        const { useAssetMetadataStore } =
+          await import('@/platform/assets/stores/assetMetadataStore')
+        useAssetMetadataStore().queueUpdate(asset, { name: 'Blocked' })
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(saveSpy).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
 
     it('blames core rather than immutability off-cloud when can_modify is true and is_immutable is missing', () => {
       mockDistribution.isCloud = false

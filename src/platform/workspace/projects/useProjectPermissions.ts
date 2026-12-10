@@ -145,6 +145,15 @@ export function useProjectPermissions() {
     return pendingServerFact('BE-28887', can('project.assets', 'write_own'))
   }
 
+  function canEditAssetMetadata(
+    asset?: { is_immutable?: boolean; can_modify?: boolean } | null
+  ): boolean {
+    if (asset?.is_immutable === true) return false
+    if (typeof asset?.can_modify === 'boolean') return asset.can_modify
+    if (asset?.is_immutable !== false) return false
+    return canModifyAsset(asset)
+  }
+
   return {
     permissions,
     can,
@@ -154,6 +163,7 @@ export function useProjectPermissions() {
     canCancelQueue,
     canCancelJob,
     canDeleteJob,
-    canModifyAsset
+    canModifyAsset,
+    canEditAssetMetadata
   }
 }

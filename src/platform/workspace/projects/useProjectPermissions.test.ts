@@ -866,4 +866,56 @@ describe('useProjectPermissions in default, frozen, and projects-off states', ()
       ).toBe(expected)
     }
   )
+
+  it.for([
+    [
+      'is_immutable true overrides can_modify true',
+      null,
+      null,
+      { is_immutable: true, can_modify: true },
+      false
+    ],
+    [
+      'can_modify true with is_immutable omitted is editable',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { can_modify: true },
+      true
+    ],
+    [
+      'can_modify false is not editable',
+      null,
+      null,
+      { is_immutable: false, can_modify: false },
+      false
+    ],
+    ['both absent defaults to not editable', null, null, {}, false],
+    [
+      'is_immutable false with can_modify absent on viewer is not editable',
+      listProjectsByRole.viewer,
+      'proj-studio',
+      { is_immutable: false },
+      false
+    ],
+    [
+      'is_immutable false with can_modify absent when projects off is editable',
+      null,
+      null,
+      { is_immutable: false },
+      true
+    ]
+  ] as const)(
+    'gates canEditAssetMetadata when %s',
+    async ([, response, projectId, asset, expected]) => {
+      if (response) {
+        vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+        const store = useProjectsStore()
+        await store.load()
+        store.select(projectId)
+      }
+      const { canEditAssetMetadata } = useProjectPermissions()
+
+      expect(canEditAssetMetadata(asset)).toBe(expected)
+    }
+  )
 })

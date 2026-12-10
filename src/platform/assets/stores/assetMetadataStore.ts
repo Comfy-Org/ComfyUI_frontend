@@ -5,6 +5,7 @@ import { onScopeDispose, ref, shallowReactive, watch } from 'vue'
 import type { AssetItem, AssetUserMetadata } from '@comfyorg/assets-core/schema'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 function unconfirmedUpdates(
   pending: AssetUserMetadata,
@@ -21,6 +22,7 @@ function unconfirmedUpdates(
 export const useAssetMetadataStore = defineStore('assetMetadata', () => {
   const assetsStore = useAssetsStore()
   const workspaceStore = useTeamWorkspaceStore()
+  const { canEditAssetMetadata } = useProjectPermissions()
   const drafts = shallowReactive(
     new Map<string, ReturnType<typeof createDraft>>()
   )
@@ -43,7 +45,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
       if (
         drafts.get(initialAsset.id) !== draft ||
         saving ||
-        targetAsset.is_immutable !== false
+        !canEditAssetMetadata(targetAsset)
       )
         return
       const submitted = updates.value
@@ -94,7 +96,7 @@ export const useAssetMetadataStore = defineStore('assetMetadata', () => {
     updates: AssetUserMetadata,
     cacheKey?: string
   ) {
-    if (asset.is_immutable !== false) return
+    if (!canEditAssetMetadata(asset)) return
     let draft = drafts.get(asset.id)
     if (!draft) {
       draft = createDraft(asset, cacheKey)
