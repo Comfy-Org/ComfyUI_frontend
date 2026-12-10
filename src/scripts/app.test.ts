@@ -67,7 +67,11 @@ import type { useWorkflowValidation } from '@/platform/workflow/validation/compo
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
+import {
+  beginGraphLoad,
+  endGraphLoad,
+  isGraphLoading
+} from '@/core/graph/graphLoadState'
 import {
   createTestCanvas,
   createMockCanvasRenderingContext2D,
@@ -3872,6 +3876,28 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
         await nextTick()
         expect(node.has_errors).toBe(true)
+      })
+
+      it('reports a failure shown in the errors overlay once when its graph is reloaded in place during the build', async () => {
+        const graph = new LGraph()
+        addPresetText(graph, new Error('missing preset'))
+        queueThrough(graph)
+        useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
+          true
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async function (...args: unknown[]) {
+          beginGraphLoad(graph)
+          endGraphLoad(graph)
+          return await Reflect.apply(original, app, args)
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
+
+        await expect(app.queuePrompt(0)).resolves.toBe(false)
+
+        expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
+        expect(useToast().toasts).toEqual([])
       })
 
       it('marks a core primitive whose target widget throws and rejects with the same error', async () => {

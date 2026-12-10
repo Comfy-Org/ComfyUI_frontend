@@ -573,6 +573,7 @@ export class QueueSubmission {
               throw error
             })
           if (
+            !rejectionShownInOverlay &&
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
               queueingGraphGeneration
