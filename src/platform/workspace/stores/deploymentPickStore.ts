@@ -197,6 +197,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
   const listingRefused = shallowRef(false)
   const needsPickAfterSwitch = shallowRef(false)
   const pickNotPermitted = shallowRef(false)
+  const sharedCloudRefusedForProject = shallowRef<string | null>(null)
   const awaitingProjectListing = shallowRef(false)
   const isDefaultProject = computed(
     () =>
@@ -209,11 +210,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       projectsStore.selectedProject !== undefined &&
       !projectsStore.selectedProject.is_default
   )
-  const sharedCloudAllowed = computed(
-    () =>
-      !projectsStore.available ||
-      (projectsStore.selectedProject?.shared_cloud_allowed ?? true)
-  )
+  const sharedCloudAllowed = computed(() => {
+    if (!projectsStore.available) return true
+    const project = projectsStore.selectedProject
+    if (!project) return true
+    if (sharedCloudRefusedForProject.value === project.id) return false
+    return project.shared_cloud_allowed
+  })
   const noPickReason = computed<NoPickReason | null>(() => {
     if (projectsStore.available && awaitingProjectListing.value) {
       return 'needsPick'
@@ -516,6 +519,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       sawPickGone.value = false
       needsPickAfterSwitch.value = false
       pickNotPermitted.value = false
+      sharedCloudRefusedForProject.value = null
       awaitingProjectListing.value = false
       listingRefused.value = false
       lastApplied = latestRequest
@@ -545,9 +549,20 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     needsPickAfterSwitch.value = true
   }
 
-  function notePickNotPermitted() {
+  function notePickNotPermitted(
+    options: { sharedCloudRefused?: boolean } = {}
+  ) {
     if (!projectsStore.available) return
     pickNotPermitted.value = true
+    const projectId = projectsStore.selectedProject?.id ?? null
+    if (options.sharedCloudRefused && projectId) {
+      sharedCloudRefusedForProject.value = projectId
+    }
+    void projectsStore.load().then(() => {
+      if (sharedCloudRefusedForProject.value === projectId) {
+        sharedCloudRefusedForProject.value = null
+      }
+    })
   }
 
   async function reloadForProjectSwitch(): Promise<void> {
@@ -559,6 +574,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     sawPickGone.value = false
     needsPickAfterSwitch.value = false
     pickNotPermitted.value = false
+    sharedCloudRefusedForProject.value = null
     awaitingProjectListing.value = true
     lastApplied = latestRequest
     await load()
@@ -703,6 +719,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } catch (err) {
       dispatch({ type: 'switchFailed' })
       if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        notePickNotPermitted({ sharedCloudRefused: deploymentId === null })
         void load()
       }
       return errorMessage(err)
@@ -718,6 +735,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } catch (err) {
       dispatch({ type: 'switchFailed' })
       if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        notePickNotPermitted()
         void load()
       }
       return errorMessage(err)
@@ -745,6 +763,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } catch (err) {
       dispatch({ type: 'switchFailed' })
       if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        notePickNotPermitted()
         void load()
       }
       return errorMessage(err)
@@ -788,6 +807,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     } catch (err) {
       dispatch({ type: 'switchFailed' })
       if (projectsStore.available && isDeploymentNotPermitted(err)) {
+        notePickNotPermitted({ sharedCloudRefused: deploymentId === null })
         void load()
       }
       return errorMessage(err)

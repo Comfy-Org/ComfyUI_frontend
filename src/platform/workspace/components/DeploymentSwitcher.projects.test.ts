@@ -1,3 +1,4 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,10 +15,12 @@ import enMessages from '@/locales/en/main.json'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -380,6 +383,98 @@ describe('DeploymentSwitcher project-scoped states', () => {
     )
     expect(
       screen.getByRole('menuitem', { name: 'Create a custom build' })
+    ).toBeInTheDocument()
+  })
+
+  it('refreshes /projects and removes Comfy Cloud from the menu after a shared_cloud run refusal', async () => {
+    const defaultProject = listProjectsByRole.owner.projects[0]
+    const studioB = makeProject({ shared_cloud_allowed: true })
+    const studioBNoCloud = { ...studioB, shared_cloud_allowed: false }
+    const listSpy = vi
+      .spyOn(projectsApi, 'list')
+      .mockResolvedValueOnce({
+        ...listProjectsByRole.owner,
+        projects: [defaultProject, studioB]
+      })
+      .mockResolvedValueOnce({
+        ...listProjectsByRole.owner,
+        projects: [defaultProject, studioBNoCloud]
+      })
+    await useProjectsStore().load()
+    useProjectsStore().select(studioB.id)
+    await nextTick()
+
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      builds_visible: true,
+      items: [STUDIO_DEP]
+    } satisfies WorkspaceDeploymentList)
+
+    renderSwitcher()
+    await screen.findByTestId('deployment-switcher-trigger')
+
+    const refusal = new PromptExecutionError(
+      {
+        error: {
+          details: 'deployment_not_permitted',
+          target: 'shared_cloud'
+        },
+        node_errors: {}
+      },
+      400
+    )
+    expect(handledDeploymentNotPermitted(refusal)).toBe(true)
+
+    await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
+    expect(useDeploymentPickStore().sharedCloudAllowed).toBe(false)
+    expect(
+        await screen.findByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      ).toBeInTheDocument()
+    expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
+  })
+
+  it('refreshes /projects and removes Comfy Cloud from the menu after a 422 deployment_not_permitted pick refusal', async () => {
+    const defaultProject = listProjectsByRole.owner.projects[0]
+    const studioB = makeProject({ shared_cloud_allowed: true })
+    const studioBNoCloud = { ...studioB, shared_cloud_allowed: false }
+    const listSpy = vi
+      .spyOn(projectsApi, 'list')
+      .mockResolvedValueOnce({
+        ...listProjectsByRole.owner,
+        projects: [defaultProject, studioB]
+      })
+      .mockResolvedValueOnce({
+        ...listProjectsByRole.owner,
+        projects: [defaultProject, studioBNoCloud]
+      })
+    await useProjectsStore().load()
+    useProjectsStore().select(studioB.id)
+    await nextTick()
+
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      builds_visible: true,
+      items: [STUDIO_DEP],
+      picked_deployment_id: STUDIO_DEP.deployment_id,
+      pick_source: 'browser'
+    } satisfies WorkspaceDeploymentList)
+    mockWorkspaceApi.clearDeployment.mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Comfy Cloud is not allowed',
+        422,
+        'deployment_not_permitted'
+      )
+    )
+
+    const user = renderSwitcher()
+    await openMenu(user)
+    await user.click(screen.getByTestId('deployment-row-cloud'))
+
+    await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
+    expect(useDeploymentPickStore().sharedCloudAllowed).toBe(false)
+
+    await openMenu(user)
+    expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
+    expect(
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
     ).toBeInTheDocument()
   })
 })

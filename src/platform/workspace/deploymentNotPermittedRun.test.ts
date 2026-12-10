@@ -30,10 +30,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 function makeRefusal(errorBody: Record<string, unknown>) {
-  return new PromptExecutionError(
-    { error: errorBody, node_errors: {} },
-    400
-  )
+  return new PromptExecutionError({ error: errorBody, node_errors: {} }, 400)
 }
 
 describe('deploymentNotPermittedRefusal', () => {
@@ -114,5 +111,47 @@ describe('handledDeploymentNotPermitted', () => {
     expect(store.noPickReason).toBe('needsPick')
     expect(store.switcherOpenAsks).toBe(asksBefore + 1)
     expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(2)
+  })
+
+  it('suppresses Comfy Cloud immediately on shared_cloud refusal and refreshes /projects', async () => {
+    const updatedList = {
+      ...listProjectsByRole.owner,
+      projects: listProjectsByRole.owner.projects.map((p) =>
+        p.is_default ? p : { ...p, shared_cloud_allowed: false }
+      )
+    }
+    let resolveRefresh: (value: typeof updatedList) => void = () => {}
+    const listSpy = vi
+      .spyOn(projectsApi, 'list')
+      .mockResolvedValueOnce(listProjectsByRole.owner)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRefresh = resolve
+        })
+      )
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+    expect(store.sharedCloudAllowed).toBe(true)
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(true)
+    expect(store.sharedCloudAllowed).toBe(false)
+    expect(listSpy).toHaveBeenCalledTimes(2)
+
+    resolveRefresh(updatedList)
+    await vi.waitFor(() => {
+      expect(useProjectsStore().selectedProject?.shared_cloud_allowed).toBe(
+        false
+      )
+    })
+    expect(store.sharedCloudAllowed).toBe(false)
   })
 })
