@@ -58,9 +58,9 @@ duration vital. Its context always has `outcome` (`loaded`, `skipped`, or
 `failed`); `node_count` is present only on loads that produced a graph, so
 skipped and failed loads omit it. Switching to a tab whose graph is still in
 memory and can be reused as is emits no vital, because nothing is configured.
-A switch that must reconfigure that graph, such as after node definitions
-reload or after its last load failed, goes through `loadGraphData` and emits
-one. A later load is a
+A switch to a graph marked for reconfiguration, which happens after node
+definitions reload or after a clean load of that graph fails, goes through
+`loadGraphData` and emits one. A later load is a
 discrete operation inside a
 view, the case
 [ADR-TELEMETRY-STARTUP-0030](TELEMETRY-STARTUP-0030-production-startup-telemetry.md)
