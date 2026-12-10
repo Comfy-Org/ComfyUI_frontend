@@ -85,13 +85,7 @@ function collectNodeMenu(node: LGraphNode | null | undefined) {
   const source = () =>
     toLegacyNodeMenu(menuOptions.value, getCurrentShape()?.localizedName ?? '')
   const fallback = source()
-  if (
-    !node ||
-    canvasStore.selectedItems.length !== 1 ||
-    !isLGraphNode(canvasStore.selectedItems[0])
-  ) {
-    return fallback
-  }
+  if (!node) return fallback
   try {
     return withNodeMenuSource(lgCanvas, source, () =>
       lgCanvas.getNodeMenuOptions(node)
