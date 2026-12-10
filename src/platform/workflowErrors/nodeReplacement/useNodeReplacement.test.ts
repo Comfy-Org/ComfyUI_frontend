@@ -586,6 +586,21 @@ describe('useNodeReplacement', () => {
       expect(serialize).toHaveBeenCalledOnce()
     })
 
+    it('binds the stand-in’s widgets to the node and tells the graph it was added', () => {
+      const setNodeId = vi.fn()
+      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
+        Object.assign(target.widgets![0], { setNodeId })
+      })
+      const onNodeAdded = vi.fn()
+      graph.onNodeAdded = onNodeAdded
+
+      swap()
+
+      const swapped = graph.getNodeById(source.id)
+      expect(setNodeId).toHaveBeenCalledWith(source.id)
+      expect(onNodeAdded).toHaveBeenCalledWith(swapped)
+    })
+
     it('swaps a node inside a subgraph placed twice, keeping its link', () => {
       const { graph, source, swap } = setUpCompatibilitySwap()
       graph.remove(source)
