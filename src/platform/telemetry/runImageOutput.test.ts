@@ -82,6 +82,27 @@ describe('Run to visible persisted image', () => {
     expect(emit).not.toHaveBeenCalled()
   })
 
+  it('keeps a Run untracked when the queue wait exceeds the deadline and only previews are submitted', () => {
+    const { emit, attempt } = setup()
+    vi.advanceTimersByTime(120_000)
+    attempt.beginSubmission([])
+    attempt.accept('preview-only')
+
+    expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('records a timeout when an eligible Run is acknowledged beyond the deadline', () => {
+    const { emit, attempt } = setup()
+    attempt.beginSubmission(['1'])
+    vi.advanceTimersByTime(120_005)
+    expect(emit).not.toHaveBeenCalled()
+    attempt.accept('late')
+
+    expect(emit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'timed_out', duration_ms: 120_000 })
+    )
+  })
+
   it('uses the click time when the submission decision delays the start event', () => {
     const { emit, attempt, tracker } = setup()
     vi.advanceTimersByTime(15)
@@ -119,7 +140,7 @@ describe('Run to visible persisted image', () => {
     tracker.recordCachedNodes('own', [])
     tracker.recordOutput('own', 1, { images: [own] })
     tracker.observeVisibleImage(own)
-    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit).not.toHaveBeenCalled()
     vi.advanceTimersByTime(5)
     attempt.accept('own')
     tracker.observeVisibleImage(own)

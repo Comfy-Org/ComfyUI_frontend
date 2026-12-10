@@ -1,4 +1,5 @@
 import { toRaw } from 'vue'
+import type { NodeError } from '@comfyorg/api-client/types'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type {
@@ -32,7 +33,10 @@ type AttemptState =
 
 export interface RunImageOutputAttempt {
   beginSubmission(saveImageNodeIds: readonly string[]): void
-  accept(promptId: string | undefined): void
+  accept(
+    promptId: string | undefined,
+    nodeErrors?: Record<string, NodeError>
+  ): void
   rejectSubmission(): void
 }
 
@@ -101,10 +105,7 @@ export function createRunImageOutputTracker() {
     } as const
     let state: AttemptState = { kind: 'queued' }
     let executionCompleted = false
-    const timer = window.setTimeout(() => {
-      if (state.kind === 'submittingWithoutImage') return closeAttempt()
-      resolve('timed_out')
-    }, DEADLINE_MS)
+    let timer: number | undefined
 
     function emitStart() {
       emit({ ...cohort, phase: 'started', duration_ms: 1 })
@@ -126,7 +127,7 @@ export function createRunImageOutputTracker() {
       at = performance.now()
     ): void {
       if (state.kind === 'resolved') return
-      const started = state.kind === 'submitting' || state.kind === 'accepted'
+      const started = state.kind === 'accepted'
       if (state.kind === 'submitting') releaseSubmission()
       if (state.kind === 'accepted') {
         accepted.delete(state.promptId)
@@ -183,9 +184,8 @@ export function createRunImageOutputTracker() {
           at: performance.now(),
           saveImageNodeIds
         }
-        emitStart()
       },
-      accept(promptId) {
+      accept(promptId, nodeErrors) {
         if (state.kind === 'submittingWithoutImage') {
           if (promptId) closeAttempt()
           else resolve('submission_failed')
@@ -194,14 +194,30 @@ export function createRunImageOutputTracker() {
         if (state.kind !== 'submitting') return
         if (!promptId || accepted.has(promptId))
           return resolve('submission_failed')
-        const { at: submissionAt, saveImageNodeIds } = state
+        const { at: submissionAt } = state
+        const skipped = new Set(
+          Object.entries(nodeErrors ?? {}).flatMap(([id, error]) => [
+            id,
+            ...error.dependent_outputs.map(String)
+          ])
+        )
+        const saveImageNodeIds = state.saveImageNodeIds.filter(
+          (id) => !skipped.has(id)
+        )
         const observed = early.get(promptId)
         early.delete(promptId)
+        releaseSubmission()
+        if (!saveImageNodeIds.length) return closeAttempt()
+
         state = { kind: 'accepted', promptId, saveImageNodeIds }
         accepted.set(promptId, { saveImageNodeIds, settle: settleObservation })
-        releaseSubmission()
+        emitStart()
         for (const observation of observed ?? [])
           if (observation.at >= submissionAt) settleObservation(observation)
+        if (!accepted.has(promptId)) return
+        const remaining = DEADLINE_MS - (performance.now() - startedAt)
+        if (remaining <= 0) return resolve('timed_out')
+        timer = window.setTimeout(() => resolve('timed_out'), remaining)
       },
       rejectSubmission() {
         if (state.kind !== 'accepted') resolve('submission_failed')

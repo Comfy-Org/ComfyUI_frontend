@@ -3489,6 +3489,43 @@ describe('ComfyApp', () => {
       )
     })
 
+    it('does not track a Run when the server skips its only SaveImage target', async () => {
+      vi.stubGlobal('__comfyDesktop2', undefined)
+      const graph = new LGraph()
+      const topLevel = new LGraphNode('SaveImage')
+      topLevel.comfyClass = 'SaveImage'
+      graph.add(topLevel)
+      prepareEmptyPromptQueue(app, graph)
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          [topLevel.id]: { class_type: 'SaveImage', inputs: {} },
+          '8': { class_type: 'PreviewImage', inputs: {} }
+        }
+      })
+      const promptId = 'skipped-save-image'
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({
+        prompt_id: promptId,
+        node_errors: {
+          '7': {
+            ...nodeError([validationError('required_input_missing', 'image')]),
+            dependent_outputs: [String(topLevel.id)]
+          }
+        }
+      })
+      const trackRunImageOutput = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackRunImageOutput })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+
+      await app.queuePrompt(0, 1, { intent: { trigger_source: 'button' } })
+      runImageOutput.observeExecutionCompleted(promptId)
+
+      expect(trackRunImageOutput).not.toHaveBeenCalled()
+    })
+
     it('does not track an accepted Run when Chat pruning removes every SaveImage', async () => {
       const graph = new LGraph()
       function addNode(type: string) {

@@ -1,10 +1,11 @@
 import { useEventListener } from '@vueuse/core'
-import { onScopeDispose } from 'vue'
+import { computed, onScopeDispose, watch } from 'vue'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   canObserveVisibleRunImage,
   runImageOutput
 } from '@/platform/telemetry/runImageOutput'
+import { useDialogStore } from '@/stores/dialogStore'
 
 type PendingImage = {
   image: AugmentedResultItem
@@ -16,6 +17,10 @@ export function useVisibleRunImage() {
   const pending = new Map<HTMLImageElement, PendingImage>()
   let observer: IntersectionObserver | undefined
   let disposed = false
+  const dialogs = useDialogStore()
+  const dialogOpen = computed(() =>
+    dialogs.dialogStack.some(({ visible }) => visible)
+  )
 
   function stop(element: HTMLImageElement) {
     pending.delete(element)
@@ -37,6 +42,7 @@ export function useVisibleRunImage() {
         continue
       }
       if (
+        dialogOpen.value ||
         document.visibilityState !== 'visible' ||
         !entry.isIntersecting ||
         entry.intersectionRect.width <= 0 ||
@@ -69,13 +75,16 @@ export function useVisibleRunImage() {
     )
   }
 
-  useEventListener(document, 'visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return
+  function reobserveVisiblePreviews() {
+    if (dialogOpen.value || document.visibilityState !== 'visible') return
     for (const element of pending.keys()) {
       observer?.unobserve(element)
       observer?.observe(element)
     }
-  })
+  }
+
+  useEventListener(document, 'visibilitychange', reobserveVisiblePreviews)
+  watch(dialogOpen, reobserveVisiblePreviews, { flush: 'post' })
 
   onScopeDispose(() => {
     disposed = true

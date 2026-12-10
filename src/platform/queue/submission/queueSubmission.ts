@@ -588,7 +588,7 @@ export class QueueSubmission {
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
-            imageRun?.accept(res.prompt_id)
+            imageRun?.accept(res.prompt_id, res.node_errors)
             activeSubmission?.settle(
               res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
             )
