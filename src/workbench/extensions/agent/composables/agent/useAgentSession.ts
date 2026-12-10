@@ -2129,7 +2129,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tags: SentTag[] | undefined,
     selectedWorkflowId: string | undefined
   ) {
-    const tagged = new Set((tags ?? []).map((tag) => tag.id))
+    const tagged = new Set((tags ?? []).flatMap(selectionNodeIds))
     const nodeIds = (canvasNodeIds ?? []).filter((id) => !tagged.has(id))
     if (nodeIds.length === 0) return undefined
     return {

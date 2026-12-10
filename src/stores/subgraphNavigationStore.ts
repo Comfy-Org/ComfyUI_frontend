@@ -185,7 +185,6 @@ export const useSubgraphNavigationStore = defineStore(
       return instances.length === 1 ? instances[0] : undefined
     })
 
-    /** Host node ids from the root graph down to the open subgraph; undefined when any level's host is unknown. */
     const currentHostPath = computed((): NodeId[] | undefined => {
       const current = canvasStore.currentGraph
       if (!isSubgraph(current)) return []
@@ -199,7 +198,19 @@ export const useSubgraphNavigationStore = defineStore(
         ...stack.slice(0, index).map(({ hostId }) => hostId),
         host.id
       ]
-      return path.every(isNonNullish) ? path : undefined
+      if (!path.every(isNonNullish)) return undefined
+      const root = current.rootGraph
+      const nodes = useNodeDataStore()
+      return path.every((hostId, level) => {
+        const ancestor = nodes.getNode(root.id, hostId)
+        const graphId = stack[level - 1]?.subgraphId ?? root.id
+        return (
+          ancestor?.graphId === graphId &&
+          ancestor.type === stack[level].subgraphId
+        )
+      })
+        ? path
+        : undefined
     })
 
     useEventListener(

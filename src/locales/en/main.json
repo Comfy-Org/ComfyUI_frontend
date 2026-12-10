@@ -7350,6 +7350,7 @@
     "mention": "Mention a node",
     "chatOptions": "Chat options",
     "selectWorkflowForNodes": "Please select a workflow first",
+    "unknownNodeInstance": "Cannot identify this node instance. Re-enter its subgraph and select it again.",
     "switchWorkflowForNodes": "Switch to {workflowName} to add nodes.",
     "savingWorkflow": "Saving workflow",
     "unsavedWorkflow": "Unsaved",

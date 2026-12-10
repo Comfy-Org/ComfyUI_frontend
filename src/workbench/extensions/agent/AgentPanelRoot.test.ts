@@ -21542,7 +21542,7 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.getByRole('menuitem', { name: 'VAE Decode' })).toBeVisible()
     await userEvent.click(screen.getByRole('menuitem', { name: 'KSampler' }))
     expect(useAgentComposerStore().nodes).toEqual([
-      { id: '12', locatorId: '12', address: '12', title: 'KSampler' }
+      { id: '12', locatorId: '12', title: 'KSampler' }
     ])
     await userEvent.paste('next')
     expect(useAgentComposerStore().draft).toBe('Use  next')

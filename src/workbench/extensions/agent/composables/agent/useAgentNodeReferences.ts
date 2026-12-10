@@ -21,14 +21,11 @@ import { isNonNullish } from '@/utils/typeGuardUtil'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { captureNodeReference } from '@/workbench/extensions/agent/utils/captureNodeReference'
 
 import type { TurnOrigin } from './useAgentSession'
 import type { SelectedNode } from './useCanvasSelection'
-import {
-  nodeAddressScope,
-  selectedNodeKey,
-  useCanvasSelection
-} from './useCanvasSelection'
+import { selectedNodeKey, useCanvasSelection } from './useCanvasSelection'
 
 type SendNodes =
   | SelectedNode[]
@@ -52,12 +49,6 @@ function appCanvas(): LGraphCanvas | undefined {
   return useApp().canvas
 }
 
-/**
- * Owns the composer's node references: tags staged from canvas picking or
- * the mention picker, the workflow they were captured in, the candidates the
- * mention picker offers, and the selection a send carries. The mounted panel
- * keeps DOM focus and the pointer/keyboard events that drive these commands.
- */
 export function useAgentNodeReferences({
   canvas: canvasStore,
   originWorkflow
@@ -72,49 +63,54 @@ export function useAgentNodeReferences({
     enabled: agentEnabled
   } = storeToRefs(agentPanelStore)
 
-  /** Host ids of the viewed subgraph instance, `[]` at the root; undefined when the instance is unknown. */
   function viewedHostPath(): readonly NodeId[] | undefined {
     return canvasStore.currentGraph?.isRootGraph === false
       ? useSubgraphNavigationStore().currentHostPath
       : []
   }
 
-  function nodeAddress(node: LGraphNode): string | undefined {
-    const id = String(node.id)
-    if (node.graph?.isRootGraph !== false) return id
-    const hostPath = viewedHostPath()
-    if (!hostPath || node.graph.id !== canvasStore.currentGraph?.id)
-      return undefined
-    return [...hostPath, id].join('/')
-  }
-
-  /** Undefined for an interior node whose instance cannot be determined. */
   function toSelectedNode(node: LGraphNode): SelectedNode | undefined {
-    const address = nodeAddress(node)
-    if (address === undefined) return undefined
-    return {
-      id: String(node.id),
+    return captureNodeReference({
+      node,
       locatorId: workflowStore.nodeToNodeLocatorId(node),
-      address,
-      title: node.title || node.type
-    }
+      viewedGraph: canvasStore.currentGraph,
+      hostPath: viewedHostPath()
+    })
   }
 
   function toSelectedNodes(nodes: LGraphNode[]): SelectedNode[] {
     return nodes.map(toSelectedNode).filter(isNonNullish)
   }
 
+  function isViewedReference(node: SelectedNode): boolean {
+    if (node.hostPath !== undefined) {
+      const hostPath = viewedHostPath()
+      return (
+        hostPath !== undefined &&
+        JSON.stringify(node.hostPath) === JSON.stringify(hostPath.map(String))
+      )
+    }
+    const locator = parseNodeLocatorId(node.locatorId ?? node.id)
+    const viewedSubgraph =
+      canvasStore.currentGraph?.isRootGraph === false
+        ? canvasStore.currentGraph.id
+        : null
+    return locator !== null && locator.subgraphUuid === viewedSubgraph
+  }
+
   const canReferenceNodes = computed(
     () =>
       selectedTarget.value !== null &&
-      workflowStore.activeWorkflow?.path === selectedTarget.value.path
+      workflowStore.activeWorkflow?.path === selectedTarget.value.path &&
+      viewedHostPath() !== undefined
   )
   const disabledReason = computed(() => {
     if (selectedTarget.value === null) return t('agent.selectWorkflowForNodes')
-    if (!canReferenceNodes.value)
+    if (workflowStore.activeWorkflow?.path !== selectedTarget.value.path)
       return t('agent.switchWorkflowForNodes', {
         workflowName: selectedTarget.value.filename
       })
+    if (viewedHostPath() === undefined) return t('agent.unknownNodeInstance')
     return undefined
   })
 
@@ -141,22 +137,7 @@ export function useAgentNodeReferences({
     isTracking: () => canReferenceNodes.value && canvasStore.isPickingNodes,
     scope: () => selectedTarget.value?.instanceId ?? null,
     dismissedSignature: dismissedSelectionSignature,
-    retainStagedNode: (node) => {
-      if (node.address !== undefined) {
-        const hostPath = viewedHostPath()
-        return (
-          hostPath === undefined ||
-          nodeAddressScope(node.address) !== hostPath.join('/')
-        )
-      }
-      const locator = parseNodeLocatorId(node.locatorId ?? node.id)
-      if (!locator) return false
-      const viewedSubgraphUuid =
-        canvasStore.currentGraph?.isRootGraph === false
-          ? canvasStore.currentGraph.id
-          : null
-      return locator.subgraphUuid !== viewedSubgraphUuid
-    }
+    retainStagedNode: (node) => !isViewedReference(node)
   })
 
   let suppressPickTelemetry = false
@@ -246,7 +227,9 @@ export function useAgentNodeReferences({
       (origin !== null &&
         active !== null &&
         (originWorkflow(origin)?.path ?? origin.tabPath) === active.path)
-    return matchesActive ? selectedNodes.value.map((node) => node.id) : []
+    return matchesActive
+      ? selectedNodes.value.map((node) => node.address ?? node.id)
+      : []
   }
 
   function resolveSendSelection(
@@ -289,13 +272,7 @@ export function useAgentNodeReferences({
         .map((node) => [workflowStore.nodeToNodeLocatorId(node), node] as const)
     )
     const rootGraph = useApp().rootGraphOrUndefined
-    const hostPath = viewedHostPath()?.join('/')
-    for (const tag of tags.value) {
-      if (
-        tag.address !== undefined &&
-        nodeAddressScope(tag.address) !== hostPath
-      )
-        continue
+    for (const tag of tags.value.filter(isViewedReference)) {
       const key = tag.locatorId ?? tag.id
       const node = rootGraph && getNodeByLocatorId(rootGraph, key)
       if (node) merged.set(key, node)
@@ -340,7 +317,6 @@ export function useAgentNodeReferences({
     canvasSelectionFor,
     resolveSendSelection,
     consume,
-    /** Replaces staged tags without reporting them as user picks. */
     restore: (nodes: SelectedNode[]) =>
       withoutPickTelemetry(() => replace(nodes)),
     replace,

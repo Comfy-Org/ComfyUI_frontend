@@ -112,6 +112,7 @@ export const inlinePromptSchema = new Schema({
         name: {},
         scope: {},
         locatorId: { default: null },
+        hostPath: { default: null },
         address: { default: null }
       },
       toDOM: (node) => [
@@ -175,6 +176,7 @@ function promptReferenceNode(reference: ComposerReference): Node {
         id: reference.node.id,
         name: reference.node.title,
         locatorId: reference.node.locatorId,
+        hostPath: reference.node.hostPath ?? null,
         address: reference.node.address ?? null,
         scope: reference.scope
       })
@@ -261,6 +263,32 @@ function errorNodeReference(
   return { kind: 'error', id, context, textOffset }
 }
 
+function canvasNodeReference(
+  node: Node,
+  id: string,
+  name: string,
+  textOffset: number
+): ComposerReference | undefined {
+  const { scope, locatorId, address } = node.attrs
+  const hostPath: unknown = node.attrs.hostPath
+  if (typeof scope !== 'string') return
+  return {
+    kind: 'node',
+    scope,
+    textOffset,
+    node: {
+      id,
+      title: name,
+      ...(isNodeLocatorId(locatorId) ? { locatorId } : {}),
+      ...(Array.isArray(hostPath) &&
+      hostPath.every((id: unknown) => typeof id === 'string')
+        ? { hostPath }
+        : {}),
+      ...(typeof address === 'string' ? { address } : {})
+    }
+  }
+}
+
 export function promptNodeReference(
   node: Node,
   textOffset: number
@@ -278,21 +306,8 @@ export function promptNodeReference(
       textOffset,
       ...(node.attrs.unavailable === true ? { unavailable: true } : {})
     }
-  if (node.type.name === 'node') {
-    const { scope, locatorId, address } = node.attrs
-    if (typeof scope !== 'string') return
-    return {
-      kind: 'node',
-      scope,
-      textOffset,
-      node: {
-        id,
-        title: name,
-        ...(isNodeLocatorId(locatorId) ? { locatorId } : {}),
-        ...(typeof address === 'string' ? { address } : {})
-      }
-    }
-  }
+  if (node.type.name === 'node')
+    return canvasNodeReference(node, id, name, textOffset)
   if (node.type.name === 'asset')
     return assetNodeReference(node, id, name, textOffset)
 }

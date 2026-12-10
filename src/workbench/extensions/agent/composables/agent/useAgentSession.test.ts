@@ -8381,6 +8381,26 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
+  it('excludes only the tagged instance from canvas context', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({
+      rest,
+      events: fakeEvents().source,
+      workflow: {
+        current: () => undefined,
+        adopted: () => {},
+        canvasSelection: () => ['70/1', '71/1']
+      }
+    })
+    session.start()
+    await session.sendMessage('compare', undefined, [
+      { id: '1', address: '70/1', title: 'KSampler' }
+    ])
+
+    const body = vi.mocked(rest.postMessage).mock.calls[0][1]
+    expect(body.canvasSelection).toEqual({ node_ids: ['71/1'] })
+  })
+
   it('caps a large plain canvas selection and reports the total', async () => {
     const rest = fakeRest()
     const ids = Array.from({ length: 25 }, (_, index) => String(index + 1))
