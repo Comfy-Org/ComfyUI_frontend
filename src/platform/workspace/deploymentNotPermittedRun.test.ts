@@ -5,6 +5,7 @@ import { computed, nextTick } from 'vue'
 import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useAppMode } from '@/composables/useAppMode'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -19,6 +20,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
+vi.mock(import('@/composables/useAppMode'))
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -71,6 +73,9 @@ describe('handledDeploymentNotPermitted', () => {
     vi.mocked(useCurrentUser).mockReturnValue({
       isApiKeyLogin: computed(() => false)
     } as ReturnType<typeof useCurrentUser>)
+    vi.mocked(useAppMode).mockReturnValue({
+      isAppMode: computed(() => false)
+    } as ReturnType<typeof useAppMode>)
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
       activeWorkspaceId: 'ws-1'
@@ -153,5 +158,30 @@ describe('handledDeploymentNotPermitted', () => {
       )
     })
     expect(store.sharedCloudAllowed).toBe(false)
+  })
+
+  it('still marks pick needed and refreshes in App mode, but returns false so the default error path runs', async () => {
+    vi.mocked(useAppMode).mockReturnValue({
+      isAppMode: computed(() => true)
+    } as ReturnType<typeof useAppMode>)
+    vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    useProjectsStore().select(listProjectsByRole.owner.projects[1].id)
+    await nextTick()
+
+    const store = useDeploymentPickStore()
+    await store.load()
+    store.switcherMounts = 1
+    const asksBefore = store.switcherOpenAsks
+
+    const error = makeRefusal({
+      details: 'deployment_not_permitted',
+      target: 'shared_cloud'
+    })
+    expect(handledDeploymentNotPermitted(error)).toBe(false)
+    expect(store.noPickReason).toBe('noTargets')
+    expect(store.sharedCloudAllowed).toBe(false)
+    expect(store.switcherOpenAsks).toBe(asksBefore)
+    expect(workspaceApi.listDeployments).toHaveBeenCalledTimes(2)
   })
 })

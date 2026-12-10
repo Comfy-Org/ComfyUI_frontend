@@ -29,7 +29,7 @@ export function deploymentNotPermittedRefusal(
   return null
 }
 
-/** Handles a 400 deployment_not_permitted run refusal by refreshing the project's deployments and opening the Run on menu. */
+/** Handles a 400 deployment_not_permitted run refusal by refreshing the project's deployments and opening the Run on menu when on screen. */
 export function handledDeploymentNotPermitted(error: unknown): boolean {
   if (!isCloud || !useProjectsStore().available) return false
   const refusal = deploymentNotPermittedRefusal(error)
@@ -39,8 +39,7 @@ export function handledDeploymentNotPermitted(error: unknown): boolean {
     sharedCloudRefused: refusal.kind === 'shared_cloud'
   })
   void store.load()
-  if (useUnreadyDeploymentRun().isSwitcherOnScreen.value) {
-    store.requestSwitcherOpen()
-  }
+  if (!useUnreadyDeploymentRun().isSwitcherOnScreen.value) return false
+  store.requestSwitcherOpen()
   return true
 }
