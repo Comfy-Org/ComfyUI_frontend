@@ -239,9 +239,10 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
     await menuItem(comfyPage, 'Add Node').hover()
     const addNodeMenu = submenu(comfyPage, 'Add Node')
 
-    await addNodeMenu
-      .getByRole('searchbox', { name: 'Search Nodes' })
-      .fill('vae decode tiled')
+    await expect(
+      addNodeMenu.getByRole('searchbox', { name: 'Search Nodes' })
+    ).toBeFocused()
+    await page.keyboard.type('vae decode tiled')
     await expect(
       addNodeMenu.getByRole('menuitem', { name: 'model', exact: true })
     ).toBeHidden()
