@@ -11,6 +11,8 @@ import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { useWorkflowPacks as useSharedWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 
 type NodePack = components['schemas']['Node']
 
@@ -57,6 +59,27 @@ function finishSetup(cnrId: string) {
   const graph = installEmptyRootGraph()
   deserializeWorkflow(graph, cnrId)
   return graph
+}
+
+const mxSliderCompatibility: NodeReplacement = {
+  old_node_id: 'mxSlider',
+  new_node_id: 'mxSlider (Compat)',
+  old_widget_ids: null,
+  input_mapping: null,
+  output_mapping: null,
+  old_pack: 'comfyui-mxtoolkit',
+  kind: 'compatibility'
+}
+
+function installStandInWorkflow() {
+  const graph = installEmptyRootGraph()
+  graph.nodes.push(
+    createMockLGraphNode({
+      type: 'mxSlider (Compat)',
+      properties: { cnr_id: 'comfycompatibilitynodes' }
+    })
+  )
+  graph.events.dispatch('configured')
 }
 
 describe('useWorkflowPacks', () => {
@@ -271,5 +294,76 @@ describe('useWorkflowPacks', () => {
         fromPartial<NodePack>({ id: 'pack-slow' })
       ])
     ).toEqual([fromPartial<NodePack>({ id: 'pack-fast' })])
+  })
+
+  it("asks the registry for a stand-in's original pack", async () => {
+    useNodeReplacementStore().replacements = {
+      mxSlider: [mxSliderCompatibility]
+    }
+    installStandInWorkflow()
+
+    const { startFetchWorkflowPacks } = useWorkflowPacks()
+    await startFetchWorkflowPacks()
+
+    expect(mockListAllPacks).toHaveBeenCalledWith(
+      { node_id: ['comfycompatibilitynodes', 'comfyui-mxtoolkit'] },
+      expect.anything()
+    )
+  })
+
+  it('does not fetch when replacements load before anything asked for packs', async () => {
+    installStandInWorkflow()
+    useWorkflowPacks()
+
+    useNodeReplacementStore().replacements = {
+      mxSlider: [mxSliderCompatibility]
+    }
+    await nextTick()
+    await flushPromises()
+
+    expect(mockListAllPacks).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a rejection of the fetch that replacements loading starts', async () => {
+    const graph = installEmptyRootGraph()
+    const { startFetchWorkflowPacks, error } = useWorkflowPacks()
+    await startFetchWorkflowPacks()
+    expect(error.value).toBeUndefined()
+
+    vi.spyOn(
+      useComfyRegistryStore().inferPackFromNodeName,
+      'call'
+    ).mockRejectedValue(new Error('registry down'))
+    graph.nodes.push(
+      createMockLGraphNode({ type: 'UnregisteredNode', properties: {} })
+    )
+    useNodeReplacementStore().replacements = {
+      mxSlider: [mxSliderCompatibility]
+    }
+    await nextTick()
+    await flushPromises()
+
+    expect(error.value).toBeInstanceOf(Error)
+  })
+
+  it('asks again for the original pack when replacements load after the workflow', async () => {
+    installStandInWorkflow()
+    const { startFetchWorkflowPacks } = useWorkflowPacks()
+    await startFetchWorkflowPacks()
+    expect(mockListAllPacks).toHaveBeenLastCalledWith(
+      { node_id: ['comfycompatibilitynodes'] },
+      expect.anything()
+    )
+
+    useNodeReplacementStore().replacements = {
+      mxSlider: [mxSliderCompatibility]
+    }
+    await nextTick()
+    await flushPromises()
+
+    expect(mockListAllPacks).toHaveBeenLastCalledWith(
+      { node_id: ['comfycompatibilitynodes', 'comfyui-mxtoolkit'] },
+      expect.anything()
+    )
   })
 })

@@ -4336,7 +4336,6 @@
     "replaceWarning": "Cela modifiera définitivement le workflow. Sauvegardez une copie si vous n’êtes pas sûr.",
     "replaceable": "Remplaçable",
     "replaced": "Remplacé",
-    "replacedAllNodes": "{count} type(s) de nœud remplacé(s)",
     "replacedNode": "Nœud remplacé : {nodeType}",
     "selectAll": "Tout sélectionner",
     "skipForNow": "Ignorer pour l’instant",
