@@ -1,4 +1,5 @@
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { isCloud } from '@/platform/distribution/types'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 
@@ -19,6 +20,14 @@ export function getWorkspaceId(): string {
   } catch {
     return 'personal'
   }
+}
+
+export function getWorkflowPersistenceScope(): string {
+  const projectId = currentProjectId()
+  const workspaceId = getWorkspaceId()
+  return projectId
+    ? `${workspaceId}~${encodeURIComponent(projectId)}`
+    : workspaceId
 }
 
 export const StorageKeys = {

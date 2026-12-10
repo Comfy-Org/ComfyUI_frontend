@@ -867,6 +867,17 @@ export class AgentConversationHarness {
       .toBeGreaterThanOrEqual(subscribes + 1)
   }
 
+  announceEmptyWorkflows(
+    workflows: readonly { workflowId: string; name: string }[]
+  ): void {
+    for (const { workflowId } of workflows) this.addEmptyWorkflow(workflowId)
+    for (const { workflowId, name } of workflows)
+      this.hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: workflowId, name }
+      })
+  }
+
   resumeWorkflowSubscribe(workflowId: string): void {
     this.hostSocket.resumeSubscribe(workflowId)
   }

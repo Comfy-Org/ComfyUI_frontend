@@ -16,6 +16,7 @@ import type {
   RenderedAskKind,
   TurnId
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import { RENDERED_ASK_KINDS } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 export type PartState = 'streaming' | 'done'
@@ -38,6 +39,7 @@ export interface ToolPart {
   ok?: boolean
   runApprovalBlocked?: boolean
   durationMs?: number
+  comparePairs?: ComparePair[]
   startedAtMs?: number
   canvasConfirmed?: boolean
 }
@@ -455,6 +457,14 @@ export type MessagePart =
   | PausedPart
   | PaywallPart
 
+export interface TurnWaitHint {
+  messageId?: string
+  reason: string
+  position: number
+  limit?: number
+  episode: number
+}
+
 export interface AssistantMessage {
   id: TurnId
   role: 'assistant'
@@ -462,7 +472,9 @@ export interface AssistantMessage {
   streaming: boolean
   thinking: boolean
   thinkingText?: string
+  waitHint?: TurnWaitHint
   creditsUsed?: number
+  workflowId?: string
 }
 
 export function creditsFromChargeMicroUsd(
@@ -488,5 +500,11 @@ export function createAssistantMessage(id: TurnId): AssistantMessage {
 }
 
 export function snapshotMessage(message: AssistantMessage): AssistantMessage {
-  return { ...message, parts: message.parts.map((part) => ({ ...part })) }
+  return {
+    ...message,
+    parts: message.parts.map((part) => ({ ...part })),
+    ...(message.waitHint !== undefined && {
+      waitHint: { ...message.waitHint }
+    })
+  }
 }

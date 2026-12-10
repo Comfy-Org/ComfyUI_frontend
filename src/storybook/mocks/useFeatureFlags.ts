@@ -5,8 +5,7 @@ export function useFeatureFlags() {
       hostedBillingDestination: 'stripe',
       hostedBillingWebEnabled: false,
       oauthConsentSwitchAccountEnabled: true,
-      v1PaymentRecovery: true,
-      projectsEnabled: false
+      v1PaymentRecovery: true
     }
   }
 }

@@ -14,6 +14,7 @@ const MIXED_ASSETS: Asset[] = (['images', 'video', 'audio', '3D'] as const).map(
       id: `${kind}-${String(i + 1).padStart(3, '0')}`,
       name: filename,
       tags: ['output'],
+      can_modify: true,
       preview_url: `/api/view?filename=${filename}&type=output`,
       created_at: createdAt,
       updated_at: createdAt

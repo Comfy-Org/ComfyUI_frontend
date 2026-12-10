@@ -8,22 +8,30 @@ import type { SearchSurface } from '@comfyorg/telemetry/types'
 const DEBOUNCE_MS = 500
 const MAX_QUERY_CHARS = 100
 
+export function trackSearchQuery(
+  surface: SearchSurface,
+  query: string,
+  resultCount: number
+): void {
+  const trimmed = query.trim()
+  if (!trimmed) return
+  useTelemetry()?.trackSearchQuery({
+    surface,
+    query: trimmed.slice(0, MAX_QUERY_CHARS),
+    query_length: trimmed.length,
+    result_count: resultCount,
+    has_results: resultCount > 0
+  })
+}
+
 export function useSearchQueryTracking(
   surface: SearchSurface,
   query: Ref<string>,
-  results: Ref<{ length: number }>
+  results: Ref<{ length: number }>,
+  enabled: () => boolean = () => true
 ): void {
   const fire = debounce((value: string) => {
-    const trimmed = value.trim()
-    if (!trimmed) return
-    const count = results.value.length
-    useTelemetry()?.trackSearchQuery({
-      surface,
-      query: trimmed.slice(0, MAX_QUERY_CHARS),
-      query_length: trimmed.length,
-      result_count: count,
-      has_results: count > 0
-    })
+    if (enabled()) trackSearchQuery(surface, value, results.value.length)
   }, DEBOUNCE_MS)
 
   watch(query, fire)

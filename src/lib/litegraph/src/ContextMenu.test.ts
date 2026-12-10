@@ -1,5 +1,13 @@
 import DOMPurify from 'dompurify'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import type { ContextMenu } from '@/lib/litegraph/src/ContextMenu'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -50,5 +58,18 @@ describe('ContextMenu separators', () => {
     ).not.toThrow()
     expect(callback).not.toHaveBeenCalled()
     expect(menu.root.isConnected).toBe(true)
+  })
+})
+
+describe('LiteGraph.ContextMenu called without new', () => {
+  it('opens a menu when a wrapper calls the original as a function', () => {
+    const menu: unknown = Reflect.apply(LiteGraph.ContextMenu, {}, [
+      ['First'],
+      { event: new MouseEvent('contextmenu') }
+    ])
+    assert(menu instanceof LiteGraph.ContextMenu)
+    onTestFinished(() => menu.close())
+
+    expect(menu.root.textContent).toBe('First')
   })
 })

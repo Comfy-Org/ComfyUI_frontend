@@ -1,6 +1,6 @@
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
-const testDefaultGraph: ComfyWorkflowJSON = {
+export const stableDiffusion15Graph: ComfyWorkflowJSON = {
   last_node_id: 9,
   last_link_id: 9,
   nodes: [
@@ -149,7 +149,7 @@ const testDefaultGraph: ComfyWorkflowJSON = {
   version: 0.4
 }
 
-const prodDefaultGraph: ComfyWorkflowJSON = {
+export const zImageTurboGraph: ComfyWorkflowJSON = {
   last_node_id: 71,
   last_link_id: 82,
   nodes: [
@@ -558,8 +558,8 @@ const prodDefaultGraph: ComfyWorkflowJSON = {
 
 export const defaultGraph: ComfyWorkflowJSON =
   import.meta.env.VITE_USE_LEGACY_DEFAULT_GRAPH === 'true'
-    ? testDefaultGraph
-    : prodDefaultGraph
+    ? stableDiffusion15Graph
+    : zImageTurboGraph
 
 export const defaultGraphJSON = JSON.stringify(defaultGraph)
 

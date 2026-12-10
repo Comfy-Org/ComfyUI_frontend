@@ -6,6 +6,7 @@ export type RunId = number & { readonly __brand: 'RunId' }
 
 export type TourState =
   | typeof IDLE
+  | { phase: 'committed'; tour: EntryPath; run: RunId }
   | { phase: 'resolving'; tour: EntryPath; run: RunId }
   | {
       phase: 'waiting'
@@ -52,6 +53,8 @@ export function shownIdx(state: TourState): number | null {
 }
 
 export type TourEvent =
+  | { type: 'committed'; tour: EntryPath; run: RunId }
+  | { type: 'released'; run: RunId }
   | { type: 'requested'; tour: EntryPath; run: RunId }
   | { type: 'resolved'; run: RunId; steps: CoachStep[] }
   | { type: 'resolvedEmpty'; run: RunId }
@@ -60,15 +63,38 @@ export type TourEvent =
   | { type: 'stepShown'; run: RunId; idx: number }
   | { type: 'ended'; run: RunId }
 
-export function reduceTour(state: TourState, event: TourEvent): TourState {
-  if (event.type === 'requested')
-    return state.phase === 'idle'
-      ? { phase: 'resolving', tour: event.tour, run: event.run }
-      : state
+type LiveState = Exclude<TourState, typeof IDLE>
+type LiveEvent = Exclude<
+  TourEvent,
+  { type: 'committed' } | { type: 'requested' }
+>
 
-  if (state.phase === 'idle' || state.run !== event.run) return state
+function commitTour(
+  state: TourState,
+  event: Extract<TourEvent, { type: 'committed' }>
+): TourState {
+  return state.phase === 'idle'
+    ? { phase: 'committed', tour: event.tour, run: event.run }
+    : state
+}
 
+function requestTour(
+  state: TourState,
+  event: Extract<TourEvent, { type: 'requested' }>
+): TourState {
+  if (state.phase === 'idle')
+    return { phase: 'resolving', tour: event.tour, run: event.run }
+  return state.phase === 'committed' &&
+    state.tour === event.tour &&
+    state.run === event.run
+    ? { phase: 'resolving', tour: event.tour, run: event.run }
+    : state
+}
+
+function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
   switch (event.type) {
+    case 'released':
+      return state.phase === 'committed' ? IDLE : state
     case 'resolved':
       return state.phase === 'resolving'
         ? {
@@ -114,6 +140,13 @@ export function reduceTour(state: TourState, event: TourEvent): TourState {
           }
         : state
     case 'ended':
-      return IDLE
+      return state.phase === 'committed' ? state : IDLE
   }
+}
+
+export function reduceTour(state: TourState, event: TourEvent): TourState {
+  if (event.type === 'committed') return commitTour(state, event)
+  if (event.type === 'requested') return requestTour(state, event)
+  if (state.phase === 'idle' || state.run !== event.run) return state
+  return transitionLiveTour(state, event)
 }

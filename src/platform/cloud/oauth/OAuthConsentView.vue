@@ -273,8 +273,8 @@ import { useRoute } from 'vue-router'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
-import { useAuthActions } from '@/composables/auth/useAuthActions'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
