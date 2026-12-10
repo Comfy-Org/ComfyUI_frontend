@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
 import type {
   LayoutData,
   SurveyedNode
@@ -182,6 +183,12 @@ describe('triageNode', () => {
 })
 
 describe('readBaseline', () => {
+  it('accepts every entry of the committed baseline', () => {
+    expect(readBaseline(layoutBaseline)).toHaveLength(
+      layoutBaseline.entries.length
+    )
+  })
+
   it('accepts valid triage records', () => {
     expect(readBaseline({ entries: [entry()] })).toEqual([entry()])
   })
